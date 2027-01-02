@@ -96,7 +96,7 @@ export function OutpostResourcePanel({ activity, character, commit, onBack, onMa
 
         <section className="outpost-quality-section" aria-label={harvesting ? 'Harvest appraisal' : 'Catch and material quality'}>
             <div className="resource-section-heading"><h3>{copy.appraisal}</h3><span>{harvesting ? 'What a successful harvest pays' : 'Quality chances at a master site'}</span></div>
-            <div className="outpost-quality" aria-label={harvesting ? undefined : 'Skill quality chances at a master site'}>{quality.map((row, index) =>
+            <div className="outpost-quality" role="group" aria-label={harvesting ? undefined : 'Skill quality chances at a master site'}>{quality.map((row, index) =>
                 <div key={row.name} className={`outpost-grade outpost-grade--${index}${row.locked ? ' is-locked' : ''}`}>
                     <img src={row.art} alt="" /><div><span>{row.name}</span><strong>{row.value}</strong><small>{row.note}</small></div>
                 </div>)}</div>

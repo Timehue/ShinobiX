@@ -160,7 +160,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         </span></span>
         {gaits && modelArtBase && <span className="sector-peer-label sector-self-label">{name}</span>}
     </div>;
-    return <main className={space ? "coast-sector tile-scene sector-stage-panel" : "tile-scene sector-stage-panel"}>
+    return <section className={space ? "coast-sector tile-scene sector-stage-panel" : "tile-scene sector-stage-panel"}>
         {!props.suspended && props.hudLayer}
         <div className="pixel-map walkable-sector-map sector-image-map continuous-world-map" data-tile={space && props.playerTile} data-ground-floor="true" aria-busy={!ready} data-suspended={props.suspended || undefined}>
             <canvas ref={canvas} onKeyDown={event => { if (showLandmarks && event.key === 'Enter') props.inspectTile?.(props.playerTile); }} className={props.suspended ? undefined : "world-terrain-visible"} tabIndex={0}
@@ -219,5 +219,5 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             </div>
         </div>
         {showLandmarks && props.children}
-    </main>;
+    </section>;
 }

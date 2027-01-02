@@ -2083,7 +2083,7 @@ export function BattleTowerFight({
                         }} data-has-encounter-art={encounterArt ? "true" : undefined} data-art-kind={encounterArt?.kind}>
                         <h1 className="tower-fight-title" title={storyEncounterTitle}>{isTeamPvp ? /\b\d+v\d+\b/i.test(pvpContextLabel) ? pvpContextLabel : `${session.actors.filter(a => a.side === 'squad').length}v${session.actors.filter(a => a.side === 'enemy').length} ${pvpContextLabel}` : storyEncounterTitle}</h1>
                         <span className="tower-objective-progress" role="status" title={objectiveDirective} aria-label={`${objectiveDirective}. Objective progress: ${objectiveProgress}`}>{objectiveProgress}</span>
-                        <span className="tower-round-readout" title={roundPresentation.hudTitle} aria-label={roundPresentation.hudTitle} style={{
+                        <span className="tower-round-readout" title={roundPresentation.hudTitle} style={{
                             color: roundPresentation.hardLimit && session.round >= roundPresentation.hardLimit - 2 ? "var(--red-400)"
                                 : roundPresentation.hardLimit && session.round >= Math.floor(roundPresentation.hardLimit * 0.66) ? "var(--gold)" : "var(--text-dim)",
                         }}>{roundPresentation.hudLabel}</span>
@@ -2093,11 +2093,11 @@ export function BattleTowerFight({
                                 {activeIsLiveHuman && session.turnStartedAt ? <TowerTurnCountdown turnStartedAt={session.turnStartedAt} afkMs={towerTurnAfkMs(session.towerId)} /> : null}
                             </span>
                         )}
-                        <div className="tower-resource-rail tower-header-resource-rail" aria-label="Action points and turn actions">
+                        <div className="tower-resource-rail tower-header-resource-rail" role="group" aria-label="Action points and turn actions">
                             <strong className="tower-ap-value">{myTurn ? session.activeAp : "—"}</strong>
                             <span>AP</span>
                             <span aria-hidden="true">·</span>
-                            <span aria-label={myTurn ? `${session.actionsThisTurn} of 5 actions used` : "Waiting for your turn"}>{myTurn ? `${session.actionsThisTurn}/5` : "—"}</span>
+                            <span role="img" aria-label={myTurn ? `${session.actionsThisTurn} of 5 actions used` : "Waiting for your turn"}>{myTurn ? `${session.actionsThisTurn}/5` : "—"}</span>
                         </div>
                         {actionFeedback.phase === "error" && (
                             <span className="tower-header-action-error" aria-hidden="true" title={reject ?? undefined}>{actionFeedback.label} failed</span>

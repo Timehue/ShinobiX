@@ -31,6 +31,7 @@ import { villagePageImage } from "../../lib/village-page-image";
 import { isLowEndMobile, prefersReducedMotion } from "../../lib/device-tier";
 import { GameArtIcon, type GameArtIconKind } from "../../components/GameArtIcon";
 import { useBodyScrollLock } from "../../lib/useBodyScrollLock";
+import { useOverlayFocus } from "../../lib/useOverlayFocus";
 import {
     FOX_ENTRANCE_INDEX,
     FOX_NAME,
@@ -203,6 +204,7 @@ export function IntroCinematic({
     const lastCompleteRef = useRef(0);
 
     useBodyScrollLock(true);
+    const { ref: stageRef, onKeyDown: handleStageTab } = useOverlayFocus(true, phase.kind);
 
     // Opening curtain: hold the first line until the title card peaks (summon)
     // or the village gets one clean beat on screen (companion). Reduced motion
@@ -545,7 +547,9 @@ export function IntroCinematic({
         <div
             className={`icx-root is-beat-${openingBeat} ${inFilm ? "is-film" : ""} ${companionMode ? "is-companion" : ""} ${revealing ? "is-revealing" : ""} ${rumbling && !reduced ? "is-rumbling" : ""}`}
             role="dialog"
+            ref={stageRef}
             tabIndex={-1}
+            onKeyDown={handleStageTab}
             aria-modal="true"
             aria-label={companionMode ? "Companion introduction" : "Shinobi Journey opening cinematic"}
             data-gamepad-mode="visual-novel"
@@ -691,7 +695,7 @@ export function IntroCinematic({
             )}
 
             {phase.kind === "dialogue" && line && curtainUp && (
-                <div className="icx-dialogue" role="dialog" aria-live="polite">
+                <div className="icx-dialogue" aria-live="polite">
                     {line.speaker === "fox" && <span className="icx-speaker">{line.label ?? FOX_NAME}</span>}
                     {/* The animated slice is aria-hidden; screen readers get the
                         whole line once instead of a re-announcement per tick. */}
@@ -712,7 +716,7 @@ export function IntroCinematic({
                     {typingDone && !companionMode && phase.stage === "pre" && phase.idx === 0 && (
                         <span className="icx-tap-hint">Tap anywhere to continue</span>
                     )}
-                    {typingDone && <span className="icx-advance">▼</span>}
+                    {typingDone && <span className="icx-advance" aria-hidden="true">▼</span>}
                 </div>
             )}
 

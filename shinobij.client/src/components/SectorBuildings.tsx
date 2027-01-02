@@ -33,8 +33,16 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
     const[materials,setMaterials]=useState<{rows:BuildingMaterialRow[];recipeId?:string}|null>(null),[destination,setDestination]=useState<BuildingPoint>();
     const[resumeRepair,setResumeRepair]=useState<{buildingId:string;target:BuildingPoint}|null>(null);
     const anchor=useRef<HTMLSpanElement>(null),[hudHost,setHudHost]=useState<HTMLElement|null>(null);
-    useLayoutEffect(()=>{setHudHost(anchor.current?.closest<HTMLElement>('main.tile-scene')??null);},[]);
+    useLayoutEffect(()=>{setHudHost(anchor.current?.closest<HTMLElement>('section.tile-scene')??null);},[]);
     const walkRef=useRef(walk);useEffect(()=>{walkRef.current=walk;},[walk]);
+    // Give the dialog its return target even when WebKit leaves a tapped
+    // button unfocused. Keep the terrain still as the counter opens.
+    function openFromMap(button: HTMLButtonElement, buildingId: string, firstTab: 'welcome' | 'work') {
+        button.focus({ preventScroll: true });
+        setOpened({ buildingId });
+        setTab(firstTab);
+        setMaterials(null);
+    }
     useEffect(()=>subscribeBuildingCounter(request=>{setOpened(request);setTab('welcome');setMaterials(null);}),[]);
     useEffect(()=>{if(!opened)return;const id=window.setInterval(()=>setNow(serverNow()),500);return()=>clearInterval(id);},[opened]);
     useEffect(()=>{if(!opened)return;const building=sectorBuilding(opened.buildingId);if(building)void api.inspect(building.sector);
@@ -123,7 +131,7 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
             data-painted-approach={roof ? building.approach : undefined}
             className={`sector-building-threshold building-${building.kind}${Math.abs((point.col+.5)/12*100-building.left)<14&&Math.abs((point.row+.5)/12*100-building.top)<6?' is-player-at-label':''}`} data-building-id={building.id} data-footprint={building.footprint.join(' ')}
             style={{left:`${bounds.left}%`,top:`${bounds.top}%`,width:`${bounds.width}%`,height:`${bounds.height}%`}}
-            title={api.details[building.id]?.purpose ?? `Visit ${building.name}`} aria-label={`Visit ${building.name}${api.details[building.id]?.purpose ? ' · ' + api.details[building.id].purpose : ''}`} onClick={()=>{setOpened({buildingId:building.id});setTab('welcome');setMaterials(null);}}>
+            title={api.details[building.id]?.purpose ?? `Visit ${building.name}`} aria-label={`Visit ${building.name}${api.details[building.id]?.purpose ? ' · ' + api.details[building.id].purpose : ''}`} onClick={event => openFromMap(event.currentTarget, building.id, 'welcome')}>
             {building.id==='saltstair-net-rack' && <span aria-hidden="true" className={'coast-net-rack stage-'+(api.details[building.id]?.shared.stage??0)} />}
             {roadSign && !roof && <img className="sector-building-road-sign" src="/landmarks/trail-sign.webp" alt=""/>}
             {building.kind==='road-place'&&!building.restorationSite&&!!api.details[building.id]?.shared.stage&&<span className={`sector-building-maintenance-seal maintenance-${api.details[building.id].shared.stage}`} aria-hidden="true">{['','I','II','III'][api.details[building.id].shared.stage]}</span>}
@@ -132,10 +140,10 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
                 <span className="sector-building-condition">{condition(building)}</span>
             </span>
         </button>;})}
-        {hudHost&&createPortal(<button className="sector-building-work-chip" type="button" onClick={()=>{setOpened({buildingId:order?.buildingId??'road-book'});setTab('work');setMaterials(null);}}>
+        {hudHost&&createPortal(<button className="sector-building-work-chip" type="button" onClick={event => openFromMap(event.currentTarget, order?.buildingId ?? 'road-book', 'work')}>
             <span>Work book</span> {order&&work?`${work.target.label} · S${work.target.sector}`:'Your saved road record'}
         </button>,hudHost)}
-        {order&&work&&work.target.sector===sector&&<button type="button" className="sector-building-work-point" style={{left:`${(work.target.tile%12+.5)/12*100}%`,top:`${(Math.floor(work.target.tile/12)+.5)/12*100}%`}} aria-label={`Work point: ${work.target.label}`} onClick={()=>{setOpened({buildingId:order.buildingId});setTab('work');setMaterials(null);}}>◇</button>}
+        {order&&work&&work.target.sector===sector&&<button type="button" className="sector-building-work-point" style={{left:`${(work.target.tile%12+.5)/12*100}%`,top:`${(Math.floor(work.target.tile/12)+.5)/12*100}%`}} aria-label={`Work point: ${work.target.label}`} onClick={event => openFromMap(event.currentTarget, order.buildingId, 'work')}>◇</button>}
         <Modal open={!!opened} onClose={()=>{setOpened(null);setMaterials(null);}} title={selected?.name??(opened?.buildingId==='road-book'?'Your road book':'Building counter')} size="lg" className="building-counter-modal">
             {!selected&&opened?.buildingId==='road-book'&&<div className="building-counter"><BuildingWorkHistory progress={savedProgress}/></div>}
             {!selected&&opened?.buildingId!=='road-book'&&<div className="building-counter"><p role="status">{api.error||'The keeper is opening the counter book…'}</p>

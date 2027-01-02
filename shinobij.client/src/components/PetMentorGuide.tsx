@@ -45,7 +45,7 @@ function initialLesson(character: Character, requested?: PetTutorialLessonId): P
 function lockLabel(lesson: PetTutorialLesson, character: Character): string {
     const needs: string[] = [];
     if (character.level < lesson.minLevel) needs.push(`level ${lesson.minLevel}`);
-    if (character.pets.length < lesson.minPets) needs.push(`${lesson.minPets} pets`);
+    if (character.pets.length < lesson.minPets) needs.push(lesson.minPets === 1 ? "1 pet" : `${lesson.minPets} pets`);
     return needs.length ? `Needs ${needs.join(" and ")}` : "Ready";
 }
 
@@ -171,9 +171,9 @@ export function PetMentorGuide({
                         <img src={kuroPortrait} alt="" />
                     </div>
                     <div className="pet-mentor-hero-copy">
-                        <span className="pet-mentor-kicker">Wandering beastmaster · persistent field course</span>
+                        <span className="pet-mentor-kicker">Pet battle field guide</span>
                         <h2 id={titleId}>{PET_MENTOR_NAME} &amp; Kuro</h2>
-                        <p id={descriptionId}>Seven complete lessons, delivered when your level and roster can actually use them. Review any unlocked chapter whenever you need it.</p>
+                        <p id={descriptionId}>Seven lessons in pet combat. More open as you level up and recruit companions.</p>
                     </div>
                     <button type="button" className="pet-mentor-close" onClick={onClose} aria-label="Close Tomoe's field guide">×</button>
                     <div
@@ -233,7 +233,7 @@ export function PetMentorGuide({
                             </figcaption>
                         </figure>
 
-                        <div className="pet-mentor-page-dots" aria-label="Lesson pages">
+                        <div className="pet-mentor-page-dots" role="group" aria-label="Lesson pages">
                             {lesson.pages.map((entry, index) => (
                                 <button
                                     type="button"
@@ -260,11 +260,11 @@ export function PetMentorGuide({
                             <button type="button" className="pet-mentor-secondary" disabled={pageIndex === 0} onClick={() => setPageIndex((page) => Math.max(0, page - 1))}>← Previous</button>
                             <span className="pet-mentor-level-note">Unlock: level {lesson.minLevel}{lesson.minPets > 1 ? ` · ${lesson.minPets} pets` : ""}</span>
                             {!isLastPage ? (
-                                <button type="button" className="pet-mentor-primary" onClick={() => setPageIndex((page) => Math.min(lesson.pages.length - 1, page + 1))}>Next lesson page →</button>
+                                <button type="button" className="pet-mentor-primary ui-btn--primary" onClick={() => setPageIndex((page) => Math.min(lesson.pages.length - 1, page + 1))}>Next lesson page →</button>
                             ) : (
                                 <div className="pet-mentor-final-actions">
                                     {!lessonComplete ? <button type="button" className="pet-mentor-secondary" onClick={finishAndContinue}>{nextIncompleteLesson ? "Complete lesson & continue" : "Complete lesson"}</button> : null}
-                                    <button type="button" className="pet-mentor-primary" onClick={goToPractice}>{lessonComplete ? lesson.practiceLabel : `Complete & ${lesson.practiceLabel}`} →</button>
+                                    <button type="button" className="pet-mentor-primary ui-btn--primary" onClick={goToPractice}>{lessonComplete ? lesson.practiceLabel : `Complete & ${lesson.practiceLabel}`} →</button>
                                 </div>
                             )}
                         </footer>

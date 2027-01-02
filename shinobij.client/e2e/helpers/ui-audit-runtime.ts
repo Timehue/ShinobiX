@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from "@playwright/test";
 import { LATEST_PATCH_NOTE } from "../../src/data/patch-notes";
+import { gunzipSync } from "node:zlib";
 import { PUBLIC_CAPABILITY_IDS } from "../../../shared/public-capabilities";
 import { worldPositionModel } from "../../../shared/continuous-world-layout";
 import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
@@ -171,6 +172,11 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
                     .map(node => [node.id, { remaining: RESOURCE_NODE_ATTEMPTS, refillAt: 0 }]),
             ) });
         }
+        // There is no pending Warfront in the menu fixture. An empty JSON
+        // object would look like a malformed saved battle and trigger recovery.
+        if (path === "/api/pet/warfront-start" && request.method() === "POST" && request.postDataJSON()?.resumeOnly === true) {
+            return route.fulfill({ status: 204 });
+        }
         if (path === "/api/missions/ai-fight-start" && request.method() === "POST") {
             const body = request.postDataJSON();
             // No saved fight is the server's empty 204 response. The generic
@@ -213,7 +219,11 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
         if (normalizedPath === `/api/save/${accountName.toLowerCase()}`) {
             if (request.method() === "GET") return json(route, { ...save, _saveVersion: saveVersion });
 
-            const incoming = request.postDataJSON() as UiAuditSave;
+            // Large characters autosave as gzip. Match the server's inflated
+            // body limit before applying the same version and movement checks.
+            const incoming: UiAuditSave = request.headers()["content-encoding"] === "gzip"
+                ? JSON.parse(gunzipSync(request.postDataBuffer()!, { maxOutputLength: 1024 * 1024 }).toString("utf8"))
+                : request.postDataJSON();
             const baseVersion = Number(incoming._baseSaveVersion);
             if (!Number.isSafeInteger(baseVersion) || baseVersion !== saveVersion) {
                 saveConflictCount += 1;

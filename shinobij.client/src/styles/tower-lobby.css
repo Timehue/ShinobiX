@@ -97,11 +97,12 @@
 }
 
 .tower-route-option strong {
-    overflow: hidden;
+    min-width: 0;
     color: var(--sj-text-primary);
     font-size: 0.82rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .tower-route-option small {
@@ -434,7 +435,7 @@
     display: block;
     margin-bottom: 2px;
     color: var(--sj-gold-bright);
-    font-size: 0.66rem;
+    font-size: 11px;
     font-weight: 900;
     letter-spacing: 0.13em;
     text-transform: uppercase;
@@ -471,7 +472,7 @@
 
 .tower-ready-room-status-stack small {
     color: var(--sj-text-secondary);
-    font-size: 0.62rem;
+    font-size: 12px;
     font-weight: 750;
 }
 
@@ -642,10 +643,12 @@
 .tower-story-floor-item { min-width: 0; }
 .tower-story-floor-card {
     position: relative;
-    display: flex;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: 4px 10px;
     width: 100%;
+    height: 100%;
     min-height: 68px;
     padding: 0.65rem 0.7rem 0.65rem 0.85rem;
     overflow: hidden;
@@ -667,7 +670,7 @@
     transform: translateY(-1px);
 }
 .tower-story-floor-card.is-recommended:not(.is-selected) { border-color: color-mix(in srgb, var(--tower-floor-accent) 68%, #b8975a); }
-.tower-story-floor-card.is-locked { opacity: 0.68; }
+.tower-story-floor-card.is-locked { opacity: 0.9; }
 .tower-story-floor-stripe {
     position: absolute;
     inset: 0 auto 0 0;
@@ -678,7 +681,7 @@
     display: grid;
     width: 44px;
     height: 44px;
-    flex: 0 0 44px;
+    grid-row: 1 / 3;
     place-items: center;
     border-radius: 8px;
     font-size: 1.25rem;
@@ -692,18 +695,37 @@
 }
 .tower-story-floor-icon img { width: 100%; height: 100%; object-fit: contain; }
 .tower-story-floor-art-fallback { display: none; }
-.tower-story-floor-copy { display: grid; gap: 3px; min-width: 0; flex: 1 1 auto; }
-.tower-story-floor-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tower-story-floor-name {
+    grid-column: 2 / -1;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 3px 6px;
+    align-items: baseline;
+    align-self: end;
+}
 .tower-story-floor-name strong { color: var(--tower-floor-accent); font-size: 0.72rem; letter-spacing: 0.04em; }
-.tower-story-floor-name b { overflow: hidden; color: var(--sj-text-primary); font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
-.tower-story-floor-details { overflow: hidden; color: var(--sj-text-secondary); font-size: 0.67rem; text-overflow: ellipsis; white-space: nowrap; }
+.tower-story-floor-name b, .tower-story-floor-details {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    line-height: 1.25;
+}
+.tower-story-floor-name b { color: var(--sj-text-primary); font-size: 0.85rem; }
+.tower-story-floor-details { color: var(--sj-text-secondary); font-size: 0.75rem; }
+.tower-story-milestone {
+    grid-column: 2;
+    color: var(--tower-floor-accent);
+    font-size: 0.66rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
 .tower-story-floor-state {
-    flex: 0 0 auto;
+    justify-self: end;
     padding: 3px 6px;
     border: 1px solid var(--sj-border-soft);
     border-radius: 999px;
     color: var(--sj-text-secondary);
-    font-size: 0.59rem;
+    font-size: 0.65rem;
     font-weight: 850;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -798,7 +820,7 @@
 .tower-ready-room-readiness > header > div > span,
 .tower-ready-room-path > span {
     color: var(--sj-gold-bright);
-    font-size: 0.62rem;
+    font-size: 11px;
     font-weight: 900;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -902,7 +924,7 @@
 .tower-ready-room-path > p {
     margin: 0;
     color: var(--sj-text-secondary);
-    font-size: 0.68rem;
+    font-size: 13px;
     line-height: 1.45;
 }
 
@@ -922,7 +944,7 @@
 }
 
 .tower-ready-room-create button > span { font-size: 0.79rem; }
-.tower-ready-room-create button small { color: var(--sj-text-primary); font-size: 0.65rem; font-weight: 600; line-height: 1.3; }
+.tower-ready-room-create button small { color: var(--sj-text-primary); font-size: 12px; font-weight: 600; line-height: 1.3; }
 .tower-ready-room .tower-ready-room-spire-path {
     border-color: rgba(251, 146, 60, 0.64);
     background: var(--sj-surface);
@@ -1239,7 +1261,7 @@
 .spire-practice-note {
     flex-basis: 100%;
     color: var(--sj-text-secondary);
-    font-size: 0.65rem;
+    font-size: 13px;
     line-height: 1.35;
 }
 
@@ -1372,3 +1394,10 @@
 .tower-best-table table { width:100%; border-collapse:collapse; font-size:.74rem; text-align:left; }
 .tower-best-table th,.tower-best-table td { padding:8px; border-bottom:1px solid #344355; white-space:nowrap; }
 @media(max-width:640px) { .tower-honors { grid-template-columns:repeat(2,minmax(0,1fr)); } .tower-records { padding:12px; } }
+
+/* Keep a focused shortcut destination and its outline below the viewport edge. */
+#tower-endless-title,
+#tower-spire-title,
+#tower-story-floors-title {
+    scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px));
+}

@@ -51,9 +51,9 @@ export function ShinobiOutpost(props: ComponentProps<typeof HunterBoard>) {
         <div role="tablist" aria-label="Outpost activities" className="outpost-tabs">
             {/* Five tabs must fit a phone, so woodcutting takes the short name its loadout slot uses. */}
             {(['hunting', 'fishing', 'mining', 'harvesting', 'woodcutting'] as const).map(value => <button type="button" key={value} role="tab" id={`outpost-tab-${value}`} onKeyDown={handleHorizontalTabKeyDown}
-                aria-selected={tab === value} aria-controls={`outpost-panel-${value}`} tabIndex={tab === value ? 0 : -1} onClick={() => selectTab(value)}>{value === 'woodcutting' ? 'Felling' : value[0].toUpperCase() + value.slice(1)}</button>)}
+                aria-selected={tab === value} aria-controls="outpost-panel" tabIndex={tab === value ? 0 : -1} onClick={() => selectTab(value)}>{value === 'woodcutting' ? 'Felling' : value[0].toUpperCase() + value.slice(1)}</button>)}
         </div>
-        <div role="tabpanel" id={`outpost-panel-${tab}`} aria-labelledby={`outpost-tab-${tab}`}>
+        <div role="tabpanel" id="outpost-panel" aria-labelledby={`outpost-tab-${tab}`}>
             {tab === 'hunting' ? <HunterBoard {...props} />
                 : <OutpostResourcePanel activity={tab} character={props.character} {...panel} />}
         </div>

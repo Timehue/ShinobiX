@@ -489,7 +489,7 @@ export function CinematicVisualNovelStage({
                     <strong>{pageTitle}</strong>
                 </div>
                 <div className="cvn-top-actions">
-                    <span className="cvn-progress" aria-label={`${progressLabel} ${pageIndex + 1} of ${pageCount}, line ${lineIndex + 1} of ${lineCount}`}>
+                    <span className="cvn-progress" role="img" aria-label={`${progressLabel} ${pageIndex + 1} of ${pageCount}, line ${lineIndex + 1} of ${lineCount}`}>
                         {String(pageIndex + 1).padStart(2, "0")} / {String(pageCount).padStart(2, "0")}
                     </span>
                     <button
@@ -505,7 +505,7 @@ export function CinematicVisualNovelStage({
                             className="cvn-icon-control cvn-settings-toggle"
                             aria-label="Visual novel settings"
                             aria-expanded={settingsOpen}
-                            aria-controls={settingsMenuId}
+                            aria-controls={settingsOpen ? settingsMenuId : undefined}
                             onClick={() => {
                                 setSettingsOpenKey((openKey) => openKey === settingsKey ? "" : settingsKey);
                             }}
@@ -551,7 +551,7 @@ export function CinematicVisualNovelStage({
                 </div>
             )}
 
-            <main className="cvn-stage">
+            <div className="cvn-stage">
                 {!left.hidden && (
                     <figure className={actorClass("left", left)}>
                         <ActorPortrait actor={left} side="left" />
@@ -564,7 +564,7 @@ export function CinematicVisualNovelStage({
                         <figcaption>{right.name.toLowerCase() === "player" ? "You" : right.name}</figcaption>
                     </figure>
                 )}
-            </main>
+            </div>
 
             <section ref={dialogueRef} className="cvn-dialogue-shell">
                 <span className="ui-sr-only" aria-live="polite" aria-atomic="true">

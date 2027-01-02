@@ -8,7 +8,7 @@ function duration(ms: number) {
 export function ShrineControlTimes({ objective, villages }: { objective: CampaignObjective; villages: string[] }) {
     const times = villages.map(village => Math.max(0, objective.controlTimeMs?.[village] ?? 0));
     const total = times.reduce((sum, ms) => sum + ms, 0);
-    return <div className="shrine-control-times" aria-label="Uncontested control time">
+    return <div className="shrine-control-times" role="group" aria-label="Uncontested control time">
         {villages.map((village, index) => <span key={village}>
             <strong>{village}</strong> {duration(times[index])}
             <i aria-hidden="true"><b style={{ width: `${total ? 100 * times[index] / total : 0}%` }} /></i>

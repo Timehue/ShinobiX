@@ -682,13 +682,11 @@ button.chronicle-card {
   text-shadow: 0 1px 2px #000;
 }
 
-.chronicle-card.compact .chronicle-card__text,
-.chronicle-card.compact .chronicle-card__line,
-.chronicle-card.compact .chronicle-card__dossier,
-.chronicle-card.compact .chronicle-card__stats,
-.chronicle-card.compact .chronicle-card__support-kind,
-.chronicle-card.compact .chronicle-card__footer,
-.chronicle-card.compact .chronicle-card__discipline {
+.chronicle-card.compact :is(
+  .chronicle-card__text, .chronicle-card__line, .chronicle-card__dossier,
+  .chronicle-card__stats, .chronicle-card__support-kind, .chronicle-card__footer,
+  .chronicle-card__discipline
+) {
   display: none;
 }
 .chronicle-card.compact {
@@ -898,14 +896,8 @@ button.chronicle-card {
   padding-inline: 28px;
   overflow: hidden;
 }
-.chronicle-opponent-hand__card {
-  width: 48px;
-}
 .chronicle-opponent-hand__card:first-child {
   margin-left: 0;
-}
-.chronicle-opponent-hand .chronicle-card {
-  width: 48px;
 }
 .chronicle-opponent-hand > b {
   z-index: 2;
@@ -1711,8 +1703,6 @@ button.chronicle-card {
   flex: 0 0 auto;
   transition: transform 0.15s ease;
 }
-@media (hover: hover) {
-}
 .chronicle-actions {
   display: flex;
   align-items: center;
@@ -1865,7 +1855,7 @@ button.chronicle-card {
   border-radius: 999px;
   background: rgba(6, 12, 20, 0.92);
   color: #f4e6c4;
-  font: 800 11px/1 "Source Sans 3", sans-serif;
+  font: 800 11px/1 "SJ Sans", sans-serif;
   font-variant-numeric: tabular-nums;
   text-align: center;
   pointer-events: none;
@@ -2140,9 +2130,6 @@ button.chronicle-card {
   font-family: var(--font-display);
 }
 @media (max-width: 1100px) {
-  .chronicle-duel-stage {
-    grid-template-columns: minmax(0, 1fr) 106px;
-  }
   .chronicle-playmat {
     grid-column: 1;
     grid-row: 1;
@@ -2166,18 +2153,11 @@ button.chronicle-card {
     grid-row: 2 / span 2;
     width: 150px;
   }
-  .chronicle-card-detail-panel__zoom > .chronicle-card {
-    width: 150px;
-  }
 
 }
 @media (min-width: 1101px) and (min-height: 760px) {
-  .chronicle-table {
-    padding: 8px 10px;
-  }
   .chronicle-room-banner {
     margin-bottom: 6px;
-    padding: 5px 10px;
   }
   .chronicle-duel-status,
   .chronicle-player-bar {
@@ -2192,15 +2172,7 @@ button.chronicle-card {
     gap: 7px !important;
   }
   .chronicle-opponent-hand {
-    min-height: 48px;
     margin-bottom: 4px;
-  }
-  .chronicle-opponent-hand__card,
-  .chronicle-opponent-hand .chronicle-card {
-    width: 44px;
-  }
-  .chronicle-opponent-hand__card {
-    margin-left: -20px;
   }
   .chronicle-phase-rail {
     margin-bottom: 6px;
@@ -2208,19 +2180,12 @@ button.chronicle-card {
   .chronicle-phase-rail li {
     padding-block: 4px;
   }
-  .chronicle-duel-stage {
-    grid-template-columns: minmax(200px, 244px) minmax(0, 1fr) 96px;
-    gap: 7px;
-  }
   .chronicle-card-detail-panel {
     gap: 5px;
     padding: 7px;
   }
   .chronicle-card-detail-panel > .eyebrow {
     padding-bottom: 4px;
-  }
-  .chronicle-card-detail-panel__zoom {
-    gap: 4px;
   }
   .chronicle-card-detail-panel__zoom > .chronicle-card {
     max-width: 220px;
@@ -2242,41 +2207,13 @@ button.chronicle-card {
     margin-block: 3px;
   }
   .chronicle-field-divider {
-    min-height: 64px;
     margin-block: 4px;
-    padding: 4px;
-  }
-  .chronicle-field-zone {
-    min-height: 56px;
-    padding: 4px;
-  }
-  .chronicle-field-zone__empty {
-    min-height: 42px;
-  }
-  .chronicle-active-field .chronicle-card {
-    width: 38px;
-  }
-  .chronicle-pile-rail {
-    gap: 5px;
-    padding: 5px;
-  }
-  .chronicle-pile-zone {
-    min-height: 66px;
-    padding: 4px;
-  }
-  .chronicle-pile-card-back,
-  .chronicle-pile-mark {
-    width: 34px;
   }
   .chronicle-player-bar {
     margin-block: 5px;
   }
   .chronicle-hand {
     margin-top: 4px;
-    padding: 7px 6px 5px;
-  }
-  .chronicle-hand .chronicle-card {
-    width: clamp(88px, 12vmin, 144px);
   }
   .chronicle-actions {
     margin-top: 6px;
@@ -2298,12 +2235,8 @@ button.chronicle-card {
   .chronicle-header {
     margin-bottom: 6px;
   }
-  .chronicle-table {
-    padding: 6px 8px;
-  }
   .chronicle-room-banner {
     margin-bottom: 3px;
-    padding: 3px 8px;
   }
   .chronicle-duel-status,
   .chronicle-player-bar {
@@ -2318,20 +2251,8 @@ button.chronicle-card {
     grid-template-columns: 38px minmax(0, 1fr);
     gap: 6px !important;
   }
-  .chronicle-combatant b {
-    min-width: 78px;
-    padding: 3px 7px;
-  }
   .chronicle-opponent-hand {
-    min-height: 40px;
     margin-bottom: 2px;
-  }
-  .chronicle-opponent-hand__card,
-  .chronicle-opponent-hand .chronicle-card {
-    width: 36px;
-  }
-  .chronicle-opponent-hand__card {
-    margin-left: -16px;
   }
   .chronicle-phase-rail {
     margin-bottom: 3px;
@@ -2339,19 +2260,12 @@ button.chronicle-card {
   .chronicle-phase-rail li {
     padding-block: 2px;
   }
-  .chronicle-duel-stage {
-    grid-template-columns: minmax(184px, 216px) minmax(0, 1fr) 84px;
-    gap: 5px;
-  }
   .chronicle-card-detail-panel {
     gap: 3px;
     padding: 5px;
   }
   .chronicle-card-detail-panel > .eyebrow {
     padding-bottom: 2px;
-  }
-  .chronicle-card-detail-panel__zoom {
-    gap: 2px;
   }
   .chronicle-card-detail-panel__zoom > .chronicle-card {
     max-width: 180px;
@@ -2368,48 +2282,13 @@ button.chronicle-card {
     margin-block: 1px;
   }
   .chronicle-field-divider {
-    min-height: 58px;
     margin-block: 3px;
-    padding: 3px;
-  }
-  .chronicle-field-zone {
-    min-height: 50px;
-    padding: 3px;
-  }
-  .chronicle-field-zone__empty {
-    min-height: 42px;
-  }
-  .chronicle-active-field {
-    gap: 5px;
-  }
-  .chronicle-active-field .chronicle-card {
-    width: 36px;
-  }
-  .chronicle-battle-message {
-    gap: 2px;
-    padding: 3px 6px;
-  }
-  .chronicle-pile-rail {
-    gap: 3px;
-    padding: 3px;
-  }
-  .chronicle-pile-zone {
-    min-height: 48px;
-    padding: 2px;
-  }
-  .chronicle-pile-card-back,
-  .chronicle-pile-mark {
-    width: 27px;
   }
   .chronicle-player-bar {
     margin-block: 3px;
   }
   .chronicle-hand {
     margin-top: 2px;
-    padding: 5px 4px 3px;
-  }
-  .chronicle-hand .chronicle-card {
-    width: clamp(78px, 10.4vmin, 124px);
   }
   .chronicle-actions {
     margin-top: 3px;
@@ -2452,12 +2331,6 @@ button.chronicle-card {
   .chronicle-health-meter {
     width: 100%;
   }
-  .chronicle-opponent-hand {
-    min-height: 48px;
-  }
-  .chronicle-duel-stage {
-    grid-template-columns: 1fr;
-  }
   .chronicle-playmat,
   .chronicle-pile-rail,
   .chronicle-card-detail-panel {
@@ -2474,19 +2347,11 @@ button.chronicle-card {
   .chronicle-pile-rail__spacer {
     display: none;
   }
-  .chronicle-pile-zone {
-    min-height: 82px;
-  }
-  .chronicle-pile-zone.opponent {
-    transform: none;
-  }
   .chronicle-card-detail-panel {
     display: none;
   }
   .chronicle-mobile-card-zoom {
     display: flex;
-    width: 100%;
-    min-height: 44px;
     align-items: center;
     justify-content: center;
     margin-top: 8px;
@@ -2503,12 +2368,8 @@ button.chronicle-card {
   .chronicle-room-banner small {
     text-align: center;
   }
-  .chronicle-phase-rail {
-    gap: 3px;
-  }
   .chronicle-phase-rail li {
     display: block;
-    padding: 6px 3px;
     text-align: center;
   }
   .chronicle-phase-rail span {
@@ -2524,12 +2385,6 @@ button.chronicle-card {
   .chronicle-zone {
     padding: 2px;
     min-height: 70px;
-  }
-  .chronicle-field-divider {
-    grid-template-columns: 1fr;
-  }
-  .chronicle-zone-row.opponent .chronicle-card {
-    transform: none;
   }
   .chronicle-deck {
     grid-template-columns: 1fr;
@@ -2927,7 +2782,7 @@ button.chronicle-card {
   display: grid;
   grid-template-columns:
     minmax(188px, 0.7fr) minmax(260px, 1.45fr)
-    minmax(250px, 0.9fr) 42px;
+    minmax(250px, 0.9fr) 48px;
   align-items: stretch;
   gap: 6px;
   min-height: 112px;
@@ -3090,8 +2945,7 @@ button.chronicle-card {
   align-items: center;
 }
 .chronicle-utility-trigger {
-  width: 38px;
-  min-height: 40px;
+  width: 48px;
   overflow: hidden;
   border: 1px solid rgba(117, 139, 154, 0.45);
   padding: 0;
@@ -3126,7 +2980,6 @@ button.chronicle-card {
   font-family: var(--font-display);
 }
 .chronicle-utility-menu button {
-  min-height: 38px;
   border: 1px solid #455565;
   border-radius: 7px;
   background: var(--sj-surface-high);
@@ -3137,6 +2990,10 @@ button.chronicle-card {
 .chronicle-utility-menu button.danger {
   border-color: #8e464b;
   color: #ffb3b6;
+}
+.chronicle-shell--duel-active .chronicle-utility-trigger,
+.chronicle-shell--duel-active .chronicle-utility-menu button {
+  min-height: 48px;
 }
 
 /* Peripheral history is available as a drawer, never a column of page height. */
@@ -3536,9 +3393,7 @@ button.chronicle-card {
 .chronicle-shell--duel-active {
   padding: 4px;
 }
-.chronicle-shell--duel-active > .chronicle-header,
-.chronicle-shell--duel-active > .chronicle-tabs,
-.chronicle-shell--duel-active > .chronicle-scribe-note {
+.chronicle-shell--duel-active > :is(.chronicle-header, .chronicle-tabs, .chronicle-scribe-note) {
   display: none;
 }
 /* A Keeper's Path duel is its own full-screen encounter (CardClashDuel) drawn
@@ -3547,9 +3402,7 @@ button.chronicle-card {
 .chronicle-shell--hosting-duel {
   padding: 0;
 }
-.chronicle-shell--hosting-duel > .chronicle-header,
-.chronicle-shell--hosting-duel > .chronicle-tabs,
-.chronicle-shell--hosting-duel > .chronicle-scribe-note {
+.chronicle-shell--hosting-duel > :is(.chronicle-header, .chronicle-tabs, .chronicle-scribe-note) {
   display: none;
 }
 .chronicle-room-banner__actions {
@@ -3576,7 +3429,7 @@ button.chronicle-card {
   background: rgba(9, 19, 27, 0.88);
   padding: 4px 8px;
   color: #c9d7df;
-  font-size: 0.56rem;
+  font-size: 0.75rem;
   font-weight: 900;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -4065,7 +3918,7 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     grid-template-columns: minmax(0, 1fr) 72px;
   }
   .chronicle-shell--duel-active .chronicle-player-console {
-    grid-template-columns: minmax(158px, 0.65fr) minmax(220px, 1.2fr) minmax(180px, 0.85fr) 38px;
+    grid-template-columns: minmax(158px, 0.65fr) minmax(220px, 1.2fr) minmax(180px, 0.85fr) 48px;
     gap: 4px;
   }
   .chronicle-shell--duel-active .chronicle-player-bar .chronicle-duelist-avatar {
@@ -5117,7 +4970,7 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     border-radius: 0;
   }
   .chronicle-shell--duel-active .chronicle-room-banner {
-    min-height: 44px;
+    min-height: 48px;
     padding: 0 4px;
     margin: 0;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -5129,7 +4982,7 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     font-size: 12px;
   }
   .chronicle-shell--duel-active .chronicle-room-banner__actions button {
-    min-height: 44px;
+    min-height: 48px;
     font-size: 12px;
   }
   .chronicle-shell--duel-active .chronicle-duel-status {
@@ -5241,9 +5094,6 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
   .chronicle-shell--duel-active .chronicle-active-field .chronicle-card {
     width: 44px;
   }
-  .chronicle-shell--duel-active .chronicle-utility-trigger {
-    width: 44px;
-  }
   .chronicle-shell--duel-active .chronicle-playmat .chronicle-zone > small {
     font-size: clamp(9px, 2.7vw, 12px);
     max-width: calc(100% - 2px);
@@ -5323,7 +5173,7 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     grid-template-columns: 1fr auto;
     gap: 3px 8px;
     align-items: center;
-    padding: 6px 48px 6px 6px;
+    padding: 6px 52px 6px 6px;
     border-left: 3px solid #e3bd76;
     color: #f4dfb5;
   }
@@ -5347,7 +5197,7 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
   .chronicle-shell--duel-active .chronicle-player-bar {
     display: flex;
     min-height: 40px;
-    padding-right: 48px;
+    padding-right: 52px;
   }
   .chronicle-player-bar .eyebrow, .chronicle-player-bar > div:last-child, .chronicle-player-bar .chronicle-duelist-avatar {
     display: none;
@@ -5440,7 +5290,6 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     font-size: 14px;
   }
   .chronicle-shell--duel-active .chronicle-utility-menu button {
-    min-height: 44px;
     font-size: 14px;
   }
   .chronicle-shell--duel-active .chronicle-hand .chronicle-card,
@@ -5465,12 +5314,18 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     right: 4px;
     top: 4px;
     bottom: auto;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
   }
+  /* The player console scrolls independently in landscape. Keep the popup
+     in the viewport, clear of the command dock and the options trigger. */
   .chronicle-shell--duel-active .chronicle-utility-menu {
-    bottom: 48px;
-    width: min(280px, 85vw);
+    position: fixed;
+    right: calc(64px + env(safe-area-inset-right));
+    bottom: calc(var(--chronicle-dock-height, 64px) + env(safe-area-inset-bottom) + 8px);
+    width: min(280px, 100vw - 72px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - var(--chronicle-dock-height, 64px) - 16px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+    overflow: auto;
   }
   .chronicle-shell--duel-active .chronicle-log {
     position: static;
@@ -5532,7 +5387,10 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
   .chronicle-binder .chronicle-card, .chronicle-deck .chronicle-card.compact {
     width: 100%;
   }
-  .chronicle-binder .chronicle-card__dossier, .chronicle-binder .chronicle-card__text, .chronicle-binder .chronicle-card__footer, .chronicle-binder .chronicle-card__discipline, .chronicle-binder .chronicle-card__stats, .chronicle-binder .chronicle-card__support-kind {
+  .chronicle-binder :is(
+    .chronicle-card__dossier, .chronicle-card__text, .chronicle-card__footer,
+    .chronicle-card__discipline, .chronicle-card__stats, .chronicle-card__support-kind
+  ) {
     display: none;
   }
   .chronicle-binder .chronicle-card {
@@ -5663,6 +5521,7 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     justify-content: flex-start;
   }
   .chronicle-shell--duel-active .chronicle-command-dock { left: auto; right: calc(env(safe-area-inset-right) + 5px); width: var(--chron-console-width); }
+  .chronicle-shell--duel-active .chronicle-utility-menu { width: min(280px, var(--chron-console-width) - 72px); }
   .chronicle-shell--duel-active .chronicle-hand { height: 140px; min-height: 140px; padding: 13px 5px 4px; gap: 6px; }
 
   .chronicle-shell--duel-active .chronicle-playmat {

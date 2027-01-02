@@ -53,11 +53,11 @@ function poolPercent(current: number, max: number) {
 export function Cafeteria({
     character: committedCharacter,
     onVersionedCharacter,
-    onBack, settlement,
+    onBack, settlement, tip,
 }: {
     character: Character;
     onVersionedCharacter: VersionedCharacterCommit;
-    onBack: () => void; settlement?: string;
+    onBack: () => void; settlement?: string; tip?: React.ReactNode;
 }) {
     const character = useLiveVitals(committedCharacter); // idle regen ticks arrive here, not through an App render
     const [busyMeal, setBusyMeal] = useState<CafeteriaMealId | null>(null);
@@ -140,6 +140,7 @@ export function Cafeteria({
     return (
         <div className="card civic-facility-screen cafeteria-screen">
             <FacilityHero
+                tip={tip}
                 facility="cafeteria"
                 eyebrow={settlement ?? `${character.village} · Commons`} backLabel={settlement}
                 title="Noodle Den"

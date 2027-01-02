@@ -98,12 +98,12 @@ export function AdminWorldCrisisControlPanel({ adminPw, config }: { adminPw: str
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     <input type="number" min={config.targetRange[0]} max={config.targetRange[1]} value={target} onChange={(event) => setTarget(event.target.value)} aria-label="Defense target per village" style={{ width: 110 }} />
                     <button disabled={busy || (crisis.status !== "armed" && crisis.status !== "dormant")} onClick={() => void act("set-target")}>Set Target / Village</button>
-                    <input value={creditPlayer} onChange={(event) => setCreditPlayer(event.target.value)} placeholder={config.creditPlaceholder} style={{ minWidth: 200 }} />
+                    <input aria-label={config.creditPlaceholder} value={creditPlayer} onChange={(event) => setCreditPlayer(event.target.value)} placeholder={config.creditPlaceholder} style={{ minWidth: 200 }} />
                     {crisis.status === "dormant" && <button disabled={busy} onClick={() => void act("arm")}>{config.armLabel}</button>}
                     {crisis.status === "armed" && <button disabled={busy} onClick={() => void act("awaken-now")}>Awaken Now</button>}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="override reason (required for stand-down / resolve)" style={{ flex: 1, minWidth: 260 }} />
+                    <input aria-label="Override reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="override reason (required for stand-down / resolve)" style={{ flex: 1, minWidth: 260 }} />
                     {crisis.status === "armed" && <button className="danger-button" disabled={busy} onClick={() => void act("stand-down")}>Stand Down</button>}
                     {crisis.status === "active" && <button className="danger-button" disabled={busy} onClick={() => void act("resolve")}>Resolve All Fronts</button>}
                 </div>

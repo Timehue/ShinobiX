@@ -32,6 +32,26 @@ import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers
  * checked together. A second look can come after it has gone. */
 const inOneLook=(...lines:string[])=>new RegExp(lines.map(line=>line.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('[^]*'));
 
+test('an incomplete shrine response offers a readable retry that restores the journey', async ({ page }, info) => {
+    test.skip(!['chromium-desktop', 'chromium-mobile'].includes(info.project.name), 'Check both shell sizes.');
+    const runtime = await installUiAuditRuntime(page);
+    await page.addInitScript(() => localStorage.setItem('lastScreen.v1', 'firstPact'));
+    const progress = createFirstPactProgress();
+    progress.journey = { ...newJourney(), scene: { id: 'floodbell-entry', page: 0 } };
+    let available = false;
+    await page.route('**/api/first-pact/state', route => route.fulfill({
+        json: available ? { ok: true, progress, journeyChoices: [] } : { ok: true },
+    }));
+    await expectUiAuditBoot(page, runtime, 'firstPact');
+    const loading = page.locator('.journey-loading');
+    await expect(loading.getByRole('status')).toHaveText('The journey record is incomplete. Retry the crossing.');
+    await expect(loading.getByRole('button', { name: 'Return to the Tower' })).toBeInViewport();
+    available = true;
+    await loading.getByRole('button', { name: 'Retry crossing' }).click();
+    await expect(page.locator('.cvn-root:visible').first()).toBeVisible();
+    await expect(loading).toHaveCount(0);
+});
+
 test('both wheels can travel from the opened cart bay down the switchback',async({page})=>{
     for(const id of ['cart-yard','shepherd-steps']){
         const plan=journeySitePlan(id,true)!;
@@ -1044,6 +1064,15 @@ test('a tap in the kitchen walks up to each sibling and leaves room to talk',asy
             await field.tap({position:aisle});
             await expect.poll(()=>j.position).toEqual({area:area.id,x:8,y:4});
         }
+        if(isMobile){
+            // The walk reply can arrive before the next paint. Check the
+            // speaker's actual position as the camera returns to the aisle.
+            await expect.poll(async()=>{
+                const point=await screenTile(page,area.id,person.paint??person.tile);
+                const box=await field.boundingBox();
+                return box?Math.min(point.x,box.width-point.x,point.y,box.height-point.y):0;
+            },{message:person.name+' needs room to tap on the kitchen floor'}).toBeGreaterThanOrEqual(22);
+        }
         const position=await screenTile(page,area.id,person.paint??person.tile);
         if(isMobile)await field.tap({position});else await field.click({position});
         await expect(talk.getByRole('heading',{name:person.name})).toBeVisible();
@@ -1309,7 +1338,9 @@ for (const release of ['manual','automatic','reduced'] as const) {
         const session=createJourneyShowdown(journeyEncounter(encounter)!,journeyTeam(journey,party,{}),'AuditNinja',sessionId,103);
         const state={...showdownStateView(session),journeyEncounterId:encounter,journeyTell:journeyOrderPlan(session)!.tell};
         await page.route('**/api/first-pact/state',r=>json(r,{ok:true,progress,journeyChoices:choices}));
+        let turns=0;
         await page.route('**/api/pet/showdown',r=>{
+            if(r.request().postDataJSON().action==='turn')turns++;
             if(r.request().postDataJSON().action==='first-pact')progress.journey!.fight={encounter,sessionId,party};
             return json(r,{ok:true,state});
         });
@@ -1343,6 +1374,10 @@ for (const release of ['manual','automatic','reduced'] as const) {
         }
         await guard.click();
         await expect(page.getByRole('button',{name:'Undo last order'})).toBeEnabled();
+        await page.getByRole('button',{name:'Undo last order'}).click();
+        await expect(page.getByRole('button',{name:'Undo last order'})).toHaveCount(0);
+        await expect(guard).toBeEnabled();
+        expect(turns).toBe(0);
         await sealRequest?.continue();
         await page.reload({waitUntil:'domcontentloaded'});
         await expect(guard).toBeEnabled({timeout:45_000});
@@ -1564,7 +1599,7 @@ for(const berth of [
     // The coastal packet is part of the Chain Coast painting, moored just off the pilot's landing.
     const packet=berth.boat==='coastal packet',[bx,by]=crossing.tile;
     const [,left,top,width,height]=packet?groundRegistration(area.id):['',0,0,1,1];
-    const mark=packet?{paths:['/first-pact-plates/'+area.id+'.avif'],u:(bx+2.5-left)/width,v:(by+.2-top)/height}
+    const mark=packet?{paths:['.avif','.avif.webp'].map(ext=>'/first-pact-plates/'+area.id+ext),u:(bx+2.5-left)/width,v:(by+.2-top)/height}
         :{paths:[await journeySceneryPath(page,'ferry-boat')],u:.5,v:.52};
     await page.addInitScript(({paths,u,v})=>{
         localStorage.setItem('lastScreen.v1','firstPact');
@@ -1751,7 +1786,13 @@ test("Fen's sounding pole leads from the market to the bottom step after a reloa
         new URL(entry.name).pathname.endsWith('/rare-24-idle.webp')))).toBe(false);
     expect(wideHeight).toBeGreaterThan(phone?39:50);
     await page.screenshot({path:info.outputPath('lowbank-sounding-post.png')});
-    await page.getByRole('button',{name:'Zoom in on the road'}).click();
+    const zoomIn = page.getByRole('button', { name: 'Zoom in on the road' });
+    if (phone) {
+        const zoomSize = await zoomIn.boundingBox();
+        expect(zoomSize?.width).toBeGreaterThanOrEqual(44);
+        expect(zoomSize?.height).toBeGreaterThanOrEqual(44);
+    }
+    await zoomIn.click();
     await expect(page.getByRole('button',{name:'Show a wider view of the road'})).toBeVisible();
     await expect.poll(()=>paintedAvatarHeight(page)).toBeGreaterThan(wideHeight*1.25);
     const measurementPath=info.outputPath('visible-avatar-height.json');
@@ -2105,11 +2146,21 @@ test('a landmark marked on foot guides the last stretch from the cave mouth',asy
     await expect(field).not.toHaveAttribute('aria-description',/.+/);
 });
 
-for(const [district,road] of JOURNEY_ROADS.entries())test(road.fieldNote+' changes on the roadside and can be read by touching the object',async({page,isMobile},info)=>{
+const noteWalks=JOURNEY_ROADS.flatMap((road,district)=>{
+    const walk={road,district,missing:false,title:road.fieldNote+' changes on the roadside and can be read by touching the object'};
+    return road.id==='reedglass'?[walk,{...walk,missing:true,title:'Two Orders stays clear of the walking pad without the road painting'}]:[walk];
+});
+for(const {road,district,missing,title} of noteWalks)test(title,async({page,isMobile},info)=>{
     test.slow();
     const save=uiAuditSave();save.character={...save.character,level:50};
     await observeJourneyPaint(page);
     const runtime=await installUiAuditRuntime(page,save);
+    const formats=new Set<string>();
+    if(road.id==='reedglass')await page.route(/\/first-pact-plates\/reedglass-road\.avif(?:\.webp)?(?:\?|$)/,route=>{
+        const file=new URL(route.request().url()).pathname;
+        formats.add(file);
+        return missing?route.fulfill({status:200,contentType:file.endsWith('.webp')?'image/webp':'image/avif',body:'unreadable'}):route.fallback();
+    });
     await page.addInitScript(()=>{
         localStorage.setItem('lastScreen.v1','firstPact');
         const original=CanvasRenderingContext2D.prototype.drawImage;
@@ -2129,12 +2180,17 @@ for(const [district,road] of JOURNEY_ROADS.entries())test(road.fieldNote+' chang
     await page.route('**/api/first-pact/state',r=>json(r,{ok:true,progress,journeyChoices:choices}));
     for(const restored of [false,true]){
         if(restored)j.cleared.push(road.id+'-keeper');
+        if(missing&&isMobile&&restored)await page.setViewportSize({width:568,height:320});
         if(restored)await reloadJourneyField(page);
         else await expectUiAuditBoot(page,runtime,'firstPact');
         const field=page.locator('.journey-field > canvas');
         await field.waitFor({state:'visible'});
         type Sample={frame:number;x:number;y:number;w:number;h:number};
         const sample=()=>field.evaluate(canvas=>(canvas as HTMLCanvasElement & {observation?:Sample}).observation);
+        if(road.id==='reedglass'){
+            await expect.poll(()=>formats.size).toBe(1);
+            if(!missing)await expect(field).toHaveAttribute('data-ground',area.id);
+        }
         // Echo Cut's painting holds its own boards. The note is drawn over it once they come down.
         const inPainting=road.id==='embervault'&&!restored;
         if(!inPainting)await expect.poll(async()=>(await sample())?.frame).toBe(district*2+Number(restored));
@@ -2143,6 +2199,14 @@ for(const [district,road] of JOURNEY_ROADS.entries())test(road.fieldNote+' chang
         const clip={x:Math.max(0,Math.round(box.x+prop.x-100)),y:Math.max(0,Math.round(box.y+prop.y-83)),width:200,height:138};
         await page.screenshot({clip,path:info.outputPath(road.id+(restored?'-restored':'-first')+'.png')});
         const position={x:prop.x,y:prop.y};
+        if(road.id==='reedglass'){
+            expect(formats.size,'The browser selects a single road format').toBe(1);
+            expect(await field.evaluate((el,p)=>{
+                const box=el.getBoundingClientRect();
+                return [-12,0,12].every(dx=>[-12,0,12].every(dy=>
+                    document.elementFromPoint(box.left+p.x+dx,box.top+p.y+dy)===el));
+            },position),'The walking pad must leave the note exposed').toBe(true);
+        }
         if(isMobile)await field.tap({position});else await field.click({position});
         const talk=page.getByRole('dialog',{name:'Talk'});
         await expect(talk.getByRole('heading',{name:road.fieldNote})).toBeVisible();

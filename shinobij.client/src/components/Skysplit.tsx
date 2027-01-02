@@ -186,7 +186,7 @@ export default function Skysplit({ attempt, busy, resolve }: {
                     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); moveSelection(event.key === 'ArrowLeft' ? -1 : 1); }
                     else if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) { event.preventDefault(); if (waiting) launchLog(); else cut(null); }
                 }} />
-            {!relaxed && <div className="skysplit-tally" aria-label={`${billets} of ${SKYSPLIT_BILLETS} billets cut`}>
+            {!relaxed && <div className="skysplit-tally">
                 <img src={`${ART}log-billet-v1.webp`} alt="" /><span>{billets} of {SKYSPLIT_BILLETS} billets</span>
                 {launch && <time>{Math.max(0, Math.ceil((launch.landAt - elapsed) / 1000))}s</time>}</div>}
         </div>

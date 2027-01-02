@@ -134,3 +134,57 @@ test('comments with licensing metadata and original nested rules delimit runs', 
     ].join('\n');
     assert.equal(check(css), css);
 });
+
+test('leading menu declarations stay ahead of child rules and later overrides', () => {
+    const css = [
+        '.tower-lobby-nav {display: flex; gap: 4px}',
+        '.tower-lobby-nav button {min-height: 44px}',
+        '.tower-lobby-nav .back-btn {flex: 1.4}',
+        '.tower-lobby-nav {gap: 8px}',
+    ].join('\n');
+    const root = postcss.parse(css);
+    shareParents(root);
+    assert.equal(root.nodes.length, 1);
+    assert.equal(root.first.selector, '.tower-lobby-nav');
+    assert.deepEqual(root.first.nodes.map(node => node.prop ?? node.selector),
+        ['display', 'gap', '& button', '& .back-btn', '&']);
+    assert.equal(root.first.last.first.value, '8px');
+
+    const flatten = source => transform({
+        filename: 'menu.css', code: Buffer.from(source), minify: true,
+        include: Features.Nesting,
+    }).code;
+    assert.deepEqual(flatten(root.toString()), flatten(css));
+});
+
+test('neighboring direct matches and matching properties remain available to the minifier', () => {
+    const adjacent = '.village-home {color: tan} .village-home {color: gold} .village-home > button {padding: 10px}';
+    const matching = '.deck-status {display: none} .deck-status nav {display: none}';
+    assert.match(check(adjacent), /&\s*\{color: tan\}\s*&\s*\{color: gold\}/);
+    assert.match(check(matching), /&\s*\{display: none\}/);
+});
+
+test('an element at the end of a shared path stops at a complete tag name', () => {
+    const result = check([
+        '.travel-menu button:hover {color: gold}',
+        '.travel-menu button > .label {font-weight: 700}',
+        '.travel-menu button+button {margin-left: 8px}',
+        '.travel-menu button-mark {display: block}',
+    ].join('\n'));
+    const menu = postcss.parse(result).first;
+    assert.equal(menu.selector, '.travel-menu');
+    assert.deepEqual(menu.nodes.map(rule => rule.selector), ['& button', '& button-mark']);
+    assert.deepEqual(menu.first.nodes.map(rule => rule.selector), ['&:hover', '& > .label', '&+button']);
+});
+
+test('a long nested selector leaves the rest of the menu in the shared parent', () => {
+    const result = check([
+        '.roster .companion-loadout-slot .title {color: white}',
+        '.roster .companion-loadout-slot .cost {font-weight: 600}',
+        '.roster .return {padding: 1rem}',
+    ].join('\n'));
+    const root = postcss.parse(result);
+    assert.equal(root.nodes.length, 1);
+    assert.equal(root.first.selector, '.roster');
+    assert.deepEqual(root.first.nodes.map(rule => rule.selector), ['& .companion-loadout-slot', '& .return']);
+});

@@ -495,7 +495,7 @@
 }
 .icx-root:not(.is-companion) .icx-speaker {
     padding: 0 0 5px;
-    border-image: none;
+    border-image-source: none;
     border-bottom: 1px solid rgba(208, 177, 123, 0.55);
     color: #efd39b;
     font-size: 13px;
@@ -1071,7 +1071,9 @@ video.icx-film-clip.is-taken { object-position: 70% 50%; }
     box-shadow: none;
     padding: 10px 22px;
     border: 0;
-    background: transparent;
+    /* Underpaint the label so it stays legible while the brush loads. */
+    background-color: #efd39b;
+    background-clip: content-box;
     color: #17120e;
     cursor: pointer;
     font: inherit;
@@ -1181,12 +1183,35 @@ video.icx-film-clip.is-taken { object-position: 70% 50%; }
     .icx-root.icx-root .icx-vision { right: auto; left: 3%; top: 3%; width: 25dvh; }
     .icx-film-caption { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); font-size: 15px; }
     .icx-title { padding-top: 12dvh; }
-    .icx-choose > * { flex-shrink: 0; }
     .icx-confirm { padding: 12px 18px; }
     .icx-confirm-pet-stage { height: 80px; width: 130px; margin: 0 auto; }
     .icx-confirm .icx-pet-art { height: 100%; }
     .icx-confirm h2 { font-size: 20px; margin: 4px 0; }
     .icx-confirm p { margin-bottom: 10px; font-size: 13px; }
+}
+
+/* Keep sound outside the scroll area, including after a player has scrolled
+   down the roster or turned the phone sideways. */
+@media (max-width: 980px), (max-height: 540px) {
+    .icx-root.is-beat-choice .icx-sound-wrap {
+        inset: 0 0 auto;
+        box-sizing: border-box;
+        height: calc(65px + env(safe-area-inset-top, 0px));
+        padding-top: env(safe-area-inset-top, 0px);
+        justify-content: center;
+        background: rgb(14 13 13 / 84%);
+        border-bottom: 1px solid rgb(208 177 123 / 28%);
+    }
+    .icx-root.is-beat-choice .icx-sound-label { display: inline; }
+    .icx-root.is-beat-choice .icx-volume { width: clamp(80px, 30vw, 148px); }
+    .icx-root.is-beat-choice .icx-choose {
+        top: calc(65px + env(safe-area-inset-top, 0px));
+        padding-top: 12px;
+        padding-left: max(14px, env(safe-area-inset-left, 0px));
+        padding-right: max(14px, env(safe-area-inset-right, 0px));
+    }
+    .icx-choose > * { flex-shrink: 0; }
+    .icx-vow { justify-content: safe center; }
 }
 
 /* ── Motion safety ──────────────────────────────────────────────────────── */
@@ -1250,4 +1275,11 @@ video.icx-film-clip.is-taken { object-position: 70% 50%; }
     }
     .icx-tap-hint { opacity: 0.9; }
     .icx-root.is-companion { opacity: 1; }
+}
+
+@media (any-pointer: coarse) {
+    .icx-root :is(.icx-skip, .icx-sound, .icx-volume, .icx-btn-ghost, .icx-btn-take) {
+        min-width: 48px;
+        min-height: 48px;
+    }
 }

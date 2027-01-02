@@ -75,7 +75,7 @@ export function GaleMonastery({ token, phase, onClose, onSubmit }: {
             {board.reverse && ' Each new pennant reverses the forecast.'}</p>
         <div className="gale-forecast">
             <span>Now <b>{arrows[gust]}</b> {compass[gust]}</span>
-            <span>{board.reverse && missing.length ? 'If no pickup' : 'Next'} {[1, 2, 3].map(i => <b key={i} aria-label={compass[gustAt(board, state, i)]}>{arrows[gustAt(board, state, i)]}</b>)}</span>
+            <span>{board.reverse && missing.length ? 'If no pickup' : 'Next'} {[1, 2, 3].map(i => <b key={i} role="img" aria-label={compass[gustAt(board, state, i)]}>{arrows[gustAt(board, state, i)]}</b>)}</span>
         </div>
         <div className="trial-board gale-range" role="group" aria-label="Mountain paths" tabIndex={0}>
             <svg className="gale-spans" viewBox="0 0 400 400" aria-hidden="true">

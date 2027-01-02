@@ -1,73 +1,68 @@
-# The Veiled Steel UI System
+# Shinobi Journey UI system
 
-Veiled Steel is Shinobi Journey's player-facing design contract. It combines dark lacquer, moonlit steel, restrained antique gold, spirit-light accents, and the game's existing village art without changing gameplay rules or data.
+Use ink, charcoal, warm paper and restrained gold throughout the game. A character, village scene or painted location establishes where the player is. Keep the surrounding controls quiet enough to read in a fight or on a small phone.
 
 ## Source of truth
 
-| File | Responsibility |
+| Responsibility | Implementation |
 | --- | --- |
-| `shinobij.client/src/styles/tokens.css` | Semantic palette, spacing, typography, elevation, motion, village, rarity, and status tokens |
-| `shinobij.client/src/styles/ui.css` | Baseline shared primitive styles |
-| `shinobij.client/src/styles/veiled-steel.css` | Final cross-route material and application-shell layer |
-| `shinobij.client/src/components/ui/` | Buttons, modal, panels, badges, progress, loading, and empty states |
-| `shinobij.client/src/components/ScreenContextHeader.tsx` | Consistent current-screen context in the global shell |
+| Base palette, spacing, type, elevation, motion, village, rarity and status tokens | [tokens.css](../../shinobij.client/src/styles/tokens.css) |
+| Shared components and common states | [ui.css](../../shinobij.client/src/styles/ui.css) and [components/ui](../../shinobij.client/src/components/ui) |
+| Common charcoal and gold styling | [veiled-steel.css](../../shinobij.client/src/styles/veiled-steel.css) |
+| Signed-in surfaces, dialogs, brush treatments and screen-specific ink styles | [signed-in.ts](../../shinobij.client/src/styles/signed-in.ts) and [ink-game.css](../../shinobij.client/src/styles/ink-game.css) |
+| Screen identity, village, main layout, rails and navigation clearance | [AdaptiveGameShell](../../shinobij.client/src/components/layout/AdaptiveGameShell.tsx) and [adaptive-shell.css](../../shinobij.client/src/styles/layout/adaptive-shell.css) |
+| Landing and account entry | [StartScreen](../../shinobij.client/src/screens/StartScreen.tsx) and [landing-home.css](../../shinobij.client/src/styles/landing-home.css) |
 
-New components use `--sj-*` semantic tokens. Legacy aliases remain only to keep existing screens stable during migration.
+New components use semantic `--sj-*` tokens. Keep geometry in the adaptive styles and use the ink styles for surface treatment. A portal lives outside its trigger's DOM tree. Check its inherited colors, village and focus handling separately.
 
 ## Art direction
 
-- 70% dark neutral structure, 20% material variation, 10% meaningful emphasis.
-- Base surfaces are quiet charcoal. Steel surfaces carry tactical information. Scroll surfaces are limited to lore and ceremonial copy. Spirit surfaces identify supernatural systems. Prestige surfaces are reserved for permanent or server-level accomplishments.
-- Gold identifies primary actions and prestige, not ordinary borders. Red identifies danger, hostile state, or destructive action.
-- Corners remain compact (4–8px) with notched treatment on major shell panels. Pills are limited to compact status and counters.
+- Aim for roughly 70% quiet structure, 20% material variation and 10% emphasis. Use one dominant illustration per view.
+- Put tactical information on dark surfaces. Use paper for records and ceremonial details, with dark ink for the text. Reserve special materials for supernatural effects and permanent achievements.
+- Use gold to identify the selected destination and primary action. Pair red with clear language for danger or destructive choices. Show the current page to assistive technology.
+- Match the surrounding frames. Signed-in ink surfaces use square edges, painted strokes and fine dividers. Keep pills for short statuses and counts. A long requirement should wrap as body copy.
+- A disabled or locked action still needs an explanation. Dim the illustration independently so the text keeps its contrast.
 
-## Core tokens
+## Core colors
 
-```css
---sj-void: #080b0f;
---sj-background: #0d1218;
---sj-surface-low: #121820;
---sj-surface: #18212b;
---sj-surface-high: #202c38;
---sj-surface-raised: #293744;
+The signed-in theme overrides the base tokens on the shell and selected overlays. These values are reference swatches. Use the token itself in new code. Check computed colors on the final surface, particularly inside dialogs and over paintings.
 
---sj-text-primary: #f0ede5;
---sj-text-secondary: #b7c0c8;
---sj-text-muted: #7f8c98;
+| Token | Base | Signed in |
+| --- | --- | --- |
+| `--sj-void` | `#0c0b0b` | `#0e0d0d` |
+| `--sj-background` | `#131212` | `#0e0d0d` |
+| `--sj-surface-low` | `#1a1919` | `#171514` |
+| `--sj-surface` | `#222020` | `#211e1b` |
+| `--sj-surface-high` | `#2b2828` | `#302a23` |
+| `--sj-text-primary` | `#f0ede5` | `#f4efe4` |
+| `--sj-text-secondary` | `#cec7bc` | `#cfc9c0` |
+| `--sj-text-muted` | `#a9a29a` | `#9a938a` |
+| `--sj-gold-bright` | `#e6c477` | `#d0b17b` |
+| `--sj-spirit` | `#74adbd` | `#b8975a` |
+| `--sj-seal` | `#a83e45` | `#8a2a1e` |
 
---sj-gold: #d1a758;
---sj-spirit: #74adbd;
---sj-seal: #a83e45;
-
---sj-success: #70aa80;
---sj-warning: #d29448;
---sj-danger: #c65359;
---sj-info: #6d9fbd;
-```
-
-Use semantic state tokens only for their named meaning. Village affiliation is controlled through `--village-accent` and `--village-accent-soft` on the shell.
+Use `--sj-success`, `--sj-warning`, `--sj-danger` and `--sj-info` for their named states. Village affiliation uses `--village-accent` and `--village-accent-soft`.
 
 ## Typography and numbers
 
-- Interface: Inter/Geist/Segoe UI system stack for body text, forms, tables, buttons, and combat data.
-- Display: Marcellus/Spectral/Noto Serif/Georgia stack for page titles, village names, bosses, story chapters, and prestige reveals.
-- Decorative display type is not used below 18px.
-- Changing values use tabular numerals: health, chakra, stamina, AP, currency, timers, rankings, and resource totals.
+SJ Sans uses separate variable files for body copy and emphasis. The browser selects the second file from weight 600. Renderers that use only the default outlines still show regular text and semibold actions. Keep both declarations in `tokens.css` and the matching font preloads in `index.html` together. Run `shinobij.client/scripts/derive-interface-fonts.py` to verify the two files against the bundled original. The build uses the checked-in WOFF2 files.
 
-## Spacing and shape
-
-Use `--sp-1` through `--sp-16` (4, 8, 12, 16, 20, 24, 32, 40, 48, 64px). Use `--r-xs` or `--r-sm` for controls and standard panels; `--r-md` only for feature surfaces and dialogs.
+- Use `--font-body` for instructions, fields, buttons, tables and combat data. The interface family is SJ Sans, a local variant of Source Sans 3. Aim for 15 px or larger for body copy.
+- Use `--font-display` for titles, village names, bosses and short ceremonial text. The shipped display face is Marcellus. For authored brush lettering, retain a text equivalent in the heading. Keep decorative display type at 18 px or larger.
+- Use tabular numerals for health, chakra, stamina, AP, currency, timers, rankings and totals. Keep the resource label next to the number and name any icon-only control.
+- Use the spacing scale from `--sp-1` to `--sp-16` for ordinary layouts. Keep smaller controls compact while preserving the hit area.
 
 ## Components and states
 
-- `Button`: primary, secondary, ghost, destructive, success, and info variants; supports loading, busy, disabled, pressed, hover, and focus-visible states.
-- `Panel`: base, steel, scroll, spirit, and prestige materials.
-- `Modal`: portals to the document, locks body scrolling, restores focus, traps Tab focus, supports Escape, and becomes a bottom sheet on mobile.
-- `Badge`: neutral, gold, success, danger, info, and spirit tones with optional icon.
-- `ProgressBar`: gold, health, chakra, stamina, AP, and spirit resources with semantic labels and stable numerals.
-- `EmptyState` and `LoadingState`: consistent messaging and loading feedback.
+| Component | Use |
+| --- | --- |
+| `Button` | Choose primary, secondary, ghost, danger, success or info. Supply a loading label for pending actions. |
+| `Panel` | Choose base, steel, scroll, spirit or prestige according to the material. |
+| `Modal` | Name the dialog, keep focus inside and restore the trigger. Use the dismissal options for required choices. Give the safest choice initial focus for irreversible actions. |
+| `Badge` | Use neutral, gold, success, danger, info or spirit with a text label and optional icon. |
+| `EmptyState` and `LoadingState` | Describe the state and make the next safe action clear. |
 
-Do not create a new panel, button, modal, or progress style in a screen stylesheet when a shared primitive covers the behavior.
+Use the shared components when they cover a screen's behavior. Expose a progress meter's name, current value and maximum. For scenes that manage their own close rules, [useOverlayFocus](../../shinobij.client/src/lib/useOverlayFocus.ts) keeps Tab inside the overlay without taking over Escape.
 
 ## Rarity
 
@@ -88,55 +83,30 @@ Statuses use icon + name + duration + stacks (when applicable) + positive/negati
 
 ## Village accents
 
-- Ashen Leaf: ember and burnt orange.
-- Stormveil: storm teal and rain silver.
-- Frostfang: frost blue and cold silver.
-- Moonshadow: restrained midnight violet and cold lavender.
+| Village | Accent |
+| --- | --- |
+| Ashen Leaf | Ember and burnt orange |
+| Stormveil | Storm teal and rain silver |
+| Frostfang | Frost blue and cold silver |
+| Moonshadow | Midnight violet and cold lavender |
 
-Village accents appear in current-screen context, selected navigation, crests, map markers, and affiliation surfaces. They never recolor destructive or success actions.
+Carry village identity into crests, location art, map markers, navigation, briefings and character sheets. Keep the same success and danger cues across villages.
 
 ## Motion
 
-Use `--motion-instant` (80ms), `--motion-fast` (120ms), `--motion-normal` (180ms), `--motion-slow` (280ms), and `--motion-scene` (400ms). Motion may reinforce selection, button presses, resource changes, and reward reveals. It must not delay input or shift layout. Reduced-motion mode collapses transitions and animations.
+Use `--motion-instant` (80 ms), `--motion-fast` (120 ms), `--motion-normal` (180 ms), `--motion-slow` (280 ms) and `--motion-scene` (400 ms). Motion may reinforce selection, button presses, resource changes and reward reveals. Keep input available during transitions. Stop decorative work when the scene is hidden and respect reduced motion.
 
-## Responsive rules
+## Responsive layout
 
-- `560px`: compact phone adjustments.
-- `800px`: deliberate mobile shell, bottom navigation, stacked content, and full-width sheets.
-- `980px`: tablet/desktop shell boundary; dense side rails only appear above this width.
-- `981–1100px`: compact desktop layouts stack wide inventory and training groups instead of shrinking controls below readable widths.
-- `1280px`: wide-desktop density adjustment and maximum active content width on ultrawide displays.
+- Below 560 px, stack secondary details and long headings before shrinking text. Keep actions and return paths visible. Test both phone orientations.
+- Below 980 px, make room for bottom navigation, sheets, the software keyboard and safe areas. Keep the document free of horizontal scrolling. In an intentionally scrollable row, bring the whole focused button into view.
+- At 980 px the desktop rails appear. Through 1179 px, let wide inventory and training groups stack. Bound the width of the rails on larger displays and keep line lengths comfortable.
+- In the noncombat screen audit the target is 48 × 48 CSS pixels for touch or a coarse pointer and at least 24 × 24 for a fine pointer. Measure the whole clickable label when it activates the input. The landing page checks 44 px touch controls on short landscape windows.
+- Keep the village shell in lobbies. Active combat reserves the viewport for its board, commands, status and log. Keep chat between the top bar and navigation. Avoid a second page scroller inside a feature panel.
+- Put item decisions first. Show relevant slot, level, action cost, range, damage, cooldown, value, traits and bonuses. Omit authoring flags and unused fields.
 
-Desktop rails use bounded widths rather than open-ended viewport percentages, and player-facing body copy targets 15px or larger. Extra ultrawide space becomes quiet framing instead of longer lines or stretched controls.
+## Review before release
 
-Item sheets show gameplay decisions first: slot, level, action cost, range, damage, cooldown, value, meaningful traits, and passive bonuses. Internal authoring flags and zero-value metadata are omitted.
+Use a keyboard in both directions. Check for a visible focus ring, a named dialog, safe dismissal and return to the trigger. Test forced colors and reduced motion. Verify labels, state, hit areas, illustrations, long names and empty data. Test any dedicated map or battle stage separately.
 
-Mobile controls target at least 44×44px. Primary actions remain visible, no page requires horizontal document scrolling, and fixed navigation includes safe-area padding.
-
-Full-viewport feature surfaces must respect the shell contract. Lobby states keep the screen context and navigation; active combat hides shell navigation to dedicate the viewport to HUD, board, actions, and log. Fixed mobile chat surfaces begin below the context header and end above bottom navigation. Feature scenes such as Pet Yard participate in the center column rather than creating a second page-level scroller.
-
-## Accessibility
-
-- Preserve semantic buttons, navigation, headings, labels, dialogs, and progress roles.
-- Every interactive element receives a visible `:focus-visible` state.
-- Modals trap focus, restore the trigger, and close with Escape when dismissal is allowed.
-- State and rarity include text or icon treatment in addition to color.
-- The final theme supports reduced motion, forced colors, tabular metrics, and practical high contrast.
-
-## Correct usage
-
-```tsx
-<Panel surface="steel">
-  <ProgressBar label="Chakra" value={character.chakra} max={character.maxChakra} tone="chakra" />
-  <Button variant="primary" loading={saving} loadingLabel="Equipping…">Equip</Button>
-</Panel>
-```
-
-## Avoid
-
-- Hardcoded hex values in new player-facing components.
-- Gold on every border or heading.
-- Village color as a semantic state.
-- Emoji as a permanent icon when the existing icon package contains a suitable glyph.
-- Rounded SaaS cards, giant blur shadows, constant glow, or hover-only critical information.
-- New one-off modal, tab, empty, or loading patterns.
+See the [menu audit](./MENU_UI_AUDIT.md) for measured examples and [visual checks](./VISUAL_REGRESSION.md) for reference-image review.

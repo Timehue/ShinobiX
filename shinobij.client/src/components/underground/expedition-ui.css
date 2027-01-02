@@ -8,7 +8,7 @@
     --exp-accent: var(--under-highlight, #a3d8d2);
     --exp-panel: linear-gradient(105deg,#151516ed,#1e1e20bf), url('/ui/sector-ink-panel-v1.webp') center / cover;
     color: var(--exp-paper);
-    font-family: 'Source Sans 3', sans-serif;
+    font-family: 'SJ Sans', sans-serif;
 }
 /* A road message can arrive while choosing a doorway. Keep the actions clear until the dialog closes. */
 body:has(.shrine-entry, .shrine-blessings, .relic-command-panel) > .sage-whisper { visibility:hidden; }
@@ -27,7 +27,7 @@ body:has(.shrine-entry, .shrine-blessings, .relic-command-panel) > .sage-whisper
     letter-spacing:.012em; color:var(--exp-paper); text-shadow:0 2px 4px #0009;
 }
 .expedition-ui .expedition-kicker, .expedition-ui .expedition-caption {
-    color:var(--exp-script); font:700 11px/1.25 'Source Sans 3',sans-serif; text-transform:uppercase; letter-spacing:.14em;
+    color:var(--exp-script); font:700 11px/1.25 'SJ Sans',sans-serif; text-transform:uppercase; letter-spacing:.14em;
 }
 .expedition-bar {
     display:flex; gap:14px; align-items:center; flex-wrap:wrap; background:var(--exp-panel);
@@ -59,7 +59,7 @@ body:has(.shrine-entry, .shrine-blessings, .relic-command-panel) > .sage-whisper
 .expedition-drawer {
     width:100%; box-sizing:border-box; margin:0; padding:0 clamp(10px,2vw,18px); text-align:left;
     background:var(--exp-panel); color:var(--exp-paper); border-top:1px solid var(--exp-edge);
-    font:15px/1.4 'Source Sans 3',sans-serif; overflow-wrap:anywhere;
+    font:15px/1.4 'SJ Sans',sans-serif; overflow-wrap:anywhere;
 }
 .expedition-drawer > summary {
     display:flex; align-items:center; gap:9px; min-height:48px; padding:8px 0;
@@ -77,7 +77,7 @@ body:has(.shrine-entry, .shrine-blessings, .relic-command-panel) > .sage-whisper
     color:var(--exp-paper); min-height:44px; height:auto; padding:8px 15px; max-width:100%;
     border:1px solid #a88450; border-radius:3px; background:linear-gradient(#51402c,#382b20);
     box-shadow:inset 0 0 0 2px #100c0b66, inset 0 1px #ffffff24, 0 2px 4px #0004;
-    font:650 14px/1.2 'Source Sans 3',sans-serif; white-space:normal; text-wrap:pretty;
+    font:650 14px/1.2 'SJ Sans',sans-serif; white-space:normal; text-wrap:pretty;
     overflow-wrap:anywhere; text-shadow:0 1px 1px #080605; cursor:pointer;
 }
 .expedition-ui :is(.expedition-actions,.expedition-menu) button:is(.secondary,.danger-button) {

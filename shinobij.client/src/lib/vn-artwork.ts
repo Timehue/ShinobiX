@@ -336,7 +336,8 @@ function locationArtwork(event: CreatorEvent, page: Page, pageImage: string, inf
     if (group) return group;
     // Only locations with a reviewed corresponding image are recognized.
     // Dialogue keywords and array offsets are not artwork direction.
-    const location = page.scene.split(",", 1)[0].toLowerCase();
+    // The reader preloads the next page, including saved pages with no scene text.
+    const location = (page.scene ?? "").split(",", 1)[0].toLowerCase();
     if (event.id.includes("ashen")) {
         if (/\b(?:reed kitchen|kitchen)\b/.test(location)) return scene("storywide/ashen-reed-kitchen-v1");
         if (/\b(?:register hall|register wall)\b/.test(location)) return scene("ashen-register-hall-wide");

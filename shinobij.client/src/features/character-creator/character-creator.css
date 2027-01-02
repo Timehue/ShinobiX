@@ -3,10 +3,6 @@
     width: 100%;
     padding: clamp(18px, 4vw, 44px);
     color: #ece6da;
-    background:
-        linear-gradient(90deg, rgba(14, 13, 13, 0.96) 0%, rgba(14, 13, 13, 0.80) 44%, rgba(14, 13, 13, 0.58) 100%),
-        linear-gradient(180deg, rgba(14, 13, 13, 0.36), rgba(14, 13, 13, 0.96)),
-        url("/landing-hero-village-v2.webp") center / cover no-repeat;
 }
 
 .cc-flow * {
@@ -30,25 +26,17 @@
 .cc-secondary,
 .cc-primary {
     appearance: none;
-    border-radius: 8px;
     cursor: pointer;
     font-family: var(--font-display);
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
 }
 
 .cc-back-link {
     min-height: 44px;
     padding: 9px 14px;
-    border: 1px solid rgba(230, 196, 119, 0.30);
-    background: rgba(19, 18, 18, 0.48);
-    color: #d6c081;
 }
 
 @media (hover: hover) {
     .cc-back-link:hover {
-        color: #f3e7c6;
         border-color: rgba(230, 196, 119, 0.62);
     }
 }
@@ -69,18 +57,13 @@
     min-width: 0;
     color: #7a746a;
     font-size: 11px;
-    font-weight: 800;
     letter-spacing: 0.10em;
     text-transform: uppercase;
     white-space: nowrap;
 }
 
 .cc-progress-step i {
-    width: 10px;
-    height: 10px;
-    border-radius: 999px;
     border: 1px solid currentColor;
-    background: rgba(19, 18, 18, 0.72);
 }
 
 .cc-progress-step.is-active {
@@ -89,7 +72,6 @@
 
 .cc-progress-step.is-active i {
     background: var(--sj-gold-bright);
-    box-shadow: 0 0 14px rgba(230, 196, 119, 0.55);
 }
 
 /* Completed steps stay legible without competing with the current location.
@@ -100,7 +82,6 @@
 
 .cc-progress-step.is-active.is-complete i {
     background: #8a733f;
-    box-shadow: none;
 }
 
 .cc-progress-step[aria-current="step"] {
@@ -109,7 +90,6 @@
 
 .cc-progress-step[aria-current="step"] i {
     background: #e6c477;
-    box-shadow: 0 0 0 3px rgba(230, 196, 119, 0.16), 0 0 14px rgba(230, 196, 119, 0.58);
 }
 
 .cc-layout {
@@ -121,11 +101,7 @@
 
 .cc-stage,
 .cc-preview {
-    border-radius: 8px;
     border: 1px solid rgba(209, 167, 88, 0.34);
-    background: linear-gradient(180deg, rgba(22, 21, 20, 0.90), rgba(19, 18, 18, 0.94));
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.52), inset 0 0 0 1px rgba(230, 196, 119, 0.05);
-    backdrop-filter: blur(7px);
 }
 
 .cc-stage {
@@ -143,23 +119,18 @@
 
 .cc-kicker {
     margin: 0 0 12px;
-    color: var(--sj-gold-bright);
     font-family: var(--font-display);
     font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.28em;
     text-transform: uppercase;
 }
 
 .cc-copy-stack h2 {
     margin: 0 0 14px;
-    color: var(--sj-gold-bright);
     font-family: var(--font-display);
     font-size: clamp(30px, 4.6vw, 58px);
     line-height: 1.02;
     border: 0;
     padding: 0;
-    text-shadow: 0 0 24px rgba(230, 196, 119, 0.18);
 }
 
 .cc-copy-stack p {
@@ -177,9 +148,7 @@
 }
 
 .cc-review-list div {
-    border-radius: 8px;
     border: 1px solid rgba(214, 205, 190, 0.22);
-    background: rgba(19, 18, 18, 0.44);
     padding: 16px;
     color: #b0a99c;
     line-height: 1.45;
@@ -191,7 +160,6 @@
     appearance: none;
     width: 100%;
     min-width: 0;
-    border-radius: 8px;
     border: 1px solid rgba(214, 205, 190, 0.22);
     background: linear-gradient(180deg, rgba(26, 25, 24, 0.72), rgba(19, 18, 18, 0.72));
     color: #e2dccf;
@@ -259,7 +227,6 @@
     margin: 4px 0 0;
     padding: 10px 14px;
     border-left: 2px solid rgba(230, 196, 119, 0.55);
-    border-radius: 0 8px 8px 0;
     background: rgba(230, 196, 119, 0.08);
     color: #e9dcb6;
     font-size: 14px;
@@ -285,7 +252,6 @@
     color: #d1a758;
     font-family: var(--font-display);
     font-size: 13px;
-    font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -294,7 +260,6 @@
 .cc-field select {
     width: 100%;
     min-height: 44px;
-    border-radius: 8px;
     border: 1px solid rgba(209, 167, 88, 0.42);
     background: rgba(19, 18, 18, 0.72);
     color: #f2ede2;
@@ -350,7 +315,6 @@
     letter-spacing: normal;
     text-transform: none;
     box-shadow: none;
-    border-radius: 7px;
     border: 1px solid rgba(209, 167, 88, 0.32);
     background: rgba(26, 25, 24, 0.78);
     color: var(--sj-gold-bright);
@@ -375,25 +339,17 @@
 
 .cc-avatar-card {
     display: grid;
-    grid-template-columns: minmax(120px, 0.72fr) minmax(0, 1fr);
-    gap: 16px;
-    padding: 14px;
-    align-items: center;
 }
 
 .cc-avatar-frame {
     position: relative;
     overflow: hidden;
-    border-radius: 8px;
-    aspect-ratio: 3 / 4;
-    border: 1px solid rgba(230, 196, 119, 0.24);
     background: #0e0d0d;
 }
 
 .cc-avatar-frame img {
     width: 100%;
     height: 100%;
-    object-fit: contain;
     display: block;
 }
 
@@ -418,7 +374,6 @@
 
 .cc-avatar-meta small {
     color: #b8b1a4;
-    font-size: 13px;
     line-height: 1.5;
 }
 
@@ -480,19 +435,6 @@
     padding: 12px 22px;
 }
 
-.cc-secondary {
-    border: 1px solid rgba(214, 205, 190, 0.28);
-    background: rgba(19, 18, 18, 0.55);
-    color: #d6c081;
-}
-
-.cc-primary {
-    border: 1px solid rgba(230, 196, 119, 0.72);
-    background: linear-gradient(180deg, #d98a12, #7a350f);
-    color: #f3e7c6;
-    box-shadow: 0 10px 28px rgba(58, 46, 24, 0.44), inset 0 0 0 1px rgba(230, 196, 119, 0.14);
-}
-
 @media (hover: hover) {
     .cc-primary:hover:not(:disabled),
     .cc-secondary:hover {
@@ -513,22 +455,15 @@
 }
 
 .cc-preview-art {
-    aspect-ratio: 4 / 3;
-    padding: 12px;
     display: grid;
     place-items: center;
-    background:
-        radial-gradient(circle at 50% 42%, rgba(230, 196, 119, 0.10), transparent 48%),
-        linear-gradient(180deg, #0e0d0d, #131212);
     border-bottom: 1px solid rgba(209, 167, 88, 0.16);
 }
 
 .cc-preview-art img {
     width: 100%;
     height: 100%;
-    object-fit: contain;
     display: block;
-    border-radius: 8px;
 }
 
 .cc-preview-body {
@@ -581,6 +516,33 @@
     background: transparent;
 }
 
+/* Keep the square portrait and read the selection as compact label/value rows
+   when the full-height profile would push starter jutsu below the window. */
+@media (min-width: 981px) and (max-height: 880px) {
+    .cc-preview { top: 16px; }
+    .cc-preview-body { padding: 14px 18px; }
+    .cc-preview-body p { margin-bottom: 6px; }
+    .cc-preview-body h3 { font-size: 26px; overflow-wrap: anywhere; }
+    .cc-preview dl { gap: 5px; }
+    .cc-preview dl div {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        align-items: baseline;
+        gap: 12px;
+        padding-top: 6px;
+    }
+    .cc-preview dd {
+        margin: 0;
+        text-align: right;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (min-width: 981px) and (max-height: 740px) {
+    .cc-preview { position: static; }
+}
+
 @media (min-width: 981px) and (max-height: 800px) {
     .cc-flow {
         padding-block: 18px;
@@ -608,7 +570,6 @@
         grid-template-columns: minmax(160px, 240px) minmax(0, 1fr);
     }
     .cc-preview-art {
-        aspect-ratio: auto;
         min-height: 100%;
     }
 }
@@ -628,10 +589,6 @@
     }
     .cc-progress-step span {
         display: none;
-    }
-    .cc-progress-step i {
-        width: 12px;
-        height: 12px;
     }
     .cc-avatar-grid,
     .cc-form-grid,
@@ -670,8 +627,6 @@
         margin: auto -16px -92px;
         padding: 14px 16px max(12px, env(safe-area-inset-bottom, 0px));
         border-top: 1px solid rgba(209, 167, 88, 0.3);
-        background: linear-gradient(180deg, rgba(19, 18, 18, 0.82), rgba(19, 18, 18, 0.98) 28%);
-        backdrop-filter: blur(10px);
     }
 
     /* The account form and consent text need to scroll as one reading flow.
@@ -1157,12 +1112,12 @@ html.lite-fx .cc-scene .cc-scene-element { filter: none; }
 }
 .cc-kit { margin-top: 26px; }
 .cc-kit h3 { margin: 0 0 12px; color: #f3e7c6; font-family: var(--font-display); font-size: 22px; font-weight: 400; display: flex; align-items: center; gap: 14px; }
-.cc-kit h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(209, 167, 88, 0.5), rgba(209, 167, 88, 0)); }
+.cc-kit h3::after { content: ""; flex: 1; height: 1px; }
 .cc-kit ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .cc-kit li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 18px; background: #1a1918; border: 1px solid rgba(214, 205, 190, 0.16); border-top: 2px solid var(--cc-kit-accent); }
-.cc-kit li b { font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1; color: rgba(209, 167, 88, 0.55); }
+.cc-kit li b { font-family: var(--font-display); font-weight: 400; line-height: 1; }
 .cc-kit li strong { color: #f3e7c6; font-family: var(--font-display); font-size: 19px; font-weight: 400; line-height: 1.2; }
-.cc-kit li em { color: var(--sj-gold); font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.cc-kit li em { font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .cc-kit li span { color: #c9c2b4; font-size: 14.5px; line-height: 1.45; }
 @media (max-width: 1100px) { .cc-kit ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) {
@@ -1209,7 +1164,7 @@ html.lite-fx .cc-scene .cc-scene-element { filter: none; }
 
 /* Paper seal tags: each starter jutsu is a slip of the same paper as the record, with its AP cost as a red seal. */
 .cc-kit.is-tags ol { gap: 18px; align-items: stretch; padding-top: 6px; }
-.cc-kit.is-tags li { position: relative; min-height: 0; padding: 20px 14px 22px; background: none; border: solid transparent; border-width: 22px 20px; border-image: url("/creator/jutsu-tag.webp?v=20261211") 60 54 fill / 22px 20px / 6px 6px stretch; gap: 6px; }
+.cc-kit.is-tags li { position: relative; min-height: 0; background: none; border: solid transparent; gap: 6px; }
 .cc-kit.is-tags li:nth-child(1) { rotate: -0.7deg; }
 .cc-kit.is-tags li:nth-child(2) { rotate: 0.5deg; translate: 0 6px; }
 .cc-kit.is-tags li:nth-child(3) { rotate: -0.3deg; translate: 0 2px; }
@@ -1217,9 +1172,9 @@ html.lite-fx .cc-scene .cc-scene-element { filter: none; }
 .cc-kit.is-tags li b { order: 9; margin-top: 10px; width: 74px; height: 74px; display: grid; place-items: center; background: url("/creator/jutsu-seal.webp?v=20261211") center / contain no-repeat; color: #efe3cf; font-family: var(--font-display); font-size: 19px; line-height: 1; letter-spacing: 0.02em; rotate: -5deg; opacity: 0.92; }
 .cc-kit.is-tags li:nth-child(even) b { rotate: 4deg; }
 .cc-kit.is-tags li strong { display: block; width: 100%; color: #17120e; font-family: "Nanum Brush Script", var(--font-display); font-size: 30px; font-weight: 400; line-height: 1; }
-.cc-kit.is-tags li strong .cc-ink { height: 42px; opacity: 0.94; }
+.cc-kit.is-tags li strong .cc-ink { opacity: 0.94; }
 .cc-kit.is-tags li em { color: #8a2a1e; font-weight: 700; }
-.cc-kit.is-tags li span:not(.cc-ink-text) { color: #2b241d; font-size: 14px; line-height: 1.45; }
+.cc-kit.is-tags li span:not(.cc-ink-text) { font-size: 14px; line-height: 1.45; }
 @media (max-width: 720px) {
     .cc-kit.is-tags li, .cc-kit.is-tags li:nth-child(n) { rotate: none; translate: none; }
     .cc-kit.is-tags li b { width: 62px; height: 62px; font-size: 16px; }

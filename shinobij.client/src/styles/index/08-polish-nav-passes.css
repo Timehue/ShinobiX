@@ -108,7 +108,7 @@ button {
 .arena-fullscreen {
     border-radius: 8px;
     border-color: #9a5b1f;
-    border-image: none;
+    border-image-source: none;
     background: var(--sj-surface);
     box-shadow: 0 22px 55px rgba(0,0,0,.48);
 }

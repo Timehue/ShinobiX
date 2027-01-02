@@ -332,71 +332,85 @@
         margin-top: 8px !important;
     }
 
-/* Layer the fixed profile stats over the night-village banner art. The art is
-   richer than the old flat panel, so the gradient is darker (and darkest toward
-   the bottom, where the lantern/maple detail sits under the dense caps/XP text)
-   to keep every stat line readable. The gold frame used to be baked into the
-   image; it's now a CSS border since the new art is frameless. */
-.left-profile-card {
-    background: linear-gradient(180deg, rgba(3, 7, 18, 0.34), rgba(3, 7, 18, 0.30) 38%, rgba(3, 7, 18, 0.55) 76%, rgba(3, 7, 18, 0.74)), url("../../assets/sectorbanner.webp") center / cover no-repeat !important;
-    border-right: 3px solid var(--gold) !important;
-    box-shadow: inset -1px 0 0 rgba(230, 196, 119, 0.25) !important;
+/* ProfileCardBody is shared by the rail and the phone's You sheet. */
+.left-profile-card > * {
+    flex-shrink: 0;
 }
 
-    .left-profile-card::before {
-        content: "";
-        position: absolute;
-        inset: 56px 10px 22px;
-        z-index: 0;
-        background: transparent;
-        pointer-events: none;
-    }
-
-    .left-profile-card > * {
-        position: relative;
-        z-index: 1;
-    }
-
 .left-profile-avatar-wrap {
-    position: relative !important;
-    display: flex !important;
+    display: flex;
     width: 100%;
     justify-content: center;
-    margin-bottom: 4px !important;
+    margin-bottom: 2px;
 }
 
 .left-profile-avatar {
-    width: min(174px, calc(var(--shell-left-current, 220px) - 28px)) !important;
-    height: min(174px, calc(var(--shell-left-current, 220px) - 28px)) !important;
+    width: min(100%, 142px);
+    aspect-ratio: 1;
     box-sizing: border-box;
-    padding: 6px !important;
-    display: grid !important;
-    place-items: center !important;
-    margin-bottom: 0 !important;
-    border: 0 !important;
-    background: transparent !important;
-    color: #bae6fd !important;
-    font-size: 2.6rem !important;
-    font-weight: 900 !important;
-    text-shadow: 0 2px 5px #000, 0 0 12px rgba(56, 189, 248, 0.8) !important;
+    padding: 4px;
+    display: grid;
+    place-items: center;
+    background: var(--sj-surface-low);
+    color: var(--sj-gold-bright);
+    font: 400 2.4rem/1 var(--font-display);
 }
 
-.left-profile-name,
-.left-profile-rank,
-.left-profile-stat {
-    width: 100%;
-    color: var(--sj-text-primary) !important;
-    font-weight: 900 !important;
-    text-align: center !important;
-    text-shadow: 0 2px 4px #000 !important;
-    background: transparent !important;
-    border: 0 !important;
-    box-shadow: none !important;
+.left-profile-name, .left-profile-rank {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    text-align: center;
+    line-height: 1.2;
 }
 
 .left-profile-name {
-    color: var(--sj-text-primary) !important;
+    font: 400 1.12rem/1.2 var(--font-display);
+    color: var(--sj-gold-bright);
 }
+
+.left-profile-rank {
+    color: var(--sj-text-secondary);
+    margin-bottom: 3px;
+}
+
+.left-profile-stat {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    width: 100%;
+    color: var(--sj-text-secondary);
+    font-size: max(.8125rem, 13px);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+}
+
+.left-profile-stat strong {
+    min-width: 0;
+    margin-left: auto;
+    overflow-wrap: anywhere;
+    text-align: right;
+    color: var(--sj-text-primary);
+}
+
+.left-profile-stat[data-vital] {
+    padding-bottom: 5px;
+    background: linear-gradient(var(--sj-surface-high) 0 0) bottom / 100% 3px no-repeat;
+}
+
+.left-profile-stat i {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--sj-seal-bright);
+}
+
+.left-profile-stat[data-vital="Chakra"] i { background: var(--sj-gold-bright); }
+.left-profile-stat[data-vital="Stamina"] i { background: var(--sj-success); }
 
 /* ── Side profile currencies ── */
 .shinobi-currency-icon {
@@ -452,143 +466,71 @@
 .element-sigil-ring { fill: none; stroke: currentColor; stroke-width: 0.7; opacity: 0.42; stroke-dasharray: 1.3 1.4; }
 .element-sigil-mark { color: currentColor; }
 
-.left-currencies {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 0.16rem;
-    margin: 0.4rem 0 0.2rem;
-    padding: 0.38rem 0.4rem;
-    background:
-        linear-gradient(115deg, rgba(234, 201, 119, 0.045), transparent 42%),
-        rgba(1, 7, 15, 0.62);
-    border-radius: 9px;
-    border: 1px solid rgba(173, 196, 221, 0.11);
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.025), 0 7px 18px rgba(0, 0, 0, 0.18);
+.left-currencies, .left-daily-caps {
     box-sizing: border-box;
+    width: 100%;
+    font-size: max(.8125rem, 13px);
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
 }
 
-.left-currency-row {
+.left-currencies {
+    margin-top: 3px;
+    padding-block: 5px;
+    border-block: 1px solid var(--sj-border-soft);
+}
+
+.left-currency-row, .left-caps-cell {
     display: flex;
     align-items: center;
-    min-height: 21px;
-    gap: 0.34rem;
-    padding: 1px 3px 1px 1px;
-    border-radius: 5px;
-    font-size: 0.67rem;
-    line-height: 1.35;
-    transition: background 140ms ease, transform 140ms ease;
+    min-height: 23px;
+    gap: 4px;
 }
 
-@media (hover: hover) {
-    .left-currency-row:hover { background: rgba(161, 192, 226, 0.055); transform: translateX(1px); }
+.left-currency-icon, .left-caps-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 
-.left-currency-icon {
-    display: grid;
-    width: 19px;
-    place-items: center;
-    flex-shrink: 0;
-}
-
-.left-currency-label {
-    flex: 1;
+.left-currency-label, .left-caps-label {
     min-width: 0;
-    white-space: nowrap;
-    color: #b9c6d4;
-    font-weight: 650;
-    letter-spacing: 0.01em;
+    color: var(--sj-text-secondary);
+    overflow-wrap: anywhere;
 }
 
-.left-currency-value {
-    color: var(--slate-200);
-    font-weight: 800;
-    font-size: 0.67rem;
+.left-currency-value, .left-caps-value {
+    margin-left: auto;
+    color: var(--sj-gold-bright);
+    font-weight: 700;
     text-align: right;
-    font-variant-numeric: tabular-nums;
-    text-shadow: none;
-}
-
-/* ── Daily caps in player card ── */
-.left-daily-caps {
-    width: 100%;
-    border-top: 1px solid rgba(255,255,255,0.08);
-    margin-top: 4px;
-    padding: 6px 0 0;
-    box-sizing: border-box;
 }
 
 .left-caps-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px 6px;
-    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
 }
 
-.left-caps-cell {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.left-caps-label {
-    font-size: 0.72rem;
-    color: var(--text-dim);
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-}
-
-.left-caps-value {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--slate-200);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-}
-
-/* ── Side profile XP bar ── */
 .left-xp-section {
+    display: grid;
+    gap: 6px;
     width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
     margin-top: 6px;
-    padding: 0 40px;
-    box-sizing: border-box;
-}
-
-.left-xp-label {
-    font-size: 0.72rem;
-    color: var(--text-dim);
     text-align: center;
-    font-weight: 600;
+    color: var(--sj-text-secondary);
+    font-size: max(.75rem, 12px);
 }
 
 .left-xp-bar-track {
-    width: 100%;
     height: 6px;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 999px;
+    background: var(--sj-surface-high);
     overflow: hidden;
 }
 
 .left-xp-bar-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--sj-gold-bright), var(--cyan));
-    border-radius: 999px;
-    transition: width 0.4s ease;
+    background: var(--sj-gold-bright);
 }
-
 
 /* Left card active timers */
 .left-active-timers {

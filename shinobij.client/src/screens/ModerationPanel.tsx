@@ -48,6 +48,13 @@ type ModReport = {
     evidence?: { name: string; text: string; ts: number };
 };
 
+const mutedText = { color: "var(--sj-text-muted)" };
+const uniqueMatch = { ...mutedText, paddingLeft: "1rem" };
+const targetLink = {
+    background: "transparent", border: 0, color: "var(--red-300)", cursor: "pointer",
+    padding: 0, fontWeight: 700, textDecoration: "underline dotted",
+};
+
 export function ModerationPanel({ adminPw }: { adminPw: string }) {
     const [bans, setBans] = useState<Array<{ name: string; record: ModBanRecord }>>([]);
     const [silences, setSilences] = useState<Array<{ name: string; record: ModSilenceRecord }>>([]);
@@ -208,6 +215,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                 <p className="hint">Search by name to inspect a single account, or paste an IP / fingerprint hash to find every account using it.</p>
                 <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
                     <input
+                        aria-label="Player name"
                         value={searchName}
                         onChange={(e) => setSearchName(e.target.value)}
                         placeholder="Player name (e.g. Alice)"
@@ -222,6 +230,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                         <option value="fp">Fingerprint</option>
                     </select>
                     <input
+                        aria-label={signalKind === "ip" ? "IP address" : "Fingerprint hash"}
                         value={searchSignal}
                         onChange={(e) => setSearchSignal(e.target.value)}
                         placeholder={signalKind === "ip" ? "Paste an IP (e.g. 203.0.113.42)" : "Paste a fingerprint hash"}
@@ -235,7 +244,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                         <strong>{signalResult.names.length}</strong> account{signalResult.names.length === 1 ? "" : "s"} on <code style={{ color: signalResult.kind === "ip" ? "#facc15" : "#a78bfa" }}>{signalResult.value}</code>:
                         <div style={{ marginTop: 4 }}>
                             {signalResult.names.length === 0
-                                ? <em style={{ color: "#64748b" }}>None recorded.</em>
+                                ? <em style={mutedText}>None recorded.</em>
                                 : signalResult.names.map(n => (
                                     <button key={n} onClick={() => pivotTo(n)} style={{ margin: 2, padding: "0.2rem 0.6rem", fontSize: "0.85rem" }}>{n}</button>
                                 ))
@@ -243,8 +252,8 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                         </div>
                     </div>
                 )}
-                <label style={{ display: "block", marginTop: "0.6rem" }}>Mod-action reason (saved to audit log)</label>
-                <input
+                <label htmlFor="action-reason" style={{ display: "block", marginTop: "0.6rem" }}>Mod-action reason (saved to audit log)</label>
+                <input id="action-reason"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="e.g. spamming chat, slur in name…"
@@ -259,10 +268,10 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                     <h3>👤 {snapshot.target} — Account Snapshot</h3>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.5rem", marginTop: "0.4rem" }}>
                         <div><strong>Level:</strong> {snapshot.snapshot.level}</div>
-                        <div><strong>Village:</strong> {snapshot.snapshot.village || <em style={{ color: "#64748b" }}>none</em>}</div>
-                        <div><strong>Clan:</strong> {snapshot.snapshot.clan || <em style={{ color: "#64748b" }}>none</em>}</div>
-                        <div><strong>Rank:</strong> {snapshot.snapshot.rank || <em style={{ color: "#64748b" }}>unknown</em>}</div>
-                        <div><strong>Specialty:</strong> {snapshot.snapshot.specialty || <em style={{ color: "#64748b" }}>n/a</em>}</div>
+                        <div><strong>Village:</strong> {snapshot.snapshot.village || <em style={mutedText}>none</em>}</div>
+                        <div><strong>Clan:</strong> {snapshot.snapshot.clan || <em style={mutedText}>none</em>}</div>
+                        <div><strong>Rank:</strong> {snapshot.snapshot.rank || <em style={mutedText}>unknown</em>}</div>
+                        <div><strong>Specialty:</strong> {snapshot.snapshot.specialty || <em style={mutedText}>n/a</em>}</div>
                         <div><strong>Ryo:</strong> {snapshot.snapshot.ryo.toLocaleString()}</div>
                         <div><strong>PvP kills:</strong> {snapshot.snapshot.totalPvpKills}</div>
                         <div><strong>AI kills:</strong> {snapshot.snapshot.totalAiKills}</div>
@@ -270,7 +279,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                             <strong>Status:</strong>{" "}
                             {snapshot.snapshot.online
                                 ? <span style={{ color: "#4ade80" }}>● online (sector {snapshot.snapshot.currentSector})</span>
-                                : <span style={{ color: "#64748b" }}>○ offline</span>}
+                                : <span style={mutedText}>○ offline</span>}
                         </div>
                         {snapshot.snapshot.lastSeenAt > 0 && (
                             <div><strong>Last seen:</strong> {new Date(snapshot.snapshot.lastSeenAt).toLocaleString()}</div>
@@ -332,7 +341,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                             <p className="hint" style={{ marginTop: 0, fontSize: "0.8rem" }}>Same network. Weaker signal — shared cafe / home / corporate IPs trigger this.</p>
                             <div style={{ background: "#0a0a1a", borderRadius: 6, padding: "0.5rem" }}>
                                 {lookup.perIp.length === 0
-                                    ? <em style={{ color: "#64748b" }}>No IPs recorded yet.</em>
+                                    ? <em style={mutedText}>No IPs recorded yet.</em>
                                     : lookup.perIp.map(({ ip, names }) => (
                                         <div key={ip} style={{ marginBottom: "0.4rem" }}>
                                             <code style={{ color: "#facc15" }}>{ip}</code>
@@ -347,7 +356,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                                                     ))}
                                                 </div>
                                             ) : (
-                                                <span style={{ paddingLeft: "1rem", color: "#64748b" }}> — unique to {lookup.target}</span>
+                                                <span style={uniqueMatch}> — unique to {lookup.target}</span>
                                             )}
                                         </div>
                                     ))
@@ -358,7 +367,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                             <p className="hint" style={{ marginTop: 0, fontSize: "0.8rem" }}>Same browser + machine. Survives VPNs / cookie clears / incognito. Strong signal.</p>
                             <div style={{ background: "#0a0a1a", borderRadius: 6, padding: "0.5rem" }}>
                                 {lookup.perFp.length === 0
-                                    ? <em style={{ color: "#64748b" }}>No fingerprints recorded yet.</em>
+                                    ? <em style={mutedText}>No fingerprints recorded yet.</em>
                                     : lookup.perFp.map(({ fp, names }) => (
                                         <div key={fp} style={{ marginBottom: "0.4rem" }}>
                                             <code style={{ color: "#a78bfa" }}>{fp.slice(0, 16)}…</code>
@@ -373,7 +382,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                                                     ))}
                                                 </div>
                                             ) : (
-                                                <span style={{ paddingLeft: "1rem", color: "#64748b" }}> — unique to {lookup.target}</span>
+                                                <span style={uniqueMatch}> — unique to {lookup.target}</span>
                                             )}
                                         </div>
                                     ))
@@ -415,7 +424,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                 {chatVillage && (
                     <div style={{ maxHeight: 320, overflowY: "auto", background: "#0a0a1a", borderRadius: 6, padding: "0.5rem", marginTop: "0.5rem" }}>
                         {chatMessages.length === 0
-                            ? <em style={{ color: "#64748b" }}>No recent messages in {chatVillage}.</em>
+                            ? <em style={mutedText}>No recent messages in {chatVillage}.</em>
                             : chatMessages.slice().reverse().map(m => (
                                 <div key={`${m.author}:${m.ts}`} style={{ padding: "0.3rem 0", borderBottom: "1px solid #1f2937", display: "flex", alignItems: "flex-start", gap: "0.4rem" }}>
                                     <div style={{ flex: 1, fontFamily: "monospace", fontSize: "0.85rem" }}>
@@ -446,7 +455,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                                         <span>
                                             <strong style={{ color: "#fbbf24" }}>{rep.category}</strong>
                                             <span style={{ color: "#94a3b8" }}> · {rep.targetType}</span>
-                                            {rep.targetName && <>{" · "}<button onClick={() => pivotTo(rep.targetName!)} style={{ background: "transparent", border: 0, color: "#fca5a5", cursor: "pointer", padding: 0, fontWeight: 700, textDecoration: "underline dotted" }}>{rep.targetName}</button></>}
+                                            {rep.targetName && <>{" · "}<button onClick={() => pivotTo(rep.targetName!)} style={targetLink}>{rep.targetName}</button></>}
                                         </span>
                                         <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                                             {rep.targetType === "player-model" && <button type="button" onClick={() => reviewModel(rep)}>Review model</button>}
@@ -476,7 +485,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                             {bans.map(({ name, record }) => (
                                 <div key={name} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.3rem 0.5rem", background: "#1c0606", borderRadius: 4 }}>
                                     <span>
-                                        <button onClick={() => pivotTo(name)} style={{ background: "transparent", border: 0, color: "#fca5a5", cursor: "pointer", padding: 0, fontWeight: 700, textDecoration: "underline dotted" }}>{name}</button>
+                                        <button onClick={() => pivotTo(name)} style={targetLink}>{name}</button>
                                         {" — "}{record.reason || <em>no reason</em>} <small style={{ color: "#94a3b8" }}>(by {record.by}, {fmtUntil(record)} left)</small>
                                     </span>
                                     <button onClick={() => unban(name)} disabled={loading} style={{ background: "#1e3a1e", fontSize: "0.85rem", padding: "0.2rem 0.6rem" }}>Unban</button>

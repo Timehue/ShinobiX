@@ -132,12 +132,18 @@ test('landing lifecycle releases resources through repeated navigation and suspe
     const snapshot = () => page.evaluate(() => window.landingResourceSnapshot());
     await expect(hero).toBeVisible();
     await expect(page.locator('.landing-atmosphere')).toHaveCount(0);
-    await expect.poll(async () => (await snapshot()).pendingFrames).toBe(0);
+    await expect(hero.locator('canvas.flowing-mist')).toHaveCount(1);
+    // The visible mist has a single 2D render loop. It must stop as soon as
+    // the painting leaves the viewport or the player asks for reduced motion.
+    await expect.poll(async () => (await snapshot()).pendingFrames).toBe(1);
+    const firstFrame = (await snapshot()).frameCallbacks;
+    await expect.poll(async () => (await snapshot()).frameCallbacks).toBeGreaterThan(firstFrame);
 
     const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
     if (cdp) await cdp.send('Performance.enable');
     const performanceSamples: Record<string, unknown>[] = [];
     async function measureIdle(label: string) {
+        await expect.poll(async () => (await snapshot()).pendingFrames).toBe(0);
         const before = await snapshot();
         const first = cdp ? await cdp.send('Performance.getMetrics') : null;
         // A bounded measurement window, not a synchronization delay.
@@ -157,11 +163,12 @@ test('landing lifecycle releases resources through repeated navigation and suspe
             layouts: end.LayoutCount - start.LayoutCount,
         } : {}) });
     }
-    await measureIdle('visible hero');
     await page.locator('.landing-footer').scrollIntoViewIfNeeded();
     await measureIdle('hero offscreen');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.getByRole('button', { name: 'Shinobi Journey home' }).click();
+    await expect(hero).toBeInViewport();
+    await measureIdle('visible hero with reduced motion');
     expect(await page.locator('#landing-home').evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length)).toBe(0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
@@ -176,10 +183,12 @@ test('landing lifecycle releases resources through repeated navigation and suspe
         await page.getByRole('button', { name: 'Close screenshot', exact: true }).click();
         await expect(page.locator('.landing-lightbox img')).toHaveCount(0);
         await expect(page.locator('html')).not.toHaveCSS('overflow-y', 'hidden');
-        await page.getByRole('button', { name: 'Log in', exact: true }).click();
-        await expect(page.getByRole('heading', { name: 'Enter the Village', exact: true })).toBeVisible();
+        await page.locator('.landing-topbar').getByRole('button', { name: 'Log in', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Enter the village', exact: true })).toBeVisible();
         await expect(hero).toHaveCount(0);
         await expect.poll(async () => (await snapshot()).observers).toBe(0);
+        await expect.poll(async () => (await snapshot()).pendingFrames).toBe(0);
+        await expect(page.locator('canvas, video, audio')).toHaveCount(0);
         const login = await snapshot();
         if (cycle === 2) loginBaseline = login;
         if (cycle > 2) {
@@ -189,6 +198,7 @@ test('landing lifecycle releases resources through repeated navigation and suspe
         }
         await page.getByRole('button', { name: 'Back', exact: true }).click();
         await expect(hero).toBeVisible();
+        await expect.poll(async () => (await snapshot()).pendingFrames).toBe(1);
         const landing = await snapshot();
         if (cycle === 2) landingBaseline = landing;
         if (cycle > 2) {
@@ -207,7 +217,8 @@ test('landing lifecycle releases resources through repeated navigation and suspe
     }
     expect((await snapshot()).webglContexts).toBe(0);
     expect((await snapshot()).webglContextsCreated).toBeLessThanOrEqual(1);
-    await expect(page.locator('canvas, video, audio')).toHaveCount(0);
+    await expect(page.locator('canvas, video, audio')).toHaveCount(1);
+    await expect(hero.locator('canvas.flowing-mist')).toHaveCount(1);
     if (memorySamples.length) {
         const first = memorySamples[0], last = memorySamples.at(-1)!;
         expect(last.usedHeapBytes - first.usedHeapBytes).toBeLessThan(2 * 1024 * 1024);

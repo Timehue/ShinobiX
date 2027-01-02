@@ -111,7 +111,8 @@ test("the storage notice leaves all footer links reachable and the gallery fits 
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     await expect.poll(() => links.evaluateAll(nodes => nodes.length > 0 && nodes.every(link => {
         const r = link.getBoundingClientRect();
-        return link.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        return r.width >= 48 && r.height >= 48
+            && link.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
     }))).toBe(true);
     await expect(notice).toBeVisible();
 });

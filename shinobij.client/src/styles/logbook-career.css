@@ -36,14 +36,9 @@
 }
 
 .logbook-screen .logbook-career-record p {
-    font-size: 13px !important;
+    font-size: 14px !important;
     line-height: 1.6 !important;
     overflow-wrap: anywhere;
-}
-
-.logbook-screen .logbook-career-record .hint {
-    font-size: 12px !important;
-    line-height: 1.6 !important;
 }
 
 .logbook-screen .logbook-priority p {

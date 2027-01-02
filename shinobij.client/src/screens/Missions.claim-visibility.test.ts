@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
  *
  * On desktop the button label ("Claim Reward") still carried the state, so the bug
  * was invisible in review. Under 700px `.mh-combat-btn-label` is sr-only and the
- * button collapses to a 44px glyph column — leaving a cleared mission
+ * button collapses to a 48px glyph column — leaving a cleared mission
  * PIXEL-IDENTICAL to one never attempted. Players fought, won, came back, and saw
  * six identical rows with the same gold chevron.
  *
@@ -61,7 +61,7 @@ describe("Mission Hall — a waiting reward is visible", () => {
     });
 
     it("re-asserts the ready state inside the phone layout", () => {
-        // The phone block resets .mh-combat-btn to a flat 44px column with a gold
+        // The phone block resets .mh-combat-btn to a flat 48px column with a gold
         // chevron. Without a later, more specific rule the cleared card is flattened
         // right back into looking untouched — which is how this shipped.
         const phone = phoneBlock(skinCss);
@@ -89,7 +89,7 @@ describe("Mission Hall — a waiting reward is visible", () => {
         assert.match(
             missionsSource,
             /className="mh-combat-btn-arrow" aria-hidden="true">✓</,
-            "the 44px glyph column must show a check on a claimable card, not the ordinary chevron",
+            "the 48px glyph column must show a check on a claimable card, not the ordinary chevron",
         );
     });
 
@@ -112,7 +112,7 @@ describe("Mission Hall — a waiting reward is visible", () => {
     });
 
     it("keeps the field claim button distinguishable on a phone too", () => {
-        // Same 44px collapse: .mh-field-primary-label is sr-only and the
+        // Same 48px collapse: .mh-field-primary-label is sr-only and the
         // "Ready to claim" pill is display:none under 700px.
         assert.match(
             missionsSource,

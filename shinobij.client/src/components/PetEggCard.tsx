@@ -23,7 +23,7 @@ export function PetEggCard({ session }: { session: PetBreedingSession }) {
     const remaining = Math.max(0, (session.incubationRemainingMs ?? 0) - (clock.key === key ? clock.elapsed : 0));
     return <article className="egg-nursery sanctuary-egg" aria-label={`${session.parentElement} egg in Sanctuary`}>
         <div className="egg-stage"><img src={EGGS[session.parentElement] ?? eggEarth} alt={`${session.parentElement} companion egg`} /><span>{session.parentElement} egg</span></div>
-        <div><h3>Sanctuary incubation</h3><time className="breeding-countdown" aria-label="Gameplay time remaining">{formatBreedingDuration(remaining)}</time>
+        <div><h3>Sanctuary incubation</h3><span className="breeding-countdown" role="timer" aria-label="Gameplay time remaining">{formatBreedingDuration(remaining)}</span>
             <p>12 hours of gameplay. Time pauses when the game is closed or in the background.</p>
             <p>{remaining <= 0 ? 'Ready to hatch. The reveal will wait until your current battle or event finishes.' : 'The hatch reveal begins automatically when incubation finishes, after any battle or event.'}</p></div>
     </article>;

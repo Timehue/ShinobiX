@@ -45,7 +45,7 @@
   overflow-wrap: anywhere;
   & p { line-height: 1.55; color: #d8cdb9; font-size: 15px; margin: 8px 0 18px; }
   & .screen-reload {
-    min-height: 44px;
+    min-height: 48px;
     padding: 10px 20px;
     color: #e9d3ac;
     background: #181615;
@@ -54,4 +54,53 @@
     font-weight: 700;
   }
   & .screen-reload.update { background: #dfbd7f; color: #21190c; }
+  & .screen-recovery-actions { margin-top: 12px; }
+}
+
+/* Leave room for the recovery controls between the phone HUD and dock. */
+@media (max-width: 979px) and (max-height: 620px) {
+  .app-shell .center-game:has(> .screen-recovery) {
+    padding-block-end: calc(var(--mobile-aaa-nav-height) + env(safe-area-inset-bottom, 0px) + 4px) !important;
+  }
+  .app-shell .center-game .screen-recovery {
+    margin-block: 0 !important;
+    padding: 10px 8px;
+    & details {
+      scroll-margin-bottom: calc(var(--mobile-aaa-nav-height) + env(safe-area-inset-bottom, 0px) + 8px);
+    }
+    & h2 { font-size: 21px; padding-block: 3px; margin: 0; }
+    & p { font-size: 14px; line-height: 1.35; margin: 4px auto 10px; }
+    & .screen-seal { height: 38px; }
+  }
+}
+/* The full-screen fallback keeps inline defaults in case the CSS fails to load. */
+@media (min-width: 480px) and (max-height: 460px) {
+  :is(.recovery-shell, .screen-recovery) {
+    & button { padding-inline: 8px !important; }
+  }
+  .recovery-shell {
+    max-width: 610px !important;
+    padding: 10px 14px !important;
+    & .screen-seal { display: none; }
+    & h1 { margin: 0 0 4px !important; }
+    & p { margin-bottom: 8px !important; text-wrap: balance; }
+    & p + div { flex-direction: row !important; }
+  }
+}
+
+@media (min-width: 480px) and (max-width: 979px) and (max-height: 460px) {
+  .app-shell .center-game .screen-recovery {
+    width: min(100%, 710px);
+    padding-block: 3px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    justify-content: center;
+    align-items: center;
+    & .screen-seal { display: none; }
+    & h2, & > p { flex-basis: 100%; }
+    & h2 { padding-block: 0; font: 600 20px/1.15 var(--font-display) !important; }
+    & p { margin-block: 2px 6px; line-height: 1.25; text-wrap: balance; }
+    & .screen-recovery-actions { display: contents; }
+  }
 }

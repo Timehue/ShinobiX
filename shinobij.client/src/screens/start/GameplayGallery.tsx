@@ -54,7 +54,7 @@ export function GameplayGallery() {
                     if (next !== null) { event.preventDefault(); setActive(next); document.getElementById(`scene-tab-${SCENES[next].id}`)?.focus(); }
                 }}>{item.label}</button>)}
             </div>
-            <div className="landing-gallery-panel" data-landing-reveal role="tabpanel" id="landing-gallery-panel" aria-labelledby={`scene-tab-${scene.id}`} tabIndex={0}>
+            <div className="landing-gallery-panel" data-landing-reveal role="tabpanel" id="landing-gallery-panel" aria-labelledby={`scene-tab-${scene.id}`}>
                 {scene.id === 'mobile-combat' ? <div className="landing-mobile-gallery">
                     {MOBILE_SCENES.map((item) => <button key={item.id} type="button" className="landing-mobile-scene" aria-label={`Enlarge mobile ${item.label} screenshot`} onClick={(event) => openScreenshot(item, event.currentTarget)}>
                         <span className={`landing-mobile-screen${item.id === 'mobile-pet-arena' ? ' landing-mobile-screen--arena' : ''}`}><LandingImage src={item.src} alt={item.alt} width={item.width} height={item.height} loading="lazy" decoding="async" /></span>

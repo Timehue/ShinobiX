@@ -59,7 +59,7 @@ function CircuitExperienceContent({ character, data, busy = false, error = '', a
     const lockedReason = (d: CircuitDiscipline) => d === 'cards' && cardGameLockStatus(character).locked ? cardGameLockStatus(character).body : d === 'pets' && !character.pets.length ? 'Adopt a companion before entering this discipline.' : '';
     const act = (action: string, discipline?: CircuitDiscipline) => { if (!preview) onAction(action, discipline); };
     const target = phase === 'upcoming' ? event?.startsAt : event?.endsAt;
-    return <main ref={circuitRoot} className="dojo-circuit" data-village-tone={villageTone(character.village)} aria-label="Dojo Circuit">
+    return <section ref={circuitRoot} className="dojo-circuit" data-village-tone={villageTone(character.village)} aria-label="Dojo Circuit">
         <div className="dc-topline"><button className="dc-back" onClick={onBack}><span aria-hidden="true">←</span> {archive ? 'Current Circuit' : 'Return to village'}</button><span>{preview ? 'ADMIN PREVIEW · No activity recorded' : archive ? 'CIRCUIT ARCHIVE' : 'WORLD EVENT · ALL FOUR VILLAGES'}</span></div>
         <header className="dc-hero">
             <picture><source media="(max-width: 700px)" srcSet={heroMobile} /><img src={hero} alt="Dojo courtyard at dusk with four village pennants, a card table, and a carved companion guardian" fetchPriority="high" /></picture>
@@ -85,7 +85,7 @@ function CircuitExperienceContent({ character, data, busy = false, error = '', a
                             const earned = seals.some(s => s.discipline === d);
                             const selected = data.attempt?.discipline === d;
                             return <button key={d} className={`dc-trial-card ${earned ? 'is-earned' : ''} ${brief === d ? 'is-selected' : ''}`}
-                                onClick={() => setBrief(d)} aria-expanded={brief === d} aria-controls="dc-brief">
+                                onClick={() => setBrief(d)} aria-expanded={brief === d} aria-controls={brief === d ? "dc-brief" : undefined}>
                                 <img src={def.art} srcSet={trialArt[d]} alt="" loading="lazy"
                                     sizes={d === 'cards' ? '(max-width: 650px) 90vw, 440px' : '(max-width: 650px) max(392px, 90vw), 590px'}
                                     onError={e => e.currentTarget.removeAttribute('srcset')} />
@@ -118,5 +118,5 @@ function CircuitExperienceContent({ character, data, busy = false, error = '', a
             </div>
             <footer className="dc-footer"><CircuitMark /><span>DOJO CIRCUIT</span><span>Stormveil · Ashen Leaf · Frostfang · Moonshadow</span><button className="dc-text-button" onClick={onRefresh}>Refresh board</button></footer>
         </>}
-    </main>;
+    </section>;
 }

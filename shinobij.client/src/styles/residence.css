@@ -17,7 +17,7 @@
 }
 .rh-home small,.rh-watch small { display:block; font:500 12px/1.42 var(--font-body,system-ui); color:var(--rh-muted,#c9c2b8); }
 .rh-home .rh-title small,.rh-home .rh-status small,.rh-watch small,.rh-home .rh-focus small {
-  color:var(--rh-brass,#e0bc80); font-size:10.5px; text-transform:uppercase; letter-spacing:.1em; font-weight:600;
+  color:var(--rh-brass,#e0bc80); font-size:11px; text-transform:uppercase; letter-spacing:.1em; font-weight:600;
 }
 .rh-home .rh-title {
   height:var(--rh-strip); padding:0 15px; gap:12px; border-bottom:var(--rh-rule);
@@ -29,7 +29,7 @@
 .rh-home .rh-title small { width:120px; text-align:right; text-wrap:balance; font-size:11px; }
 :root .app-shell .rh-home button:not(.rh-pin),:root .rh-watch button.rh-stop {
   display:inline-flex; align-items:center; justify-content:center; position:relative;
-  border:0!important; border-radius:0!important; border-image:none!important; padding:0;
+  border:0!important; border-radius:0!important; border-image-source:none!important; padding:0;
   color:var(--rh-button-color,#f6efe2)!important; background:var(--rh-button-face,transparent)!important;
   font:650 14px/1.2 var(--font-body,system-ui); box-shadow:none!important; text-transform:none;
   min-width:0; min-height:40px; margin:0; filter:none!important; transform:none!important; cursor:pointer;
@@ -67,7 +67,7 @@
   --mark:clamp(27px,5.75cqw,44px);
   display:grid; place-items:center; position:absolute; transform:translate(-50%,-50%)!important;
   z-index:4; min-height:44px; min-width:44px; width:13%; height:18%; padding:0;
-  background:transparent!important; border:0!important; border-image:none!important; box-shadow:none!important;
+  background:transparent!important; border:0!important; border-image-source:none!important; box-shadow:none!important;
   overflow:visible; filter:none!important; touch-action:manipulation;
 }
 .rh-home .rh-pin::before,.rh-home .rh-pin::after { display:none!important; }
@@ -212,7 +212,7 @@
 .rh-home .rh-help,.rh-home .rh-panel p.rh-footnote { border-top:var(--rh-rule); padding-top:10px; margin-top:auto; }
 .rh-home .rh-list+.rh-help { border-top:0; padding-top:0; }
 .rh-home .rh-help p,.rh-home .rh-panel .rh-footnote { font-size:13px; color:var(--rh-muted); }
-.rh-help summary { margin-top:5px; color:var(--rh-brass); cursor:pointer; font-size:13px; line-height:1.6; }
+.rh-help summary { min-height:48px; padding-block:12px; color:var(--rh-brass); cursor:pointer; font-size:13px; line-height:1.6; }
 .rh-help details[open] summary { margin-bottom:4px; }
 .rh-focus { display:flex; gap:13px; align-items:center; }
 .rh-focus img { object-fit:contain; }
@@ -238,7 +238,7 @@
 .rh-home .rh-panel .rh-chat { overflow:hidden; gap:9px; padding:12px 14px 14px; }
 .rh-conversation { display:flex; flex:1; flex-direction:column; min-height:0; gap:7px; overflow:auto; }
 :root .app-shell .rh-home .rh-panel .rh-chat .rh-switch button[role=tab][aria-selected=true] {
-  background:linear-gradient(0deg,#ae834236,transparent)!important; border-image:none!important; color:#ffdfa3!important;
+  background:linear-gradient(0deg,#ae834236,transparent)!important; border-image-source:none!important; color:#ffdfa3!important;
 }
 :root .app-shell .rh-home .rh-panel .rh-chat .rh-switch button[aria-selected=true]::after { background:#e6b976!important; }
 .rh-home .rh-panel .rh-channel { font-size:18px; overflow-wrap:anywhere; }
@@ -313,10 +313,10 @@
 @container (max-width:510px) {
   .rh-home .rh-title { padding:0 8px; gap:6px; height:50px; }
   :root .app-shell .rh-home button.rh-back,.rh-home .rh-title small { width:79px; }
-  .rh-home .rh-title small { font-size:9px; letter-spacing:.06em; }
+  .rh-home .rh-title small { letter-spacing:.025em; }
   .rh-home .rh-title h2 img { width:clamp(72px,22cqw,96px); height:27px; }
   .rh-status { gap:9px; padding:7px 9px; min-height:52px; }
-  .rh-home .rh-status small { font-size:9px; letter-spacing:.04em; white-space:nowrap; }
+  .rh-home .rh-status small { letter-spacing:.02em; white-space:nowrap; }
   .rh-status strong { font-size:13px; }
   .rh-status>div:nth-child(4) { display:none; }
   :root .app-shell .rh-home .rh-status button.rh-stop { padding:3px 10px; }
@@ -325,7 +325,6 @@
   .rh-focus img { width:42px; height:42px; }
   .rh-progress { padding:7px 0; }
   .rh-home .rh-panel h3 { font-size:19px; }
-  .rh-home .rh-help summary { padding-block:4px; }
 }
 @container (max-width:340px) {
   .rh-home .rh-status .rh-dot { display:none; }

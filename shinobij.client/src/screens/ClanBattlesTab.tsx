@@ -312,7 +312,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                 : `${enemyClan} will see your clan but not the specific challenger until they accept. Challenges expire in 1h, and ignored ones cost the defender ${5} HP.`}
                         </p>
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                            <select value={composeMode} onChange={e => setComposeMode(e.target.value as CwChallengeMode)} style={{ padding: "0.35rem" }} disabled={busy}>
+                            <select aria-label="Challenge mode" value={composeMode} onChange={e => setComposeMode(e.target.value as CwChallengeMode)} style={{ padding: "0.35rem" }} disabled={busy}>
                                 {/* Only modes with an authoritative combat lifecycle
                                     are picker-eligible. Cards uses a server-managed
                                     Chronicle Showdown; both clients are pulled in. */}
@@ -566,7 +566,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                         <>
                             <p style={{ fontSize: "0.82rem", color: "#e6c477" }}>100 Honor Seals · 24-hour preparation · 72-hour campaign. Win through the four battle queues and golden-shrine bonus fights. Three-day recovery; seven-day rematch cooldown.</p>
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                                <select value={declareTarget} onChange={e => setDeclareTarget(e.target.value)} style={{ padding: "0.35rem" }} disabled={busy}>
+                                <select aria-label="Enemy clan" value={declareTarget} onChange={e => setDeclareTarget(e.target.value)} style={{ padding: "0.35rem" }} disabled={busy}>
                                     <option value="">Pick enemy clan…</option>
                                     {eligibleTargets.map(c => <option key={c} value={c}>{c}</option>)}
                                 </select>

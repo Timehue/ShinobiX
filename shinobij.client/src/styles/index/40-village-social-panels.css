@@ -363,6 +363,7 @@
 }
 
 .hol-board {
+    container: standings / inline-size;
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
@@ -401,34 +402,66 @@
 }
 
 .hol-rank-num {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 3rem;
     font-size: 0.9rem;
     font-weight: 800;
-    min-width: 32px;
     color: var(--sj-text-secondary);
+}
+
+.hol-name, .hol-village, .hol-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .hol-name {
-    flex: 1;
     font-weight: 700;
     color: var(--sj-text-secondary);
     font-size: 0.9rem;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .hol-village {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
     font-weight: 400;
     color: var(--sj-text-muted);
     font-size: 0.78rem;
 }
 
 .hol-value {
+    margin-inline-start: auto;
+    text-align: end;
+    max-width: 42%;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     color: var(--sj-gold-bright);
     font-size: 0.88rem;
-    white-space: nowrap;
+}
+
+/* The side menus can leave the same space as a phone. */
+@container standings (max-width: 32rem) {
+    .hol-row {
+        display: grid;
+        grid-template-columns: 2rem minmax(0, 1fr) fit-content(42%);
+        gap: 0.25rem 0.5rem;
+        padding: 0.6rem 0.5rem;
+    }
+
+    .hol-rank-num {
+        grid-area: 1 / 1 / 3;
+        flex-direction: column;
+        min-width: 0;
+        gap: 0.1rem;
+    }
+
+    .hol-name { grid-area: 1 / 2; }
+    .hol-village { grid-area: 2 / 2 / auto / -1; }
+    .hol-value { grid-area: 1 / 3; max-width: none; }
 }
 
 .hol-empty {

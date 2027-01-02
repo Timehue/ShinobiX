@@ -95,12 +95,14 @@ export function ActivitySpine({
                                 navigate(activity, horizon);
                             };
                             return <article className={`activity-card is-${effectiveEligibility}`} key={activity.id}>
-                                <div className="activity-card-topline"><strong>{activity.title}</strong><span>{activity.commitment}</span></div>
-                                <p>{activity.why}</p>
-                                {activity.progress ? <p className="activity-card-progress">Progress: {activity.progress}</p> : null}
-                                {effectiveBlocker ? <p id={blockerId} className="activity-card-blocker">{blocked ? "Blocked" : "Prerequisite"}: {effectiveBlocker}</p> : null}
-                                {activity.recoveryOnly ? <small>Recovery-only record: new actions are disabled.</small> : null}
-                                {activity.reward ? <small>Use / reward: {activity.reward}</small> : null}
+                                <div className="activity-card-details">
+                                    <div className="activity-card-topline"><strong>{activity.title}</strong><span>{activity.commitment}</span></div>
+                                    <p>{activity.why}</p>
+                                    {activity.progress ? <p className="activity-card-progress">Progress: {activity.progress}</p> : null}
+                                    {effectiveBlocker ? <p id={blockerId} className="activity-card-blocker">{blocked ? "Blocked" : "Prerequisite"}: {effectiveBlocker}</p> : null}
+                                    {activity.recoveryOnly ? <small>Recovery-only record: new actions are disabled.</small> : null}
+                                    {activity.reward ? <small>Use / reward: {activity.reward}</small> : null}
+                                </div>
                                 <button
                                     type="button"
                                     aria-describedby={effectiveBlocker ? blockerId : undefined}

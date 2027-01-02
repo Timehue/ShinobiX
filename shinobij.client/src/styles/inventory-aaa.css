@@ -72,8 +72,8 @@
     display: block;
     margin-bottom: 3px;
     color: var(--inventory-cyan);
-    font: 700 0.62rem/1.2 var(--font-display);
-    letter-spacing: 0.2em;
+    font: 700 11px/1.2 var(--font-body);
+    letter-spacing: 0.12em;
     text-transform: uppercase;
 }
 
@@ -89,7 +89,7 @@
 .inventory-panel-title-group > p,
 .inventory-panel-intro {
     color: #8793a6;
-    font: 500 0.72rem/1.4 var(--font-body, "Source Sans 3", sans-serif);
+    font: 500 0.72rem/1.4 var(--font-body, "SJ Sans", sans-serif);
 }
 
 .inventory-panel-title-group > p {
@@ -223,15 +223,27 @@
     --tool-slot: min(70px, (100% - 32px) / 4);
     top: 534px;
     width: var(--tool-slot) !important;
-    height: auto !important;
-    aspect-ratio: 1;
-    padding: 2px !important;
+    height: 106px !important;
+    padding: 1px !important;
 }
-/* "Harvesting" has to fit on one line in the narrowest tool slot. */
-.app-shell .inventory-page :is(.slot-fishing-pole, .slot-pickaxe, .slot-kama, .slot-axe) .equip-slot-label {
-    font-size: 8.5px !important;
-    letter-spacing: 0 !important;
-    white-space: nowrap;
+/* Reserve distinct space for the heading, tool art, name and wear bar.
+   The narrowest columns are just under 59px on a two-panel loadout. */
+.app-shell .inventory-page .character-equip-slot:is(.slot-fishing-pole, .slot-pickaxe, .slot-kama, .slot-axe) {
+    & .equip-slot-label {
+        font-size: 11px;
+        letter-spacing: -.018em;
+    }
+    & img {
+        top: 17px;
+        height: 41px;
+        padding: 1px !important;
+        background: transparent !important;
+    }
+    & .equip-slot-item-name {
+        bottom: 4px;
+        font-size: 11px;
+        line-height: 1.1;
+    }
 }
 
 /* The clan scroll takes the free right-hand spot on the Feet row. */
@@ -246,20 +258,21 @@
 .inventory-page .slot-scroll .spent {
     filter: grayscale(1) brightness(0.6);
 }
-/* A consumable slot's count, and the scroll's uses left. */
+/* Put stack counts just below the slot heading, even for three digits.
+   The scroll has no name below its art and keeps its uses at the foot. */
 .inventory-page .equip-slot-count {
     position: absolute;
-    top: 2px;
-    right: 2px;
+    top: 18px;
+    right: 0;
     z-index: 2;
-    padding: 0 5px;
+    padding: 0 3px;
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.85);
     color: #fff;
     font-size: 0.7rem;
     font-weight: bold;
-    line-height: 1.35;
+    line-height: 1.08;
 }
 
 /* The harvest kama and the felling axe share the middle of the tool row. The
@@ -465,22 +478,23 @@
     border: 1px solid color-mix(in srgb, var(--item-rarity) 64%, rgba(255, 255, 255, 0.18));
     color: #f5f7fa;
     background: rgba(4, 8, 14, 0.82);
-    font: 800 0.56rem/1 var(--font-display) !important;
-    letter-spacing: 0.11em !important;
+    font: 750 11px/1.1 var(--font-body) !important;
+    letter-spacing: 0.04em !important;
     text-transform: uppercase;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
 }
 
 .inventory-page .backpack-item .backpack-item-art > .backpack-item-rarity {
-    left: 7px;
-    padding: 5px 7px;
+    left: 5px;
+    padding: 4px 5px;
     border-radius: 4px;
     color: color-mix(in srgb, var(--item-rarity) 72%, white);
-    font-size: 0.56rem !important;
     text-shadow: none !important;
 }
 
 .inventory-page .backpack-item .backpack-item-art > .stack-count {
+    top: auto;
+    bottom: 5px;
     right: 7px !important;
     min-width: 26px !important;
     min-height: 26px !important;
@@ -489,7 +503,7 @@
     border-radius: 999px !important;
     color: #111820 !important;
     background: color-mix(in srgb, var(--item-rarity) 82%, white) !important;
-    font-size: 0.63rem !important;
+    font-size: 12px !important;
     letter-spacing: 0 !important;
 }
 
@@ -512,8 +526,8 @@
     max-width: 100%;
     overflow: hidden;
     color: color-mix(in srgb, var(--item-rarity) 64%, #b9c4cf);
-    font: 700 0.56rem/1.2 var(--font-display);
-    letter-spacing: 0.13em;
+    font: 700 12px/1.5 var(--font-body);
+    letter-spacing: 0.05em;
     text-overflow: ellipsis;
     text-transform: uppercase;
     white-space: nowrap;
@@ -539,7 +553,7 @@
     display: -webkit-box;
     overflow: hidden;
     color: #94a0af;
-    font: 500 0.66rem/1.35 var(--font-body, "Source Sans 3", sans-serif);
+    font: 500 12px/1.35 var(--font-body);
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
 }
@@ -555,10 +569,10 @@
     border-radius: 4px;
     color: #b8c7d2;
     background: rgba(116, 173, 189, 0.045);
-    font: 700 0.61rem/1 var(--font-display);
-    letter-spacing: 0.11em;
+    font: 700 12px/1.2 var(--font-body);
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    white-space: nowrap;
+    white-space: normal;
     transition: color 150ms ease, background 150ms ease;
 }
 
@@ -686,13 +700,9 @@
 
     .inventory-page .backpack-item-rarity {
         top: 5px;
-        left: 5px;
-        padding: 4px 5px;
-        font-size: 0.5rem;
     }
 
     .inventory-page .stack-count {
-        top: 5px;
         right: 5px !important;
     }
 
@@ -700,15 +710,28 @@
         font-size: 0.76rem !important;
     }
 
-    .inventory-page .backpack-item-summary {
-        font-size: 0.62rem;
-    }
-
     .inventory-page .backpack-item-action {
         min-height: 30px;
         padding: 6px 7px;
-        font-size: 0.56rem;
-        letter-spacing: 0.08em;
+    }
+}
+
+/* Keep the inspection prompt above the fixed navigation on short screens. */
+@media (min-width: 500px) and (max-width: 979px) and (max-height: 480px) {
+    .inventory-page .inventory-backpack-panel .backpack-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)) !important;
+    }
+
+    .inventory-page .inventory-backpack-panel .backpack-item {
+        grid-template-columns: 96px minmax(0, 1fr);
+        grid-template-rows: 1fr auto !important;
+        align-items: center;
+    }
+
+    .inventory-page .inventory-backpack-panel .backpack-item-art {
+        grid-row: 1 / 3;
+        height: 96px !important;
+        grid-template-rows: minmax(0, 1fr);
     }
 }
 

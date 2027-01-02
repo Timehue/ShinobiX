@@ -47,8 +47,9 @@
 .resource-world-node--fishing .resource-node-art{width:52px;height:46px;filter:brightness(1.2)}
 .resource-node-layer .resource-node-charges{position:absolute;bottom:0;left:50%;transform:translateX(-50%);min-width:28px;padding:1px 5px;border:1px solid #8e754c;border-radius:2px;background:var(--sj-surface-low);box-shadow:0 1px 3px #000b;color:#eedcba;font:600 10px/1.2 var(--font-body,sans-serif);font-variant-numeric:tabular-nums;letter-spacing:.03em;pointer-events:none}
 @media (hover:hover){.resource-world-node:hover .resource-node-medallion{border-color:#e6c477;box-shadow:0 3px 8px #000c}}
-.resource-world-node:focus-visible .resource-node-medallion{border-color:#e6c477;box-shadow:inset 0 0 0 2px #151413,inset 0 0 0 3px #d9b47470,0 3px 8px #000c,0 0 0 2px #c9a66a26}
-.resource-node-layer .resource-world-node:focus-visible{outline:2px solid #eed6a5;outline-offset:3px}
+/* Keep the return point visible when a tap opens a site and Escape closes it. */
+.resource-world-node:focus .resource-node-medallion{border-color:#e6c477;box-shadow:inset 0 0 0 2px #151413,inset 0 0 0 3px #d9b47470,0 3px 8px #000c,0 0 0 2px #c9a66a26}
+.resource-node-layer .resource-world-node:focus{outline:2px solid #eed6a5;outline-offset:3px}
 .resource-world-node:active .resource-node-medallion{box-shadow:inset 0 0 0 2px #151413,inset 0 0 8px #000b,0 1px 3px #000b}
 .resource-node-layer .resource-world-node.depleted{--node-bronze:#6c6250;filter:saturate(.15);opacity:.75}
 
@@ -205,7 +206,7 @@
 /* Five activities share the Outpost tab bar: on phones each tab is as wide as its word needs, so the gaps stay even. */
 /* Phones lay out at 0.85 scale (index.html), so a 390px phone is 458px wide here and a 320px one is 376px. */
 @media(max-width:520px){.outpost-tabs button{flex:1 1 auto}}
-@media(max-width:400px){.outpost-tabs{gap:2px;padding:6px}.outpost-tabs button{padding-inline:4px;font-size:14px!important;letter-spacing:0}}
+@media(max-width:400px){.outpost-tabs{gap:2px;padding:6px}.outpost-tabs button{min-width:48px;padding-inline:2px;font-size:14px!important;letter-spacing:0}}
 
 /* Ink theme: every action in the gathering dialog is a brush stroke, the main one in gold. */
 .resource-dialog button:not(.ui-modal-close),.resource-dialog .gather-report-actions button{border:0 solid transparent;border-image:var(--ink-stroke);border-radius:0;background:none;color:#f4efe4;box-shadow:none;font-family:var(--font-display);font-size:16px;font-weight:400}

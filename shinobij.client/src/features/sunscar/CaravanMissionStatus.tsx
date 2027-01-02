@@ -20,7 +20,7 @@ export function CaravanMissionStatus({ run }: { run: CaravanRun }) {
     const objective = caravanObjectiveProgress(run);
     const reward = caravanRewardPreview(run);
     const cargo = run.contract.objective.kind === 'cargo';
-    return <div className="caravan-mission-status" aria-label="Mission progress">
+    return <div className="caravan-mission-status" role="group" aria-label="Mission progress">
         <div className="caravan-objective-progress"><strong>{objective.label}</strong><span>{objective.current}{cargo ? '%' : ''} / {objective.target}{cargo ? '%' : ''}</span></div>
         <small>{objective.complete ? cargo ? 'Target met · preserve it through delivery' : 'Target met · finish the delivery to earn the bonus' : run.contract.objective.label}</small>
         <div className="caravan-payout-preview"><span>Delivery payout estimate</span><strong>{reward.ryo.toLocaleString()} Ryo</strong></div>
