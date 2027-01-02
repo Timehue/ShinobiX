@@ -24,6 +24,7 @@ import {
     SECTOR_MARKER_H,
     SECTOR_MARKER_W,
     sectorMarkerBox,
+    WORLD_FIGURE_SCALE,
 } from "./sector-marker";
 
 const componentsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "components");
@@ -57,6 +58,32 @@ test("the boss is the one deliberate exception, and it is bigger", () => {
 
 test("standing figures share the tall sector footprint", () => {
     assert.equal(Number((SECTOR_MARKER_H / SECTOR_MARKER_W).toFixed(4)), 1.3);
+});
+
+test("painted models, still pictures and the cart shrink together on the world map", () => {
+    const world = read("continuous-world.css");
+    for (const who of [".continuous-world-peer{", ".continuous-world-map .continuous-world-self{"]) {
+        const rule = world.slice(world.indexOf(who)).split("}")[0]!;
+        assert.match(rule, new RegExp("width:calc\\(var\\(--world-tile-px,30px\\)\\*" + String(Number(SECTOR_MARKER_W.toFixed(4))).slice(1).replace(".", "\\.") + "\\)"));
+        assert.match(rule, new RegExp("height:calc\\(var\\(--world-tile-px,30px\\)\\*" + String(Number(SECTOR_MARKER_H.toFixed(4))).slice(1).replace(".", "\\.") + "\\)"));
+    }
+    assert.match(read("../screens/world-map/CoastWorld.css"),
+        new RegExp("\\.continuous-world-chunk > \\.coast-patrol > \\.sector-avatar-sprite \\{ scale: " + String(WORLD_FIGURE_SCALE).slice(1).replace(".", "\\.")));
+    assert.match(read("../screens/world-map/CoastWorld.css"),
+        new RegExp("\\.continuous-world-chunk > \\.coast-patrol \\{ --stairs-figure-height: " + WORLD_FIGURE_SCALE * 100 + "%"),
+        "a gesture at a coast post keeps the size of the person making it");
+    for (const file of ["ContinuousWorldSector.tsx", "ContinuousWorldPeers.tsx", "SectorWanderer.tsx", "SectorWeeklyBossActor.tsx"]) {
+        const sizes = [...read(file).matchAll(/\.(?:place|snap)\(([^;]*);|\.place\(([^\n]*)/gu)].map(m => m[0]);
+        assert.ok(sizes.length > 0, `${file} places a model`);
+        for (const call of sizes) assert.match(call, /\* ?WORLD_FIGURE_SCALE/u, `${file} must draw its model at the shared size`);
+    }
+    assert.match(read("MerchantCart.tsx"), /PER_TILE = 290 \/ WORLD_FIGURE_SCALE/u);
+});
+
+test("a smaller player takes quicker steps and keeps the same travel speed", () => {
+    const source = read("ContinuousWorldSector.tsx");
+    assert.match(source, /ground\(direction, gait, seconds \/ WORLD_FIGURE_SCALE, allowance \/ WORLD_FIGURE_SCALE, afterBrake\)/u);
+    assert.match(source, /distance: step\.distance \* WORLD_FIGURE_SCALE/u);
 });
 
 test("no sector actor declares its own figure size", () => {

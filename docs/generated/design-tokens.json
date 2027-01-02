@@ -3615,7 +3615,7 @@
           },
           {
             "source": "shinobij.client/src/features/compact/compact.css",
-            "line": 52
+            "line": 54
           },
           {
             "source": "shinobij.client/src/styles/card-pack-opening.css",
@@ -6465,7 +6465,7 @@
           },
           {
             "source": "shinobij.client/src/screens/world-map/CoastWorld.css",
-            "line": 142
+            "line": 146
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",

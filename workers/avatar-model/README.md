@@ -146,6 +146,30 @@ equipment, color-only substitutions, mismatched themes and ornaments that
 change during a strike. The verified `technique-poses-v1.webp` guide shows
 the hand seals and palm releases for ranged casts, then the healing light
 and bandaging drill. These use the existing jutsu and healer pages.
+The healing review says what the hands hold in each pose, and
+`portrait_painter.POSE_ACTIONS` decides whether the action is there. Asked instead
+to name a fault called `heal`, the reviewer gave that name to correct healing
+sheets and refused all five of Rill's on 2026-12-31.
+
+With `SPRITE_PORTRAIT_MOTION=1` the costume sheet is only an outfit reference, so
+an arm painted on its torso is logged (`painted-arm-allowed`) and the sheet is kept.
+The rigged builder attaches separate arms to that torso and still refuses it.
+
+`portrait_details.py` lists up to six unmistakable details of the portrait once per
+model and, in a separate question, what the painted outfit shows on the hands and feet.
+Asked together, a sword the outfit painter had invented was listed as the character's
+own. It then looks at two poses in every row of the standing, walking and running
+sheets, each on its own and enlarged, and logs the tokens spent
+(`portrait-details-used`). Measured on 2027-01-01 a question costs about 1.3 cents
+and a model with no repairs about 70 cents. A standing pose that holds a hand out is replaced by a
+still one of its row (`arms_down`, no painting). Hands are not judged in views from behind, where the
+body hides them. When two poses of a sheet lack a detail the camera could show, or carry a weapon the portrait does not have,
+the painter edits that same sheet (at most twice). A detail alone never ends a job:
+if the allowance runs low, the best sheet is kept and `portrait-details-allowed` is
+logged. The number of tails, stray marks on the face and extra hands are not covered. The base sheet is painted from the five outfit views that do
+not face right (`leftward`). When the only fault of a standing sheet is that some figures
+turned, `reuse_poses` replaces them with good figures of the same row and the sheet is
+reviewed again (`portrait-poses-reused`). No painting is used for that.
 
 The worker marks new archives and delivery manifests with
 `combatReactions: "recoil-v1"`. The first row of the vanguard page contains
@@ -344,17 +368,30 @@ Every painted sheet is checked for likeness before the rig accepts it
 (`painted_likeness.py`, same key and pinned model). The head-and-torso row of
 all eight directions goes to the vision model beside the portrait, which says
 whether the species, the head and the main costume colors still match. A
-mismatch is refused like a geometry failure, so `paint_screened_upload` repairs
-the same sheet with the check's note, and a third refusal ends the job at once
-(a system failure, so the creation is returned). This exists because a raccoon
+mismatch is refused like a geometry failure, so `paint_screened_upload` asks for
+another painting with the check's note. After three refusals the costume call
+paints one more round of three, and then the job ends (a system failure, so the
+creation is returned). This exists because a raccoon
 was painted on 2026-11-19 as the black-haired human in a dark coat and red scarf
 from `sector-costume-light.png`, and only the blind review an hour later noticed.
 On 2026-11-22 Snow White was painted as that same person and the check passed
-her, because species, black hair and a red accent all matched. So the check is
-also shown the style reference itself: it describes both outfits, then says
-whether the garment is the same kind (a dress stays a dress) and whether the
-painting copies the reference's person instead of the portrait. Either one
-refuses the painting with a note that names what to change.
+her, because species, black hair and a red accent all matched. So the check
+describes both outfits, then says whether the garment is the same kind (a dress
+stays a dress) and whether the painting copies the reference's person instead of
+the portrait. Either one refuses the painting with a note that says what the
+portrait shows. The check is told about that person in words and must never be
+shown the picture: with it, the model described his outfit as the painting's and
+refused 21 of 45 correct rows (2027-01-01 trial; without it, 0 of 45).
+
+Only a job's first painting is shown `sector-costume-light.png` and, for a human,
+`gallery-v1.png`. An animal is never shown the gallery. The painter can copy the
+person in the reference, so every later painting gets
+its material directions in words (`MATERIALS` in `paint_portrait.py`). A wrong
+character is painted again from the layout and the portrait alone, without the
+refused sheet. A right character that does not fit the rig is repaired from its
+own sheet. The worker log has one `painting-refused <number> <reason>` line for
+every refused painting.
+
 The check asks twice at most. A provider error or a malformed answer accepts the
 painting, and the final review still decides.
 
