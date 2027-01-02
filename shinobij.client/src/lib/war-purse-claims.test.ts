@@ -47,6 +47,34 @@ describe("the sector purse claim", () => {
         assert.equal(calls.length, 2);
     });
 
+    it("recovers a lost sector payment on the next slot without reporting another purse", async () => {
+        const paid = { name: "Raider", ryo: 9000, claimedWarCrateIds: ["sector-purse:ridge:second"] };
+        let attempts = 0;
+        globalThis.fetch = async () => {
+            if (++attempts === 1) throw new Error("Lost payment reply");
+            return Response.json({ ok: true, granted: false, sectorPurseRyo: 0, character: paid, _saveVersion: 7 });
+        };
+        const start = 1000, next = start + SECTOR_PURSE_CLAIM_INTERVAL_MS;
+        assert.equal(await claimSectorWarPurses({ name: "Raider" }, start), null);
+        assert.equal(await claimSectorWarPurses({ name: "Raider" }, next - 1), null);
+        assert.deepEqual(await claimSectorWarPurses({ name: "Raider" }, next), { character: paid, ryo: 0, _saveVersion: 7 });
+        assert.equal(await claimSectorWarPurses(paid, next + SECTOR_PURSE_CLAIM_INTERVAL_MS), null);
+        resetSectorPurseClaimSlots();
+        globalThis.fetch = async () => Response.json({ ok: true, granted: false, sectorPurseRyo: 0,
+            character: { ...paid, claimedWarCrateIds: ["purse-ridge", "sector-purse:", "sector-purse:no-instance"] }, _saveVersion: 8 });
+        assert.equal(await claimSectorWarPurses({ name: "Raider" }, start), null);
+    });
+
+    it("requires a versioned payment for the correct account", async () => {
+        const valid = { ok: true, granted: true, character: { name: "Raider" }, _saveVersion: 2, sectorPurseRyo: 7000 };
+        for (const reply of [{ ...valid, ok: false }, { ...valid, _saveVersion: undefined },
+            { ...valid, character: { name: "Other" } }, { ...valid, sectorPurseRyo: -1 }]) {
+            resetSectorPurseClaimSlots();
+            globalThis.fetch = async () => Response.json(reply);
+            assert.equal(await claimSectorWarPurses({ name: "Raider" }, 1), null);
+        }
+    });
+
     it("adopts nothing when the server paid nothing or refused", async () => {
         globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true, granted: false, character: { name: "Raider" } }), { status: 200 })) as typeof fetch;
         assert.equal(await claimSectorWarPurses({ name: "Raider" }, 1), null);

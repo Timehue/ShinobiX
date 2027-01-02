@@ -200,6 +200,21 @@ describe('settleInfiltrationWin', { concurrency: false }, () => {
         assert.equal((await charOf('raider')).ryo, RAID_RYO_REWARD);
     });
 
+    it('counts the whole saved stack and available keys before reporting raid overflow', async () => {
+        await seedTerritory(); await seedWarRecord();
+        const itemId = CACHE_ITEM_IDS.warSupply;
+        const other = Array.from({ length: 199 }, (_, i) => ({ itemId: 'supply-' + i, count: 1 }));
+        await seedSave('raider', { itemStacks: [...other, { itemId, count: 1 }, { itemId, count: 9989 }] });
+        const out = await settleInfiltrationWin(makeRun(), 0.01, deps);
+        if (!out.ok || out.alreadySettled) throw new Error('unexpected');
+        assert.equal(out.supplyCaches, 40);
+        assert.equal(out.wrCaches, 50);
+        assert.equal(out.overflowLost, 31 + 50);
+        const stacks = await stacksOf('raider');
+        assert.equal(stacks.filter(s => s.itemId === itemId).reduce((n, s) => n + s.count, 0), 9999);
+        assert.equal(stacks.some(s => s.itemId === CACHE_ITEM_IDS.warResources), false);
+    });
+
     it('stack cap 9999: overflow is lost, not minted past the cap', async () => {
         await seedTerritory(); await seedWarRecord();
         await seedSave('raider', { itemStacks: [{ itemId: CACHE_ITEM_IDS.warSupply, count: 9990 }] });
@@ -435,6 +450,46 @@ describe('turnInCachesForSave', { concurrency: false }, () => {
 
     it('a missing save → no-save', async () => {
         assert.deepEqual(await turnInCachesForSave({ playerName: 'ghost', cache: 'warResources' }, deps), { ok: false, error: 'no-save' });
+    });
+
+    it('turns in stacks and older loose units together, leaving unrelated items untouched', async () => {
+        const itemId = CACHE_ITEM_IDS.warSupply;
+        await seedSave('p1', {
+            clan: 'Storm Clan',
+            itemStacks: [{ itemId, count: 1 }, { itemId, count: 2 }, { itemId: 'other', count: 2 }],
+            inventory: ['keepsake', itemId, itemId],
+        });
+        const out = await turnInCachesForSave({ playerName: 'p1', cache: 'warSupply' }, deps);
+        if (!out.ok) throw new Error('unexpected');
+        assert.deepEqual([out.points, out.consumed, out.remaining], [2, 4, 1]);
+        assert.deepEqual(out.character.inventory, ['keepsake', itemId]);
+        assert.deepEqual(out.character.itemStacks, [{ itemId: 'other', count: 2 }]);
+    });
+
+    it('a retry from the same displayed balance cannot turn in another 250 caches', async () => {
+        const cache = 'warResources' as const;
+        await seedSave('p1', { itemStacks: [{ itemId: CACHE_ITEM_IDS[cache], count: 550 }] });
+        const click = { playerName: 'p1', cache, count: 250, expectedHeld: 550 };
+        const first = await turnInCachesForSave(click, deps);
+        if (!first.ok) throw new Error('unexpected');
+        assert.equal(first.remaining, 300);
+        const saved = await read('save:p1');
+        assert.deepEqual(await turnInCachesForSave(click, deps), { ok: false, error: 'balance-changed' });
+        assert.deepEqual(await read('save:p1'), saved);
+        const next = await turnInCachesForSave({ ...click, expectedHeld: 300 }, deps);
+        if (!next.ok) throw new Error('unexpected');
+        assert.deepEqual([next.character.villageMerit, next.remaining], [500, 50]);
+    });
+
+    it('rechecks the balance after another writer spends a cache during exchange', async () => {
+        const itemId = CACHE_ITEM_IDS.warResources;
+        await seedSave('p1', { itemStacks: [{ itemId, count: 3 }] });
+        const click = { playerName: 'p1', cache: 'warResources' as const, count: 3, expectedHeld: 3 };
+        const out = await racing('save:p1', c => ({ ...c, itemStacks: [{ itemId, count: 2 }] }),
+            () => turnInCachesForSave(click, deps));
+        assert.deepEqual(out, { ok: false, error: 'balance-changed' });
+        assert.equal((await charOf('p1')).villageMerit ?? 0, 0);
+        assert.deepEqual(await stacksOf('p1'), [{ itemId, count: 2 }]);
     });
 
     it('village: partial count only consumes that many', async () => {

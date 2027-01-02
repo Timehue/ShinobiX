@@ -87,6 +87,7 @@ export const RightMenu = memo(function RightMenu({
             aria-label="Game shortcuts"
         >
             <NotificationBar
+                characterName={characterName}
                 navigate={guardedNavigate}
                 screen={screen}
                 clan={characterClan}

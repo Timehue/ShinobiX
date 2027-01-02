@@ -89,15 +89,14 @@ describe('showdown.ts wires practice as unpaid', () => {
         //               campaign, and its rewards belong to that progression,
         //               not to the pet economy's daily faucet.
         //   practice  → the literal false
-        //   arena     → `!hollowGate`, i.e. it pays UNLESS the bout is bound to a
-        //               Hollow Gate run, which pays through the run's own
-        //               settlement instead. Paying both would be a double faucet.
+        //   arena     → the literal true. A Hollow Gate binding is rejected
+        //               before this branch. The dedicated duel is unpaid.
         //   encounter → the literal false. An authored encounter (dungeon Rare
         //               Beast Seal, admin-authored VN pet battle) decides an
         //               OUTCOME; its rewards belong to the dungeon run's own
         //               settlement and the event's completion.
         const seals = [...src.matchAll(/rewardEligible: ([^,\n]+)/g)].map((m) => m[1].trim());
-        assert.deepEqual(seals, ['false', 'false', 'false', '!hollowGate', 'false'], 'only these five seal forms may exist, in this order');
+        assert.deepEqual(seals, ['false', 'false', 'false', 'true', 'false'], 'only these five seal forms may exist, in this order');
 
         const crisisAt = indexOfOrFail("action === 'world-crisis-80'");
         const firstPactAt = indexOfOrFail("action === 'first-pact'");
@@ -110,7 +109,7 @@ describe('showdown.ts wires practice as unpaid', () => {
         const arenaAt = indexOfOrFail("if (action === 'arena') {");
         const encounterAt = indexOfOrFail("action === 'encounter'");
         const hollowGateRetirement = indexOfOrFail("action === 'arena' && body.hollowGate != null");
-        const paidSeal = src.indexOf('rewardEligible: !hollowGate');
+        const paidSeal = src.indexOf('rewardEligible: true');
         const crisisSeal = src.indexOf('rewardEligible: false', crisisAt);
         const firstPactSeal = src.indexOf('rewardEligible: false', firstPactAt);
         const practiceSeal = src.indexOf('rewardEligible: false', practiceAt);
@@ -136,13 +135,13 @@ describe('showdown.ts wires practice as unpaid', () => {
         assert.ok(encounterBlock.includes('startDungeonShowdown'),
             'and a dungeon seal is gated on the player\'s own active run');
 
-        // `hollowGate` must be SERVER-derived — built only after the run token
-        // and combat binding validate — never lifted from the body. A client
-        // can therefore make itself ineligible (harmless) but can never argue
-        // itself INTO a payout.
-        const arenaBlock = src.slice(arenaAt, encounterAt);
-        assert.ok(/hollowGate = \{ runId, petIds/.test(arenaBlock), 'the binding is constructed server-side');
-        assert.ok(arenaBlock.includes('validateHollowGatePetClaim'), 'and only after the run claim validates');
+        // A duel pays through the run ledger. Its own admission checks
+        // the run binding and seals the fight ineligible for arena rewards.
+        const gateAt = indexOfOrFail("if (action === 'hollow-gate') {");
+        assert.ok(src.slice(gateAt, practiceAt).includes("startHollowGatePetShowdown(playerName, body.hollowGate)"));
+        const gate = readFileSync(join(process.cwd(), 'api', 'pet', '_hollow-gate-showdown.ts'), 'utf8');
+        assert.match(gate, /validateHollowGatePetClaim\(\{ binding,[\s\S]*?if \(!validation\.ok\) return[\s\S]*?createShowdownSession\(\{/);
+        assert.deepEqual([...gate.matchAll(/rewardEligible: ([^,\n]+)/g)].map(match => match[1].trim()), ['false']);
     });
 
     it('never lets the paying entry take its tier or skip its cap', () => {
@@ -156,9 +155,11 @@ describe('showdown.ts wires practice as unpaid', () => {
         const arenaAt = indexOfOrFail("if (action === 'arena') {");
         const arenaBlock = src.slice(arenaAt, indexOfOrFail("action === 'encounter'"));
         assert.equal(/body\.tier/.test(arenaBlock), false, 'the arena entry must not read a tier from the body');
-        assert.ok(/const tier: ShowdownTier = strongestLevel/.test(arenaBlock), 'its tier is derived from the strongest selected pet');
-        assert.ok(arenaBlock.includes('Math.max(1, ...chosen.map'), 'low-level reserves cannot dilute the tier');
-        assert.ok(arenaBlock.includes('DAILY_ARENA_WIN_CAP'), 'it checks the daily cap BEFORE the fight, not only at settlement');
+        assert.ok(/const currentTier: ShowdownTier = currentLevel/.test(arenaBlock), 'its tier is derived from the strongest selected pet');
+        assert.ok(arenaBlock.includes('Math.max(1, ...currentChosen.map'), 'low-level reserves cannot dilute the tier');
+        assert.ok(arenaBlock.includes('wins >= DAILY_ARENA_WIN_CAP'), 'it checks the daily cap before the fight');
+        assert.match(arenaBlock, /admitShowdown\([\s\S]*daily >= DAILY_ARENA_WIN_CAP[\s\S]*createShowdownSession\(/,
+            'the cap is checked again inside admission before charging');
     });
 
     it('confines the sparring flag to the unpaid practice entry', () => {

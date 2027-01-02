@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { after, before, describe, it } from "node:test";
 import { cacheDynamicImport, lazyWithRetry, retryDynamicImport, warmLazyComponent } from "./lazyWithRetry";
-import { isChunkLoadError } from "./chunk-load-recovery";
+import { chunkLoadNotice, isChunkLoadError } from "./chunk-load-recovery";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 before(() => {
@@ -34,18 +34,57 @@ describe("warmed lazy screens", () => {
         assert.throws(() => component._init(component._payload), (thrown: unknown) => typeof (thrown as PromiseLike<unknown>)?.then === "function");
     });
 
-    it("lets a later render retry after a failed warm-up", async () => {
+    it("lets a later render retry after a failed module warm-up", async () => {
         let attempts = 0;
         const component = lazyWithRetry(async () => {
             attempts += 1;
-            if (attempts === 1) throw new Error("Unable to preload CSS for /assets/x.css");
+            if (attempts <= 4) throw new Error("Temporary module failure");
             return { default: Screen };
         }, "settings") as unknown as LazyInternals;
         await assert.rejects(warmLazyComponent("settings")!);
         const pending = (() => { try { component._init(component._payload); } catch (thrown) { return thrown; } })() as Promise<unknown>;
         await pending;
         assert.equal(component._init(component._payload), Screen);
-        assert.equal(attempts, 2);
+        assert.equal(attempts, 5);
+    });
+
+    it("keeps a failed stylesheet visible to a screen opened after preloading", async () => {
+        let attempts = 0;
+        const component = lazyWithRetry(async () => {
+            attempts += 1;
+            if (attempts === 1) throw new Error("Unable to preload CSS for /assets/panel.css");
+            return { default: Screen };
+        }, "weeklyBoss") as unknown as LazyInternals;
+        await assert.rejects(warmLazyComponent("weeklyBoss")!, /Unable to preload CSS/);
+        const pending = (() => { try { component._init(component._payload); } catch (thrown) { return thrown; } })() as Promise<unknown>;
+        await assert.rejects(pending, (error: unknown) => isChunkLoadError(error));
+        assert.equal(attempts, 1);
+    });
+
+    it("a warm-up timeout cannot bypass an unresolved stylesheet", async t => {
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const timers: Array<() => void> = [];
+        t.mock.method(window, "setTimeout", (callback: () => void) => -timers.push(callback));
+        let attempts = 0;
+        lazyWithRetry(async () => {
+            if (++attempts === 1) await gate;
+            return { default: Screen };
+        }, "tavern");
+        const preload = warmLazyComponent("tavern")!;
+        let ready = false;
+        void preload.then(() => { ready = true; });
+        const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+        timers.shift()!(); // initial timeout
+        await flush();
+        timers.shift()!(); // first backoff
+        await flush();
+        const premature = ready;
+        release();
+        await preload;
+        assert.equal(premature, false);
+        assert.equal(attempts, 1);
+        assert.equal(ready, true);
     });
 
     it("returns undefined for an unregistered key", () => {
@@ -95,6 +134,17 @@ describe("lazy screen import recovery", () => {
         assert.equal(attempts, 1, "Vite remembers the failed CSS URL, so another factory call would silently omit it");
     });
 
+    it("identifies a stalled import without promising a new version or a successful save", async () => {
+        await assert.rejects(retryDynamicImport(() => new Promise<never>(() => {}), 0, 0, 5), (error: Error) => {
+            assert.equal(isChunkLoadError(error), true);
+            const notice = chunkLoadNotice(error);
+            assert.equal(notice.heading, "Loading took too long");
+            assert.match(notice.message, /last autosave may be lost/);
+            assert.doesNotMatch(notice.message, /was updated|version is available/);
+            return true;
+        });
+    });
+
     it("still accepts a later successful module attempt", async () => {
         let attempts = 0;
         const loaded = { default: "screen with all dependencies" };
@@ -114,6 +164,7 @@ describe("lazy screen import recovery", () => {
         }, 2, 0, 1000), (error: unknown) => {
             assert.equal(isChunkLoadError(error), true);
             assert.match(String(error), /after 3 attempts/);
+            assert.equal(chunkLoadNotice(error as Error).heading, "Part of the game didn’t load");
             return true;
         });
         assert.equal(attempts, 3);

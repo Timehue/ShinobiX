@@ -6,10 +6,10 @@ import { WildPetBinding } from '../../components/WildPetBinding';
 import { petScenicPortraitImage as petCardImage } from '../../lib/pet-scenic-portrait';
 import type { TowerSession } from '../../lib/towers-api';
 import type { SoloPveSession } from '../../lib/solo-pve-api';
-import { CARAVAN_RANKS, CARAVAN_TOOLS, CARAVAN_WEATHER, caravanRank, type CaravanChoice, type CaravanNode, type CaravanRun as CaravanRunState, type CaravanTool } from '../../../../shared/sunscar/caravan-types';
+import { CARAVAN_RANKS, CARAVAN_TOOLS, CARAVAN_WEATHER, caravanRank, type CaravanChoicePreview, type CaravanNode, type CaravanRun as CaravanRunState, type CaravanTool } from '../../../../shared/sunscar/caravan-types';
 import { caravanChoiceBlock, caravanFieldCharacter, caravanRewardPreview, caravanTrackerBlock, caravanTravelCost, currentCaravanNode, offeredCaravanChoices } from '../../../../shared/sunscar/caravan-state';
 import { petRoleOf } from '../../lib/pet-roles';
-import { caravanEvent } from '../../../../shared/sunscar/caravan-events';
+import { caravanEncounter } from '../../lib/caravan-encounters';
 import { CaravanMap } from './CaravanMap';
 import { CaravanChangeSummary, CaravanMissionStatus } from './CaravanMissionStatus';
 import { CARAVAN_NODE_LABELS, CARAVAN_MISSION_RANKS, CARAVAN_REGIONS } from './caravan-presentation';
@@ -31,7 +31,7 @@ const journeyArt = { dunes: dunesArt, canyon: canyonArt, ruins: ruinsArt, oasis:
 const CaravanBattle = lazy(() => import('./CaravanBattle').then(module => ({ default: module.CaravanBattle })));
 
 function day(now: number) { return new Date(now).toISOString().slice(0, 10); }
-function supplyCapacityNote(run: CaravanRunState, choice: CaravanChoice): string {
+function supplyCapacityNote(run: CaravanRunState, choice: CaravanChoicePreview): string {
     const offered = choice.effect.supplies ?? 0;
     const space = Math.max(0, 30 - run.supplies + (choice.cost?.supplies ?? 0));
     return offered > space ? `Only ${space} of ${offered} extra supplies fit (30 maximum).` : '';
@@ -63,7 +63,16 @@ export default function CaravanRun({ character, onVersionedCharacter, onBack, ..
     const errorPanel = useRef<HTMLDivElement>(null);
     const commitCharacter = useRef(onVersionedCharacter);
     useLayoutEffect(() => { commitCharacter.current = onVersionedCharacter; }, [onVersionedCharacter]);
-    const adopt = useCallback((data: CaravanResponse) => { setResponse(data); setSelectedNode(null); setView('decision'); setRetire(false); commitCharacter.current(data.character, data._saveVersion); return data; }, []);
+    const adopt = useCallback((data: CaravanResponse) => {
+        if (!commitCharacter.current(data.character, data._saveVersion)) {
+            throw new Error('Your save has changed. Reload your expedition to see the current route.');
+        }
+        setResponse(data);
+        setSelectedNode(null);
+        setView('decision');
+        setRetire(false);
+        return data;
+    }, []);
     const inspectNode = useCallback((node: CaravanNode) => { setSelectedNode(node.id); setView('decision'); }, []);
     useEffect(() => {
         const controller = new AbortController();
@@ -147,7 +156,7 @@ export default function CaravanRun({ character, onVersionedCharacter, onBack, ..
     const nextRank = CARAVAN_RANKS.find(r => r.at > (progress?.reputation ?? 0));
     const active = run && !run.result;
     const node = active ? currentCaravanNode(run) : null;
-    const encounter = node && run?.status === 'encounter' ? caravanEvent(node.eventId) : null;
+    const encounter = node && run?.status === 'encounter' ? caravanEncounter(node.eventId) : null;
     const inspected = active ? run.map.find(n => n.id === selectedNode) : null;
     const last = run?.log.at(-1);
     const awaitingPet = run?.petEncounter?.state === 'pending';
@@ -182,7 +191,7 @@ export default function CaravanRun({ character, onVersionedCharacter, onBack, ..
         {!response && !error && <div className="sunscar-loading" role="status">Unsealing today’s mission scrolls…</div>}
         {!active && <SunscarPrestige mode="caravan" reputation={progress?.reputation ?? 0}/>}
         {response && !active && <>
-{run?.result && <section ref={receipt} tabIndex={-1} aria-label="Expedition result" className={`caravan-receipt ${run.status}`}><p className="sunscar-eyebrow">{run.day} · Mission debrief</p><h2>{run.status === 'complete' ? `Delivered to ${run.contract.destination}` : 'The escort mission ends here'}</h2><p>{run.result.reason}</p><div className="caravan-receipt-numbers"><strong>{run.result.ryo.toLocaleString()}<span>Ryo received</span></strong><strong>+{run.result.reputation}<span>Reputation</span></strong><strong>{run.result.cargo}%<span>Cargo preserved</span></strong><strong>{run.visited.length}<span>Legs traveled</span></strong></div>{run.status === 'complete' && <p className="caravan-debrief-pay">Base pay {run.baseReward.toLocaleString()} Ryo · {run.result.cargo}% cargo delivered · {run.bonus}% extra delivery bonus · Objective {run.result.objectiveComplete ? `+${caravanRewardPreview(run).objectiveBonus.toLocaleString()} Ryo and +5 reputation included` : 'bonus not earned'}.</p>}<BrokerCertificateReward count={run.result.brokerCertificates}/><p>{run.enemiesDefeated} enemies defeated · {run.discoveries.length} discoveries · Mission objective {run.result.objectiveComplete ? 'completed' : 'unfinished'}</p>{run.discoveries.length > 0 && <p>Recorded: {run.discoveries.map(d => d.replaceAll('-', ' ')).join(' · ')}</p>}</section>}
+{run?.result && <section ref={receipt} tabIndex={-1} aria-label="Expedition result" className={`caravan-receipt ${run.status}`}><p className="sunscar-eyebrow">{run.day} · Mission debrief</p><h2>{run.status === 'complete' ? `Delivered to ${run.contract.destination}` : 'The escort mission ends here'}</h2><p>{run.result.reason}</p><div className="caravan-receipt-numbers"><strong>{run.result.ryo.toLocaleString()}<span>Ryo received</span></strong><strong>+{run.result.reputation}<span>Reputation</span></strong><strong>{run.result.cargo}%<span>Cargo preserved</span></strong><strong>{run.visited.length}<span>Legs traveled</span></strong></div>{run.status === 'complete' && <p className="caravan-debrief-pay">Base pay {run.baseReward.toLocaleString()} Ryo · {run.result.cargo}% cargo delivered · {run.bonus}% extra delivery bonus · Objective {run.result.objectiveComplete ? `+${caravanRewardPreview(run).objectiveBonus.toLocaleString()} Ryo and +5 reputation included` : 'bonus not earned'}.</p>}<BrokerCertificateReward count={run.result.brokerCertificates}/><p>{run.enemiesDefeated} {run.enemiesDefeated === 1 ? 'battle won' : 'battles won'} · {run.discoveries.length} {run.discoveries.length === 1 ? 'discovery' : 'discoveries'} · Mission objective {run.result.objectiveComplete ? 'completed' : 'unfinished'}</p>{run.discoveries.length > 0 && <p>Recorded: {run.discoveries.map(d => d.replaceAll('-', ' ')).join(' · ')}</p>}</section>}
             <div className="caravan-weather"><strong>{CARAVAN_WEATHER[response.daily.weather].name}</strong><span>{CARAVAN_WEATHER[response.daily.weather].description}</span><small>One departure daily · resets at 00:00 UTC</small></div>
             <div className="caravan-contract-grid" role="group" aria-label="Daily contracts">{response.daily.contracts.map(c => {
                 const locked = response.progress.reputation < c.reputationRequired;

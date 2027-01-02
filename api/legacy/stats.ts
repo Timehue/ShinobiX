@@ -6,12 +6,12 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { getLegacyStats, legacyEnabled } from '../_legacy-track.js';
 import { evaluateAllLegacies, getLegacyOverlay } from '../_legacy-score.js';
-import { legacyTrialKey, legacyTrialReceiptId, trialProgress, trialIntroFor, type LegacyTrial, type CharacterLegacy } from '../_legacy-core.js';
-import { LEGACY_BY_ID } from '../_legacy-defs.js';
+import { currentLegacyTrial, legacyTrialKey, legacyTrialReceiptId, trialProgress, trialIntroFor, type LegacyTrial, type CharacterLegacy } from '../_legacy-core.js';
+import { LEGACY_BY_ID, LEGACY_MIN_LEVEL } from '../_legacy-defs.js';
 import { LockContendedError } from '../_lock.js';
 import { recoverLegacyAcceptance } from './_acceptance.js';
 import { repairPendingTrialCompletionEffects } from './trial.js';
-import { publicSageOffer, type SageOffer } from '../_legacy-sage-roll.js';
+import { publicSageOffer, waitingSageOffer, type SageOffer } from '../_legacy-sage-roll.js';
 
 /*
  * GET /api/legacy/stats?playerName=... — the LegacyPanel's single fetch.
@@ -79,17 +79,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const legacy = (char.legacy ?? null) as CharacterLegacy | null;
         const trialRaw = await kv.get<LegacyTrial>(legacyTrialKey(playerName));
-        const trial = trialRaw && LEGACY_BY_ID.has(trialRaw.legacyId)
+        const trial = currentLegacyTrial(trialRaw, legacy) && LEGACY_BY_ID.has(trialRaw.legacyId)
             ? { ...trialRaw, id: legacyTrialReceiptId(trialRaw), objectives: trialProgress(trialRaw, stats) }
             : null;
-        const trialIntro = trialRaw && LEGACY_BY_ID.has(trialRaw.legacyId)
-            ? trialIntroFor(LEGACY_BY_ID.get(trialRaw.legacyId)!, trialRaw.kind)
+        const trialIntro = trial
+            ? trialIntroFor(LEGACY_BY_ID.get(trial.legacyId)!, trial.kind)
             : null;
         const offer = await kv.get<SageOffer>(`legacy:sage-offer:${playerName}`);
 
         return res.status(200).json({
             level,
-            minLevelReached: level >= 50,
+            minLevelReached: level >= LEGACY_MIN_LEVEL,
             legacy,
             // The accepted legacy's category, resolved server-side so the client
             // can match the player to their trial-giver emissary without
@@ -97,7 +97,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             legacyCategory: legacy ? (LEGACY_BY_ID.get(legacy.legacyId)?.category ?? null) : null,
             trial,
             trialIntro,
-            offer: offer && offer.status === 'spawned' ? publicSageOffer(offer) : null,
+            offer: !legacy && waitingSageOffer(offer) ? publicSageOffer(offer) : null,
             strongest,
             eligibleCount,
             repaired: recovery.status === 'ok' && recovery.repaired,

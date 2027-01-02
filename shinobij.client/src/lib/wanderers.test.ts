@@ -5,7 +5,7 @@
  */
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { rollWanderers, wandererLevelFor, wandererDayBucket, wandererCount, wandererPresenceGate, isWandererOnCooldown, withWandererCooldown, WANDERER_NPC_COOLDOWN_MS, WANDERER_FLEE_COOLDOWN_MS, WANDERER_DECLINE_COOLDOWN_MS, QUEST_GIVER_PRESENCE, MAX_ROAMING_QUEST_GIVERS, MAX_SECTOR_WANDERERS, pickRoamingQuestGivers, capSectorWanderers, lockedWandererVerbs, wandererVerbLockReason, lockedQuestMetrics, questForWanderer, WANDERER_QUEST_CATALOG, resolveWandererById, isWanderersEnabled, parseWandererId, wandererRelocationSector, pruneWandererMoves, hasWandererRelocated, wanderersVisitingSector, type Wanderer } from "./wanderers";
+import { rollWanderers, wandererLevelFor, wandererDayBucket, wandererCount, wandererPresenceGate, isWandererOnCooldown, withWandererCooldown, WANDERER_NPC_COOLDOWN_MS, WANDERER_FLEE_COOLDOWN_MS, WANDERER_DECLINE_COOLDOWN_MS, QUEST_GIVER_PRESENCE, MAX_ROAMING_QUEST_GIVERS, MAX_SECTOR_WANDERERS, pickRoamingQuestGivers, capSectorWanderers, lockedWandererVerbs, wandererVerbLockReason, lockedQuestMetrics, questForWanderer, questMetricForId, WANDERER_QUEST_CATALOG, resolveWandererById, isWanderersEnabled, parseWandererId, wandererRelocationSector, pruneWandererMoves, hasWandererRelocated, wanderersVisitingSector, type Wanderer } from "./wanderers";
 import { MAX_WILD_SECTOR } from "../../../shared/sector-geo";
 import { WANDERER_QUEST_OFFER_POOL, questIdForWanderer } from "../../../shared/wanderer-quest-offer";
 
@@ -194,6 +194,13 @@ describe("content-locked archetypes", () => {
         assert.ok(metrics.has("cardClashWins") && metrics.has("totalPetWins"), "unlocking restores the full catalog");
         // No lock argument must behave exactly like an empty lock list.
         assert.deepEqual(questForWanderer(sage("w-7-5000-0"), open), questForWanderer(sage("w-7-5000-0")));
+    });
+
+    it("uses the offered progress counter after reloading each errand", () => {
+        for (const { id, metric } of WANDERER_QUEST_OFFER_POOL) {
+            assert.equal(questMetricForId(id), metric, id);
+        }
+        assert.equal(questMetricForId("earlier-errand"), "totalAiKills");
     });
 
     it("offers exactly the errand the server will accept (shared pick, I-13)", () => {

@@ -94,7 +94,7 @@ test('clan pet loading retries without submitting and waits for the actual teamm
         expect(body.challengeId).toBe('loading-pets');
         if (body.action === 'submit') submits++;
         if (body.action === 'state' && ++states === 1) return route.fulfill({ status: 503, json: { error: 'Temporary battle outage' } });
-        return route.fulfill({ json: { session: { mode: 'pet2v2', status: 'awaiting-pets', from: [{ name: 'AuditNinja', pet }], to: [] } } });
+        return route.fulfill({ json: { session: { warId: body.warId, challengeId: body.challengeId, seed: 37, mode: 'pet2v2', status: 'awaiting-pets', from: [{ name: 'AuditNinja', pet }], to: [] } } });
     });
     await bootBattle(page, runtime, 'clanWarPet');
     await expect(page.getByRole('alert')).toContainText('Temporary battle outage');
@@ -117,7 +117,7 @@ test('a cold clan pet battle requests its pet art without a prior pet-screen vis
         warId: 'cold-pet-war', challengeId: 'cold-pet-duel', fromPlayer: 'AuditNinja', acceptedPlayer: 'Rival',
     })));
     await page.route('**/api/clan/war/pet', route => route.fulfill({ json: { session: {
-        status: 'awaiting-pets', mode: 'pet1v1', from: [{ name: 'AuditNinja', pet }], to: [],
+        warId: 'cold-pet-war', challengeId: 'cold-pet-duel', seed: 42, status: 'awaiting-pets', mode: 'pet1v1', from: [{ name: 'AuditNinja', pet }], to: [],
     } } }));
     await bootBattle(page, runtime, 'clanWarPet');
     await expect(page.getByText('Waiting for the opposing clan to send their pet…')).toBeVisible();
@@ -157,7 +157,8 @@ test('an accepted clan match waits until the current pet battle exits before rep
     });
     await page.route('**/api/clan/war/pet', route => {
         const next = route.request().postDataJSON().challengeId === 'next-pets';
-        return route.fulfill({ json: { session: { status: 'awaiting-pets', mode: 'pet1v1',
+        return route.fulfill({ json: { session: { warId: next ? 'next-war' : 'old-war', challengeId: next ? 'next-pets' : 'old-pets',
+            seed: next ? 56 : 52, status: 'awaiting-pets', mode: 'pet1v1',
             from: [{ name: 'AuditNinja', pet: { ...STARTER_PETS[0].pet, name: next ? 'Next Companion' : 'Current Companion' } }], to: [],
         } } });
     });
@@ -196,7 +197,7 @@ test('a pet replay outage offers a retry and preserves the recorded result', asy
                 ? { status: 503, json: { error: 'Temporary replay outage' } }
                 : { status: 409, json: { error: 'This battle predates the new arena and cannot be replayed.' } });
         }
-        return route.fulfill({ json: { session: { status: 'done', mode: 'pet1v1', winner: 'from-wins', from: [{ name: 'AuditNinja', pet }], to: [{ name: 'Rival', pet }] } } });
+        return route.fulfill({ json: { session: { warId: body.warId, challengeId: body.challengeId, seed: 43, status: 'done', mode: 'pet1v1', winner: 'from-wins', from: [{ name: 'AuditNinja', pet }], to: [{ name: 'Rival', pet }] } } });
     });
     await bootBattle(page, runtime, 'clanWarPet');
     await expect(page.getByRole('alert')).toContainText('Temporary replay outage');
@@ -218,7 +219,7 @@ test('a sector table can open its next duel even when the recorded replay is una
         expect(body.sectorWarId).toBe('pet-table-war');
         if (body.action === 'watch') return route.fulfill({ status: 503, json: { error: 'Temporary table replay outage' } });
         if (body.action !== 'state') submits++;
-        return route.fulfill({ json: { session: { status: 'done', seed: 42, winner: 'p1', viewerSide: 'p1', p1: { name: 'AuditNinja', pet }, p2: { name: 'Rival', pet } } } });
+        return route.fulfill({ json: { session: { sectorWarId: body.sectorWarId, status: 'done', seed: 42, winner: 'p1', viewerSide: 'p1', p1: { name: 'AuditNinja', pet }, p2: { name: 'Rival', pet } } } });
     });
     await bootBattle(page, runtime, 'sectorPet');
     await expect(page.getByRole('alert')).toContainText('Temporary table replay outage');
@@ -242,7 +243,9 @@ for (const [screen, endpoint, key, context] of [
             const body = route.request().postDataJSON();
             expect(body).toMatchObject(context);
             if (body.action === 'join' && ++joins === 1) return route.fulfill({ status: 503, json: { error: 'Temporary card outage' } });
-            if (joins < 2) return route.fulfill({ json: { session: { status: 'awaiting-p2' } } });
+            if (body.action === 'join' && joins === 2) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"session":' });
+            if (body.action === 'join' && joins === 3) return route.fulfill({ json: { session: { rulesVersion: 10, status: 'active', p1: {} } } });
+            if (joins < 4) return route.fulfill({ json: { session: { status: 'awaiting-p2' } } });
             return route.fulfill({ json: { session: {
                 rulesVersion: 10, status: 'active', viewerSide: 'p1', firstPlayer: 'p1', activePlayer: 'p1', turnNumber: 1,
                 phase: 'main1', normalSummonUsed: false, winner: null, activeField: null, responseWindow: null,
@@ -250,10 +253,14 @@ for (const [screen, endpoint, key, context] of [
             } } });
         });
         await bootBattle(page, runtime, screen);
-        await page.getByRole('button', { name: 'Retry joining battle' }).click();
+        const retry = page.getByRole('button', { name: 'Retry joining battle' });
+        for (const turn of [2, 3, 4]) {
+            await retry.click();
+            await expect.poll(() => joins).toBe(turn);
+        }
         await expect(page.locator('.chronicle-table')).toBeVisible();
         await expect(page.getByText('Correct Rival', { exact: true }).first()).toBeVisible();
-        expect(joins).toBe(2);
+        expect(joins).toBe(4);
         await page.screenshot({ path: info.outputPath('card-battle-loaded.png') });
     });
 }
@@ -263,7 +270,7 @@ test('an open sector pet battle recovers its sealed teams instead of offering a 
     const { createShowdownSession, showdownStateView }: typeof import('../../api/_pet-showdown/engine') = load('../../dist/api/_pet-showdown/engine.js');
     const pet = { ...STARTER_PETS[0].pet, name: 'Sealed Companion' };
     const rival = { ...pet, id: 'sealed-rival', name: 'Sealed Rival' };
-    const match = createShowdownSession({ sessionId: 'open-pet-audit', playerName: 'AuditNinja', format: '1v1', tier: 'warrior', seed: 42,
+    const match = createShowdownSession({ sessionId: 'sectorwar:open-pet-war:42', playerName: 'AuditNinja', format: '1v1', tier: 'warrior', seed: 42,
         playerPets: [pet], enemyPets: [rival], enemyTeamName: 'Correct Rival', rewardEligible: false });
     const initialState = showdownStateView(match);
     match.finished = true;
@@ -287,7 +294,7 @@ test('an open sector pet battle recovers its sealed teams instead of offering a 
         expect(body.engageId).toBe('0123456789abcdef01234567');
         if (body.action === 'state') {
             if (++states === 1) return route.fulfill({ status: 503, json: { error: 'Temporary sector outage' } });
-            return route.fulfill({ json: { session: { status: 'done', seed: 42, winner: 'p1', viewerSide: 'p1', p1: { name: 'AuditNinja', pet }, p2: { name: 'Correct Rival', pet: rival } } } });
+            return route.fulfill({ json: { session: { sectorWarId: body.sectorWarId, open: { engageId: body.engageId }, status: 'done', seed: 42, winner: 'p1', viewerSide: 'p1', p1: { name: 'AuditNinja', pet }, p2: { name: 'Correct Rival', pet: rival } } } });
         }
         expect(body.action).toBe('watch');
         watches++;
@@ -299,4 +306,75 @@ test('an open sector pet battle recovers its sealed teams instead of offering a 
     await expect(page.getByRole('button', { name: 'Send into battle' })).toHaveCount(0);
     expect(watches).toBe(1);
     await page.screenshot({ path: info.outputPath('sealed-pet-battle-loaded.png') });
+});
+
+test('garrison refresh recovers a completed fight without opening a new one', async ({ page }) => {
+    const save = uiAuditSave();
+    const runtime = await installUiAuditRuntime(page, save);
+    const handoff = { sector: 12, runId: 'garrison-west', hushName: 'Frostfang Anbu #1' };
+    await page.addInitScript(entry => {
+        if (!sessionStorage.getItem('sectorWarGarrison.v1')) sessionStorage.setItem('sectorWarGarrison.v1', JSON.stringify(entry));
+    }, handoff);
+    const requests: string[] = [];
+    const result = { ok: true, outcome: 'attacker', attackerWon: true, points: 2, attackerPoints: 11, defenderPoints: 8,
+        endsAt: Date.now() + 7200000, _saveVersion: 3, character: save.character };
+    await page.route('**/api/village/sector-war', route => {
+        const body = route.request().postDataJSON();
+        if (!body.action?.startsWith('garrison-')) return route.fallback();
+        requests.push(body.action);
+        if (body.action === 'garrison-resolve') {
+            expect(body.runId).toBe(handoff.runId);
+            return route.fulfill({ json: result });
+        }
+        expect(body).toMatchObject({ action: 'garrison-start', sector: handoff.sector, resumeRunId: handoff.runId });
+        return route.fulfill({ json: { ok: true, settledPrevious: true, runId: handoff.runId, sector: handoff.sector,
+            contestId: 'west', defenderVillage: 'Frostfang Village', hush: { name: handoff.hushName }, result: requests.length === 1 ? {} : result } });
+    });
+    await bootBattle(page, runtime, 'sectorGarrison');
+    await expect(page.locator('.garrison-report [role="alert"]')).toContainText('could not be confirmed');
+    const saved = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('sectorWarGarrison.v1')!));
+    expect(await saved()).toEqual(handoff);
+    await page.locator('.garrison-report').getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByRole('heading', { name: 'Garrison Fallen' })).toBeVisible();
+    expect(await saved()).toEqual({ ...handoff, done: true });
+    await page.reload();
+    await expect(page.locator('.garrison-score')).toContainText('11 : 8');
+    expect(requests).toEqual(['garrison-start', 'garrison-start', 'garrison-resolve']);
+    await page.getByRole('button', { name: 'Back to War Map' }).click();
+    expect(await saved()).toBeNull();
+});
+
+test('a clan pet retry keeps the selected lead and never submits a busy companion', async ({ page }) => {
+    const save = uiAuditSave();
+    const now = Date.now();
+    const pets = STARTER_PETS.slice(0, 5).map(({ pet }, index) => ({ ...pet, name: 'Test companion ' + index,
+        ...(index === 0 ? { expedition: { startedAt: now - 80_000, endsAt: now - 10_000, durationHours: 1 } } : {}) }));
+    save.character = { ...save.character, pets, activePetId: pets[0].id,
+        petBreeding: { state: 'breeding', parentIds: [pets[2].id, pets[3].id], readyAt: now + 600_000 } };
+    const runtime = await installUiAuditRuntime(page, save);
+    await page.addInitScript(() => sessionStorage.setItem('clanWarChallenge.v1', JSON.stringify({
+        warId: 'reed-war', challengeId: 'fall-duel', mode: 'pet1v1', fromPlayer: 'AuditNinja', acceptedPlayer: 'Rival',
+    })));
+    const submitted: string[] = [];
+    await page.route('**/api/clan/war/pet', route => {
+        const body = route.request().postDataJSON();
+        if (body.action === 'state' && submitted.length < 2) return route.fulfill({ status: 404, json: { error: 'No pet battle session yet.' } });
+        if (body.action === 'submit') submitted.push(body.petId);
+        return route.fulfill({ json: { session: {
+            warId: body.warId, challengeId: submitted.length < 2 ? 'another-duel' : body.challengeId, seed: 39,
+            mode: 'pet1v1', status: 'awaiting-pets', from: [{ name: 'AuditNinja', pet: pets[4] }], to: [],
+        } } });
+    });
+    await bootBattle(page, runtime, 'clanWarPet');
+    const picker = page.locator('.duel-companion select');
+    await expect(picker).toHaveValue(pets[1].id);
+    await expect(picker.locator('option:disabled')).toHaveCount(3);
+    await picker.selectOption(pets[4].id);
+    const send = page.getByRole('button', { name: 'Send into battle' });
+    await send.click();
+    await expect(page.getByRole('alert')).toContainText('could not be confirmed');
+    await expect(picker).toHaveValue(pets[4].id);
+    await send.click();
+    await expect(page.getByText(/Test companion 4 stands ready/)).toBeVisible();
+    expect(submitted).toEqual([pets[4].id, pets[4].id]);
 });

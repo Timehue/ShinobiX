@@ -29,7 +29,7 @@ import {
 import { normalizeLoadedVital } from "./loaded-vitals";
 import { normalizeInventory } from "./inventory";
 import { normalizeVillageUpgrades } from "./village-upgrades";
-import { currentDateKey, currentMonthKey } from "./utils";
+import { currentDateKey } from "./utils";
 import { getCharacterElements } from "./elements";
 import { deriveStoryTraits } from "./character-progress";
 import { normalizePet } from "./pet-roster";
@@ -41,7 +41,12 @@ export function normalizeCharacter(parsed: Character): Character {
     // Character XP is retired: the field is frozen ballast (pre-wipe rollback
     // insurance) — carry it through untouched instead of curve-clamping it.
     const xp = Math.max(0, Math.floor(parsed.xp ?? 0));
-    const currentMonth = currentMonthKey();
+    const today = currentDateKey();
+    const currentMonth = today.slice(0, 7);
+    // Map visits have their own UTC day. Older snapshots only carried
+    // dailyTilesExplored alongside the shared reset date.
+    const exploreDay = parsed.serverExploreDate || parsed.lastDailyReset;
+    const tiles = parsed.serverExploreDate ? parsed.serverExploresToday ?? parsed.dailyTilesExplored : parsed.dailyTilesExplored;
     const expectedMaxHp = maxHpForLevel(level);
     const expectedMaxChakra = maxChakraForLevel(level);
     const expectedMaxStamina = maxStaminaForLevel(level);
@@ -109,9 +114,9 @@ export function normalizeCharacter(parsed: Character): Character {
         monthlyPvpKills: parsed.pvpKillMonth === currentMonth ? parsed.monthlyPvpKills ?? 0 : 0,
         pvpKillMonth: parsed.pvpKillMonth === currentMonth ? parsed.pvpKillMonth : currentMonth,
         totalVillageRaids: parsed.totalVillageRaids ?? 0,
-        villageWarMissionDate: parsed.villageWarMissionDate === currentDateKey() ? parsed.villageWarMissionDate : currentDateKey(),
-        villageWarRaidProgress: parsed.villageWarMissionDate === currentDateKey() ? parsed.villageWarRaidProgress ?? 0 : 0,
-        villageWarMissionsCompleted: parsed.villageWarMissionDate === currentDateKey() ? parsed.villageWarMissionsCompleted ?? 0 : 0,
+        villageWarMissionDate: today,
+        villageWarRaidProgress: parsed.villageWarMissionDate === today ? parsed.villageWarRaidProgress ?? 0 : 0,
+        villageWarMissionsCompleted: parsed.villageWarMissionDate === today ? parsed.villageWarMissionsCompleted ?? 0 : 0,
         totalTilesExplored: parsed.totalTilesExplored ?? 0,
         totalTournamentsCompleted: parsed.totalTournamentsCompleted ?? 0,
         totalEndlessTowerWins: parsed.totalEndlessTowerWins ?? 0,
@@ -142,16 +147,16 @@ export function normalizeCharacter(parsed: Character): Character {
         clanUpgradeLevels: (parsed.clanUpgradeLevels && typeof parsed.clanUpgradeLevels === "object" && !Array.isArray(parsed.clanUpgradeLevels)) ? parsed.clanUpgradeLevels : undefined,
         aiKills: (parsed.aiKills && typeof parsed.aiKills === "object" && !Array.isArray(parsed.aiKills)) ? parsed.aiKills : {},
         lastBankInterestAt: parsed.lastBankInterestAt ?? 0,
-        lastDailyReset: currentDateKey(),
-        dailyTilesExplored: parsed.lastDailyReset === currentDateKey() ? (parsed.dailyTilesExplored ?? 0) : 0,
-        dailyMissionsCompleted: parsed.lastDailyReset === currentDateKey() ? (parsed.dailyMissionsCompleted ?? 0) : 0,
-        dailyHuntsCompleted: parsed.lastHuntReset === currentDateKey() ? (parsed.dailyHuntsCompleted ?? 0) : 0,
-        lastHuntReset: currentDateKey(),
-        dailyFateSpins: parsed.lastDailyReset === currentDateKey() ? (parsed.dailyFateSpins ?? 0) : 0,
-        dailyAiKills: parsed.lastDailyReset === currentDateKey() ? (parsed.dailyAiKills ?? 0) : 0,
-        dailyPetWins: parsed.lastDailyReset === currentDateKey() ? (parsed.dailyPetWins ?? 0) : 0,
-        dailyHollowGateRuns: parsed.lastDailyReset === currentDateKey() ? (parsed.dailyHollowGateRuns ?? 0) : 0,
-        dailyTowerXp: parsed.lastDailyReset === currentDateKey() ? (parsed.dailyTowerXp ?? 0) : 0,
+        lastDailyReset: today,
+        dailyTilesExplored: exploreDay === today && typeof tiles === "number" && Number.isFinite(tiles) ? Math.max(0, Math.floor(tiles)) : 0,
+        dailyMissionsCompleted: parsed.lastDailyReset === today ? (parsed.dailyMissionsCompleted ?? 0) : 0,
+        dailyHuntsCompleted: parsed.lastHuntReset === today ? (parsed.dailyHuntsCompleted ?? 0) : 0,
+        lastHuntReset: today,
+        dailyFateSpins: parsed.lastDailyReset === today ? (parsed.dailyFateSpins ?? 0) : 0,
+        dailyAiKills: parsed.lastDailyReset === today ? (parsed.dailyAiKills ?? 0) : 0,
+        dailyPetWins: parsed.lastDailyReset === today ? (parsed.dailyPetWins ?? 0) : 0,
+        dailyHollowGateRuns: parsed.lastDailyReset === today ? (parsed.dailyHollowGateRuns ?? 0) : 0,
+        dailyTowerXp: parsed.lastDailyReset === today ? (parsed.dailyTowerXp ?? 0) : 0,
         // A server start persists a minimal private projection before the
         // browser generates floor 1. Never render that incomplete projection;
         // entry recovery rebuilds it from lastHollowGateStart instead.

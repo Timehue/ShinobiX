@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    fetchTowerParty,
     launchTowerPartyWithLostResponseRetry,
     mutateTowerPartyWithLostResponseRetry,
     towerPlayerSlug,
@@ -13,7 +14,7 @@ import {
     type TowerPartyView,
     type TowerSession,
 } from "./towers-api";
-import { canStartTowerRoomPoll, isTowerRoomResponseCurrent, reconcileTowerRoomEnvelope } from "./tower-party-state";
+import { canStartTowerRoomPoll, isTowerRoomResponseCurrent, reconcileTowerRoomEnvelope, towerRoomConflict } from "./tower-party-state";
 
 test("client canonicalizes Tower player ownership exactly like server safeName", () => {
     assert.equal(towerPlayerSlug("  Hero Name!?  "), "heroname");
@@ -143,4 +144,42 @@ test("request epochs reject pre-create nulls and pre-leave room resurrection", (
     assert.equal(isTowerRoomResponseCurrent(epochAfterCreateOrLeave, epochAfterCreateOrLeave), true);
     assert.equal(canStartTowerRoomPoll(true, false, true), false, "polls must not start on a mutation's epoch before its server commit");
     assert.equal(canStartTowerRoomPoll(true, false, false), true, "polling resumes after the mutation response is adopted");
+});
+
+test("a failed invitation never installs the target squad or rolls back a later roster", () => {
+    const empty = { party: null, invitations: [] };
+    assert.equal(towerRoomConflict(empty, party, "visitor"), empty);
+    assert.equal(towerRoomConflict(envelope, { ...party, id: "different" }, "hero"), envelope);
+    assert.equal(towerRoomConflict(envelope, { ...party, version: 4, status: "closed" }, "hero"), envelope);
+    assert.equal(towerRoomConflict(envelope, { ...party, version: 8, members: [party.members[0]] }, "ally").party, null);
+    assert.equal(towerRoomConflict(envelope, { ...party, version: 8 }, "hero").party?.version, 8);
+});
+
+test("a preview can show another squad, but an incomplete reply is not a confirmed membership", async t => {
+    const fetch = globalThis.fetch;
+    t.after(() => { globalThis.fetch = fetch; });
+    globalThis.fetch = async () => Response.json(envelope);
+    assert.equal((await fetchTowerParty("Visitor", party.id)).party?.id, party.id);
+    await assert.rejects(fetchTowerParty("Visitor", "other"), TowerTransportError);
+    await assert.rejects(mutateTowerPartyWithLostResponseRetry("Visitor", { action: "accept", partyId: party.id,
+        expectedVersion: party.version }), TowerTransportError);
+    for (const invalid of [{}, { ...envelope, invitations: [null] }, { ...envelope, party: { ...party, sizeRequirements: null } },
+        { ...envelope, party: { ...party, aiPolicy: null } }, { ...envelope, party: { ...party, members: [null] } }]) {
+        globalThis.fetch = async () => Response.json(invalid);
+        await assert.rejects(fetchTowerParty("Hero"), TowerTransportError);
+    }
+});
+
+test("a partial HTTP launch retries once with its original reservation ID", async t => {
+    const fetch = globalThis.fetch;
+    t.after(() => { globalThis.fetch = fetch; });
+    const requests: string[] = [];
+    globalThis.fetch = async (_, init) => {
+        requests.push(String(init?.body));
+        return Response.json({ runId: "tower-1", party, partyId: party.id });
+    };
+    await assert.rejects(launchTowerPartyWithLostResponseRetry("Hero", party), TowerTransportError);
+    assert.equal(requests.length, 2);
+    assert.equal(requests[1], requests[0]);
+    assert.ok(JSON.parse(requests[1]).requestId);
 });

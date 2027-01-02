@@ -26,7 +26,7 @@ test("every overlay that must float above a fight is rendered outside <main clas
     const mainOpen = app.indexOf('className={`center-game screen-${screen}');
     const mainClose = app.lastIndexOf("</main>");
     assert.ok(mainOpen > 0 && mainClose > mainOpen);
-    for (const tag of ["<GameAlertHost />", "<GameConfirmHost />", "<GamePasswordPromptHost />", "<GameToastHost />", "<SaveErrorBanner", "<SessionExpiredModal", "<IncomingChallengeModal", "<StoryBossFightHost", "<AiFightHost"]) {
+    for (const tag of ["<GameAlertHost />", '<GameConfirmHost key={`confirm-${character?.name ?? ""}`} />', '<GamePasswordPromptHost key={`password-${character?.name ?? ""}`} />', "<GameToastHost />", "<SaveErrorBanner", "<SessionExpiredModal", "<IncomingChallengeModal", "<StoryBossFightHost", "<AiFightHost"]) {
         const at = app.indexOf(tag);
         assert.ok(at > 0 && at < mainOpen, `${tag} renders before <main>`);
     }

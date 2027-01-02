@@ -15,7 +15,7 @@ export function healerHealXpMult(): number {
 
 /**
  * Base XP for one heal: the share of the target's max HP restored (to full), as
- * a percent capped at 100, times the dial. api/player/heal.ts applies the rank,
+ * a percent capped at 100, times the dial. The settlement applies the rank,
  * mastery and raid-assist bonuses on top of this, unchanged.
  */
 export function healerBaseHealXp(pctHealed: number): number {

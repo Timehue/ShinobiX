@@ -12,8 +12,10 @@
     /* Keep the cast inside a deliberate stage between the HUD and dialogue.
        Full-height viewport scaling made 16:9 laptop scenes feel crowded while
        also letting names disappear behind the dialogue glass. */
-    --cvn-stage-floor: clamp(166px, 20dvh, 220px);
-    --cvn-actor-height: clamp(350px, min(61.5dvh, calc(100dvh - var(--cvn-stage-floor) - 96px)), 720px);
+    --cvn-dialogue-bottom: max(clamp(24px, 5vh, 54px), calc(env(safe-area-inset-bottom, 0px) + 18px));
+    --cvn-stage-floor: calc(var(--cvn-dialogue-height) + var(--cvn-dialogue-bottom) - 48px);
+    --cvn-actor-room: calc(100dvh - var(--cvn-stage-floor) - 106px);
+    --cvn-actor-height: min(61.5dvh, var(--cvn-actor-room), 720px);
     --cvn-actor-gutter: clamp(22px, 3.4vw, 72px);
     /* The dialogue box holds one size for a whole scene. Typing, Next/Back,
        choices and the result of a choice all share it, so nothing on screen
@@ -164,6 +166,7 @@
 }
 
 .cvn-chapter-mark {
+    min-width: 0;
     display: grid;
     gap: 3px;
     max-width: min(55vw, 700px);
@@ -191,6 +194,7 @@
 }
 
 .cvn-top-actions {
+    flex-shrink: 0;
     display: flex;
     position: relative;
     align-items: center;
@@ -210,17 +214,18 @@
     color: rgba(240, 237, 229, .78);
 }
 
-.cvn-settings-wrap {
-    position: relative;
-    display: none;
-}
-
 .cvn-settings-menu {
+    /* Anchor to the right edge of the action row so the skip label cannot
+       push the reading controls past the left edge of a narrow screen. */
     position: absolute;
     top: calc(100% + 8px);
     right: 0;
     display: grid;
     width: min(240px, calc(100vw - 28px));
+    box-sizing: border-box;
+    max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     gap: 6px;
     padding: 10px;
     border: 1px solid rgba(229, 221, 205, .2);
@@ -377,11 +382,11 @@
 .cvn-actor.is-right { right: var(--cvn-actor-gutter); }
 
 .cvn-root.shot-medium {
-    --cvn-actor-height: clamp(370px, min(64dvh, calc(100dvh - var(--cvn-stage-floor) - 88px)), 750px);
+    --cvn-actor-height: min(64dvh, var(--cvn-actor-room), 750px);
 }
 
 .cvn-root.shot-close {
-    --cvn-actor-height: clamp(390px, min(68dvh, calc(100dvh - var(--cvn-stage-floor) - 82px)), 790px);
+    --cvn-actor-height: min(68dvh, var(--cvn-actor-room), 790px);
 }
 
 .cvn-actor img {
@@ -529,6 +534,20 @@
     transform: none;
 }
 
+/* A framed upload has a nameplate. Keep the entire frame clear of both
+   the dialogue and the opening title, including at larger reading sizes. */
+@media (min-width: 801px) and (min-height: 681px) {
+    .cvn-actor.is-player:has(img.cvn-avatar-square, img.cvn-avatar-wide) {
+        width: min(19vw, 310px, calc((var(--cvn-actor-room) - 58px) * .86));
+        bottom: calc(var(--cvn-dialogue-height) + var(--cvn-dialogue-bottom) + 20px);
+    }
+
+    .cvn-root:has(.cvn-actor.is-player) .cvn-title-card {
+        width: min(560px, 40vw);
+        padding-inline: clamp(12px, 2vw, 32px);
+    }
+}
+
 .cvn-root.is-moonshadow .cvn-stage::before {
     position: absolute;
     z-index: 15;
@@ -570,7 +589,7 @@
     position: absolute;
     z-index: 50;
     right: clamp(18px, 5vw, 92px);
-    bottom: max(clamp(24px, 5vh, 54px), calc(env(safe-area-inset-bottom, 0px) + 18px));
+    bottom: var(--cvn-dialogue-bottom);
     left: clamp(18px, 5vw, 92px);
     display: flex;
     flex-direction: column;
@@ -1042,10 +1061,6 @@
         display: none;
     }
 
-    .cvn-settings-wrap {
-        display: block;
-    }
-
     .cvn-chapter-mark strong {
         overflow: visible;
         font-size: .9rem;
@@ -1336,6 +1351,12 @@
 
     .cvn-chapter-mark {
         display: none;
+    }
+
+    /* The chapter no longer occupies the left of the toolbar. Keep the
+       menu's right edge on-screen even when this is the only flex item. */
+    .cvn-top-actions {
+        margin-left: auto;
     }
 
     .cvn-actor {

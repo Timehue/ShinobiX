@@ -42,7 +42,7 @@ describe('player-ranked queue to session wiring', () => {
         assert.doesNotMatch(queue, /challengePlayer\(stub, "ranked"/);
 
         const arena = functionSlice(source('../screens/Arena.tsx'), 'launchRankedMatch');
-        assert.match(arena, /createPvpSessionWithRecovery\(fetch, character\.name, createBody\)/);
+        assert.match(arena, /createPvpSessionWithRecovery\(fetch, character\.name, createBody, \{\s*isCurrent: \(\) => isRankedSessionCurrent\(rankedSession\),\s*\}\)/);
         assert.match(arena, /rankedKind: "player"/);
         assert.match(arena, /p1Character: \{ name: character\.name \}/);
         assert.doesNotMatch(arena, /api\/player\/challenge/);
@@ -55,7 +55,11 @@ describe('player-ranked queue to session wiring', () => {
         assert.match(queue, /useCapabilityMutationAvailability\(\)/);
         assert.match(queue, /capabilityAdmissionAllowed\(mutationAvailability\(\)\)/);
         assert.match(queue, /disposeOwner\(rankedQueueOwnerKey\)/);
-        assert.match(arena, /playerRankedEnabled=\{playerRankedEnabled && rankedMutationsAvailable\}/);
+        assert.match(arena, /playerRankedEnabled=\{playerRankedEnabled\}/);
+        assert.match(arena, /rankedMutationsAvailable=\{rankedMutationsAvailable\}/);
+        const district = source('../features/arena/components/ArenaDistrictLobby.tsx');
+        assert.match(district, /disabled=\{!playerRankedEnabled \|\| !rankedMutationsAvailable \|\| !rankedLevelEligible\(character.level\)\} onClick=\{onJoinRankedQueue\}/);
+        assert.match(district, /"Ranked season closed" : !rankedMutationsAvailable \? "Ranked queue paused"/);
         assert.match(queue, /if \(owner\.phase === "launching" && !releaseConsumedMatch\) return/,
             'queue cleanup must not delete a consumed match proof during session launch');
 

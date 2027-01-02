@@ -35,7 +35,7 @@ type AiFightRewardManifest = {
 };
 
 export type AiFightRedemptionInspection =
-    | { ok: true; replayed: true; redemption: AiFightRedemption }
+    | { ok: true; replayed: true; settledAt: number; redemption: AiFightRedemption }
     | {
         ok: true;
         replayed: false;
@@ -428,6 +428,7 @@ export function inspectAiFightRedemptionAuthority(params: {
         return {
             ok: true,
             replayed: true,
+            settledAt: existing.settledAt,
             redemption: {
                 token: existing.token,
                 xp: existing.xp,

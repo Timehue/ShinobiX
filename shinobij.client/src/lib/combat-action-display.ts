@@ -1,4 +1,4 @@
-import { statusMatchesName } from "./tags";
+import { pvpAffectsOpponent, statusMatchesName, tagMatchesName } from "./tags";
 
 export type CombatDisplayStatus = {
     name: string;
@@ -279,6 +279,20 @@ export function combatMethodLabel(method: string | undefined): string {
     if (method === "CIRCLE" || method === "AOE_CIRCLE" || method === "ALL") return "Circle";
     if (method === "INSTANT_EFFECT") return "Instant";
     return "Single";
+}
+
+/** Some utility records still name an opponent even though the cast resolves on the user. */
+type TargetingInput = Parameters<typeof pvpAffectsOpponent>[0] & { target?: string };
+
+export function combatJutsuTarget(jutsu: TargetingInput) {
+    if (jutsu.target === "EMPTY_GROUND" || jutsu.tags?.some(tag => tagMatchesName(tag?.name ?? "", "Move"))) return "EMPTY_GROUND";
+    if (jutsu.target === "SELF" || !pvpAffectsOpponent(jutsu)) return "SELF";
+    return "OPPONENT";
+}
+
+export function combatJutsuTargetLabel(jutsu: TargetingInput, canTargetAlly = false): string {
+    const target = combatJutsuTarget(jutsu);
+    return canTargetAlly && target === "SELF" ? "Self/ally" : combatTargetLabel(target);
 }
 
 export function combatTargetLabel(target: string | undefined): string {

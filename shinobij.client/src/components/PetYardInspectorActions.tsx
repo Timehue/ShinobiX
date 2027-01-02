@@ -4,16 +4,17 @@ import type { Pet } from '../types/pet';
 import type { PetAppearancePreview, PetCareAction } from '../lib/pet-yard-interactions';
 import { petCollars, petFeedItems } from '../data/pet-config';
 import { countItem, ownsItem } from '../lib/inventory';
-import { petFreePettingLeft } from '../lib/pet';
+import { petCurrentHappiness, petFreePettingLeft } from '../lib/pet';
+import { petFoodAllowance } from '../../../shared/pet-food';
 import { serverNow } from '../lib/server-clock';
 
 export type PetYardInspectorActionsProps = {
-    pet: Pet; character: Character; busy: boolean; lockedReason?: string;
+    pet: Pet; character: Character; busy: boolean; lockedReason?: string; awaitingReceipt?: boolean;
     onCare: (action: PetCareAction, itemId?: string) => Promise<string>;
     onEquipCollar: (collarId?: string) => Promise<void>;
 };
 
-export function PetYardInspectorActions({ pet, character, busy, lockedReason, onCare, onEquipCollar,
+export function PetYardInspectorActions({ pet, character, busy, lockedReason, awaitingReceipt, onCare, onEquipCollar,
     collarId, onCollarChange, appearance, onAppearanceChange, onActionConfirmed, previewAvailable }: PetYardInspectorActionsProps & {
     collarId: string; onCollarChange: (id: string) => void;
     appearance: PetAppearancePreview; onAppearanceChange: (appearance: PetAppearancePreview) => void;
@@ -25,11 +26,19 @@ export function PetYardInspectorActions({ pet, character, busy, lockedReason, on
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const food = petFeedItems.filter(item => countItem(character, item.id) > 0);
-    const [foodId, setFoodId] = useState<string>(food[0]?.id ?? '');
-    const selectedFood = food.find(item => item.id === foodId) ?? food[0];
+    const now = serverNow();
+    const { remaining } = petFoodAllowance(pet, now);
+    const [foodId, setFoodId] = useState('');
+    const selectable = food.filter(item => item.xp <= remaining);
+    const selectedFood = selectable.find(item => item.id === foodId) ?? selectable[0] ?? food[0];
+    const foodBlock = awaitingReceipt ? 'Close the inspector and check the pending receipt in the yard.'
+        : pet.level >= pet.maxLevel ? 'Maximum level reached. Use Care in the yard for happiness.'
+            : !selectedFood ? 'No treats available.'
+                : selectedFood.xp > remaining ? `Only ${remaining} food XP left. Resets at midnight UTC.` : '';
     const blocked = busy || pending || Boolean(lockedReason);
-    const freePetting = petFreePettingLeft(pet);
-    const trainingReady = Boolean(pet.training && pet.training.endsAt <= serverNow());
+    const freePetting = petFreePettingLeft(pet, now);
+    const full = petCurrentHappiness(pet, now) >= 100;
+    const trainingReady = Boolean(pet.training && pet.training.endsAt <= now);
     const currentCollar = pet.loadout?.collar ?? '';
     const collarOwned = !collarId || ownsItem(character, collarId) || collarId === currentCollar;
     async function commit(action: () => Promise<string>, care = true) {
@@ -49,20 +58,21 @@ export function PetYardInspectorActions({ pet, character, busy, lockedReason, on
             <p className="hint">Spend time together, share a treat, or collect completed training.</p>
             <div className="pet-yard-inspector-controls pet-yard-inspector-field-action">
                 <button type="button" disabled={blocked || freePetting <= 0}
-                    onClick={() => void commit(() => onCare('pet'))}>{freePetting > 0 ? 'Pet companion' : 'Petted out for today'}</button>
+                    onClick={() => void commit(() => onCare('pet'))}>{freePetting <= 0 ? 'Petted out for today' : full ? 'Pet at full happiness (uses daily attention)' : 'Pet companion'}</button>
                 {pet.training && <button type="button" disabled={blocked || !trainingReady}
                     onClick={() => void commit(() => onCare('complete-training'))}>{trainingReady ? 'Collect training' : 'Training in progress'}</button>}
             </div>
             <div className="pet-yard-inspector-controls pet-yard-inspector-field-action">
                 <label>Treat<select aria-label="Companion treat" value={selectedFood?.id ?? ''}
-                    disabled={blocked || !selectedFood} onChange={event => setFoodId(event.target.value)}>
+                    disabled={blocked || Boolean(foodBlock)} onChange={event => setFoodId(event.target.value)}>
                     {!food.length && <option value="">No treats available</option>}
-                    {food.map(item => <option key={item.id} value={item.id}>{item.name} ×{countItem(character, item.id)}</option>)}
+                    {food.map(item => <option key={item.id} value={item.id} disabled={item.xp > remaining}>{item.name} ×{countItem(character, item.id)} (+{item.xp} XP)</option>)}
                 </select></label>
-                <button type="button" disabled={blocked || !selectedFood || pet.level >= pet.maxLevel}
-                    title={pet.level >= pet.maxLevel ? 'Maximum level reached.' : !selectedFood ? 'No treats available.' : undefined}
-                    onClick={() => selectedFood && void commit(() => onCare('feed', selectedFood.id))}>Feed companion</button>
+                <button type="button" disabled={blocked || Boolean(foodBlock)}
+                    title={foodBlock || undefined}
+                    onClick={() => selectedFood && !foodBlock && void commit(() => onCare('feed', selectedFood.id))}>Feed companion</button>
             </div>
+            <p className="hint" role="status">{foodBlock || `${remaining.toLocaleString()} food XP left today. Resets at midnight UTC.`}</p>
         </details>
         <details className="pet-yard-inspector-disclosure" name={`pet-inspector-${pet.id}`}>
             <summary>Collar &amp; appearance preview</summary>

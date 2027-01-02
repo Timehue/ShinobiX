@@ -166,3 +166,45 @@ test('a trial badge pays its ryo once: the clear, then the achievement sync, the
         if (slug === 'badge-pay-claims') assert.equal((await read()).ryo, Number(start.ryo) + trials.COAST_TRIAL_CLEAR_RYO);
     }
 });
+
+test('the Regalia and the Throne pick survive an interrupted write together', async () => {
+    const { kv } = await import('../_storage.js');
+    const slug = 'warlord-regalia-recovery';
+    const key = warlord.coastWarlordKey(slug);
+    const save = 'save:' + slug;
+    await kv.set(save, { _saveVersion: 1, character: { name: slug, level: 100, inventory: [] } });
+    await warlord.recordWarlordTrialClear(slug, 'throne-of-exiles', 'win');
+    const before = await kv.get(save);
+    const set = kv.set, commit = kv.compareSetMany!;
+    let after = false;
+    try {
+        kv.set = async (...args) => {
+            if (args[0] === key) throw new Error('record interrupted');
+            return set(...args);
+        };
+        kv.compareSetMany = async ops => {
+            if (!ops.some(op => op.key === key)) return commit(ops);
+            assert.ok(ops.some(op => op.key === save));
+            if (!after) throw new Error('record interrupted');
+            assert.equal(await commit(ops), true);
+            throw new Error('reply interrupted');
+        };
+        await assert.rejects(warlord.claimWarlordRegalia(slug, 'warlords-regalia-fire'), /record interrupted/);
+        assert.deepEqual(await kv.get(save), before, 'no free item when recording the spent pick fails');
+        assert.equal((await warlord.coastWarlordView(slug)).regalia.picks, 1);
+        after = true;
+        const confirmed = await warlord.claimWarlordRegalia(slug, 'warlords-regalia-water');
+        assert.ok(confirmed.ok, 'read-back confirms the committed save after a lost reply');
+        assert.equal(confirmed.picks, 0);
+        assert.deepEqual(confirmed.character.inventory, ['warlords-regalia-water']);
+    } finally {
+        kv.set = set;
+        kv.compareSetMany = commit;
+    }
+    const view = await warlord.coastWarlordView(slug);
+    assert.equal(view.regalia.picks, 0);
+    assert.deepEqual(view.regalia.choices.filter(r => r.taken).map(r => r.id), ['warlords-regalia-water']);
+    assert.equal((await warlord.claimWarlordRegalia(slug, 'warlords-regalia-fire')).ok, false);
+    const latest = await kv.get<{ character: { inventory: string[] } }>(save);
+    assert.deepEqual(latest?.character.inventory, ['warlords-regalia-water']);
+});

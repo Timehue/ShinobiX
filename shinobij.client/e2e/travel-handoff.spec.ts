@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { quietRoadCooldowns } from '../e2e-live/helpers/quiet-road';
 import { nearestWalkableTile, isWalkableTile } from '../../shared/sector-walk-mask';
+import { CLAN_WAR_RULES, createClanWarCampaign, projectClanWarCampaign } from '../../shared/clan-war-campaign';
 import { riftPosts } from '../src/lib/world-posts';
 
 test('an origin autosave and stale heartbeat preserve an accepted arrival', async ({ page }) => {
@@ -18,12 +19,23 @@ test('an origin autosave and stale heartbeat preserve an accepted arrival', asyn
         const origin = await (await fetch('/api/player/world-move')).json();
         const accepted = await post('player/travel', { destinationSector: 57 });
         const saved = await post('save/auditninja', { ...initialSave, _baseSaveVersion: 1 });
+        const compressed = async (version: number) => {
+            const raw = new Blob([JSON.stringify({ ...initialSave, _baseSaveVersion: version })]);
+            const body = await new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+            return fetch('/api/save/auditninja', { method: 'POST', headers: {
+                'Content-Type': 'application/json', 'Content-Encoding': 'gzip',
+            }, body });
+        };
+        const conflict = await compressed(1);
+        const retried = await compressed(2);
+        const persisted = await (await fetch('/api/save/auditninja')).json();
         const arrival = await (await fetch('/api/player/world-move')).json();
         const heartbeat = await post('player/world-move', { expectedSequence: arrival.sequence, worldPosition: origin.worldPosition });
         const final = await (await fetch('/api/player/world-move')).json();
-        return { accepted: accepted.status, saved: saved.status, arrival: arrival.sector, stale: heartbeat.status, final: final.sector };
+        return { accepted: accepted.status, saved: saved.status, conflict: conflict.status, retried: retried.status,
+            persisted: persisted.currentSector, arrival: arrival.sector, stale: heartbeat.status, final: final.sector };
     }, save);
-    expect(result).toEqual({ accepted: 200, saved: 200, arrival: 57, stale: 409, final: 57 });
+    expect(result).toEqual({ accepted: 200, saved: 200, conflict: 409, retried: 200, persisted: 57, arrival: 57, stale: 409, final: 57 });
 });
 
 async function assertArrivalAndWalk(page: Page, sector: number, touch: boolean) {
@@ -71,11 +83,64 @@ async function assertArrivalAndWalk(page: Page, sector: number, touch: boolean) 
     expect(actor!.y + actor!.height).toBeLessThan(bounds!.y + bounds!.height);
 }
 
+async function showSavedSector(page: Page, id: number) {
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
+    const here = page.locator('.village-back-button').filter({ hasText: `Return to Sector ${id}` });
+    // Login can restore the saved sector directly, skipping the atlas.
+    const sector = page.locator('.map-instance');
+    await expect(here.or(sector).first()).toBeVisible();
+    if (await here.isVisible()) await here.click();
+    await expect(sector).toBeVisible();
+    return sector;
+}
+
+test('the map starts campaign reads and opens a shrine marker only after joining a clan', async ({ page }, info) => {
+    const save = uiAuditSave();
+    const origin = 12;
+    save.currentSector = origin;
+    save.currentTile = nearestWalkableTile(origin, 78);
+    save.worldGeoV = 2;
+    save.character = { ...save.character, clan: undefined, starterCardsClaimed: true,
+        wandererCooldowns: quietRoadCooldowns([origin]) };
+    const runtime = await installUiAuditRuntime(page, save);
+    let reads = 0;
+    const clan = 'Stone Vale';
+    await page.route('**/api/clan/war/list', route => {
+        reads++;
+        const now = Date.now();
+        const campaign = createClanWarCampaign({
+            now: now - CLAN_WAR_RULES.preparationMs - 5000, instanceId: 'cw2-valley-travel',
+            rosters: [
+                { clan, members: ['auditninja','rill','leaf','reed'].map(name => ({name,level:52})) },
+                { clan:'Copper Hill', members: ['hill','ridge','peak','stone'].map(name => ({name,level:52})) },
+            ],
+            sectors: Array(6).fill(origin), offsets: Array(6).fill(0),
+            modes: ['pvp1v1','pet1v1','tilecards','pvp1v1','pet1v1','tilecards'],
+        });
+        return route.fulfill({ json: { wars: [{ id: 'valley', clans: [clan, 'Copper Hill'], updatedAt: now,
+            startedAt: campaign.declaredAt, hp: {}, pendingChallenges: [], completedChallenges: [],
+            campaignView: projectClanWarCampaign(campaign, clan, 'auditninja', now) }] } });
+    });
+    const marker = page.getByRole('button', { name: 'Clan Golden Shrine · Open now' });
+    await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' });
+    await showSavedSector(page, origin);
+    await assertArrivalAndWalk(page, origin, info.project.name === 'mobile');
+    expect(reads).toBe(0);
+    await expect(marker).toHaveCount(0);
+
+    runtime.commitServerCharacter({ ...runtime.serverSave().character, clan }, runtime.currentVersion() + 1);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await showSavedSector(page, origin);
+    await expect(marker).toBeEnabled();
+    expect(reads).toBeGreaterThan(0);
+});
+
 for (const refused of [false, true]) {
 test(refused ? 'Senna travel refusal keeps the original avatar and movement working'
     : 'Senna acceptance travels to sector 57, shows the avatar, and permits movement', async ({ page }, info) => {
-    // At level 12 only the first rift is available. Start at its posted giver
-    // so the handoff runs from the same location players see in directions.
+    // At level 12 only the first rift is available, so Senna is the only
+    // eligible giver. Start at her post so the handoff runs from the same
+    // location players see in directions.
     const origin = riftPosts['rift-legacy-echo'];
     const save = uiAuditSave(); save.currentSector = origin; save.currentTile = nearestWalkableTile(origin, 78); save.worldGeoV = 2;
     save.character = { ...save.character, level: 12, starterCardsClaimed: true,
@@ -94,14 +159,7 @@ test(refused ? 'Senna travel refusal keeps the original avatar and movement work
         await route.fulfill({ json: { ok: true, activeRiftQuest, _saveVersion: version } });
     });
     await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
-    const here = page.locator('.village-back-button').filter({ hasText: `Return to Sector ${origin}` });
-    // The login restore can open the saved sector directly instead of the atlas,
-    // in which case there is no Return button to press.
-    const sector = page.locator('.map-instance');
-    await expect(here.or(sector).first()).toBeVisible();
-    if (await here.isVisible()) await here.click();
-    await expect(sector).toBeVisible();
+    await showSavedSector(page, origin);
     const senna = page.locator('.sector-wanderer-figure[aria-label="Senna Graveward"]');
     await expect(senna).toBeVisible(); await senna.click();
     const accept = page.getByRole('button', { name: 'I will recover the mark and stop the copy.', exact: true });
@@ -115,6 +173,46 @@ test(refused ? 'Senna travel refusal keeps the original avatar and movement work
     await page.screenshot({ path: info.outputPath(refused ? 'senna-refused-still-walking.png' : 'senna-sector-57-walking.png'), fullPage: true });
 });
 }
+
+test('leaving a Rift keeps the marker after an outage and removes it only on confirmation', async ({ page }) => {
+    const save = uiAuditSave();
+    const quest = { id: 'rift-legacy-echo', targetSector: 57, stage: 'travel', baseline: 0, bossName: 'The Unremembered' };
+    save.currentSector = quest.targetSector;
+    save.currentTile = nearestWalkableTile(quest.targetSector, 78);
+    save.worldGeoV = 2;
+    save.character = { ...save.character, level: 12, starterCardsClaimed: true, activeRiftQuest: quest,
+        wandererCooldowns: quietRoadCooldowns([quest.targetSector]) };
+    const runtime = await installUiAuditRuntime(page, save);
+    const attempts: unknown[] = [];
+    await page.route('**/api/sector/rift-quest', async route => {
+        const body = route.request().postDataJSON();
+        attempts.push(body.expectedQuest);
+        if (attempts.length === 1) return route.fulfill({ status: 503, json: { error: 'Save unavailable' } });
+        const version = runtime.currentVersion() + 1;
+        const character = { ...runtime.serverSave().character, activeRiftQuest: null, riftQuestBossReceipt: null };
+        runtime.commitServerCharacter(character, version);
+        await route.fulfill({ json: { ok: true, character, _saveVersion: version } });
+    });
+    await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' });
+    const sector = await showSavedSector(page, quest.targetSector);
+    const marker = page.getByRole('button', { name: /Rift: The Unremembered/ });
+    const leave = page.getByRole('button', { name: 'Leave the marker undisturbed.', exact: true });
+    for (const count of [1, 2]) {
+        await expect(marker).toBeVisible();
+        await marker.click();
+        for (let line = 0; line < 20 && !await leave.isVisible(); line++) {
+            await page.getByRole('button', { name: 'Next', exact: true }).click();
+        }
+        await leave.click();
+        await expect.poll(() => attempts.length).toBe(count);
+        expect(attempts.at(-1)).toEqual(quest);
+        await expect(page.locator('.vn-conclusion-text')).toContainText('paper still blank');
+        await page.getByRole('button', { name: 'Continue', exact: true }).click();
+        await expect(sector).toBeVisible();
+    }
+    await expect(marker).toHaveCount(0);
+    expect(runtime.serverSave().character.activeRiftQuest).toBeNull();
+});
 
 test('the admin logbook raid destination survives map navigation and arrives playable', async ({ page }, info) => {
     const save = uiAuditSave(); save.currentSector = 12; save.currentTile = nearestWalkableTile(12, 78); save.worldGeoV = 2;

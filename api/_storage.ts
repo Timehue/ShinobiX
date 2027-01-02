@@ -86,6 +86,8 @@ const _noCachePrefixes = [
     // proofs. A worker-local pending snapshot must not hide another worker's
     // completion or make that join disagree immediately after a retry.
     'clan:mission-claimed:', 'economy-settlement:clan-exchange-',
+    // A later worker may read the board as soon as the clan payment finishes.
+    'clan:mission-baseline:', 'clan:missions-claimed:',
     // Weekly baselines and payout claims are shared transaction authority.
     // Every worker must see the current claim before deciding a payout.
     'weekly-board:',
@@ -1047,16 +1049,18 @@ const pgKv = {
         if (!keys.length) return [];
         const params: unknown[] = [keys, knownVersions];
         const expression = projectionExpression(projection, params);
-        const { rows } = await getPgReadDb().query<{ key: string; version: string; changed: boolean; value: Record<string, unknown> | null }>(
-            `SELECT key, version, changed,
+        // The same key can be requested with different cached versions. Keep
+        // its input position through the join, including gaps for missing rows.
+        const { rows } = await getPgReadDb().query<{ slot: number; version: string; changed: boolean; value: Record<string, unknown> | null }>(
+            `SELECT slot, version, changed,
                     CASE WHEN changed AND jsonb_typeof(v) = 'object' THEN ${expression} ELSE NULL END AS value
              FROM (
-                 SELECT key, version, changed, CASE WHEN changed THEN value || '{}'::jsonb END AS v
+                 SELECT slot, version, changed, CASE WHEN changed THEN value || '{}'::jsonb END AS v
                  FROM (
-                     SELECT s.key, s.value,
+                     SELECT (want.ordinality - 1)::integer AS slot, s.value,
                             s.xmin::text || '/' || s.updated_at::text AS version,
                             (s.xmin::text || '/' || s.updated_at::text) IS DISTINCT FROM want.version AS changed
-                     FROM unnest($1::text[], $2::text[]) AS want(key, version)
+                     FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS want(key, version, ordinality)
                      JOIN public.kv_store s ON s.key = want.key
                      WHERE s.key = ANY($1::text[]) AND (s.expires_at IS NULL OR s.expires_at > now())
                  ) AS versioned
@@ -1064,12 +1068,11 @@ const pgKv = {
              ) AS detoasted`,
             params,
         );
-        const byKey = new Map(rows.map(row => [row.key, row]));
-        return keys.map(key => {
-            const row = byKey.get(key);
-            if (!row) return null;
-            return row.changed ? { version: row.version, value: row.value } : { version: row.version };
-        });
+        const result = new Array<KvVersionedRow>(keys.length).fill(null);
+        for (const row of rows) {
+            result[row.slot] = row.changed ? { version: row.version, value: row.value } : { version: row.version };
+        }
+        return result;
     },
 
     async hgetall<T = Record<string, unknown>>(key: string): Promise<T | null> {
@@ -1229,6 +1232,7 @@ const SUPABASE_PAGE_SIZE = 1000;
 const SUPABASE_IN_CHUNK = 200;
 
 export function _chunkArray<T>(items: readonly T[], size: number): T[][] {
+    if (!Number.isSafeInteger(size) || size < 1) throw new RangeError('Chunk size must be a positive integer.');
     const out: T[][] = [];
     for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size) as T[]);
     return out;
@@ -1244,6 +1248,7 @@ export async function _collectPaginated<Row>(
     fetchPage: (from: number, to: number) => Promise<Row[]>,
     pageSize: number = SUPABASE_PAGE_SIZE,
 ): Promise<Row[]> {
+    if (!Number.isSafeInteger(pageSize) || pageSize < 1) throw new RangeError('Page size must be a positive integer.');
     const all: Row[] = [];
     for (let from = 0; ; from += pageSize) {
         const page = await fetchPage(from, from + pageSize - 1);
@@ -1257,11 +1262,9 @@ const supabaseKv = {
         const db = getSupabase();
         const { data, error } = await db.from('kv_store').select('value, expires_at').eq('key', key).maybeSingle();
         if (error) throw new Error(`kv.get(${key}): ${error.message}`);
-        if (!data) return null;
-        if (isExpired(data.expires_at as string | null)) {
-            void db.from('kv_store').delete().eq('key', key);
-            return null;
-        }
+        // Leave expiry cleanup to the database. This read does not own a
+        // newer value that might replace the expired row.
+        if (!data || isExpired(data.expires_at as string | null)) return null;
         return data.value as T;
     },
 
@@ -1271,13 +1274,16 @@ const supabaseKv = {
         if (options?.nx) {
             const { data, error } = await db.rpc('kv_set_nx', { p_key: key, p_value: value, p_expires_at: exp });
             if (error) throw new Error(`kv.set NX(${key}): ${error.message}`);
-            return data ? 'OK' : null;
+            if (data !== true) return null;
+            signalKeyWritten(key);
+            return 'OK';
         }
         const { error } = await db.from('kv_store').upsert(
             { key, value, expires_at: exp, updated_at: new Date().toISOString() },
             { onConflict: 'key' }
         );
         if (error) throw new Error(`kv.set(${key}): ${error.message}`);
+        signalKeyWritten(key);
         return 'OK';
     },
 
@@ -1291,6 +1297,7 @@ const supabaseKv = {
             p_expires_at: exp,
         });
         if (error) throw new Error(`kv.compareSet(${key}): ${error.message}`);
+        if (data === true) signalKeyWritten(key);
         return data === true;
     },
 
@@ -1304,22 +1311,28 @@ const supabaseKv = {
         for (const chunk of _chunkArray(keys, SUPABASE_IN_CHUNK)) {
             const { count, error } = await db.from('kv_store').delete({ count: 'exact' }).in('key', chunk);
             if (error) throw new Error(`kv.del: ${error.message}`);
+            if ((count ?? 0) > 0) signalKeyWritten(...chunk);
             total += count ?? 0;
         }
         return total;
     },
 
     async delIfEqual(key: string, expected: unknown): Promise<boolean> {
-        const db = getSupabase();
-        // Supabase-REST fallback backend — locks route to pgKv on Railway,
-        // so this is never on the real lock path. Filtering the
-        // JSONB `value` column with a scalar .eq can be finicky in PostgREST, so
-        // this fails SAFE: on ANY error it deletes nothing and returns false, so
-        // the lock simply lingers to its short TTL rather than risking deleting a
-        // different holder's lock. Never throws (a lock release must not error).
-        const { count, error } = await db.from('kv_store').delete({ count: 'exact' }).eq('key', key).eq('value', expected as never);
-        if (error) return false;
-        return (count ?? 0) > 0;
+        // The REST client interpolates .eq arguments as text. Encode them
+        // exactly as for the direct JSONB comparison, including quotes around
+        // string owners. A failed comparison must never become a plain delete.
+        let encoded: string | undefined;
+        try {
+            encoded = JSON.stringify(expected);
+        } catch {
+            return false;
+        }
+        if (encoded === undefined || (encoded === 'null' && expected !== null)) return false;
+        const { count, error } = await getSupabase().from('kv_store').delete({ count: 'exact' })
+            .eq('key', key).eq('value', encoded);
+        if (error || (count ?? 0) <= 0) return false;
+        signalKeyWritten(key);
+        return true;
     },
 
     async incr(key: string, options?: { ex?: number }): Promise<number> {
@@ -1327,6 +1340,7 @@ const supabaseKv = {
         const exp = options?.ex ? expiresAt(options.ex) : null;
         const { data, error } = await db.rpc('kv_incr', { p_key: key, p_expires_at: exp });
         if (error) throw new Error(`kv.incr(${key}): ${error.message}`);
+        signalKeyWritten(key);
         return Number(data);
     },
 
@@ -1384,7 +1398,7 @@ const supabaseKv = {
         // Production runs pgKv, whose hkeys extracts the names in SQL; this
         // retired REST path stays correct on a large image hash, only slower.
         const all = await supabaseKv.hgetall<Record<string, unknown>>(key);
-        if (!all || typeof all !== 'object') return [];
+        if (!all || typeof all !== 'object' || Array.isArray(all)) return [];
         return options?.nonEmptyStrings
             ? Object.entries(all).filter(([, value]) => typeof value === 'string' && value.length > 0).map(([field]) => field)
             : Object.keys(all);
@@ -1393,11 +1407,10 @@ const supabaseKv = {
     async hset(key: string, fields: Record<string, unknown>): Promise<number> {
         const db = getSupabase();
         const { error } = await db.rpc('kv_hset', { p_key: key, p_fields: fields });
-        if (error) {
-            console.warn(`kv.hset RPC failed, using fallback: ${error.message}`);
-            const existing = (await supabaseKv.get<Record<string, unknown>>(key)) ?? {};
-            await supabaseKv.set(key, { ...existing, ...fields });
-        }
+        // A lost response can follow a commit. Replaying through get/set
+        // could overwrite a concurrent change to this shared row.
+        if (error) throw new Error(`kv.hset(${key}): ${error.message}`);
+        signalKeyWritten(key);
         return Object.keys(fields).length;
     },
 
@@ -1405,12 +1418,8 @@ const supabaseKv = {
         if (!fields.length) return 0;
         const db = getSupabase();
         const { error } = await db.rpc('kv_hdel', { p_key: key, p_fields: fields });
-        if (error) {
-            console.warn(`kv.hdel RPC failed, using fallback: ${error.message}`);
-            const existing = (await supabaseKv.get<Record<string, unknown>>(key)) ?? {};
-            for (const f of fields) delete existing[f];
-            await supabaseKv.set(key, existing);
-        }
+        if (error) throw new Error(`kv.hdel(${key}): ${error.message}`);
+        signalKeyWritten(key);
         return fields.length;
     },
 };

@@ -1,3 +1,4 @@
+import { capturePlayerSession } from "../authFetch";
 import { activeElderFocus } from "../lib/village-elder-focus";
 import "../styles/index/17-shop-inventory-loadout.css";
 /**
@@ -16,8 +17,9 @@ import { getAllItems } from "../lib/items";
 import { weaponEffectDisplayValue } from "../lib/weapon-effect-display";
 import { countItem, itemCountsById } from "../lib/inventory";
 import { gatheringTool } from '../../../shared/gathering-tools';
-import { normalizeEquipmentSlot, equipmentSlotLabel, armorReductionForQuality, consolidateItemBonuses, consumableHoldCap } from "../lib/equipment";
+import { normalizeEquipmentSlot, equipmentSlotLabel, armorReductionForItem, consolidateItemBonuses, consumableHoldCap } from "../lib/equipment";
 import { petFeedXpForItem, petSupplyHoldCap, stackableItemIds } from "../data/pet-config";
+import { formatItemBonus, itemBonusIsPercent } from "../lib/item-presentation";
 import { getShopDiscountPercent, discountCost } from "../lib/village-upgrades";
 import { isSchematicOnlyGear, isSchematicSupplyId, parseSchematicItemId, SCHEMATIC_HOLD_CAP } from "../../../shared/schematic-roll";
 import { SchematicOdds } from "./SchematicParts";
@@ -27,8 +29,7 @@ import { GameArtIcon } from "./GameArtIcon";
 import { CentralDestinationHeader } from "./CentralDestinationHeader";
 import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { GameItem, EquipmentSlot } from "../types/combat";
-import { makeId } from "../lib/utils";
-import { purchaseShopItem } from "../lib/shop-purchase-api";
+import { pendingShopQuantity, purchaseShopItem } from "../lib/shop-purchase-api";
 import { expectGearDropReveal } from "../lib/gear-drop-store";
 import { requireServerSettlement } from "../lib/server-settlement-gate";
 import { AMBIGUOUS_ACTION_MESSAGE } from "../lib/ambiguous-action";
@@ -133,7 +134,9 @@ function ShopBase({
     // whenever a different item popup opens. "" while the field is cleared, so
     // typing 25 over a 1 does not read as 125; it counts as 1 only at purchase.
     const [buyQty, setBuyQty] = useState<number | "">(1);
-    const [purchaseBusy, setPurchaseBusy] = useState(false);
+    const [purchase, setPurchase] = useState<{ itemId: string; retryQty: number | null } | null>(null);
+    const purchaseBusy = purchase !== null;
+    const selection = useRef(0);
     const purchaseBusyRef = useRef(false);
     const scrollsRef = useRef<HTMLDivElement>(null);
 
@@ -150,8 +153,8 @@ function ShopBase({
     /*
      * Not gated on purchaseBusyRef: an escape hatch a busy flag can disable is no hatch at
      * all. Escape, the "×" button, the "Close" button and the backdrop all went dead together while
-     * buy() was in flight, and that call has no timeout, so one
-     * stalled connection trapped the player here with only a refresh out.
+     * buy() was in flight. Keep these controls available while the shop waits
+     * for its receipt or times out.
      * Closing mid-purchase is safe: Shop itself stays mounted, so the response
      * still applies the character update, and purchaseBusyRef independently
      * blocks a second purchase, so reopening the item and confirming again is
@@ -164,7 +167,7 @@ function ShopBase({
     // Open an item's popup, resetting the bulk-buy quantity to 1 for a fresh
     // start. (The render also clamps the shown qty to what's buyable, so a stale
     // value can never overflow the cap/wallet even before this resets it.)
-    const openItem = (item: GameItem) => { setSelectedItem(item); setBuyQty(1); };
+    const openItem = (item: GameItem) => { selection.current++; setSelectedItem(item); setBuyQty(1); };
 
     // The catalog and its per-group listings only change with creatorItems and
     // this shop's rarity band, so they are not rebuilt on every render (idle
@@ -225,6 +228,8 @@ function ShopBase({
     const shopDiscountPercent = currency === "ryo" ? getShopDiscountPercent(character) : (activeElderFocus(character) === "trade" ? 5 : 0);
     const getShopCost = (cost: number, id?: string) => gatheringTool(id)?.durability === null ? 50 : discountCost(cost, shopDiscountPercent);
 
+    const pendingQty = selectedItem && purchase?.itemId !== selectedItem.id ? pendingShopQuantity(character.name, selectedItem.id, lowbank) : null;
+
     function renderShopPrice(item: GameItem) {
         return (
             <p>
@@ -240,30 +245,34 @@ function ShopBase({
         // Use the shared ladder, not the raw levelReq — most high-rarity items
         // author no requirement at all, so reading the field directly would show
         // "no requirement" here and then be refused by the server.
-        if (!meetsItemLevelReq(item, character.level)) return alert(`Requires Level ${effectiveItemLevelReq(item)}. You are Level ${character.level}.`);
+        if (pendingQty == null && !meetsItemLevelReq(item, character.level)) return alert(`Requires Level ${effectiveItemLevelReq(item)}. You are Level ${character.level}.`);
 
         // Consumables/throwables/potions and pet supplies buy in bulk up to a
         // per-item hold cap (single shared pool — what you own is the ammo battle
         // spends). Other gear stays single-purchase. Clamp the requested amount to
         // what's left under the cap so a bulk buy can never overflow it.
         const cap = shopHoldCap(item);
-        let n = cap == null ? 1 : Math.max(1, Math.floor(qty));
-        if (cap != null) {
+        let n = pendingQty ?? (cap == null ? 1 : Math.max(1, Math.floor(qty)));
+        if (cap != null && pendingQty == null) {
             const capLeft = Math.max(0, cap - countItem(character, item.id));
             if (capLeft <= 0) return alert(`You can only carry ${cap} ${item.name}.`);
             n = Math.min(n, capLeft);
         }
 
         const total = finalCost * n;
-        if (wallet < total) return alert(`Not enough ${currencyLabel}.`);
+        if (pendingQty == null && wallet < total) return alert(`Not enough ${currencyLabel}.`);
         if (purchaseBusyRef.current) return;
         purchaseBusyRef.current = true;
-        setPurchaseBusy(true);
+        const currentSession = capturePlayerSession();
+        const startedOn = selection.current;
+        setPurchase({ itemId: item.id, retryQty: pendingQty });
         try {
-            const { response, result } = await purchaseShopItem({ playerName: character.name, itemId: item.id, ...(lowbank ? {merchant:"lowbank" as const} : {qty:n}), requestId: makeId() });
+            const { response, result } = await purchaseShopItem({ playerName: character.name, itemId: item.id, ...(lowbank ? { merchant: "lowbank" as const } : { qty: n }) });
+            // The API retires a paid order for its owner. Reveal and commit only in that session.
+            if (!currentSession()) return;
             if (!response.ok || !result?.character) return alert(result?.error || AMBIGUOUS_ACTION_MESSAGE);
             // A bought schematic is not a drop: keep the drop card quiet for each copy.
-            for (let copy = 0; copy < n; copy += 1) expectGearDropReveal(item.id);
+            for (let copy = 0; copy < result.purchase.qty; copy += 1) expectGearDropReveal(item.id);
             // The server has settled this purchase. A request it settled later (an
             // achievement sync, a settle pushed over the socket) can have its newer
             // save adopted before this reply lands, so the commit may be refused as
@@ -273,13 +282,13 @@ function ShopBase({
 
             // Keep the popup open for capped consumables so the player can watch the
             // owned/cap count update and keep buying; close it for one-off gear.
-            if (cap == null) setSelectedItem(null);
-            else setBuyQty(1);
+            if (cap == null) setSelectedItem(current => current === item ? null : current);
+            else if (selection.current === startedOn) setBuyQty(1);
         } catch {
-            alert(AMBIGUOUS_ACTION_MESSAGE);
+            if (currentSession()) alert(AMBIGUOUS_ACTION_MESSAGE);
         } finally {
             purchaseBusyRef.current = false;
-            setPurchaseBusy(false);
+            setPurchase(null);
         }
     }
 
@@ -325,6 +334,8 @@ function ShopBase({
                         <div className="location-grid">
                             {groupItems.map((item) => {
                                 const owned = alreadyOwned(item);
+                                const cap = shopHoldCap(item);
+                                const held = bagCount(item.id);
                                 const finalCost = getShopCost(item.cost, item.id);
                                 const canAfford = wallet >= finalCost;
                                 const levelLocked = !meetsItemLevelReq(item, character.level);
@@ -335,7 +346,7 @@ function ShopBase({
                                         type="button"
                                         className="location-button shop-item-button"
                                         onClick={() => openItem(item)}
-                                        data-available={!owned && canAfford && !levelLocked}
+                                        data-available={!owned && canAfford && !levelLocked && (cap == null || held < cap)}
                                     >
                                         <ShopItemArtwork item={item} />
 
@@ -356,9 +367,9 @@ function ShopBase({
                                             : <small style={{ fontWeight: "bold" }}>{currencyIcon} {finalCost.toLocaleString()} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${item.cost.toLocaleString()})` : ""}{owned ? " (Owned)" : ""}</small>
                                         }
 
-                                        {shopHoldCap(item) != null && (
+                                        {cap != null && (
                                             <small className="shop-held">
-                                                In bag: {bagCount(item.id)} / {shopHoldCap(item)}
+                                                In bag: {held} / {cap}
                                             </small>
                                         )}
                                     </button>
@@ -458,7 +469,7 @@ function ShopBase({
                                         <div className="item-popup-effect-grid">
                                             <p><strong>Rounds:</strong> Passive</p>
                                             <p><strong>Calculation:</strong> percentage</p>
-                                            <p><strong>Effect Power:</strong> {Math.round(armorReductionForQuality(selectedItem.armorQuality) * 100)}%</p>
+                                            <p><strong>Effect Power:</strong> {Math.round(armorReductionForItem(selectedItem) * 1000) / 10}%</p>
                                             <p><strong>Target:</strong> self</p>
                                             <p><strong>Effect Power / Lvl:</strong> 0</p>
                                             <p><strong>Stats:</strong> All incoming damage</p>
@@ -468,11 +479,11 @@ function ShopBase({
 
                                 {itemBonusLines(selectedItem).map((bonus, index) => (
                                     <div className="item-popup-effect-box" key={`${bonus.stat}-${index}`}>
-                                        <h3>Effect {selectedItem.armorQuality ? index + 2 : index + 1}: Increase {bonus.stat}</h3>
+                                        <h3>Effect {selectedItem.armorQuality ? index + 2 : index + 1}: {bonus.stat}</h3>
                                         <div className="item-popup-effect-grid">
                                             <p><strong>Rounds:</strong> Passive</p>
-                                            <p><strong>Calculation:</strong> flat</p>
-                                            <p><strong>Effect Power:</strong> +{bonus.value}</p>
+                                            <p><strong>Calculation:</strong> {itemBonusIsPercent(bonus.stat) ? "percentage" : "flat"}</p>
+                                            <p><strong>Effect Power:</strong> {formatItemBonus(bonus.stat, bonus.value)}</p>
                                             <p><strong>Target:</strong> self</p>
                                             <p><strong>Effect Power / Lvl:</strong> 0</p>
                                             <p><strong>Stats:</strong> {bonus.stat}</p>
@@ -511,8 +522,30 @@ function ShopBase({
                                         const levelLocked = !meetsItemLevelReq(selectedItem, character.level);
                                         const levelLabel = `Requires Lv. ${effectiveItemLevelReq(selectedItem)}`;
 
-                                        // One-off gear: single Buy button, exactly as before.
-                                        if (cap == null || lowbank) {
+                                        // The wallet and bag can already reflect a paid order on reload.
+                                        // Keep the receipt check visible until the server answers.
+                                        if (purchase?.itemId === selectedItem.id && purchase.retryQty !== null) {
+                                            return <button type="button" className="shop-buy" disabled aria-busy="true">
+                                                Checking order for {purchase.retryQty}…
+                                            </button>;
+                                        }
+
+                                        // Only this original order can be retried. The server may
+                                        // already have delivered it and spent the displayed funds.
+                                        if (pendingQty !== null) {
+                                            return (
+                                                <div className="shop-bulk-buy">
+                                                    <small role="status">No receipt yet. Retry to collect it or complete the original order.</small>
+                                                    <button type="button" className="shop-buy" disabled={purchaseBusy} onClick={() => { void buy(selectedItem, pendingQty); }}>
+                                                        Retry {pendingQty} for {currencyIcon} {(unit * pendingQty).toLocaleString()} {currencyLabel}
+                                                    </button>
+                                                </div>
+                                            );
+                                        }
+
+                                        // Lowbank sells one seal at a time. At capacity use the same
+                                        // limit message as the main shop, after the receipt check.
+                                        if (cap == null || (lowbank && bagCount(selectedItem.id) < cap)) {
                                             return (
                                                 <button
                                                     type="button"
@@ -599,6 +632,7 @@ export function Shop({ character, creatorItems, onBack, onVersionedCharacter, se
     return (
         <>
             <ShopBase
+                key={character.name}
                 character={character}
                 creatorItems={creatorItems}
                 title={settlement ? "Provisions shop" : "Shop"} backLabel={settlement}
@@ -616,7 +650,7 @@ const sealStock:GameItem[]=[];
 export function LowbankSealShop({character,onBack,onVersionedCharacter}:{
     character:Character;onBack:()=>void;onVersionedCharacter:VersionedCharacterCommit;
 }){
-    return <ShopBase lowbank character={character} creatorItems={sealStock} title="The porter's seal box"
+    return <ShopBase key={character.name} lowbank character={character} creatorItems={sealStock} title="The porter's seal box"
         subtitle="“Worn ones on the left. Brass clasps on the reinforced ones.”" filterRarities={VILLAGE_SHOP_RARITIES}
         backLabel="Return to Lowbank" onBack={onBack} onVersionedCharacter={onVersionedCharacter}/>;
 }
@@ -625,6 +659,7 @@ export function GrandMarketplace({ character, creatorItems, onBack, onVersionedC
     return (
         <>
             <ShopBase
+                key={character.name}
                 character={character}
                 creatorItems={creatorItems}
                 title="Grand Marketplace"

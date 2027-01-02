@@ -154,6 +154,19 @@ export function cleanMissionProgressReceipt(raw: unknown): MissionProgressReceip
     };
 }
 
+/** Only the current, evidenced run can advance a field contract or correct its card. */
+export function fieldProgressForRun(
+    raw: unknown, playerName: string, missionId: string, runId: string,
+): MissionProgressReceipt | null {
+    const receipt = cleanMissionProgressReceipt(raw);
+    if (!receipt || receipt.missionType !== 'field' || !runId || receipt.runId !== runId
+        || receipt.missionId !== missionId || receipt.playerName.toLowerCase() !== playerName.toLowerCase()) return null;
+    const { exploreCount, raidCount, evidenceIds } = receipt;
+    if (!Number.isSafeInteger(exploreCount) || !Number.isSafeInteger(raidCount)
+        || exploreCount + raidCount > evidenceIds.length) return null;
+    return receipt;
+}
+
 export function applyMissionProgressEvent(
     current: MissionProgressReceipt | null,
     opts: {

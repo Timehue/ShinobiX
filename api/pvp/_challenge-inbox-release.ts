@@ -1,12 +1,12 @@
 import { kv } from '../_storage.js';
 import { safeName } from '../_utils.js';
 import { withKvLock } from '../_lock.js';
+import { CHALLENGE_TTL } from './_challenge-authorization.js';
 import type { PvpSession } from './session.js';
 
 // Must match api/player/challenge.ts: same inbox key, same lease. The heartbeat
 // only READS the inbox, so a delivered sector-attack notice stays there for the
 // whole lease and is re-delivered every beat.
-const CHALLENGE_TTL = 180;
 
 function namesBattle(entry: unknown, battleId: string): boolean {
     return !!entry && typeof entry === 'object' && (entry as { battleId?: unknown }).battleId === battleId;

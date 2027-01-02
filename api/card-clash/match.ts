@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from "../_vercel.js";
 import { kv } from "../_storage.js";
+import { isCardMatchId } from "../../shared/chronicle-match-id.js";
 import { recordCircuitVerifiedVictory } from '../dojo-circuit/_store.js';
 import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
 import { cors, safeName } from "../_utils.js";
@@ -25,7 +26,7 @@ import {
   resolveChronicleDeckWithSave,
   type ChronicleDeckResolution,
 } from "./_deck.js";
-import type { CardTournamentBinding } from "./_tournament-duel.js";
+import { activeTournamentCardRound, type CardTournamentBinding } from "./_tournament-duel.js";
 import {
   CHRONICLE_RULES_VERSION,
   advanceExpiredChronicleTurn,
@@ -45,8 +46,6 @@ import {
 } from "./_freeplay-join-window.js";
 
 const SESSION_TTL_SEC = 2 * 60 * 60;
-const MATCH_ID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ACTIONS = new Set([
   "normal-summon",
   "set-monster",
@@ -261,7 +260,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ) as Record<string, unknown>;
     const action = String(body.action ?? "").toLowerCase();
     const matchId = String(body.matchId ?? "").trim();
-    if (!MATCH_ID_RE.test(matchId))
+    if (!isCardMatchId(matchId))
       return res.status(400).json({ error: "Invalid matchId." });
 
     const result = await withKvLock(
@@ -293,6 +292,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             status: 403 as const,
             body: { error: "You are not a participant in this duel." },
           };
+        if (participants.tournament && session?.status !== "done" &&
+            !(await activeTournamentCardRound(participants.tournament, matchId)))
+          return { status: 409 as const, body: { error: "This tournament round is closed. Return to the bracket for the result.",
+            session: { status: "done", terminalReason: "round-closed" } } };
         const now = Date.now();
         let createdSession = false;
         if (!session) {
@@ -343,15 +346,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           };
         }
         const autoAdvanced = autoAdvance(session, now);
+        // A reconnect can send a deck from an older tab. Once the cards are
+        // dealt, joining only reads the existing board and its result.
+        const readBoard = action === "state" || (!!session.state && (action === "join" || action === "submit-deck"));
         // What the clock settled (a passed turn, or the two-miss forfeit) is
         // kept even when the request that woke it is refused below, so the
         // result never waits on another poll. A state poll persists it itself.
-        if (autoAdvanced && action !== "state") {
+        if (autoAdvanced && !readBoard) {
           if (session.status === "done") await persistTerminalAndRepair(session, true);
           else await saveSession(session);
         }
 
-        if (action === "state") {
+        if (readBoard) {
           // State polls are read-only unless they create the short-lived pair
           // handoff or resolve an expired response/turn. This avoids a KV write
           // every few seconds for a turn-based game.

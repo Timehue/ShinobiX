@@ -62,6 +62,9 @@ export function aiFightNonWinMessage(
     if (state === 'failed') return 'The outcome could not be confirmed. Retry to finish saving your battle result.';
     if (state !== 'settled' || !character) return 'Confirming your battle result and recovery status…';
     if (character.hospitalized) return `${!draw && reason === 'escaped' ? 'You got away, but the escape took your last HP.' : 'Your HP reached zero.'} You were brought to the hospital for treatment. No reward was earned.`;
+    if (!draw && reason === 'round-limit') return spar
+        ? `The round limit ended the spar. You keep your ${character.hp.toLocaleString()} HP.`
+        : `You reached the round limit before defeating your opponent. You have ${character.hp.toLocaleString()} HP remaining. No reward was earned.`;
     if (!draw && reason === 'escaped') return spar
         ? `You left this spar. A spar never sends anyone to the hospital, so you keep your ${character.hp.toLocaleString()} HP.`
         : `You escaped with ${character.hp.toLocaleString()} HP. No reward was earned.`;

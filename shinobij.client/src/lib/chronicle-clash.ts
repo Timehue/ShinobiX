@@ -115,16 +115,31 @@ export function motionAllowed(): boolean {
     && !document.documentElement.classList.contains("lite-fx");
 }
 
-function restartClass(el: Element | null | undefined, cls: string, durationMs: number): void {
-  if (!el) return;
+// A direct attack and a monster clash can both shake the same mat.
+// Only the newest use of a class can end it, even if an older scene aborts.
+const removals = new WeakMap<Element, Map<string, () => void>>();
+export function restartChronicleClass(el: Element | null | undefined, cls: string, durationMs: number, signal?: AbortSignal) {
+  if (!el || signal?.aborted) return;
+  const pending = removals.get(el) ?? new Map<string, () => void>();
+  removals.set(el, pending);
+  pending.get(cls)?.();
   el.classList.remove(cls);
   void (el as HTMLElement).offsetWidth;
   el.classList.add(cls);
-  window.setTimeout(() => el.classList.remove(cls), durationMs);
+  const stop = () => {
+    if (pending.get(cls) !== stop) return;
+    window.clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+    pending.delete(cls);
+    el.classList.remove(cls);
+  };
+  const timer = window.setTimeout(stop, durationMs);
+  pending.set(cls, stop);
+  signal?.addEventListener("abort", stop, { once: true });
+  return stop;
 }
 
-/** The zone gets the impact. Only the duelist's HP meter gets a damage number. */
-function landBurst(table: HTMLElement, zone: HTMLElement, plate: string, tier: ChronicleMotionTier, breaking = false) {
+function landBurst(table: HTMLElement, zone: HTMLElement, plate: string, tier: ChronicleMotionTier, breaking = false, signal?: AbortSignal) {
   const bounds = table.getBoundingClientRect();
   const end = zone.getBoundingClientRect();
   const scale = bounds.width / table.offsetWidth || 1;
@@ -137,9 +152,15 @@ function landBurst(table: HTMLElement, zone: HTMLElement, plate: string, tier: C
   burst.style.setProperty("--clash-burst", `${Math.round(Math.min(tier === "big" ? 440 : 300, Math.max(85, end.width / scale * (breaking ? 1.65 : TIERS[tier].burst))))}px`);
   burst.style.setProperty("--clash-plate", plate ? `url(${JSON.stringify(plate)})` : "none");
   table.appendChild(burst);
-  restartClass(zone, "fx-clash-hit", 520);
-  restartClass(table.querySelector(".chronicle-playmat"), tier === "big" ? "impact-heavy" : "impact", tier === "big" ? 640 : 450);
-  window.setTimeout(() => burst.remove(), breaking ? 260 : tier === "big" ? 1_500 : 1_150);
+  restartChronicleClass(zone, "fx-clash-hit", 520, signal);
+  restartChronicleClass(table.querySelector(".chronicle-playmat"), tier === "big" ? "impact-heavy" : "impact", tier === "big" ? 640 : 450, signal);
+  const remove = () => {
+    window.clearTimeout(timer);
+    signal?.removeEventListener("abort", remove);
+    burst.remove();
+  };
+  const timer = window.setTimeout(remove, breaking ? 260 : tier === "big" ? 1_500 : 1_150);
+  signal?.addEventListener("abort", remove, { once: true });
   return burst;
 }
 
@@ -162,7 +183,7 @@ export function playChronicleMonsterClash(
   signal?: AbortSignal,
 ): number {
   const table = from?.closest<HTMLElement>(".chronicle-table");
-  if (!from || !to || !table || !motionAllowed()) return 0;
+  if (!from?.isConnected || !to?.isConnected || !table || signal?.aborted || document.hidden || !motionAllowed()) return 0;
   const bounds = table.getBoundingClientRect();
   const start = from.getBoundingClientRect();
   const end = to.getBoundingClientRect();
@@ -178,22 +199,21 @@ export function playChronicleMonsterClash(
   from.style.setProperty("--clash-back-y", `${Math.round(dy * -0.09)}px`);
   from.style.setProperty("--clash-ms", `${run}ms`);
   from.dataset.clashTier = tier;
-  restartClass(from, "fx-clash", run);
-  onImpact(table, to, impact, chronicleClashPlate(element), tier, signal);
+  restartChronicleClass(from, "fx-clash", run, signal);
+  onImpact(table, to, impact, chronicleClashPlate(element), tier, signal, from);
   return impact;
 }
 
-function onImpact(table: HTMLElement, zone: HTMLElement, delay: number, plate: string, tier: ChronicleMotionTier, signal?: AbortSignal) {
+function onImpact(table: HTMLElement, zone: HTMLElement, delay: number, plate: string, tier: ChronicleMotionTier, signal?: AbortSignal, from?: HTMLElement) {
+  if (signal?.aborted) return;
   const breaking = !!zone.querySelector(".chronicle-card-ghost.destroyed");
-  let burst: HTMLElement | undefined;
+  const cancel = () => window.clearTimeout(timer);
   const timer = window.setTimeout(() => {
-    if (signal?.aborted || !zone.isConnected || document.hidden || !motionAllowed()) return;
-    burst = landBurst(table, zone, plate, tier, breaking);
+    signal?.removeEventListener("abort", cancel);
+    if (signal?.aborted || from?.isConnected === false || !zone.isConnected || !table.isConnected || document.hidden || !motionAllowed()) return;
+    landBurst(table, zone, plate, tier, breaking, signal);
   }, delay);
-  signal?.addEventListener("abort", () => {
-    window.clearTimeout(timer);
-    burst?.remove();
-  }, { once: true });
+  signal?.addEventListener("abort", cancel, { once: true });
 }
 
 /** The landing of a blow the motion layer (lib/chronicle-motion) painted:

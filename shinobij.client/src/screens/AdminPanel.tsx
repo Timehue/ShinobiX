@@ -1,13 +1,16 @@
 import { DataIcon, GameArtIcon } from "../components/GameArtIcon";
 import AdminRelicDungeonImagesPanel from "./AdminRelicDungeonImagesPanel";
+import { useRelicImageJob } from "./admin-panel/use-relic-image-job";
 import {adminNoMargin,adminCompactRow,adminBlueAction,adminSmallBottomGap,adminSectionPadding,adminErrorText,adminTopGap,adminSuccessNote,adminCoverImage,adminFlexible,adminAlignedRow,adminFlexibleField,adminToolbar,adminMutedText,adminCaption,adminDangerBadge,adminSectionGap,adminStack} from '../lib/admin-panel-styles';
-import { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST, HOLLOW_GATE_UNLOCK_COST, setHollowGateKeyDungeonKeyCost, setHollowGateKeyFateShardCost, setHollowGateUnlockCost } from "../lib/hollow-gate-prices";
+import { HOLLOW_GATE_DEEP_MAX_FLOOR, HOLLOW_GATE_THREAT_PER_STEP } from "../../../shared/hollow-gate-depth";
+import { HOLLOW_GATE_STANDARD_PRICES, HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST, HOLLOW_GATE_UNLOCK_COST, setHollowGateKeyDungeonKeyCost, setHollowGateKeyFateShardCost, setHollowGateUnlockCost } from "../lib/hollow-gate-prices";
 import { stringifyServerSavePayload } from "../lib/server-save-payload";
 import { adminPetPortraitImage, publishAdminPetPortrait } from "../lib/admin-pet-template-art";
 import { adminIconOptions } from "../data/admin-icons";
 import { createCharacter } from "../lib/create-character";
 import { defaultAncientChestVn, defaultPetEncounterVn } from "../data/default-vn-events";
 import { getAllJutsus, liveEquippedJutsuIds } from "../lib/jutsu-loadout";
+import { BulkImageHeader } from './admin-panel/BulkImageHeader';
 import { AdminProfessionImagesPanel } from './admin-panel/AdminProfessionImagesPanel';
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
 import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
@@ -525,12 +528,7 @@ export function AdminPanel({
     const [aiBulkRunning, setAiBulkRunning] = useState(false);
     const [aiBulkProgress, setAiBulkProgress] = useState<{ current: number; total: number; aiName: string } | null>(null);
     const [aiBulkErrors, setAiBulkErrors] = useState<{ id: string; name: string; error: string }[]>([]);
-    // Bulk AI image gen state for the Relic Dungeons admin tab (4 slots
-    // × 5 dungeons = 20 possible slots). Both per-dungeon and master
-    // generators share these so the disabled/progress state is global —
-    // can't kick off two batches at once.
-    const [dungeonImgBulkRunning, setDungeonImgBulkRunning] = useState(false);
-    const [dungeonImgBulkProgress, setDungeonImgBulkProgress] = useState<{ current: number; total: number; label: string } | null>(null);
+    const relicImages = useRelicImageJob(adminRole === "full" ? adminPw : "", sharedImages);
     const [aiBulkSkipExisting, setAiBulkSkipExisting] = useState(true);
     const [aiBulkShowSection, setAiBulkShowSection] = useState(false);
     const [aiBulkCustomPrompts, setAiBulkCustomPrompts] = useState<Record<string, string>>({});
@@ -3691,10 +3689,7 @@ export function AdminPanel({
 
                     {/* -- AI Bulk Image Generator -- */}
                     <section className="summary-box bulk-image-section">
-                        <div className="bulk-image-header" onClick={() => setAiBulkShowSection(v => !v)}>
-                            <span>🖼️ Bulk AI Image Generator</span>
-                            <span className="bulk-image-chevron">{aiBulkShowSection ? "?" : "?"}</span>
-                        </div>
+                        <BulkImageHeader title="Bulk AI Image Generator" open={aiBulkShowSection} onToggle={() => setAiBulkShowSection(v => !v)} />
 
                         {aiBulkShowSection && (() => {
                             const visibleAis = aiBulkSkipExisting
@@ -4049,10 +4044,7 @@ export function AdminPanel({
                             };
                             return (
                                 <div className="bulk-image-section" style={{ marginTop: 14 }}>
-                                    <div className="bulk-image-header" onClick={() => setItemBulkShowSection(v => !v)}>
-                                        <span>🖼️ Bulk Image Generator — Items / Armor / Weapons</span>
-                                        <span className="bulk-image-chevron">{itemBulkShowSection ? "?" : "?"}</span>
-                                    </div>
+                                    <BulkImageHeader title="Bulk Image Generator — Items / Armor / Weapons" open={itemBulkShowSection} onToggle={() => setItemBulkShowSection(v => !v)} />
 
                                     {itemBulkShowSection && (
                                         <div className="bulk-image-body">
@@ -5008,10 +5000,7 @@ export function AdminPanel({
 
                     {/* -- Bulk Image Generator -- */}
                     <section className="summary-box bulk-image-section">
-                        <div className="bulk-image-header" onClick={() => setBulkShowSection(v => !v)}>
-                            <span>🖼️ Bulk Image Generator</span>
-                            <span className="bulk-image-chevron">{bulkShowSection ? "?" : "?"}</span>
-                        </div>
+                        <BulkImageHeader title="Bulk Image Generator" open={bulkShowSection} onToggle={() => setBulkShowSection(v => !v)} />
 
                         {bulkShowSection && (() => {
                             const allCards = getAllTileCards(creatorCards);
@@ -6138,9 +6127,9 @@ export function AdminPanel({
                         </section>
 
                         <section className="summary-box" style={adminSectionGap}>
-                            <h3>⚙ Configuration (runtime tunables)</h3>
+                            <h3>⚙ Price preview and shrine rules</h3>
                             <p className="hint">
-                                These are live tunables. Changes apply immediately to your current session. They <strong>do not persist</strong> across page refresh — for permanent changes, edit the defaults in <code>App.tsx</code>.
+                                Edits change the displayed prices and affordability checks for this session only. The server still charges the standard amounts. Refresh before spending.
                             </p>
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, fontSize: 13 }}>
                                 <label style={adminStack}>
@@ -6169,19 +6158,19 @@ export function AdminPanel({
                                 </label>
                                 <label style={adminStack}>
                                     <span>Standard run depth</span>
-                                    <strong>{HOLLOW_GATE_MAX_FLOOR} floors (server contract)</strong>
+                                    <strong>{HOLLOW_GATE_MAX_FLOOR} floors, with an optional descent to floor {HOLLOW_GATE_DEEP_MAX_FLOOR}</strong>
                                 </label>
                                 <label style={adminStack}>
                                     <span>Threat and trap rules</span>
-                                    <strong>Server-owned: 4 Threat/step, 100 trigger, 33% max-HP traps</strong>
+                                    <strong>Base threat rises by {HOLLOW_GATE_THREAT_PER_STEP} per step and doubles in darkness. A ward stops the increase. Ambushes trigger at 100. Traps deal 33% of max HP.</strong>
                                 </label>
                                 <label style={adminStack}>
-                                    <span>Boss reward boost per floor (mult)</span>
-                                    <strong>Server-owned: +0.20 per floor</strong>
+                                    <span>Boss ryo and Aura Dust multiplier</span>
+                                    <strong>+0.20 per floor after the first, up to floor 9</strong>
                                 </label>
                             </div>
                             <p className="hint" style={adminTopGap}>
-                                Default values: Unlock <strong>10,000</strong> · Key (DK) <strong>5</strong> · Key (FS) <strong>10</strong> · Max Floor <strong>5</strong> · Threat/Step <strong>7</strong> · Ambush <strong>100</strong> · Trap Dmg <strong>0.33</strong> · Boss Floor Mult <strong>0.2</strong>
+                                The village unlock costs <strong>{HOLLOW_GATE_STANDARD_PRICES.unlock.toLocaleString()} Honor Seals</strong>. A key at the Crafter costs <strong>{HOLLOW_GATE_STANDARD_PRICES.dungeonKeys} Dungeon Keys</strong> or <strong>{HOLLOW_GATE_STANDARD_PRICES.fateShards} Fate Shards</strong>.
                             </p>
                         </section>
                     </div>
@@ -6189,9 +6178,7 @@ export function AdminPanel({
             })()}
 
             {activeAdminPanel === "relicDungeons" && adminRole === 'full' && (
-                <AdminRelicDungeonImagesPanel sharedImages={sharedImages} setSharedImages={setSharedImages}
-                    dungeonImgBulkRunning={dungeonImgBulkRunning} setDungeonImgBulkRunning={setDungeonImgBulkRunning}
-                    dungeonImgBulkProgress={dungeonImgBulkProgress} setDungeonImgBulkProgress={setDungeonImgBulkProgress} />
+                <AdminRelicDungeonImagesPanel sharedImages={sharedImages} setSharedImages={setSharedImages} job={relicImages} />
             )}
 
             {activeAdminPanel === "professions" && <AdminProfessionImagesPanel sharedImages={sharedImages} />}

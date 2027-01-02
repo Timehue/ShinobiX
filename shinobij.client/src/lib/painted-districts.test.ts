@@ -167,16 +167,25 @@ test('Cinder’s west cliffs keep the walking breach open and redraw independent
     }
 });
 
-test('Cinder’s six separate burial stones and torn pole all stand on the eastern knoll', {
-    skip: 'The 2026-12 repaint paints the standing stones flat into the ground: sector 58 has no grave cut-outs left to place.',
-}, () => {
+test('Cinder’s eastern knoll is painted into the ground without duplicate grave sprites', async () => {
     const painting = districtPaintings.find(p => p.sector === 58)!;
-    const graves = painting.scenery.filter(p => p.source.includes('/graves.webp'));
-    const stones = graves.filter(p => p.height < 1);
-    assert.equal(stones.length,6);
-    assert.equal(graves.length-stones.length,1);
-    assert.equal(new Set(graves.map(p => p.crop?.join(','))).size,7);
-    assert(graves.every(p => p.x >= 11 && p.x < 13 && p.y >= 8 && p.y < 11));
+    assert.match(painting.ground, /\/cinder-foothills\/battle-ground\.avif/);
+    assert.equal(painting.scenery.filter(p => p.source.includes('/graves.webp')).length, 0);
+    const file = fileURLToPath(new URL('../../public' + painting.ground.split('?')[0], import.meta.url));
+    const {data, info} = await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const [left, top, width, height] = painting.rect;
+    // Check the former grave footprints in world coordinates, independent of resolution.
+    for (let y = 8; y < 11; y++) for (let x = 11; x < 13; x++) {
+        const colors = new Set<number>();
+        for (let row = 0; row < 8; row++) for (let column = 0; column < 8; column++) {
+            const px = Math.floor((x + (column + .5) / 8 - left) * info.width / width);
+            const py = Math.floor((y + (row + .5) / 8 - top) * info.height / height);
+            const offset = (py * info.width + px) * info.channels;
+            assert.equal(data[offset + 3], 255, `Transparent knoll at ${x},${y}`);
+            colors.add(data.readUIntBE(offset, 3));
+        }
+        assert(colors.size > 1, `Blank knoll at ${x},${y}`);
+    }
 });
 
 test('Cinder’s outer cliffs follow the broken northwest spur and the southwest shelf', { skip: oldArtCheckSkipped(58) }, async () => {

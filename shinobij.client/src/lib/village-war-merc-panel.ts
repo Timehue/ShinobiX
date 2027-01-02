@@ -3,10 +3,26 @@
 // Owner redesign 2026-10-08: a band is hired FOR one war (the village's all-out
 // village war, or a Combat sector war it DEFENDS) and acts only there.
 
-import { WarMapRequestError, type MercContextView, type MercHireResult, type MercLeaseView, type WrMercTierView } from "./village-war-map";
+import { readPendingEconomyIntent } from "./economy-request-intent";
+import { WarMapRequestError, type MercListView, type MercContextView, type MercHireResult, type MercLeaseView, type WrMercTierView } from "./village-war-map";
 import { RYO_PER_WR, treasuryRyoForWr } from "../../../shared/war-treasury-costs";
 
 /** The rules, in two sentences the panel shows above the hire buttons. */
+/** A closed war no longer has a Hire button. Reconcile lost acknowledgements
+ * from its retained receipts without ever issuing a fresh order. */
+export function confirmClosedHires(receipts: MercListView["closedHires"], player: string, village: string): number {
+    let confirmed = 0;
+    for (const receipt of Array.isArray(receipts) ? receipts : []) {
+        if (typeof receipt?.context !== "string" || typeof receipt.tierId !== "string") continue;
+        const intent = readPendingEconomyIntent("merc-hire", [player.trim().toLowerCase(), village, receipt.context, receipt.tierId]);
+        if (intent && receipt.hireId === "mh_" + intent.requestId) {
+            intent.complete();
+            confirmed++;
+        }
+    }
+    return confirmed;
+}
+
 export const MERC_RULES_LINES: readonly string[] = [
     "When an enemy attacks one of your Combat sectors, your Kage and Elders can hire 3 bands in all to defend it. Five-day village campaigns use queued player defenders and reusable Anbu copies instead of hired bands.",
     "A band serves its defending sector for up to 2 days, ending when that war closes. It patrols on its own, and your leaders can also send it at an attacking-village player. A band win scores your defence in full; an attacker who beats one scores a quarter.",
@@ -18,6 +34,7 @@ export function mercContextTitle(c: Pick<MercContextView, "kind" | "enemy" | "se
 
 /** "18h left", or "starts in 40m" for a village war still in its pre-war window. */
 export function mercContextTime(c: Pick<MercContextView, "endsAt" | "startsAt">, now: number): string {
+    if (c.endsAt <= now) return "War ended";
     if (c.startsAt && c.startsAt > now) return `starts in ${Math.max(1, Math.ceil((c.startsAt - now) / 60_000))}m`;
     const hours = Math.max(0, Math.ceil((c.endsAt - now) / 3_600_000));
     return `${hours}h left`;
@@ -76,13 +93,13 @@ export interface MercBandGroup {
 /** The village's bands, grouped by the war they serve, in the panel's order:
  *  each hireable war first (as listed), then any band whose war is over or not
  *  live, then the legacy bands hired before wars were named. */
-export function groupMercBands(leases: readonly MercLeaseView[], contexts: readonly Pick<MercContextView, "key" | "kind" | "enemy" | "sector">[]): MercBandGroup[] {
+export function groupMercBands(leases: readonly MercLeaseView[], contexts: readonly Pick<MercContextView, "key" | "kind" | "enemy" | "sector">[], now = 0): MercBandGroup[] {
     const groups: MercBandGroup[] = contexts.map((c) => ({ key: c.key, title: mercContextTitle(c), live: true, bands: [] }));
     const byKey = new Map(groups.map((g) => [g.key, g]));
     const idle: MercBandGroup = { key: "idle", title: "Bands whose war is over", live: false, bands: [] };
     const legacy: MercBandGroup = { key: "legacy", title: "Earlier contracts (village wars only)", live: false, bands: [] };
     for (const lease of leases) {
-        if (lease.count <= 0) continue;
+        if (lease.count <= 0 || lease.expiresAt <= now) continue;
         if (!lease.contextKey) { legacy.bands.push(lease); continue; }
         (byKey.get(lease.contextKey) ?? idle).bands.push(lease);
     }

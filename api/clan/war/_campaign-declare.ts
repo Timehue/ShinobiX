@@ -13,7 +13,7 @@ import { CINDERHOLD_SECTORS, PLAYABLE_WILD_SECTOR_IDS, OUTSKIRTS_SECTORS } from 
 import {
     CLAN_WAR_RULES, createClanWarCampaign, type ClanWarCampaignRoster, type ClanWarShrineMode,
 } from '../../../shared/clan-war-campaign.js';
-import { applyLazyClanWarExpiry, CLAN_WAR_MAX_DURATION_MS, CLAN_WAR_REMATCH_COOLDOWN_SEC, clanWarCooldownKey, clanWarKey, clanWarPairId, isClanWarRowKey, type ClanWar } from './_storage.js';
+import { applyLazyClanWarExpiry, settleElapsedClanWar, clanWarCooldownKey, clanWarKey, clanWarPairId, isClanWarRowKey, type ClanWar } from './_storage.js';
 import { CLAN_DECLARATION_LOCK, claimClanWarReservations, releasePendingClanWarReservations } from './_declaration-reservations.js';
 import { recordEconomyTxn } from '../../_economy.js';
 
@@ -71,17 +71,8 @@ async function settleElapsedLegacyWar(war: ClanWar, now: number): Promise<void> 
     const rowKey = clanWarKey(...war.clans);
     const ended = await withKvLock(rowKey, async () => {
         const current = await kv.get<ClanWar>(rowKey);
-        if (!current || current.campaign || current.endedAt || now - current.startedAt <= CLAN_WAR_MAX_DURATION_MS) return null;
-        const next = applyLazyClanWarExpiry(current, now).war;
-        const cooldownKey = clanWarCooldownKey(...current.clans);
-        const cooldown = await kv.get<number>(cooldownKey);
-        const remaining = Math.ceil((Number(next.endedAt) + CLAN_WAR_REMATCH_COOLDOWN_SEC * 1000 - now) / 1000);
-        if (!kv.compareSetMany || !await kv.compareSetMany([
-            { op: 'cas', key: rowKey, expected: current, value: next },
-            ...(remaining > 0 && Number(cooldown ?? 0) < Number(next.endedAt)
-                ? [{ op: 'cas' as const, key: cooldownKey, expected: cooldown, value: next.endedAt!, ex: remaining }] : []),
-        ])) throw new Error('Legacy clan war closure changed. Retry the same declaration.');
-        return next;
+        if (!current || current.campaign || current.endedAt) return null;
+        return (await settleElapsedClanWar(rowKey, current, now)).closed;
     }, { failClosed: true });
     if (ended) { const { awardWarEndClanXp } = await import('./_war-xp.js'); await awardWarEndClanXp(ended); }
 }
@@ -168,8 +159,10 @@ export async function declareClanWarCampaign(input: { playerName: string; toClan
             throw new SaveDebitRefusal(409, `${String(record.name)} must be seven days old before entering a clan war.`);
         }
         let wars = await strictWars();
-        for (const existing of wars) if (!existing.campaign && !existing.endedAt && now - existing.startedAt > CLAN_WAR_MAX_DURATION_MS
-            && existing.clans.some(clan=>clan===from||clan===to)) await settleElapsedLegacyWar(existing,now);
+        for (const existing of wars) {
+            if (existing.campaign || existing.endedAt || !existing.clans.some(clan => clan === from || clan === to)) continue;
+            if (applyLazyClanWarExpiry(existing, now).war.endedAt) await settleElapsedLegacyWar(existing, now);
+        }
         for (const existing of wars) if (existing.campaign && !existing.endedAt && existing.campaign.endsAt <= now
             && existing.clans.some(clan=>clan===from||clan===to)) {
             const {reconcileClanWarCampaign}=await import('./_campaign-reconcile.js');

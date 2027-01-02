@@ -1,9 +1,11 @@
 import { useCallback } from "react";
-import type { Character } from "../types/character";
+import { checkedWarPetReplay } from "../lib/war-pet-replay";
+import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { Screen } from "../types/core";
-import {prepareClanWarReturn} from '../lib/clan-war-navigation';
+import {prepareClanWarReturn,readClanWarRoute} from '../lib/clan-war-navigation';
 import { PetDuelReplayScreen } from "../components/PetDuelReplayScreen";
 import { activeCarriedPets } from "../lib/entitlements";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
 import { playerSlug } from "../lib/utils";
 import {
     submitClanWarPet,
@@ -25,29 +27,21 @@ import {
  * results outright.
  */
 
-type Stash = {
-    warId?: string;
-    challengeId?: string;
-    fromPlayer?: string;
-    fromPlayer2?: string | null;
-    acceptedPlayer?: string | null;
-    acceptedPlayer2?: string | null;
-    campaignVersion?:number;
-};
-
-export function ClanWarPetBattle({ character, setScreen, sharedImages }: { character: Character; setScreen: (s: Screen) => void; sharedImages?: Record<string, string> }) {
-    const stash: Stash = (() => {
-        try { return JSON.parse(sessionStorage.getItem("clanWarChallenge.v1") ?? "{}") as Stash; } catch { return {}; }
-    })();
+export function ClanWarPetBattle({ character, setScreen, sharedImages, onVersionedCharacter }: {
+    character: Character; setScreen: (s: Screen) => void; sharedImages?: Record<string, string>;
+    onVersionedCharacter: VersionedCharacterCommit;
+}) {
+    const stash = readClanWarRoute();
     const warId = String(stash.warId ?? "");
     const challengeId = String(stash.challengeId ?? "");
     const mySide = clanWarPetSideOf(character.name, stash);
+    const parents = useBreedingParentIds(character);
     const back = useCallback(() => setScreen(prepareClanWarReturn()), [setScreen]);
 
     return (
         <PetDuelReplayScreen<ClanWarPetSession>
-            key={`${warId}:${challengeId}`}
-            pets={activeCarriedPets(character)}
+            key={JSON.stringify([character.name, warId, challengeId])}
+            pets={activeCarriedPets(character)} parents={parents}
             sharedImages={sharedImages}
             config={{
                 title: "Clan War Pet Battle",
@@ -59,10 +53,20 @@ export function ClanWarPetBattle({ character, setScreen, sharedImages }: { chara
                 submitLabel: "Send into battle",
                 submitErrorText: "Could not send your pet into battle.",
                 fetchState: async () => (await clanWarPetState(warId, challengeId)).session ?? null,
-                submit: (petId) => submitClanWarPet(warId, challengeId, petId),
+                submit: async petId => {
+                    const result = await submitClanWarPet(warId, challengeId, petId);
+                    if (result.character?.name && playerSlug(result.character.name) === playerSlug(character.name)
+                        && Number.isSafeInteger(result._saveVersion)) {
+                        onVersionedCharacter(result.character, result._saveVersion);
+                    }
+                    return result;
+                },
                 // The server owns the fight; this screen only plays its script.
                 resolved: (s) => s.status === "done" && !!s.from.length && !!s.to.length,
-                watch: () => clanWarPetWatch(warId, challengeId),
+                watch: async session => checkedWarPetReplay(
+                    await clanWarPetWatch(warId, challengeId), `clanwar:${session.seed}`,
+                    mySide && session.winner !== "draw" ? session.winner === `${mySide}-wins` ? "win" : "loss" : undefined,
+                ),
                 banner: (s) => s.winner === "draw"
                     ? stash.campaignVersion===2?"The pet battle ended in a draw. No War Points were awarded.":"The pet battle ended in a draw. No clan-war damage."
                     : mySide && s.winner === `${mySide}-wins`

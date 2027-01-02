@@ -133,6 +133,28 @@ test('a paid bout that lapses unplayed returns its spent item on the next admiss
     assert.notEqual(next.body.state.sessionId, first.body.state.sessionId);
 });
 
+test('a lapsed pair returns each charge once even if a pet left the roster before re-entry', async () => {
+    const first = await post({ action: 'arena', format: '2v2', petIds: ['pet-a', 'pet-c'] });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    const key = `save:${player}`;
+    const save = (await kv.get<Json>(key))!;
+    assert.deepEqual(save.character.pets.map((pet: Json) => pet.loadout?.consumable), [undefined, undefined, undefined]);
+    save.character.pets.splice(0, 1);
+    save.character.inventory = ['consum-iron-hide'];
+    await kv.set(key, save);
+    await kv.del(`pet:showdown:${player}:${first.body.state.sessionId}`);
+
+    const reenter = () => post({ action: 'arena', format: '1v1', petIds: ['pet-b'] });
+    const [next, retry] = await Promise.all([reenter(), reenter()]);
+    for (const reply of [next, retry]) assert.equal(reply.status, 200, JSON.stringify(reply.body));
+    assert.equal(next.body.state.sessionId, retry.body.state.sessionId);
+    const { character } = (await kv.get<Json>(key))!;
+    assert.deepEqual(character.inventory, ['consum-iron-hide', ITEM]);
+    assert.deepEqual(character.pets.map((pet: Json) => [pet.id, pet.loadout?.consumable]),
+        [['pet-b', undefined], ['pet-c', ITEM]]);
+    assert.equal(character.petShowdownAdmission.sessionId, next.body.state.sessionId);
+});
+
 test('a refilled slot sends the refund to the bag instead', async () => {
     const first = await post({ action: 'arena', format: '1v1', petIds: ['pet-a'] });
     assert.equal(first.status, 200, JSON.stringify(first.body));

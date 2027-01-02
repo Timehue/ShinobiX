@@ -511,7 +511,17 @@ import { readFileSync } from "node:fs";
 // The shared clan-war cache now signals accepted fights and reward changes.
 // Stronghold dispatch and notice validation live in lib/stronghold-defense.
 // Both drains together leave App at 6,028; the ceiling keeps five lines for wiring.
-const MAX_LINES = 6033;
+// The starter portrait policy lives outside App. Keep five lines for wiring.
+// Retire the client clan verdict. The five battle modes settle on the server.
+// The Endless Tower screen owns its visit and active fight.
+// Old Arena story locks always return through the server recovery routes.
+// Hollow Gate outcome adoption and the journey back to the board belong to the shrine.
+// Manual login waits at the gate, with cleanup handled by player-login.
+// The inbox routes Warfront invitations to the team picker. The retired duel path is gone.
+// Field exploration and recovery use the same recorder from the map and the pending queue.
+// Invitation snapshots, expiry and the attack banner live in lib/duel-inbox.
+// The shrine owns combat choices and interrupted encounter retries.
+const MAX_LINES = 5329;
 
 test("App.tsx stays within its line budget (drain, don't regrow)", () => {
   const src = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");

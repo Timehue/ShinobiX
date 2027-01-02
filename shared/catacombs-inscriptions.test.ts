@@ -34,6 +34,12 @@ test('all floors give the party distinct stairs and the same four unique signs',
     }
     assert.equal(stairCipher('empty', 2, [1]), null);
 });
+test('a single-column stairwell gives vertical bearings in both directions', () => {
+    assert.equal(stairLeg('111', 1, 0, 2)?.direction, 'south');
+    assert.equal(stairLeg('111', 1, 2, 0)?.direction, 'north');
+    assert.equal(stairLeg('101', 1, 0, 2), null);
+});
+
 test('bearings turn along corridors, never cut walls or wrap between rows', () => {
     const mask = '11100' + '00100' + '00111';
     assert.equal(stairBearing(mask, 5, 0, 14), '2 east · 6 steps away');

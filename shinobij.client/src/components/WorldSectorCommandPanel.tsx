@@ -168,8 +168,8 @@ export function WorldSectorCommandPanel({
                 <section className="sector-presence sector-panel-card">
                     <div className="sector-panel-card-head">
                         <h4><GiPawPrint aria-hidden="true" />Hunt Trail</h4>
-                        <span className={`sector-status-pill ${hunt.ready ? "is-owned" : ""}`}>
-                            {hunt.ready ? "Fight" : "Tracking"}
+                        <span className={`sector-status-pill ${hunt.step !== "track" ? "is-owned" : ""}`}>
+                            {hunt.step === "pack" ? "Ambush" : hunt.step === "target" ? "Fight" : "Tracking"}
                         </span>
                     </div>
                     <p className="sector-owner-line">
@@ -177,9 +177,9 @@ export function WorldSectorCommandPanel({
                         <span>{Math.min(hunt.progress, Math.max(0, hunt.requiredTracks - 1))}/{Math.max(1, hunt.requiredTracks - 1)} trail</span>
                     </p>
                     <p className="sector-empty-note">
-                        {hunt.ready
-                            ? "The trail is hot. Start the fight from this sector."
-                            : "Search the sign here; the trail may move before the target shows itself."}
+                        {hunt.step === "pack" ? "Resolve the pack ambush here before moving on."
+                            : hunt.step === "target" ? "Confront the target in this sector."
+                            : "Read the sign here to find the next paw on the map."}
                     </p>
                 </section>
             )}

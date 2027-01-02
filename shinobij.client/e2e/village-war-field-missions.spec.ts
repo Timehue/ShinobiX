@@ -84,6 +84,8 @@ test('an espionage traveler enters the assigned stronghold, sees sentry and play
         warGroundSector: 47, hp: { [village]: 5000, [enemy]: 5000 }, warPoints: { [village]: 0, [enemy]: 0 } }] } }));
     await page.route('**/api/village/war-campaign', async route => {
         const body = route.request().postDataJSON(); actions.push(body);
+        if (body.action === 'operation-enter' && actions.filter(a => a.action === 'operation-enter').length === 1)
+            return route.fulfill({ status: 409, json: { error: 'Arrive at your assigned enemy stronghold before entering.' } });
         if (body.action === 'operation-enter') mission.insideStronghold = true;
         if (body.action === 'operation-leave') mission.insideStronghold = false;
         mission.serverNow = await page.evaluate(() => Date.now());
@@ -105,7 +107,10 @@ test('an espionage traveler enters the assigned stronghold, sees sentry and play
         { key: 'ArrowLeft', next: tile - 1, valid: tile % 12 > 0 }, { key: 'ArrowUp', next: tile - 12, valid: tile >= 12 }].find(step => step.valid && isWalkableTile(18, step.next));
     expect(direction).toBeTruthy();
     await page.locator('canvas[aria-label^="World terrain"]').focus();
-    await page.keyboard.down(direction!.key); await page.waitForTimeout(250); await page.keyboard.up(direction!.key);
+    // Advance the same clock that drives movement. Wall time can pass between two frames on a busy browser.
+    await page.keyboard.down(direction!.key);
+    try { await page.clock.runFor(250); }
+    finally { await page.keyboard.up(direction!.key); }
     await expect.poll(() => terrain.getAttribute('style')).not.toBe(terrainBeforeWalk);
     const trackerAfterWalk = await tracker.boundingBox();
     expect(Math.abs(trackerAfterWalk!.x - trackerBeforeWalk!.x)).toBeLessThanOrEqual(1);
@@ -113,8 +118,15 @@ test('an espionage traveler enters the assigned stronghold, sees sentry and play
     await tracker.getByRole('button', { name: 'Enter mission stronghold' }).click();
     const room = page.getByRole('dialog', { name: 'Enemy stronghold · Sector 18', exact: true });
     await expect(room).toBeVisible();
-    expect(actions.find(a => a.action === 'operation-enter')?.missionId).toBe(mission.id);
-    await expect(room.getByRole('button', { name: 'Fight stronghold sentry' })).toBeEnabled();
+    const sentry = room.getByRole('button', { name: 'Fight stronghold sentry' });
+    const denied = room.getByRole('alert');
+    await expect(denied).toHaveText('Arrive at your assigned enemy stronghold before entering.');
+    await page.clock.fastForward(5_000);
+    await expect(denied).toHaveText('Arrive at your assigned enemy stronghold before entering.');
+    await expect(sentry).toBeDisabled();
+    await room.getByRole('button', { name: 'Retry entry' }).click();
+    await expect(sentry).toBeEnabled();
+    expect(actions.filter(a => a.action === 'operation-enter').map(a => a.missionId)).toEqual([mission.id, mission.id]);
     await expect(room.getByText('MoonShinobi · Level 100')).toBeVisible();
     await expect.poll(() => room.locator('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await room.getByRole('button', { name: 'Fight stronghold sentry' }).click();
@@ -179,6 +191,8 @@ test('a level-15 village defender takes guard duty in an owned stronghold and ca
     await expect(world).toHaveAttribute('aria-busy', 'false');
     expect(await world.locator('canvas[aria-label^="World terrain"]').evaluate(canvas => (canvas as HTMLCanvasElement & { strongholdProbe?: boolean }).strongholdProbe),
         'the same world canvas survives the stronghold visit').toBe(true);
+    expect(actions.filter(a => a.action === 'guard-enter')).toHaveLength(1);
+    expect(actions.filter(a => a.action === 'guard-leave')).toHaveLength(1);
     const entry = actions.find(a => a.action === 'guard-enter'), leave = actions.find(a => a.action === 'guard-leave');
     expect(entry?.sector).toBe(sector); expect(entry?.visitId).toBeTruthy(); expect(leave?.visitId).toBe(entry?.visitId);
 });

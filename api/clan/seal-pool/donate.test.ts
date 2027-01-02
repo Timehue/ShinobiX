@@ -87,6 +87,42 @@ describe('clan seal-pool donation settlement', { concurrency: false }, () => {
         assert.equal(conflict.statusCode, 409);
     });
 
+    for (const interrupted of [false, true]) {
+        it(`reports the current wallet and UTC allowance after a later save (${interrupted ? "resume" : "replay"})`, async t => {
+            const request = { playerName: PLAYER, amount: 10, requestId: 'seal-later-balance-' + interrupted };
+            if (interrupted) {
+                const original = kv.set.bind(kv);
+                const fault = t.mock.method(kv, 'set', async (...args: Parameters<typeof original>) => {
+                    if (args[0] === POOL_KEY) throw new Error('pool interrupted');
+                    return original(...args);
+                });
+                try { assert.equal((await post(request)).statusCode, 500); }
+                finally { fault.mock.restore(); }
+            } else {
+                assert.equal((await post(request)).statusCode, 200);
+            }
+            const charged = await donor();
+            assert.equal(charged?.character?.honorSeals, 90);
+            const later = { ...charged, _saveVersion: 9, character: {
+                ...charged?.character, honorSeals: 74, dailyDonationDate: '2001-01-01', dailyDonatedSeals: 10,
+            } };
+            await kv.set(SAVE_KEY, later);
+            for (let retry = 0; retry < 2; retry++) {
+                const result = await post(request);
+                assert.equal(result.statusCode, 200);
+                assert.equal(result.body?.donated, 10);
+                assert.equal(result.body?.honorSealsRemaining, 74);
+                assert.equal(result.body?.dailyDonatedToday, 0);
+                assert.equal(result.body?.dailyCap, 37);
+                assert.equal(result.body?._saveVersion, 9);
+                assert.equal(result.body?.dailyDonationDate, new Date().toISOString().slice(0, 10));
+                assert.deepEqual(await donor(), later, "a retry cannot consume a newer save");
+                assert.equal((await pool())?.balance, 10);
+                assert.equal((await pool())?.log?.length, 1);
+            }
+        });
+    }
+
     it('retries after a pool write failure without losing the donor debit', { concurrency: false }, async () => {
         const originalSet = kv.set.bind(kv);
         let failPoolWrite = true;

@@ -101,7 +101,7 @@ import { petSummonBattleArt } from "../lib/pet-summon-art";
 import { battlefieldFacingTowardNearest, battlefieldSpriteHeadroom } from "../lib/battlefield-sprite";
 import { jutsuImpactPreviewTiles } from "../lib/jutsu-impact-preview";
 import { groundZoneTilesForDisplay } from "../lib/ground-zone-display";
-import { getJutsuMastery, scaleJutsuByLevel } from "../lib/jutsu-scaling";
+import { battleMastery, battlePower } from "../lib/battle-jutsu-display";
 import { jutsuDetailDescription, jutsuTargetingLabel } from "../lib/jutsu-effects";
 import { isImageAvatar } from "../lib/avatar";
 import { battlefieldAiSprite, defaultAiRivalSprite, publishedAiBattleSprite } from "../lib/battlefield-actor-art";
@@ -916,13 +916,23 @@ export function MissionArenaFight({
     // The fight's physical cost, reported on ANY resolution — including the
     // losses `settleFn` refuses. Fire-and-forget: it grants nothing, so a failure
     // must never block the result screen or a reward already earned.
-    const outcomeReportedRef = useRef(false);
+    const outcomeReportedRef = useRef<{ runId: string; me: string; receipt: Promise<unknown>; notified: boolean } | null>(null);
     useEffect(() => {
-        if (session.status !== "done" || outcomeReportedRef.current || !outcomeFn) return;
-        outcomeReportedRef.current = true;
-        void outcomeFn(runId, me).then(() => {
+        if (session.status !== "done" || !outcomeFn) return;
+        // Keep one receipt per run through re-renders and Strict Mode. Only
+        // the mounted fight may release the battle pause when it arrives.
+        if (outcomeReportedRef.current?.runId !== runId || outcomeReportedRef.current.me !== me) {
+            outcomeReportedRef.current = { runId, me, receipt: outcomeFn(runId, me), notified: false };
+        }
+        const report = outcomeReportedRef.current;
+        if (report.notified) return;
+        let current = true;
+        void report.receipt.then(() => {
+            if (!current || report.notified) return;
+            report.notified = true;
             if (session.winner !== "squad") onBattleResolved?.();
-        }).catch(() => { /* the run simply costs nothing */ });
+        }).catch(() => { /* a failed receipt must not block exit */ });
+        return () => { current = false; };
     }, [session.status, session.winner, runId, me, outcomeFn, onBattleResolved]);
 
     // Reflection log (display-only): record the fight once it resolves (win OR loss)
@@ -1573,7 +1583,7 @@ export function MissionArenaFight({
                 <CombatHudMain activeTab={tabs.tab}>
                     <CombatHudHeader
                         title={locationLabel}
-                        subtitle={<>Round {session.round} | {eventLabel ?? 'Shinobi Duel'}</>}
+                        subtitle={<>Round {session.round}{session.soloRoundLimit && `/${session.soloRoundLimit}`} | {eventLabel ?? 'Shinobi Duel'}</>}
                     />
 
                     <CombatEnvironmentStrip className="combat-grid-environment">
@@ -1822,11 +1832,7 @@ export function MissionArenaFight({
                                             onBlur={tileTargets.has(i) ? () => setHoverTile(t => (t === i ? null : t)) : undefined}
                                         >
                                             <CombatGridOutline />
-                                            {isBarrier ? <span className="combat-barrier-marker" aria-hidden="true">WALL</span>
-                                                : i === myPos ? ""
-                                                : i === enemyPos ? ""
-                                                    : (companion && i === companion.pos) ? ""
-                                                        : ""}
+                                            {isBarrier && <span className="combat-barrier-marker" aria-hidden="true">WALL</span>}
                                         </button>
                                     );
                                 })}
@@ -1952,7 +1958,7 @@ export function MissionArenaFight({
                                                     <span className="combat-jutsu-name">{j.name}</span>
                                                     {/* "CD 0" is noise on every card; an ACTIVE cooldown already
                                                         shows as the corner pip. */}
-                                                    <CombatJutsuMeta character={character} jutsu={j} statuses={myActor?.statuses} round={session.round} activeCooldown={cd} sealedResourceCosts={{ chakraCost: chakra, staminaCost: stamina }} />
+                                                    <CombatJutsuMeta character={character} jutsu={j} apCost={ap} activeCooldown={cd} sealedResourceCosts={{ chakraCost: chakra, staminaCost: stamina }} />
                                                 </CombatHotkeyButton>
                                                 <button
                                                     type="button"
@@ -2048,11 +2054,9 @@ export function MissionArenaFight({
                                     ...academyGuideJutsu,
                                     tags: academyGuideJutsu.tags ?? [],
                                 } as Jutsu;
-                                // Match the sealed fighter, even if the live save has changed.
-                                const sealedCharacter = { ...character, ...myActor?.character } as Character;
-                                const mastery = getJutsuMastery(sealedCharacter, guideJutsu.id);
+                                const mastery = battleMastery(character, myActor?.character, guideJutsu.id);
                                 return <AcademyJutsuGuide key={guideJutsu.id} jutsu={guideJutsu}
-                                    masteryLevel={mastery.level} apCost={adjustedActionAp(Number(guideJutsu.ap ?? 0))}
+                                    masteryLevel={mastery.level} trainedLevel={mastery.stored} apCost={adjustedActionAp(Number(guideJutsu.ap ?? 0))}
                                     targetReady={academyTargetReady}
                                     currentAp={myAp} targetHint={isSelfCastJutsu(academyGuideJutsu)
                                         ? "Choose your own ninja to apply this technique to yourself."
@@ -2069,8 +2073,8 @@ export function MissionArenaFight({
                                     ...(jutsuCatalogById[String(inspectedJutsu.id ?? "")] ?? {}),
                                     ...inspectedJutsu,
                                 } as Jutsu;
-                                const mastery = getJutsuMastery({ ...character, ...myActor?.character } as Character, detailJutsu.id);
-                                const scaled = scaleJutsuByLevel(detailJutsu, mastery.level);
+                                const mastery = battleMastery(character, myActor?.character, detailJutsu.id);
+                                const power = battlePower(detailJutsu, mastery.level);
                                 const targeting = jutsuTargetingLabel(detailJutsu);
                                 const detailDescription = jutsuDetailDescription(detailJutsu, mastery.level);
                                 return (
@@ -2083,7 +2087,7 @@ export function MissionArenaFight({
                                         <div className="combat-jutsu-detail-header">
                                             <div>
                                                 <strong id={`mission-combat-detail-label-jutsu-${detailJutsu.id}`}>{detailJutsu.name}</strong>
-                                                <small>Level {mastery.level} / {JUTSU_MAX_LEVEL}</small>
+                                                <small>Level {mastery.level} / {JUTSU_MAX_LEVEL}{mastery.stored > mastery.level && ` · Rank cap (trained to ${mastery.stored})`}</small>
                                             </div>
                                             <button type="button" data-combat-detail-close aria-label="Close combat details" onClick={() => setInspectedJutsuId("")}>x</button>
                                         </div>
@@ -2092,7 +2096,7 @@ export function MissionArenaFight({
                                             <span><strong>Element:</strong> {detailJutsu.element}</span>
                                             <span><strong>AP:</strong> {adjustedActionAp(Number(detailJutsu.ap ?? 40))}</span>
                                             <span><strong>Range:</strong> {detailJutsu.range}</span>
-                                            <span><strong>Effect Power:</strong> {scaled.scaledEffectPower}</span>
+                                            <span><strong>Effect Power:</strong> {power.label}</span>
                                             <span><strong>Cooldown:</strong> {detailJutsu.cooldown}</span>
                                             <span><strong>Chakra Cost:</strong> {Math.max(0, Number(detailJutsu.chakraCost) || 0)}</span>
                                             <span><strong>Stamina Cost:</strong> {Math.max(0, Number(detailJutsu.staminaCost) || 0)}</span>
@@ -2102,7 +2106,7 @@ export function MissionArenaFight({
                                         <div className="combat-jutsu-effects-list">
                                             <JutsuEffectCards
                                                 jutsu={detailJutsu}
-                                                scaledEffectPower={scaled.scaledEffectPower}
+                                                scaledEffectPower={power.power}
                                                 masteryLevel={mastery.level}
                                                 lensDiscipline={playerLensDiscipline(character, savedBloodlines)}
                                             />

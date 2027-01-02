@@ -8,9 +8,7 @@ import { withKvLock } from '../_lock.js';
 import { loadClanContext } from './war/_storage.js';
 import { clanLeadershipRole } from './_leadership.js';
 import { resolveClanKick, clanSlugBare } from './_kick-core.js';
-import { mutatePlayerSave } from '../save/_mutate-player-save.js';
-import { equipmentWithoutClanScroll } from './_clan-scroll-uses.js';
-import { clanStandingReleasePatch } from './_member-release.js';
+import { releaseClanMembership } from './_release-membership.js';
 
 /*
  * /api/clan/kick — POST only
@@ -84,42 +82,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const decision = resolveClanKick(clanRec, actorRole, playerName, targetName);
             if (!decision.ok) return decision;
 
-            // Clear the kicked player's clan pointer on THEIR save FIRST (committed
-            // before we shrink the roster). Safe failure mode: if the roster write
-            // below never happens, the player's clan is already cleared and the
-            // stale members[] entry self-cleans on the next clan write. The reverse
-            // order would let them re-add themselves on next load.
-            // mutatePlayerSave takes their save's lock inside this one, and it
-            // keeps the idle recovery they earned since their last save. A kicked
-            // player is rarely online to see it.
-            await mutatePlayerSave(targetName, ({ character }) => {
-                if (clanSlugBare(String(character.clan ?? '')) !== targetSlug) {
-                    return { ok: true, value: undefined, character, write: false };
-                }
-                const nextChar: Record<string, unknown> = { ...character };
-                // Explicit JSON nulls are required here: removing the keys
-                // from the partial object makes the save merger preserve
-                // (and therefore resurrect) the stored clan fields.
-                nextChar.clan = null;
-                nextChar.clanUpgradeLevels = null;
-                nextChar.clanDoctrine = null;
-                nextChar.clanBeastBoost = null;
-                // The clan's scrolls stay with the clan, so the Scroll slot empties too.
-                const equipment = equipmentWithoutClanScroll(character);
-                if (equipment) nextChar.equipment = equipment;
-                nextChar.clanFounder = false;
-                nextChar.guardQueued = false;
-                return { ok: true, value: undefined, character: nextChar };
-            });
-
-            await kv.set(clanSaveKey, {
-                ...clanRec,
-                // A kicked member stops holding the clan blade and their Beast Host turns.
-                ...clanStandingReleasePatch(clanRec, targetName),
+            const removed = await releaseClanMembership(targetName, clan, clanRec, {
                 members: decision.nextMembers,
                 roleOverrides: decision.nextRoleOverrides,
                 joinRequests: decision.nextJoinRequests,
             });
+            if (!removed.ok) return removed;
             return { ok: true as const, members: decision.nextMembers };
         }, { failClosed: true });
 

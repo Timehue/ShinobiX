@@ -19,6 +19,7 @@
  * somebody else's shinobi.
  */
 import { useState } from "react";
+import { postAccountSetting } from "../lib/settings-account-request";
 import { formatRecoveryCode, normalizeRecoveryCode } from "../lib/recovery-code";
 
 /**
@@ -78,11 +79,12 @@ export function RecoveryCodeReveal({ code, onDone, warning }: {
     );
 }
 
-type IssueResponse = { ok?: boolean; error?: string; recoveryCode?: string };
-
-export function RecoveryCodeCard({ playerName }: { playerName: string }) {
+export function RecoveryCodeCard({ playerName, code, onCode }: {
+    playerName: string;
+    code: string;
+    onCode: (code: string) => void;
+}) {
     const [password, setPassword] = useState("");
-    const [code, setCode] = useState("");
     const [busy, setBusy] = useState(false);
     const [confirming, setConfirming] = useState(false);
     const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -92,26 +94,16 @@ export function RecoveryCodeCard({ playerName }: { playerName: string }) {
         setBusy(true);
         setMsg(null);
         try {
-            const r = await fetch("/api/player-auth", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                // authFetch attaches the session token for us. A password
-                // account must also send its password: the code is a full
-                // credential, so the server will not mint one for a token
-                // alone. Google and guest accounts have no password and are
-                // proved by the token.
-                body: JSON.stringify({
-                    action: "recovery-issue",
-                    name: playerName,
-                    ...(password ? { password } : {}),
-                }),
+            const data = await postAccountSetting({
+                action: "recovery-issue",
+                name: playerName,
+                ...(password ? { password } : {}),
             });
-            const data = (await r.json().catch(() => ({}))) as IssueResponse;
-            if (r.ok && data.ok && data.recoveryCode) {
-                setCode(data.recoveryCode);
+            if (data.ok && data.recoveryCode) {
+                onCode(data.recoveryCode);
                 setPassword("");
                 setConfirming(false);
-            } else if (r.status === 401) {
+            } else if (data.status === 401) {
                 // A typed password that was wrong reads differently from one that
                 // was never entered.
                 setMsg({
@@ -120,7 +112,7 @@ export function RecoveryCodeCard({ playerName }: { playerName: string }) {
                         ? "That password is not right. Check it and try again."
                         : "Enter your current password to generate a code.",
                 });
-            } else if (r.status === 429) {
+            } else if (data.status === 429) {
                 setMsg({ kind: "err", text: "Too many attempts. Wait a few minutes and try again." });
             } else {
                 setMsg({ kind: "err", text: data.error || "Could not generate a recovery code." });
@@ -141,11 +133,12 @@ export function RecoveryCodeCard({ playerName }: { playerName: string }) {
             </p>
 
             {code ? (
-                <RecoveryCodeReveal code={code} onDone={() => setCode("")} />
+                <RecoveryCodeReveal code={code} onDone={() => onCode("")} />
             ) : (
                 <>
                     <input
                         type="password"
+                        readOnly={busy}
                         aria-label="Current password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}

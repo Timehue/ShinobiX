@@ -13,3 +13,9 @@ export const jsonPostInit = (body: unknown): RequestInit => ({
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
 });
+
+/** Each attempt gets its own deadline, including a retry of the same receipt. */
+export const timedJsonPostInit = (body: unknown): RequestInit => ({
+    ...jsonPostInit(body),
+    signal: AbortSignal.timeout(20_000),
+});

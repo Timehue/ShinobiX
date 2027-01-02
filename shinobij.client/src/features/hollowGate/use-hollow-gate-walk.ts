@@ -19,7 +19,7 @@
  * This hook also owns the WASD / arrow-key handler (moved out of App.tsx so
  * both input styles live beside each other).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { findHollowGatePath } from "../../lib/hollow-gate-path";
 import type { HollowGateShrineRun } from "../../types/character";
 
@@ -51,25 +51,27 @@ export function useHollowGateWalk({ active, run, blocked, moveStep }: {
 } {
     const [walkTarget, setWalkTarget] = useState<number | null>(null);
 
-    // Live mirrors so timer callbacks always read fresh values without
-    // re-arming on every render. Written in a passive effect (never during
-    // render — the hooks purity rule) which commits before any timer fires.
+    // Publish the committed position and input gate before overdue movement
+    // timers can run after a slow frame.
     const runRef = useRef(run);
     const activeRef = useRef(active);
     const blockedRef = useRef(blocked);
     const moveRef = useRef(moveStep);
-    useEffect(() => { runRef.current = run; activeRef.current = active; blockedRef.current = blocked; moveRef.current = moveStep; });
+    useLayoutEffect(() => { runRef.current = run; activeRef.current = active; blockedRef.current = blocked; moveRef.current = moveStep; });
 
     const pathRef = useRef<number[]>([]);
     const targetRef = useRef<number | null>(null);
     const walkFloorRef = useRef<number>(-1);      // floor the walk started on
     const walkTokenRef = useRef<string | undefined>(undefined);
-    // Timer ids are only ever cleared or replaced. Clearing one that already
-    // fired is a no-op (browsers never reuse an id), so nothing nulls them.
     const stepTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
     const watchdogRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const [expired, setExpired] = useState<ReturnType<typeof setTimeout>>();
 
-    const clearTimers = () => { clearTimeout(stepTimerRef.current); clearTimeout(watchdogRef.current); };
+    const clearTimers = () => {
+        clearTimeout(stepTimerRef.current);
+        clearTimeout(watchdogRef.current);
+        watchdogRef.current = undefined;
+    };
     const stopWalk = () => {
         clearTimers();
         pathRef.current = [];
@@ -77,7 +79,7 @@ export function useHollowGateWalk({ active, run, blocked, moveStep }: {
         setWalkTarget(null);
     };
     const stopRef = useRef(stopWalk);
-    useEffect(() => { stopRef.current = stopWalk; });
+    useLayoutEffect(() => { stopRef.current = stopWalk; });
 
     // Issue the next queued step (or stop). Called immediately by walkTo and
     // then re-armed by the position-commit effect after each landed step.
@@ -101,19 +103,22 @@ export function useHollowGateWalk({ active, run, blocked, moveStep }: {
         pathRef.current = pathRef.current.slice(1);
         // Watchdog: if this step never lands (rejected move), stop the walk.
         clearTimeout(watchdogRef.current);
-        watchdogRef.current = setTimeout(() => stopRef.current(), WALK_WATCHDOG_MS);
+        const timer = setTimeout(() => setExpired(timer), WALK_WATCHDOG_MS);
+        watchdogRef.current = timer;
         moveRef.current((next % r.width) - r.playerX, Math.floor(next / r.width) - r.playerY);
     }
     const issueRef = useRef(issueNext);
-    useEffect(() => { issueRef.current = issueNext; });
+    useLayoutEffect(() => { issueRef.current = issueNext; });
 
-    // Position commit — the previous step landed. Clear the watchdog and
-    // chain the next step after the walk cadence.
+    // A slow paint can let the 900 ms watchdog run before passive effects.
+    // Cancel it in the same commit that moves the player, then start the
+    // usual delay for the next tile. Rejected steps still time out.
     const posKey = run ? run.playerY * run.width + run.playerX : -1;
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (targetRef.current == null) return;
         if (!run || run.floor !== walkFloorRef.current || run.runToken !== walkTokenRef.current) { stopRef.current(); return; }
         clearTimeout(watchdogRef.current);
+        watchdogRef.current = undefined;
         if (posKey === targetRef.current || posKey < 0) { stopRef.current(); return; }
         clearTimeout(stepTimerRef.current);
         stepTimerRef.current = setTimeout(() => issueRef.current(), HOLLOW_GATE_STEP_MS);
@@ -122,6 +127,13 @@ export function useHollowGateWalk({ active, run, blocked, moveStep }: {
         // Floor/run identity can change without changing the tile index.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [posKey, run?.floor, run?.runToken]);
+
+    // A busy frame may also expire the timer while the position update is
+    // still queued. Let that update commit first. Only a step that still
+    // owns this exact timer was refused. A new route has its own timer.
+    useLayoutEffect(() => {
+        if (expired !== undefined && expired === watchdogRef.current) stopRef.current();
+    }, [expired]);
 
     function walkTo(targetIdx: number) {
         const r = runRef.current;
@@ -153,7 +165,7 @@ export function useHollowGateWalk({ active, run, blocked, moveStep }: {
             window.removeEventListener('pagehide', onPageHide);
         };
     }, [active]);
-    useEffect(() => clearTimers, []);              // unmount safety
+    useLayoutEffect(() => clearTimers, []);              // unmount safety
 
     // WASD / Arrow keys move one tile (and cancel any click-walk in flight).
     // Only active while the shrine screen is open, no overlay is up, and focus

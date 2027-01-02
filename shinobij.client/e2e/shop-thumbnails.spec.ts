@@ -52,10 +52,13 @@ test("delayed and missing premium art keep shard counts and stable tile sizes", 
         ] } });
     });
     await page.route(/\/shards-35(?:-[\w-]+)?\.webp(?:\?.*)?$/, async route => {
+        // The dev server also uses this URL for the module exporting the image path.
+        if (route.request().resourceType() !== "image") return route.fallback();
         await gate;
         await route.fallback();
     });
-    await page.route(/\/shards-155(?:-[\w-]+)?\.webp(?:\?.*)?$/, route => route.abort("failed"));
+    await page.route(/\/shards-155(?:-[\w-]+)?\.webp(?:\?.*)?$/, route =>
+        route.request().resourceType() === "image" ? route.abort("failed") : route.fallback());
 
     const pack = page.getByRole("button", { name: /^Buy 35 Fate Shards/ });
     const supporter = page.getByRole("button", { name: /^Subscribe to Shinobi Supporter/ });

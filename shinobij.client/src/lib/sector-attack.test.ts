@@ -348,6 +348,56 @@ describe("what happens to the claim after the battle server answers", () => {
         assert.deepEqual(alerts, [], "recovery is not an error the player needs told about");
     });
 
+    it("retires an interrupted create silently after a sector or account change", async () => {
+        const scope = new AbortController();
+        const { opts, rec } = harness({
+            capturePvpCreateScope: () => ({ signal: scope.signal, isCurrent: () => !scope.signal.aborted }),
+        });
+        globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+            const url = String(input);
+            rec.fetches.push(url);
+            return router({ create: () => {
+                scope.abort();
+                throw new DOMException("Left the sector", "AbortError");
+            }, pending: noPending })(url, init);
+        }) as typeof fetch;
+        await assert.doesNotReject(attackSectorPlayer(opts));
+        assert.deepEqual(alerts, []);
+        assert.equal(rec.fetches.some(url => url.includes(RELEASE) || url.includes("/challenge")), false);
+        assert.equal(rec.calls.some(call => call.startsWith("setScreen(")), false);
+    });
+
+    it("sends only the battle reference after a road fight is published", async () => {
+        const { opts, rec } = harness({ firstPactRoad: true });
+        opts.character.avatarImage = "data:image/png;base64," + "a".repeat(275_000);
+        const notices: string[] = [];
+        let battleId = "";
+        globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+            const url = String(input);
+            rec.fetches.push(url);
+            if (url === "/api/player/challenge") {
+                notices.push(String(init?.body));
+                return Response.json({ ok: true, challengeId: JSON.parse(notices[0]).challenge.id });
+            }
+            return router({ create: body => {
+                battleId = pvpStableBattleIdFromRequestBody(body);
+                return Response.json({ battleId, session: session(battleId) });
+            }, pending: noPending })(url, init);
+        }) as typeof fetch;
+        await attackSectorPlayer(opts);
+        assert.ok(rec.calls.includes('setScreen("pvpBattle")'));
+        assert.equal(notices.length, 1);
+        assert.ok(notices[0].length < 500, "a portrait or battle history cannot crowd out a notification");
+        const { targetName, challenge } = JSON.parse(notices[0]);
+        assert.equal(targetName, "Quarry");
+        assert.equal(challenge.fromName, "Attacker");
+        assert.equal(challenge.toName, "Quarry");
+        assert.equal(challenge.sectorAttack, true);
+        assert.equal(challenge.battleId, battleId);
+        assert.ok(battleId && challenge.id);
+        assert.equal(challenge.challenger, undefined);
+    });
+
     it("RELEASES the claim when sector registration never confirms", async () => {
         // The session was created, but the sector-war registration that makes it
         // a real sector battle failed. The claim must not survive that.

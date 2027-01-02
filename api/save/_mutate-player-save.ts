@@ -2,7 +2,7 @@ import { creditElderWinDeltas } from '../../shared/elder-elections.js';
 import { bumpSaveVersion } from './_save-version.js';
 import { storedValueEquals } from '../_stored-value.js';
 import type { KvLike } from '../_storage.js';
-import { commitPlayerSaveRecord, type AtomicSaveTransaction } from './_commit-player-save.js';
+import { commitPlayerSaveRecord, type AtomicSaveTransaction, type ClanRosterRelease } from './_commit-player-save.js';
 import { WORLD_CRISIS_TRIGGER_LEVEL } from '../../shared/world-crisis.js';
 import { WORLD_CRISIS_80_TRIGGER_LEVEL } from '../../shared/world-crisis-80.js';
 import { reconcileElderFocus } from '../village/_elders.js';
@@ -25,6 +25,7 @@ export type PlayerSaveMutation<T> =
         value: T;
         recordPatch?: PlayerSaveRecord;
         atomicProof?: AtomicSaveTransaction;
+        clanRelease?: ClanRosterRelease;
         write?: boolean;
         /**
          * Overrides the call's `options.hollowGateCurrencySource` for this one
@@ -87,6 +88,7 @@ export type PlayerSaveMutationResult<T> =
 /** Write options shared by the versioned writers. */
 export type VersionedWriteOptions = {
     atomicProof?: AtomicSaveTransaction;
+    clanRelease?: ClanRosterRelease;
     /** The regeneration cursor to carry (see bumpSaveVersion); omitted = fence to now. */
     regenAt?: number;
     /** Run rewards are already recorded in the run ledger; sanctify absorbs the external baseline. */
@@ -101,8 +103,9 @@ export function versionedPlayerRecord(
     recordPatch: PlayerSaveRecord = {},
     opts: VersionedWriteOptions = {},
 ): { record: PlayerSaveRecord; _saveVersion: number } {
-    const { hollowGateProvenanceRecorded, atomicProof: _atomicProof, ...bumpOpts } = opts;
+    const { hollowGateProvenanceRecorded, atomicProof: _atomicProof, clanRelease: _clanRelease, ...bumpOpts } = opts;
     void _atomicProof;
+    void _clanRelease;
     const previous = (currentRecord.character ?? {}) as PlayerCharacter;
     const character = creditElderWinDeltas(previous, nextCharacter);
     const record: PlayerSaveRecord = bumpSaveVersion<PlayerSaveRecord>({ ...currentRecord, ...recordPatch, character }, {
@@ -137,7 +140,7 @@ export async function writeVersionedPlayerSaveWithStore(
             saveKey,
             expected: currentRecord,
             intended,
-        }, { atomicProof: opts.atomicProof });
+        }, { atomicProof: opts.atomicProof, clanRelease: opts.clanRelease });
         if (committed !== true) throw new Error('player-save-version-conflict');
     } catch (error) {
         if (error instanceof Error && error.message === 'player-save-version-conflict') throw error;
@@ -248,7 +251,7 @@ type MissingSave = { ok: false; status: 404; error: string; code: PlayerSaveMiss
 
 /** The write a decision asks for, shared by the one- and two-save writers. */
 type SaveWrite = Pick<Extract<PlayerSaveMutation<unknown>, { ok: true }>,
-    'character' | 'recordPatch' | 'hollowGateCurrencySource' | 'hollowGateProvenanceRecorded' | 'atomicProof'>;
+    'character' | 'recordPatch' | 'hollowGateCurrencySource' | 'hollowGateProvenanceRecorded' | 'atomicProof' | 'clanRelease'>;
 
 type CommittedSave = { record: PlayerSaveRecord; character: PlayerCharacter; _saveVersion: number };
 
@@ -402,6 +405,7 @@ async function commitSaveWrite(loaded: LoadedSave, write: SaveWrite, options: Pl
     const out = await writeVersionedPlayerSave(loaded.saveKey, loaded.record, write.character, write.recordPatch, {
         regenAt,
         ...(write.atomicProof ? { atomicProof: write.atomicProof } : {}),
+        ...(write.clanRelease ? { clanRelease: write.clanRelease } : {}),
         ...(hollowGateCurrencySource ? { hollowGateCurrencySource } : {}),
         ...(write.hollowGateProvenanceRecorded ? { hollowGateProvenanceRecorded: true } : {}),
     });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
-import type { Tournament } from '../../shared/tournaments.js';
+import { tournamentRules, type Tournament } from '../../shared/tournaments.js';
 import { openBracket, advanceBracket } from './_bracket.js';
 process.env.NODE_ENV = 'test';
 process.env.SHINOBIX_QA_MEMORY_KV = '1';
@@ -415,4 +415,137 @@ test('a tournament-bound card duel pays no Legacy or Chronicle Points', async ()
     assert.equal(session.legacyCredit, undefined);
     assert.equal(session.cpCredit, undefined);
     assert.equal(out.body.chroniclePoints, undefined);
+});
+
+test('a coast card bracket distinguishes unpaid duels from the broker prizes', () => {
+    const event = { mode: 'card', petFormat: '1v1', readySeconds: 90 } as const;
+    const normal = tournamentRules(event);
+    assert.match(normal, /saved deck/i);
+    assert.match(normal, /Legacy/);
+    assert.doesNotMatch(normal, /broker|loadouts lock/i);
+    const coast = tournamentRules({ ...event, coast: true });
+    assert.match(coast, /champion picks two/i);
+    assert.doesNotMatch(coast, /no rewards/i);
+    assert.match(coast, /4 entrants/);
+    assert.match(tournamentRules({ ...event, mode: 'pet', petFormat: '2v2' }), /two pets/i);
+    assert.match(tournamentRules({ ...event, mode: '2v2' }), /both players must accept/i);
+});
+
+for (const afterWrite of [false, true]) {
+    test('a card pairing interruption ' + (afterWrite ? 'after' : 'before') + ' publication can recover', async context => {
+        const event = await create('card');
+        await unlockCards('akira', 'ren');
+        await join(event, 'akira'); await join(event, 'ren');
+        const live = await start(context, event);
+        const match = live.matches[0]!;
+        match.ready = ['akira', 'ren'];
+        await kv.set(store.TOURNAMENT_KEY, live);
+        const write = kv.set.bind(kv);
+        const failure = context.mock.method(kv, 'set', async (...args: Parameters<typeof write>) => {
+            if (args[0].startsWith('cc-pair:')) {
+                if (afterWrite) await write(...args);
+                throw new Error('Pairing interruption');
+            }
+            return write(...args);
+        });
+        await assert.rejects(store.progressTournament(live), /Pairing interruption/);
+        failure.mock.restore();
+        const saved = (await store.readTournament())!;
+        assert.equal(saved.matches[0]!.status, 'waiting');
+        assert.equal(saved.matches[0]!.cardMatchId, undefined);
+        if (afterWrite) context.mock.timers.tick(match.readyEndsAt - Date.now() + 1);
+        await store.progressTournament(saved);
+        const recovered = (await store.readTournament())!.matches[0]!;
+        assert.equal(recovered.status, 'active');
+        assert.ok(recovered.cardMatchId);
+        const pair = await kv.get<any>('cc-pair:' + recovered.cardMatchId);
+        assert.equal(pair.tournament.bracketMatchId, match.id);
+        assert.deepEqual([pair.p1Name, pair.p2Name], ['akira', 'ren']);
+    });
+}
+
+async function cardRequest(id: string, action: string) {
+    const matchHandler = (await import('../card-clash/match.js')).default as unknown as typeof handler;
+    const out = { status: 0, body: {} as any };
+    const res = { setHeader() { return res; }, status(code: number) { out.status = code; return res; }, json(b: unknown) { out.body = b; return res; }, end() { return res; } };
+    await matchHandler({ method: 'POST', body: { action, matchId: id }, headers: auth('akira'), query: {}, socket: { remoteAddress: '127.0.0.90' } } as never, res as never);
+    return out;
+}
+
+test('an unclaimed tournament pairing cannot be opened at the round deadline', async context => {
+    const { match } = await cardRound(context);
+    const id = match.cardMatchId!;
+    context.mock.timers.tick(match.endsAt - Date.now());
+    const answer = await cardRequest(id, 'state');
+    assert.equal(answer.status, 409);
+    assert.match(answer.body.error, /round/i);
+    assert.deepEqual(answer.body.session, { status: 'done', terminalReason: 'round-closed' });
+    assert.equal(await kv.get('cc-freeplay:' + id), null);
+});
+
+test('a late tournament tick cannot turn a life-point win into a missed turn after the deadline', async context => {
+    const { match, event } = await cardRound(context);
+    const id = match.cardMatchId!;
+    const { CHRONICLE_RULES_VERSION, CHRONICLE_STARTER_GRANT_IDS, createMatch, TURN_TIMEOUT_MS } = await import('../../shared/chronicle-duel.js');
+    const deck = CHRONICLE_STARTER_GRANT_IDS.slice(0, 40);
+    const state = createMatch('akira', deck, 'ren', deck, () => 0.5, match.endsAt - 1);
+    state.p1.lifePoints = 3000;
+    state.p2.lifePoints = 2000;
+    state.activePlayer = 'p1';
+    state.actedThisTurn = false;
+    state.afkStrikes = { p1: 1 };
+    const key = 'cc-freeplay:' + id;
+    await kv.set(key, { matchId: id, rulesVersion: CHRONICLE_RULES_VERSION, p1Name: 'akira', p2Name: 'ren', p1Deck: deck, p2Deck: deck,
+        status: 'active', state, createdAt: 1, updatedAt: 1, tournament: { eventId: event.id, bracketMatchId: match.id } });
+    context.mock.timers.tick(match.endsAt - Date.now() + TURN_TIMEOUT_MS);
+    await store.progressTournament((await store.readTournament())!);
+    const ended = (await store.readTournament())!;
+    assert.equal(ended.entries.find(e => e.id === ended.champion)!.members[0]!.id, 'akira');
+    assert.equal(ended.matches[0]!.reason, 'More life points at the deadline');
+    const saved = await kv.get<any>(key);
+    assert.equal(saved.status, 'done');
+    assert.equal(saved.state.winner, 'p1');
+    assert.equal(saved.state.status, 'complete');
+    assert.equal((await cardRequest(id, 'state')).status, 200);
+    assert.equal((await cardRequest(id, 'join')).status, 200);
+    assert.deepEqual(await kv.get(key), saved);
+});
+
+test('an old waiting bracket that saved only the duel id can still publish both seats', async context => {
+    const { match } = await cardRound(context);
+    const saved = (await store.readTournament())!;
+    const pending = saved.matches[0]!;
+    pending.status = 'waiting';
+    await kv.del('cc-pair:' + match.cardMatchId);
+    await store.progressTournament(saved);
+    const active = (await store.readTournament())!.matches[0]!;
+    assert.equal(active.status, 'active');
+    assert.equal(active.cardMatchId, match.cardMatchId);
+    assert.equal((await cardRequest(match.cardMatchId!, 'state')).status, 200);
+});
+
+test('an unrelated pairing cannot promote a waiting match past its ready deadline', async context => {
+    const { match } = await cardRound(context);
+    const live = (await store.readTournament())!;
+    live.matches[0]!.status = 'waiting';
+    delete live.matches[0]!.cardMatchId;
+    const key = 'cc-pair:' + match.cardMatchId;
+    const pair = await kv.get<any>(key);
+    await kv.set(key, { ...pair, p1Name: 'outsider' });
+    context.mock.timers.tick(match.readyEndsAt - Date.now() + 1);
+    await store.progressTournament(live);
+    assert.equal(live.matches[0]!.status, 'done');
+    assert.equal(live.matches[0]!.winner, null);
+    assert.equal(live.matches[0]!.cardMatchId, undefined);
+});
+
+test('a cancelled card round cannot be resumed through an older pairing', async context => {
+    const { match } = await cardRound(context);
+    const saved = (await store.readTournament())!;
+    const id = match.cardMatchId!;
+    assert.equal((await cardRequest(id, 'state')).status, 200);
+    const before = await kv.get('cc-freeplay:' + id);
+    await store.cancelTournament(saved);
+    assert.equal((await cardRequest(id, 'join')).status, 409);
+    assert.deepEqual(await kv.get('cc-freeplay:' + id), before);
 });

@@ -7,6 +7,15 @@ import { PLAYABLE_WILD_SECTOR_IDS } from './sector-geo.js';
 const roadLinked = (a: number, b: number) => sectorExits(a).some((exit) => exit.destinationSector === b);
 
 describe('tracker trail route', () => {
+    it('gives an unmapped origin a stable route with two distinct playable stops', () => {
+        const route = trackerTrailSectors('lost-trail', -1);
+        assert.deepEqual(route, trackerTrailSectors('lost-trail', -1));
+        assert.notEqual(route[0], route[1]);
+        for (const stop of route) {
+            assert.ok(PLAYABLE_WILD_SECTOR_IDS.includes(stop));
+            assert.ok(!NON_WALKABLE_SECTORS.includes(stop));
+        }
+    });
     it('follows real roads from every playable sector and never loops back', () => {
         for (const origin of PLAYABLE_WILD_SECTOR_IDS) {
             if (NON_WALKABLE_SECTORS.includes(origin)) continue;

@@ -95,7 +95,7 @@ export async function registerPartyRecord(party: StoredParty, store: KvLike = kv
     }
 }
 
-function pageIds(ids: string[], cursor: string | null, limit: number): PartyRegistryPage {
+export function pagePartyIds(ids: string[], cursor: string | null, limit: number): PartyRegistryPage {
     const ordered = [...new Set(ids)].sort();
     const start = cursor ? ordered.findIndex((id) => id > cursor) : 0;
     const offset = start < 0 ? ordered.length : start;
@@ -112,7 +112,7 @@ export async function listRegisteredPartyIds(input: {
     const store = input.store ?? kv;
     const limit = Math.max(1, Math.min(REGISTRY_PAGE_MAX, Math.floor(Number(input.limit) || 100)));
     const ids = await store.hkeys(CLAN_BOSS_PARTY_REGISTRY_KEY);
-    return pageIds(ids, input.cursor ?? null, limit);
+    return pagePartyIds(ids, input.cursor ?? null, limit);
 }
 
 function isOpenStatus(status: ClanBossParty['status']): boolean {
@@ -291,7 +291,7 @@ export function removePartyMember(party: StoredParty, slug: string, now: number)
     };
 }
 
-const PARTY_ID = /^cbp-[a-f0-9]{32}$/i;
+export const PARTY_ID = /^cbp-[a-f0-9]{32}$/i;
 
 export async function loadParty(id: string): Promise<StoredParty | null> {
     if (!PARTY_ID.test(id)) return null;
@@ -330,11 +330,12 @@ export async function createParty(input: {
     const now = input.now ?? Date.now();
     return withKvLock(partyPlayerKey(input.player.slug), async () => {
         const existing = await activePartyForPlayer(input.player.slug, true);
-        if (existing && existing.status !== 'completed') return existing;
-        if (existing?.status === 'completed') await kv.del(partyPlayerKey(input.player.slug));
+        if (existing) return existing;
         const party = createPartyRecord({ ...input, now });
-        await saveParty(party);
+        // Bind while holding the player's lock, before exposing a new roster.
+        // A failed binding cannot strand an invisible seat in a live party.
         await kv.set(partyPlayerKey(input.player.slug), party.id, { ex: CLAN_BOSS_PARTY_TTL });
+        await saveParty(party);
         return party;
     }, { failClosed: true });
 }
@@ -400,6 +401,15 @@ export async function clearPartyPlayerIndex(slug: string, expectedPartyId: strin
     return store.delIfEqual(partyPlayerKey(slug), expectedPartyId);
 }
 
+// Cleanup can run after a successful rejoin to the very same party.
+// Serialize that case with join and check membership again under the lock.
+export async function clearDepartedPartyIndex(slug: string, partyId: string): Promise<void> {
+    await withKvLock(partyPlayerKey(slug), async () => {
+        const party = await loadParty(partyId);
+        if (!party?.members.some((member) => member.slug === slug)) await clearPartyPlayerIndex(slug, partyId);
+    }, { failClosed: true });
+}
+
 export async function clearPartyMemberIndices(party: StoredParty, except: string[] = [], store: KvLike = kv): Promise<void> {
     const keep = new Set(except);
     await Promise.all(party.members
@@ -407,22 +417,19 @@ export async function clearPartyMemberIndices(party: StoredParty, except: string
         .map((member) => clearPartyPlayerIndex(member.slug, party.id, store).catch(() => false)));
 }
 
-export async function addPartyInvitation(slug: string, partyId: string): Promise<void> {
+// A request receipt can outlive a decline, a kick and a new invitation to
+// the same party. Reconcile the index from the latest roster under its own lock.
+export async function syncPartyInvitation(slug: string, partyId: string): Promise<void> {
     const key = partyInviteKey(slug);
     await withKvLock(key, async () => {
-        const existing = (await kv.get<string[]>(key)) ?? [];
-        await kv.set(key, [partyId, ...existing.filter((id) => id !== partyId)].slice(0, INVITE_CAP), { ex: CLAN_BOSS_PARTY_TTL });
-    });
-}
-
-export async function removePartyInvitation(slug: string, partyId: string): Promise<void> {
-    const key = partyInviteKey(slug);
-    await withKvLock(key, async () => {
-        const existing = (await kv.get<string[]>(key)) ?? [];
+        const [party, index] = await Promise.all([loadParty(partyId), kv.get<string[]>(key)]);
+        const existing = index ?? [];
         const next = existing.filter((id) => id !== partyId);
-        if (next.length) await kv.set(key, next, { ex: CLAN_BOSS_PARTY_TTL });
+        if (party && isOpenStatus(party.status) && party.invitedSlugs.includes(slug)) next.unshift(partyId);
+        else if (next.length === existing.length) return;
+        if (next.length) await kv.set(key, next.slice(0, INVITE_CAP), { ex: CLAN_BOSS_PARTY_TTL });
         else await kv.del(key);
-    });
+    }, { failClosed: true });
 }
 
 async function loadPartyList(ids: string[]): Promise<StoredParty[]> {
@@ -433,9 +440,11 @@ async function loadPartyList(ids: string[]): Promise<StoredParty[]> {
 }
 
 export async function partyEnvelope(player: PartyViewerContext, now = Date.now()): Promise<ClanBossPartyEnvelope> {
-    const own = await activePartyForPlayer(player.slug);
+    // A join can be between its player binding and roster writes. Polls
+    // must not remove the binding while the join still owns its lock.
+    const own = await activePartyForPlayer(player.slug, false, true);
     const inviteIds = (await kv.get<string[]>(partyInviteKey(player.slug))) ?? [];
-    const invitations = (await loadPartyList(inviteIds)).filter((party) => isOpenStatus(party.status) && party.clanName === player.clanName && party.invitedSlugs.includes(player.slug));
+    const indexed = await loadPartyList(inviteIds);
     const clanRegistry = await kv.hgetall<Record<string, { createdAt?: number }>>(partyClanRegistryKey(player.clanName)).catch(() => null);
     // The clan registry is the only list read here. A whole-keyspace scan used to
     // run whenever it was empty, which is the normal state of a clan with no open
@@ -445,7 +454,13 @@ export async function partyEnvelope(player: PartyViewerContext, now = Date.now()
     const candidateIds = Object.entries(clanRegistry ?? {})
         .sort((a, b) => Number(a[1]?.createdAt ?? 0) - Number(b[1]?.createdAt ?? 0) || a[0].localeCompare(b[0]))
         .map(([id]) => id);
-    const publicParties = (await loadPartyList(candidateIds))
+    // The player index is a shortcut. Recover a missed publication from
+    // the same clan records already fetched for the public list.
+    const candidates = await loadPartyList(candidateIds);
+    const invitations = [...new Map([...indexed, ...candidates].map((party) => [party.id, party])).values()]
+        .filter((party) => isOpenStatus(party.status) && party.clanName === player.clanName && party.invitedSlugs.includes(player.slug))
+        .slice(0, INVITE_CAP);
+    const publicParties = candidates
         .filter((party) => party.clanName === player.clanName && party.visibility === 'public' && isOpenStatus(party.status) && party.members.length < CLAN_BOSS_PARTY_MAX)
         .sort((a, b) => a.createdAt - b.createdAt)
         .slice(0, 12);
@@ -490,13 +505,13 @@ export async function heartbeatParty(partyId: string, slug: string, now = Date.n
         const members = party.members.map((member) => {
             if (member.slug !== slug) return member;
             found = true;
-            return { ...member, lastSeenAt: now };
+            return { ...member, lastSeenAt: Math.max(member.lastSeenAt, now) };
         });
         if (!found) return party;
-        const next = { ...party, members, updatedAt: now };
+        const next = { ...party, members, updatedAt: Math.max(party.updatedAt, now) };
         await saveParty(next);
         return next;
-    });
+    }, { failClosed: true });
     // Keep the party -> player lock order out of the party critical section.
     // A join takes the player lock before the party lock, so nesting them here
     // would otherwise create an avoidable inverse-order contention cycle.
@@ -641,7 +656,7 @@ export async function reconcileClanBossPartyRegistry(input: {
 } = {}): Promise<PartyRegistrySweepResult> {
     const store = input.store ?? kv;
     const entries = (await store.hgetall<Record<string, PartyRegistryEntry>>(CLAN_BOSS_PARTY_REGISTRY_KEY)) ?? {};
-    const page = pageIds(Object.keys(entries), input.cursor ?? null, Math.max(1, Math.min(REGISTRY_PAGE_MAX, Math.floor(Number(input.limit) || 250))));
+    const page = pagePartyIds(Object.keys(entries), input.cursor ?? null, Math.max(1, Math.min(REGISTRY_PAGE_MAX, Math.floor(Number(input.limit) || 250))));
     let repaired = 0;
     let removed = 0;
     let terminalIndicesCleared = 0;

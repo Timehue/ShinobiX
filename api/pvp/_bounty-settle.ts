@@ -48,6 +48,8 @@ export type BountySettlement = {
     amount: number;
     /** The attacker's new save version when this wrote their save, else null. */
     saveVersion: number | null;
+    /** Same write as saveVersion. The KO may predate a separate spend. */
+    character?: Record<string, unknown>;
 };
 
 const NOTHING: BountySettlement = { amount: 0, saveVersion: null };
@@ -117,7 +119,7 @@ export async function settleBountyForSessionlessKill(args: {
                 { winner: args.attackerSlug, target: args.victimSlug, amount, via: 'sleeper-ko' },
                 { ex: 30 * 24 * 60 * 60 } as never,
             ).catch(() => undefined);
-            return { amount, saveVersion: paid.saveVersion };
+            return { amount, saveVersion: paid.saveVersion, character: paid.character };
         }, { failClosed: true });
     } catch {
         // Lock contention or a KV blip. The KO already committed. Either the

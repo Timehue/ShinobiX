@@ -16,7 +16,7 @@ test('growth specializes beyond five with rounded previews, persisted investment
         save.character = { ...save.character, pets: [pet] };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(save.character, version);
-        await route.fulfill({ json: { ok: true, pet, character: save.character, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, action: body.action, pet, character: save.character, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'pets');
     const openGrowth = () => page.getByRole('navigation', { name: 'Pet Yard activities' }).getByRole('button', { name: /Growth & training/ }).click();
@@ -59,7 +59,7 @@ test('feeding displays the shared allowance, keeps stack counts and leaves no-XP
         save.character = { ...save.character, pets: [pet], itemStacks: [{ itemId: 'pet-treat', count: 11 }, { itemId: 'golden-apple', count: 3 }] };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(save.character, version);
-        await route.fulfill({ json: { ok: true, pet, character: save.character, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, action: body.action, requestId: body.requestId, replayed: false, pet, character: save.character, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'pets');
     const foods = page.locator('.pet-feed-grid');
@@ -73,4 +73,66 @@ test('feeding displays the shared allowance, keeps stack counts and leaves no-XP
     await expect(page.getByText(/Petting is happiness care only \(\+0 XP\)/)).toBeVisible();
     await expect(foods.getByRole('button', { name: /Golden Apple/ })).toContainText('3');
     await page.locator('.pet-feed-panel').screenshot({ path: testInfo.outputPath('food-allowance.png') });
+});
+
+test('training includes mastery and morale and then displays the amount sealed by the server', async ({ page }) => {
+    const save = uiAuditSave();
+    const pet = normalizePetGrowth({ ...STARTER_PETS[0].pet, trait: 'Lucky', level: 10, xp: 0, happiness: 100 });
+    save.character = { ...save.character, pets: [pet], activePetId: pet.id, profession: 'petTamer', masterySpec: { 'train-xp': 3 } };
+    const runtime = await installUiAuditRuntime(page, save);
+    await page.route('**/api/village/war-debuff?*', route => route.fulfill({
+        json: { warLossDebuffUntil: Date.now() + 3_600_000 },
+    }));
+    const starts: unknown[] = [];
+    await page.route('**/api/pet/progress', async route => {
+        if (route.request().method() === 'GET') return route.fulfill({ json: { prodigy: { available: false } } });
+        const body = route.request().postDataJSON();
+        starts.push(body);
+        // The rally ended between the estimate and the server accepting the timer.
+        const trained = { ...pet, training: { type: 'bond', endsAt: Date.now() + 12_000_000, durationMs: 14_400_000, sealedXp: 543 } };
+        save.character = { ...save.character, pets: [trained] };
+        const version = runtime.currentVersion() + 1;
+        runtime.commitServerCharacter(save.character, version);
+        return route.fulfill({ json: { ok: true, action: body.action, pet: trained, character: save.character, _saveVersion: version } });
+    });
+    await expectUiAuditBoot(page, runtime, 'pets');
+    await page.getByRole('navigation', { name: 'Pet Yard activities' }).getByRole('button', { name: /Growth & training/ }).click();
+    const panel = page.locator('.pet-training-panel');
+    await expect(panel).toContainText('Estimated +45 XP');
+    await panel.getByLabel('Duration', { exact: true }).selectOption('14400000');
+    await expect(panel).toContainText('Estimated +597 XP');
+    await panel.getByRole('button', { name: 'Start training', exact: true }).click();
+    await expect(panel.locator('.training-in-progress')).toContainText('543 XP');
+    await expect(panel).not.toContainText('597 XP');
+    expect(starts).toEqual([expect.objectContaining({ action: 'start-training', petId: pet.id, focus: 'bond', durationMs: 14_400_000 })]);
+});
+
+test('a spent PvE piece can be cleared and replaced by another owned copy', async ({ page }) => {
+    const save = uiAuditSave();
+    const itemId = 'pve-frenzy-claw';
+    const pet = normalizePetGrowth({ ...STARTER_PETS[0].pet, level: 30, loadout: { pve: itemId, pveDurability: 0 } });
+    save.character = { ...save.character, pets: [pet], activePetId: pet.id, itemStacks: [{ itemId, count: 1 }] };
+    const runtime = await installUiAuditRuntime(page, save);
+    const changes: string[] = [];
+    await page.route('**/api/pet/progress', async route => {
+        if (route.request().method() === 'GET') return route.fulfill({ json: { prodigy: { available: false } } });
+        const body = route.request().postDataJSON();
+        changes.push(body.slot + '/' + (body.itemId || 'empty'));
+        const equipped = { ...pet, loadout: body.itemId ? { pve: body.itemId, pveDurability: 20 } : {} };
+        save.character = { ...save.character, pets: [equipped], itemStacks: body.itemId ? [] : [{ itemId, count: 1 }] };
+        const version = runtime.currentVersion() + 1;
+        runtime.commitServerCharacter(save.character, version);
+        return route.fulfill({ json: { ok: true, action: body.action, pet: equipped, character: save.character, _saveVersion: version } });
+    });
+    await expectUiAuditBoot(page, runtime, 'pets');
+    await page.getByRole('navigation', { name: 'Pet Yard activities' }).getByRole('button', { name: /Equipment/ }).click();
+    const gear = page.locator('#pet-pve-gear');
+    await expect(page.getByText('Spent · no bonus')).toBeVisible();
+    await expect(gear.locator('option:checked')).toContainText('spent');
+    await gear.selectOption('');
+    await expect(page.getByText(/Choose None to clear spent gear/)).toHaveCount(0);
+    await expect(gear).toHaveValue('');
+    await gear.selectOption(itemId);
+    await expect(page.getByText('20/20 summons left')).toBeVisible();
+    expect(changes).toEqual(['pve/empty', 'pve/' + itemId]);
 });

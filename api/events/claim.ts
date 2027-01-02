@@ -28,7 +28,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     error: claimed.reason === 'inventory-full' ? INVENTORY_FULL_ERROR : claimed.reason,
                 };
             }
-            return { ok: true as const, character: claimed.character, value: { alreadyClaimed: claimed.alreadyClaimed } };
+            // An older save can already own the item but still need its first receipt.
+            return { ok: true as const, character: claimed.character, write: claimed.character !== character, value: { alreadyClaimed: claimed.alreadyClaimed } };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });

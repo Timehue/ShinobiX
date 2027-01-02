@@ -60,7 +60,7 @@ describe("the clan cache and Sunscar Exchange ask for quiet before they adopt th
 
     it("Sunscar Exchange: a buy or cancel registers the listed item before the request", () => {
         const source = read("../components/SunscarExchange.tsx");
-        const start = source.indexOf("async function run(action: ExchangeRequest)");
+        const start = source.indexOf("async function run(action: ExchangeRequest, background = false)");
         assert.ok(start >= 0, "run moved; update this guard");
         const quiet = source.indexOf("expectGearDropReveal(selected.asset.id)", start);
         const request = source.indexOf("await requestExchange(character.name, action, signal, marketQuery)", start);

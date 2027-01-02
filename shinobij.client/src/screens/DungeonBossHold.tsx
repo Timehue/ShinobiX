@@ -46,7 +46,7 @@ export default function DungeonBossHold({ hold, bossName, character, creatorCard
     if (dueling) {
         return <DungeonPetBattle key={`hold-pet-${attempt}`} character={character}
             encounter={{ kind: "dungeon-seal", runToken: hold.runToken, slot: "hold" }} enemyOwner={bossName}
-            onVersionedCharacter={onVersionedCharacter} onWin={won} onLeave={backToPrompt} sharedImages={sharedImages} />;
+            onVersionedCharacter={onVersionedCharacter} onWin={won} onLeave={backToPrompt} onCancel={() => setDueling(false)} sharedImages={sharedImages} />;
     }
     const duel = card ? "Card duel" : "beast duel";
     return (

@@ -19,7 +19,7 @@ export interface GameNotification {
     /** Click target. Omitted ⇒ the chip is informational (not navigable). */
     screen?: Screen;
     /** Optional destination within a multi-tab screen ("reckoning" = World Crisis Level 80). */
-    targetView?: "territory" | "reckoning";
+    targetView?: "territory" | "reckoning" | "tournaments";
     /** Tooltip; defaults to "Go to <label>" for navigable chips. */
     title?: string;
 }
@@ -147,7 +147,7 @@ export interface NotifInputs {
     /** Active village war the player's village is fighting, or null. */
     villageWar: { enemy: string; pending: boolean } | null;
     /** A live arena tournament, or null. */
-    tournament: { name: string } | null;
+    tournament: { name: string; signup?: boolean } | null;
 }
 
 /**
@@ -214,7 +214,8 @@ export function buildNotifications(inputs: NotifInputs): GameNotification[] {
         out.push({
             id: "tournament",
             icon: "crown",
-            label: inputs.tournament.name ? `Tournament: ${inputs.tournament.name}` : "Tournament live",
+            targetView: "tournaments",
+            label: inputs.tournament.signup ? "Tournament signup" : inputs.tournament.name ? `Tournament: ${inputs.tournament.name}` : "Tournament live",
             tone: "event",
             screen: "arenaDistrict",
         });

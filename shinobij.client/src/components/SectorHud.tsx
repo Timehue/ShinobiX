@@ -12,6 +12,7 @@ import type { WorldSectorCommandPanelProps } from './WorldSectorCommandPanel.typ
 
 export function SectorHud(props: WorldSectorCommandPanelProps & {
     rosterState: SectorRosterState; playerAction: SectorPlayerActionState;
+    huntRequest?: 'read' | 'choice' | null;
     onPlayerAction: (key: string, sector: number, intent: SectorPlayerIntent, originCurrent?: () => boolean) => void;
     /** The viewer's character name, so sector chat can tell their own lines apart. */
     chatName?: string;
@@ -59,8 +60,9 @@ export function SectorHud(props: WorldSectorCommandPanelProps & {
             {props.roadNote}
             {props.gathering?.hydrated && <span className="sector-hud-summary">Shared sector pool: {gatherDepleted ? 'Gathering depleted' : `${Math.max(0, props.gathering.exploresCap - props.gathering.exploresUsed).toLocaleString()} explores left`}</span>}
             {territory?.isOwned && !territory.breached && <span className="sector-hud-summary">{territory.ownerLabel}</span>}
-            {hunt && <button type="button" disabled={!present} onClick={onHunt}>
-                {hunt.ready ? 'Fight' : 'Track'} {hunt.targetName}</button>}
+            {hunt && <button type="button" disabled={!present || !!props.huntRequest} aria-busy={!!props.huntRequest} onClick={onHunt}>
+                {props.huntRequest === 'read' ? 'Checking trail…' : props.huntRequest === 'choice' ? 'Saving choice…'
+                    : <>{hunt.step === 'pack' ? 'Fight pack ·' : hunt.step === 'target' ? 'Fight' : 'Track'} {hunt.targetName}</>}</button>}
             {sectorContest && <button type="button" className="sector-hud-contest"
                 disabled={!present || !villageWarAdmissionOpen} onClick={onOpenSectorContest}>
                 Contested · {sectorContestLabel(sectorContest.winCondition)}</button>}

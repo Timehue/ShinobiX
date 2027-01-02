@@ -163,3 +163,134 @@ test('a level match with a score is a draw, and the deposit is open to both clan
     assert.equal((await hill.harvestCoastHillDeposit('fr2', sent.match.id, row!.endedAt! + 1, ledge)).ok, true);
     assert.equal((await hill.harvestCoastHillDeposit('sg3', sent.match.id, row!.endedAt! + 1, ledge)).ok, true);
 });
+
+const party = (stem: string) => [1, 2, 3, 4].map(i => stem + i);
+
+test('two invitations for the same clan cannot both reserve it', async () => {
+    const now = 3_600_000_000_000;
+    await clan('Ternstone', 'ts1', party('ts'));
+    await clan('Galecrest', 'gc1', party('gc'));
+    await clan('Plume Isle', 'pi1', party('pi'));
+    const results = await Promise.all(['ts', 'gc'].map(stem =>
+        hill.challengeCoastHill(stem + '1', { clan: 'Plume Isle', roster: party(stem) }, now)));
+    assert.equal(results.filter(r => r.ok).length, 1);
+    assert.ok(results.some(r => !r.ok && r.code === 'target-busy'));
+    assert.equal((await hill.coastHillView('pi1', now)).matches.length, 1);
+    const retry = await hill.challengeCoastHill('pi1', { clan: 'Galecrest', roster: party('pi') },
+        now + rules.HILL_CHALLENGE_MS + 1);
+    assert.ok(retry.ok, 'an expired challenge cannot require a separate poll to free the clan');
+});
+
+test('a broken hill does not stop another match advancing on the same scheduled tick', async () => {
+    const now = 3_700_000_000_000;
+    const pending = [];
+    for (const [a, b] of [['ka', 'kb'], ['kc', 'kd']] as const) {
+        await clan('Village ' + a, a + '1', party(a));
+        await clan('Village ' + b, b + '1', party(b));
+        const sent = await hill.challengeCoastHill(a + '1', { clan: 'Village ' + b, roster: party(a) }, now);
+        assert.ok(sent.ok);
+        pending.push(sent.match.id);
+        const accept = await hill.answerCoastHill(b + '1', { id: sent.match.id, accept: true, roster: party(b) }, now);
+        assert.ok(accept.ok);
+    }
+    const tick = now + rules.HILL_NOTICE_MS + 2_000;
+    await hill.tickCoastHills(tick, rosters => {
+        if (rosters.challenger.includes('ka1')) throw new Error('presence unavailable for one match');
+        return [];
+    });
+    const advanced = await kv.get<import('./_hill.js').CoastHillMatch>(hill.coastHillKey(pending[1]!));
+    assert.equal(advanced?.status, 'live');
+    assert.equal(advanced?.lastTickAt, tick);
+    await hill.tickCoastHills(tick + 1_000, at({}));
+    assert.equal((await kv.get<{ status: string }>(hill.coastHillKey(pending[0]!)))?.status, 'live');
+});
+
+test('the harvest receipt survives a lost day marker and a retry across midnight', async () => {
+    const midnight = Date.UTC(2091, 1, 11);
+    const now = midnight - 2 * MIN;
+    const place = { sector: rules.HILL_SECTOR, tile: rules.HILL_DEPOSIT_TILE };
+    await clan('Bright Marsh', 'bm1', party('bm'));
+    await clan('Mist Pass', 'mp1', party('mp'));
+    const sent = await hill.challengeCoastHill('bm1', { clan: 'Mist Pass', roster: party('bm') }, now - rules.HILL_MATCH_MS);
+    assert.ok(sent.ok);
+    const match = { ...sent.match, status: 'done' as const, winner: 'challenger' as const,
+        score: { ...sent.match.score, points: { challenger: 4, defender: 0 } }, endedAt: now };
+    const secondId = match.id + '-later';
+    await kv.set(hill.coastHillKey(match.id), match);
+    await kv.set(hill.coastHillKey(secondId), { ...match, id: secondId });
+    const key = 'coast:hill:clan:' + match.challenger.clanSlug;
+    await kv.set(key, [match.id, secondId]);
+    for (const slug of ['bm1', 'bm2']) {
+        const first = await hill.harvestCoastHillDeposit(slug, match.id, now + 1, place);
+        assert.ok(first.ok && !first.replayed);
+    }
+    // The durable save can be committed just before the daily index write is interrupted.
+    await kv.del('coast:hill:paid:bm1:' + new Date(now).toISOString().slice(0, 10));
+    const other = await hill.harvestCoastHillDeposit('bm1', secondId, now + 2, place);
+    assert.ok(!other.ok && other.code === 'daily-paid');
+    const view = await hill.coastHillView('bm2', now + 2);
+    assert.equal(view.matches.find(m => m.id === secondId)?.harvest, 'daily-paid');
+    const retry = await hill.harvestCoastHillDeposit('bm2', match.id, midnight + 1, place);
+    assert.ok(retry.ok && retry.replayed);
+    const fresh = await hill.harvestCoastHillDeposit('bm2', secondId, midnight + 2, place);
+    assert.ok(fresh.ok && !fresh.replayed);
+    assert.equal(fresh.character.tideCoins, 2 * rules.HILL_DEPOSIT_TIDE_COINS);
+    const old = await hill.harvestCoastHillDeposit('bm2', match.id, midnight + 3, place);
+    assert.ok(old.ok && old.replayed);
+    assert.equal(old._saveVersion, fresh._saveVersion);
+});
+
+
+test('only the eight players currently standing on the High Sill can score, including new arrivals', async t => {
+    const { onlineStore } = await import('../_realtime/online-store.js');
+    const now = Date.now();
+    const { HILL_SECTOR: sector, HILLS, HILL_CAPTURE_MS: capture } = rules;
+    const tile = HILLS[0]!.tile;
+    const id = 'travel-on-hill';
+    const row: import('./_hill.js').CoastHillMatch = {
+        id, status: 'live', challenger: { clan: 'Fir', clanSlug: 'fir', roster: party('frw') },
+        defender: { clan: 'Ash', clanSlug: 'ash', roster: party('ash') },
+        createdAt: now - 2 * rules.HILL_NOTICE_MS, answerBy: now, startsAt: now,
+        endsAt: now + rules.HILL_MATCH_MS, lastTickAt: now, score: rules.freshHillScore(), harvested: [],
+    };
+    await kv.set(hill.coastHillKey(id), row);
+    t.after(() => { for (const name of ['frw1', 'ash1', 'observer']) onlineStore.remove(name); });
+    const leaving = onlineStore.upsert({ name: 'frw1', character: null, sector, tile });
+    assert.equal(rules.onHill(HILLS[0]!, leaving.tile), true);
+    assert.ok(onlineStore.startTravel('frw1', sector - 1, now + 30_000, sector, 0));
+    onlineStore.upsert({ name: 'observer', character: null, sector, tile });
+    onlineStore.upsert({ name: 'ash1', character: null, sector: sector - 1, tile: 0 });
+    assert.ok(onlineStore.startTravel('ash1', sector, now + 2 * capture, sector - 1, tile));
+
+    const first = await hill.tickCoastHill(id, now + capture);
+    assert.deepEqual(first?.score, rules.freshHillScore(), 'a departure tile and an observer cannot capture');
+    // The destination becomes current without requiring another heartbeat.
+    const second = await hill.tickCoastHill(id, now + 3 * capture);
+    assert.equal(second?.score.holder, 'defender');
+    const third = await hill.tickCoastHill(id, now + 4 * capture);
+    assert.deepEqual(third?.score.points, { challenger: 0, defender: 1 });
+});
+
+test('a player who has started traveling cannot harvest at the departure tile', async t => {
+    const { onlineStore } = await import('../_realtime/online-store.js');
+    const now = Date.now(), id = 'travel-at-ledge';
+    const sector = rules.HILL_SECTOR, tile = rules.HILL_DEPOSIT_TILE;
+    const name = 'vio1';
+    await clan('Violet Isle', name, party('vio'));
+    await kv.set(hill.coastHillKey(id), {
+        id, status: 'done', challenger: { clan: 'Violet Isle', clanSlug: 'violetisle', roster: party('vio') },
+        defender: { clan: 'West', clanSlug: 'west', roster: party('west') }, winner: 'challenger',
+        endedAt: now - 1, score: { ...rules.freshHillScore(), points: { challenger: 60, defender: 0 } }, harvested: [],
+    });
+    t.after(() => onlineStore.remove(name));
+    const here = onlineStore.upsert({ name, character: null, sector, tile });
+    assert.equal(here.tile, tile);
+    assert.ok(onlineStore.startTravel(name, sector - 1, now + 30_000, sector, 0));
+    const before = await kv.get('save:' + name);
+    const refused = await hill.harvestCoastHillDeposit(name, id, now + 1);
+    assert.ok(!refused.ok && refused.code === 'not-at-deposit');
+    assert.deepEqual(await kv.get('save:' + name), before);
+    const invalid = await hill.harvestCoastHillDeposit(name, id, now + 2, { sector, tile: Number.NaN });
+    assert.ok(!invalid.ok && invalid.code === 'not-at-deposit');
+    assert.equal((await hill.harvestCoastHillDeposit(name, id, now + 3, { sector, tile })).ok, true);
+});

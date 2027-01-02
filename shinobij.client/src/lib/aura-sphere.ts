@@ -41,8 +41,9 @@ function getAuraSphereBonuses(character: Pick<Character, "auraSphereLevel">) {
         rankName: auraSphereRankName(level),
         regen: level >= 300 ? 5 : level >= 150 ? 2 : level >= 100 ? 2 : level >= 1 ? 1 : 0,
         missionRewardPercent: level >= 100 ? 1 : level >= 50 ? 2 : 0,
-        jutsuTrainingSpeedPercent: level >= 250 ? 5 : level >= 150 ? 5 : 0,
-        jutsuXpPercent: level >= 250 ? 5 : 0,
+        // Both tiers shorten Ryo training. Neither grants mastery XP.
+        jutsuTrainingSpeedPercent: level >= 250 ? 10 : level >= 150 ? 5 : 0,
+        jutsuXpPercent: 0,
         pveDamagePercent: level >= 300 ? 5 : 0,
         avatarAura: level >= 200,
     };

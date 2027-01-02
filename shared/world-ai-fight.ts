@@ -132,6 +132,24 @@ export type WorldAiFightPendingOutcome = {
     createdAt: number;
 };
 
+/** Count distinct server confirmations for one exact attempt, including all
+ * earlier waves of that attempt when the map resumes after a reload. */
+export function worldContextWinProofCount(
+    character: object,
+    expected: { kind: 'questbook-boss' | 'story-reckoning'; sourceId: string; stage: number; sealVersion: string },
+): number {
+    const rows = (character as Record<string, unknown>).worldAiContextWins;
+    const wins = Array.isArray(rows) ? rows as Array<Record<string, unknown>> : [];
+    const proofs = new Set<string>();
+    for (const entry of wins) {
+        if (entry?.kind !== expected.kind || entry.sourceId !== expected.sourceId
+            || (entry.stage !== expected.stage && entry.stage !== String(expected.stage))
+            || String(entry.sealVersion ?? '') !== expected.sealVersion) continue;
+        if (typeof entry.proofId === 'string' && entry.proofId.trim()) proofs.add(entry.proofId.trim());
+    }
+    return proofs.size;
+}
+
 export function isWorldAiFightKind(value: unknown): value is WorldAiFightKind {
     return typeof value === 'string' && (WORLD_AI_FIGHT_KINDS as readonly string[]).includes(value);
 }

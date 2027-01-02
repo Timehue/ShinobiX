@@ -44,6 +44,6 @@ test("the dungeon settle passes the granted piece through, and omits it when the
     assert.equal((await mutateDungeonRunServer("Kiri", "settle", "run1")).gearDropItemId, "cloth-hood-s1");
     reply({ ok: true, token: "run1", character: { name: "Kiri" }, _saveVersion: 4 });
     assert.equal("gearDropItemId" in (await mutateDungeonRunServer("Kiri", "settle", "run1")), false);
-    reply({ ok: true, token: "run1", character: { name: "Kiri" }, gearDrop: { itemId: 7 } });
+    reply({ ok: true, token: "run1", character: { name: "Kiri" }, _saveVersion: 4, gearDrop: { itemId: 7 } });
     assert.equal("gearDropItemId" in (await mutateDungeonRunServer("Kiri", "settle", "run1")), false);
 });

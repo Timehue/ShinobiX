@@ -9,7 +9,7 @@ import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { fieldMissionById, hasDailyMissionSlot, huntMissionById } from './_mission-catalog.js';
 import { canPlayerReceiveMission, missionEligibilityFailureBody } from './_eligibility.js';
 import { utcDateKey } from './_progress.js';
-import { cleanMissionProgressReceipt, missionProgressReceiptKey } from './_mission-progress-receipt.js';
+import { fieldProgressForRun, missionProgressReceiptKey } from './_mission-progress-receipt.js';
 import {
     newFieldMissionRun,
     serverFieldMissionRun,
@@ -42,12 +42,13 @@ async function projectRunProgress(
     run: ServerFieldMissionRun,
     fallback: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-    const receipt = cleanMissionProgressReceipt(await kv.get(missionProgressReceiptKey(playerName, missionId)).catch(() => null));
-    if (!receipt || receipt.runId !== run.runId) return fallback;
+    // Saved counters may still describe a previous run. A read error must fail
+    // the refresh instead of masquerading as an empty contract.
+    const receipt = fieldProgressForRun(await kv.get(missionProgressReceiptKey(playerName, missionId)), playerName, missionId, run.runId);
     return {
         ...fallback,
-        [missionId]: receipt.exploreCount,
-        [`${missionId}:raids`]: receipt.raidCount,
+        [missionId]: receipt?.exploreCount ?? 0,
+        [`${missionId}:raids`]: receipt?.raidCount ?? 0,
     };
 }
 

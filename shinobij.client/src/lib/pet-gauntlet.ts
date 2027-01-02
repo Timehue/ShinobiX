@@ -26,6 +26,7 @@ import { rawPetPool } from "../data/pet-pool";
 import { balanceBuiltInPetTemplate } from "./pet-balance";
 import { derivePetRole, type PetRole } from "./pet-roles";
 import { petStripVariant } from "./pet-presentation-keys";
+import { gauntletDrawLabel } from "./pet-gauntlet-rolls";
 
 // ── Tunables ─────────────────────────────────────────────────────────────────
 // The in-run shop currency is VALOR — a run-local resource you earn by winning
@@ -78,18 +79,13 @@ function hashSeed(...nums: number[]): number {
 }
 // ── Rolls ────────────────────────────────────────────────────────────────────
 // Every random value a run uses is a named DRAW: the shop and relic shelf for a
-// round and reroll count, the round"s enemy squad, and each fight attempt (keyed
+// round and reroll count, the round’s enemy squad, and each fight attempt (keyed
 // on the hearts left, so a retry after a loss rolls a new fight). A rewarded run
 // carries `draws`, which the server reveals one step at a time, only after the
 // choices before that step are locked in (api/pet/gauntlet.ts, action "draw").
 // A local practice run, and a run sealed before 2026-12-17, carries one `seed`
 // instead, and every draw is derived from it exactly as before.
-export const gauntletDrawLabel = {
-    shop: (round: number, rerolls: number) => `shop:${round}:${rerolls}`,
-    relic: (round: number, rerolls: number) => `relic:${round}:${rerolls}`,
-    enemy: (round: number) => `enemy:${round}`,
-    fight: (round: number, hearts: number) => `fight:${round}:${hearts}`,
-};
+export { gauntletDrawLabel };
 /** The pre-2026-12-17 single-seed derivation of a draw (bit-for-bit the old rolls). */
 export function seededGauntletDraw(seed: number, label: string): number {
     const s = seed >>> 0;
@@ -113,7 +109,7 @@ export function gauntletDraw(run: { seed?: number; draws?: Record<string, number
     if (typeof run.seed === "number") return seededGauntletDraw(run.seed, label);
     throw new GauntletDrawPendingError(label);
 }
-/** The board-fight seed for the current round"s current attempt. */
+/** The board-fight seed for the current round’s current attempt. */
 export function gauntletFightSeed(run: { seed?: number; draws?: Record<string, number>; round: number; hearts: number }): number {
     return gauntletDraw(run, gauntletDrawLabel.fight(run.round, run.hearts));
 }
@@ -377,6 +373,7 @@ export function startGauntletRun(source: number | Record<string, number>): Gaunt
 /** Buy shop offer #i into the roster (if affordable + room). */
 export function buyOffer(run: GauntletRun, offerIndex: number): GauntletRun {
     if (run.status !== "drafting") return run;
+    if (!Number.isInteger(offerIndex)) return run;
     const offer = run.shop[offerIndex];
     if (!offer) return run;
     // MERGE: if you already hold this pet, level the existing copy up instead of
@@ -432,6 +429,7 @@ export function wouldMerge(run: GauntletRun, template: Pet): boolean {
 /** Buy a Valor shop item (Mend heals a heart; the rest add a run-wide squad buff). */
 export function buyItem(run: GauntletRun, itemId: GauntletItemId): GauntletRun {
     if (run.status !== "drafting") return run;
+    if (typeof itemId !== "string" || !Object.prototype.hasOwnProperty.call(GAUNTLET_ITEM_BY_ID, itemId)) return run;
     const def = GAUNTLET_ITEM_BY_ID[itemId];
     if (!def) return run;
     const owned = run.itemsBought[itemId] ?? 0;
@@ -481,7 +479,7 @@ export function buyPremium(run: GauntletRun, kind: "fateShard" | "boneCharm"): G
         if (run.boughtFateShard || run.valor < GAUNTLET_SHARD_COST) return run;
         return { ...run, valor: run.valor - GAUNTLET_SHARD_COST, boughtFateShard: true };
     }
-    if (run.boughtBoneCharm || run.valor < GAUNTLET_CHARM_COST) return run;
+    if (kind !== "boneCharm" || run.boughtBoneCharm || run.valor < GAUNTLET_CHARM_COST) return run;
     return { ...run, valor: run.valor - GAUNTLET_CHARM_COST, boughtBoneCharm: true };
 }
 
@@ -540,7 +538,7 @@ export function releasePet(run: GauntletRun, petId: string): GauntletRun {
 /** Set which roster pets are fielded (clamped to FIELD_CAP, order = lead first). */
 export function setField(run: GauntletRun, fieldIds: string[]): GauntletRun {
     if (run.status !== "drafting") return run;
-    const valid = fieldIds.filter((id) => run.roster.some((p) => p.id === id)).slice(0, GAUNTLET_FIELD_CAP);
+    const valid = [...new Set(fieldIds)].filter((id) => run.roster.some((p) => p.id === id)).slice(0, GAUNTLET_FIELD_CAP);
     return { ...run, fieldIds: valid };
 }
 

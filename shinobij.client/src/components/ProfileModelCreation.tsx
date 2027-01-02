@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { modelJobIdPattern } from '../../../shared/avatar-model-job';
+import { capturePlayerSession } from '../authFetch';
 import { checkText } from '../lib/model-check-text';
 import { MODEL_MEDALLIONS, MODEL_WEAPONS, type ModelWeapon } from '../../../shared/model-medallions';
 import { heldUnits } from '../../../shared/stacked-materials';
@@ -21,6 +22,7 @@ function limitMessage(result: { error?: unknown; code?: unknown }) {
 export function ProfileModelCreation({ name, backpack, onCreated }: {
     name: string; backpack: Pick<Character, 'inventory' | 'itemStacks' | 'avatarImage'>; onCreated: (id: string | null) => void;
 }) {
+    const [sameSession] = useState(capturePlayerSession);
     const picture = useOwnAvatar(backpack);
     const [weapon, chooseWeapon] = useState<ModelWeapon>();
     const selected = weapon && MODEL_MEDALLIONS[weapon];
@@ -41,7 +43,7 @@ export function ProfileModelCreation({ name, backpack, onCreated }: {
     const elapsed = busy && now > startedAt ? Math.floor((now - startedAt) / 1000) : 0;
 
     async function submit() {
-        if (active.current || missing) return;
+        if (active.current || missing || !sameSession()) return;
         const controller = new AbortController();
         active.current = controller;
         setBusy(true);
@@ -62,7 +64,7 @@ export function ProfileModelCreation({ name, backpack, onCreated }: {
                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]),
                 });
                 const result = await res.json();
-                if (controller.signal.aborted) return;
+                if (controller.signal.aborted || !sameSession()) return;
                 // The server finishes a started check and starts the model without this page (_auto-start.ts), so a
                 // busy or briefly failing server means wait, never "it failed" (Mayari, 2026-11-25: an error was
                 // shown while the check passed and the model built).
@@ -86,18 +88,18 @@ export function ProfileModelCreation({ name, backpack, onCreated }: {
                     if (result.error === 'failed') throw new Error(checkText.failed);
                     throw new Error('Something went wrong on our side. You can retry.');
                 }
-                if (accepted && typeof result.jobId === 'string' && modelJobIdPattern.test(result.jobId)) {
+                if (res.ok && accepted && typeof result.jobId === 'string' && modelJobIdPattern.test(result.jobId)) {
                     onCreated(result.jobId);
                     return;
                 }
-                if (!accepted && result.state === 'ready' && typeof result.summary === 'string' &&
+                if (res.ok && !accepted && result.state === 'ready' && typeof result.summary === 'string' &&
                     typeof result.readToken === 'string' && modelJobIdPattern.test(result.readToken)) {
                     accepted = { summary: result.summary, readToken: result.readToken };
                     setRead(accepted);
                     setMessage('Accepted. Starting your model…');
                     continue;
                 }
-                if (!accepted && result.state === 'declined') {
+                if (res.ok && !accepted && result.state === 'declined') {
                     setMessage(checkText.declined);
                     return;
                 }
@@ -109,13 +111,19 @@ export function ProfileModelCreation({ name, backpack, onCreated }: {
                     const timer = setTimeout(finish, 5000);
                     controller.signal.addEventListener('abort', finish, { once: true });
                 });
-                if (controller.signal.aborted) return;
+                if (controller.signal.aborted || !sameSession()) return;
             }
         } catch (error) {
             if (!controller.signal.aborted) setMessage(error instanceof Error && error.name === 'Error' ? error.message : 'Connection interrupted. You can retry.');
         } finally {
             active.current = null;
-            if (!controller.signal.aborted) setBusy(false);
+            if (!controller.signal.aborted) {
+                setBusy(false);
+                if (!sameSession()) {
+                    setRead(null);
+                    setMessage('Your session changed. Reopen your profile to check your model.');
+                }
+            }
         }
     }
     return <div className="model-maker">

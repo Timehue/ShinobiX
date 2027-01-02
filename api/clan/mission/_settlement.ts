@@ -1,6 +1,6 @@
-import {kv} from '../../_storage.js';
+import {kv, type KvCasOp} from '../../_storage.js';
 import {commitEconomicReceipt, EconomicReceiptStorageError, reserveEconomicReceipt, type EconomicReceiptRecord} from '../../_economic-receipt.js';
-import {addClanXpServer} from '../_mission-catalog.js';
+import {addClanXpServer, clanRosterMonthKey} from '../_mission-catalog.js';
 
 export type MissionGrant = {clanXp: number; treasury: Record<string, number>; pointAmount: number; pointMembers: string[]};
 type MissionProof = MissionGrant & {key: string; fingerprint: string; ownerId: string; weekKey: string; missionKey: string; createdAt: number};
@@ -34,13 +34,31 @@ export function missionProofs(record: Record<string, unknown>): MissionProof[] {
 /** Called under the existing clan lock. CAS also fences a worker whose lease expired. */
 export async function settleMissionCredit(
     clan: Record<string, unknown>,
-    opts: {clanKey: string; key: string; fingerprint: string; weekKey: string; missionKey: string; ttlSeconds: number; prepare: () => MissionGrant | null},
+    opts: {
+        clanKey: string; key: string; fingerprint: string; weekKey: string; missionKey: string;
+        now: number; claimant: string; ttlSeconds: number; prepare: () => MissionGrant | null;
+        baseline?: Extract<KvCasOp, {op: 'cas'}>;
+    },
 ) {
-    const result = (record: Record<string, unknown>, grant: MissionGrant, newProtocol: boolean) => ({
-        ok: true as const, xp: Number(record.xp ?? 0) || 0, level: Number(record.level ?? 1) || 1,
-        treasury: (record.treasury ?? {}) as Record<string, unknown>,
-        pointAmount: grant.pointAmount, pointMembers: grant.pointMembers, newProtocol,
-    });
+    const result = async (record: Record<string, unknown>, grant: MissionGrant, receipt: EconomicReceiptRecord | null,
+        creditedAt = opts.now, baselineWritten = false) => {
+        // Older receipts and single-key stores may still need this write. Leave the
+        // receipt pending on failure. A replay cannot use a later month’s work.
+        const baseline = opts.baseline;
+        if (baseline && !baselineWritten && clanRosterMonthKey(creditedAt) === clanRosterMonthKey(opts.now)) {
+            if (!await kv.compareSet(baseline.key, baseline.expected, baseline.value, {ex: baseline.ex})) {
+                throw new Error('Clan mission progress changed.');
+            }
+        }
+        return {
+            ok: true as const, xp: Number(record.xp ?? 0) || 0, level: Number(record.level ?? 1) || 1,
+            treasury: (record.treasury ?? {}) as Record<string, unknown>,
+            pointAmount: grant.pointAmount, pointMembers: grant.pointMembers,
+            newProtocol: receipt?.metadata?.protocol === 2,
+            alreadyPaid: receipt?.state !== 'pending',
+            claimant: typeof receipt?.metadata?.claimant === 'string' ? receipt.metadata.claimant : undefined,
+        };
+    };
     const proofs = missionProofs(clan);
     const applied = proofs.find(proof => proof.key === opts.key);
     const previous = await kv.get<EconomicReceiptRecord>(opts.key);
@@ -52,7 +70,7 @@ export async function settleMissionCredit(
             || previous.ownerId !== applied.ownerId || !['pending', 'committed'].includes(previous.state)) {
             throw new Error('Conflicting clan mission evidence.');
         }
-        return result(clan, grantFrom(JSON.parse(String(previous.metadata.grant ?? ''))), true);
+        return result(clan, grantFrom(JSON.parse(String(previous.metadata.grant ?? ''))), previous, applied.createdAt);
     }
     const recoverable = previous?.metadata?.protocol === 2 && previous.state === 'pending';
     // A legacy pending row proves only intent. Never turn its ambiguity into payment.
@@ -64,31 +82,38 @@ export async function settleMissionCredit(
     if (!grant) return {ok: false as const, status: 409, error: 'Clan mission not complete yet.'};
     const reservation = await reserveEconomicReceipt(kv, {
         key: opts.key, fingerprint: opts.fingerprint, ttlSeconds: opts.ttlSeconds,
-        metadata: {protocol: 2, weekKey: opts.weekKey, missionKey: opts.missionKey, grant: JSON.stringify(grant)},
+        // One clan member earns the claim bonus. A different member may help finish the payment.
+        metadata: {protocol: 2, claimant: opts.claimant, weekKey: opts.weekKey, missionKey: opts.missionKey, grant: JSON.stringify(grant)},
     });
     if (reservation.status === 'conflict') return {ok: false as const, status: 409, error: 'Conflicting clan mission receipt exists.'};
-    if (reservation.status === 'replay' && reservation.receipt?.metadata?.protocol !== 2) return result(clan, grant, false);
+    if (reservation.status === 'replay' && reservation.receipt?.metadata?.protocol !== 2) return result(clan, grant, reservation.receipt, reservation.receipt?.createdAt || opts.now);
     const receipt = reservation.receipt;
     if (!receipt?.ownerId || receipt.state !== 'pending') throw new Error('Mission is missing its shared credit evidence.');
     grant = grantFrom(JSON.parse(String(receipt.metadata?.grant ?? '')));
-    const proof: MissionProof = {...grant, key: opts.key, fingerprint: opts.fingerprint, ownerId: receipt.ownerId, weekKey: opts.weekKey, missionKey: opts.missionKey, createdAt: Date.now()};
+    const proof: MissionProof = {...grant, key: opts.key, fingerprint: opts.fingerprint, ownerId: receipt.ownerId, weekKey: opts.weekKey, missionKey: opts.missionKey, createdAt: opts.now};
     // The stored hall tier rides along, so levelling never moves the hall (ruling D1).
     const leveled = addClanXpServer(Number(clan.xp ?? 0) || 0, Number(clan.level ?? 1) || 1, grant.clanXp, clan.hallTier);
     const treasury = {...((clan.treasury ?? {}) as Record<string, unknown>)};
     for (const [currency, amount] of Object.entries(grant.treasury)) treasury[currency] = (Number(treasury[currency] ?? 0) || 0) + amount;
     const next = {...clan, xp: leveled.xp, level: leveled.level, hallTier: leveled.hallTier, treasury,
         [MISSION_PROOFS_FIELD]: [proof, ...proofs.filter(old => old.createdAt >= Date.now() - RETAIN_MS)]};
+    // The shared reward and the counters it used must commit together.
+    const combined = opts.baseline && kv.compareSetMany;
+    let credited: Record<string, unknown> = next;
     try {
-        if (await kv.compareSet(opts.clanKey, clan, next) !== true) throw new Error('Clan mission save conflict.');
-        return result(next, grant, true);
+        const wrote = combined && opts.baseline
+            ? await combined([{op: 'cas', key: opts.clanKey, expected: clan, value: next}, opts.baseline])
+            : await kv.compareSet(opts.clanKey, clan, next);
+        if (!wrote) throw new Error('Clan mission save conflict.');
     } catch (error) {
         // The write may have committed without an acknowledgement. Only positive,
         // co-written evidence can turn that into success.
         const saved = await kv.get<Record<string, unknown>>(opts.clanKey).catch(() => null);
         const found = saved && missionProofs(saved).find(item => item.key === opts.key && item.fingerprint === opts.fingerprint && item.ownerId === receipt.ownerId);
-        if (saved && found) return result(saved, grant, true);
-        throw error;
+        if (!saved || !found) throw error;
+        credited = saved;
     }
+    return result(credited, grant, receipt, proof.createdAt, Boolean(combined));
 }
 
 /** Complete only after the shared grant and all eligible point writes succeeded. */

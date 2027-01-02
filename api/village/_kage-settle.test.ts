@@ -158,3 +158,32 @@ test('a pointer publication gap and week-old challenge draw recovery close as an
     assert.equal(landed?.pvpDuelSettlementReceipts?.[battleId]?.winnerName, 'draw');
     assert.equal(landed?.pvpDuelSettlementReceipts?.[battleId]?.settledAt, terminalAt);
 });
+
+for (const winner of ['p1', 'p2', 'draw'] as const) {
+    test(`manual Kage resolution replays an automatic ${winner} settlement even during another challenge`, async () => {
+        const village = 'Leaf', now = Date.now(), key = helpers.kageKey(village);
+        const battleId = 'pvp-seat-retry-' + winner, challengeId = 'seat-challenge-' + winner;
+        const duel = terminalSession(battleId, now, winner);
+        const challenge = { challengeId, challenger: 'challenger', status: 'accepted', battleId,
+            createdAt: now - 60_000, obligationRemainingMs: 1 };
+        await kv.set(key, { kageSystemUnlocked: true, seatedKage: 'incumbent', seatedAt: now - 100_000,
+            defenseCount: 0, challenge });
+        await kv.set(`pvp:${battleId}`, duel);
+        await helpers.ensureKageDuelPointer(village, battleId, challengeId);
+        await helpers.recordPendingKageSettle(village, duel, challengeId);
+        const original = await helpers.reconcilePendingKageSettle(village, now);
+        assert.ok(original?.ok);
+        assert.equal(original.result, winner === 'p1' ? 'transferred' : 'defended');
+        const landed = await kv.get<Record<string, unknown>>(key);
+        assert.equal(landed?.challenge, null);
+        const retry = (callerName: string) => helpers.settleKageDuel(village, battleId, now + 1, { callerName });
+        assert.deepEqual(await retry('challenger'), original);
+        assert.deepEqual(await kv.get(key), landed);
+        const later = { ...landed, challenge: { ...challenge, challenger: 'next', challengeId: 'later', battleId: 'later-duel' } };
+        await kv.set(key, later);
+        assert.deepEqual(await retry('incumbent'), original);
+        const outsider = await retry('next');
+        assert.ok(!outsider.ok && outsider.status === 403);
+        assert.deepEqual(await kv.get(key), later);
+    });
+}

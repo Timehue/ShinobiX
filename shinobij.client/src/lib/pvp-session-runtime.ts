@@ -53,11 +53,15 @@ export function splitPvpMoveResponse(raw: unknown): {
         && candidate.applied === false
         && typeof candidate.reason === "string"
         && candidate.reason.trim()
-        && isNonNegativeInteger(candidate.serverRound)
+        && isNonNegativeInteger(candidate.serverRound) && candidate.serverRound === raw.round
+        && candidate.activePlayer === raw.activePlayer
         && (candidate.activePlayer === "p1" || candidate.activePlayer === "p2")
         ? candidate as PvpSessionState["rejected"]
         : undefined;
     if (candidate === undefined) return { projection: raw };
+    // Damaged response metadata is not proof that the move landed. The
+    // caller must keep its retry identity and selection until it can tell.
+    if (!rejected) return { projection: null };
     const projection = { ...raw };
     delete projection.rejected;
     return { projection, rejected };
@@ -251,16 +255,20 @@ export async function fetchInitialPvpProjection(options: {
         }
         if (!isActive() || options.signal?.aborted) return { kind: "aborted" };
         try {
+            const deadline = AbortSignal.timeout(8_000);
+            const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
             const response = await options.fetchSession(
-                `/api/pvp/session?id=${encodeURIComponent(options.battleId)}`,
-                options.signal ? { signal: options.signal } : {},
+                `/api/pvp/session?id=${encodeURIComponent(options.battleId)}`, { signal },
             );
+            if (!isActive() || options.signal?.aborted) return { kind: "aborted" };
             lastStatus = response.status;
             if (response.status === 409) {
                 return { kind: "terminal", message: "This ranked battle ended as a no-contest." };
             }
             if (response.ok) {
-                const parsed = parsePvpSessionProjection(await response.json(), options.battleId);
+                const body = await response.json();
+                if (!isActive() || options.signal?.aborted) return { kind: "aborted" };
+                const parsed = parsePvpSessionProjection(body, options.battleId);
                 if (parsed.kind === "session") return parsed;
                 if (parsed.kind === "terminal") return parsed;
                 sawInvalidProjection = true;
@@ -281,6 +289,9 @@ export async function fetchInitialPvpProjection(options: {
             }
         } catch {
             if (!isActive() || options.signal?.aborted) return { kind: "aborted" };
+            // An earlier 404 can be a creation race. An unanswered final
+            // request cannot confirm that the battle has disappeared.
+            lastStatus = 0;
         }
     }
 

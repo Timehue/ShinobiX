@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { sectorExits, SECTOR_POINTS } from '../../shared/sector-links';
 import { sectorName } from '../../shared/sector-geo';
+import { worldPositionModel } from '../../shared/continuous-world-layout';
 import { nearestWalkableTile } from '../../shared/sector-walk-mask';
 import { quietRoadCooldowns } from '../e2e-live/helpers/quiet-road';
 
@@ -200,4 +201,140 @@ test('Death’s Gate retains its isolated painted arena and blocked lava', async
     await expect(page.locator('.continuous-world-map')).toHaveCount(0);
     await expect(page.locator('.sector-ground-stronghold')).toHaveText('Obsidian Stronghold');
     await expect(page.getByRole('button', { name: 'Move near blocked tile row 9 column 1', exact: true })).toBeEnabled();
+});
+
+test('a locked walk stays idle and the next route can retry a busy step', async ({ page }) => {
+    test.setTimeout(150_000);
+    // This short public road keeps the focus on refusal and retry.
+    const exit = sectorExits(44).find(e => e.destinationSector === 51)!;
+    const tile = nearestWalkableTile(exit.sector, exit.tile);
+    await boot(page, exit.sector, tile);
+    const canvas = page.locator('.continuous-world-map > canvas[data-world-sector]');
+    const road = page.getByRole('button', { name: `Cross to ${sectorName(exit.destinationSector)}`, exact: true });
+    let attempts = 0, locked = true;
+    await page.route('**/api/player/world-move', route => {
+        const request = route.request();
+        if (request.method() !== 'POST') return route.fallback();
+        const body = request.postDataJSON();
+        if (!body?.worldPosition) return route.fallback();
+        attempts++;
+        if (!locked && attempts > 2) return route.fallback();
+        return route.fulfill({ status: 409, json: {
+            ok: false, reason: locked ? 'locked' : 'busy', sequence: body.expectedSequence,
+            worldPosition: worldPositionModel().fallback(exit.sector, tile), sector: exit.sector, tile,
+        } });
+    });
+    await road.press('Enter');
+    await expect(page.locator('.continuous-world-status')).toContainText('Movement paused');
+    // Let several send intervals elapse, even on a slow renderer.
+    await page.evaluate(() => new Promise<void>(resolve => {
+        const until = performance.now() + 850;
+        let frames = 0;
+        function inspect(now: number) {
+            if (++frames >= 5 && now >= until) resolve();
+            else requestAnimationFrame(inspect);
+        }
+        requestAnimationFrame(inspect);
+    }));
+    expect(attempts).toBe(1);
+    locked = false;
+    await road.press('Enter');
+    await expect(canvas).toHaveAttribute('data-world-sector', String(exit.destinationSector), { timeout: 90_000 });
+    expect(attempts).toBeGreaterThan(2);
+});
+
+test('a canceled press on the map cannot turn into a walk on release', async ({ page }) => {
+    await boot(page, 9, 102, 'Ashen Leaf Village');
+    const canvas = page.locator('.continuous-world-map > canvas[data-world-sector]');
+    await canvas.focus();
+    // The same bare piece of road must move the player on a fresh primary click.
+    async function road() {
+        return canvas.evaluate(floor => {
+            const map = floor.closest('.continuous-world-map')!;
+            const feet = map.querySelector('[data-world-self]')!.getBoundingClientRect();
+            const tile = map.querySelector('.continuous-world-chunk')!.getBoundingClientRect().width / 12;
+            for (const distance of [1.55, 1.25, 1.75, 2.1]) {
+                const x = feet.left + feet.width / 2 + tile * distance, y = feet.bottom;
+                if (document.elementFromPoint(x, y) === floor) return { x, y };
+            }
+            throw Error('Road east of the player is obscured');
+        });
+    }
+    const start = await canvas.getAttribute('data-world-x');
+    for (const reason of ['Escape', 'blur', 'right click'] as const) {
+        const { x, y } = await road();
+        await page.mouse.move(x, y);
+        const button = reason === 'right click' ? 'right' : 'left';
+        await page.mouse.down({ button });
+        if (reason === 'Escape') await page.keyboard.press('Escape');
+        if (reason === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+        await page.mouse.up({ button });
+        // Keep sampling during animation, including the frame after the release.
+        const positions = await canvas.evaluate(async element => {
+            const xs = [];
+            for (let step = 0; step < 12; step++) {
+                await new Promise(requestAnimationFrame);
+                xs.push(element.getAttribute('data-world-x'));
+            }
+            return Array.from(new Set(xs));
+        });
+        expect(positions, reason).toEqual([start]);
+    }
+    const { x, y } = await road();
+    await page.mouse.click(x, y);
+    await expect.poll(async () => Number(await canvas.getAttribute('data-world-x'))).toBeGreaterThan(Number(start) + .4);
+});
+
+test('pinching above the road zooms without walking and releasing a canceled hold stays still', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium-mobile', 'Uses Chromium touch input.');
+    await boot(page, 9, 102, 'Ashen Leaf Village');
+    const canvas = page.locator('.continuous-world-map > canvas[data-world-sector]');
+    await canvas.focus();
+    const position = () => canvas.getAttribute('data-world-x');
+    const start = await position();
+    const center = await canvas.evaluate(terrain => {
+        const floor = terrain.getBoundingClientRect();
+        return { x: floor.x + floor.width / 2 + 58, y: floor.y + floor.height / 2 };
+    });
+    const pinch = (radius: number) => [
+        { ...center, y: center.y - radius, id: 1 }, { ...center, y: center.y + radius, id: 2 },
+    ];
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pinch(38) });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pinch(65) });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        const zoom = () => page.evaluate(() => Number(localStorage.getItem('sj:world-zoom')));
+        await expect.poll(zoom).toBeGreaterThan(1);
+        expect(await position()).toBe(start);
+        const before = await zoom();
+        await page.mouse.move(center.x, center.y);
+        await page.mouse.wheel(0, 300);
+        await expect.poll(zoom).toBeLessThan(before);
+        expect(await position()).toBe(start);
+        const point = await canvas.evaluate(floor => {
+            const feet = floor.closest('.continuous-world-map')!.querySelector('[data-world-self]')!.getBoundingClientRect();
+            const x = feet.x + feet.width / 2, y = feet.bottom;
+            for (const dx of [62, 68, 78, 80, 89]) {
+                if (document.elementFromPoint(x + dx, y) === floor) return { x: x + dx, y, id: 7 };
+            }
+            throw Error('The road must be available for a held press.');
+        });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+        await expect.poll(async () => Number(await position()), { intervals: [50] }).toBeGreaterThan(Number(start) + .1);
+        await page.keyboard.press('Escape');
+        const held = await canvas.evaluate(async element => {
+            const samples: number[] = [];
+            for (let i = 0; i < 28; i++) {
+                await new Promise(requestAnimationFrame);
+                samples.push(Number(element.getAttribute('data-world-x')));
+            }
+            return samples.slice(5);
+        });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+        expect(new Set(held).size).toEqual(1);
+        expect(Number(await position())).toBe(held[0]);
+    } finally {
+        await cdp.detach();
+    }
 });

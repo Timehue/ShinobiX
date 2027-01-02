@@ -78,6 +78,10 @@ async function depositHollowShards(req: VercelRequest, res: VercelResponse) {
     const playerName = safeName(String(body.playerName ?? ''));
     const eventId = String(body.eventId ?? '').slice(0, 100);
     const requestId = String(body.requestId ?? '');
+    const { expectedHeld } = body;
+    if (expectedHeld !== undefined && (typeof expectedHeld !== 'number' || !Number.isSafeInteger(expectedHeld) || expectedHeld < 0)) {
+        return res.status(400).json({ error: 'Invalid Hollow Shard count.' });
+    }
     if (String(body.action ?? '') !== 'depositHollowShards') return res.status(400).json({ error: 'Unknown world boss action.' });
     if (!playerName || !eventId || !/^[A-Za-z0-9_-]{16,80}$/.test(requestId)) {
         return res.status(400).json({ error: 'A player, event, and valid turn-in ID are required.' });
@@ -93,10 +97,10 @@ async function depositHollowShards(req: VercelRequest, res: VercelResponse) {
         name: identity.name,
         village: '',
         clan: '',
-    }, requestId);
+    }, requestId, Date.now(), expectedHeld);
     if (!result.ok) return res.status(409).json({ error: result.error });
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json({ ...result, serverNow: Date.now() });
+    return res.status(200).json({ ...result, eventId, requestId, serverNow: Date.now() });
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

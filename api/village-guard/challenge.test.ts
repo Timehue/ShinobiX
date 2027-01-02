@@ -150,6 +150,7 @@ test('a boss-queue ticket without a battle lock excludes a guard and refuses the
 
 test('the notice for a duel that already started reaches a guard who has since moved', async () => {
     online.upsert({ name: GUARD, sector: 0, character: null });
+    await saveGuardDuel('raid-duel-notice');
     const result = await raid({ battleId: 'raid-duel-notice' });
     assert.equal(result.body.pvp, true);
     const inbox = await kv.get<Array<{ battleId?: string }>>(`challenges:${GUARD}`);
@@ -179,4 +180,50 @@ test('the creator\'s own presence not being ready stays retryable', async () => 
     });
     assert.equal(result.status, 409);
     assert.equal(result.body.errorCode, undefined);
+});
+
+
+test('a notice for a confirmed battle cannot recruit a replacement if the selected guard left duty', async () => {
+    await saveGuardDuel('original-guard-duel', 'formerpost');
+    const result = await raid({ guardName: 'formerpost', battleId: 'original-guard-duel' });
+    assert.equal(result.status, 409);
+    assert.equal(await kv.get(`challenges:${GUARD}`), null);
+});
+
+test('repeating a live guard notice keeps one inbox entry and its original id', async () => {
+    const notice = { battleId: 'guard-notice-retry' };
+    await saveGuardDuel(notice.battleId);
+    await saveGuardDuel('next-guard-duel');
+    assert.equal((await raid(notice)).body.pvp, true);
+    const original = await kv.get<Array<{ id: string; challenger: unknown }>>(`challenges:${GUARD}`);
+    assert.equal(original?.length, 1);
+    assert.deepEqual(original?.[0]?.challenger, { name: RAIDER, level: 42 });
+    assert.equal((await raid(notice)).body.pvp, true);
+    assert.deepEqual(await kv.get(`challenges:${GUARD}`), original);
+    assert.equal((await raid({ battleId: 'next-guard-duel' })).body.pvp, true);
+    assert.equal((await kv.get<unknown[]>(`challenges:${GUARD}`))?.length, 2);
+});
+
+
+async function saveGuardDuel(battleId: string, opponent = GUARD, status = 'active') {
+    await kv.set(`pvp:${battleId}`, { battleId, status, p1: { name: RAIDER, character: { name: RAIDER, level: 42, ryo: 300 } }, p2: { name: opponent } });
+}
+
+test('a notification needs an active battle for the guard and raider', async () => {
+    const battleId = 'notice-ownership';
+    assert.equal((await raid({ battleId })).status, 409);
+    await saveGuardDuel(battleId, 'anotherdefender');
+    assert.equal((await raid({ battleId })).status, 409);
+    await saveGuardDuel(battleId, GUARD, 'done');
+    assert.equal((await raid({ battleId })).status, 409);
+    await kv.set(`pvp:${battleId}`, { battleId, status: 'active', p1: { name: 'secondraider' }, p2: { name: GUARD } });
+    assert.equal((await raid({ battleId })).status, 409);
+    assert.equal(await kv.get(`challenges:${GUARD}`), null);
+});
+
+test('only an initial request can select another reachable defender', async () => {
+    online.upsert({ name: GUARD, sector: SECTOR, character: null });
+    const result = await raid({ guardName: 'formerpost' });
+    assert.equal(result.body.pvp, true);
+    assert.equal(result.body.guardName, GUARD);
 });

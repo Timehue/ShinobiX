@@ -1,8 +1,9 @@
+import { gunzipSync } from "node:zlib";
 import { expect, type Page, type Route } from "@playwright/test";
 import { LATEST_PATCH_NOTE } from "../../src/data/patch-notes";
-import { gunzipSync } from "node:zlib";
 import { PUBLIC_CAPABILITY_IDS } from "../../../shared/public-capabilities";
 import { worldPositionModel } from "../../../shared/continuous-world-layout";
+import { LEGACY_MIN_LEVEL } from "../../../shared/legacy-discovery";
 import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
 import { RESOURCE_NODE_ATTEMPTS } from "../../../shared/resource-gathering";
 import { WORLD_RUN_MS, WORLD_RUN_REFILL_MS } from "../../../shared/world-run";
@@ -118,7 +119,7 @@ export function uiAuditSave(): UiAuditSave {
 }
 
 export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave = uiAuditSave(), showBriefing = false,
-    accountName = 'AuditNinja', initialVillageView: 'menu' | 'walk' | null = 'menu') {
+    accountName = 'AuditNinja', guestSessions?: Record<string, string>, initialVillageView: 'menu' | 'walk' | null = 'menu') {
     // Production-image builds compile public, invalid service fixtures. Keep
     // local UI audits fully mocked even when checking that exact artifact.
     const fixtureHosts = new Set(['abcdefghijklmnopqrst.supabase.co', 'o123456.ingest.us.sentry.io', 'us.i.posthog.com']);
@@ -133,21 +134,25 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
     let lastCommit: SaveCommit | null = null;
     let runEndsAt = 0, runReadyAt = 0;
 
-    await page.addInitScript(({ showBriefing, accountName, patch, initialVillageView }) => {
+    await page.addInitScript(({ showBriefing, accountName, guestSessions, patch, initialVillageView }) => {
         // The established audit player uses the menu tiles. A fresh device
         // passes null. Keep any changes the player makes between visits.
         if (initialVillageView && localStorage.getItem('villageView.v1') === null) {
             localStorage.setItem('villageView.v1', initialVillageView);
         }
-        localStorage.setItem("ninjav-admin-build-v1", JSON.stringify({ currentAccountName: accountName }));
-        localStorage.setItem("ninjav-player-accounts-v1", JSON.stringify(Object.fromEntries([[accountName.toLowerCase(), { token: "ui-audit-token" }]])));
-        localStorage.setItem("shinobix:activePlayerPersist", accountName);
-        localStorage.setItem("shinobix:activeTokenPersist", "ui-audit-token");
+        if (guestSessions) {
+            localStorage.setItem("shinobix:guestSessions", JSON.stringify(guestSessions));
+        } else {
+            localStorage.setItem("ninjav-admin-build-v1", JSON.stringify({ currentAccountName: accountName }));
+            localStorage.setItem("ninjav-player-accounts-v1", JSON.stringify(Object.fromEntries([[accountName.toLowerCase(), { token: "ui-audit-token" }]])));
+            localStorage.setItem("shinobix:activePlayerPersist", accountName);
+            localStorage.setItem("shinobix:activeTokenPersist", "ui-audit-token");
+        }
         localStorage.setItem("shinobix:storage-notice-ack", "1");
         localStorage.setItem("patchNotes.lastSeenVersion.v1", patch);
         if (showBriefing) localStorage.removeItem("dailyBriefing.seen.v1");
         else localStorage.setItem("dailyBriefing.seen.v1", new Date().toISOString().slice(0, 10));
-    }, { showBriefing, accountName, patch: LATEST_PATCH_NOTE?.version ?? "", initialVillageView });
+    }, { showBriefing, accountName, guestSessions, patch: LATEST_PATCH_NOTE?.version ?? "", initialVillageView });
 
     await page.route("**/api/**", async (route) => {
         const request = route.request();
@@ -270,6 +275,7 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
                 ])),
             });
         }
+        if (path === "/api/player/blocks" && request.method() === "GET") return json(route, { blocked: [] });
         if (path === "/api/player/activity-spine") return json(route, { ok: true, spine: null });
         if (path === "/api/player/roster") {
             const rivalCharacter = {
@@ -309,7 +315,7 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
             const destinationSector = Number(request.postDataJSON().destinationSector);
             worldCursor = worldModel.fallback(destinationSector, 78); worldSequence++;
             save.currentSector = destinationSector; save.currentTile = worldCursor ? worldModel.location(worldCursor).tile : 78;
-            return json(route, { arrivalAt: Date.now(), travelMs: 0, arrivalTile: save.currentTile });
+            return json(route, { ok: true, destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: save.currentTile });
         }
         if (path === "/api/world-state") return json(route, { territories: [], wars: [], standings: [] });
         if (path === "/api/game-state") return json(route, { villageStates: {}, arenaActiveFights: [] });
@@ -319,7 +325,7 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
             })) });
         }
         if (path === "/api/coast/landing" && request.postDataJSON()?.action === "status") {
-            return json(route, { ok: true, clan: save.character?.clan ?? null, officer: false, canFound: false,
+            return json(route, { ok: true, clan: save.character?.clan ?? null, officer: false, canFound: false, inTown: false,
                 holds: null, landing: null, fallen: null, rules: {
                     materials: COAST_LANDING_MATERIALS, tiers: COAST_LANDING_TIERS,
                     perContribution: COAST_LANDING.perContribution, memberWeeklyCap: COAST_LANDING.memberWeeklyCap,
@@ -334,6 +340,9 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
         if (path === "/api/ranked-season") return json(route, { current: null, lastSeason: null });
         if (path === "/api/towers/floors") return json(route, { floors: [] });
         if (path === "/api/pvp/combat-history") return json(route, { entries: [] });
+        if (path === "/api/pvp/pet-ranked-queue" && request.method() === "POST" && request.postDataJSON()?.action === "poll") {
+            return json(route, { state: "idle" });
+        }
         if (path === "/api/pet-ladder") {
             return json(route, {
                 mode: url.searchParams.get("mode") === "tactical" ? "tactical" : "coliseum",
@@ -350,9 +359,10 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
             });
         }
         if (path === "/api/legacy/stats") {
+            const level = Number(save.character?.level ?? 1);
             return json(route, {
-                level: 85,
-                minLevelReached: true,
+                level,
+                minLevelReached: level >= LEGACY_MIN_LEVEL,
                 legacy: null,
                 trial: null,
                 offer: null,
@@ -360,7 +370,7 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
                 eligibleCount: 0,
             });
         }
-        if (path === "/api/legacy/definitions") return json(route, { minLevel: 50, legacies: [] });
+        if (path === "/api/legacy/definitions") return json(route, { minLevel: LEGACY_MIN_LEVEL, legacies: [] });
         if (path === "/api/legacy/sage") return json(route, { spawn: false, reason: "not-due" });
         if (path.startsWith("/api/legacy/")) return json(route, { ok: true });
         // The coast reads (screens/world-map/coast-service.ts) take any `ok: true`

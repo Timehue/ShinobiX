@@ -72,7 +72,7 @@ export async function syncCardDuelPresence(
     for (const slug of duelists) {
         try {
             if (session.status !== 'active') {
-                await retireBattlePresence(store, slug, sessionKey);
+                await retireBattlePresence(store, slug, { kind: 'card-clash', sessionId: sessionKey });
             } else {
                 await publishBattleProjection(store, slug, {
                     kind: 'card-clash',

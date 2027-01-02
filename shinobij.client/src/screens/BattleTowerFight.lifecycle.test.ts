@@ -54,6 +54,18 @@ describe("Tower combat ownership and lifecycle", () => {
         assert.doesNotMatch(fightSource.slice(settlementStart, settlementEnd), /\.catch\(\(\) => \{\}\)/);
     });
 
+    it("ties moves, confirmations and reward callbacks to one fight and player", () => {
+        assert.match(fightSource, /<TowerEncounter key=\{JSON\.stringify\(\[props\.runId, player\]\)\}/);
+        assert.match(fightSource, /latest\.current === player && commit\?\.\(character, version\)/);
+        assert.match(fightSource, /onVersionedCharacter=\{commit && save\}/);
+        assert.match(fightSource, /question\.current\?\.abort\(\);[\s\S]{0,110}\[session\.status\]/);
+        assert.match(fightSource, /gameConfirm\(message, \{ signal: request\.signal \}\) && !request\.signal\.aborted/);
+        assert.equal(fightSource.match(/gameConfirm\(/g)?.length, 1);
+        assert.match(fightSource, /typeof res\?\.applied !== "boolean" \|\| !matchesEncounter\(session, res\.session, me\)/);
+        assert.match(fightSource, /await settleTowerRun\(runId, me\);\s*if \(response\.character\) onVersionedCharacter\?\.\(response\.character, response\._saveVersion\);\s*if \(!mountedRef\.current\) return;/);
+        assert.match(fightSource, /!hasPlayerSave\(mutation, me\)\) throw[^;]+;\s*if \(mutation\.character\) onVersionedCharacter\?\.\(mutation\.character, mutation\._saveVersion\);\s*if \(!mountedRef\.current\) return;/);
+    });
+
     it("keeps completion modal and exit semantics safe until settlement succeeds", () => {
         assert.match(fightSource, /const resultCanExit = !shouldSettle \|\| settlement\.phase === "settled"/);
         assert.match(fightSource, /aria-modal="true" aria-labelledby="tower-spire-result-title"/);
@@ -80,7 +92,7 @@ describe("Tower completed-run recovery", () => {
         assert.equal(fightSource.match(/\{settlementNotice\}/g)?.length, 2, "both result presentations reuse the same safe escape");
         assert.equal(fightSource.match(/\{completionActions\(/g)?.length, 2, "both frames reuse the same guarded exit controls");
         assert.match(fightSource, /const leaveUnsettled = onLeaveActive \? async \(\) =>/);
-        assert.match(fightSource, /withTowerRequestDeadline\(\(\) => settleFn\(runId, me\)\)/);
+        assert.match(fightSource, /withTowerRequestDeadline\(\(\) => settleFn\(runId, me, initialSession\.worldBossEvent\)\)/);
         assert.match(hostSource, /clearFightKey\(\);\s*writeRecoveryKey\(view\.runId\);\s*onExit\(\);\s*\}\}>Leave and recover later/);
         assert.match(fightSource, /document\.querySelector\('\.game-alert-card\[aria-modal="true"\]'\)\) return/);
     });

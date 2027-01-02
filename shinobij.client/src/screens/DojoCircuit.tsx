@@ -5,17 +5,19 @@ import type { CircuitDiscipline, CircuitResponse } from '../../../shared/dojo-ci
 import { CircuitExperience } from '../features/dojo-circuit/CircuitExperience';
 import { useCircuit } from '../features/dojo-circuit/useCircuit';
 import { fetchCircuit, rememberCircuitTrial } from '../features/dojo-circuit/client';
+import { gameConfirm } from '../components/GameAlert';
 import { requestAiFight } from '../lib/ai-fight-request';
 import { publishedPracticeOpponentForLevel } from '../lib/creator-event-practice';
 import { playGameSfx, primeGameAudio } from '../lib/game-audio';
 
 export function DojoCircuit({ character, setScreen }: { character: Character; setScreen: (screen: Screen) => void }) {
-    const { data, error, busy, act, refresh } = useCircuit();
+    const { data, error, busy, act, refresh } = useCircuit(undefined, character.name);
     const [past, setPast] = useState<CircuitResponse | null>(null);
     const [localError, setLocalError] = useState('');
     const historyRequest = useRef<AbortController | null>(null);
+    const leavePrompt = useRef<AbortController | null>(null);
     const cancelHistory = () => { historyRequest.current?.abort(); historyRequest.current = null; };
-    useEffect(() => cancelHistory, [character.name]);
+    useEffect(() => () => { cancelHistory(); leavePrompt.current?.abort(); }, [character.name]);
     const loadHistory = async (id: string) => {
         cancelHistory(); setLocalError('');
         const controller = new AbortController(); historyRequest.current = controller;
@@ -29,14 +31,32 @@ export function DojoCircuit({ character, setScreen }: { character: Character; se
     useEffect(() => { if (data) rememberCircuitTrial(character.name, data.attempt?.discipline ?? null); }, [data, character.name]);
     const onAction = async (action: string, discipline?: CircuitDiscipline) => {
         primeGameAudio(); setLocalError('');
-        const next = await act({ action, eventId: data?.event?.id, discipline });
+        const trial = action === 'check' || action === 'leaveTrial' ? data?.attempt : null;
+        if (action === 'leaveTrial') {
+            if (!trial) return null;
+            const controller = new AbortController();
+            leavePrompt.current?.abort();
+            leavePrompt.current = controller;
+            const confirmed = await gameConfirm(trial.verifiedVictory
+                ? 'Leave without recording your victory? You will lose Circuit credit for this win.'
+                : 'Leave this trial? Any unrecorded victory will be lost. Earned seals stay on your passport.',
+                { title: 'Leave trial', confirmLabel: 'Leave trial', danger: true, signal: controller.signal });
+            if (leavePrompt.current === controller) leavePrompt.current = null;
+            if (!confirmed || controller.signal.aborted) return null;
+        }
+        const next = await act({ action, eventId: data?.event?.id, discipline: trial?.discipline ?? discipline,
+            ...(trial && { expectedOpenedAt: trial.openedAt, expectedVictoryId: trial.verifiedVictory?.matchId ?? null }) });
         if (next && action === 'check') playGameSfx('victory-seal', { gain: .65 });
         else if (next && action === 'join') playGameSfx('paper', { gain: .6 });
         return next;
     };
     const launch = async (discipline: CircuitDiscipline) => {
         const next = await onAction('begin', discipline);
-        if (!next?.attempt) return;
+        if (!next) return;
+        if (next.event?.id !== data?.event?.id || next.attempt?.discipline !== discipline) {
+            setLocalError('Your trial changed. Refresh your passport before entering.');
+            return;
+        }
         rememberCircuitTrial(character.name, discipline);
         if (discipline === 'combat') {
             if (!requestAiFight({ opponentId: publishedPracticeOpponentForLevel(character.level), opponentLevel: character.level, battleKind: 'practice', opponentName: 'Dojo Circuit challenger', returnScreen: 'dojoCircuit' })) {

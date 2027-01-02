@@ -11,7 +11,7 @@ export const STORY_KAGE_ENCOUNTERS = {
             'starter-nin-lightning-4', 'starter-buki-water-1', 'starter-universal-flicker',
             'starter-gen-lightning-3', 'starter-tai-lightning-3', 'starter-nin-water-1', 'starter-nin-water-aoe',
         ],
-        tell: 'Voltaic Surge Focus charges the next assault. Watch the lightning aura; spent signatures must recover before they can repeat.',
+        tell: 'Voltaic Surge Focus raises damage and general stats. Use Clear while the boost is active.',
     },
     'Ashen Leaf Village': {
         name: 'Kage Hoshina Enju, First Flame Vessel',
@@ -23,7 +23,7 @@ export const STORY_KAGE_ENCOUNTERS = {
             'starter-nin-fire-3', 'starter-nin-earth-1', 'starter-universal-flicker',
             'starter-nin-fire-4', 'starter-buki-earth-3', 'starter-tai-earth-1', 'starter-buki-earth-2',
         ],
-        tell: 'Ash Cloud Breaker kindles the next assault. Fire and earth signatures leave their own cooldown openings.',
+        tell: 'Ash Cloud Breaker raises damage and reflects attacks. Clear Reflect or let it expire before striking.',
     },
     'Frostfang Village': {
         name: 'Kage Kael Whitefang, Hollow Oath Tyrant',
@@ -35,7 +35,7 @@ export const STORY_KAGE_ENCOUNTERS = {
             'starter-tai-lightning-4', 'starter-buki-water-1', 'starter-universal-flicker',
             'starter-tai-lightning-3', 'starter-buki-water-3', 'starter-gen-lightning-3', 'starter-buki-water-2',
         ],
-        tell: 'Thunderpulse Overdrive signals a stronger follow-up. Break the water guard or create distance while signatures recover.',
+        tell: 'Thunderpulse Overdrive raises damage and general stats. Clear the boost or keep your distance.',
     },
     'Moonshadow Village': {
         name: 'Kage Sable Nocturne, Hollow Moon Sovereign',
@@ -47,13 +47,13 @@ export const STORY_KAGE_ENCOUNTERS = {
             'starter-gen-water-1', 'starter-gen-wind-1', 'starter-universal-flicker',
             'starter-gen-water-3', 'starter-gen-wind-4', 'starter-nin-wind-3', 'starter-gen-water-2',
         ],
-        tell: 'Drowning Reflection prepares stronger illusions. A spent cyclone and a broken whispering guard create an opening.',
+        tell: 'Drowning Reflection raises damage and drains HP and chakra. Use Cleanse before your turn ends to stop Drain.',
     },
 } as const;
 
 export const STORY_KAGE_DIFFICULTY = 'final-kage' as const;
 export const STORY_KAGE_DIFFICULTY_LABEL = 'Final Kage - Apex tactics';
-export const STORY_KAGE_RECOVERY = 'Each signature costs 60 AP and has a seven-round cooldown. Track spent techniques, clear the offensive setup or break the guard, then commit during the recovery window.';
+export const STORY_KAGE_RECOVERY = 'The setup costs 40 AP. Each of six signature attacks costs 60 AP and recovers separately after seven rounds. Watch for two Bloodline techniques too.';
 
 export type StoryKageVillage = keyof typeof STORY_KAGE_ENCOUNTERS;
 

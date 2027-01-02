@@ -383,6 +383,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
         if (!live) return res.status(409).json({ error: 'You are not on an expedition.', errorCode: 'no-run', ...(run ? { run: viewOf(run, slug, now) } : {}) });
         runId = live.id;
+        // A choice from an old tab belongs only to the expedition it showed.
+        // Existing clients can still omit these fields.
+        if (action !== 'advise' && input.runId != null && input.runId !== runId) {
+            return res.status(409).json({ error: 'That expedition has ended. Reopen the current run.', errorCode: 'stale-run' });
+        }
+        if (action === 'settle' && input.fightId != null && live.fight && live.fight.id !== input.fightId) {
+            return res.status(409).json({ error: 'That battle has ended. Reopen the current fight.', errorCode: 'stale-fight' });
+        }
 
         if (action === 'advise') {
             const result = await editCoastExpRun<ReturnType<typeof adviseCoastParty>>(runId, (current) => {

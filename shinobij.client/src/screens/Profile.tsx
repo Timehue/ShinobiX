@@ -30,24 +30,29 @@ import { NindoEditor } from "../components/NindoEditor";
 import { ProgressionPanel } from "../components/ProgressionPanel";
 import { ShinobiIdentityCard } from "../components/ShinobiIdentityCard";
 import { ProfileWorldModel } from "../components/ProfileWorldModel";
+import { usePublicBounties } from "../lib/use-public-bounties";
+import { findBountyForTarget } from "../lib/reputation-profile";
 import { LegacyPanel } from "./LegacyPanel";
 import { BattleLogHistoryPanel } from "../components/BattleLogHistoryPanel";
 import { TITLE_STYLES, TITLE_ICONS, TITLE_ICON_LABELS, TITLE_STYLE_COST, TITLE_ICON_COST, useLegacyAvailability, useLegacyMutationAvailability } from "../lib/legacy";
 import { useLiveCapabilities } from "../lib/live-capabilities-context";
 import { capabilityAdmissionAllowed } from "../lib/live-capability-admission";
 import { auraSphereDustNeeded, getActiveAuraSphereBonuses, hasEquippedAuraSphere } from "../lib/aura-sphere";
-import { feedAuraSphereServer } from "../lib/aura-feed-api";
+import { feedAuraSphereWithReceipt } from "../lib/aura-feed-api";
 import { canEquipElementJutsu, getCharacterBloodlines } from "../lib/bloodline";
 import { equipOwnedBloodline } from "../lib/bloodline-swap";
 import { profileBloodlinePickerChoices } from "../lib/profile-bloodline-picker";
 import { bloodlineNamesByJutsuId } from "../lib/bloodline-marker";
 import { STAT_KEYS, allocatedStatPoints, capStat, earnedForLevel, earnedStatPoints, normalizeStats } from "../lib/stats";
-import { compressDataUrl, isAnimatedImageFile, publishSharedImage } from "../lib/shared-images";
+import { compressDataUrl, imageFileDataUrl, isAnimatedImageFile, publishSharedImage } from "../lib/shared-images";
 import { supportsProfileDetailUpload } from "../lib/sector-obstacles";
 import { getAllItems, getItemById } from "../lib/items";
 import { getCharacterElements } from "../lib/elements";
 import { getJutsuMastery } from "../lib/jutsu-scaling";
 
+import {
+    PROFILE_RESPEC_COST as RESPEC_COST, PROFILE_TITLE_COST as TITLE_COST, PROFILE_TITLE_MAX_LENGTH,
+} from "../../../shared/profile-settlement";
 import { settleProfileAction, type ProfileSettlementAction } from "../lib/profile-settlement";
 import { requireServerSettlement } from "../lib/server-settlement-gate";
 import { AMBIGUOUS_ACTION_MESSAGE } from "../lib/ambiguous-action";
@@ -108,6 +113,9 @@ export function Profile({
     const feedingAuraRef = useRef(false);
     const avatarInputRef = useRef<HTMLInputElement>(null);
     const customAvatarAllowed = canCustomAvatar(character);
+    const [uploadingAvatar, setUploadingAvatar] = useState(false);
+    const avatarUpload = useRef<File | null>(null);
+    useEffect(() => () => { avatarUpload.current = null; }, [character.name]);
     // Idle regen replaces `character` every second while a vital is below max, so
     // the catalog lists below are keyed on the only character fields they read:
     // getAllJutsus/getCharacterBloodlines read bloodline + equippedBloodlineId,
@@ -168,15 +176,26 @@ export function Profile({
     const auraSphereEquipped = hasEquippedAuraSphere(character);
     const auraBonuses = getActiveAuraSphereBonuses(character);
     const auraDustNeeded = auraSphereDustNeeded(character.auraSphereLevel);
+    const auraMaxed = character.auraSphereLevel >= 300;
+    const auraAction = auraMaxed ? "Eternal Aura reached" : `Feed ${auraDustNeeded} Aura Dust`;
+    const nextAura = auraSphereEquipped && !auraMaxed ? getActiveAuraSphereBonuses({
+        equipment: character.equipment,
+        auraSphereLevel: character.auraSphereLevel + 1,
+    }) : null;
+    const auraNotice = nextAura && nextAura.missionRewardPercent < auraBonuses.missionRewardPercent
+        ? `Level ${character.auraSphereLevel + 1} raises Regen to +${nextAura.regen} and lowers Mission Rewards to +${nextAura.missionRewardPercent}%.`
+        : "";
     const ownedElements = getCharacterElements(character);
     async function feedAuraSphere() {
-        if (character.auraSphereLevel >= 300) return alert("Your Aura Sphere is already eternal.");
+        if (auraMaxed) return alert("Your Aura Sphere is already eternal.");
         if ((character.auraDust ?? 0) < auraDustNeeded) return alert(`You need ${auraDustNeeded} Aura Dust.`);
         if (feedingAuraRef.current) return;
         feedingAuraRef.current = true;
         setFeedingAura(true);
         try {
-            updateCharacter(await feedAuraSphereServer(character.name));
+            const feed = await feedAuraSphereWithReceipt(character.name);
+            if (!onVersionedCharacter(feed.character, feed._saveVersion)) return;
+            if (feed.alreadyApplied) alert("Previous Aura Sphere feed confirmed. No additional Aura Dust was spent.");
         } catch (error) {
             alert(error instanceof Error ? error.message : "Aura Sphere feed failed.");
         } finally {
@@ -185,63 +204,47 @@ export function Profile({
         }
     }
 
-    function uploadAvatar(event: ChangeEvent<HTMLInputElement>) {
+    async function uploadAvatar(event: ChangeEvent<HTMLInputElement>) {
         const file = event.target.files?.[0];
         event.target.value = "";
-        if (!file) return;
+        if (!file || avatarUpload.current) return;
         if (!file.type.startsWith("image/")) return alert("Please upload an image file.");
-        if (!canCustomAvatar(character)) {
-            event.target.value = "";
-            return alert("Custom avatars are a Shinobi Supporter perk. Choose one of the preset avatars for now.");
-        }
+        if (!canCustomAvatar(character)) return alert("Custom avatars are a Shinobi Supporter perk. Choose one of the preset avatars for now.");
 
-        void (async () => {
+        avatarUpload.current = file;
+        setUploadingAvatar(true);
+        try {
             const animated = await isAnimatedImageFile(file);
             if (animated && file.size > ANIMATED_MAX_MB * 1024 * 1024) {
                 return alert(`Animated avatars must be under ${ANIMATED_MAX_MB} MB so animation is preserved (compressing would flatten it). Yours is ${(file.size / 1024 / 1024).toFixed(1)} MB.`);
             }
-            const reader = new FileReader();
-            reader.onload = async () => {
-                // Publish to shared storage FIRST and only adopt the avatar
-                // locally if the server accepted it. Otherwise the character
-                // would carry an avatarImage no other player can load — and a
-                // later autosave could ship a too-large image the save endpoint
-                // rejects (server enforces a 2 MB decoded cap + data-URL-only).
-                // Fail closed. (#15)
-                const apply = async (img: string) => {
-                    const ok = await publishSharedImage('avatar:' + character.name.toLowerCase(), img);
-                    if (!ok) {
-                        alert("Your avatar couldn't be saved to the server. The image may be too large, or you have uploaded many images recently. Try a smaller image, or wait a few minutes and try again.");
-                        return;
-                    }
-                    updateCharacter((prev) => prev ? ({ ...prev, avatarImage: img }) : prev);
-                };
-                const dataUrl = String(reader.result);
-                if (animated) {
-                    // Skip canvas compression — it would strip every frame
-                    // after the first and turn the avatar back into a still.
-                    void apply(dataUrl);
-                } else if (await supportsProfileDetailUpload()) {
-                    try {
-                        const detail = await compressDataUrl(dataUrl, 1024, .90);
-                        const response = await fetch('/api/avatar-model/profile-portrait', {
-                            method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({image:detail}),
-                        });
-                        if (!response.ok) throw new Error('Profile upload failed');
-                        const {image} = await response.json();
-                        if (typeof image !== 'string' || !image.startsWith('data:image/webp;base64,')) throw new Error('Missing portrait');
-                        try { sessionStorage.removeItem('imgcat:avatar'); } catch { /* optional browser cache */ }
-                        updateCharacter(prev => prev ? {...prev,avatarImage:image} : prev);
-                    } catch {
-                        alert("Your portrait upload could not be confirmed. Please try uploading the image again.");
-                    }
-                } else {
-                    // Compress to 256px — avatars are displayed at ≤84px so 512 is wasteful
-                    void compressDataUrl(dataUrl, 256, 0.80).then(apply);
-                }
-            };
-            reader.readAsDataURL(file);
-        })();
+            const dataUrl = await imageFileDataUrl(file);
+            let image: string;
+            if (!animated && await supportsProfileDetailUpload()) {
+                const detail = await compressDataUrl(dataUrl, 1024, .90);
+                if (avatarUpload.current !== file) return;
+                const response = await fetch('/api/avatar-model/profile-portrait', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: detail }),
+                });
+                if (!response.ok) throw new Error('Profile upload failed');
+                image = (await response.json()).image;
+                if (typeof image !== 'string' || !image.startsWith('data:image/webp;base64,')) throw new Error('Missing portrait');
+                try { sessionStorage.removeItem('imgcat:avatar'); } catch { /* optional browser cache */ }
+            } else {
+                // Preserve all frames. Static avatars only need a small thumbnail.
+                image = animated ? dataUrl : await compressDataUrl(dataUrl, 256, .80);
+                if (avatarUpload.current !== file) return;
+                if (!await publishSharedImage('avatar:' + character.name.toLowerCase(), image)) throw new Error('Avatar upload failed');
+            }
+            // Only adopt the confirmed image for the same player and original selection.
+            updateCharacter(prev => prev?.name === character.name && prev.avatarImage === character.avatarImage
+                ? { ...prev, avatarImage: image } : prev);
+        } catch {
+            if (avatarUpload.current === file) alert("Your portrait upload could not be confirmed. Try a smaller image or upload it again.");
+        } finally {
+            if (avatarUpload.current === file) avatarUpload.current = null;
+            if (!avatarUpload.current) setUploadingAvatar(false);
+        }
     }
 
     // Read stats through the canonical normalizer rather than off the raw character:
@@ -258,14 +261,13 @@ export function Profile({
     const [titleInput, setTitleInput] = useState(() => {
         const current = character.customTitle ?? "";
         const earned = [character.earnedTitles, character.serverTitles, character.legacy?.titles];
-        return current.length <= 15 && !earned.some(titles => titles?.includes(current)) ? current : "";
+        return current.length <= PROFILE_TITLE_MAX_LENGTH && !earned.some(titles => titles?.includes(current)) ? current : "";
     });
     const [profileMutationBusy, setProfileMutationBusy] = useState(false);
     const profileMutationBusyRef = useRef(false);
     // Title style/icon pickers are a Legacy-wave feature. The shared public
     // capability keeps these paid actions in sync with operational truth.
     const legacyLive = legacyAvailable;
-    const TITLE_COST = 10;
     const academyLoadoutStep = normalizeOnboardingStep(character.onboardingStep) === "jutsuLoadout";
     const requestedTab = useActivitySection("profile.initialTab", profileSections, 'overview');
     const initialTab = profileTabs.find(tab => tab === requestedTab) ?? 'overview';
@@ -312,7 +314,12 @@ export function Profile({
             alert(result.error);
             return false;
         }
-        return onVersionedCharacter(result.character, result._saveVersion) !== false;
+        if (!onVersionedCharacter(result.character, result._saveVersion)) {
+            alert(AMBIGUOUS_ACTION_MESSAGE);
+            return false;
+        }
+        if (action.type === 'respec-stats') setStatInputs({});
+        return true;
     }
 
     async function runProfileMutation(action: () => Promise<boolean>): Promise<boolean> {
@@ -334,6 +341,7 @@ export function Profile({
     }
 
     function addStat(stat: keyof Stats) {
+        if (profileMutationBusyRef.current) return;
         const typed = statInputs[stat];
         const amount = Math.max(0, Math.floor(typed === undefined || typed === "" ? 1 : typed));
         if (amount === 0) return;
@@ -379,7 +387,6 @@ export function Profile({
     // Stamina pools are untouched (they are not allocatable stats).
     async function respecStats() {
         if (!requireServerSettlement("profileStatRespec")) return;
-        const RESPEC_COST = 50;
         if ((character.fateShards ?? 0) < RESPEC_COST) {
             setStatWarning(`Respec costs ${RESPEC_COST} Fate Shards. You have ${character.fateShards ?? 0}.`);
             setTimeout(() => setStatWarning(""), 4000);
@@ -428,7 +435,7 @@ export function Profile({
 
     async function purchaseTitle() {
         if (!requireServerSettlement("profileFateShardTitle")) return;
-        const trimmed = titleInput.trim().slice(0, 15);
+        const trimmed = titleInput.trim().slice(0, PROFILE_TITLE_MAX_LENGTH);
         if (!trimmed) return alert("Enter a title first.");
         if (trimmed === character.customTitle) return;
         if ((character.fateShards ?? 0) < TITLE_COST) return alert(`You need ${TITLE_COST} Fate Shards.`);
@@ -592,6 +599,8 @@ export function Profile({
     const xpLabel = character.level >= MAX_LEVEL
         ? "MAX"
         : `${formatAmount(earnedStatPoints(character))}/${formatAmount(earnedForLevel(character.level + 1))}`;
+    const { bounties, retry: retryBounties } = usePublicBounties();
+    const bounty = Array.isArray(bounties) ? findBountyForTarget(bounties, character.name) : bounties ?? "loading";
     const profileSummary = [
         `${equippedBloodlineName} defines this shinobi's combat identity.`,
         `${disciplineLabel}-focused build${ownedElements.length ? ` with ${elementsLabel} element access` : ""}.`,
@@ -700,7 +709,7 @@ export function Profile({
                         }}
                         onBlur={() => { if (statInputs[stat] === "") setStatInputs((prev) => ({ ...prev, [stat]: 1 })); }}
                         className="stat-input"
-                        disabled={atCap}
+                        disabled={profileMutationBusy || atCap}
                         aria-label={`Points to add to ${statLabel}`}
                         aria-describedby={`${inputId}-label`}
                     />
@@ -708,7 +717,7 @@ export function Profile({
                         type="button"
                         className="stat-add-btn"
                         onClick={() => addStat(stat)}
-                        disabled={character.unspentStats === 0 || atCap}
+                        disabled={profileMutationBusy || character.unspentStats === 0 || atCap}
                         aria-label={atCap ? `${statLabel} is at the cap for your rank` : `Add selected points to ${statLabel}`}
                     >{atCap ? "At rank cap" : `Add to ${statLabel}`}</button>
                 </div>
@@ -756,6 +765,8 @@ export function Profile({
                 elements={ownedElements}
                 summary={profileSummary}
                 extraChips={identityExtraChips}
+                bounty={bounty}
+                onRetryBounty={retryBounties}
                 showIdentityChips={false}
                 metricIds={equipModel ? ["ranked", "pvp", "bounty", "war", "tower", "pets", "clan"] : undefined}
                 showTitleBadges={false}
@@ -766,15 +777,15 @@ export function Profile({
                         <button
                             type="button"
                             className="sic-avatar-upload-button"
-                            disabled={!customAvatarAllowed}
+                            disabled={!customAvatarAllowed || uploadingAvatar}
                             aria-describedby={!customAvatarAllowed ? "profile-avatar-restriction" : undefined}
                             onClick={() => {
                                 if (canCustomAvatar(character)) avatarInputRef.current?.click();
                             }}
-                        >Upload avatar</button>
+                        >{uploadingAvatar ? "Uploading…" : "Upload avatar"}</button>
                         {makeModel}
                         {customAvatarAllowed ? (
-                            <input ref={avatarInputRef} type="file" accept="image/*" aria-label="Custom avatar image" hidden onChange={uploadAvatar} />
+                            <input ref={avatarInputRef} type="file" accept="image/*" aria-label="Custom avatar image" hidden disabled={uploadingAvatar} onChange={uploadAvatar} />
                         ) : (
                             <small id="profile-avatar-restriction">Custom avatars require Shinobi Supporter.</small>
                         )}
@@ -783,7 +794,7 @@ export function Profile({
             />}
             </ProfileWorldModel>
 
-            <AvatarBannerCollection key={character.name} preview={preview?.id}
+            <AvatarBannerCollection key={`banners:${character.name}`} preview={preview?.id}
                     reveal={!academyLoadoutStep && (requestedTab === 'banners' || !!preview)}
                     character={character} avatarSrc={ownAvatar} busy={profileMutationBusy}
                 onEquip={id => runProfileMutation(() => mutateProfileTitle("banner", id))} />
@@ -806,11 +817,11 @@ export function Profile({
                             className="profile-title-input"
                             aria-label="Custom title"
                             value={titleInput}
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => setTitleInput(e.target.value.slice(0, 15))}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setTitleInput(e.target.value.slice(0, PROFILE_TITLE_MAX_LENGTH))}
                             placeholder="Up to 15 characters"
-                            maxLength={15}
+                            maxLength={PROFILE_TITLE_MAX_LENGTH}
                         />
-                        <span className="profile-title-counter">{titleInput.length}/15</span>
+                        <span className="profile-title-counter">{titleInput.length}/{PROFILE_TITLE_MAX_LENGTH}</span>
                         <button
                             className="profile-title-btn"
                             onClick={purchaseTitle}
@@ -905,23 +916,25 @@ export function Profile({
                             <p className="act-label">Aura Sphere</p>
                             <h4>{auraBonuses.rankName}</h4>
                             <p className="aura-sphere-inline-level">
-                                Level {character.auraSphereLevel}/300 · Aura Dust {formatAmount(character.auraDust)}/{formatAmount(auraDustNeeded)}
+                                Level {character.auraSphereLevel}/300 · Aura Dust {formatAmount(character.auraDust)}{!auraMaxed && `/${formatAmount(auraDustNeeded)}`}
                             </p>
                         </div>
                         <div className="aura-sphere-inline-buffs">
                             {auraBonuses.regen > 0 && <span>Regen +{auraBonuses.regen}</span>}
                             {auraBonuses.missionRewardPercent > 0 && <span>Mission Rewards +{auraBonuses.missionRewardPercent}%</span>}
                             {auraBonuses.jutsuTrainingSpeedPercent > 0 && <span>Jutsu Training +{auraBonuses.jutsuTrainingSpeedPercent}%</span>}
-                            {auraBonuses.jutsuXpPercent > 0 && <span>Jutsu XP +{auraBonuses.jutsuXpPercent}%</span>}
                             {auraBonuses.avatarAura && <span>Golden Avatar Aura</span>}
                             {auraBonuses.pveDamagePercent > 0 && <span>PvE Damage +{auraBonuses.pveDamagePercent}%</span>}
                         </div>
                         <button
                             className="aura-sphere-inline-button"
                             onClick={feedAuraSphere}
-                            disabled={feedingAura || character.auraSphereLevel >= 300 || character.auraDust < auraDustNeeded}
+                            aria-label={auraNotice ? auraAction : undefined}
+                            aria-describedby={auraNotice ? "profile-aura-change" : undefined}
+                            disabled={feedingAura || auraMaxed || character.auraDust < auraDustNeeded}
                         >
-                            {character.auraSphereLevel >= 300 ? "Eternal Aura reached" : `Feed ${auraDustNeeded} Aura Dust`}
+                            {auraAction}
+                            {auraNotice && <span id="profile-aura-change">{auraNotice}</span>}
                         </button>
                         <p className="hint aura-sphere-inline-hint">
                             Aura Dust drops from PvP, village raids, boss wins, war contribution, and ancient chests.
@@ -949,7 +962,7 @@ export function Profile({
                     <span className={`stat-points-badge ${character.unspentStats === 0 ? "stat-points-empty" : ""}`}>
                         {character.unspentStats} point{character.unspentStats !== 1 ? "s" : ""} available
                     </span>
-                    <button type="button" onClick={respecStats} disabled={profileMutationBusy} title="Reset all 12 stats to base and refund your points to re-allocate (costs 50 Fate Shards)" style={{ marginLeft: 8, fontSize: "0.8rem", padding: "4px 10px" }}>Reallocate stats — 50 <GameIcon name="shard" size={12} style={{ verticalAlign: "-1px" }} /></button>
+                    <button type="button" onClick={respecStats} disabled={profileMutationBusy} title={`Reset all 12 stats to base and refund your points to re-allocate (costs ${RESPEC_COST} Fate Shards)`} style={{ marginLeft: 8, fontSize: "0.8rem", padding: "4px 10px" }}>Reallocate stats — {RESPEC_COST} <GameIcon name="shard" size={12} style={{ verticalAlign: "-1px" }} /></button>
                 </div>
                 <p className="hint">
                     Each stat caps at <strong>{rankStatCap}</strong> at your rank, so you have room for <strong>{totalStatRoom}</strong> more point{totalStatRoom !== 1 ? "s" : ""} across all twelve right now. Reaching the next rank raises every cap.

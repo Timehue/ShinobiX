@@ -47,6 +47,24 @@ export function hollowGateSealedCombatOpts(sealed: HollowGateSealedCombat): {
     };
 }
 
+function count(n: unknown, max = Number.MAX_SAFE_INTEGER): n is number {
+    return typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n <= max;
+}
+
+function stepMatchesFloor(data: HollowGateStepResult, floor?: number) {
+    const node = (id: unknown) => typeof id === "string" && !!id && (!floor || id.startsWith(`floor:${floor}:`));
+    const { activeCombat, sealedCombat, position, wanderers } = data;
+    if (position && (!count(position.x) || !count(position.y))) return false;
+    if (activeCombat && (!node(activeCombat.nodeId) || typeof activeCombat.runId !== "string" || !activeCombat.runId.trim()
+        || (floor && activeCombat.floor !== floor) || !["pve", "pet"].includes(activeCombat.mode)
+        || !["battle", "elite", "ambush", "beast", "boss"].includes(activeCombat.kind))) return false;
+    if (sealedCombat && (!node(sealedCombat.nodeId) || !["battle", "elite", "beast", "boss"].includes(sealedCombat.kind))) return false;
+    for (const ambush of [data.ambush, data.pendingAmbush]) {
+        if (ambush && (!node(ambush.nodeId) || !["battle", "ambush", "boss", "card"].includes(ambush.kind))) return false;
+    }
+    return wanderers === undefined || (Array.isArray(wanderers) && wanderers.every(n => n && node(n.nodeId) && count(n.tile)));
+}
+
 export async function sealHollowGateStep(params: {
     playerName: string;
     token: string;
@@ -60,12 +78,24 @@ export async function sealHollowGateStep(params: {
 }): Promise<HollowGateStepResult> {
     try {
         const response = await fetch("/api/hollow-gate/step", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(12_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(params),
         });
         const data = await response.json().catch(() => ({})) as HollowGateStepResult;
-        return response.ok && data.ok ? data : { ...data, ok: false, error: data.error || `Your Hollow Gate move could not be confirmed. Reconnect to check your position.` };
+        const failed = { ok: false, error: "Your Hollow Gate move could not be confirmed. Reconnect to check your position." };
+        if (!data || !stepMatchesFloor(data, params.floor)) return failed;
+        if (!response.ok || data.ok !== true) return { ...data, ok: false,
+            error: typeof data.error === "string" && data.error || failed.error };
+        if (!data.position || !count(data.torch, 10) || !count(data.threat, 100)
+            || !count(data.wardSteps) || !count(data.stepVersion)) return failed;
+        // Replaying a recorded step returns the current position, which can
+        // already be past the tile the original request meant to open.
+        if (data.position.x !== params.toX || data.position.y !== params.toY) {
+            return data.alreadyReported === true ? { ok: false, position: data.position,
+                pendingAmbush: data.ambush, error: "Your position changed. Movement has stopped at the latest confirmed tile." } : failed;
+        }
+        return data;
     } catch {
         return { ok: false, error: "The Hollow Gate step service is unreachable." };
     }

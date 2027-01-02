@@ -213,6 +213,7 @@ describe('server writers keep the idle recovery a player earned', { concurrency:
         assert.equal(out.statusCode, 200, JSON.stringify(out.body));
         assert.equal(out.body?.stage, 1);
         const stored = await assertStoredRecovered(name, 'pet evolution');
+        assert.deepEqual(out.body?.character, stored.character);
         assert.deepEqual((stored.character as Json).inventory, []);
         assert.equal(out.body?._saveVersion, stored._saveVersion);
     });

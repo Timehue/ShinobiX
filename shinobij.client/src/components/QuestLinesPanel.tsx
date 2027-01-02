@@ -109,6 +109,9 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
     const [scene, setScene] = useState<Playing | null>(null);
     const playing = useRef<Playing | null>(null);
     const [list, setList] = useState<QuestLinesList | null>(null);
+    const [advanced, setAdvanced] = useState<{ id: string; step: number } | null>(null);
+    const requestId = useRef(0);
+    const updating = useRef(false);
     const [failed, setFailed] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);
     const [note, setNote] = useState<{ id: string; text: string; good?: boolean; reason?: string } | null>(null);
@@ -119,22 +122,30 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
     useLayoutEffect(() => { onLoadedRef.current = onLoaded; }, [onLoaded]);
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-    const take = useCallback((next: QuestLinesList | null) => {
-        if (!alive.current) return;
-        setFailed(!next);
-        if (next) { setList(next); onLoadedRef.current?.(next); }
-    }, []);
-    const reload = useCallback(async () => take(await loadQuestLines(playerName)), [playerName, take]);
-    useEffect(() => { void loadQuestLines(playerName).then(take); }, [playerName, refreshKey, take]);
+    const reload = useCallback(() => {
+        const id = ++requestId.current;
+        return loadQuestLines(playerName).then(next => {
+            if (!alive.current || id !== requestId.current) return;
+            setFailed(!next);
+            if (next) { setList(next); onLoadedRef.current?.(next); }
+        });
+    }, [playerName]);
+    useEffect(() => { void reload(); }, [reload, refreshKey]);
 
     /** Resolves true when the server did what was asked. */
     async function act(line: QuestLine, action: QuestAction, extra: { optionKey?: string; stageKey?: string; faction?: string } = {}) {
-        if (busy) return false;
+        if (busy || updating.current) return false;
+        updating.current = true;
+        requestId.current++;
         setBusy(line.id);
         setNote(null);
-        const reply = await questLineAction(playerName, action, line.id, extra);
+        setAdvanced(null);
+        const reply = await questLineAction(playerName, action, line.id, {
+            ...extra, expectedStage: line.stage?.index, expectedAt: line.stage?.at,
+            ...(extra.stageKey && line.remake ? { expectedInputs: line.remake.inputs.map(row => row.have) } : {}),
+        });
+        const superseded = reply.character && onVersionedCharacter(reply.character, reply._saveVersion) === false;
         if (!alive.current) return reply.ok;
-        if (reply.character) onVersionedCharacter(reply.character, reply._saveVersion);
         if (!reply.ok) {
             const stage = line.stage;
             const place = extra.stageKey ? line.remake?.place : stage?.place;
@@ -145,9 +156,13 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                 : questRefusal(reply);
             setNote({ id: line.id, text, reason: reply.reason });
         }
+        else if (superseded) setNote({ id: line.id, text: "Your character has changed. Check the latest journal and balance." });
         else if (action === "claim" && !reply.replayed) setNote({ id: line.id, good: true, text: typeof reply.earned === "string" ? reply.earned : "The quest is finished." });
-        await reload();
-        if (alive.current) setBusy(null);
+        if (reply.ok && !superseded && reply.advanced && action === "advance" && site && line.stage) {
+            setAdvanced({ id: line.id, step: line.stage.index });
+        }
+        try { await reload(); }
+        finally { updating.current = false; if (alive.current) setBusy(null); }
         return reply.ok;
     }
 
@@ -234,6 +249,11 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
         // A quest under way is always shown out in the world: either it can be done here, or it says where.
         return line.state === "active";
     });
+    // A successful hand-in can move the next objective off this site. Show
+    // where to go while the sheet stays open, without its remote actions.
+    const nextStop = site && advanced && list.lines.find(line => line.id === advanced.id
+        && line.state === "active" && line.stage && line.stage.index > advanced.step && !shown.includes(line));
+    if (nextStop) shown.push(nextStop);
     const advice = mode === "journal" || sector === 105 ? coastMarkAdvice(list) : undefined;
     if (!shown.length && !advice) return mode === "journal" && list.coast.level >= COAST_MIN_LEVEL
         ? <p className="hint">No quest is open to you right now.</p> : null;
@@ -244,13 +264,13 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
         <div className={`quest-lines quest-lines--${mode}`}>
             {advice && <p className="hint"><strong>Orito’s advice</strong> · {advice}</p>}
             {mode === "journal" && list.marks > 0 && <p className="hint">Coast Record: <strong>{list.marks}</strong> {list.marks === 1 ? "mark" : "marks"}.</p>}
-            {mode === "journal" && list.coast.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><CoastFactionRecord playerName={playerName} /><CoastTideRun playerName={playerName} level={list.coast.level} />{/* The trials open at 100; their record shows from 95 so the road to them is in view first. */}{list.coast.level >= 95 && <CoastWarlordRecord playerName={playerName} level={list.coast.level} onVersionedCharacter={onVersionedCharacter} />}</Suspense>}
+            {mode === "journal" && list.coast.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><CoastFactionRecord playerName={playerName} /><CoastTideRun playerName={playerName} level={list.coast.level} />{/* The trials open at 100; their record shows from 95 so the road to them is in view first. */}{list.coast.level >= 95 && <CoastWarlordRecord key={playerName} playerName={playerName} level={list.coast.level} onVersionedCharacter={onVersionedCharacter} />}</Suspense>}
             {groups.map(({ title, rows }) => <section key={title} aria-label={title || undefined} className="quest-line-group">
                 {title && <h3>{title}</h3>}
                 {rows.map(line => {
                     const painting = mode === "journal" && coastStoryArt(line.art);
                     // While a scene is open its card stays put behind it; in the classic reader the buttons there are still focusable.
-                    const stage = line.stage, waiting = busy === line.id || !!scene, atStage = here(stage?.place, sector);
+                    const stage = line.stage, waiting = !!busy || !!scene, atStage = here(stage?.place, sector);
                     const materialTarget = stage?.deliveryReservation?.target ?? stage?.need?.count ?? 1;
                     const foe = stage?.fight;
                     const holds = foe?.hold ? [foe.hold, ...(foe.thenHolds ?? [])] : [];
@@ -266,7 +286,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                 {line.note && mode !== "sage" && !(mode === "journal" && line.note === STATE_LABEL[line.state]) && <span className="mh-fetch-meta">{line.note}</span>}
                                 {!(line.state === "open" && hasScene(line)) && line.talk?.map((say, i) => <span key={i} className="mh-fetch-meta quest-line-text">{say.speaker && <b>{say.speaker}: </b>}{say.text}</span>)}
                                 {stage && <span className="mh-fetch-meta quest-line-text">{stage.choice?.prompt ?? stage.text}</span>}
-                                {stage?.place && (!atStage || stage.fight) && <span className="mh-fetch-meta">{placeLine(stage.place)} · Sector {stage.place.sector}</span>}
+                                {stage?.place && (line === nextStop || !atStage || stage.fight) && <span className="mh-fetch-meta">{placeLine(stage.place)} · Sector {stage.place.sector}</span>}
                             </div>
 
                             {stage?.need && (
@@ -292,7 +312,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                             {stage?.deliveryReservation && note?.id !== line.id && <p className="hint">{stage.deliveryReservation.message}</p>}
                             {note?.id === line.id && <p role="status" className={note.good ? "quest-line-note is-good" : "quest-line-note"}>{note.text}</p>}
 
-                            <div className="quest-line-actions">
+                            {line !== nextStop && <div className="quest-line-actions">
                                 {line.state === "open" && (mode === "sage" || here(line.offerAt, sector)) && <button type="button" disabled={waiting} onClick={() => offer(line)}>{hasScene(line) ? "Talk to " + line.giverName : "Take the quest"}</button>}
                                 {line.state === "ready" && /-rounds-\d$/.test(line.id) && <label className="quest-line-option">Faction to credit
                                     <select className="quest-line-credit" value={roundsFaction} disabled={waiting} onChange={event => setRoundsFaction(event.target.value)}>
@@ -319,7 +339,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                 {((mode === "journal" && line.state === "active" && !line.committed)
                                     || (note?.id === line.id && note.reason === "clan-left" && (line.state === "active" || line.state === "ready")))
                                     && <button type="button" className="danger-button" disabled={waiting} onClick={() => void act(line, "abandon")}>Abandon</button>}
-                            </div>
+                            </div>}
                         </div>
                     );
                 })}

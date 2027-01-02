@@ -27,24 +27,37 @@ function paint(canvas: HTMLCanvasElement, scene: CoastScene, unit: number, image
     const stone = ['jade', 'pavers', 'basalt', 'roots'].includes(art.path);
     const drop = ledge ? 1.18 : river ? .29 : .36;
     const tiles = new Map<Material, CanvasPattern>();
+    const surfaces: HTMLCanvasElement[] = [];
+    let textured = !!image && image.naturalWidth > 8 && image.naturalHeight > 8;
     const material = (name: Material) => {
         const cached = tiles.get(name);
         if (cached) return cached;
-        if (!image) return colors[name];
+        if (!image || !textured) return colors[name];
         const square = image.naturalWidth / 4;
         const tile = document.createElement('canvas'), index = groundArt.indexOf(name);
+        surfaces.push(tile);
         tile.width = tile.height = 2 * square;
-        const tex = tile.getContext('2d')!;
-        for (const i of [-1, 1]) for (const j of [-1, 1]) {
-            tex.setTransform(i, 0, 0, j, square, square);
-            tex.drawImage(image, index % 4 * square + 1, Math.floor(index / 4) * square + 1, square - 2, square - 2, 0, 0, square, square);
+        const tex = tile.getContext('2d');
+        if (tex) {
+            try {
+                for (const i of [-1, 1]) for (const j of [-1, 1]) {
+                    tex.setTransform(i, 0, 0, j, square, square);
+                    tex.drawImage(image, index % 4 * square + 1, Math.floor(index / 4) * square + 1, square - 2, square - 2, 0, 0, square, square);
+                }
+                const pattern = ctx.createPattern(tile, 'repeat');
+                if (pattern) {
+                    const ratio = (name === 'boards' ? 2.4 : name === 'brick' ? 2 : name === 'shingle' ? 2.55 : 3.4) / square;
+                    pattern.setTransform(new DOMMatrix().scale(ratio));
+                    tiles.set(name, pattern);
+                    return pattern;
+                }
+            } catch (error) {
+                // WebKit can reject a temporary surface even after the atlas loaded.
+                if (!(error instanceof DOMException && error.name === 'InvalidStateError')) throw error;
+            }
         }
-        const pattern = ctx.createPattern(tile, 'repeat');
-        if (!pattern) return colors[name];
-        const ratio = (name === 'boards' ? 2.4 : name === 'brick' ? 2 : name === 'shingle' ? 2.55 : 3.4) / square;
-        pattern.setTransform(new DOMMatrix().scale(ratio));
-        tiles.set(name, pattern);
-        return pattern;
+        textured = false;
+        return colors[name];
     };
     // Soft shadows live on the ground. They stay in place when a sprite
     // turns or the player moves through foliage.
@@ -194,6 +207,8 @@ function paint(canvas: HTMLCanvasElement, scene: CoastScene, unit: number, image
             ctx.globalCompositeOperation = 'source-over';
         }
     }
+    for (const surface of surfaces) surface.width = 0;
+    return textured;
 }
 
 /** One static surface per floor at the current zoom. Moving, changing a
@@ -204,7 +219,8 @@ export const CoastRunTerrain = memo(function CoastRunTerrain({ scene, tile }: { 
         const canvas = ref.current;
         if (!canvas) return;
         const image = new Image();
-        image.onload = () => { paint(canvas, scene, tile, image); canvas.dataset.paint = 'ready'; };
+        delete canvas.dataset.paint;
+        image.onload = () => { canvas.dataset.paint = paint(canvas, scene, tile, image) ? 'ready' : 'fallback'; };
         image.onerror = () => { paint(canvas, scene, tile); canvas.dataset.paint = 'fallback'; };
         image.src = textures;
         if (!image.complete) paint(canvas, scene, tile);

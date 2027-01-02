@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { sharedClanWarCache } from "./clan-war-read-api";
 import type { Character } from "../types/character";
-import { __resetSettledWarClaimsForTest, claimServerWarCrates, claimServerWarRewards, hydrateSharedWorldState } from "./world-state";
+import { __resetSettledWarClaimsForTest, applyWarCrateGrants, claimServerWarCrates, claimServerWarRewards, hydrateSharedWorldState } from "./world-state";
 
 const originalFetch = globalThis.fetch;
 beforeEach(() => __resetSettledWarClaimsForTest());
@@ -97,6 +98,66 @@ describe("war reward sweep", () => {
         assert.equal(calls, 2);
     });
 
+    it("repairs a lost village payment only from this rematch's receipt without a second reward", async () => {
+        const war = { ...endedWars(1)[0], id: "harbor", declarationGeneration: 2 };
+        hydrateSharedWorldState({ wars: [war] });
+        const updated = { ...character, ryo: 7350, claimedWarCrateIds: ["purse-harbor-g2"] };
+        let attempts = 0;
+        globalThis.fetch = async (_url, init) => {
+            const body = JSON.parse(String(init?.body));
+            assert.deepEqual(body, { playerName: character.name, kind: "village", warId: "harbor" });
+            if (++attempts === 1) throw new Error("Reply lost after payment");
+            return Response.json({ ok: true, granted: false, character: updated, _saveVersion: 42,
+                crates: 7, purse: 7350, mvp: true, consolation: true, lifetimeDamage: 80 });
+        };
+        assert.equal(await claimServerWarRewards(character), null);
+        assert.deepEqual(await claimServerWarRewards(character), {
+            character: updated, _saveVersion: 42, granted: false, crates: 0, purse: 0,
+            mvp: false, consolation: false, lifetimeDamage: 0,
+        });
+        assert.equal(attempts, 2);
+        __resetSettledWarClaimsForTest();
+        assert.equal(await claimServerWarRewards(updated), null, "no replay once the character has the receipt");
+        hydrateSharedWorldState({ wars: [{ ...war, declarationGeneration: 3 }] });
+        assert.equal(await claimServerWarRewards(character), null, "prior rematch stays separate");
+    });
+
+    it("does not cache an incomplete or wrong-player no-grant response before the real receipt", async () => {
+        hydrateSharedWorldState({ wars: [{ ...endedWars(1)[0], id: "ridge" }] });
+        const updated = { ...character, ryo: 2350, claimedWarCrateIds: ["stats-ridge"] };
+        let reply: unknown;
+        globalThis.fetch = async () => Response.json(reply);
+        for (reply of [{ ok: true, granted: false }, { ok: true, granted: false, character: updated },
+            { ok: true, granted: false, character: { ...updated, name: "Another" }, _saveVersion: 44 }]) {
+            assert.equal(await claimServerWarRewards(character), null);
+        }
+        reply = { ok: true, granted: false, character: updated, _saveVersion: 44 };
+        assert.equal((await claimServerWarRewards(character))?._saveVersion, 44);
+    });
+
+    it("recovers the matching clan payout from a newer save without replacing a newer village grant", async (t) => {
+        const member = { ...character, clan: "Tide Guard" };
+        sharedClanWarCache["harbor-clans"] = {
+            id: "harbor-clans", clans: ["Tide Guard", "Lantern"], endedAt: Date.now() - 10,
+        } as typeof sharedClanWarCache[string];
+        t.after(() => { delete sharedClanWarCache["harbor-clans"]; });
+        hydrateSharedWorldState({ wars: [] });
+        const paid = { ...member, claimedWarCrateIds: ["clan-war-mvp-harbor-clans-tideguard"], ryo: 10_000 };
+        const replay = { ok: true, granted: false, character: paid, _saveVersion: 53 };
+        globalThis.fetch = async () => Response.json(replay);
+        const recovered = await claimServerWarRewards(member);
+        assert.deepEqual(recovered?.character, paid);
+        assert.equal(recovered?.granted, false);
+        __resetSettledWarClaimsForTest();
+        hydrateSharedWorldState({ wars: endedWars(1) });
+        globalThis.fetch = async (_url, init) => Response.json(JSON.parse(String(init?.body)).kind === "clan"
+            ? replay : { ok: true, granted: true, character: { ...paid, ryo: 13_000 }, _saveVersion: 54, purse: 3000 });
+        const newest = await claimServerWarRewards(member);
+        assert.equal(newest?._saveVersion, 54);
+        assert.equal(newest?.purse, 3000);
+        assert.equal(newest?.character.ryo, 13_000);
+    });
+
     it("hands back the versioned save a granted crate wrote", async () => {
         hydrateSharedWorldState({ wars: endedWars(1) });
         globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true, granted: true, reason: "granted",
@@ -105,5 +166,73 @@ describe("war reward sweep", () => {
         assert.deepEqual(crates.ids, ["crate-Stormveil Village"]);
         assert.equal(crates._saveVersion, 12);
         assert.ok(crates.character);
+    });
+});
+
+describe("same-player war receipts", () => {
+    const id = 'crate-Stormveil Village';
+    const paid = { ...character, inventory: ['legendary-war-crate'], claimedWarCrateIds: [id], warsWon: 1 };
+
+    it('recovers proof of a lost crate reply without mirroring a crate the player already opened', async () => {
+        hydrateSharedWorldState({ wars: endedWars(1) });
+        const opened = { ...paid, inventory: [] };
+        let calls = 0;
+        globalThis.fetch = async () => {
+            if (++calls === 1) throw Error("Reply dropped after grant");
+            return Response.json({ ok: true, granted: false, reason: "already-claimed", character: opened, _saveVersion: 13 });
+        };
+        assert.equal((await claimServerWarCrates(character)).character, null);
+        const recovered = await claimServerWarCrates(character);
+        assert.deepEqual(recovered.character, opened);
+        assert.equal(recovered._saveVersion, 13);
+        assert.deepEqual(recovered.ids, []);
+        await claimServerWarCrates(character);
+        assert.equal(calls, 2);
+    });
+
+    it('will not adopt a duplicate reply that lacks the exact claimed ID', async () => {
+        hydrateSharedWorldState({ wars: endedWars(1) });
+        globalThis.fetch = async () => Response.json({ ok: true, granted: false, reason: 'already-claimed',
+            character: { ...paid, claimedWarCrateIds: ['other'] }, _saveVersion: 14 });
+        assert.equal((await claimServerWarCrates(character)).character, null);
+    });
+
+    it('does not settle incomplete replies or credit a different player in either claim sweep', async () => {
+        hydrateSharedWorldState({ wars: endedWars(1) });
+        const confirmed = { ok: true, granted: true, character: paid, _saveVersion: 18, crates: 1 };
+        let reply: unknown;
+        globalThis.fetch = async () => Response.json(reply);
+        for (reply of [{ ...confirmed, granted: "false" }, {}, { ...confirmed, ok: false },
+            { ...confirmed, character: { ...paid, name: "Elsewhere" } }, { ...confirmed, _saveVersion: undefined },
+            { ...confirmed, _saveVersion: -1 }, { ...confirmed, character: null }]) {
+            const crate = await claimServerWarCrates(character);
+            assert.deepEqual(crate.ids, []);
+            assert.equal(crate.character, null);
+            assert.equal(await claimServerWarRewards(character), null);
+        }
+        reply = confirmed;
+        assert.deepEqual((await claimServerWarCrates(character)).ids, [id]);
+        assert.equal((await claimServerWarRewards(character))?.crates, 1);
+    });
+
+    it('counts only confirmed grants in a sweep and does not add unrelated no-op totals', async () => {
+        hydrateSharedWorldState({ wars: endedWars(2) });
+        let calls = 0;
+        globalThis.fetch = async () => Response.json(++calls === 1
+            ? { ok: true, granted: true, character: paid, _saveVersion: 24, crates: 1, purse: 3000 }
+            : { ok: true, granted: false, character: paid, _saveVersion: 24, crates: 8, mvp: true, purse: 4000 });
+        const result = await claimServerWarRewards(character);
+        assert.equal(result?.crates, 1);
+        assert.equal(result.purse, 3000);
+        assert.equal(result.mvp, false);
+    });
+
+    it('mirrors each valid grant only once within and across updates', () => {
+        const mirrored = applyWarCrateGrants(paid as unknown as Character, ['another', id, 'another', '']);
+        assert.equal(mirrored.count, 1);
+        assert.equal(mirrored.character.inventory.length, 2);
+        assert.equal(mirrored.character.warsWon, 2);
+        assert.deepEqual(mirrored.character.claimedWarCrateIds, [id, 'another']);
+        assert.equal(applyWarCrateGrants(mirrored.character, ['another']).character, mirrored.character);
     });
 });

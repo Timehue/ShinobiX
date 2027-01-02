@@ -500,3 +500,18 @@ test('hospital: a discharge older than the grace window does NOT suppress a late
     assert.equal(out.hospitalized, true, 'an old discharge marker no longer blocks a new hospitalization');
     assert.ok((out.hospitalizedUntil as number) > Date.now(), 'fresh timer stamped for the new KO');
 });
+
+test('a split key balance survives an unchanged save and a higher incoming count grants nothing', () => {
+    const itemId = 'hollow-gate-key';
+    const parts = [{ itemId, count: 3 }, { itemId, count: 20 }];
+    for (const original of [
+        { itemStacks: parts },
+        { itemStacks: [{ itemId, count: 'broken' }, ...parts] },
+        { inventory: [itemId], itemStacks: [{ itemId, count: 22 }] },
+    ]) for (const count of [23, 100]) {
+        const saved = sanitize({ itemStacks: [{ itemId, count }] }, original);
+        const total = (saved.itemStacks as Array<{ itemId: string; count: number }>)
+            .reduce((sum, row) => sum + (row.itemId === itemId ? row.count : 0), 0);
+        assert.equal(total, 23);
+    }
+});

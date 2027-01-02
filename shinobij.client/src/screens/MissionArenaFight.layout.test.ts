@@ -147,9 +147,21 @@ test("mission fight reserves desktop feedback space and removes the mobile hint 
     );
     assert.match(
         missionCss,
-        /@media \(orientation:\s*landscape\) and \(min-width:\s*480px\) and \(max-width:\s*1023px\) and \(max-height:\s*500px\)[\s\S]*?grid-template-rows:\s*60px minmax\(0, 1fr\)\s*!important;[\s\S]*?"player opponent"\s*"main main"\s*!important;[\s\S]*?\.combat-main-area > \.hex-battlefield\s*\{[^}]*grid-area:\s*board\s*!important;[\s\S]*?grid-template-rows:\s*32px 10px 8px\s*!important;[\s\S]*?row-gap:\s*1px\s*!important;[\s\S]*?\.mission-arena-fight \.combat-side-hud \.resource-line--hp\s*\{[^}]*display:\s*none\s*!important;[\s\S]*?\.mission-arena-fight \.combat-mobile-effects\s*\{[^}]*max-height:\s*8px\s*!important;[\s\S]*?grid-template-columns:\s*repeat\(8, minmax\(0, 1fr\)\)\s*!important;[\s\S]*?\.mission-arena-fight \.combat-jutsu-card-wrap\s*\{[^}]*aspect-ratio:\s*1\.05 \/ 1\s*!important;/,
+        /@media \(orientation:\s*landscape\) and \(min-width:\s*480px\) and \(max-width:\s*1023px\) and \(max-height:\s*500px\)[\s\S]*?grid-template-rows:\s*60px minmax\(0, 1fr\)\s*!important;[\s\S]*?"player opponent"\s*"main main"\s*!important;[\s\S]*?\.combat-main-area > \.hex-battlefield\s*\{[^}]*grid-area:\s*board\s*!important;[\s\S]*?grid-template-columns:\s*repeat\(8, minmax\(0, 1fr\)\)\s*!important;[\s\S]*?\.mission-arena-fight \.combat-jutsu-card-wrap\s*\{[^}]*aspect-ratio:\s*1\.05 \/ 1\s*!important;/,
         "short landscape mission combat must use its width for compact dossiers and a contained board-left/control-right composition",
     );
+    const compactHud = [...battleSkinCss.matchAll(/@container shinobi-combat \(min-width: 440px\) and \(max-height: 500px\) \{([\s\S]*?)\n\}/g)]
+        .map(match => match[1]).find(block => block.includes(".combat-side-hud"));
+    assert.ok(compactHud, "both mission and team fighters use the short combat container");
+    assert.match(compactHud, /#combat \.combat-layout > \.combat-side-hud\s*\{[^}]*grid-template-rows:\s*13px 12px 12px minmax\(0, 1fr\)\s*!important;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)\s*!important;[^}]*row-gap:\s*0\s*!important;/,
+        "two resource rows must leave a fourth row for effects");
+    assert.match(compactHud, /\.combat-side-hud > \.resource-line\s*\{[^}]*display:\s*grid\s*!important;[^}]*grid-area:\s*auto\s*!important;/,
+        "all four resources must fit, including HP");
+    assert.match(compactHud, /:is\(\.combat-mobile-effects, \.combat-pending-effects\)\s*\{[^}]*grid-area:\s*4 \/ 1 \/ 5 \/ -1\s*!important;[^}]*max-height:\s*none\s*!important;/,
+        "the effects strip must fit its labels without the old 8px cap");
+    assert.match(compactHud, /\.combat-mobile-effects:has\(\+ \.combat-pending-effects\)\s*\{\s*grid-column:\s*1\s*!important;\s*\}\s*#combat \.combat-mobile-effects \+ \.combat-pending-effects\s*\{\s*grid-column:\s*2\s*!important;/,
+        "active and next-turn effects must be visible together");
+
     assert.match(
         missionCss,
         /@media \(orientation:\s*landscape\) and \(min-width:\s*480px\) and \(max-width:\s*1023px\) and \(max-height:\s*500px\)[\s\S]*?\.combat-layout\.has-action-notice > \.combat-main-area\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1\.55fr\) minmax\(203px, 0\.85fr\)\s*!important;/,
@@ -286,7 +298,7 @@ test("every combat jutsu dialog lists the jutsu's tags at the fighter's mastery"
     for (const source of [pvpSource, missionSource, towerSource]) {
         assert.match(source, /<div className="combat-jutsu-effects-list">\s*<JutsuEffectCards\s[^>]*masteryLevel=/);
     }
-    assert.match(towerSource, /getJutsuMastery\(myActor\.character as Character/,
+    assert.match(towerSource, /battleMastery\(character, myActor\?\.character/,
         "the Tower must use the sealed fighter's mastery, not the live save's");
 });
 
@@ -296,12 +308,13 @@ test("every combat jutsu dialog lists the jutsu's tags at the fighter's mastery"
 // now fill it through the helper the Training Hall and Profile panels use, and
 // a jutsu with no prose at all still renders no paragraph.
 test("every combat jutsu dialog fills battle tokens instead of printing the description raw", () => {
-    for (const [name, source, jutsuVar, proseVar] of [
-        ["pvp", pvpSource, "inspectedJutsu", "detailDescription"],
-        ["mission", missionSource, "detailJutsu", "detailDescription"],
-        ["tower", towerSource, "inspectedLoadoutJutsu", "inspectedLoadoutDescription"],
+    for (const [name, source, jutsuVar, proseVar, level] of [
+        ["pvp", pvpSource, "inspectedJutsu", "detailDescription", "combatMasteryLevel"],
+        ["mission", missionSource, "detailJutsu", "detailDescription", "mastery.level"],
+        ["tower", towerSource, "inspectedLoadoutJutsu", "inspectedLoadoutDescription", "inspectedMastery.level"],
     ] as const) {
-        assert.match(source, new RegExp(`const ${proseVar} = [^;\\n]*jutsuDetailDescription\\(${jutsuVar}, [^;\\n]+\\)`),
+        const assignment = source.split(`const ${proseVar} =`)[1]?.split(";")[0];
+        assert.ok(assignment?.includes(`jutsuDetailDescription(${jutsuVar}, ${level})`),
             `${name} must build its dialog prose with jutsuDetailDescription and current mastery`);
         assert.match(source, new RegExp(`\\{${proseVar} && <p className="combat-jutsu-detail-desc">\\{${proseVar}\\}</p>\\}`),
             `${name} must render the filled prose, and nothing when it is empty`);

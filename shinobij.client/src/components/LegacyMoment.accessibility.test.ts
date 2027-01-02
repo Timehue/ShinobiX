@@ -14,12 +14,13 @@ test("LegacyMoment delegates its complete dialog lifecycle to the canonical moda
     assert.match(moment, /disableEscapeClose=\{!dismissible\}/);
     assert.doesNotMatch(moment, /createPortal|role="dialog" aria-modal="true"|autoFocus/);
 
-    assert.match(modal, /const previouslyFocused = returnFocusRef\?\.current \?\? document\.activeElement/);
+    assert.match(modal, /closingBackdrops\.delete\(backdrop\)[\s\S]*?if \(!replayed\) openerRef\.current = document\.activeElement[\s\S]*?syncModalBackgroundInert\(\)/);
+    assert.match(modal, /const previouslyFocused = returnFocusRef\?\.current \?\? openerRef\.current/);
     assert.match(modal, /e\.key === "Tab"/);
     assert.match(modal, /disableEscapeCloseRef\.current/);
     assert.match(modal, /e\.stopImmediatePropagation\(\)/);
     assert.match(modal, /syncModalBackgroundInert\(\)/);
-    assert.match(modal, /queueMicrotask\(\(\) => previouslyFocused\?\.focus\(\)\)/);
+    assert.match(modal, /queueMicrotask\(\(\) => \{\s*if \(!openModals\.includes\(titleId\)\) previouslyFocused\?\.focus\(\);/);
 });
 
 test("Legacy ceremony content remains reachable at 200% zoom and short landscape heights", () => {

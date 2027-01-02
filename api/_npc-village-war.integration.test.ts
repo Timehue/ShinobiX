@@ -206,6 +206,32 @@ describe('Cinderhold proposes; an admin approves or rejects', { concurrency: fal
         assert.deepEqual(war.chooseNpcWarTarget({ ...base, villagesAtWar: new Set([MOON]), aggression: ready(90), activePlayers: { [MOON]: 5 } }), { reason: 'no-open-sector' });
     });
 
+    it('a proposal needs five real players seen within the seven days ending at the decision', async () => {
+        const { REGISTRY_KEY } = await import('./player/_public-index.js');
+        const { NPC_VILLAGE_ROSTER } = await import('../shared/npc-village-roster.js');
+        const now = Date.now();
+        await seedWorld(now);
+        const state = aggression.emptyAggression(now);
+        await kv.set(aggression.NPC_AGGRESSION_KEY, { ...state, byVillage: { ...state.byVillage, [MOON]: 88 } });
+        const first = now - war.NPC_WAR_ACTIVE_WINDOW_MS;
+        const row = (lastSeen: number) => ({ village: MOON, lastSeen });
+        await kv.hset(REGISTRY_KEY, {
+            maple: row(now), cove: row(now - 1), reed: row(first + 1), marsh: row(first),
+            ridge: row(first - 1), river: row(now + war.NPC_WAR_ACTIVE_WINDOW_MS),
+            [NPC_VILLAGE_ROSTER[0]!.id]: row(now),
+        });
+        assert.deepEqual(await war.proposeNpcWar(now), { skipped: 'too-few-active' });
+        assert.equal(await war.readNpcWarProposal(now), null);
+        await kv.hset(REGISTRY_KEY, { river: row(now) });
+        const result = await war.proposeNpcWar(now);
+        assert.ok('proposal' in result);
+        assert.equal(result.proposal.village, MOON);
+        assert.ok(maps.homeSectorsForVillage(MOON).includes(result.proposal.sector));
+        assert.equal(maps.isProtectedWarSector(result.proposal.sector), false);
+        assert.deepEqual(await war.readNpcWarProposal(now), result.proposal);
+        assert.deepEqual(await war.proposeNpcWar(now), { skipped: 'pending' });
+    });
+
     it('an approved proposal declares through the real path, funds itself, consumes the proposal and cools the meter', async () => {
         await seedWorld();
         const now = Date.now();

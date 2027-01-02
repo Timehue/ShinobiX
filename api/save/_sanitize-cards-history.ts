@@ -1,49 +1,21 @@
-import { CARD_COLLECTION_CAP, trimChronicleCardsToPackableCap } from '../card-clash/_collection-cap.js';
-import { CHRONICLE_STARTER_GRANT_IDS, countChronicleCardsWithStarter, validateDeckIds, CHRONICLE_RULES_VERSION } from '../../shared/chronicle-duel.js';
-import { CHRONICLE_PROGRESSION_CARD_IDS, isChronicleProgressionCardId } from '../card-clash/_progression-cards.js';
-import { preserveEntitledStringArray } from './_entitlement-guard.js';
+import { trimChronicleCardsToPackableCap } from '../card-clash/_collection-cap.js';
+import { countChronicleCardsWithStarter, validateDeckIds, CHRONICLE_RULES_VERSION } from '../../shared/chronicle-duel.js';
+import { isChronicleProgressionCardId } from '../card-clash/_progression-cards.js';
 import { normalizePetTutorialProgress } from '../../shared/pet-tutorial.js';
 
 export function sanitizeCardsAndHistory(char: Record<string, unknown>, exChar: Record<string, unknown>) {
 
-    // Pack inventory is bounded separately at 1,200. Progression records are
-    // unique, non-packable entitlements and must survive a later client save,
-    // even when earned after the pack inventory is already full.
-    const TILE_CARD_CAP = CARD_COLLECTION_CAP + CHRONICLE_STARTER_GRANT_IDS.length + CHRONICLE_PROGRESSION_CARD_IDS.length;
-    if (Array.isArray(char.tileCards) && (char.tileCards as unknown[]).length > TILE_CARD_CAP) {
-        char.tileCards = (char.tileCards as unknown[]).slice(0, TILE_CARD_CAP);
-    }
-    const entitledTileCards = preserveEntitledStringArray(char.tileCards, exChar.tileCards, () => true);
-    // Older clients did not always include the Chronicle field in a full-save
-    // payload. Absence is not an explicit request to consume the collection:
-    // retain the stored cards so a legacy tab cannot erase server-earned
-    // records merely by saving another part of the character.
-    const tileCardsToKeep = entitledTileCards ?? (Array.isArray(exChar.tileCards)
-        ? (exChar.tileCards as unknown[]).filter((id): id is string => typeof id === 'string')
-        : null);
-    if (tileCardsToKeep) {
-        // Generic saves may consume ordinary cards, but a stale tab, recovery
-        // draft, or forged client must never erase a server-earned Chronicle
-        // record. Keep one copy of every existing progression entitlement and
-        // reserve the independent 1,200-card budget for packable inventory.
-        const nextCards: string[] = [];
+    // Packs, trades and progression change the collection on the server.
+    // A client can have the latest save version and still be rendering the
+    // collection from before a purchase or sale. Never settle that draft.
+    if ('tileCards' in char || Array.isArray(exChar.tileCards)) {
         const keptProgression = new Set<string>();
-        for (const id of tileCardsToKeep) {
-            if (isChronicleProgressionCardId(id)) {
-                if (!keptProgression.has(id)) {
-                    keptProgression.add(id);
-                    nextCards.push(id);
-                }
-            } else nextCards.push(id);
-        }
-        if (Array.isArray(exChar.tileCards)) {
-            for (const raw of exChar.tileCards) {
-                if (typeof raw !== 'string' || !isChronicleProgressionCardId(raw) || keptProgression.has(raw)) continue;
-                keptProgression.add(raw);
-                nextCards.push(raw);
-            }
-        }
-        char.tileCards = trimChronicleCardsToPackableCap(nextCards);
+        char.tileCards = trimChronicleCardsToPackableCap(exChar.tileCards).filter(id => {
+            if (!isChronicleProgressionCardId(id)) return true;
+            if (keptProgression.has(id)) return false;
+            keptProgression.add(id);
+            return true;
+        });
     }
 
     // A stale deck is preserved until the player explicitly saves a legal

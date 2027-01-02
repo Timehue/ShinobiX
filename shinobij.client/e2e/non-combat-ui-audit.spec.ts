@@ -538,6 +538,9 @@ for (const screen of NON_COMBAT_SCREENS) {
         const runtime = await installUiAuditRuntime(page, save);
         if (screen === "villageWarMap") {
             await page.route("**/api/village/war-map", route => route.fulfill({ json: { ok: true, enabled: true, villages: [], contests: [] } }));
+            // The mercenary list is checked before the panel draws. The shared
+            // fallback reply has none of the lists the server always sends.
+            await page.route("**/api/village/war-merc", route => route.fulfill({ json: { ok: true, contexts: [], tiers: [], leases: [] } }));
         }
         if (screen === "catacombs") {
             await page.route("**/api/catacombs/state**", route => route.fulfill({ json: { run: null } }));
@@ -1612,6 +1615,7 @@ test.describe("Awakening Stone cinematic", () => {
             requestedKind = String((route.request().postDataJSON() as { kind?: string }).kind ?? "");
             const character = {
                 ...initialCharacter,
+                redeemedAwakeningActions: [route.request().postDataJSON().actionId],
                 element: "Lightning",
                 elements: ["Lightning"],
                 claimedAwakenings: ["awakening-free-lv2"],
@@ -1622,6 +1626,8 @@ test.describe("Awakening Stone cinematic", () => {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({
+                    ok: true,
+                    alreadyApplied: false,
                     character,
                     _saveVersion: saveVersion,
                 }),
@@ -1676,6 +1682,7 @@ test.describe("Awakening Stone cinematic", () => {
             }
             const character = {
                 ...initialCharacter,
+                redeemedAwakeningActions: [route.request().postDataJSON().actionId],
                 element: "Fire",
                 elements: ["Fire", "Wind"],
                 fateShards: Number(initialCharacter.fateShards) - 10,
@@ -1686,6 +1693,8 @@ test.describe("Awakening Stone cinematic", () => {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({
+                    ok: true,
+                    alreadyApplied: false,
                     character,
                     _saveVersion: saveVersion,
                 }),
@@ -1771,6 +1780,7 @@ test.describe("Awakening Stone cinematic", () => {
             requestedKind = String((route.request().postDataJSON() as { kind?: string }).kind ?? "");
             const character = {
                 ...initialCharacter,
+                redeemedAwakeningActions: [route.request().postDataJSON().actionId],
                 element: "Earth",
                 elements: ["Earth", "Lightning"],
                 fateShards: Number(initialCharacter.fateShards) - 15,
@@ -1781,6 +1791,8 @@ test.describe("Awakening Stone cinematic", () => {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({
+                    ok: true,
+                    alreadyApplied: false,
                     character,
                     _saveVersion: saveVersion,
                 }),

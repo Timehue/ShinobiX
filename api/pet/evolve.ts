@@ -4,7 +4,7 @@ import { authedPlayerOrAdmin, bodyNameMatchesAuth } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY } from '../save/_projected-write.js';
-import { checkEvolve, evolvePet, type PetLike } from './_evolution.js';
+import { checkEvolve, currentStage, evolutionLineFor, evolvePet, type EvolveStage, type PetLike } from './_evolution.js';
 import { activeBreedingParentIds } from './_pet-busy.js';
 
 // Server-authoritative starter-pet evolution.
@@ -15,8 +15,8 @@ import { activeBreedingParentIds } from './_pet-busy.js';
 // expected tier, consumes ONE evolution stone from the inventory, and writes
 // the evolved pet computed from the sealed spec (_evolution.ts). The whole
 // read-modify-write commits through mutatePlayerSave (the per-save lock with
-// failClosed, and an exact compare-and-set) so a double-submit (or contention)
-// can never evolve twice or consume two stones.
+// failClosed, and an exact compare-and-set). The Pet Yard supplies the stage
+// the player confirmed. Older builds can still request the next stage.
 //
 // The stone itself is bought in the Grand Marketplace with Fate Shards (the
 // existing client shop flow); this endpoint only verifies possession + spends
@@ -37,6 +37,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const petId = String(body.petId ?? '');
         if (!playerName) return res.status(400).json({ error: 'Invalid player name.' });
         if (!petId) return res.status(400).json({ error: 'Missing petId.' });
+        const targetStage: unknown = body.targetStage;
+        if (targetStage !== undefined && targetStage !== 1 && targetStage !== 2) {
+            return res.status(400).json({ error: 'Invalid evolution stage.' });
+        }
 
         const identity = await authedPlayerOrAdmin(req, playerName);
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });
@@ -50,7 +54,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         type Outcome =
             | { error: 'no-pet' }
             | { reject: { code: string; message: string } }
-            | { ok: true; pet: PetLike; stage: NonNullable<ReturnType<typeof checkEvolve>['nextStage']> };
+            | { ok: true; pet: PetLike; stage: EvolveStage; replayed?: true };
         // The stone is consumed in the same write as the evolution, so re-running
         // the whole mutation after a lost compare-and-set evolves the pet once.
         const committed = await retryOnSaveVersionConflict(() => mutatePlayerSave<Outcome>(playerName, ({ character: char }) => {
@@ -58,6 +62,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const pets = Array.isArray(char.pets) ? (char.pets as PetLike[]) : [];
             const idx = pets.findIndex((p) => String(p?.id ?? '') === petId);
             if (idx < 0) return refuse({ error: 'no-pet' });
+            // The same pet ID survives both stages. After a lost reply, a retry
+            // for stage one must never consume the rarer stage-two stone.
+            if (targetStage !== undefined && evolutionLineFor(petId)) {
+                const current = currentStage(pets[idx]);
+                if (current === targetStage) {
+                    return { ok: true, write: false, character: char, value: {
+                        ok: true, pet: pets[idx], stage: current, replayed: true,
+                    } };
+                }
+                if (current + 1 !== targetStage) {
+                    return refuse({ reject: { code: 'wrong-tier', message: 'This pet changed stages. Refresh the Pet Yard and try again.' } });
+                }
+            }
             if (activeBreedingParentIds(char).has(petId)) {
                 return refuse({ reject: { code: 'pet-is-breeding', message: 'This pet is in the Shinobi Hatchery.' } });
             }
@@ -99,7 +116,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // silently reverts). authFetch adopts any `_saveVersion` in a response body
         // monotonically, so including it here is enough.
         const result = 'ok' in committed.value
-            ? { ...committed.value, _saveVersion: committed._saveVersion }
+            ? { ...committed.value, character: committed.character, _saveVersion: committed._saveVersion }
             : committed.value;
 
         if ('error' in result) return res.status(404).json({ error: result.error });

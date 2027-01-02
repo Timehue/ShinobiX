@@ -73,9 +73,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return next;
         });
         // Clanmates with the chat open refetch now; only after the write landed.
-        kickClanChat(slug, msg.ts);
+        const message = messages[messages.length - 1];
+        kickClanChat(slug, message.ts);
 
-        return res.status(200).json({ ok: true, message: msg, messages });
+        return res.status(200).json({ ok: true, message, messages });
     } catch (err) {
         console.error('[clan/chat/send]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

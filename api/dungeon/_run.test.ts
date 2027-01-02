@@ -39,6 +39,17 @@ describe('dungeon run authority', () => {
         assert.equal(water.ok, false);
         if (!water.ok) assert.equal(water.reason, 'dungeon-key-required');
     });
+    it('spends a whole key when an invalid elemental row precedes the real one', () => {
+        const itemId = 'dungeon-key-fire';
+        const broken = { itemId, count: 'Infinity' };
+        const bag = { itemStacks: [broken, { itemId, count: 2 }], pets: [{ id: 'pet-1' }] };
+        const fire = mutateDungeonRun(bag, 'start', '', 'firetoken123', 1, 0, undefined, undefined, 'relic-dungeon-fire');
+        assert.ok(fire.ok);
+        assert.equal(fire.spentKeyId, itemId);
+        assert.deepEqual(fire.character.itemStacks, [{ itemId, count: 1 }]);
+        const missing = mutateDungeonRun({ ...bag, itemStacks: [broken] }, 'start', '', 'firetoken456', 1, 0, undefined, undefined, 'relic-dungeon-fire');
+        assert.equal(missing.ok, false);
+    });
     it('consumes one key and settles once only after every authoritative win proof, guardians first', () => {
         const start = mutateDungeonRun({ name: 'Kiri', inventory: ['dungeon-key'], itemStacks: [], pets: [{ id: 'pet-1' }] }, 'start', '', 'token12345', 1000, 0, undefined, undefined, 'relic-dungeon-water'); assert.equal(start.ok, true); if (!start.ok) return;
         assert.deepEqual(start.character.inventory, []);

@@ -103,3 +103,45 @@ test('an accepted rift run also seals its starting level', async () => {
     assert.equal(run?.variantId, rift);
     assert.equal(run?.entryLevel, 34);
 });
+
+test('entry reserved before UTC midnight keeps the reservation date even when the save lands after midnight', async t => {
+    const player = 'divemidnight';
+    const before = new Date();
+    before.setUTCHours(23, 59, 59, 900);
+    t.mock.timers.setTime(before.getTime());
+    await seedPlayer(player);
+    const original = countKey(player);
+    await kv.set(original, 1);
+    const set = kv.set.bind(kv);
+    t.mock.method(kv, 'set', async (...args: Parameters<typeof kv.set>) => {
+        const written = await set(...args);
+        if (args[0] === original) t.mock.timers.tick(200);
+        return written;
+    });
+    const response = await post(start, player, { requestId: 'hg-midnight-start-1' });
+    assert.equal(response.statusCode, 200, JSON.stringify(response.body));
+    assert.notEqual(countKey(player), original);
+    assert.equal(await kv.get(original), 2);
+    assert.equal(await kv.get(countKey(player)), null);
+    const character = response.body?.character as Record<string, unknown>;
+    assert.equal(character.dailyHollowGateRuns, 2);
+    assert.equal(character.lastDailyReset, before.toISOString().slice(0, 10));
+});
+
+test('a dive includes loose fragments in its sealed balance before the browser folds the inventory', async () => {
+    const name = 'hgfloormaterials';
+    const itemId = 'dungeon-legendary-fragment';
+    await seedPlayer(name);
+    const saved = (await kv.get<{ character: Record<string, unknown> }>(`save:${name}`))!;
+    saved.character.inventory = [itemId, 'keepsake', itemId];
+    saved.character.itemStacks = [{ itemId: 'hollow-gate-key', count: 1 }, { itemId, count: 3 }];
+    await kv.set(`save:${name}`, saved);
+    const started = await post(start, name, { requestId: 'loose-entry-items-1' });
+    assert.equal(started.statusCode, 200, JSON.stringify(started.body));
+    const run = await kv.get<{ entryItems: Record<string, number>; entryFragments: number }>(`hg-run:${name}:${started.body?.token}`);
+    assert.equal(run?.entryFragments, 5);
+    assert.equal(run?.entryItems[itemId], 5);
+    const after = (await kv.get<{ character: Record<string, unknown> }>(`save:${name}`))!;
+    assert.deepEqual(after.character.inventory, ['keepsake']);
+    assert.deepEqual(after.character.itemStacks, [{ itemId, count: 5 }]);
+});

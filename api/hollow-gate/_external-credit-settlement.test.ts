@@ -98,14 +98,22 @@ test('full five-floor era proof is atomic with extraction and retries; shorter, 
             await kv.set(f.saveKey, saved);
             const request = { playerName: f.playerName, token: f.token, action: kind === 'abandon' ? 'abandon' : 'extract' };
             if (kind === 'full') {
-                const original = kv.compareSet.bind(kv);
+                assert.ok(kv.compareSetMany);
+                const original = kv.compareSetMany.bind(kv);
+                const proofKey = `hg-settled:${f.playerName}:${f.token}`;
                 let injected = false;
-                kv.compareSet = async (...args: Parameters<typeof kv.compareSet>) => {
-                    if (args[0] === f.saveKey && !injected) { injected = true; throw new Error('era proof precommit failure'); }
-                    return original(...args);
+                kv.compareSetMany = async ops => {
+                    if (!injected && ops.some(op => op.key === f.saveKey)) {
+                        assert.ok(ops.some(op => op.key === proofKey && op.op === 'cas'));
+                        injected = true;
+                        throw new Error('era proof precommit failure');
+                    }
+                    return original(ops);
                 };
-                try { assert.equal((await call(settle, f.playerName, request)).status, 500); } finally { kv.compareSet = original; }
+                try { assert.equal((await call(settle, f.playerName, request)).status, 500); } finally { kv.compareSetMany = original; }
                 assert.equal(injected, true);
+                assert.equal(await kv.get(proofKey), null);
+                assert.deepEqual(await kv.get(f.saveKey), saved);
                 assert.deepEqual((await kv.get<Save>(f.saveKey))!.character.eraJourneys, saved.character.eraJourneys);
             }
             const ended = await call(settle, f.playerName, request);
@@ -348,3 +356,107 @@ for (const [index, scenario] of scenarios.entries()) {
         assert.equal(after.character.hollowGateExternalCredits ?? null, null, 'terminal settlement clears the run-scoped counter');
     });
 }
+
+for (const action of ['abandon', 'extract'] as const) {
+    for (const keepRun of [true, false]) {
+        test(`a late opposite exit preserves ${action} after ${keepRun ? 'interrupted' : 'finished'} cleanup`, async () => {
+            const f = await preparedWallet(`retry${action}${Number(keepRun)}`);
+            const { token, playerName, runKey, saveKey } = f;
+            f.run.resolvedEncounterIds = ['1:boss:guardian'];
+            await kv.set(runKey, f.run);
+            const settledKey = `hg-settled:${playerName}:${token}`;
+            const first = await call(settle, playerName, { playerName, token, action });
+            assert.equal(first.status, 200, String(first.body?.error));
+            const committed = await kv.get<Save>(saveKey);
+            const proof = await kv.get<{ outcome: string; legacyQualifyingClear: boolean }>(settledKey);
+            const expected = action === 'extract' ? 'extract' : 'death';
+            assert.equal(proof?.outcome, expected);
+            assert.equal(proof?.legacyQualifyingClear, action === 'extract');
+            if (keepRun) await kv.set(runKey, f.run);
+            const other = action === 'extract' ? 'abandon' : 'extract';
+            const retry = await call(settle, playerName, { playerName, token, action: other });
+            assert.equal(retry.status, 200);
+            assert.deepEqual(await kv.get(settledKey), proof);
+            assert.deepEqual(await kv.get(saveKey), committed);
+            assert.equal(retry.body?.outcome, expected);
+            assert.equal(retry.body?.alreadyReported, true);
+            assert.equal(retry.body?._saveVersion, committed?._saveVersion);
+            assert.equal(await kv.get(runKey), null);
+        });
+    }
+}
+
+test('a delayed forfeit repairs a pending extraction clear without changing the wallet or losing the clear', async () => {
+    const f = await preparedWallet('latelegacy');
+    const { playerName, token, runKey, saveKey } = f;
+    f.run.resolvedEncounterIds = ['1:boss:guardian'];
+    await kv.set(runKey, f.run);
+    const prior = process.env.ENABLE_LEGACY;
+    process.env.ENABLE_LEGACY = '1';
+    const statsKey = `legacy:stats:${playerName}`;
+    const proofKey = `hg-settled:${playerName}:${token}`;
+    const original = kv.compareSet.bind(kv);
+    try {
+        let failures = 0;
+        kv.compareSet = async (key, ...args) => {
+            if (key === statsKey) {
+                failures++;
+                throw new Error('temporary record outage');
+            }
+            return original(key, ...args);
+        };
+        const result = await call(settle, playerName, { playerName, token, action: 'extract' });
+        kv.compareSet = original;
+        assert.ok(failures > 0);
+        assert.equal(result.status, 503);
+        assert.equal(result.body?.code, 'legacy-delivery-pending');
+        assert.ok(await kv.get(runKey));
+        const save = await kv.get<Save>(saveKey);
+        const proof = await kv.get<{ outcome: string }>(proofKey);
+        assert.equal(proof?.outcome, 'extract');
+        const retry = { playerName, token, action: 'abandon' };
+        for (let i = 0; i < 2; i++) {
+            const response = await call(settle, playerName, retry);
+            assert.equal(response.status, 200);
+            assert.equal(response.body?.outcome, 'extract');
+            assert.equal(response.body?.alreadyReported, true);
+            assert.deepEqual(await kv.get(saveKey), save);
+            assert.deepEqual(await kv.get(proofKey), proof);
+            assert.equal(await kv.get(runKey), null);
+            const stats = await kv.get<{ hollowGateClears: number; dungeonClears: number }>(statsKey);
+            assert.equal(stats?.hollowGateClears, 1);
+            assert.equal(stats?.dungeonClears, 1);
+        }
+    } finally {
+        kv.compareSet = original;
+        if (prior === undefined) delete process.env.ENABLE_LEGACY;
+        else process.env.ENABLE_LEGACY = prior;
+    }
+});
+
+test('a lost wallet acknowledgement still commits the exit receipt exactly once', async () => {
+    const { playerName, token, saveKey } = await preparedWallet('lostdebit');
+    const key = `hg-settled:${playerName}:${token}`;
+    assert.ok(kv.compareSetMany);
+    const original = kv.compareSetMany.bind(kv);
+    let lost = false;
+    kv.compareSetMany = async ops => {
+        const committed = await original(ops);
+        if (committed && !lost && ops.some(op => op.key === saveKey) && ops.some(op => op.key === key)) {
+            lost = true;
+            throw new Error('lost transaction acknowledgement');
+        }
+        return committed;
+    };
+    try {
+        const end = await call(settle, playerName, { playerName, token, action: 'abandon' });
+        assert.equal(end.status, 200, String(end.body?.error));
+        assert.equal(lost, true);
+    } finally { kv.compareSetMany = original; }
+    const committed = await kv.get<Save>(saveKey);
+    assert.equal(committed?.character.hospitalized, true);
+    const replay = await call(settle, playerName, { playerName, token, action: 'extract' });
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body?.outcome, 'death');
+    assert.deepEqual(await kv.get(saveKey), committed);
+});

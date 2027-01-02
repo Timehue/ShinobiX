@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import type { Character } from "../types/character";
+import type { Character, WalletReceipt } from "../types/character";
 import type { PlayerSaveOverrides, PlayerSavePayload } from "./player-save-types";
 import { normalizeAdminCharacter } from "./admin-character";
 import { preserveNarrativeState } from "./story-history";
@@ -134,6 +134,29 @@ export function createPlayerSaveCoordinator({
         setCharacter((prev) => (prev && saveConflictAccountKey(prev.name) === accountKey && prev.ryo !== ryo ? { ...prev, ryo } : prev));
     }
 
+    // Capture the payer before posting. A wallet receipt updates only its
+    // own fields on the latest character, even after navigating away.
+    function beginWalletReceipt(accountName: string) {
+        const session = saveAuthority.captureCreateScope(accountName);
+        return (receipt: WalletReceipt, version: number): boolean => {
+            if (!session.isCurrent() || !Number.isSafeInteger(version) || version <= 0) return false;
+            if ("ryo" in receipt) {
+                if (!Number.isSafeInteger(receipt.ryo) || receipt.ryo < 0) return false;
+            } else if (!Number.isSafeInteger(receipt.honorSeals) || receipt.honorSeals < 0
+                || !Number.isSafeInteger(receipt.dailyDonatedSeals) || receipt.dailyDonatedSeals < 0
+                || !/^\d{4}-\d{2}-\d{2}$/.test(receipt.dailyDonationDate)) return false;
+            if (saveAuthority.acceptExternalVersion(version, accountName) !== "accepted") return false;
+            if ("ryo" in receipt) applyAuthoritativeRyo(accountName, receipt.ryo);
+            else {
+                const { honorSeals, dailyDonationDate, dailyDonatedSeals } = receipt;
+                const payer = saveConflictAccountKey(accountName);
+                setCharacter(prev => prev && saveConflictAccountKey(prev.name) === payer
+                    ? { ...prev, honorSeals, dailyDonationDate, dailyDonatedSeals } : prev);
+            }
+            return true;
+        };
+    }
+
     function applyAuthoritativeFateShards(accountName: string, fateShards: number): void {
         const accountKey = saveConflictAccountKey(accountName);
         if (!accountKey || accountKey !== activeSaveAccountKey() || characterRef.current?.fateShards === fateShards) return;
@@ -260,6 +283,6 @@ export function createPlayerSaveCoordinator({
         saveSoonTimerRef,
         saveAuthority, captureSaveConflictDraft, discardSaveConflictRevision, rehydrateSaveConflictDraft, persistSave,
         installAuthoritativeSaveRef, activeSaveAccountKey, commitVersionedCharacter, pushSaveToServer,
-        recordCharacterBaseline, beginCharacterSync, beginDailyLogin: (accountName: string) => beginCharacterSync(accountName, false),
+        recordCharacterBaseline, beginCharacterSync, beginWalletReceipt, beginDailyLogin: (accountName: string) => beginCharacterSync(accountName, false),
     };
 }

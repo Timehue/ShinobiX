@@ -687,3 +687,52 @@ test('a player who re-joins mid-match is never offered to others and gets the ma
     assert.equal(alicePoll.body?.match?.matchId, match.matchId);
     assert.equal(alicePoll.body?.match?.battleId, battleId, 'her poll restores the match she is already in');
 });
+
+for (const injured of [ALICE, BOB]) {
+    const role = injured === ALICE ? 'poller' : 'opponent';
+    test(`solo ranked keeps the healthy player's wait if the ${role} is hospitalized before matching`, async () => {
+        const healthy = injured === ALICE ? BOB : ALICE;
+        for (const name of [ALICE, BOB]) assert.equal((await post(rankedQueue, name, { name, action: 'join' })).statusCode, 200);
+        type Entry = { name: string; joinedAt: number };
+        const queue = () => kv.get<Entry[]>('pvp:ranked-queue');
+        const joinedAt = (await queue())!.find(e => e.name === healthy)!.joinedAt;
+        await kv.set(`save:${injured}`, { _saveVersion: 2, character: { ...character(injured), hospitalized: true } });
+
+        const poll = await post(rankedQueue, ALICE, { name: ALICE, action: 'poll' });
+        assert.equal(poll.body?.match, null);
+        assert.equal(poll.body?.inQueue, injured !== ALICE);
+        assert.equal(poll.body?.queueSize, 1);
+        assert.deepEqual((await queue())!.map(e => [e.name, e.joinedAt]), [[healthy, joinedAt]]);
+        assert.deepEqual(await kv.keys('pvp:player-ranked-match-token-v2:*'), []);
+        assert.deepEqual(await kv.keys('pvp:ranked-queue:match:*'), []);
+        assert.equal((await post(rankedQueue, CAROL, { name: CAROL, action: 'join' })).statusCode, 200);
+        assert.equal((await post(rankedQueue, healthy, { name: healthy, action: 'poll' })).body?.match?.opponent, CAROL);
+    });
+}
+
+test('solo ranked refuses a knockout after pairing and can resume the same match after recovery', async () => {
+    for (const name of [ALICE, BOB]) assert.equal((await post(rankedQueue, name, { name, action: 'join' })).statusCode, 200);
+    const match = (await post(rankedQueue, ALICE, { name: ALICE, action: 'poll' })).body?.match;
+    assert.equal(match?.opponent, BOB);
+    const start = () => post(session, ALICE, {
+        p1Character: { name: ALICE }, p2Character: { name: BOB },
+        ranked: true, rankedKind: 'player', rankedMatchId: match.matchId,
+        rankedSeasonId: match.seasonId, rankedSeasonEpoch: match.seasonEpoch,
+    });
+    const { getPlayerRankedAdmission } = await import('../pet/_ranked-preparation.js');
+    for (const name of [ALICE, BOB]) {
+        await kv.set(`save:${name}`, { _saveVersion: 2, character: { ...character(name), hp: 0 } });
+        const refused = await start();
+        assert.equal(refused.statusCode, 409);
+        assert.equal(refused.body?.battleId, undefined);
+        assert.equal((await getPlayerRankedAdmission(kv, match.matchId))?.phase, 'queued');
+        await kv.set(`save:${name}`, { _saveVersion: 3, character: character(name) });
+    }
+    const result = await start();
+    assert.equal(result.statusCode, 200);
+    assert.ok(result.body?.battleId);
+    await kv.set(`save:${BOB}`, { _saveVersion: 4, character: { ...character(BOB), hospitalized: true } });
+    const resume = await start();
+    assert.equal(resume.body?.battleId, result.body.battleId);
+    assert.equal(resume.body?.resumed, true);
+});

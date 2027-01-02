@@ -138,3 +138,24 @@ test('a started Grand Prix can be withdrawn: no pay, the pet is free, and today 
     assert.ok(prepareChampionship(withdrawn, 'racer', 'my-fire', now + 86_400_000), 'tomorrow is open');
     assert.equal(withdrawChampionship(withdrawn, run.id), withdrawn, 'a replayed withdraw changes nothing');
 });
+
+test('a delayed start cannot start a different race or reset a saved checkpoint', () => {
+    let player = prepareChampionship(character(), 'racer', 'my-fire', now);
+    const id = rallyProgress(player).current!.id;
+    assert.throws(() => beginChampionshipRace(player, id, now, 1), /race desk/i);
+    assert.equal(rallyProgress(player).lastEntryDay, null);
+    player = beginChampionshipRace(player, id, now, 0);
+    let clock = now;
+    while (rallyProgress(player).current!.status === 'racing') {
+        const fromTick = rallyProgress(player).current!.race!.tick;
+        clock += 5000;
+        player = checkpointChampionship(player, { runId: id, raceIndex: 0, fromTick, toTick: fromTick + 300, actions: [] }, clock).character;
+        if (!fromTick) assert.equal(beginChampionshipRace(player, id, clock, 0), player);
+    }
+    assert.throws(() => beginChampionshipRace(player, id, clock, 0), /race desk/i);
+    assert.equal(rallyProgress(player).current!.status, 'between');
+    const second = beginChampionshipRace(player, id, clock, 1);
+    assert.throws(() => beginChampionshipRace(second, id, clock, 0), /race desk/i);
+    assert.equal(rallyProgress(second).current!.raceIndex, 1);
+    assert.equal(beginChampionshipRace(second, id, clock, 1), second);
+});

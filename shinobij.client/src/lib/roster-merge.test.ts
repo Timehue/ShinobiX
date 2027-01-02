@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergePlayerRoster, mergeRosterSnapshot, mergeSelfRosterRow } from "./roster-merge";
+import { mergePlayerRoster, mergeRosterSnapshot, mergeSelfRosterRow, snapshotRosterRecords } from "./roster-merge";
 import type { Character, PlayerRecord } from "../types/character";
 
 // Minimal PlayerRecord factory — mergePlayerRoster only touches `name` + `character`.
@@ -134,4 +134,19 @@ test("preserves the server-projected eligible pet roster across a minimal heartb
 
   const [merged] = mergePlayerRoster([rich], [heartbeat], idNorm);
   assert.deepEqual(merged.eligiblePets, eligiblePets);
+});
+
+test("a roster-only exclusion survives heartbeats and clears on a verified profile", () => {
+  const character = { name: "Moss", village: "Cedar", specialty: "Ninjutsu" } as Character;
+  const row = { name: "Moss", level: 6, village: "", online: true, character, unrankedRoster: true, currentSector: 7, lastSeenAt: 16 };
+  const records = snapshotRosterRecords([row, { ...row, name: "Gone", character: undefined }], idNorm, pet => pet);
+  assert.equal(records.length, 1);
+  assert.equal(records[0]?.currentSector, 7);
+  assert.equal(records[0]?.village, "Cedar");
+  assert.equal(records[0]?.unrankedRoster, true);
+  assert.ok(!("unrankedRoster" in records[0].character));
+  const live = mergePlayerRoster(records, [rec("moss")], idNorm);
+  assert.equal(live[0].unrankedRoster, true);
+  const confirmed = snapshotRosterRecords([{ ...row, unrankedRoster: false }], idNorm, pet => pet);
+  assert.equal(mergeRosterSnapshot(live, confirmed)[0].unrankedRoster, false);
 });

@@ -21,9 +21,17 @@ export function ClanShrineGateway({character,sector,present,blocked,sharedImages
         onRoomOpen:(open:boolean)=>void}) {
     const [wars,setWars]=useState<CwWar[]>([]),[now,setNow]=useState(()=>Date.now()),[open,setOpen]=useState<{warId:string;index:number}|null>(null);
     useEffect(()=>visiblePoll(async()=>{const next=await cwPollWars();if(next)setWars(next);setNow(Date.now());},15_000,0.1,{immediate:true}),[]);
-    useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
     const relevant=wars.filter(war=>war.clans.includes(character.clan??'')&&!war.endedAt&&war.campaignView?.eligible);
     const entrances=relevant.flatMap(war=>war.campaignView!.shrines.filter(window=>window.sector===sector&&now<window.closesAt).slice(0,1).map(window=>({war,window})));
+    // The slower campaign poll discovers new windows. Only a marker on this map
+    // needs a local clock to count down and retire at the closing time.
+    const hasMarker=entrances.length>0;
+    useEffect(()=>{
+        if(!hasMarker)return;
+        setNow(Date.now());
+        const timer=setInterval(()=>setNow(Date.now()),1000);
+        return()=>clearInterval(timer);
+    },[hasMarker,sector]);
     const enterable=present&&entrances.some(entry=>entry.window.state==='open');
     useEffect(()=>{if(enterable)warmClanWarActions();},[enterable]);
     useEffect(()=>{

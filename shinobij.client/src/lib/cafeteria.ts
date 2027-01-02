@@ -1,35 +1,32 @@
 import type { Character } from "../types/character";
 import { COOK_RECIPES as SHARED_COOK_RECIPES, FUEL_IDS, type CookRecipeId, type CookRecipe } from '../../../shared/cooking-recipes';
 import { RESOURCE_ITEMS } from '../../../shared/resource-items';
-import { pendingEconomyIntent, economyIntentSettled } from './economy-request-intent';
+import { AMBIGUOUS_ACTION_MESSAGE } from './ambiguous-action';
+import { confirmedEconomySave, pendingEconomyIntent, economyIntentSettled } from './economy-request-intent';
 
-export type CafeteriaMealId = "small-ramen" | "shinobi-meal" | "feast";
+import { CAFETERIA_MEALS as MENU, mealRestoreAmount, type CafeteriaMealId, type CafeteriaMeal } from '../../../shared/cafeteria-meals';
 
-export type CafeteriaMeal = {
-    id: CafeteriaMealId;
-    name: string;
-    cost: number;
-    // Flat floors (the pre-retune values); the server restores
-    // max(flat, maxPool × pct/100) per bar — mirror of api/player/_cafeteria.ts,
-    // KEEP IN SYNC (display-only here; the server is authoritative).
-    hp: number;
-    chakra: number;
-    stamina: number;
-    hpPct?: number;
-    chakraPct?: number;
-    staminaPct?: number;
-};
+export type { CafeteriaMealId, CafeteriaMeal };
+export const CAFETERIA_MEALS = Object.values(MENU);
 
-export const CAFETERIA_MEALS: CafeteriaMeal[] = [
-    { id: "small-ramen", name: "Small Ramen", cost: 20, hp: 25, chakra: 10, stamina: 10, hpPct: 10, chakraPct: 5, staminaPct: 5 },
-    { id: "shinobi-meal", name: "Shinobi Meal", cost: 50, hp: 75, chakra: 35, stamina: 35, hpPct: 25, chakraPct: 15, staminaPct: 15 },
-    { id: "feast", name: "Feast", cost: 100, hp: 9999, chakra: 9999, stamina: 9999, hpPct: 100, chakraPct: 100, staminaPct: 100 },
-];
+type Pools = Pick<Character, "hp" | "maxHp" | "chakra" | "maxChakra" | "stamina" | "maxStamina">;
+
+/** The actual room remaining in each bar matters for small or nearly full pools. */
+export function mealRecovery(player: Pools, meal: CafeteriaMeal) {
+    const gain = (current: number, max: number, flat: number, pct?: number) =>
+        Math.max(0, Math.min(max - current, mealRestoreAmount(flat, pct, max)));
+    return {
+        hp: gain(player.hp, player.maxHp, meal.hp, meal.hpPct),
+        chakra: gain(player.chakra, player.maxChakra, meal.chakra, meal.chakraPct),
+        stamina: gain(player.stamina, player.maxStamina, meal.stamina, meal.staminaPct),
+    };
+}
 
 export type CafeteriaMealResult = {
     ok: boolean;
     error?: string;
     meal?: CafeteriaMeal;
+    replayed?: boolean;
     character?: Character;
     _saveVersion?: number;
 };
@@ -132,7 +129,7 @@ export function cookRecipeGate(character: OwnedShape & { ryo?: number }, recipe:
 export type CookRationsResult = {
     ok: boolean;
     error?: string;
-    recipe?: CookRecipe;
+    recipe?: CookRecipeId;
     cooked?: number;
     dailyCooked?: number;
     dailyCap?: number;
@@ -148,26 +145,34 @@ export async function cookRations(playerName: string, recipeId: CookRecipeId): P
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerName, recipeId, requestId: intent.requestId }),
         });
-        const data = await res.json().catch(() => ({})) as CookRationsResult;
+        const data = (await res.json().catch(() => null) ?? {}) as CookRationsResult;
+        if (res.ok && (data.ok !== true || data.recipe !== recipeId || !confirmedEconomySave(data, playerName))) {
+            return { ok: false, error: AMBIGUOUS_ACTION_MESSAGE };
+        }
         if (economyIntentSettled(res.status, data)) intent.complete();
         if (!res.ok || !data.ok) return { ...data, ok: false, error: data.error || "The kitchen is too busy right now." };
         return { ...data, ok: true };
     } catch {
-        return { ok: false, error: "The kitchen is too busy right now." };
+        return { ok: false, error: AMBIGUOUS_ACTION_MESSAGE };
     }
 }
 
 export async function buyCafeteriaMeal(playerName: string, mealId: CafeteriaMealId): Promise<CafeteriaMealResult> {
+    const intent = pendingEconomyIntent('cafeteria-meal', [playerName, mealId]);
     try {
         const res = await fetch("/api/player/cafeteria", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, mealId }),
+            body: JSON.stringify({ playerName, mealId, requestId: intent.requestId }),
         });
-        const data = await res.json().catch(() => ({})) as CafeteriaMealResult;
+        const data = (await res.json().catch(() => null) ?? {}) as CafeteriaMealResult;
+        if (res.ok && (data.ok !== true || data.meal?.id !== mealId || !confirmedEconomySave(data, playerName))) {
+            return { ok: false, error: AMBIGUOUS_ACTION_MESSAGE };
+        }
+        if (economyIntentSettled(res.status, data)) intent.complete();
         if (!res.ok || !data.ok) return { ...data, ok: false, error: data.error || "The Noodle Den is too busy right now." };
         return { ...data, ok: true };
     } catch {
-        return { ok: false, error: "The Noodle Den is too busy right now." };
+        return { ok: false, error: AMBIGUOUS_ACTION_MESSAGE };
     }
 }

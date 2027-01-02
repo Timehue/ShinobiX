@@ -2,7 +2,7 @@ import { maxHpForLevel } from '../_xp-engine.js';
 import { NPC_BOSS_HP_MULTIPLIER } from '../_npc-player-body.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STORY_KAGE_ENCOUNTERS, storyKageForVillage, isFinalStoryKageId } from '../../shared/story-kage.js';
+import { STORY_KAGE_ENCOUNTERS, STORY_KAGE_RECOVERY, storyKageForVillage, isFinalStoryKageId } from '../../shared/story-kage.js';
 import { builtinAiProfile } from '../_ai-profile-catalog.js';
 import { aiStatsForLevel } from '../_ai-level-curves.js';
 import { CHAKRA_BASE_V2, STAMINA_BASE_V2, maxChakraForLevel, maxStaminaForLevel } from '../_xp-engine.js';
@@ -84,6 +84,16 @@ test('all four story finales seal the highest legal policy, mastery and player c
         assert.deepEqual(kit.map((move) => move.id), [...authored.jutsuIds]);
         assert.equal(kit.length, 12, 'the authored finale already includes shared Flicker');
         assert.equal(kit.filter((move) => Number(move.effectPower) > 1).length, 6, 'six real damaging moves, independent of utility slots');
+        assert.ok(String(session.enemy.character.tacticalTell).includes(STORY_KAGE_RECOVERY));
+        const setup = kit.find(move => authored.tell.startsWith(move.name));
+        assert.ok(setup?.tags?.some(tag => tag.name === 'Increase Damage Given'), village);
+        assert.equal(setup?.ap, 40, 'the advertised boost fits alongside a signature');
+        const effect = village === 'Moonshadow Village' ? 'Drain' : village === 'Ashen Leaf Village' ? 'Reflect' : 'Increase Generals';
+        assert.ok(setup?.tags?.some(tag => tag.name === effect), `${village}: ${effect}`);
+        for (const move of kit.filter(move => Number(move.effectPower) > 1)) {
+            assert.equal(move.ap, 60, move.name);
+            assert.equal(move.cooldown, 7, move.name);
+        }
         assert.ok(kit.every((move) => !move.tags?.some((tag) => tag.name === 'Stun')), 'no stun loop in the authored kit');
         for (const move of kit) {
             const catalog = JUTSU_CATALOG[move.id];

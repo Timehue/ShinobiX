@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { readSectorSelection } from "../lib/sector-selection";
 import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import type { Pet } from "../types/pet";
@@ -7,7 +8,9 @@ import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract
 import { garrisonSectorPet, joinSectorPet, sectorPetState, sectorPetWatch, withdrawSectorPet } from "../lib/village-war-map";
 import { stashedContestBackScreen, stashedContestIsGarrison, stashedOpenBattleId } from "../lib/sector-war-engagement";
 import { useOpenSectorBattleGeneration } from "../lib/use-open-sector-battle";
+import { checkedWarPetReplay } from "../lib/war-pet-replay";
 import { activeCarriedPets } from "../lib/entitlements";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
 import {
     SECTOR_PET_OPEN_BATTLE_STATUS,
     sectorPetBanner,
@@ -59,12 +62,12 @@ export function SectorWarPetBattle(props: SectorWarPetBattleProps) {
     // A new open battle for a player already on this screen remounts the battle,
     // so it shows the one they were just drawn into, not the one before it.
     const generation = useOpenSectorBattleGeneration("sectorWarPet.v1");
-    return <SectorWarPetBattleView key={generation} {...props} />;
+    return <SectorWarPetBattleView key={JSON.stringify([props.character.name, generation])} {...props} />;
 }
 
 function SectorWarPetBattleView({ character, setScreen, sharedImages }: SectorWarPetBattleProps) {
     const sectorWarId = (() => {
-        try { return String((JSON.parse(sessionStorage.getItem("sectorWarPet.v1") ?? "{}") as { sectorWarId?: string }).sectorWarId ?? ""); } catch { return ""; }
+        try { return String((JSON.parse(readSectorSelection("sectorWarPet.v1") ?? "{}") as { sectorWarId?: string }).sectorWarId ?? ""); } catch { return ""; }
     })();
     // A duel opened from the world map returns to the world map; the War Map's
     // own launch records no return target and keeps the historical default.
@@ -76,12 +79,13 @@ function SectorWarPetBattleView({ character, setScreen, sharedImages }: SectorWa
     // sealed teams fought then and there. There is nothing to pick, only the
     // battle to watch, and no next duel at a table this player never sat at.
     const engageId = stashedOpenBattleId("sectorWarPet.v1");
+    const parents = useBreedingParentIds(character);
     const back = useCallback(() => setScreen(backScreen), [setScreen, backScreen]);
     const me = character.name;
 
     return (
         <PetDuelReplayScreen<PetSession>
-            pets={activeCarriedPets(character)}
+            pets={activeCarriedPets(character)} parents={parents}
             sharedImages={sharedImages}
             config={{
                 title: engageId ? "Pet Battle — Sector War" : "Pet Duel — Sector War",
@@ -100,9 +104,10 @@ function SectorWarPetBattleView({ character, setScreen, sharedImages }: SectorWa
                 // screen only plays it. The sector's terrain arrives as the
                 // arena's standing weather, so the home ground is on screen.
                 resolved: (s) => s.status === "done" && !!s.p2 && s.seed != null,
-                watch: async () => {
+                watch: async session => {
                     const r = await sectorPetWatch(character.name, sectorWarId, garrison, engageId) as { script?: ShowdownReplayScript };
-                    return r.script ?? null;
+                    return checkedWarPetReplay(r.script ?? null, `sectorwar:${sectorWarId}:${session.seed}`,
+                        session.winner === (session.viewerSide === "p2" ? "p2" : "p1") ? "win" : "loss");
                 },
                 banner: (s) => sectorPetBanner(s, me),
                 // Only the attacker who opened the duel waits on it; a defender

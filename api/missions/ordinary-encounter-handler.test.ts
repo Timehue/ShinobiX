@@ -91,6 +91,8 @@ test('discovered Explore identity survives start, duplicate, resume, victory and
     const balance = Number((victory.body?.character as Record<string, unknown>)?.ryo);
     const replay = await post(report, player, { aiFightToken: first.body?.token });
     assert.equal(replay.statusCode, 200, JSON.stringify(replay.body));
+    assert.equal(victory.body?.replayed, false);
+    assert.equal(replay.body?.replayed, true);
     assert.deepEqual(replay.body?.encounter, encounter);
     assert.equal(replay.body?.statPoints, rolledPoints, 'a repeated report preserves the roll');
     assert.equal((replay.body?.character as Record<string, unknown>)?.unspentStats, rolledPoints, 'a repeated report never pays twice');

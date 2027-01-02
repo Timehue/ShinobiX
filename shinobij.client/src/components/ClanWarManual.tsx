@@ -85,10 +85,10 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
         <strong style={{ color: "var(--blue-400)" }}>
           2. Send a challenge.
         </strong>{" "}
-        Pick a mode and click <em>Send</em>. The enemy clan sees the mode but
-        not your name. Challenges are anonymous until accepted. Each player can
-        have up to <strong>2 challenges in flight</strong>. Cancel any time to
-        free a slot.
+        Send a solo challenge or open a 2v2 queue for a partner. Your name
+        stays hidden from the enemy until they accept. You have <strong>2 slots</strong>
+        {" "}across both sides. Queued, pending and accepted challenges count.
+        Finish a fight, leave a queue or cancel a pending challenge to free a slot.
       </p>
       <div
         style={{

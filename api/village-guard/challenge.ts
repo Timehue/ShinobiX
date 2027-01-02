@@ -4,7 +4,7 @@ import { cors, parseJsonBody, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { withKvLock } from '../_lock.js';
-import { stripNonCombatFields } from '../pvp/session.js';
+import { stripNonCombatFields, type PvpSession } from '../pvp/session.js';
 import { kickPlayer } from '../_realtime/notify.js';
 import { legacyEnabled, LEGACY_PVP_RECEIPT_TTL_SECONDS } from '../_legacy-track.js';
 import { guardReachableFrom } from './_reachable.js';
@@ -89,12 +89,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             : await Promise.all(rostered.map(g => guardReachableFrom(identity.name, g.name)));
         const guards = reachable ? rostered.filter((_g, index) => reachable[index]) : rostered;
 
+        // Only the initial lookup can choose a substitute. A later notification
+        // belongs to the two seats in the battle that already started.
+        const requestedGuard = typeof guardName === 'string' && guardName
+            ? guards.find(g => safeName(g.name) === safeName(guardName)) : undefined;
+        let battle: PvpSession | null = null;
+        if (battleId) {
+            battle = typeof battleId === 'string' && requestedGuard
+                ? await kv.get<PvpSession>(`pvp:${battleId}`) : null;
+            if (!requestedGuard || !battle || battle.battleId !== battleId || battle.status !== 'active'
+                || !battle.p1?.name || !battle.p2?.name
+                || safeName(battle.p1.name) !== safeName(String(attackerCharacter?.name ?? ''))
+                || safeName(battle.p2.name) !== safeName(requestedGuard.name)) {
+                return res.status(409).json({ error: 'The guard or battle is no longer available for this notice.' });
+            }
+        }
         if (guards.length === 0) {
             return res.status(200).json({ noGuard: true });
         }
-
-        // Use the requested guard when the client already picked one for a shared PvP session.
-        const requestedGuard = guardName ? guards.find(g => safeName(g.name) === safeName(guardName)) : undefined;
         const guard = requestedGuard ?? guards[Math.floor(Math.random() * guards.length)];
 
         // Fetch guard's full character from their persistent save
@@ -112,16 +124,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Send a sectorAttack-style DuelChallenge to the guard.
         // Their heartbeat will pick it up in pendingChallenges and the auto-routing
         // effect will immediately route them to the arena as the defender.
-        if (attackerCharacter && battleId) {
+        if (battle && battleId) {
             const challenge = {
                 id: `guard-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                fromName: (attackerCharacter.name as string) ?? 'Raider',
+                fromName: battle.p1.name,
                 toName: guard.name,
                 // Strip the attacker's character to the inbox-public projection
                 // before it lands on the challenges:* key (anon-readable via
                 // Supabase Realtime). Without this strip the raider's ryo /
                 // jutsu / equipment / stats leak to any anon WS subscriber.
-                challenger: projectChallengerCharacter(attackerCharacter),
+                challenger: projectChallengerCharacter({ ...battle.p1.character, name: battle.p1.name }),
                 createdAt: Date.now(),
                 mode: 'standard',
                 sectorAttack: true,
@@ -132,7 +144,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // Lock the guard's inbox during the read-append-write so a
             // concurrent /api/player/challenge POST can't be overwritten.
             await withKvLock(challengeKey, async () => {
-                const existing = await kv.get<unknown[]>(challengeKey) ?? [];
+                const existing = await kv.get<Array<{ battleId?: string }>>(challengeKey) ?? [];
+                if (existing.some(entry => entry?.battleId === battleId)) return;
                 await kv.set(challengeKey, [...existing, challenge].slice(-20), { ex: CHALLENGE_TTL });
             });
 
@@ -150,7 +163,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 try {
                     await kv.set(
                         `legacy:guard-defense:${battleId}`,
-                        { defender: guard.name, attacker: String(attackerCharacter.name ?? '') },
+                        { defender: guard.name, attacker: battle.p1.name },
                         { nx: true, ex: LEGACY_PVP_RECEIPT_TTL_SECONDS },
                     );
                 } catch { /* best-effort — a missed marker just skips the defense credit */ }

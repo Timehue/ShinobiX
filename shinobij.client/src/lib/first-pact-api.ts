@@ -3,7 +3,10 @@ import type {
     FirstPactMainBeat,
     FirstPactAftermathId,
 } from "../../../shared/first-pact-contract";
+import type { JourneyArtGain, JourneyCompanionRecord, JourneyPoint } from "../../../shared/first-pact-journey";
 import type { Character } from "../types/character";
+import { hasPlayerSave } from "./save-version";
+import { timedJsonPostInit } from "./json-post-init";
 import type { Pet } from "../types/pet";
 
 type FirstPactAction = "state" | "enter" | "accept-stable-quest" | "advance-main" | "enter-finding" | "visit-aftermath" | "checkpoint"
@@ -40,10 +43,42 @@ type FirstPactPostResult =
     | ({ progress: FirstPactProgress; exhibition?: FirstPactExhibitionView | null } & FirstPactGrant)
     | { error: string; progress?: FirstPactProgress; exhibition?: FirstPactExhibitionView | null };
 
-function exhibitionOf(value: unknown): FirstPactExhibitionView | null {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    const view = value as FirstPactExhibitionView;
-    return typeof view.runId === "string" && Array.isArray(view.team) && Array.isArray(view.pool) ? view : null;
+/** Both the road and battle recovery read these fields before the first render.
+ * A missing journey is valid for a first arrival or a battle predating the road. */
+export function hasPactProgress(p?: FirstPactProgress): p is FirstPactProgress {
+    const j = p?.journey;
+    const point = (at: JourneyPoint) =>
+        typeof at?.area === "string" && !!at.area && Number.isSafeInteger(at.x) && at.x >= 0
+        && Number.isSafeInteger(at.y) && at.y >= 0;
+    return !!p && typeof p.mainStep === "string" && !!p.mainStep && Number.isInteger(p.standingCourt?.round)
+        && Array.isArray(p.flags) && Array.isArray(p.replays?.battleProofs)
+        && (j == null || (Number.isSafeInteger(j.revision) && j.revision >= 0 && point(j.position) && point(j.refuge)
+            && (j.fight == null || (typeof j.fight.sessionId === "string" && !!j.fight.sessionId.trim()))
+            && (j.scene == null || (typeof j.scene.id === "string" && !!j.scene.id && Number.isSafeInteger(j.scene.page) && j.scene.page >= 0))
+            && [j.party, j.members, j.scenes, j.notes, j.cleared, j.seenJobs].every(Array.isArray)
+            && j.party.every(key => typeof key === "string" && key) && new Set(j.party).size === j.party.length
+            && j.members.every(member => typeof member?.key === "string" && member.key && Number.isSafeInteger(member.level) && member.level > 0)));
+}
+
+/** An unavailable companion may have no record. Incomplete stats or arts
+ * should offer a reload instead of breaking the whole journey panel. */
+export function hasJourneyCompanions(value: unknown): value is JourneyCompanionRecord[] {
+    const art = (a: JourneyArtGain) => typeof a?.name === "string" && typeof a.effect === "string"
+        && Number.isInteger(a.level) && typeof a.mastery === "boolean" && typeof a.signature === "boolean";
+    return Array.isArray(value) && value.every((row: JourneyCompanionRecord) =>
+        typeof row?.key === "string" && !!row.key && typeof row.name === "string"
+        && typeof row.element === "string" && typeof row.role === "string"
+        && Number.isInteger(row.level) && row.level > 0 && [row.hp, row.attack, row.defense, row.speed].every(Number.isFinite)
+        && Array.isArray(row.arts) && row.arts.every(art) && (row.next == null || art(row.next)))
+        && new Set(value.map(row => row.key)).size === value.length;
+}
+
+export function exhibitionOf(value: unknown): FirstPactExhibitionView | null {
+    const view = value as FirstPactExhibitionView | null;
+    const rentals = (pets: Pet[]) => Array.isArray(pets) && pets.every(p => typeof p?.id === "string" && p.id);
+    return typeof view?.runId === "string" && view.runId && ["drafting", "active", "won", "lost"].includes(view.status)
+        && Number.isInteger(view.round) && view.round >= 0 && Number.isInteger(view.length) && view.length >= view.round
+        && rentals(view.team) && rentals(view.pool) && (view.offered == null || rentals(view.offered)) ? view : null;
 }
 
 async function firstPactPost(
@@ -52,12 +87,9 @@ async function firstPactPost(
     extra: Record<string, unknown> = {},
 ): Promise<FirstPactPostResult> {
     try {
-        const response = await fetch("/api/first-pact/state", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, action, ...extra }),
-        });
+        const response = await fetch("/api/first-pact/state", timedJsonPostInit({ playerName, action, ...extra }));
         const data = await response.json().catch(() => null) as {
+            ok?: boolean;
             progress?: FirstPactProgress;
             error?: string;
             grantedTitles?: unknown;
@@ -66,30 +98,29 @@ async function firstPactPost(
             _saveVersion?: unknown;
             exhibition?: unknown;
         } | null;
-        if (!response.ok || !data?.progress) {
+        const progress = hasPactProgress(data?.progress) ? data.progress : undefined;
+        const exhibition = exhibitionOf(data?.exhibition);
+        if (!response.ok || data?.ok !== true || !progress) {
             return {
-                error: data?.error ?? "The Celestial record did not answer.",
-                ...(data?.progress ? { progress: data.progress } : {}),
+                error: typeof data?.error === "string" && data.error || "The Celestial record did not answer.",
+                ...(progress ? { progress } : {}),
                 // A refused Exhibition action carries the run as it stands.
-                ...(data && "exhibition" in data ? { exhibition: exhibitionOf(data.exhibition) } : {}),
+                ...(data?.exhibition !== undefined ? { exhibition } : {}),
             };
         }
+        const record = progress.mainStep === "complete" || progress.journey?.closed || progress.journey?.veteran
+            ? { progress, exhibition } : { progress };
+        if (!hasPlayerSave(data, playerName) || data._saveVersion <= 0) return record;
         const titles = Array.isArray(data.grantedTitles)
-            ? data.grantedTitles.filter((t): t is string => typeof t === "string" && t.length > 0)
+            ? data.grantedTitles.filter((t): t is string => typeof t === "string" && !!t.trim())
             : [];
-        const stones = Number(data.grantedAuraStones);
-        const saveVersion = Number(data._saveVersion);
-        const mutationCharacter = data.character && typeof data.character === "object"
-            && Number.isSafeInteger(saveVersion) && saveVersion > 0
-            ? data.character as Character
-            : undefined;
+        const stones = data.grantedAuraStones;
         return {
-            progress: data.progress,
-            // Absent before the crossing closes; null when no run was ever opened.
-            ...(data.progress.mainStep === "complete" ? { exhibition: exhibitionOf(data.exhibition) } : {}),
+            ...record,
+            character: data.character as Character,
+            _saveVersion: data._saveVersion,
             ...(titles.length ? { grantedTitles: titles } : {}),
-            ...(Number.isFinite(stones) && stones > 0 ? { grantedAuraStones: stones } : {}),
-            ...(mutationCharacter ? { character: mutationCharacter, _saveVersion: saveVersion } : {}),
+            ...(typeof stones === "number" && Number.isSafeInteger(stones) && stones > 0 ? { grantedAuraStones: stones } : {}),
         };
     } catch {
         return { error: "Network error. The Sunken Court could not be reached." };

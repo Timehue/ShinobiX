@@ -340,24 +340,43 @@ test('landing offers guest play that opens the guest creator', async ({ page }) 
 });
 
 test('landing hides guest play when the server reports it unavailable', async ({ page }) => {
+    let guestOpen = false;
     await page.route('**/api/player/capabilities', (route) => route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
             ok: true,
-            // What the server reports when SESSION_SECRET is unset.
+            // Registration stays open throughout. Only guest availability changes.
             capabilities: Object.fromEntries([
                 'gameplay', 'gameplayMutations', 'registrations', 'googleSignIn',
                 'villageWar', 'hushInfiltration', 'clanBoss',
                 'clanBossParties', 'legacy', 'petBreedingStarts', 'weeklyBossGuardCycle',
             ].map((id): [string, object] => [id, { state: 'available', reason: 'available' }]).concat([
-                ['guestPlay', { state: 'temporarily-unavailable', reason: 'configuration-unavailable' }],
+                ['guestPlay', guestOpen ? { state: 'available', reason: 'available' }
+                    : { state: 'temporarily-unavailable', reason: 'configuration-unavailable' }],
             ])),
         }),
     }));
-    await page.goto('/', { waitUntil: 'networkidle' });
+    const capabilities = () => page.waitForResponse('**/api/player/capabilities');
+    const first = capabilities();
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(startCreateButton(page)).toBeVisible();
-    await expect(page.getByTestId('start-guest')).toHaveCount(0);
+    expect((await (await first).json()).capabilities.guestPlay.state).toBe('temporarily-unavailable');
+    const guest = page.getByTestId('start-guest');
+    await expect(guest).toHaveCount(0);
+
+    // Exercise the live refresh too. A button hidden throughout startup alone
+    // would also pass if the client ignored every response.
+    for (const available of [true, false]) {
+        guestOpen = available;
+        const refresh = capabilities();
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        expect((await (await refresh).json()).capabilities.guestPlay.state)
+            .toBe(available ? 'available' : 'temporarily-unavailable');
+        if (available) await expect(guest).toBeVisible();
+        else await expect(guest).toHaveCount(0);
+        await expect(startCreateButton(page)).toBeEnabled();
+    }
 });
 
 // Signing up with Google is the longest new path in the app and the only one

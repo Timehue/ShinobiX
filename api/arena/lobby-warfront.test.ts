@@ -77,10 +77,23 @@ test('only the intended co-op guest can accept and the host can withdraw an unan
     assert.equal((await join()).status, 200, 'retry after a lost response keeps one seat');
     assert.deepEqual(await inbox(guest), []);
     const picks = { action: 'pets', code, petIds: ['coop-1', 'coop-2'] };
-    for (const player of [host, guest]) assert.equal((await post(picks, player)).status, 200);
+    const guestIds = ['coop-2', 'coop-1'];
+    assert.equal((await post(picks, host)).status, 200);
+    assert.equal((await post({ ...picks, petIds: guestIds }, guest)).status, 200);
+    for (const player of [host, guest]) {
+        const view = (await post({ action: 'poll', code }, player)).body.lobby as {
+            yourPetIds: string[]; seats: Record<string, unknown>[]; match: unknown;
+        };
+        assert.deepEqual(view.yourPetIds, player === guest ? guestIds : picks.petIds);
+        assert.equal(view.match, null);
+        for (const seat of view.seats) assert.deepEqual(Object.keys(seat).sort(), ['isYou', 'name', 'petCount', 'ready', 'slot', 'team']);
+    }
+    const stale = await post({ action: 'start', code, petIds: guestIds }, host);
+    assert.equal(stale.status, 409, 'a tab showing an old pair must refresh before it starts');
+    assert.equal(((await post({ action: 'poll', code }, guest)).body.lobby as Lobby).state, 'lobby');
     await post({ action: 'invite', code, target: stranger }, host);
     assert.equal((await inbox(stranger)).length, 1);
-    const started = await post({ action: 'start', code }, host);
+    const started = await post({ action: 'start', code, petIds: picks.petIds }, host);
     assert.equal(started.status, 200);
     assert.deepEqual(await inbox(stranger), []);
     assert.deepEqual(((await post({ action: 'poll', code }, guest)).body.lobby as Lobby).match, (started.body.lobby as Lobby).match);

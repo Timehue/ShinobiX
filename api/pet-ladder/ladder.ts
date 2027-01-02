@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import crypto from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { kv } from '../_storage.js';
+import { readKvProjection } from '../_storage-projection.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
@@ -13,7 +15,7 @@ import {
     type Mode, type LadderEntry, type DefenseDoc, type OfferOpponent,
     petsForMode, DAILY_CHALLENGES, AI_SEED_COUNT, CLIMB_BAND,
     chooseOwnedLadderPets, hydrateLadderVisualIdentity, projectLadderSpeciesBalance, ladderRoles, petLite,
-    buildOffer, canChallenge, applyChallenge, projectLadder,
+    buildOffer, rankedOfferCandidates, canChallenge, applyChallenge, projectLadder,
     resolveColiseum, coliseumScript, resolveLadderWarfront, ladderWarfrontPlan, isAiId, aiIndexOf,
     aiColiseumDefense, aiTacticalDefense, AI_COLISEUM, AI_TACTICAL,
 } from './_core.js';
@@ -54,16 +56,20 @@ function aiOfferSummary(mode: Mode, i: number): OfferOpponent {
     return { kind: 'ai', id: `ai:${i}`, name: p.name, rank: null, summary: [petLite(p)] };
 }
 
+function usableDefense(defense: DefenseDoc | null, mode: Mode): defense is DefenseDoc {
+    return !!defense && defense.mode === mode && Array.isArray(defense.pets)
+        && defense.pets.length === petsForMode(mode)
+        && defense.pets.every(pet => typeof pet?.id === 'string' && pet.id.length > 0
+            && typeof pet.name === 'string' && typeof pet.element === 'string'
+            && [pet.level, pet.hp, pet.attack, pet.defense, pet.speed].every(Number.isFinite)
+            && Array.isArray(pet.jutsus) && pet.jutsus.every(move => typeof move?.name === 'string'))
+        && new Set(defense.pets.map(pet => pet.id)).size === defense.pets.length;
+}
+
 export function defenseUsesCarriedPets(character: Record<string, unknown>, defense: DefenseDoc, expectedMode: Mode = defense.mode): boolean {
-    const eligibleById = new Map(activeCarriedPets<Record<string, unknown>>(character)
-        .map((pet) => [String(pet.id ?? ''), pet]));
-    return defense.mode === expectedMode
-        && defense.pets.length === petsForMode(expectedMode)
-        && new Set(defense.pets.map((pet) => pet.id)).size === defense.pets.length
-        && defense.pets.every((pet) => {
-            const current = eligibleById.get(String(pet.id ?? ''));
-            return Boolean(current);
-        });
+    if (!usableDefense(defense, expectedMode)) return false;
+    const carried = new Set(activeCarriedPets<Record<string, unknown>>(character).map(pet => String(pet.id ?? '')));
+    return defense.pets.every(pet => carried.has(pet.id));
 }
 
 export function defenseUsesCombatReadyPets(character: Record<string, unknown>, defense: DefenseDoc, expectedMode: Mode = defense.mode): boolean {
@@ -74,6 +80,41 @@ export function defenseUsesCombatReadyPets(character: Record<string, unknown>, d
         return !!current && !petCombatBusyReason(character, current);
     });
 }
+async function ladderRosters(mode: Mode, owners: string[]) {
+    const [teams, rosters] = await Promise.all([
+        kv.mget<DefenseDoc[]>(...owners.map(id => defKey(mode, id))),
+        readKvProjection(kv, owners.map(id => `save:${safeName(id)}`), {
+            pets: ['character', 'pets'], activePetId: ['character', 'activePetId'],
+            activePetId2v2: ['character', 'activePetId2v2'], patreon: ['character', 'patreon'],
+            petBreeding: ['character', 'petBreeding'],
+        }),
+    ]);
+    return { teams, rosters };
+}
+
+// Check only the climb band. A stale team must not occupy a challenge slot
+// on every refresh. Offline training and expeditions still allow defense.
+async function availableDefenders(mode: Mode, candidates: OfferOpponent[]) {
+    const available = new Set<string>();
+    if (!candidates.length) return available;
+    const { teams, rosters } = await ladderRosters(mode, candidates.map(({ id }) => id));
+    for (const [index, { id }] of candidates.entries()) {
+        const team = teams[index], roster = rosters[index];
+        if (roster && team?.slug === id && defenseUsesCarriedPets(roster, team, mode)) available.add(id);
+    }
+    return available;
+}
+
+// The fight runs outside the standings lock. Compare the original stored
+// teams, before any visual or species projection, and check current eligibility
+// at commit. A defender can travel while its sealed squad holds its place.
+async function matchStillEligible(mode: Mode, attacker: DefenseDoc, defender: DefenseDoc) {
+    const ai = isAiId(defender.slug);
+    const { teams, rosters } = await ladderRosters(mode, ai ? [attacker.slug] : [attacker.slug, defender.slug]);
+    if (!isDeepStrictEqual(teams[0], attacker) || !rosters[0] || !defenseUsesCombatReadyPets(rosters[0], attacker, mode)) return false;
+    return ai || (isDeepStrictEqual(teams[1], defender) && !!rosters[1] && defenseUsesCarriedPets(rosters[1], defender, mode));
+}
+
 const aiDefense = (mode: Mode, i: number): DefenseDoc => (mode === 'tactical' ? aiTacticalDefense(i) : aiColiseumDefense(i));
 
 async function appendNotify(slug: string, ev: LadderNotify): Promise<void> {
@@ -107,7 +148,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             : [await kv.get<LadderEntry[]>(orderKey(mode)), null, null, null];
         const order = (orderRaw as LadderEntry[] | null) ?? [];
         const myIdx = me ? order.findIndex((e) => e.slug === me) : -1;
-        const myDef = (defRaw as DefenseDoc | null) ?? null;
+        const stored = (defRaw as DefenseDoc | null) ?? null;
+        const myDef = stored?.slug === me && usableDefense(stored, mode) ? stored : null;
         const usedToday = me ? Number((usedRaw as number | null) ?? 0) : 0;
         const notifications = me ? ((notifyRaw as LadderNotify[] | null) ?? []) : [];
 
@@ -195,14 +237,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (action === 'offer') {
             const myDef = await kv.get<DefenseDoc>(defKey(mode, me));
             if (!myDef) return res.status(400).json({ error: 'Set your defense first.' });
+            if (myDef.slug !== me) return res.status(409).json({ error: 'Reset your defense before challenging.' });
             const mySave = await kv.get<{ character?: Record<string, unknown> }>(`save:${me}`);
             if (!mySave?.character || !defenseUsesCombatReadyPets(mySave.character, myDef, mode)) {
                 return res.status(409).json({ error: mode === 'tactical' ? TACTICAL_ROSTER_COPY : 'Reset your defense with an eligible carried pet.' });
             }
             const order = (await kv.get<LadderEntry[]>(orderKey(mode))) ?? [];
             const lastTarget = (await kv.get<string>(lastKey(mode, me))) ?? undefined;   // exclude the opponent just fought
+            const eligible = await availableDefenders(mode, rankedOfferCandidates(order, me, lastTarget));
             const aiStart = crypto.randomInt(0, AI_SEED_COUNT);
-            return res.status(200).json({ offer: buildOffer(order, me, (i) => aiOfferSummary(mode, i), aiStart, lastTarget) });
+            return res.status(200).json({ offer: buildOffer(order, me, (i) => aiOfferSummary(mode, i), aiStart, lastTarget, eligible) });
         }
 
         // ── Challenge (server-authoritative resolution + rank swap) ────────────
@@ -211,11 +255,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const targetId = String((body as { targetId?: unknown }).targetId ?? '');
             let myDef = await kv.get<DefenseDoc>(defKey(mode, me));
             if (!myDef) return res.status(400).json({ error: 'Set your defense first.' });
+            if (myDef.slug !== me) return res.status(409).json({ error: 'Reset your defense before challenging.' });
             const mySave = await kv.get<{ character?: Record<string, unknown> }>(`save:${me}`);
             if (!mySave?.character || !defenseUsesCombatReadyPets(mySave.character, myDef, mode)) {
                 return res.status(409).json({ error: mode === 'tactical' ? TACTICAL_ROSTER_COPY : 'Reset your defense with an eligible carried pet.' });
             }
 
+            const sealedAttacker = myDef;
             myDef = hydrateLadderVisualIdentity(myDef, activeCarriedPets<Record<string, unknown>>(mySave.character));
             myDef = projectLadderSpeciesBalance(myDef, activeCarriedPets<Record<string, unknown>>(mySave.character));
 
@@ -236,13 +282,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             let targetDef: DefenseDoc | null;
             if (isAiId(targetId)) { const i = aiIndexOf(targetId); targetDef = i >= 0 && i < AI_SEED_COUNT ? aiDefense(mode, i) : null; }
             else targetDef = await kv.get<DefenseDoc>(defKey(mode, targetId));
-            if (!targetDef || targetDef.pets.length === 0) return res.status(404).json({ error: 'Opponent has no defense set.' });
+            if (!targetDef || !Array.isArray(targetDef.pets) || targetDef.pets.length === 0) return res.status(404).json({ error: 'Opponent has no defense set.' });
+            const sealedDefender = targetDef;
             if (!isAiId(targetId)) {
                 const targetSave = await kv.get<{ character?: Record<string, unknown> }>(`save:${safeName(targetId)}`);
                 // An offline defense fights its sealed setup even if an owner
                 // later starts training or an expedition. Stored/removed pets
                 // no longer count as carried and require a new defense.
-                if (!targetSave?.character || !defenseUsesCarriedPets(targetSave.character, targetDef, mode)) {
+                if (targetDef.slug !== targetId || !targetSave?.character || !defenseUsesCarriedPets(targetSave.character, targetDef, mode)) {
                     return res.status(409).json({ error: 'Opponent must reset an ineligible carried-pet defense.' });
                 }
                 targetDef = hydrateLadderVisualIdentity(targetDef, activeCarriedPets<Record<string, unknown>>(targetSave.character));
@@ -263,8 +310,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             let used = usedBefore;
             await withKvLock(orderKey(mode), async () => {
                 const order = (await kv.get<LadderEntry[]>(orderKey(mode))) ?? [];
-                const latestTarget = (await kv.get<string>(lastKey(mode, me))) ?? undefined;
-                if (!canChallenge(order, me, targetId, latestTarget)) { const i = order.findIndex((e) => e.slug === me); rank = i >= 0 ? i + 1 : null; return; }
+                const [latestTarget, eligible] = await Promise.all([
+                    kv.get<string>(lastKey(mode, me)),
+                    matchStillEligible(mode, sealedAttacker, sealedDefender),
+                ]);
+                if (!eligible || !canChallenge(order, me, targetId, latestTarget ?? undefined)) return;
                 // Re-check the daily cap inside the lock (no-op early-returns above never reach here).
                 used = Number((await kv.get<number>(dKey)) ?? 0);
                 if (used >= DAILY_CHALLENGES) return;
@@ -297,7 +347,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             if (!committed) {
                 if (used >= DAILY_CHALLENGES) return res.status(429).json({ error: `Out of challenges today (${DAILY_CHALLENGES}/day). Come back tomorrow.` });
-                return res.status(409).json({ error: 'The available opponents changed before this fight could be recorded. Refresh the ladder and choose again.' });
+                return res.status(409).json({ error: 'A team or rank changed before this fight could be recorded. Refresh the ladder and choose again.' });
             }
 
             // Notify the offline human defender (lightweight notify + realtime nudge).
@@ -311,8 +361,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const replay = warfront
                 ? {
                     kind: 'warfront' as const, seed,
-                    blue: myDef.pets.map((p, i) => ({ pet: p, role: p.role ?? myDef.roles[i] ?? 'tracker' })),
-                    red: targetDef.pets.map((p, i) => ({ pet: p, role: p.role ?? targetDef!.roles[i] ?? 'tracker' })),
+                    blue: myDef.pets.map((p, i) => ({ pet: p, role: p.role ?? myDef.roles?.[i] ?? 'tracker' })),
+                    red: targetDef.pets.map((p, i) => ({ pet: p, role: p.role ?? targetDef!.roles?.[i] ?? 'tracker' })),
                     bluePlan: warfront.bluePlan, redPlan: warfront.redPlan,
                 }
                 // The coliseum row now ships the server's OWN derived script.

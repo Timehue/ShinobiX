@@ -54,7 +54,7 @@ export function planAchievementSync(input: {
     eligibleIds: string[];
     unlocked: string[] | undefined;
     earnedTitles: string[] | undefined;
-    /** Titles implied by the currently eligible achievements. */
+    /** Titles implied by stored unlocks and newly eligible achievements. */
     titlesForUnlocked: string[];
 }): AchievementSyncPlan {
     const unlockedSet = new Set(input.unlocked ?? []);
@@ -128,6 +128,7 @@ export function releaseAchievementSync(gate: AchievementSyncGate): void {
 export interface AchievementSyncResponse {
     _saveVersion?: unknown;
     character?: Partial<Record<keyof AchievementVitals, unknown>> & {
+        name?: unknown;
         unlockedAchievements?: unknown;
         achievementUnlockedAt?: unknown;
         earnedTitles?: unknown;

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceCaravan, caravanBaseReward, caravanProgress, departCaravan, finishCaravan } from '../../api/festival/_caravan.js';
 import { createOwnedPet } from '../../api/pet/_owned-pet.js';
+import { CARAVAN_ENCOUNTERS, caravanEncounter } from '../../shinobij.client/src/lib/caravan-encounters.js';
 import { petRoleOf as clientPetRole } from '../../shinobij.client/src/lib/pet-roles.js';
 import { CARAVAN_CONTRACTS } from './caravan-contracts.js';
 import { CARAVAN_EVENTS, caravanEvent } from './caravan-events.js';
@@ -75,6 +76,9 @@ test('every encounter offers three choices at most, and never hides the last aff
             assert.ok(offered.length <= 3, event.id + ' shows ' + offered.length);
             const open = (list: readonly (typeof offered)[number][]) => list.some(c => !caravanChoiceBlock(run, c, character, now));
             assert.equal(open(offered), open(event.choices), event.id);
+            const preview = offeredCaravanChoices(run, caravanEncounter(event.id).choices, character, now);
+            assert.deepEqual(preview.map(c => [c.id, caravanChoiceBlock(run, c, character, now)]),
+                offered.map(c => [c.id, caravanChoiceBlock(run, c, character, now)]), event.id);
         }
     }
 });
@@ -228,4 +232,19 @@ test('saved feedback records actual supply, healing, money, and travel changes a
     const report = caravanProgress(traveled).current!.log.at(-1)!;
     assert.equal(report.title, 'Convoy advanced'); assert.equal(report.changes!.supplies, -1);
     assert.deepEqual(caravanProgress(JSON.parse(JSON.stringify(traveled))).current!.log.at(-1), report);
+});
+
+test('Caravan previews contain every offer and reserve the outcome for the server log', () => {
+    assert.deepEqual(CARAVAN_ENCOUNTERS.map(e => e.id), CARAVAN_EVENTS.map(e => e.id));
+    for (const event of CARAVAN_EVENTS) {
+        const preview = caravanEncounter(event.id);
+        assert.deepEqual([preview.title, preview.scene], [event.title, event.scene]);
+        assert.deepEqual(preview.choices.map(c => c.id), event.choices.map(c => c.id));
+        event.choices.forEach(({ result: _result, outcomes: _outcomes, effect, ...offer }, index) => {
+            const choice = preview.choices[index]!;
+            const costs = Object.fromEntries(Object.entries(effect).filter(([key]) =>
+                ['supplies', 'staminaPercent', 'chakraPercent'].includes(key)));
+            assert.deepEqual(choice, { ...offer, effect: costs }, event.id + '/' + choice.id);
+        });
+    }
 });

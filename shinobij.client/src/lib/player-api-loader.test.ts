@@ -2,11 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// ./player-api is deliberately OFF the startup graph. App reaches it through
-// ./player-api-loader for one call (postPlayerChallengeNotice) that can only
-// run after a duel is accepted, and player-api drags ./pvp-session-runtime with
-// it via `abortableDelay` — together ~13.9 KB of rendered module bytes that
-// every player would otherwise download before the start screen.
+// App uses this loader for acceptance and decline. Its dependencies can
+// wait until a player needs them.
 //
 // A single `import { ... } from "./lib/player-api"` anywhere in App silently
 // pulls both back into the entry chunk, and nothing else would fail: the app
@@ -29,8 +26,6 @@ test("App does not statically import player-api (it would re-enter the startup g
 });
 
 test("App reaches player-api through the on-demand loader", () => {
-    // Other names may be imported alongside it (warmPlayerApi is), so match the
-    // specifier rather than the whole clause.
     assert.match(app, /import\s+\{[^}]*\bloadPlayerApi\b[^}]*\}\s+from\s+["']\.\/lib\/player-api-loader["']/);
     assert.ok(
         app.includes("loadPlayerApi()"),
@@ -38,27 +33,14 @@ test("App reaches player-api through the on-demand loader", () => {
     );
 });
 
-test("the awaited pet-duel path warms the chunk before it blocks on it", () => {
-    // acceptPetChallengeGlobal AWAITS the duel notice and only then routes to the
-    // arena, so a cold chunk would put a network fetch in front of accepting a
-    // PvP duel — a dependency the pre-extraction code never had. The warm-up must
-    // therefore come first, and it must be fire-and-forget (never awaited, or it
-    // becomes the very stall it exists to prevent).
+test("opening the Warfront picker does not load or await the challenge API", () => {
     const handler = app.slice(
-        app.indexOf("async function acceptPetChallengeGlobal"),
+        app.indexOf("function acceptPetChallengeGlobal"),
         app.indexOf("// Fetch full server player list"),
     );
     assert.ok(handler.length > 0, "acceptPetChallengeGlobal not found");
-
-    const warm = handler.indexOf("warmPlayerApi()");
-    const awaited = handler.indexOf("await (await loadPlayerApi())");
-    assert.ok(warm >= 0, "the pet-duel accept path must warm the player-api chunk");
-    assert.ok(awaited > warm, "the warm-up must precede the awaited notice, or it warms nothing");
-    assert.doesNotMatch(
-        handler.slice(warm, warm + 60),
-        /await\s+warmPlayerApi/,
-        "warmPlayerApi must stay fire-and-forget",
-    );
+    assert.match(handler, /setPendingArenaResponse\(challenge\);[\s\S]*setScreen\("petArena"\);/);
+    assert.doesNotMatch(handler, /\bawait\b|warmPlayerApi|loadPlayerApi|postPlayerChallengeNotice|fetch\(/);
 });
 
 test("the loader keeps the retry/timeout policy instead of a bare import()", () => {

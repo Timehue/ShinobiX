@@ -7,6 +7,7 @@
  * never expose a server-disabled surface.
  */
 import type { Character } from "../types/character";
+import { playerSlug } from "./utils";
 import {
     capabilityMutationAvailability,
     capabilityViewAvailability,
@@ -201,7 +202,7 @@ export const RARITY_COLORS: Record<LegacyRarity, string> = {
 
 async function getJson<T>(url: string): Promise<T | null> {
     try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
         if (!res.ok) return null;
         return (await res.json()) as T;
     } catch { return null; }
@@ -211,20 +212,65 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
     try {
         const res = await fetch(url, {
             method: "POST",
+            signal: AbortSignal.timeout(15_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
         });
         if (!res.ok && res.status !== 409) return null;
-        return (await res.json()) as T;
+        const reply = await res.json();
+        if (!res.ok && reply?.ok !== false) return null;
+        return reply as T;
     } catch { return null; }
 }
 
-export function fetchLegacyStatus(playerName: string): Promise<LegacyStatusView | null> {
-    return getJson(`/api/legacy/stats?playerName=${encodeURIComponent(playerName)}`);
+const text = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+const positive = (value: number) => Number.isSafeInteger(value) && value > 0;
+const trialKinds = ["awaken", "bind", "prove", "mythic"];
+
+function validLegacy(legacy?: CharacterLegacy | null): legacy is CharacterLegacy {
+    return !!legacy && text(legacy.legacyId) && positive(legacy.stage) && legacy.stage <= 5
+        && Number.isFinite(legacy.acceptedAt) && Array.isArray(legacy.titles) && legacy.titles.every(text);
 }
 
-export function fetchLegacyDefinitions(): Promise<{ minLevel: number; legacies: LegacyDefView[] } | null> {
-    return getJson(`/api/legacy/definitions`);
+function validObjectives(rows?: TrialObjectiveView[]) {
+    return Array.isArray(rows) && rows.length > 0 && rows.every(row =>
+        text(row?.stat) && positive(row.delta) && Number.isSafeInteger(row.progress)
+        && row.progress >= 0 && row.progress <= row.delta && row.done === (row.progress === row.delta));
+}
+
+function validTrial(trial: TrialView | undefined, legacy: CharacterLegacy) {
+    return !!trial && text(trial.id) && trial.legacyId === legacy.legacyId
+        && trialKinds.includes(trial.kind) && trial.kind === trialKinds[legacy.stage - 1]
+        && positive(trial.attempt) && Number.isFinite(trial.startedAt) && validObjectives(trial.objectives);
+}
+
+function matchingSnapshot(name: string, reply: Partial<Pick<LegacyStatusView, "character" | "_saveVersion" | "legacy">>) {
+    const { character, _saveVersion, legacy } = reply;
+    return !!character && text(character.name) && playerSlug(character.name) === playerSlug(name)
+        && Number.isSafeInteger(_saveVersion) && _saveVersion! >= 0 && positive(character.level)
+        && Number.isFinite(character.ryo) && Array.isArray(character.inventory) && !!character.stats
+        && validLegacy(legacy) && validLegacy(character.legacy)
+        && legacy.legacyId === character.legacy.legacyId && legacy.stage === character.legacy.stage;
+}
+
+export async function fetchLegacyStatus(playerName: string): Promise<LegacyStatusView | null> {
+    const status = await getJson<LegacyStatusView>(`/api/legacy/stats?playerName=${encodeURIComponent(playerName)}`);
+    if (!status || !Number.isFinite(status.level) || typeof status.minLevelReached !== "boolean"
+        || !Array.isArray(status.strongest) || !status.strongest.every(s => text(s?.category) && text(s.tier))
+        || !Number.isFinite(status.eligibleCount) || (status.legacy !== null && !validLegacy(status.legacy))
+        || (status.trial !== null && (!status.legacy || !validTrial(status.trial, status.legacy)))
+        || (status.trialIntro != null && typeof status.trialIntro !== "string")
+        || (status.offer != null && !validSageOffer(status.offer))) return null;
+    if ((status.repaired || status.character !== undefined || status._saveVersion !== undefined)
+        && !matchingSnapshot(playerName, status)) return null;
+    return status;
+}
+
+export async function fetchLegacyDefinitions(): Promise<{ minLevel: number; legacies: LegacyDefView[] } | null> {
+    const data = await getJson<{ minLevel: number; legacies: LegacyDefView[] }>("/api/legacy/definitions");
+    return data && positive(data.minLevel) && Array.isArray(data.legacies) && data.legacies.length
+        && data.legacies.every(d => text(d?.id) && text(d.name) && text(d.category) && typeof d.flavor === "string"
+            && typeof d.title === "string" && (d.badge == null || typeof d.badge === "string")) ? data : null;
 }
 
 /** Compatibility entry point for non-React callers. It reads the same live
@@ -250,30 +296,84 @@ export function useLegacyMutationAvailability(): boolean {
     return legacyAvailabilityAllowed(legacyPreferenceEnabled(), availability === "available");
 }
 
-/** Read the already-server-decided Sage offer without consuming a roll. */
-export function fetchSageState(playerName: string): Promise<{ offer: SageOfferView | null } | null> {
-    return getJson(`/api/legacy/sage?playerName=${encodeURIComponent(playerName)}`);
+function validSageOffer(offer: SageOfferView) {
+    const paths = offer?.offers;
+    return offer?.status === "spawned" && Number.isSafeInteger(offer.sector)
+        && Number.isFinite(offer.spawnedAt) && Number.isFinite(offer.expiresAt) && offer.expiresAt > offer.spawnedAt
+        && Array.isArray(paths) && paths.length > 0 && paths.every(path =>
+            text(path?.legacyId) && text(path.name) && text(path.category) && typeof path.flavor === "string"
+            && text(path.title) && (path.badge == null || text(path.badge))
+            && (path.villageAffinity == null || typeof path.villageAffinity === "string")
+            && (path.signature == null || (text(path.signature.name) && text(path.signature.shape)
+                && Array.isArray(path.signature.effects) && path.signature.effects.every(text))))
+        && new Set(paths.map(path => path.legacyId)).size === paths.length;
 }
 
-export function sageDecline(playerName: string): Promise<{ ok: boolean } | null> {
-    return postJson(`/api/legacy/sage`, { action: "decline", playerName });
+type SageState = Pick<LegacyStatusView, "offer" | "character" | "_saveVersion" | "legacy">;
+
+/** The map only polls while it has no Legacy. A completed choice in a
+ * different tab or after Step away may need one full save read to catch up. */
+export async function fetchSageState(playerName: string): Promise<SageState | null> {
+    const state = await getJson<SageState>(`/api/legacy/sage?playerName=${encodeURIComponent(playerName)}`);
+    if (!state || (state.offer !== null && !validSageOffer(state.offer))) return null;
+    if (state.legacy == null) return { offer: state.offer, legacy: null };
+    if (state.offer || !validLegacy(state.legacy)) return null;
+    const snapshot = state.character ? state : await getJson<Pick<SageState, "character" | "_saveVersion">>(`/api/save/${encodeURIComponent(playerName.toLowerCase())}`);
+    const result = { offer: null, legacy: state.legacy, character: snapshot?.character, _saveVersion: snapshot?._saveVersion };
+    return matchingSnapshot(playerName, result) ? result : null;
 }
 
-export function sageAccept(playerName: string, legacyId: string): Promise<SageAcceptResult | null> {
-    return postJson(`/api/legacy/sage`, { action: "accept", playerName, legacyId });
+export function sageDecline(playerName: string, spawnedAt: number): Promise<{ ok: boolean; reason?: string } | null> {
+    return postJson(`/api/legacy/sage`, { action: "decline", playerName, spawnedAt });
 }
 
-export function trialStart(playerName: string): Promise<{ ok: boolean; reason?: string; trial?: TrialView; intro?: string } | null> {
-    return postJson(`/api/legacy/trial`, { action: "start", playerName });
+export async function sageAccept(playerName: string, legacyId: string, spawnedAt: number): Promise<SageAcceptResult | null> {
+    const reply = await postJson<SageAcceptResult>(`/api/legacy/sage`, { action: "accept", playerName, legacyId, spawnedAt });
+    if (reply?.ok !== true) return reply?.ok === false ? reply : null;
+    if (!matchingSnapshot(playerName, reply) || reply.legacy?.legacyId !== legacyId
+        || ((reply.legacy.stage === 1 || reply.trial != null) && !validTrial(reply.trial, reply.legacy))
+        || (reply.intro != null && typeof reply.intro !== "string")
+        || (reply.chronicleCards != null && (!Array.isArray(reply.chronicleCards) || !reply.chronicleCards.every(text)))) {
+        return { ok: false, reason: "unverified" };
+    }
+    return reply;
 }
 
-/** Swap the active trial's proof for its alternate (fresh baselines, attempt++). */
-export function trialReroll(playerName: string): Promise<{ ok: boolean; reason?: string; trial?: TrialView; intro?: string } | null> {
-    return postJson(`/api/legacy/trial`, { action: "reroll", playerName });
+type TrialStartResult = { ok: boolean; reason?: string; trial?: TrialView; intro?: string };
+
+async function requestTrial(playerName: string, legacy: CharacterLegacy, previous?: TrialView): Promise<TrialStartResult | null> {
+    const command = previous ? { action: "reroll", trialId: previous.id } : { action: "start" };
+    const result = await postJson<TrialStartResult>("/api/legacy/trial", { playerName, ...command });
+    if (result?.ok === false) return result;
+    const trial = result?.trial;
+    if (result?.ok !== true || !trial || !validTrial(trial, legacy)
+        || (result.intro != null && typeof result.intro !== "string")
+        || (previous && (trial.id === previous.id || trial.attempt !== previous.attempt + 1))) return null;
+    return result;
 }
 
-export function trialComplete(playerName: string, trialId?: string): Promise<TrialCompleteResult | null> {
-    return postJson(`/api/legacy/trial`, { action: "complete", playerName, ...(trialId ? { trialId } : {}) });
+export function trialStart(playerName: string, legacy: CharacterLegacy) {
+    return requestTrial(playerName, legacy);
+}
+
+/** Reset only the attempt shown in the confirmation. Never reroll an unseen replacement. */
+export function trialReroll(playerName: string, legacy: CharacterLegacy, trial: TrialView) {
+    if (!validTrial(trial, legacy)) return Promise.resolve(null);
+    return requestTrial(playerName, legacy, trial);
+}
+
+export async function trialComplete(playerName: string, trialId?: string): Promise<TrialCompleteResult | null> {
+    if (!trialId) return null;
+    const result = await postJson<TrialCompleteResult>("/api/legacy/trial", { action: "complete", playerName, ...(trialId ? { trialId } : {}) });
+    if (result?.ok === false) {
+        if (result.reason === "incomplete") return validObjectives(result.objectives) ? result : null;
+        return { ok: false, reason: result.reason };
+    }
+    if (result?.ok !== true || result.receiptId !== trialId || !matchingSnapshot(playerName, result)
+        || (result.title != null && typeof result.title !== "string")
+        || (result.completion != null && typeof result.completion !== "string")
+        || (result.chronicleCards != null && (!Array.isArray(result.chronicleCards) || !result.chronicleCards.every(text)))) return null;
+    return result;
 }
 
 export function fetchAnnouncements(limit = 20): Promise<{ announcements: AnnouncementView[]; latestId: number } | null> {
@@ -294,11 +394,8 @@ export type EraView = {
     unlockedBy: string | null; unlockedVillage: string | null; unlockedAt: number | null;
 };
 
-// Hall of Legends' Eras tab asks for the eras from two effects on the same
-// commit. A call made within ERAS_SHARE_MS of a request that is still in flight
-// shares it (getJson never rejects, so every caller gets the same result it
-// would have fetched). Any later call fetches fresh, exactly as before: the
-// 30 s refresh, Retry and the Daily Briefing never wait on a stalled request.
+// Brief overlapping reads from the Hall and Daily Briefing can share a
+// response. A later retry starts its own request if a previous read stalls.
 const ERAS_SHARE_MS = 1_000;
 let erasInFlight: { request: Promise<{ eras: EraView[] } | null>; startedAt: number } | null = null;
 export function fetchEras(): Promise<{ eras: EraView[] } | null> {
@@ -316,8 +413,10 @@ export function fetchEras(): Promise<{ eras: EraView[] } | null> {
 // both fields at save-sanitize (api/save/[name].ts), so nothing outside these
 // sets ever persists. Costs follow the plan's recommendation: base text title
 // stays 10 shards (grandfathered pricing); the new options are the premium.
-export const TITLE_STYLE_COST = 40;
-export const TITLE_ICON_COST = 25;
+export {
+    PROFILE_TITLE_STYLE_COST as TITLE_STYLE_COST,
+    PROFILE_TITLE_ICON_COST as TITLE_ICON_COST,
+} from "../../../shared/profile-settlement";
 export const TITLE_STYLES: ReadonlyArray<{ id: string; label: string; color: string }> = [
     { id: "", label: "Classic Gold", color: "#fde68a" },
     { id: "ember", label: "Ember", color: "#fb923c" },
@@ -354,19 +453,19 @@ export const TRIAL_STAT_LABELS: Record<string, string> = {
     ninjutsuDamage: "damage dealt as a Ninjutsu specialist", genjutsuDamage: "damage dealt as a Genjutsu specialist",
     taijutsuDamage: "damage dealt as a Taijutsu specialist", bukijutsuDamage: "damage dealt as a Bukijutsu specialist",
     pvpWins: "PvP wins", pvpKills: "PvP takedowns", rankedWins: "ranked player wins",
-    sameRankWins: "wins against your own rank", defensiveWins: "defensive wins",
+    sameRankWins: "wins within your level band", defensiveWins: "defensive wins",
     missionCompletions: "missions completed",
     pveKills: "foes defeated", eliteKills: "elite foes defeated",
     huntCompletions: "hunts completed", dungeonClears: "dungeons cleared",
-    hollowGateClears: "Hollow Gate clears", raidsCompleted: "raids completed",
+    hollowGateClears: "Hollow Gate clears", raidsCompleted: "raids or infiltrations completed",
     bossContribution: "weekly-boss damage dealt", warMissions: "war missions",
-    villageDonations: "ryo donated to your village", healingDone: "HP healed in battle",
+    villageDonations: "ryo value donated to your village", healingDone: "HP healed in battle",
     shieldsApplied: "shields granted", damageBlocked: "damage absorbed by shields",
     comebackWins: "clutch wins at 15% HP or less", higherLevelWins: "upset wins (5+ levels higher, or 100+ ranked rating higher at level 96+)",
-    sectorDefenses: "sector defenses held",
+    sectorDefenses: "guard or sector defenses held",
     tilesExplored: "tiles explored", sectorDiscoveries: "sector discoveries",
-    hiddenFinds: "hidden places found", wandererQuests: "wanderer quests finished",
+    hiddenFinds: "Wanderer ambushes cleared", wandererQuests: "wanderer quests finished",
     petDuelWins: "pet duel wins", petExpeditions: "pet expeditions completed",
     cardClashWins: "Chronicle Showdown wins",
-    warContribution: "war contribution dealt", warPvpKills: "war PvP takedowns",
+    warContribution: "war contribution earned", warPvpKills: "war PvP takedowns",
 };

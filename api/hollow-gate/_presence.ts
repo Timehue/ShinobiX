@@ -37,7 +37,7 @@ export async function publishHollowGatePresence(store: BattleProjectionStore, pl
 export async function retireHollowGatePresence(store: BattleProjectionStore, playerName: string, token: string): Promise<void> {
     const slug = safeName(playerName);
     if (!slug || !token) return;
-    await retireBattlePresence(store, slug, token).catch(() => false);
+    await retireBattlePresence(store, slug, { kind: 'hollow-gate', sessionId: token }).catch(() => false);
 }
 
 /** Every dive-ending path holds the run key rather than the token; parse it back. */

@@ -1,3 +1,4 @@
+import { markDailyAiKillFields } from '../_daily-reset-stamp.js';
 import { masteryHasCapstone } from '../_profession-mastery.js';
 import type { AiFightToken } from './_ai-fight-token.js';
 
@@ -18,6 +19,7 @@ export function applyAiFightSecondaryRewards(
     rewardEligible: boolean,
     ironcladDrop = false,
     gearDropId: string | null = null,
+    dailyDate = new Date().toISOString().slice(0, 10),
 ): Character {
     const battleKind = token.battleKind ?? 'practice';
     if (!rewardEligible || battleKind === 'practice') return character;
@@ -52,7 +54,7 @@ export function applyAiFightSecondaryRewards(
         boneCharms: whole(character.boneCharms) + boneCharmBonus + ironcladBonus,
         fateShards: whole(character.fateShards) + fateShardBonus,
         totalAiKills: whole(character.totalAiKills) + 1,
-        dailyAiKills: whole(character.dailyAiKills) + 1,
+        ...markDailyAiKillFields(character, dailyDate),
         totalVillageRaids: whole(character.totalVillageRaids) + (battleKind === 'raidAi' ? 1 : 0),
         defeatedAiIds,
         aiKills,

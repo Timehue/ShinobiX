@@ -615,20 +615,12 @@ function RendererContextGuard({ onLost, onRestored }: { onLost: () => void; onRe
     const scene = useThree((state) => state.scene);
     const invalidate = useThree((state) => state.invalidate);
     const resources = useMemo(() => createWarfrontRendererResources(gl), [gl]);
-    const generation = useRef(0);
-    const activeResources = useRef(resources);
     const lastTextureCount = useRef(-1);
     const lastGeometryCount = useRef(-1);
     useEffect(() => {
-        const activeGeneration = ++generation.current;
-        activeResources.current = resources;
-        return () => {
-            // StrictMode remounts effects against the same live WebGLRenderer.
-            // Only its final retirement may release shared GPU bindings.
-            window.setTimeout(() => {
-                if (generation.current === activeGeneration || activeResources.current !== resources) resources.dispose();
-            }, 0);
-        };
+        lastTextureCount.current = -1;
+        lastGeometryCount.current = -1;
+        return resources.attach();
     }, [resources]);
     const qaFrames = useMemo(() => new URLSearchParams(window.location.search).get("riteqa") === "1", []);
     const restoredFrames = useRef(-1);

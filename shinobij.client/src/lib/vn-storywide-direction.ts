@@ -56,11 +56,16 @@ export const STORYWIDE_ENVIRONMENT_VARIANTS: Record<
     },
 };
 
+const STORMVEIL_CLIMAX = "/scenes/story/cinematic/storywide/stormveil-climax-blank-board.webp";
+const ASHEN_CLIMAX = "/scenes/story/cinematic/storywide/ashen-climax-rootfire.webp";
+const FROSTFANG_CLIMAX = "/scenes/story/cinematic/storywide/frostfang-climax-meter-zero.webp";
+const MOONSHADOW_CLIMAX = "/scenes/story/cinematic/storywide/moonshadow-climax-black-glass.webp";
+
 export const STORYWIDE_CLIMAX_ENVIRONMENTS: Record<StoryVillageKey, string> = {
-    stormveil: "/scenes/story/cinematic/storywide/stormveil-climax-blank-board.webp",
-    ashen: "/scenes/story/cinematic/storywide/ashen-climax-rootfire.webp",
-    frostfang: "/scenes/story/cinematic/storywide/frostfang-climax-meter-zero.webp",
-    moonshadow: "/scenes/story/cinematic/storywide/moonshadow-climax-black-glass.webp",
+    stormveil: STORMVEIL_CLIMAX,
+    ashen: ASHEN_CLIMAX,
+    frostfang: FROSTFANG_CLIMAX,
+    moonshadow: MOONSHADOW_CLIMAX,
 };
 
 /**
@@ -368,7 +373,7 @@ export const MAJOR_STORY_DIRECTIONS: Readonly<Record<string, VnCinematicDirectio
     "stormveil:the man becoming weather": { shot: "close", focus: "left", backgroundMotion: "push", tone: "danger", atmosphere: "rain", leftActorPose: "tense", impact: "soft", cue: "reveal" },
     "stormveil:mira reads her mother's grievance": { shot: "close", focus: "left", backgroundMotion: "none", transition: "crossfade", tone: "elegy", atmosphere: "rain", leftActorPose: "grieving", cue: "reveal" },
     "stormveil:vanta opens the books": { shot: "medium", focus: "left", backgroundMotion: "drift", tone: "elegy", atmosphere: "rain", leftActorPose: "solemn", cue: "paper" },
-    "stormveil:the blank board": { backgroundImage: STORYWIDE_CLIMAX_ENVIRONMENTS.stormveil, shot: "wide", focus: "center", backgroundMotion: "push", transition: "whiteout", tone: "danger", atmosphere: "rain", rightActorPose: "tense", impact: "heavy", cue: "battle" },
+    "stormveil:the blank board": { backgroundImage: STORMVEIL_CLIMAX, shot: "wide", focus: "center", backgroundMotion: "push", transition: "whiteout", tone: "danger", atmosphere: "rain", rightActorPose: "tense", impact: "heavy", cue: "battle" },
 
     "ashen:mori counts": { shot: "detail", focus: "left", backgroundMotion: "none", tone: "elegy", atmosphere: "motes", leftActorPose: "solemn", cue: "paper" },
     "ashen:aren reed": { shot: "close", focus: "left", backgroundMotion: "none", tone: "elegy", atmosphere: "motes", leftActorPose: "resolute", cue: "reveal" },
@@ -382,7 +387,7 @@ export const MAJOR_STORY_DIRECTIONS: Readonly<Record<string, VnCinematicDirectio
     "ashen:the vessel": { shot: "close", focus: "left", backgroundMotion: "push", tone: "danger", atmosphere: "embers", leftActorPose: "tense", impact: "soft", cue: "reveal" },
     "ashen:this part is ours": { shot: "close", focus: "left", backgroundMotion: "none", tone: "warm", atmosphere: "motes", leftActorPose: "resolute", cue: "reveal" },
     "ashen:mori reads the pattern": { shot: "medium", focus: "left", backgroundMotion: "drift", tone: "elegy", atmosphere: "embers", leftActorPose: "solemn", cue: "paper" },
-    "ashen:the shears on the anvil": { backgroundImage: STORYWIDE_CLIMAX_ENVIRONMENTS.ashen, shot: "wide", focus: "center", backgroundMotion: "push", transition: "whiteout", tone: "danger", atmosphere: "embers", rightActorPose: "tense", impact: "heavy", cue: "battle" },
+    "ashen:the shears on the anvil": { backgroundImage: ASHEN_CLIMAX, shot: "wide", focus: "center", backgroundMotion: "push", transition: "whiteout", tone: "danger", atmosphere: "embers", rightActorPose: "tense", impact: "heavy", cue: "battle" },
 
     "frostfang:the corrected man": { shot: "close", focus: "left", backgroundMotion: "push", tone: "cold", atmosphere: "snow", impact: "soft", cue: "reveal" },
     "frostfang:the deep script": { shot: "detail", focus: "center", backgroundMotion: "push", tone: "hollow", atmosphere: "snow", cue: "reveal" },
@@ -402,7 +407,7 @@ export const MAJOR_STORY_DIRECTIONS: Readonly<Record<string, VnCinematicDirectio
     "frostfang:the man fused to the door": { shot: "close", focus: "left", backgroundMotion: "push", tone: "danger", atmosphere: "snow", leftActorPose: "tense", impact: "soft", cue: "reveal" },
     "frostfang:she answers his roll": { shot: "close", focus: "left", backgroundMotion: "none", tone: "cold", atmosphere: "snow", leftActorPose: "resolute", cue: "reveal" },
     "frostfang:the litany, backwards": { shot: "medium", focus: "left", backgroundMotion: "drift", tone: "elegy", atmosphere: "snow", leftActorPose: "solemn", cue: "paper" },
-    "frostfang:the meter at zero": { backgroundImage: STORYWIDE_CLIMAX_ENVIRONMENTS.frostfang, shot: "wide", focus: "center", backgroundMotion: "push", transition: "whiteout", tone: "danger", atmosphere: "snow", rightActorPose: "tense", impact: "heavy", cue: "battle" },
+    "frostfang:the meter at zero": { backgroundImage: FROSTFANG_CLIMAX, shot: "wide", focus: "center", backgroundMotion: "push", transition: "whiteout", tone: "danger", atmosphere: "snow", rightActorPose: "tense", impact: "heavy", cue: "battle" },
 
     "moonshadow:the kage's mercy": { shot: "close", focus: "left", backgroundMotion: "none", tone: "elegy", atmosphere: "motes", cue: "reveal" },
     "moonshadow:the prepaid buyer": { shot: "wide", focus: "center", backgroundMotion: "push", transition: "dip-black", tone: "hollow", atmosphere: "mist", cue: "omen" },
@@ -416,7 +421,7 @@ export const MAJOR_STORY_DIRECTIONS: Readonly<Record<string, VnCinematicDirectio
     "moonshadow:the woman and the tank": { shot: "close", focus: "left", backgroundMotion: "push", tone: "hollow", atmosphere: "mist", leftActorPose: "tense", impact: "soft", cue: "reveal" },
     "moonshadow:her own name": { shot: "close", focus: "left", backgroundMotion: "none", tone: "elegy", atmosphere: "motes", leftActorPose: "resolute", cue: "reveal" },
     "moonshadow:iro reads the manifest": { shot: "medium", focus: "left", backgroundMotion: "drift", tone: "elegy", atmosphere: "mist", leftActorPose: "solemn", cue: "paper" },
-    "moonshadow:the glass and the notice": { backgroundImage: STORYWIDE_CLIMAX_ENVIRONMENTS.moonshadow, shot: "wide", focus: "center", backgroundMotion: "push", transition: "whiteout", tone: "danger", atmosphere: "mist", rightActorPose: "tense", impact: "heavy", cue: "battle" },
+    "moonshadow:the glass and the notice": { backgroundImage: MOONSHADOW_CLIMAX, shot: "wide", focus: "center", backgroundMotion: "push", transition: "whiteout", tone: "danger", atmosphere: "mist", rightActorPose: "tense", impact: "heavy", cue: "battle" },
 };
 
 const FAMILY_KEYWORDS: Record<StorySceneFamily, readonly string[]> = {
@@ -606,7 +611,7 @@ export function resolveStorywideDirection(
                     : "motes";
         return {
             backgroundImage: sideStoryEnvironment,
-            shot: opening ? "wide" : ending ? "medium" : "medium",
+            shot: opening ? "wide" : "medium",
             focus: "speaker",
             backgroundMotion: opening ? "push" : "none",
             backgroundPosition: "50% 50%",

@@ -197,6 +197,46 @@ describe('the war-mission lane', { concurrency: false }, () => {
         assert.ok(Number(war?.endedAt) > 0);
         assert.equal(war?.loserCrateId, `loser-crate-${PAIR_ID}-g1`);
         assert.deepEqual(war?.mvpByVillage, { [LEAF]: 'Leaf Genin', [MIST]: 'Mist Hero' });
+        assert.equal(out.body?.dealt, 20);
+        assert.equal(war.warMissionTokenReceipts, undefined);
+        const before = await kv.get(WAR_KEY);
+        const retry = await call('leafgenin', { kind: 'war', war: liveWar(), warMissionToken: 'mission-2' });
+        assert.equal(retry.statusCode, 200);
+        assert.equal(retry.body?.replayed, true);
+        assert.equal(retry.body?.war?.warMissionTokenReceipts, undefined);
+        assert.deepEqual(await kv.get(WAR_KEY), before);
+    });
+
+    it('never opens or funds a war for a delayed mission, even from the Kage', async () => {
+        const funds = 'shared:village-war:ashenleafvillage';
+        await kv.set(funds, { warResources: 2_000 });
+        await kv.set('world:territory:1', { sector: 1, ownerVillage: 'Stormveil Village' });
+        const mission = { kind: 'war', war: liveWar(), warMissionToken: 'old-token' };
+        assert.equal((await call('leafkage', mission)).statusCode, 409);
+        assert.equal(await kv.get(WAR_KEY), null);
+        const endedAt = Date.now() - 8 * DAY;
+        const ended = liveWar({ endedAt, startedAt: endedAt - DAY });
+        await kv.set(WAR_KEY, ended);
+        assert.equal((await call('leafkage', mission)).statusCode, 409);
+        assert.deepEqual(await kv.get(WAR_KEY), ended);
+        assert.deepEqual(await kv.get(funds), { warResources: 2_000 });
+    });
+
+    it('locks a proof to the original declaration and village pair', async () => {
+        const { warMissionTarget } = await import('./_war-battle-receipt.js');
+        const war = liveWar();
+        const token = `${warMissionTarget(war)}leafgenin:2026-10-20:0:mission-retry-test`;
+        await mintMissionToken(token, 'leafgenin', LEAF);
+        const command = { kind: 'war', war, warMissionToken: token };
+        for (const changed of [{ declarationGeneration: 2 }, { startedAt: war.startedAt + 100 }]) {
+            await kv.set(WAR_KEY, { ...war, ...changed });
+            assert.equal((await call('leafgenin', command)).statusCode, 409);
+        }
+        await kv.set(WAR_KEY, war);
+        assert.equal((await call('mistgenin', command)).statusCode, 403);
+        assert.equal((await call('leafgenin', command)).body?.dealt, 30);
+        assert.equal((await call('leafgenin', command)).body?.replayed, true);
+        assert.equal((await kv.get<typeof war>(WAR_KEY))?.hp[MIST], 4_970);
     });
 
     it('refuses every other player write: damage without a token, captures, winners and ends', async () => {
@@ -474,6 +514,37 @@ describe('war-ground raids through real fights', { concurrency: false }, () => {
 });
 
 describe('mercenaries and Ramparts', { concurrency: false }, () => {
+    for (const generation of [1, 2]) {
+        it(`applies a village squad to its own war only, with generation ${generation} live`, async () => {
+            const { deployMercVillageWar, MERC_VILLAGE_WAR_DAMAGE } = await import('./_merc-auto.js');
+            const { defaultVillageWarRecord, villageWarKey } = await import('./_war-state.js');
+            const key = villageWarKey(LEAF);
+            const now = Date.now();
+            const lease = { id: 'war-band-01', tierId: 'merc-ronin', player: 'leafkage', expiresAt: now + DAY,
+                count: 1, context: { kind: 'village' as const, warId: PAIR_ID, generation: 1 } };
+            await kv.set(key, { ...defaultVillageWarRecord(LEAF), mercLeases: [lease] });
+            await kv.set(WAR_KEY, liveWar({ declarationGeneration: generation, lastDecayDate: new Date(now).toISOString().slice(0, 10) }));
+            const result = await deployMercVillageWar({
+                village: LEAF, enemyVillage: MIST, tierId: lease.tierId, hirer: lease.player, bandKey: 'id:' + lease.id,
+                war: { id: PAIR_ID, generation: 1 }, sector: 8, targetPlayer: 'mistgenin', mercLevel: 80, now,
+            }, {
+                prepareFighter: async () => ({ sealed: true }),
+                runFight: () => ({ winner: 'merc', mercWon: true, playerWon: false, rounds: 3, log: [] }),
+            });
+            const band = await kv.get<{ mercLeases: typeof lease[] }>(key);
+            const hp = (await kv.get<{ hp: Record<string, number> }>(WAR_KEY))!.hp[MIST];
+            if (generation === 1) {
+                assert.equal(result?.enemyWarHp, 5_000 - MERC_VILLAGE_WAR_DAMAGE);
+                assert.equal(hp, result?.enemyWarHp);
+                assert.equal(band?.mercLeases.length, 0);
+            } else {
+                assert.equal(result, null);
+                assert.equal(hp, 5_000);
+                assert.deepEqual(band?.mercLeases, [lease]);
+            }
+        });
+    }
+
     it('a merc hit never raises a village that has already fallen', async () => {
         await kv.set(WAR_KEY, liveWar({ hp: { [LEAF]: 5_000, [MIST]: 0 } }));
         const result = await world.applyMercVillageWarDamage(LEAF, MIST, 50);

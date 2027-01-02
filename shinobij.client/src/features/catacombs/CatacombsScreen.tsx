@@ -82,31 +82,42 @@ export function CatacombsScreen({ character, sharedImages, creatorCards, onVersi
     const hasRun = run !== null;
     // The run this browser was last in, and how it ended once it has.
     const lastRun = useRef("");
+    const writing = useRef(false);
+    const revision = useRef(0);
+    useEffect(() => () => { revision.current++; }, [me]);
     useEffect(() => { if (run) lastRun.current = run.id; });
     const [ended, setEnded] = useState<CatacombsRunView | null>(null);
     // This browser remembers a live run, so a member who closes the game is offered the way back (lib/catacombs-return.ts).
     const runEndsAt = run?.endsAt ?? null, noRun = !run && !!envelope && !envelope.entry.activeRunId;
     useEffect(() => { if (runEndsAt !== null || noRun) noteCatacombsRun(me, runEndsAt); }, [me, runEndsAt, noRun]);
 
-    const loadRun = useCallback(async () => {
-        const { run: next, character: paid, _saveVersion } = await fetchCatacombsRun(me, lastRun.current);
-        // A slow poll never replaces a newer reply.
-        if (next && next.status === "active" && next.you) return setRun((current) => current?.id === next.id && current.now > next.now ? current : next);
-        if (next?.you && next.id === lastRun.current) {
-            lastRun.current = "";
+    const loadRun = useCallback(async (afterLeave = false) => {
+        if (writing.current && !afterLeave) return;
+        const stamp = revision.current, previous = lastRun.current;
+        const { run: next, character: paid, _saveVersion } = await fetchCatacombsRun(me, previous);
+        if (stamp !== revision.current || previous !== lastRun.current) return;
+        if (next?.status === "active" && next.you && next.members.some(member => member.slug === next.you?.slug && !member.left)) {
+            return setRun(current => current?.id === next.id && current.now > next.now ? current : next);
+        }
+        revision.current++;
+        lastRun.current = "";
+        if (next?.status === "settled" && next.you && next.id === previous) {
             setEnded(next);
             if (paid && _saveVersion) onVersionedCharacter?.(paid, _saveVersion);
         }
         setRun(null);
     }, [me, onVersionedCharacter]);
     const refresh = useCallback(async () => {
+        if (writing.current) return;
+        const stamp = revision.current;
         try {
             const next = await fetchCatacombsParty(me);
+            if (stamp !== revision.current) return;
             setEnvelope(next);
             // An answer clears the note a failed poll left; any other note stays until the next action.
             setNote((current) => current === SILENT ? "" : current);
             if (next.entry.activeRunId) await loadRun();
-        } catch { setNote(SILENT); }
+        } catch { if (stamp === revision.current) setNote(SILENT); }
     }, [me, loadRun]);
 
     // The ready room is polled; a run is repaired by a slower poll (steps ride the socket).
@@ -114,12 +125,14 @@ export function CatacombsScreen({ character, sharedImages, creatorCards, onVersi
         [hasRun, loadRun, refresh]);
 
     const act = async (work: () => Promise<void>) => {
-        if (busy) return;
+        if (writing.current) return;
+        writing.current = true;
+        revision.current++;
         setBusy(true); setNote("");
         try { await work(); } catch (error) {
             setNote(failure(error));
-            if (error instanceof CatacombsError) void refresh();
-        } finally { setBusy(false); }
+            if (error instanceof CatacombsError) queueMicrotask(() => void refresh());
+        } finally { writing.current = false; setBusy(false); }
     };
     const party = (action: string, extra?: Record<string, unknown>) => act(async () => setEnvelope(await postCatacombsParty(me, action, envelope?.party, extra)));
 
@@ -127,7 +140,12 @@ export function CatacombsScreen({ character, sharedImages, creatorCards, onVersi
         <div className="catacombs" data-testid="catacombs">
             {run
                 ? <CatacombsRun key={run.id} character={character} sharedImages={sharedImages} creatorCards={creatorCards} run={run} setRun={setRun} reload={loadRun} note={note} setNote={setNote}
-                    onLeave={() => act(async () => { await leaveCatacombsRun(me, run.id); setRun(null); setNote("You left the Catacombs."); await refresh(); })} />
+                    onLeave={() => act(async () => {
+                        const reply = await leaveCatacombsRun(me, run.id);
+                        if (reply.settled) return loadRun(true);
+                        lastRun.current = "";
+                        setRun(null); setNote("You left the Catacombs.");
+                    })} />
                 : ended ? (
                     <section className="card expedition-ui catacombs-hall" data-testid="catacombs-ended" aria-label="Run summary">
                         <header className="catacombs-head">
@@ -203,7 +221,7 @@ function CatacombsLobby({ character, creatorCards, onVersionedCharacter, envelop
                 </div>
             </header>
             <div className="catacombs-lobby expedition-menu">
-                {shop ? <Suspense fallback={<p role="status">Opening the shop…</p>}><CatacombsShop character={character} creatorCards={creatorCards} onVersionedCharacter={onVersionedCharacter} /></Suspense> : <>
+                {shop ? <Suspense fallback={<p role="status">Opening the shop…</p>}><CatacombsShop key={character.name} character={character} creatorCards={creatorCards} onVersionedCharacter={onVersionedCharacter} /></Suspense> : <>
                     <p className="catacombs-lead">Split up to uncover the stairs, then call your clanmates to fight the bosses. Everyone shares the map and the clock.</p>
                     {entry && (
                         <ul className="catacombs-facts" aria-label="Entry rules">
@@ -473,7 +491,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     const bossKeyNow = useRef(bossKey);
     useEffect(() => { bossKeyNow.current = bossKey; });
     const bossAct = useCallback((action: "call" | "join" | "fight" | "settle", solo = false) =>
-        postCatacombsBoss(me, run.id, action, solo, bossKeyNow.current).then((reply) => { setRun(() => reply.run); return reply.run; }), [me, run.id, setRun]);
+        postCatacombsBoss(me, run.id, action, solo, bossKeyNow.current).then((reply) => { setRun(current => current?.id === run.id && current.now <= reply.run.now ? reply.run : current); return reply.run; }), [me, run.id, setRun]);
     const bossTry = (action: "call" | "join" | "fight", solo = false) => {
         stopWalk();
         void bossAct(action, solo).catch(oops);
@@ -497,7 +515,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     const runHealth = run.you ? Math.min(run.you.hp ?? character.maxHp, character.maxHp) : null;
     useEffect(() => { setCatacombsRunHealth(runHealth); return () => setCatacombsRunHealth(null); }, [runHealth]);
     const mobAct = useCallback((action: "meet" | "join" | "fight" | "settle", id?: string) =>
-        postCatacombsMob(me, run.id, action, id).then((reply) => { setRun(() => reply.run); return reply; }), [me, run.id, setRun]);
+        postCatacombsMob(me, run.id, action, id).then((reply) => { setRun(current => current?.id === run.id && current.now <= reply.run.now ? reply.run : current); return reply; }), [me, run.id, setRun]);
     const meetMob = useCallback((id: string) => { void mobAct("meet", id).catch(quiet); }, [mobAct]);
     // Open the fight with the mob that has caught this member. Asking again returns the same fight.
     const openMobFight = useCallback(async () => {

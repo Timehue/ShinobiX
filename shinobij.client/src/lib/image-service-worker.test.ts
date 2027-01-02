@@ -57,13 +57,13 @@ function serviceWorkerHarness(fetchImage: (request: { url: string }) => Promise<
         Set,
         Promise,
         Date: { now: () => clock.now },
-    });
+    }, { filename: new URL("../../public/sw.js", import.meta.url).href });
 
-    async function request(url: string, destination = "image") {
+    async function request(url: string, destination = "image", headers?: Headers) {
         let delivered: Promise<FakeResponse> | undefined;
         const background: Promise<unknown>[] = [];
         listeners.get("fetch")?.({
-            request: { method: "GET", url, destination },
+            request: { method: "GET", url, destination, headers },
             respondWith: (pending: Promise<FakeResponse>) => { delivered = Promise.resolve(pending); },
             waitUntil: (pending: Promise<unknown>) => { background.push(Promise.resolve(pending)); },
         });
@@ -321,5 +321,55 @@ describe("game image service worker", () => {
 
         assert.equal(await harness.request(key), html);
         assert.equal(harness.stored.has(key), false);
+    });
+});
+
+describe("offline game files", () => {
+    const data = (type: string, control = "public", status = 200) => response(type, {
+        status, headers: { get: key => key === "content-type" ? type : key === "cache-control" ? control : null },
+    });
+    for (const [path, mime] of [
+        ["assets/sector-ABCdef12.js", "text/javascript; charset=utf-8"],
+        ["assets/village-ABCdef12.css", "text/css"],
+        ["assets/road-ABCdef12.json", "application/json"],
+        ["pet-models/cinder.glb?v=2", "model/gltf-binary"],
+        ["assets/floor-ABCdef12.glb", "application/octet-stream"],
+    ]) {
+        it(`recovers ${path} from a previous HTML fallback and reuses the game file`, async () => {
+            const key = "https://shinobijourney.com/" + path;
+            let calls = 0;
+            const good = data(mime);
+            const h = serviceWorkerHarness(async () => { calls++; return good; });
+            h.stored.set(key, data("text/html; charset=UTF-8"));
+            assert.equal(await h.request(key, ""), good);
+            assert.equal(h.stored.get(key), good);
+            assert.equal(await h.request(key, ""), good);
+            assert.equal(calls, 1);
+        });
+        it(`does not retain fallback, private or partial responses for ${path}`, async () => {
+            const key = "https://shinobijourney.com/" + path;
+            for (const rejected of [data("text/html"), data("application/xhtml+xml"), data(mime, "private"),
+                data(mime, "max-age=0, no-store"), data(mime, "public", 206)]) {
+                const h = serviceWorkerHarness(async () => rejected);
+                assert.equal(await h.request(key, ""), rejected);
+                assert.equal(h.stored.has(key), false, path);
+            }
+        });
+    }
+
+    it("a request for just part of a model never receives a cached full download", async () => {
+        const key = "https://shinobijourney.com/pet-models/cinder.glb";
+        const h = serviceWorkerHarness(async () => data("model/gltf-binary"));
+        const cached = data("model/gltf-binary");
+        h.stored.set(key, cached);
+        assert.equal(await h.request(key, "", new Headers({ Range: "bytes=0-511" })), undefined);
+        assert.equal(await h.request(key, ""), cached);
+    });
+
+    it("a non-image API route ending in a model extension still belongs to the API", async () => {
+        let calls = 0;
+        const h = serviceWorkerHarness(async () => { calls++; return data("application/octet-stream"); });
+        assert.equal(await h.request("https://shinobijourney.com/api/preview/item.glb", ""), undefined);
+        assert.equal(calls, 0);
     });
 });

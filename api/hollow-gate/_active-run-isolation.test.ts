@@ -152,6 +152,8 @@ test('a legitimately settled dive permits the next entry and an old token cannot
     await kv.set(f.runKey, f.run);
     const replay = await call(settle, f.name, { token: f.token, action: 'abandon' });
     assert.equal(replay.status, 200, String(replay.body?.error));
+    assert.equal(replay.body?.outcome, 'extract');
+    assert.equal(replay.body?.alreadyReported, true);
     assert.deepEqual(await kv.get(f.saveKey), current);
 });
 

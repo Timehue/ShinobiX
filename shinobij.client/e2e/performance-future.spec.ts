@@ -18,9 +18,11 @@ test('slow mail reads do not overlap or replace another conversation', async ({ 
     });
     await page.route('**/api/messages', route => {
         if (route.request().method() === 'POST') {
-            const body = route.request().postDataJSON() as { to: string; text: string };
+            const body = route.request().postDataJSON() as { to: string; text: string; requestId: string };
+            expect(body.requestId).toBeTruthy();
             sentTo = body.to;
-            currentMessages.push({ from: 'AuditNinja', to: body.to, text: body.text, ts: Date.now() });
+            const sent = { from: 'AuditNinja', to: body.to, text: body.text, ts: Date.now(), requestId: body.requestId };
+            currentMessages.push(sent);
             return route.fulfill({ json: currentMessages });
         }
         return route.fulfill({ json: [

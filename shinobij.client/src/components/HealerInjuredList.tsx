@@ -79,7 +79,7 @@ export function HealerInjuredList({
     const hasWorldwideVision = isHealer && (healerRank >= 10 || masteryHasCapstone(character, "village-lifeline"));
 
     const [notices, setNotices] = useState<Record<string, HealNotice>>({});
-    const [healed, setHealed] = useState<Set<string>>(new Set());
+    const injuryRevision = useRef(0);
     const [healing, setHealing] = useState<Set<string>>(new Set());
     const [worldwideInjured, setWorldwideInjured] = useState<InjuredVillager[]>([]);
     // null until the ward has answered once; the roster fills in until then.
@@ -88,7 +88,7 @@ export function HealerInjuredList({
     // hidden only for the admission that was treated: the same player knocked
     // out again later has a newer admission and must show up again.
     const [treatedAt, setTreatedAt] = useState<Record<string, number>>({});
-    const pendingRequestIds = useRef<Record<string, string>>({});
+    const pendingRequestIds = useRef(new Map<string, string>());
 
     // The admitted list comes from the saves, not the roster. An online
     // patient's roster row is built from presence, which never carried the
@@ -115,11 +115,14 @@ export function HealerInjuredList({
         }
         let cancelled = false;
         async function fetchInjured() {
+            const revision = injuryRevision.current;
             try {
                 const res = await fetch(`/api/player/injured-villagers?healerName=${encodeURIComponent(character.name)}`);
                 if (!res.ok || cancelled) return;
                 const data = await res.json();
-                if (!cancelled && Array.isArray(data.injured)) setWorldwideInjured(data.injured);
+                if (!cancelled && revision === injuryRevision.current && Array.isArray(data.injured)) {
+                    setWorldwideInjured(data.injured);
+                }
             } catch { /* ignore */ }
         }
         const stop = visiblePoll(fetchInjured, 20_000, 0.1, { immediate: true });
@@ -132,9 +135,9 @@ export function HealerInjuredList({
         function report(text: string, success = false) {
             setNotices(previous => ({ ...previous, [targetName]: { text, success, name: targetName, admitted, index } }));
         }
-        const requestId = pendingRequestIds.current[targetName]
+        const requestId = pendingRequestIds.current.get(targetName)
             ?? `heal_${crypto.randomUUID().replaceAll('-', '')}`;
-        pendingRequestIds.current[targetName] = requestId;
+        pendingRequestIds.current.set(targetName, requestId);
         try {
             let res: Response | null = null;
             for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -152,11 +155,17 @@ export function HealerInjuredList({
             if (!res) throw new Error('heal-network-failed');
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                if (res.status < 500) delete pendingRequestIds.current[targetName];
+                if (res.status < 500) pendingRequestIds.current.delete(targetName);
                 report(data.error ?? "The ward could not complete that heal. Refresh the ward and try again.");
                 return;
             }
-            delete pendingRequestIds.current[targetName];
+            if (data?.ok !== true || data.kind !== 'healer' || data.requestId !== requestId
+                || !Number.isSafeInteger(data._saveVersion) || data._saveVersion < 0
+                || ![data.professionRank, data.professionXp, data.xpGained, data.chakraCost, data.missionXpAwarded ?? 0]
+                    .every(value => Number.isFinite(value) && value >= 0)) {
+                throw new Error('heal-receipt-unconfirmed');
+            }
+            pendingRequestIds.current.delete(targetName);
             if (!onServerVersion(data._saveVersion)) {
                 report("A newer save is already active. Reopen the ward to refresh.");
                 return;
@@ -199,8 +208,9 @@ export function HealerInjuredList({
             if (missionsCompleted.length > 0) msg += " Mission complete.";
             if (rankedUp) msg += ` Healer Rank ${finalRank}.`;
             report(msg, true);
-            // Hide the row locally until next roster refresh confirms.
-            setHealed(s => new Set(s).add(targetName));
+            // Ignore a poll started before treatment, but let a later injury return.
+            injuryRevision.current++;
+            setWorldwideInjured(rows => rows.filter(p => p.name.toLowerCase() !== targetName.toLowerCase()));
             setTreatedAt(t => ({ ...t, [targetName.toLowerCase()]: serverNow() }));
         } catch {
             report("Your heal could not be confirmed. Refresh the ward to check the patient's HP before trying again.");
@@ -226,8 +236,6 @@ export function HealerInjuredList({
         // A roster row carries no admission stamp, so a treated one stays hidden.
         return treated === undefined || (p.admittedAt > 0 && p.admittedAt > treated);
     });
-
-    const worldwide = worldwideInjured.filter(p => !healed.has(p.name));
 
     function patientRow(p: Patient, index: number) {
         const admitted = "admittedAt" in p;
@@ -293,7 +301,9 @@ export function HealerInjuredList({
     }
 
     const admittedRows = patientRows(hospitalizedPlayers, true);
-    const worldwideRows = patientRows(worldwide, false);
+    // A treated villager is dropped from this list in healPlayer, so a later
+    // injury can bring the same villager back.
+    const worldwideRows = patientRows(worldwideInjured, false);
 
     return (
         <>

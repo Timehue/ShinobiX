@@ -26,8 +26,12 @@ import { activeCarriedPetIds, activeTrainingPetIds, PET_TRAINING_CAP } from '../
 import { homeTrainingBusy } from '../../shared/residence.js';
 import { liveHomeCharacter } from '../village/_home-visit.js';
 import { applyGrowthAllocation, resetGrowthAllocation } from './_growth.js';
-import { petSlotAcceptsItem } from '../_pet-sim/pet-config.js';
-import { randomUUID } from 'node:crypto';
+import { PET_PVE_DURABILITY, petSlotAcceptsItem } from '../_pet-sim/pet-config.js';
+import { prepareSanctuaryWithdrawal } from './_sanctuary.js';
+import { companionReserved, petSlotChanged, returnPetConsumable, sealedFightOwesConsumable } from './_pet-equipment.js';
+import { createHash } from 'node:crypto';
+import { claimTimedBenefit } from '../save/_timed-claim.js';
+import { isPlayerSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY } from '../save/_projected-write.js';
 import { sameTacticsBuild, validateTacticsBuild } from '../../shared/pet-tactics-build.js';
 import { ownedTacticsSpeciesId } from '../../shared/pet-tactics-roster.js';
 import { isPetFood, petFoodAllowance } from '../../shared/pet-food.js';
@@ -47,8 +51,8 @@ function defensePetIds(defense: unknown): string[] {
  * instantly with doubled XP. Opt-in per session (start-training with
  * `prodigy: true`) so the player picks which session gets it. The day is UTC.
  * Usage is a dated key outside the save — the same shape as the other
- * per-period counters — so no client autosave can reset it; it is claimed NX
- * under the save lock and handed back if the write fails.
+ * per-period counters — so no client autosave can reset it. The key is
+ * spent with the session under the save lock.
  */
 const PRODIGY_ID = 'prodigy';
 /** The Fate Shard fee for renaming a companion (unchanged by the 2026-10 rebalance). */
@@ -62,10 +66,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req); if (req.method === 'OPTIONS') return res.status(200).end();
     if (req.method === 'GET') return prodigyStatus(req, res);
     if (req.method !== 'POST') return res.status(405).end();
-    let prodigyClaim: { key: string; token: string } | null = null;
     try {
         const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {});
-        const playerName = safeName(String(body.playerName ?? '')); const action = String(body.action ?? ''); const petId = String(body.petId ?? '').slice(0, 64);
+        const playerName = safeName(String(body.playerName ?? ''));
+        const petId = String(body.petId ?? '').slice(0, 64);
+        // A separate action also fails closed during a rolling deployment. An older
+        // server rejects the unfamiliar action instead of treating a check as a sale.
+        const checkingReceipt = body.action === 'check-receipt';
+        const action = String((checkingReceipt ? body.forAction : body.action) ?? '');
         if (!playerName || !petId) return res.status(400).json({ error: 'Invalid player or pet.' });
         const identity = await authedPlayerOrAdmin(req, playerName); if (!identity) return res.status(401).json({ error: 'Authentication required.' });
         if (!identity.admin && identity.name !== playerName) return res.status(403).json({ error: 'Can only update your own pet.' });
@@ -82,7 +90,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // mission-event list it stored (null if listing it failed).
         let settledTrainingMission: Parameters<typeof recordPendingTrainingMission>[1] | null = null;
         let listedTrainingMissions: Awaited<ReturnType<typeof recordPendingTrainingMission>> = null;
-        const result = await mutatePlayerSave<{ action: string; pet: Record<string, unknown> | null; settledTraining?: string | null; gearBroke?: boolean; consumableSpent?: string | null }>(playerName, async ({ character }) => {
+        const result = await mutatePlayerSave<{ action: string; pet: Record<string, unknown> | null; settledTraining?: string | null; requestId?: string | null; replayed?: boolean; gearBroke?: boolean; consumableSpent?: string | null }>(playerName, async ({ character, saveKey, record }) => {
             // Date the food allowance after acquiring the lock: a request
             // queued across midnight must never write yesterday over today.
             const now = Date.now();
@@ -94,12 +102,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // rollover — no pet action can bank a missed day.
             const pet = normalizePetGrowth(settlePetHappiness(pets[index], now).pet);
             const foodAction = action === 'feed' || action === 'care-feed';
-            const feedRequestId = foodAction && body.requestId !== undefined ? parseSettlementRequestId(body.requestId) : null;
-            if (foodAction && body.requestId !== undefined && !feedRequestId) return { ok: false as const, status: 400, error: 'Invalid feeding request ID.' };
-            const feedFingerprint = `pet-${action}:${petId}:${String(body.itemId ?? '')}`;
-            const feedReceipt = feedRequestId ? inspectSettlementReceipt(character, feedRequestId, feedFingerprint) : null;
-            if (feedReceipt?.status === 'replay') return { ok: true as const, character, value: { action, pet }, write: false as const };
-            if (feedReceipt && feedReceipt.status !== 'fresh') return { ok: false as const, status: 409, error: 'Feeding receipt conflict. Refresh your companion before trying again.' };
+            const charge = foodAction || action === 'nickname';
+            const requestId = charge && body.requestId !== undefined ? parseSettlementRequestId(body.requestId) : null;
+            if (checkingReceipt && !requestId) {
+                return { ok: false as const, status: 400, error: 'Invalid companion receipt lookup.' };
+            }
+            if (charge && body.requestId !== undefined && !requestId) {
+                return { ok: false as const, status: 400, error: 'Invalid companion request ID.' };
+            }
+            // Preserve earlier food receipts. Avoid keeping old nicknames in the receipt list.
+            const nickname = action === 'nickname' ? String(body.nickname ?? '').trim().slice(0, 24) : '';
+            const fingerprint = action === 'nickname'
+                ? `pet-nickname:${petId}:${createHash('sha256').update(nickname).digest('hex')}`
+                : `pet-${action}:${petId}:${String(body.itemId ?? '')}`;
+            const receipt = requestId ? inspectSettlementReceipt(character, requestId, fingerprint) : null;
+            if (receipt?.status === 'replay') {
+                return { ok: true as const, character, value: { action, pet, requestId, replayed: true }, write: false as const };
+            }
+            if (receipt && receipt.status !== 'fresh') {
+                return { ok: false as const, status: 409, error: 'Companion receipt conflict. Refresh your companion before trying again.' };
+            }
+            // A lookup may outlive the saved receipt. It must never become a new purchase.
+            if (checkingReceipt) {
+                return { ok: false as const, status: 409, error: 'No recent receipt found. Check your companion and balance before ordering again.' };
+            }
             let nextCharacter = character; let nextPet = pet;
             if (activeBreedingParentIds(character, now).has(petId)) {
                 return { ok: false as const, status: 409, error: 'This pet is in the Shinobi Hatchery until the timer completes.' };
@@ -108,6 +134,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // explicit collect, or the start-training self-heal below). Drives the
             // Pet Tamer "trained a pet" mission credit + the client notice.
             let settledTraining: string | null = null;
+            let useProdigy = false;
             if (action === 'start-training') {
                 if (homeTrainingBusy(await liveHomeCharacter(playerName, character), 'pet', petId, now)) return { ok: false as const, status: 409, error: 'This companion is practicing at Home.' };
                 if (!activeTrainingPetIds(character, pets).includes(petId)) {
@@ -166,22 +193,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         if (character.profession !== 'petTamer' || !masteryHasCapstone(character.profession, character.masterySpec, PRODIGY_ID)) {
                             return { ok: false as const, status: 403, error: 'Instant training needs the Prodigy mastery capstone.' };
                         }
-                        // Claim with a unique token recorded BEFORE the write, so a
-                        // write that lands but throws can still be handed back —
-                        // delete-if-still-ours never touches another request's claim.
-                        const key = prodigyKey(playerName, now);
-                        const token = `${now}:${randomUUID()}`;
-                        prodigyClaim = { key, token };
-                        if (!(await kv.set(key, token, { nx: true, ex: PRODIGY_KEY_TTL_SEC }))) {
-                            prodigyClaim = null;
-                            // A retry after a lost reply lands here too: say where the
-                            // session went instead of only "already used".
-                            const pending = (pet.training as Record<string, unknown> | undefined)?.prodigy === true;
-                            return { ok: false as const, status: 409, error: pending
-                                ? 'Prodigy is already used today. This companion\'s instant session is ready to collect.'
-                                : 'Prodigy is already used today. It returns at midnight UTC.' };
-                        }
-                        nextPet ={ ...workingPet, training: { type: focus, startedAt: now, endsAt: now, durationMs, sealedXp: sealedXp * 2, prodigy: true } };
+                        useProdigy = true;
+                        nextPet = { ...workingPet, training: { type: focus, startedAt: now, endsAt: now, durationMs, sealedXp: sealedXp * 2, prodigy: true } };
                     } else {
                         let runMs = effectiveMs;
                         if (body.dustBoost === true) {
@@ -245,32 +258,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 nextPet = petted;
             } else if (action === 'nickname') {
-                const nickname = String(body.nickname ?? '').trim().slice(0, 24); if (!nickname) return { ok: false as const, status: 400, error: 'Nickname required.' };
+                if (!nickname) return { ok: false as const, status: 400, error: 'Nickname required.' };
                 // The save sanitizer treats `nickname` as server-owned, so this is
                 // the only gate: the same language filter and staff-name check as a
                 // player name (a symbol-only nickname has nothing for the name scan).
                 if (!isCleanText(nickname) || (/[a-z0-9]/i.test(nickname) && !isCleanPlayerName(nickname)) || hasStaffImpersonationName(nickname)) return { ok: false as const, status: 400, error: 'That nickname is not allowed.' };
+                if (pet.nickname === nickname) return { ok: false as const, status: 409, error: 'This companion already has that nickname. No Fate Shards were spent.' };
                 const shards = Math.max(0, Number(character.fateShards) || 0); if (shards < PET_NICKNAME_FATE_SHARDS) return { ok: false as const, status: 409, error: `Need ${PET_NICKNAME_FATE_SHARDS} Fate Shards.` };
                 nextCharacter = { ...character, fateShards: shards - PET_NICKNAME_FATE_SHARDS }; nextPet = { ...pet, nickname };
             } else if (action === 'equip') {
                 const slot = String(body.slot ?? '');
                 if (!['collar', 'pvp', 'pve', 'consumable'].includes(slot)) return { ok: false as const, status: 400, error: 'Invalid pet equipment slot.' };
-                const itemId = typeof body.itemId === 'string' && body.itemId ? body.itemId.slice(0, 80) : undefined;
+                if (body.itemId != null && (typeof body.itemId !== 'string' || body.itemId.length > 80)) {
+                    return { ok: false as const, status: 400, error: 'Invalid pet equipment.' };
+                }
+                const itemId = typeof body.itemId === 'string' && body.itemId ? body.itemId : undefined;
                 const loadout = { ...(pet.loadout && typeof pet.loadout === 'object' ? pet.loadout as Record<string, unknown> : {}) };
                 const current = typeof loadout[slot] === 'string' ? String(loadout[slot]) : undefined;
-                if (itemId && itemId === current) {
-                    // Re-equipping the item already in the slot is a TRUE no-op.
-                    // The PVE branch below used to reset `pveDurability` to 20 on
-                    // every non-empty equip, so a worn item at 1 durability was
-                    // repaired for free by re-selecting it — no inventory debit,
-                    // because the `itemId !== current` guard above skipped the
-                    // removal. Nothing changes here: durability, inventory and the
-                    // save version all stay exactly as they were, so a retried
-                    // replacement (whose first attempt already landed) can neither
-                    // repair nor debit a second time.
+                // A retry after success must not spend another copy, repair worn
+                // gear or advance the save when the slot is already empty.
+                if (itemId === current) {
                     return { ok: true as const, character, value: { action, pet, settledTraining: null }, write: false as const };
                 }
-                if (itemId && itemId !== current) {
+                if (petSlotChanged(pet, slot, body)) {
+                    return { ok: false as const, status: 409, error: 'Equipment changed. Refresh your companion before changing it again.' };
+                }
+                if (await companionReserved(playerName, petId, slot)
+                    || (slot === 'consumable' && await sealedFightOwesConsumable(playerName, petId))) {
+                    return { ok: false as const, status: 409, error: 'Finish the current battle before changing this companion’s equipment.' };
+                }
+                if (itemId) {
                     // Each slot takes only its own kind (shared pet-config table). Any
                     // owned item used to fit any slot, and the PvE summon healed 25%
                     // for whatever sat in the Consumable slot, a Treat included.
@@ -279,12 +296,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (!owned) return { ok: false as const, status: 409, error: 'Pet equipment is not owned.' };
                     if (slot === 'pve' || slot === 'consumable') nextCharacter = owned;
                 }
-                if (slot === 'consumable' && current && current !== itemId) {
-                    const inventory = Array.isArray(nextCharacter.inventory) ? nextCharacter.inventory as unknown[] : [];
-                    nextCharacter = { ...nextCharacter, inventory: [...inventory, current] };
-                }
+                if (slot === 'consumable') nextCharacter = returnPetConsumable(nextCharacter, pet);
                 if (itemId) loadout[slot] = itemId; else delete loadout[slot];
-                if (slot === 'pve') { if (itemId) loadout.pveDurability = 20; else delete loadout.pveDurability; }
+                if (slot === 'pve') { if (itemId) loadout.pveDurability = PET_PVE_DURABILITY; else delete loadout.pveDurability; }
                 nextPet = { ...pet, loadout };
             } else if (action === 'ranked-build') {
                 let build;
@@ -329,6 +343,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     kv.get(`petladder:tactical:def:${playerName}`),
                 ]);
                 if (activeBattle) return { ok: false as const, status: 409, error: 'Finish or resume your active battle before releasing a companion.' };
+                if (petSlotChanged(pet, 'pve', body)) {
+                    return { ok: false as const, status: 409, error: 'Summon gear changed. Refresh your companion before releasing it.' };
+                }
+                if (await sealedFightOwesConsumable(playerName, petId) || await companionReserved(playerName, petId)) {
+                    return { ok: false as const, status: 409, error: 'Finish the pet battle before releasing this companion.' };
+                }
                 const releaseBusy = petBusyReason(await liveHomeCharacter(playerName, character), pet, now, {
                     includeActive: false,
                     includeReserve: false,
@@ -338,7 +358,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const remaining = pets.filter((_, i) => i !== index);
                 const activePetId = character.activePetId === petId ? remaining[0]?.id : character.activePetId;
                 const activePetId2v2 = character.activePetId2v2 === petId ? undefined : character.activePetId2v2;
-                return { ok: true as const, character: { ...character, pets: remaining, activePetId, activePetId2v2 }, value: { action, pet: null } };
+                // An interrupted older deposit may have left a second copy. Only
+                // the carried pet owns the current item. Retire both together.
+                const duplicate = await prepareSanctuaryWithdrawal(playerName, petId);
+                const released = returnPetConsumable(character, pet);
+                return { ok: true as const, character: { ...released, pets: remaining, activePetId, activePetId2v2 },
+                    value: { action, pet: null }, atomicProof: duplicate?.atomicProof };
             } else if (action === 'set-active' || action === 'set-partner') {
                 // The Active pick and the 2v2 Partner lead activeTrainingPetIds, so
                 // they decide which five companions may train. They settle here,
@@ -370,7 +395,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             if (breedingEvent) finalizedCharacter = recordPetBreedingProgress(finalizedCharacter, breedingEvent, now).character;
             if (action === 'pet' || action === 'feed' || action === 'care-feed') finalizedCharacter = recordFirstContractActivity(finalizedCharacter, 'companion', { kind: 'companion-care' }, now);
-            if (feedRequestId && feedReceipt?.status === 'fresh') finalizedCharacter = appendSettlementReceipt(finalizedCharacter, feedReceipt.receipts, { requestId: feedRequestId, fingerprint: feedFingerprint, value: { kind: 'pet-feed', petId, itemId: String(body.itemId) }, settledAt: now });
+            if (requestId && receipt?.status === 'fresh') {
+                finalizedCharacter = appendSettlementReceipt(finalizedCharacter, receipt.receipts, {
+                    requestId, fingerprint, settledAt: now,
+                    value: foodAction ? { kind: 'pet-feed', petId, itemId: String(body.itemId) } : { kind: 'pet-nickname', petId },
+                });
+            }
             // A settled training earns Pet Tamer "trained a pet" credit whether it
             // was collected explicitly OR healed during a start-training attempt.
             // The event is listed the moment the settle commits, before it is
@@ -379,10 +409,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const trainingMission = settledTraining && character.profession === 'petTamer'
                 ? { receiptId: petTrainingMissionReceipt(petId, pet.training as Record<string, unknown>), settledAt: now }
                 : null;
+            const claim = useProdigy
+                ? await claimTimedBenefit({ saveKey, record }, prodigyKey(playerName, now), PRODIGY_KEY_TTL_SEC)
+                : {};
+            if (!claim) {
+                // A lost reply can leave the original session ready to collect.
+                const pending = (pet.training as Record<string, unknown> | undefined)?.prodigy === true;
+                return { ok: false as const, status: 409, error: pending
+                    ? 'Prodigy is already used today. This companion\'s instant session is ready to collect.'
+                    : 'Prodigy is already used today. It returns at midnight UTC.' };
+            }
             return {
                 ok: true as const,
+                ...claim,
                 character: finalizedCharacter,
-                value: { action, pet: nextPet, settledTraining },
+                value: { action, pet: nextPet, settledTraining, ...(requestId ? { requestId, replayed: false } : {}) },
                 ...(trainingMission ? {
                     afterCommit: async () => {
                         settledTrainingMission = trainingMission;
@@ -392,19 +433,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             };
         });
         if (!result.ok) {
-            await releaseProdigyClaim(prodigyClaim);
             // A retried collect lands here once its first attempt settled the
             // session ("Training is not complete."); report what that left owed.
             if (trainingAction) await flushPendingTrainingMissions(playerName);
             return res.status(result.status).json({ error: result.error });
         }
-        // The save holding the Prodigy session is committed: the claim is now
-        // spent for good. A later failure must not hand it back, or the same
-        // day could seal a second instant session.
-        prodigyClaim = null;
         // Economy telemetry (I-19): the committed 10-Fate-Shard rename fee,
         // keyed on the save version that charged it.
-        if (result.value.action === 'nickname') {
+        if (result.value.action === 'nickname' && !result.value.replayed) {
             void recordEconomyTxn({ txnId: `pet-nickname:${petId}:${result._saveVersion}`, player: playerName, currency: 'fateShards', delta: -PET_NICKNAME_FATE_SHARDS, source: 'pet.nickname.fee', balanceAfter: Number(result.character.fateShards ?? 0) });
         }
         // Report the session this call settled and any an earlier training
@@ -431,16 +467,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             _saveVersion: settledCharacter ? Number(settledRecord?._saveVersion ?? result._saveVersion) : result._saveVersion,
         });
     } catch (error) {
-        // A claimed Prodigy whose save write never landed is handed back.
-        await releaseProdigyClaim(prodigyClaim);
+        if (isPlayerSaveVersionConflict(error)) return res.status(409).json(SAVE_VERSION_CONFLICT_REPLY);
         console.error('[pet/progress]', safeLogValue(error)); return res.status(500).json({ error: 'Internal server error.' });
     }
-}
-
-/** Hand back a claim only while it is still ours (the token matches). */
-async function releaseProdigyClaim(claim: { key: string; token: string } | null): Promise<void> {
-    if (!claim) return;
-    try { await kv.delIfEqual(claim.key, claim.token); } catch { /* the day's key expires on its own */ }
 }
 
 /** GET ?playerName= — is today's Prodigy instant training still available? */

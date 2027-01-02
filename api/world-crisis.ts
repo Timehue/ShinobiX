@@ -61,6 +61,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const crisis = await applyWorldCrisisAdminAction({
             action: action as WorldCrisisAdminAction,
+            expectedRevision: body.expectedRevision,
+            expectedRunId: body.expectedRunId,
             targetPerVillage: body.targetPerVillage,
             creditPlayer: typeof body.creditPlayer === 'string' ? body.creditPlayer : undefined,
             reason,
@@ -69,7 +71,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } catch (error) {
         console.error('[world-crisis]', error);
         const message = errorMessage(error);
-        const status = /Only |not waiting|not active|lock/i.test(message) ? 409 : 500;
+        const status = /Only |not waiting|not active|lock|crisis changed/i.test(message) ? 409 : 500;
         return res.status(status).json({ error: status === 500 ? 'Internal server error.' : message });
     }
 }

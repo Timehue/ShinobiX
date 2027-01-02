@@ -12,7 +12,7 @@ import {
 import { isSpireRun } from './_tower-store.js';
 import { buildTowerEncounter, TOWER_BODY_HP_PER_PLAYER, type SquadMemberInput } from './_encounter.js';
 import { maxHpForLevel } from '../_xp-engine.js';
-import { runTowerFloor, startRound, endTurn, applyAction, type TowerAction } from './_engine.js';
+import { MAX_ROUNDS, runTowerFloor, startRound, endTurn, applyAction, checkTowerWinner, type TowerAction } from './_engine.js';
 import { makeRng } from './_sim.js';
 import { getFloor, TOWER_ARENA_SIZES } from './_floor-catalog.js';
 import { validateFloor } from './_floor-validate.js';
@@ -71,6 +71,25 @@ describe('Endless Spire — weekly blessing', () => {
             else if (b.modifier.kind === 'dmg') assert.ok(b.modifier.value < 0, `${b.id} dmg boon`);
             else assert.fail(`${b.id} uses a non-boon kind ${b.modifier.kind}`);
             assert.ok(b.name && b.blurb && b.icon, `${b.id} has display fields`);
+        }
+    });
+    it('describes the time limit and only removes the existing damage bonus on every floor', () => {
+        for (let tier = 1; tier <= SPIRE_MAX_TIER; tier++) {
+            const budget = getSpireFloor(tier)!.roundBudget;
+            const base = resolveAscensionModifiers(tier, budget);
+            for (const b of SPIRE_WEEKLY_BLESSINGS) {
+                const sealed = resolveAscensionModifiers(tier, budget, b.modifier);
+                assert.ok(sealed.roundCap <= MAX_ROUNDS);
+                assert.ok(b.blurb.includes(`+${sealed.roundCap - budget} rounds`));
+                if (b.modifier.kind !== 'dmg') continue;
+                const points = Math.round(-100 * b.modifier.value);
+                const removed = Math.round(100 * (base.dmgMult - Math.max(1, sealed.dmgMult)));
+                assert.equal(removed, Math.min(points, Math.round(100 * (base.dmgMult - 1))));
+                for (const text of [b.blurb, b.modifier.label]) {
+                    assert.ok(text.includes(`up to ${points} percentage points`));
+                    assert.ok(text.includes('damage bonus'));
+                }
+            }
         }
     });
     it('folds into the sealed run: a roundCap blessing adds time; a dmg blessing softens foes', () => {
@@ -260,6 +279,21 @@ function endgameSquad(n: number): SquadMemberInput[] {
     }));
 }
 describe('Endless Spire — real engine smoke run', () => {
+    it('explains a double knockout without awarding a clear when the final fighter falls', () => {
+        const floor = getSpireFloor(20)!;
+        const session = buildTowerEncounter({
+            floor, squad: endgameSquad(4), runId: 'spire-together', seed: 1020, partySize: 4, now: 0,
+            ascension: resolveAscensionModifiers(20, floor.roundBudget), spireBossId: spireBossForFloor(20),
+        });
+        for (const actor of session.actors) {
+            if (actor.side === 'squad' || actor.id === session.phaseState.bossId) actor.hp = 0;
+        }
+        checkTowerWinner(session, floor);
+        assert.equal(session.winner, 'enemy');
+        assert.equal(session.objectiveState.failed, true);
+        assert.notEqual(session.objectiveState.completed, true);
+        assert.match(session.log.at(-1) ?? '', /one fighter must survive/);
+    });
     it('runs a spire floor to a terminal state, within the round cap, via the real engine', () => {
         const floor = getSpireFloor(1)!;                       // Warden (bulwark) + guard pod
         const seal = resolveAscensionModifiers(1, floor.roundBudget);
@@ -273,7 +307,7 @@ describe('Endless Spire — real engine smoke run', () => {
         // roundCap is the real deadline — the run must resolve at or before it (never MAX_ROUNDS).
         assert.ok(s.round <= (s.roundCap ?? 25), `round ${s.round} <= cap ${s.roundCap}`);
     });
-    it('a maxed 4-squad clears the intro floor (not a wall) and does real damage to the boss', () => {
+    it('a geared squad damages the first boss and reaches a verdict', () => {
         const floor = getSpireFloor(1)!;
         const seal = resolveAscensionModifiers(1, floor.roundBudget);
         const s = buildTowerEncounter({ floor, squad: endgameSquad(4), runId: 'rt2', seed: 3, partySize: 4, now: 0, ascension: seal, spireBossId: 'warden' });

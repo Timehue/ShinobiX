@@ -8,7 +8,7 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { withKvLock } from '../_lock.js';
 import { KAGE_LIBERATOR_TITLES } from '../_titles-registry.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
-import { announce, postVillageHerald, addHallEntry } from '../_announce.js';
+import { announce, postVillageHerald, addHallEntry, resumePendingHallEntry } from '../_announce.js';
 import { applyKageUnlock, type KageUnlockState } from './_kage-unlock.js';
 import { openReign, closeCurrentReign, applyAdminReset, type KageStateLike } from './_kage-challenge.js';
 import { reconcilePendingKageSettle } from './_kage-settle.js';
@@ -27,9 +27,9 @@ function kageKey(village: string) {
  * liberator title goes into the server-owned serverTitles vault (the save
  * sanitizer re-injects it; the registry marks it wearable), plus world
  * reactions — a village herald for every liberator, and a world announcement
- * + permanent Hall of Legends entry for the FIRST liberation only. Entirely
- * best-effort: a failure here never blocks the unlock response, and the vault
- * write is idempotent (already-granted returns without side effects).
+ * and permanent Hall of Legends entry for the first liberation only. A later
+ * completion can finish a pending Hall entry for the original winner. The
+ * client can recover an interrupted personal title through the same unlock.
  */
 async function grantLiberatorReward(playerName: string, villageName: string, freshUnlock: boolean): Promise<{ character: Record<string, unknown>; _saveVersion: number } | undefined> {
     const title = KAGE_LIBERATOR_TITLES[villageName.trim().toLowerCase()];
@@ -49,23 +49,29 @@ async function grantLiberatorReward(playerName: string, villageName: string, fre
         });
         if (mutation.ok) mutationResult = { character: mutation.character, _saveVersion: mutation._saveVersion, granted: mutation.value };
     } catch { /* best-effort — the next unlock call re-grants */ }
-    if (!mutationResult) return undefined;
-    if (!mutationResult.granted) return { character: mutationResult.character, _saveVersion: mutationResult._saveVersion };
-    // playerName is the slug; heralds print the player's own name, capitalized.
-    const shown = displayPlayerName(String((mutationResult.character as { name?: unknown })?.name ?? '') || playerName);
-    try {
-        await postVillageHerald(villageName, 'A Village Story Completed', `${shown} has completed the ${villageName} story and earned the ${title} title.`);
-    } catch { /* best-effort */ }
-    if (freshUnlock) {
+    // The village decision is already committed, even if this player's
+    // separate title save is unavailable. Only the first decision makes news.
+    const shown = displayPlayerName(String(mutationResult?.character.name ?? '') || playerName);
+    if (mutationResult?.granted) {
         try {
+            await postVillageHerald(villageName, 'A Village Story Completed', `${shown} has completed the ${villageName} story and earned the ${title} title.`);
+        } catch { /* best-effort */ }
+    }
+    const nxKey = `kage-first-liberation:${villageName.toLowerCase().replace(/\s+/g, '-')}`;
+    try {
+        if (freshUnlock) {
             await announce({ type: 'kage_liberation', importance: 'high', title: 'A Village Breathes', message: `${shown} is the first to topple the false Kage of ${villageName}.`, player: playerName, village: villageName });
             await addHallEntry(
                 { entryType: 'kage_liberation', title: `First Liberation of ${villageName}`, description: `${shown} broke the Hollow Gate pact and opened the Kage seat.`, player: playerName, village: villageName },
-                { nxKey: `kage-first-liberation:${villageName.toLowerCase().replace(/\s+/g, '-')}` },
+                { nxKey },
             );
-        } catch { /* best-effort */ }
+        } else {
+            await resumePendingHallEntry(nxKey);
+        }
+    } catch (error) {
+        console.warn('[village/kage] Hall entry recovery unavailable', error instanceof Error ? error.message : 'unknown error');
     }
-    return { character: mutationResult.character, _saveVersion: mutationResult._saveVersion };
+    return mutationResult && { character: mutationResult.character, _saveVersion: mutationResult._saveVersion };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -279,6 +285,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(result.status).json({
                 ...(result.body as Record<string, unknown>),
                 ...(liberatorSave ?? {}),
+                // Verification can succeed while the separate title save is down.
+                // A retry reads the existing seat and grants only the missing title.
+                ...(liberatorVerified && result.status === 200 && !liberatorSave ? { liberatorRewardPending: true } : {}),
             });
         } catch (err) {
             console.error('[village/kage]', err);

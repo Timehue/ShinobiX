@@ -25,6 +25,10 @@ test("a custom settle such as the Clan Boss shows its piece on the result card",
 
 test("the dungeon cleared alert lists the piece with the relic and the other rewards", () => {
     const app = read("App.tsx");
-    assert.match(app, /gearFound = result\.gearDropItemId;/);
-    assert.match(app, /Dungeon Legendary Relic\.\$\{gearFound \? `\\n\$\{gearDropRewardLine\(gearFound\) \?\? ""\}` : ""\}`\)/);
+    const actions = read("lib", "dungeon-actions.ts");
+    assert.match(app, /completeDungeon, leaveDungeon, dungeonBusy, isDungeonBusy \} = useDungeonActions\(\{/);
+    assert.match(app, /onClaimReward=\{completeDungeon\}/);
+    assert.match(actions, /completeDungeon: \(\) => closeDungeon\(false\)/);
+    assert.match(actions, /gearFound = result\.gearDropItemId;/);
+    assert.match(actions, /Dungeon Legendary Relic\.\$\{gearFound \? `\\n\$\{gearDropRewardLine\(gearFound\) \?\? ""\}` : ""\}`\)/);
 });

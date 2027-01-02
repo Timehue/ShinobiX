@@ -13,12 +13,12 @@
  * The fetch is deliberately lazy — it fires when this tab mounts, not on
  * every profile render.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "../styles/battle-skin.css";
 import type { BattleHistoryAction, BattleHistoryEntry, Character } from "../types/character";
 import { BattleActionBlock } from "./BattleActionBlock";
 import type { BattleLogAction } from "../lib/battle-log-format";
-import { fetchBattleHistory, isAbort } from "../lib/pvp-combat-log-api";
+import { fetchBattleHistory } from "../lib/pvp-combat-log-api";
 import { mergeBattleHistory } from "../lib/battle-history-merge";
 import type { BattleHistorySummary } from "../types/battle-log";
 
@@ -124,31 +124,33 @@ function ServerBattleCard({
     );
 }
 
-export function BattleLogHistoryPanel({
-    character,
-    onOpenBattle,
-}: {
+type HistoryProps = {
     character: Character;
     /** Opens the durable BattleLogScreen. Omitted → server rows render inert. */
     onOpenBattle?: (battleId: string) => void;
-}) {
+};
+
+export function BattleLogHistoryPanel(props: HistoryProps) {
+    return <CharacterHistory key={props.character.name} {...props} />;
+}
+
+function CharacterHistory({ character, onOpenBattle }: HistoryProps) {
     const legacy = useMemo(() => character.battleHistory ?? [], [character.battleHistory]);
     const [server, setServer] = useState<BattleHistorySummary[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [cursor, setCursor] = useState(0);
+    const [nextCursor, setNextCursor] = useState<number>();
     const [nonce, setNonce] = useState(0);
-    const abortRef = useRef<AbortController | null>(null);
 
     // Fires on mount — i.e. when the Battles tab is actually opened, since the
     // parent only mounts this panel then.
     useEffect(() => {
-        abortRef.current?.abort();
         const ac = new AbortController();
-        abortRef.current = ac;
         // No synchronous setState here — see BattleLogScreen for the same pattern.
         (async () => {
             try {
-                const res = await fetchBattleHistory({ signal: ac.signal });
+                const res = await fetchBattleHistory({ cursor: cursor || undefined, signal: ac.signal });
                 if (ac.signal.aborted) return;
                 if (res.ok !== true) {
                     // Keep the legacy list visible; the save copy is still useful.
@@ -157,19 +159,30 @@ export function BattleLogHistoryPanel({
                     return;
                 }
                 setError(null);
-                setServer(res.entries);
+                setServer(previous => cursor ? [...previous, ...res.entries] : res.entries);
+                setNextCursor(res.nextCursor);
                 setLoading(false);
-            } catch (err) {
-                if (isAbort(err)) return;
+            } catch {
+                if (ac.signal.aborted) return;
                 setError("Could not load your server battle history.");
                 setLoading(false);
             }
         })();
         return () => ac.abort();
-    }, [nonce]);
+    }, [cursor, nonce]);
 
     const rows = useMemo(() => mergeBattleHistory(server, legacy), [server, legacy]);
     const retry = useCallback(() => { setLoading(true); setError(null); setNonce((n) => n + 1); }, []);
+
+    const notice = loading ? (
+        <p className="bh-state" role="status">{cursor ? "Loading older battles…" : "Loading your battles…"}</p>
+    ) : error && (
+        <div className="bh-state bh-error" role="alert">
+            <p>{error}</p>
+            <button type="button" className="bh-retry" onClick={retry}>Retry</button>
+            {!server.length && legacy.length > 0 && <small>Showing locally saved battles in the meantime.</small>}
+        </div>
+    );
 
     return (
         <section className="battle-history-panel">
@@ -180,17 +193,9 @@ export function BattleLogHistoryPanel({
                 </div>
             </div>
 
-            {loading && rows.length === 0 && <p className="bh-state" role="status">Loading your battles…</p>}
+            {cursor === 0 && notice}
 
-            {error && (
-                <div className="bh-state bh-error" role="alert">
-                    <p>{error}</p>
-                    <button type="button" className="bh-retry" onClick={retry}>Retry</button>
-                    {legacy.length > 0 && <small>Showing locally saved battles in the meantime.</small>}
-                </div>
-            )}
-
-            {!loading && rows.length === 0 ? (
+            {!loading && !error && rows.length === 0 ? (
                 <div className="bh-empty">
                     <p>No battles yet.</p>
                     <small>Fight in the arena, missions, or PvP and your recent battles will appear here to reflect on.</small>
@@ -202,6 +207,15 @@ export function BattleLogHistoryPanel({
                             ? <ServerBattleCard key={`s:${row.battleId}`} summary={row.summary} onOpen={onOpenBattle} />
                             : <BattleCard key={`l:${row.entry.id}`} battle={row.entry} />
                     ))}
+                </div>
+            )}
+            {cursor > 0 && notice}
+            {!loading && !error && nextCursor != null && (
+                <div className="bh-state">
+                    <button type="button" className="bh-retry" onClick={() => {
+                        setLoading(true);
+                        setCursor(nextCursor);
+                    }}>Load older battles</button>
                 </div>
             )}
         </section>

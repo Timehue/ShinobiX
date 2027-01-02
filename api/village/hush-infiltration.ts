@@ -31,7 +31,7 @@ import {
     writeInfilRun,
     reserveInfilStartAttempt,
     loadHushAppointees,
-    pickHushDefender,
+    fieldHushDefender,
     getOrSealHushSnapshot,
     settleInfiltrationWin,
     settleInfiltrationLoss,
@@ -280,9 +280,9 @@ async function doStart(req: VercelRequest, res: VercelResponse, identity: Identi
         const adminCombatContent = await loadAdminCombatContent();
 
         // Defender: least-recently-defended Anbu, sealed daily from their save.
-        const hushSlug = await pickHushDefender(targetVillage, appointees);
-        const snapshot = hushSlug ? await getOrSealHushSnapshot(targetVillage, hushSlug) : null;
-        if (!hushSlug || !snapshot) {
+        const picked = await fieldHushDefender(targetVillage, appointees, slug => getOrSealHushSnapshot(targetVillage, slug));
+        const snapshot = picked?.fielded;
+        if (!snapshot) {
             return { status: 409 as const, body: { error: 'No defending Anbu could be prepared. Try again shortly.' } };
         }
 
@@ -420,8 +420,7 @@ async function doReportLocked(res: VercelResponse, identity: Identity, playerNam
         const replayCredit = run.settlement.response?.won === true
             ? await creditClanObjective({ player: playerName, activity: 'vaultRaid', eventId: `hush:${runId}` })
             : null;
-        if (replayCredit) return res.status(200).json({ ...run.settlement.response, clanObjectiveCredit: replayCredit });
-        return res.status(200).json(run.settlement.response);
+        return res.status(200).json({ ...run.settlement.response, runId, ...(replayCredit ? { clanObjectiveCredit: replayCredit } : {}) });
     }
     const session = await readSoloPveSession(runId);
     if (!infiltrationSessionMatches(run, session)) return res.status(409).json({ error: 'The infiltration combat binding is invalid.' });
@@ -447,7 +446,7 @@ async function doReportLocked(res: VercelResponse, identity: Identity, playerNam
             _saveVersion: loss.saveVersion,
         };
         await writeInfilRun({ ...run, settlement: { settledAt, response } });
-        return res.status(200).json(response);
+        return res.status(200).json({ ...response, runId });
     }
 
     // Server-side roll — the client never picks the pool, the outcome, or amounts.
@@ -541,7 +540,7 @@ async function doReportLocked(res: VercelResponse, identity: Identity, playerNam
             retryable: true,
         });
     }
-    return res.status(200).json(clanObjectiveCredit ? { ...response, clanObjectiveCredit } : response);
+    return res.status(200).json({ ...response, runId, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}) });
 }
 
 // ── turn-in (caches → standing points, type-locked) ───────────────────────────
@@ -552,14 +551,16 @@ async function doTurnIn(req: VercelRequest, res: VercelResponse, identity: Ident
         return res.status(400).json({ error: 'Invalid cache type.' });
     }
     const cache = cacheRaw as WarPool;
-    const countRaw = Number(body.count);
-    const count = Number.isFinite(countRaw) && countRaw > 0 ? Math.floor(countRaw) : undefined;
-
-    const out = await turnInCachesForSave({ playerName, cache, count });
+    const { count, expectedHeld } = body;
+    if ((count !== undefined && (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1))
+        || (expectedHeld !== undefined && (typeof expectedHeld !== 'number' || !Number.isSafeInteger(expectedHeld) || expectedHeld < 1))) {
+        return res.status(400).json({ error: 'Invalid cache quantity.' });
+    }
+    const out = await turnInCachesForSave({ playerName, cache, count, expectedHeld });
     if (!out.ok) {
         if (out.error === 'no-save') return res.status(404).json({ error: 'Your save was not found.' });
         if (out.error === 'not-in-clan') return res.status(403).json({ error: 'You are not in a clan.' });
-        // nothing-to-turn-in / cap-reached are normal game states, not errors.
+        // A changed balance or exhausted allowance is a normal game state.
         return res.status(200).json({ ok: false, reason: out.error });
     }
     return res.status(200).json({

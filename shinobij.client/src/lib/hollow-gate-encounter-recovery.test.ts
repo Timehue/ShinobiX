@@ -49,13 +49,14 @@ test("tile resolution waits for the server reward before an ambush may open", as
             runToken: "token", keys: 0, torch: 4, tiles: Array.from({ length: 165 }, () => tile),
         } as HollowGateShrineRun;
         let modal: HollowGateEventModal = null;
+        const adopted: number[] = [];
         const pending = resolveHollowGateTile(tile, 2, 1, {
             character: { name: "shinobi" } as never,
             hollowGateRun: run,
             setHollowGateRun: (value) => { run = typeof value === "function" ? value(run)! : value!; },
             setHollowGateEvent: (value) => { modal = typeof value === "function" ? value(modal) : value; },
             setHollowGateHiddenChamber: () => undefined,
-            onVersionedCharacter: () => true,
+            onVersionedCharacter: (_player, version) => { adopted.push(Number(version)); return true; },
             pushHollowGateLog: () => undefined,
             buildHollowGateRunSummary: () => "",
             startHollowGateBattle: () => undefined,
@@ -63,9 +64,14 @@ test("tile resolution waits for the server reward before an ambush may open", as
         });
         assert.ok(pending instanceof Promise);
         assert.equal(modal, null);
+        assert.deepEqual(adopted, []);
         respond?.(new Response(JSON.stringify({ ok: true, reward: { currencies: { ryo: 5 } },
+            action: "chest", nodeId: "floor:1:tile:17", runToken: "token", _saveVersion: 8,
+            character: { name: "shinobi", ryo: 5, hollowGateRun: { runToken: "token" } },
             runState: { keys: 0, torch: 5, threat: 0, secondWindArmed: false } }), { status: 200 }));
         await pending;
+        assert.deepEqual(adopted, [8]);
+        assert.equal(run.torch, 5);
         assert.equal(modal?.title, "Shrine Offering Chest");
     } finally {
         globalThis.fetch = originalFetch;

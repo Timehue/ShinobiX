@@ -29,6 +29,7 @@ test("the personal map cue returns when the back-off ends, unless all attempts w
     assert.equal(weeklyBossBackoff(live, "Ash", cooldowns, T0 + 30 * 60_000), null);
     assert.equal(weeklyBossBackoff(live, "Ash", undefined, T0), null);
     assert.match(weeklyBossBackoff(live, "Rain", undefined, T0)!, /attempts/);
+    assert.match(weeklyBossBackoff(live, "Ra In", undefined, T0)!, /attempts/);
     assert.equal(weeklyBossBackoff({ ...live, weekKey: "2026-W28" }, "Ash", cooldowns, T0), null);
 });
 
@@ -194,4 +195,26 @@ test("flee cooldowns belong to the encountered spawn even within a single week",
     const cooldown = { [weeklyBossRoamCooldownId(first.weekKey, first.spawnId)]: T0 + 10000 };
     assert.ok(weeklyBossBackoff(first, "Ash", cooldown, T0));
     assert.equal(weeklyBossBackoff({ ...first, spawnId: "second" }, "Ash", cooldown, T0), null);
+});
+
+test("a despawned boss stays in its last occupied sector, including on a later map visit", () => {
+    const deadline = T0 + 3 * WEEKLY_BOSS_HOP_INTERVAL_MS;
+    const timed = boss({ expiresAt: deadline });
+    const before = weeklyBossRoamState(timed, deadline - 1)!;
+    for (const now of [deadline, deadline + 60 * 60_000, deadline + 30 * 86_400_000]) {
+        const closed = weeklyBossRoamState(timed, now)!;
+        assert.equal(closed.active, false);
+        assert.equal(closed.currentSector, before.currentSector);
+        assert.equal(closed.hopIndex, before.hopIndex);
+        assert.deepEqual(closed.trail, before.trail);
+        assert.equal(closed.nextHopInMs, 0);
+    }
+});
+
+test("old bosses use the same three-day deadline on the map and tracker", () => {
+    const old = { weekKey: 'autumn', startedAt: T0 };
+    assert.equal(weeklyBossRoamState(old, T0 + 72 * 60 * 60_000 - 1)?.active, true);
+    assert.equal(weeklyBossRoamState(old, T0 + 72 * 60 * 60_000)?.active, false);
+    assert.equal(weeklyBossRoamState(boss(), NaN), null);
+    assert.equal(weeklyBossRoamState(boss({ expiresAt: NaN }), T0), null);
 });

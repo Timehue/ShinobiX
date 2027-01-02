@@ -18,7 +18,7 @@ import { augmentSaveWithForgedDefs } from '../_forged-item-registry.js';
 import { battleStateKey, isBattleStateProjection, retireBattlePresence } from '../_realtime/battle-projection.js';
 import { readSoloPveSession, repairSoloPveSessionPublication, repairSoloPveTerminalPublication, writeSoloPveSession } from '../solo-pve/_store.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
-import { emptyCompactCampaign, COMPACT_DISPOSITIONS,
+import { emptyCompactCampaign, isCompactCampaign, COMPACT_DISPOSITIONS,
     COMPACT_ROUTES, type CompactBattleKind, type CompactCampaign } from '../../shared/compact-case.js';
 import { compactFightProfile, compactRosterKit } from './_compact-combat.js';
 import { applyCompactCampaign, compactStorySite, type CompactPersonalCommand } from '../../shared/compact-campaign.js';
@@ -74,10 +74,7 @@ function campaignOf(char: Record<string, unknown>): CompactCampaign {
     if (saved == null) return emptyCompactCampaign();
     // A rollback must never turn a later save format into an empty case. A
     // revision-zero request could otherwise overwrite all the player's choices.
-    if (saved.schema !== 1 || !Number.isSafeInteger(saved.revision) || saved.revision < 0
-        || !saved.clues || typeof saved.clues !== 'object' || Array.isArray(saved.clues)
-        || !['entry', 'rival', 'choice', 'investigation', 'compound', 'chapter-intro', 'chapter-end', 'decision', 'complete'].includes(saved.phase))
-        throw new UnsupportedCase();
+    if (!isCompactCampaign(saved)) throw new UnsupportedCase();
     return saved;
 }
 // start-fight commits the case's pointer, then writes the session after the
@@ -194,7 +191,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 const match = boundFight(stored, owner, current);
                 if (stored && !match) return res.status(409).json({ error: 'That encounter belongs to a different case.' });
                 if (!stored && encounterStarting(current, Date.now())) return res.status(409).json({ error: STARTING });
-                if (!match) await retireBattlePresence(kv, owner, id);
+                if (!match) await retireBattlePresence(kv, owner, { kind: 'solo-pve', sessionId: id });
                 else if (match.status === 'done') await repairSoloPveTerminalPublication(match);
                 else if (match.expiresAt <= Date.now()) {
                     const retired = await terminalizeLapsedSoloPveSession(id);

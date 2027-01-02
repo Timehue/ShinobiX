@@ -3,13 +3,8 @@
  * next to the Tactical Pet Arena).
  *
  * Self-contained: it owns its GauntletRun state (lib/pet-gauntlet.ts) and its own
- * full-screen fight via PetBoardArena, so it never tangles with PetArena's
- * existing battle/duel state — adding the tab is therefore zero-risk to the
- * Coliseum + Tactical flows.
- *
- * Loop: DRAFT from the shop into a run-only roster → field up to 2 (chasing
- * element/role SYNERGIES) → fight the round on the continuous engine → win
- * advances + pays gold, loss costs a heart. V1 = PREVIEW (no rewards granted).
+ * full-screen fight via PetBoardArena. Rewarded runs use a server-issued
+ * token and a replayable record of drafts, purchases and formations.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Pet } from "../types/pet";
@@ -22,14 +17,17 @@ import {
     GAUNTLET_REROLL_COST, GAUNTLET_ITEMS, GAUNTLET_RELICS, GAUNTLET_START_HEARTS, GAUNTLET_SHARD_COST, GAUNTLET_CHARM_COST, GAUNTLET_SPIKE_ROUND, itemCost,
     type GauntletRun, type GauntletBuffs,
 } from "../lib/pet-gauntlet";
-import { startGauntlet, drawGauntlet, reportGauntlet, pendingGauntlet, rememberGauntlet, type GauntletReward, type GauntletAction } from "../lib/pet-gauntlet-api";
-import { gauntletNewRunFee } from "../lib/entry-fee";
+import { startGauntlet, drawGauntlet, reportGauntlet, pendingGauntlet, rememberGauntlet, clearGauntletReport, type GauntletQuote, type GauntletReward, type GauntletAction } from "../lib/pet-gauntlet-api";
+import { gauntletFightReady, revealedGauntletRun } from "../lib/pet-gauntlet-rolls";
+import { gauntletRecruitReserve, gauntletGoodsLimit, gauntletResultTitle } from "../lib/pet-gauntlet-presentation";
+import { gauntletEntryFeeToday, gauntletNewRunFee } from "../lib/entry-fee";
 import { petGauntletRyoSchedule } from "../../../shared/pet-gauntlet-economy";
 import { resolveSynergies, applySynergiesToSquad } from "../lib/pet-synergies";
 import { teamStatTotals, elementalEdge, type TeamStatTotals } from "../lib/pet-gauntlet-stats";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { ROLE_META, derivePetRole, type PetRole } from "../lib/pet-roles";
 import { PetBoardArena } from "./PetBoardArena";
+import { gameConfirm } from "./GameAlert";
 import "../styles/pet-battle-theme.css";
 import { GameArtIcon, type GameArtIconKind } from "./GameArtIcon";
 import gauntletHero from "../assets/coliseum/gauntlet-hero.webp";
@@ -160,13 +158,19 @@ function TeamStatCard({ title, accent, totals, edge, footer }: { title: string; 
 
 export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onVersionedCharacter }: { sharedImages?: Record<string, string>; character: Character; updateCharacter: (c: Character) => void; onVersionedCharacter?: (c: Character, version: number) => void }) {
     const [pending] = useState(() => pendingGauntlet(character.name));
+    const dialogScope = useRef<AbortController | null>(null);
+    useEffect(() => {
+        const scope = new AbortController();
+        dialogScope.current = scope;
+        return () => scope.abort();
+    }, [character.name]);
     // run is null until the server hands back the weekly seed + run token.
     const [run, setRun] = useState<GauntletRun | null>(pending?.run ?? null);
     const [meta, setMeta] = useState<{ token: string; weekKey: string; rewardEligible: boolean } | null>(pending?.meta ?? null);
     const [reward, setReward] = useState<GauntletReward | null>(null);   // shown on the end screen
     const reportedRef = useRef(false);                                   // report the finished run exactly once
     const [reportError, setReportError] = useState(false);
-    const [reportExpired, setReportExpired] = useState(false);
+    const [reportProblem, setReportProblem] = useState<"expired" | "locked" | null>(null);
     const [reportAttempt, setReportAttempt] = useState(0);
     // The player's decision transcript (drafts / rerolls / items / relics / premium
     // buys / per-fight placement), in order — replayed server-side to re-simulate the
@@ -237,19 +241,25 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
         return next;
     }, [cells, run]);
 
-    // Start a fresh run on the WEEKLY shared seed (so the leaderboard is fair) +
-    // mint a single-use reward token. Falls back to a local seed (unrewarded) if
-    // the server is unreachable, so the mode is always playable.
-    // Loading the run is keyed on `nonce` so the "New Run" button can re-trigger it
-    // by bumping the nonce. All setState lives in the async continuation (after the
-    // await), never synchronously in the effect body.
-    const [nonce, setNonce] = useState(0);
+    // Opening a tab can resume a lost reply or use a free run. Only an explicit
+    // price selection permits a debit. A null limit selects local practice.
+    const [entry, setEntry] = useState<{ maxChargeRyo: number | null } | null>(null);
+    const [quote, setQuote] = useState<GauntletQuote | null>(null);
+    const enter = (maxChargeRyo: number | null) => {
+        setQuote(null);
+        setEntry({ maxChargeRyo });
+    };
     useEffect(() => {
-        if (pending && nonce === 0) return;
+        if (pending && !entry) return;
         let alive = true;
         void (async () => {
-            const s = await startGauntlet(charRef.current.name);
+            const s = await (entry?.maxChargeRyo === null ? Promise.resolve(null)
+                : startGauntlet(charRef.current.name, entry?.maxChargeRyo ?? 0));
             if (!alive) return;
+            if (s && "requiredRyo" in s) {
+                setQuote(s);
+                return;
+            }
             if (s?.character) {
                 if (versionedRef.current && Number.isSafeInteger(s._saveVersion)) versionedRef.current(s.character, s._saveVersion!);
                 else updateCharacterRef.current(s.character);
@@ -260,7 +270,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
             setFight(null);
             setReward(null);
             setReportError(false);
-            setReportExpired(false);
+            setReportProblem(null);
             reportedRef.current = false;
             transcriptRef.current = [];
             // Seed the run with the SERVER-MINTED per-run seed so the server can
@@ -273,7 +283,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
             setRun(startGauntletRun(!s ? practiceSeed : Number.isSafeInteger(s.legacySeed) ? s.legacySeed! >>> 0 : s.draws));
         })();
         return () => { alive = false; };
-    }, [nonce, pending]);
+    }, [entry, pending]);
 
     // When a run ends, report it once → the server pays Ryo (sealed schedule) and
     // returns the credited amount + weekly rank, which we mirror onto the local
@@ -287,20 +297,34 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
         rememberGauntlet({ player: character.name, run, meta, transcript });
         let alive = true;
         void (async () => {
-            const rep = await reportGauntlet(token, transcript);
+            const rep = await reportGauntlet(token, transcript, character.name);
             if (!alive) return;
             if (!rep) { setReportError(true); return; }
-            if ('expired' in rep) { setReportExpired(true); return; }
+            if ('expired' in rep || 'locked' in rep) { setReportProblem('locked' in rep ? "locked" : "expired"); return; }
             if (rep.character) {
                 if (versionedRef.current && Number.isSafeInteger(rep._saveVersion)) versionedRef.current(rep.character, rep._saveVersion!);
                 else updateCharacterRef.current(rep.character);
             }
-            rememberGauntlet(null);
+            clearGauntletReport(character.name, token);
             setReward(rep);
         })();
         return () => { alive = false; reportedRef.current = false; };
     }, [run, meta, character.name, reportAttempt]);
 
+    if (quote) {
+        const short = quote.availableRyo < quote.requiredRyo;
+        return <section className="summary-box" style={{ padding: "1.5rem", textAlign: "center" }}>
+            <h3>Pet Gauntlet</h3>
+            <p>Your free run for this UTC day has been used. You have {quote.availableRyo.toLocaleString()} Ryo.</p>
+            {!quote.rewardEligible && <p className="hint">Daily Ryo limit reached. Rare Goods and leaderboard scores still count.</p>}
+            {short && <p role="status">You need {(quote.requiredRyo - quote.availableRyo).toLocaleString()} more Ryo for this entry.</p>}
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+                <button type="button" style={btn("var(--sj-gold)", short)} disabled={short} onClick={() => enter(quote.requiredRyo)}>Enter for {quote.requiredRyo.toLocaleString()} Ryo</button>
+                <button type="button" style={btn("var(--sj-text-secondary)")} onClick={() => enter(null)}>Practice for free</button>
+            </div>
+            <p className="hint">Practice runs give no rewards or weekly score.</p>
+        </section>;
+    }
     if (!run) {
         return <section className="summary-box" style={{ padding: "2rem", textAlign: "center", color: "var(--sj-text-secondary)" }}>Entering the weekly Gauntlet…</section>;
     }
@@ -316,25 +340,37 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
     }
     // A move that needs a new roll. A practice run (or one sealed before
     // 2026-12-17) rolls locally from its seed; a rewarded run asks the server.
-    function lockInThen(move: GauntletAction, apply: (rolled: GauntletRun) => void) {
+    function lockInThen(move: Extract<GauntletAction, { k: "fight" | "reroll" }>, apply: (rolled: GauntletRun) => void | false) {
         if (rollBusy) return;
         record(move);
         const base = activeRun;
         if (!meta || typeof base.seed === "number") { apply(base); return; }
         const token = meta.token;
+        const transcript = transcriptRef.current;
         const attempt = async () => {
+            if (transcript !== transcriptRef.current) return;
+            retryRollRef.current = null;
             setRolling(true);
             setRollProblem(null);
-            let reply: Awaited<ReturnType<typeof drawGauntlet>> = null;
-            for (let tries = 0; tries < 3 && !reply; tries++) {
+            for (let tries = 0; tries < 3; tries++) {
                 if (tries) await new Promise((done) => setTimeout(done, 700 * tries));
-                reply = await drawGauntlet(token, transcriptRef.current);
+                if (transcript !== transcriptRef.current) return;
+                const reply = await drawGauntlet(token, transcript);
+                if (transcript !== transcriptRef.current) return;
+                if (!reply) continue;
+                if (!("draws" in reply)) {
+                    setRolling(false);
+                    setRollProblem("ended");
+                    return;
+                }
+                const rolled = revealedGauntletRun(base, move.k, reply.draws);
+                if (!rolled || apply(rolled) === false) continue;
+                setRolling(false);
+                return;
             }
             setRolling(false);
-            if (!reply) { retryRollRef.current = () => void attempt(); setRollProblem("retry"); return; }
-            retryRollRef.current = null;
-            if (!("draws" in reply)) { setRollProblem("ended"); return; }
-            apply({ ...base, draws: { ...base.draws, ...reply.draws } });
+            retryRollRef.current = () => void attempt();
+            setRollProblem("retry");
         };
         void attempt();
     }
@@ -384,6 +420,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
             // accuracy:false pins the fight deterministic so the server re-sim agrees
             // regardless of the per-device accuracy flag.
             const result = runPetGridBattle(playerUnits, enemyUnits(enemy), gauntletFightSeed(rolled), { playerMods: boardModsFromRelics(rolled.relics), accuracy: false });
+            if (!gauntletFightReady(rolled, result.result === "win")) return false;
             setRun(beginFight(rolled));
             setFight({ result, key: rolled.round });
         });
@@ -397,18 +434,29 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
         setFight(null);
     }
 
-    const newRun = () => {
-        if (run && (run.status === 'won' || run.status === 'lost') && meta && !reward) return;
-        // The start endpoint debits the stored wallet under its save lock. This
-        // local check only gives immediate feedback; it cannot grant a paid run.
-        const fee = gauntletNewRunFee(charRef.current);
-        if (meta && (charRef.current.ryo ?? 0) < fee) {
-            return alert(`A new Gauntlet run costs ${fee.toLocaleString()} ryo. Not enough ryo.`);
+    const newRun = async () => {
+        if (rolling || (over && meta && !reward)) return;
+        // An empty practice board can be the fallback for a lost entry reply.
+        // Its retry must reuse that entry without asking to discard a draft.
+        if (!over && (meta || transcriptRef.current.length > 0)) {
+            const leave = await gameConfirm("You’ll lose this squad and all progress in this run. You can check the next entry fee before spending Ryo.", {
+                title: "Leave this Gauntlet run?", danger: true, cancelLabel: "Keep playing", confirmLabel: "Leave run",
+                signal: dialogScope.current?.signal,
+            });
+            if (!leave) return;
         }
+        // Recheck the price on the server even if the last known balance was
+        // too low. The price panel still lets that player practice for free.
+        transcriptRef.current = [];
+        setShopOpen(false);
         setRun(null);
-        setNonce((n) => n + 1);
+        enter(0);
     };
 
+    const quotedFee = gauntletEntryFeeToday(character);
+    const entryLabel = quotedFee ? `${quotedFee.toLocaleString()} Ryo` : "free";
+    const reserve = gauntletRecruitReserve(run);
+    const spendable = run.valor - reserve;
     const rosterFull = run.roster.length >= 5;
     const over = run.status === "won" || run.status === "lost";
     // A preview only: the server seals the same level-scaled schedule at start.
@@ -423,10 +471,10 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                 <p className="hint" style={{ margin: "4px 0 0" }}>
                     Draft a run-only squad from a <strong style={{ color: "var(--sj-gold-bright)" }}>randomized</strong> shop, chase element &amp; role synergies, and survive {run.maxRounds} escalating rounds.
                     Drafted pets vanish when the run ends, but clearing rounds pays <strong style={{ color: "var(--sj-gold-bright)" }}>Ryo</strong> ({ryoSchedule.perRound.toLocaleString()} a round
-                    and {ryoSchedule.clearBonus.toLocaleString()} for a full clear at your level, on your first three runs a day), and the deepest clears
+                    and {ryoSchedule.clearBonus.toLocaleString()} for a full clear at your level, on your first three runs that win a round each UTC day), and the deepest clears
                     climb the weekly <strong style={{ color: "var(--sj-gold-bright)" }}>Hall of Legends</strong> board.
-                    {meta && !meta.rewardEligible && <em style={{ color: "var(--red-300)" }}> · Daily Ryo cap reached. This run only counts for the leaderboard.</em>}
-                    {!meta && <em> · Practice run: entry not confirmed. This run has no rewards.</em>}
+                    {meta && !meta.rewardEligible && <em style={{ color: "var(--red-300)" }}> · Daily Ryo limit reached. Rare Goods and leaderboard scores still count.</em>}
+                    {!meta && <em> · {entry?.maxChargeRyo !== null && "Entry not confirmed. "}Practice run. No rewards or weekly score.</em>}
                 </p>
             </div>
 
@@ -440,17 +488,17 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                 <span style={{ color: "var(--sj-spirit-bright)" }}>Round {Math.min(run.round, run.maxRounds)} / {run.maxRounds}</span>
                 <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
                     {!over && <button type="button" style={btn("var(--sj-gold)")} onClick={() => setShopOpen(true)}><GameArtIcon kind="shop" size={18} /> Shop</button>}
-                    <button type="button" style={btn("var(--sj-text-secondary)")} disabled={over && !!meta && !reward} onClick={newRun}>{meta ? '↻ New run' : 'Retry entry'} ({!meta ? 'up to ' : ''}{gauntletNewRunFee(character).toLocaleString()} ryo)</button>
+                    <button type="button" style={btn("var(--sj-text-secondary)")} disabled={rolling || (over && !!meta && !reward)} onClick={newRun}>{meta ? `↻ New run (${entryLabel})` : `Retry entry (up to ${gauntletNewRunFee(character).toLocaleString()} Ryo)`}</button>
                 </span>
             </div>
 
             {over ? (
                 <div style={{ textAlign: "center", padding: "1.4rem" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, font: "900 2rem 'SJ Sans', sans-serif", color: run.status === "won" ? "var(--green-300)" : "var(--red-300)" }}>
-                        {run.status === "won" ? <><GameArtIcon kind="crown" size={34} /> Gauntlet Cleared!</> : "Run Over"}
+                        {run.status === "won" && <GameArtIcon kind="crown" size={34} />} {gauntletResultTitle(run)}
                     </div>
                     <p className="hint">{run.log[run.log.length - 1]}</p>
-                    <p className="hint" style={{ margin: "2px 0 10px" }}>Cleared {run.roundsCleared} / {run.maxRounds} rounds.</p>
+                    <p className="hint" style={{ margin: "2px 0 10px" }}>Cleared {run.roundsCleared} / {run.maxRounds} rounds.{run.status === "won" && run.roundsCleared < run.maxRounds && ` The full clear bonus requires all ${run.maxRounds} wins.`}</p>
                     {reward ? (
                         <div style={{ display: "inline-flex", flexDirection: "column", gap: 4, padding: "10px 18px", margin: "0 auto 12px", borderRadius: 12, background: "rgba(120,53,15,0.3)", border: "1px solid rgba(230, 196, 119, 0.5)" }}>
                             <span style={{ font: "800 1.1rem 'SJ Sans', sans-serif", color: "var(--sj-gold-bright)" }}>{reward.ryo > 0 ? `+${reward.ryo.toLocaleString()} Ryo` : "No Ryo this run"}</span>
@@ -464,21 +512,23 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                             <span className="hint" style={{ fontSize: "0.78rem" }}>{reward.score === null ? 'Saved reward receipt recovered' : `Weekly score ${reward.score.toLocaleString()}${reward.rank ? ` · rank #${reward.rank}` : ''}`} · see the Hall of Legends → Gauntlet board</span>
                         </div>
                     ) : (
-                        reportExpired ? <div role="alert"><p>This report has expired, and no saved reward receipt is available.</p>
-                            {meta && <button type="button" onClick={() => { rememberGauntlet(null); setMeta(null); }}>Dismiss expired report</button>}
+                        reportProblem ? <div role="alert"><p>{reportProblem === "locked"
+                            ? "This report differs from the moves recorded for this run. Check any other open Gauntlet tab before dismissing it."
+                            : "This report has expired, and no saved reward receipt is available."}</p>
+                            {meta && <button type="button" onClick={() => { clearGauntletReport(character.name, meta.token); setMeta(null); }}>Dismiss {reportProblem === "locked" ? "conflicting" : "expired"} report</button>}
                         </div> : !meta ? <p className="hint">Practice run complete. No rewards.</p> : reportError ? <div role="alert">
                             <p>Your Gauntlet result could not be confirmed. Your report is saved for retry.</p>
                             <button type="button" onClick={() => { reportedRef.current = false; setReportError(false); setReportAttempt(value => value + 1); }}>Retry Gauntlet result</button>
                         </div> : <p className="hint" role="status">Tallying the result…</p>
                     )}
-                    <div><button type="button" disabled={!!meta && !reward} style={{ ...btn("var(--sj-gold)"), padding: "8px 18px", fontSize: "0.9rem" }} onClick={newRun}>Run the weekly Gauntlet again</button></div>
+                    <div><button type="button" disabled={!!meta && !reward} style={{ ...btn("var(--sj-gold)"), padding: "8px 18px", fontSize: "0.9rem" }} onClick={newRun}>Run the weekly Gauntlet again ({entryLabel})</button></div>
                 </div>
             ) : (
                 <>
                     {/* Latest event — surfaces the round result (incl. a loss → retry + consolation Valor). */}
                     <p className="hint" style={{ margin: "-2px 0 4px", fontSize: "0.76rem", color: run.log[run.log.length - 1]?.includes("lost") ? "var(--red-300)" : "var(--sj-text-secondary)" }}>{run.log[run.log.length - 1]}</p>
                     {rolling && <p className="hint" role="status" style={{ margin: 0 }}>Rolling…</p>}
-                    {rollProblem === "retry" && <div role="alert" className="hint" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>The server did not answer, so that move is waiting. <button type="button" style={btn("var(--sj-gold)")} onClick={() => retryRollRef.current?.()}>Try again</button></div>}
+                    {rollProblem === "retry" && <div role="alert" className="hint" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>That move is waiting for the server to confirm its rolls. <button type="button" style={btn("var(--sj-gold)")} onClick={() => retryRollRef.current?.()}>Try again</button></div>}
                     {rollProblem === "ended" && <p role="alert" className="hint" style={{ margin: 0, color: "var(--red-300)" }}>This run can no longer be rewarded. Start a new run.</p>}
                     {/* Fielded squad + active synergies */}
                     <div>
@@ -535,7 +585,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                                     const sel = !!pet && selId === pet.id;
                                                     const img = pet ? petCardImage(pet, sharedImages) : "";
                                                     return (
-                                                        <button key={`p${gr}-${c}`} type="button" onClick={() => clickCell(pRow, c)} title={pRow === 0 ? "Front line" : pRow === BOARD_ROWS_PER_SIDE - 1 ? "Back line" : "Mid line"}
+                                                        <button key={`p${gr}-${c}`} type="button" disabled={rollBusy} onClick={() => clickCell(pRow, c)} title={pRow === 0 ? "Front line" : pRow === BOARD_ROWS_PER_SIDE - 1 ? "Back line" : "Mid line"}
                                                             style={{ aspectRatio: "1", borderRadius: 6, border: `1px solid ${sel ? "#e6c477" : "var(--sj-border-soft)"}`, background: pet ? "var(--sj-surface-low)" : "var(--sj-surface)", cursor: "pointer", padding: 2, position: "relative", display: "grid", placeItems: "center", boxShadow: sel ? "0 0 10px rgba(230, 196, 119, 0.7)" : "none" }}>
                                                             {pet && img ? <img src={img} alt={pet.name} draggable={false} style={{ maxWidth: "100%", maxHeight: "82%", objectFit: "contain" }} /> : null}
                                                             {pet && petStar(run, pet.id) > 1 && <span title={`Merged ★${petStar(run, pet.id)}`} style={{ position: "absolute", top: 1, left: 3, fontSize: "0.56rem", fontWeight: 900, color: "var(--sj-gold-bright)", textShadow: "0 1px 2px rgba(0,0,0,0.9)" }}>★{petStar(run, pet.id)}</span>}
@@ -584,7 +634,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                         } />
                                     </div>
                                     </div>
-                                    {selId && <div style={{ textAlign: "center", marginTop: 6 }}><button type="button" style={btn("var(--red-300)")} onClick={() => act({ k: "release", id: selId }, () => { setRun(releasePet(run, selId)); setSelId(null); })}>✕ Release selected</button></div>}
+                                    {selId && <div style={{ textAlign: "center", marginTop: 6 }}><button type="button" style={btn("var(--red-300)")} disabled={rollBusy || run.roster.length <= 1} onClick={() => act({ k: "release", id: selId }, () => { setRun(releasePet(run, selId)); setSelId(null); })}>{run.roster.length <= 1 ? "Keep one pet in your squad" : "✕ Release selected"}</button></div>}
                                 </div>
                             )}
                     </div>
@@ -605,11 +655,11 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                     <div>
                         <div style={nativePresentationStyle0}>
                             <h4 style={{ margin: 0, color: "var(--sj-text-secondary)" }}>Recruit Shop</h4>
-                            <button type="button" style={btn("var(--sj-gold)", run.valor < rerollCost)} disabled={run.valor < rerollCost || rollBusy} onClick={() => lockInThen({ k: "reroll" }, (rolled) => setRun(rerollShop(rolled)))}>
+                            <button type="button" style={btn("var(--sj-gold)", spendable < rerollCost)} disabled={spendable < rerollCost || rollBusy} onClick={() => lockInThen({ k: "reroll" }, (rolled) => setRun(rerollShop(rolled)))}>
                                 <GameArtIcon kind="dice" size={18} /> Reroll ({rerollCost === 0 ? "free" : `${rerollCost}✦`})
                             </button>
                         </div>
-                        <p className="hint" style={{ margin: "0 0 6px" }}>Recruit a pet you already own to <strong style={{ color: "var(--sj-gold-bright)" }}>merge</strong> it. The copy levels up (★) with a stat boost instead of taking a roster slot.</p>
+                        <p className="hint" style={{ margin: "0 0 6px" }}>{reserve > 0 && `Keep ${reserve} Valor for your first recruit. `}Recruit a pet you already own to <strong style={{ color: "var(--sj-gold-bright)" }}>merge</strong> it. The copy levels up (★) with a stat boost instead of taking a roster slot.</p>
                         <div style={nativePresentationStyle3}>
                             {run.shop.length === 0
                                 ? <p className="hint">Sold out. Reroll for new recruits.</p>
@@ -620,7 +670,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                     const owned = run.roster.find((p) => p.id.replace(/-\d{10,}$/, "") === offer.pet.id);
                                     const nextStar = owned ? petStar(run, owned.id) + 1 : 1;
                                     const cost = offerCost(run, offer);   // discounted when it's a merge (Beast Bond)
-                                    const blocked = run.valor < cost || (rosterFull && !merges);
+                                    const blocked = rollBusy || run.valor < cost || (rosterFull && !merges);
                                     return (
                                         <PetMiniCard key={`${offer.pet.id}-${i}`} pet={offer.pet} sharedImages={sharedImages} badge={merges ? `★${nextStar}` : undefined} footer={
                                             <button type="button" style={btn(merges ? "var(--sj-gold)" : "var(--green-300)", blocked)} disabled={blocked} onClick={() => act({ k: "buy", i }, () => setRun(buyOffer(run, i)))}>
@@ -661,7 +711,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                 const maxed = owned >= def.max;
                                 const atFullHearts = def.id === "mend" && run.hearts >= GAUNTLET_START_HEARTS;
                                 const cost = itemCost(def, owned);
-                                const blocked = maxed || atFullHearts || run.valor < cost;
+                                const blocked = rollBusy || maxed || atFullHearts || spendable < cost;
                                 const label = maxed ? "Maxed" : atFullHearts ? "Full HP" : `Buy · ${cost}✦`;
                                 return (
                                     <div key={def.id} style={{ border: "1px solid var(--sj-border-soft)", borderRadius: 10, background: "var(--sj-surface-low)", padding: "8px 10px", width: 150 }}>
@@ -692,7 +742,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                         <div style={nativePresentationStyle3}>
                             {run.relicShop.length === 0
                                 ? <p className="hint">No relics on offer. Reroll for new ones.</p>
-                                : run.relicShop.map((id) => { const d = relicDef(id); const blocked = run.valor < d.cost; const art = relicArt(id); return (
+                                : run.relicShop.map((id) => { const d = relicDef(id); const blocked = rollBusy || spendable < d.cost; const art = relicArt(id); return (
                                     <div key={id} style={{ border: "1px solid var(--sj-gold)", borderRadius: 10, background: "rgba(30,18,52,0.6)", padding: "8px 10px", width: 170 }}>
                                         <strong style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.84rem", color: "var(--sj-gold-bright)" }}>
                                             {art ? <img src={art} alt="" style={{ width: 28, height: 28, objectFit: "contain", filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.5))" }} /> : <GameArtIcon kind={relicFallback(id)} size={28} />}
@@ -710,18 +760,19 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                         once per day each (so Valor can't mint unlimited currency). */}
                     {premiumUnlocked(run) && (
                         <div>
-                            <h4 style={{ display: "flex", alignItems: "center", gap: 6, margin: "0 0 6px", color: "var(--sj-gold-bright)" }}><GameArtIcon kind="crown" size={22} /> Rare Goods <span className="hint" style={nativePresentationStyle4}>· cleared round 9! · banked to your account at run end (once per day each)</span></h4>
+                            <h4 style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", margin: "0 0 6px", color: "var(--sj-gold-bright)" }}><GameArtIcon kind="crown" size={22} /> Rare Goods <span className="hint" style={nativePresentationStyle4}>{meta ? "· awarded at run end, once each per UTC day" : "· unavailable in practice"}</span></h4>
                             <div style={nativePresentationStyle3}>
                                 {[
                                     { kind: "fateShard" as const, name: "Fate Shard", cost: GAUNTLET_SHARD_COST, bought: run.boughtFateShard },
                                     { kind: "boneCharm" as const, name: "Bone Charm", cost: GAUNTLET_CHARM_COST, bought: run.boughtBoneCharm },
                                 ].map((p) => {
-                                    const blocked = p.bought || run.valor < p.cost;
+                                    const limit = gauntletGoodsLimit(character, p.kind, !!meta);
+                                    const blocked = rollBusy || p.bought || !!limit || run.valor < p.cost;
                                     return (
                                         <div key={p.kind} style={{ border: "1px solid var(--sj-gold)", borderRadius: 10, background: "rgba(67,40,8,0.5)", padding: "8px 10px", width: 162 }}>
                                             <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.84rem", color: "var(--sj-gold-bright)" }}><GameArtIcon kind={p.kind} size={25} /> {p.name}</strong>
                                             <p className="hint" style={nativePresentationStyle5}>Bank 1 {p.name} to your account when the run ends.</p>
-                                            <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => act({ k: "premium", kind: p.kind }, () => setRun(buyPremium(run, p.kind)))}>{p.bought ? "Queued ✓" : `Buy · ${p.cost}✦`}</button>
+                                            <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => act({ k: "premium", kind: p.kind }, () => setRun(buyPremium(run, p.kind)))}>{p.bought ? "Queued ✓" : limit ?? `Buy · ${p.cost}✦`}</button>
                                         </div>
                                     );
                                 })}

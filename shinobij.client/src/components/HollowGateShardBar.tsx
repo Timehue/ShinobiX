@@ -5,16 +5,17 @@
  * catalog/availability projection lives in lib/hollow-gate-shards; all spend and
  * gameplay effects are committed by the server-owned run endpoint.
  */
+import { useState } from "react";
 import type { Character, HollowGateShrineRun, VersionedCharacterCommit } from "../types/character";
 import { HOLLOW_SHARD_CONSUMABLES, shardConsumableAvailable } from "../lib/hollow-gate-shards";
-import { activateHollowGateConsumable, type HollowGateConsumableScope } from "../lib/hollow-gate-consumable-confirmation";
+import { activateHollowGateConsumable, hasPendingRelic, type HollowGateConsumableScope } from "../lib/hollow-gate-consumable-confirmation";
 import { GameArtIcon } from "./GameArtIcon";
 
 type Props = {
     run: HollowGateShrineRun;
     character: Character;
     currentScope: () => HollowGateConsumableScope | null;
-    setRun: (r: HollowGateShrineRun) => void;
+    setRun: React.Dispatch<React.SetStateAction<HollowGateShrineRun | null>>;
     onVersionedCharacter: VersionedCharacterCommit;
     pushLog: (line: string) => void;
 };
@@ -22,10 +23,17 @@ type Props = {
 export function HollowGateShardBar({ run, character, currentScope, setRun, onVersionedCharacter, pushLog }: Props) {
     const shards = character.hollowShards ?? 0;
 
-    function use(id: string) {
-        return activateHollowGateConsumable(id, { run, playerName: character.name }, {
-            current: currentScope, setRun, onVersionedCharacter, pushLog,
-        });
+    const [buying, setBuying] = useState<string | null>(null);
+    async function buy(id: string) {
+        if (buying) return;
+        setBuying(id);
+        try {
+            await activateHollowGateConsumable(id, { run, playerName: character.name }, {
+                current: currentScope, updateRun: setRun, onVersionedCharacter, pushLog,
+            });
+        } finally {
+            setBuying(null);
+        }
     }
 
     return (
@@ -37,12 +45,14 @@ export function HollowGateShardBar({ run, character, currentScope, setRun, onVer
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {HOLLOW_SHARD_CONSUMABLES.filter((c) => !c.comingSoon).map((c) => {
-                    const avail = shardConsumableAvailable(c, run, character);
+                    const retry = hasPendingRelic(character.name, run, c.id);
+                    const avail = !buying && (retry || shardConsumableAvailable(c, run, character));
                     return (
                         <button
                             key={c.id}
-                            onClick={() => { void use(c.id); }}
+                            onClick={() => { void buy(c.id); }}
                             disabled={!avail}
+                            aria-busy={buying === c.id}
                             title={c.desc}
                             style={{
                                 padding: "5px 9px", borderRadius: 6, fontSize: 12, cursor: avail ? "pointer" : "default",
@@ -51,7 +61,7 @@ export function HollowGateShardBar({ run, character, currentScope, setRun, onVer
                                 color: avail ? "var(--sj-gold-bright)" : "var(--sj-text-secondary)", opacity: avail ? 1 : 0.55,
                             }}
                         >
-                            {c.label} · {c.cost} Shards
+                            {buying === c.id ? "Checking " : retry ? "Retry " : ""}{c.label} · {c.cost} Shards
                         </button>
                     );
                 })}

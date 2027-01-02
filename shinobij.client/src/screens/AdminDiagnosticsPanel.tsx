@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { starterJutsus } from "../data/jutsu";
 import { starterItems } from "../data/starter-items";
 import { shinobiTileCards } from "../data/tile-cards";
@@ -447,27 +447,54 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
     const [operationsCursor, setOperationsCursor] = useState<string | null>(null);
     const [recoveryReason, setRecoveryReason] = useState("session-missing");
     const [recoveringPartyId, setRecoveringPartyId] = useState("");
-    const loadOperations = useCallback(async () => {
+    const operationsRequest = useRef(0);
+    const recovering = useRef(false);
+    const loadOperations = useCallback(async (notice = "") => {
+        if (recovering.current) return;
+        const request = ++operationsRequest.current;
+        // The rows stay up while a refresh is in flight. An open prompt
+        // closes when the new record arrives, and a failed read clears them.
+        if (!adminPw) setOperations(null);
+        setRecoveringPartyId("");
+        setOperationsStatus(adminPw ? notice + "Loading..." : "");
         if (!adminPw) return;
-        setOperationsStatus("Loading...");
         try {
             const params = new URLSearchParams({ limit: "100" });
             if (operationsCursor) params.set("cursor", operationsCursor);
-            const r = await fetch(`/api/admin/clan-boss-operations?${params}`, { headers: { "x-admin-password": adminPw } });
-            const data = await r.json();
-            if (!r.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
-            setOperations(data as ClanBossOperationsSnapshot);
-            setOperationsStatus("");
+            const r = await fetch(`/api/admin/clan-boss-operations?${params}`, { headers: { "x-admin-password": adminPw }, cache: "no-store" });
+            const data: ClanBossOperationsSnapshot & { ok?: boolean; error?: string } = await r.json();
+            if (request !== operationsRequest.current) return;
+            if (!r.ok) throw new Error(data?.error ?? `HTTP ${r.status}`);
+            if (data?.ok !== true || !data.feature || !data.totals?.byStatus || !Array.isArray(data.parties)
+                || (data.page?.cursor ?? null) !== operationsCursor
+                || !data.parties.every(party => party && typeof party.partyId === "string" && party.partyId
+                    && Number.isSafeInteger(party.version) && party.version > 0)) {
+                throw new Error("Invalid party health response.");
+            }
+            setOperations(data);
+            setOperationsStatus(notice);
         } catch (e) {
-            setOperationsStatus(`X ${(e as Error).message}`);
+            if (request !== operationsRequest.current) return;
+            setOperations(null);
+            setOperationsStatus(`${notice}Refresh failed. ${(e as Error).message}`);
         }
     }, [adminPw, operationsCursor]);
-    useEffect(() => { if (section === "operations") void loadOperations(); }, [section, loadOperations]);
+    const invalidateOperations = useCallback(() => {
+        ++operationsRequest.current;
+        recovering.current = false;
+    }, []);
+    useEffect(() => {
+        if (section !== "operations") return;
+        void loadOperations();
+        return invalidateOperations;
+    }, [section, loadOperations, invalidateOperations]);
 
     const recoverOperation = useCallback(async (party: ClanBossOperationRow) => {
-        if (!adminPw || !await ask(`Disband ${party.partyId} at version ${party.version}? This cannot recover an active combat session.`, {
+        if (!adminPw || recovering.current || !await ask(`Disband ${party.partyId} at version ${party.version}? This cannot recover an active combat session.`, {
             title: "Clan Boss", confirmLabel: "Disband party",
-        })) return;
+        }) || recovering.current) return;
+        const request = ++operationsRequest.current;
+        recovering.current = true;
         setRecoveringPartyId(party.partyId);
         setOperationsStatus(`Recovering ${party.partyId}...`);
         try {
@@ -483,14 +510,24 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                 }),
             });
             const data = await r.json();
-            if (!r.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
-            await loadOperations();
-            setOperationsStatus(`Recovered ${party.partyId}; audit entry recorded.`);
+            if (request !== operationsRequest.current) return;
+            if (!r.ok || data?.ok !== true || data.recovered !== true) {
+                throw new Error(data?.error ?? "The server did not confirm the disband.");
+            }
         } catch (e) {
-            setOperationsStatus(`X ${(e as Error).message}`);
+            if (request !== operationsRequest.current) return;
+            setOperations(null);
+            setOperationsStatus(`Recovery unconfirmed. ${(e as Error).message} Refresh before trying again.`);
+            return;
         } finally {
-            setRecoveringPartyId("");
+            if (request === operationsRequest.current) {
+                recovering.current = false;
+                setRecoveringPartyId("");
+            }
         }
+        // The disbanded row is stale. Hide it until the follow-up read.
+        setOperations(null);
+        await loadOperations(`Recovered ${party.partyId}. Audit entry recorded. `);
     }, [adminPw, ask, loadOperations, recoveryReason]);
 
     // Public player index health.
@@ -527,7 +564,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
         <div>
             <h3>🛠️ Diagnostics</h3>
             <p style={{ ...fieldHint, marginTop: 0 }}>
-                Read-only operations tools — public capabilities, assets, battle receipts, audit log, economy, beta telemetry, combat balance, and player index health.
+                Inspect capabilities, assets, receipts, activity, combat and player indexes. Full administrators can also confirm repairs and event changes.
             </p>
             <div className="admin-diagnostics-tabs" role="tablist" aria-label="Diagnostics sections">
                 {DIAGNOSTICS_SECTIONS.map((s) => (
@@ -944,16 +981,19 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
 
             {section === "operations" && (
                 <div>
-                    <button onClick={() => void loadOperations()} disabled={!adminPw}>Refresh</button>{" "}
+                    <button onClick={() => void loadOperations()} disabled={!adminPw || !!recoveringPartyId}>Refresh</button>{" "}
                     <label>Recovery reason {" "}
-                        <select value={recoveryReason} onChange={(e) => setRecoveryReason(e.target.value)}>
+                        <select disabled={!!recoveringPartyId} value={recoveryReason} onChange={(e) => setRecoveryReason(e.target.value)}>
                             <option value="session-missing">Session missing</option>
                             <option value="stuck-starting">Stuck starting</option>
                             <option value="operator-request">Operator request</option>
                         </select>
                     </label>
-                    {operationsStatus && <p>{operationsStatus}</p>}
-                    {operations && (
+                    {adminPw && operationsStatus && <p role="status">{operationsStatus}</p>}
+                    {adminPw && operationsCursor && !operations && (
+                        <button type="button" onClick={() => setOperationsCursor(null)}>First page</button>
+                    )}
+                    {adminPw && operations && (
                         <div style={box}>
                             <strong>Clan Boss operation health</strong>
                             <p>Boss {operations.feature.clanBossEnabled ? "enabled" : "disabled"}; parties {operations.feature.partiesEnabled ? "enabled" : "solo compatibility"}; showing {operations.totals.parties} of {operations.totals.registryTotal ?? operations.page?.registryTotal ?? operations.totals.parties} tracked; {operations.totals.publicQueued} queued; {operations.totals.missingSessions} missing sessions; {operations.totals.staleMembers} stale members on this page.</p>
@@ -962,12 +1002,12 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                             <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
                                 <button
                                     type="button"
-                                    disabled={!operationsCursor}
+                                    disabled={!operationsCursor || !!recoveringPartyId}
                                     onClick={() => setOperationsCursor(null)}
                                 >First page</button>
                                 <button
                                     type="button"
-                                    disabled={!operations.page?.nextCursor}
+                                    disabled={!operations.page?.nextCursor || !!recoveringPartyId}
                                     onClick={() => {
                                         if (!operations.page?.nextCursor) return;
                                         setOperationsCursor(operations.page.nextCursor);
@@ -979,12 +1019,12 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                 <div key={party.partyId} style={{ borderTop: "1px solid #2a2a36", padding: "8px 0", ...mono }}>
                                     <div>{party.partyId} · {party.status} · {party.readyCount}/{party.memberCount} ready · {party.visibility} · v{party.version} · {party.ageBucket}</div>
                                     <small>Session {party.hasRunId ? (party.missingSession ? "missing" : "linked") : "not started"}; {party.staleMembers} stale</small>{" "}
-                                    {["forming", "queued", "starting"].includes(party.status) && <button type="button" onClick={() => void recoverOperation(party)} disabled={!adminPw || recoveringPartyId === party.partyId}>{recoveringPartyId === party.partyId ? "Recovering..." : "Confirm recovery disband"}</button>}
+                                    {["forming", "queued", "starting"].includes(party.status) && <button type="button" onClick={() => void recoverOperation(party)} disabled={!adminPw || !!recoveringPartyId}>{recoveringPartyId === party.partyId ? "Recovering..." : "Confirm recovery disband"}</button>}
                                 </div>
                             ))}
                         </div>
                     )}
-                    <AdminClanObjectiveTools adminPw={adminPw} reason={recoveryReason} box={box} />
+                    {fullAdmin && <AdminClanObjectiveTools adminPw={adminPw} reason={recoveryReason} box={box} />}
                 </div>
             )}
 

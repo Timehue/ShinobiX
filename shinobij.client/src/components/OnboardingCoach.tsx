@@ -3,17 +3,13 @@
  * shinobi. Every beat advances on the REAL action (teach-by-doing), never a
  * click-through, and the player can always Skip. Canonical flow:
  *
- *   academyIntro  -> the intro cinematic (features/intro-cinematic): the spirit
- *                    fox summons the player and gifts the starter companion,
- *                    then advances straight to "training". The coach renders
- *                    nothing for it (and for the legacy "starter" beat, which
- *                    the cinematic also absorbs).
- *   training      -> start first stat training; advances when activeTraining set
- *   jutsu         -> train a jutsu; advances when jutsuMastery grows
- *   jutsuLoadout  -> equip that jutsu; advances when equippedJutsuIds grows
- *   inventory     -> equip both starter gear pieces; advances when both are worn
- *   academySpar   -> first spar; the win reveals a persisted Hollow Gate omen
- *   cafeteria     -> "you've been hurt, heal yourself"; advances at full HP
+ *   academyIntro  -> choose a vow and companion, then meet the guide in the village
+ *   inventory     -> equip both starter gear pieces
+ *   academySpar   -> the first win reveals a Hollow Gate omen
+ *   cafeteria     -> recover to full HP
+ *   training      -> start the first stat training
+ *   jutsu         -> learn a technique beyond the starter set
+ *   jutsuLoadout  -> equip four distinct jutsu
  *   firstMission  -> claim first mission; advances when academyTrialClaimed
  *   logbook       -> open Logbook; advances when the Logbook is opened
  *   sectorReturn  -> follow foxfire to a numbered sector, acknowledge the authored
@@ -35,6 +31,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./ui/Modal";
+import { observeServerDeadline } from "../lib/server-clock";
 import { useLiveVitals } from "../lib/idle-vitals-store";
 import {
     ACADEMY_STARTER_GEAR_TARGET,
@@ -144,13 +141,15 @@ export function OnboardingCoach({
     const coachMeta = companionStepMeta(step);
     const [confirmingSkip, setConfirmingSkip] = useState(false);
     const [skipBusy, setSkipBusy] = useState(false);
+    const [skipError, setSkipError] = useState("");
+    const skipDismissed = useRef(false);
+    const skipPending = useRef(false);
     const [sparBusy, setSparBusy] = useState(false);
     const sparPending = useRef(false);
-    const jutsuBaselineRef = useRef<number | null>(null);
-    const loadoutBaselineRef = useRef<number | null>(null);
-    const equipmentBaselineRef = useRef<number | null>(null);
+    const jutsuBaselineRef = useRef<{ name: string; ids: Set<string> } | null>(null);
     const reduced = prefersReducedMotion();
     const persistNarrativeAction = async (action: AcademyNarrativeAction, sector?: number, route?: import('../../../shared/first-contract').FirstContractRoute): Promise<void> => {
+        if (skipBusy) throw new Error("Your Academy choice is still saving.");
         if (commitNarrativeAction) {
             await commitNarrativeAction(action, sector, route);
             return;
@@ -176,56 +175,25 @@ export function OnboardingCoach({
             jutsuBaselineRef.current = null;
             return;
         }
-        const mastery = character.jutsuMastery?.length ?? 0;
-        if (hasAcademyTrainedExtraJutsu(character)) {
-            updateCharacter({ ...character, onboardingStep: "jutsuLoadout" });
-            return;
+        if (jutsuBaselineRef.current?.name !== character.name) {
+            const moves = Array.isArray(character.jutsuMastery) ? character.jutsuMastery : [];
+            jutsuBaselineRef.current = { name: character.name, ids: new Set(moves.map(move => move?.jutsuId)) };
         }
-        if (jutsuBaselineRef.current === null) {
-            jutsuBaselineRef.current = mastery;
-            return;
-        }
-        if (mastery > jutsuBaselineRef.current) {
+        if (hasAcademyTrainedExtraJutsu(character, jutsuBaselineRef.current.ids)) {
             updateCharacter({ ...character, onboardingStep: "jutsuLoadout" });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [step, character.jutsuMastery]);
+    }, [step, character.name, character.bloodline, character.jutsuMastery]);
 
     useEffect(() => {
-        if (step !== "jutsuLoadout") {
-            loadoutBaselineRef.current = null;
-            return;
-        }
-        const equipped = character.equippedJutsuIds?.length ?? 0;
-        if (hasAcademyJutsuLoadoutComplete(character)) {
-            updateCharacter({ ...character, onboardingStep: academyStepAfterLoadout(character) });
-            return;
-        }
-        if (loadoutBaselineRef.current === null) {
-            loadoutBaselineRef.current = equipped;
-            return;
-        }
-        if (equipped > loadoutBaselineRef.current) {
+        if (step === "jutsuLoadout" && hasAcademyJutsuLoadoutComplete(character)) {
             updateCharacter({ ...character, onboardingStep: academyStepAfterLoadout(character) });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [step, character.equippedJutsuIds]);
+    }, [step, character.equippedJutsuIds, character.academySparClaimed]);
 
     useEffect(() => {
-        if (step !== "inventory") {
-            equipmentBaselineRef.current = null;
-            return;
-        }
-        const equipped = academyEquippedItemCount(character.equipment);
-        if (hasAcademyStarterGearEquipped(character.equipment)) {
-            updateCharacter({ ...character, onboardingStep: "academySpar" });
-            return;
-        }
-        if (equipmentBaselineRef.current === null) {
-            equipmentBaselineRef.current = equipped;
-            return;
-        }
-        if (equipped > equipmentBaselineRef.current && equipped >= ACADEMY_STARTER_GEAR_TARGET) {
+        if (step === "inventory" && hasAcademyStarterGearEquipped(character.equipment)) {
             updateCharacter({ ...character, onboardingStep: "academySpar" });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -246,12 +214,19 @@ export function OnboardingCoach({
     }, [step, character.academyTrialClaimed]);
 
     const logbookCommitInFlight = useRef(false);
-    useEffect(() => {
-        if (step !== "logbook" || screen !== "logbook" || logbookCommitInFlight.current) return;
+    const [logbookError, setLogbookError] = useState("");
+    const [logbookBusy, setLogbookBusy] = useState(false);
+    const saveLogbook = () => {
+        if (step !== "logbook" || screen !== "logbook" || logbookCommitInFlight.current || skipBusy) return;
         logbookCommitInFlight.current = true;
+        setLogbookBusy(true);
+        setLogbookError("");
         void persistNarrativeAction("logbook")
-            .catch((error) => alert(error instanceof Error ? error.message : "The Academy Logbook step could not be saved."))
-            .finally(() => { logbookCommitInFlight.current = false; });
+            .catch((error) => setLogbookError(error instanceof Error ? error.message : "The Academy Logbook step could not be saved."))
+            .finally(() => { logbookCommitInFlight.current = false; setLogbookBusy(false); });
+    };
+    useEffect(() => {
+        saveLogbook();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [step, screen]);
 
@@ -266,11 +241,9 @@ export function OnboardingCoach({
     // timer ends (one timeout, no per-second re-render of the coach).
     const trainingEndsAt = Number((activeTraining as { endsAt?: unknown } | null)?.endsAt) || 0;
     const [trainingReadyAt, setTrainingReadyAt] = useState(0);
-    useEffect(() => {
-        if (!trainingEndsAt) return;
-        const timer = window.setTimeout(() => setTrainingReadyAt(trainingEndsAt), Math.max(0, trainingEndsAt - Date.now()));
-        return () => window.clearTimeout(timer);
-    }, [trainingEndsAt]);
+    useEffect(() => observeServerDeadline(trainingEndsAt, ready => {
+        setTrainingReadyAt(ready ? trainingEndsAt : 0);
+    }), [trainingEndsAt]);
     const trainingReady = trainingEndsAt > 0 && trainingReadyAt === trainingEndsAt;
 
     // First sector visit: arriving lights the sector HUD's Explore button, and
@@ -519,7 +492,9 @@ export function OnboardingCoach({
                 ? "You're at full HP. Let's keep going."
                 : "Eat at the Noodle Den to get your HP back.";
             case "firstMission": return "Claim your Academy Trial reward. That dummy knew your vow. How?";
-            case "logbook": return "Open your Logbook. It always shows your next goal.";
+            case "logbook": return screen === "logbook"
+                ? logbookError || "Recording this step in your Logbook…"
+                : "Open your Logbook. It always shows your next goal.";
             case "sectorReturn": return visitedSector
                 ? "We found the Gate's mark. Let's go home and report it."
                 : awaitingExplore
@@ -555,12 +530,19 @@ export function OnboardingCoach({
     // an accidental tap (e.g. reaching for a control the banner overlaps on
     // mobile) must never silently end onboarding.
     const doSkip = async () => {
-        if (skipBusy) return;
+        if (skipPending.current || logbookCommitInFlight.current) return;
+        skipPending.current = true;
+        setSkipError("");
         setSkipBusy(true);
         try {
             await persistNarrativeAction("skip");
+            setConfirmingSkip(false);
         } catch (error) {
-            alert(error instanceof Error ? error.message : "The Academy choice could not be saved.");
+            const message = error instanceof Error ? error.message : "The Academy choice could not be saved. Try again.";
+            if (skipDismissed.current) alert(message);
+            else setSkipError(message);
+        } finally {
+            skipPending.current = false;
             setSkipBusy(false);
         }
     };
@@ -575,7 +557,15 @@ export function OnboardingCoach({
             setSparBusy(false);
         }
     };
-    const requestSkip = () => setConfirmingSkip(true);
+    const requestSkip = () => {
+        skipDismissed.current = false;
+        setSkipError("");
+        setConfirmingSkip(true);
+    };
+    const dismissSkip = () => {
+        skipDismissed.current = true;
+        setConfirmingSkip(false);
+    };
     const guideArt = guidePet ? petPoseImage(guidePet, sharedImages) : "";
     const guideLabel = guidePet ? `${guidePet.name}, your companion` : "Academy Guide";
     const guideProgressLabel = coachMeta
@@ -587,21 +577,29 @@ export function OnboardingCoach({
     const talking = bannerText !== null && typedCount < bannerText.length;
 
     if (confirmingSkip) {
+        // The window can always be closed, even while the choice saves: a
+        // stalled save must not trap the player. Closing does not cancel a
+        // choice already sent, and a refused save is reported either here or,
+        // once the window is closed, in an alert.
         return (
-            <Modal key="skip" open bare disableBackdropClose disableEscapeClose={skipBusy}
+            <Modal key="skip" open bare disableBackdropClose
                 className="academy-choice academy-choice--skip" ariaLabelledBy="academy-skip-title"
-                ariaDescribedBy="academy-skip-cost" onClose={() => setConfirmingSkip(false)}>
+                ariaDescribedBy="academy-skip-cost" onClose={dismissSkip}>
                 <div className="card">
                     <h2 id="academy-skip-title">Skip the Academy tutorial?</h2>
                     <p id="academy-skip-cost">
-                        You can&apos;t restart it, and you give up the Academy Trial&apos;s
-                        ryo and the jump to level 10.
+                        {skipBusy ? "Your choice has been sent. Closing this window won't cancel it." : <>
+                            You can&apos;t restart the tutorial.
+                            {!character.academyTrialClaimed && " You give up the Academy Trial's ryo."}
+                            {character.level < 10 && " You give up the graduation boost to level 10."}
+                        </>}
                     </p>
-                    <button className="start-primary-btn" disabled={skipBusy} onClick={() => setConfirmingSkip(false)}>
-                        Keep going
+                    {skipError && <p role="alert">{skipError}</p>}
+                    <button type="button" className="start-primary-btn" onClick={dismissSkip}>
+                        {skipBusy ? "Close" : "Keep going"}
                     </button>
-                    <button disabled={skipBusy} className="academy-choice-skip" onClick={() => { void doSkip(); }}>
-                        {skipBusy ? "Saving…" : "Yes, skip the tutorial"}
+                    <button disabled={skipBusy || logbookBusy} className="academy-choice-skip" onClick={() => { void doSkip(); }}>
+                        {skipBusy || logbookBusy ? "Saving…" : "Yes, skip the tutorial"}
                     </button>
                 </div>
             </Modal>
@@ -847,9 +845,12 @@ export function OnboardingCoach({
     }
 
     if (step === "logbook") {
-        return renderGuideBanner(screen !== "logbook" && (
-            <button className="start-primary-btn" onClick={() => setScreen("logbook")}>Open Logbook</button>
+        if (screen === "logbook") return renderGuideBanner(logbookError && (
+            <button type="button" className="start-primary-btn" aria-label="Retry Logbook save" aria-busy={logbookBusy} disabled={logbookBusy || skipBusy} onClick={saveLogbook}>Retry Logbook save</button>
         ));
+        return renderGuideBanner(
+            <button className="start-primary-btn" onClick={() => setScreen("logbook")}>Open Logbook</button>
+        );
     }
 
     if (step === "sectorReturn") {

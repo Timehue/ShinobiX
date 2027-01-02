@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { previewRootFor, smokeE2ePort } from "../e2e-ports";
 import { expect, test, type Page } from "@playwright/test";
+import { WILD_BINDING_SEALS, wildBindingChance } from "../../shared/wild-binding";
 import { STARTER_PETS } from "../src/data/starter-pets";
 import { ASCENSION_STONE_ID, AWAKENING_STONE_ID, evolvePet, evolutionLineFor } from "../src/data/pet-evolutions";
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
+import { PET_SCENE_RECALL_MAX_WAIT_MS } from "../src/lib/pet-scene-recall";
 import { quietRoadCooldowns } from "../e2e-live/helpers/quiet-road";
 
 let evolutionChunk: string, bindingChunk: string, crisisChunk: string, crisisCss: string;
@@ -61,6 +63,8 @@ test("slow evolution loading precedes the stone request and preserves repeated r
     test.setTimeout(120_000);
     test.skip(!["chromium-desktop", "chromium-mobile", "webkit-mobile"].includes(info.project.name), "desktop and phone presentation paths");
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    const start = Date.now();
+    await page.clock.install({ time: start });
     const save = petSave();
     const runtime = await installUiAuditRuntime(page, save);
     let release!: () => void;
@@ -76,23 +80,30 @@ test("slow evolution loading precedes the stone request and preserves repeated r
         save.character = { ...save.character, pets: [next], inventory };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(save.character, version);
-        await route.fulfill({ json: { pet: next, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, stage: evolutionRequests, character: save.character, pet: next, _saveVersion: version } });
     });
     try {
         await expectUiAuditBoot(page, runtime, "pets");
         await openGrowth(page);
+        // Hold each Skip window for the actual pointer input. The timeline
+        // spec separately checks an uninterrupted, real-time reveal.
+        await page.clock.pauseAt(start + 120_000);
         await confirmEvolution(page);
         await expect(page.getByRole("button", { name: "Evolving…", exact: true })).toBeDisabled();
         expect(evolutionRequests).toBe(0);
         await page.screenshot({ path: info.outputPath("evolution-waiting.png"), fullPage: true });
         // Cross the first import timeout: the shared in-flight download can
         // still succeed on a later attempt without duplicating the mutation.
-        await page.waitForTimeout(13_000);
+        await page.clock.fastForward(12_001);
+        await page.clock.fastForward(999);
         expect(evolutionRequests).toBe(0);
         release();
         for (let iteration = 1; iteration <= 2; iteration++) {
             const cutscene = page.locator(".pet-evo-cutscene");
-            await expect(cutscene).toBeVisible();
+            await expect.poll(async () => {
+                await page.clock.runFor(100);
+                return cutscene.isVisible();
+            }).toBe(true);
             await expect(cutscene.getByRole("button", { name: /Skip/ })).toBeVisible();
             expect(evolutionRequests).toBe(iteration);
             const skip = cutscene.getByRole("button", { name: /Skip/ });
@@ -100,7 +111,10 @@ test("slow evolution loading precedes the stone request and preserves repeated r
             else await skip.click();
             await page.screenshot({ path: info.outputPath(`evolution-${iteration}.png`) });
             await cutscene.getByRole("button", { name: "Continue", exact: true }).click();
-            await expect(cutscene).toHaveCount(0);
+            await expect.poll(async () => {
+                await page.clock.fastForward(PET_SCENE_RECALL_MAX_WAIT_MS + 1);
+                return cutscene.count();
+            }, { intervals: [100] }).toBe(0);
             await expect(page.getByRole("heading", { name: "Growth & training" })).toBeVisible();
             if (iteration === 1) await confirmEvolution(page);
         }
@@ -252,11 +266,18 @@ test("a real map encounter warms binding during its story and returns after batt
     await page.route("**/api/pet/wild-binding", async route => {
         const action = route.request().postDataJSON().action;
         if (action === "start") battleStarts++;
-        if (action === "forfeit") forfeits++;
+        const conceded = action === "forfeit";
+        if (conceded) forfeits++;
         await route.fulfill({ json: {
-            ok: true, state: { sessionId: "wildbindingqatoken001", format: "1v1", tier: "scrapper", round: 0, attritionAt: 12, turnCap: 20, finished: false, outcome: null,
+            ok: true, state: { sessionId: "wildbindingqatoken001", format: "1v1", tier: "scrapper", round: 0, attritionAt: 12, turnCap: 20, finished: conceded, outcome: conceded ? "loss" : null,
                 player: [fighter(starter.id, starter.name, "standard-0")], enemy: [fighter(wildPet.id, wildPet.name, "standard-1")], enemyTeamName: "Moonfang" },
-            wild: { name: "Moonfang", rarity: "standard", hpPercent: 100, resolvePercent: 35, trait: "Loyal", tutorial: false, seals: [] },
+            wild: conceded ? undefined : {
+                name: "Moonfang", rarity: "standard", hpPercent: 100, resolvePercent: 35, trait: "Loyal", tutorial: false,
+                seals: WILD_BINDING_SEALS.map(seal => ({
+                    ...seal, count: 0, available: false, opportunity: "No seal owned",
+                    chance: wildBindingChance({ rarity: "standard", hpPercent: 100, resolvePercent: 35, sealId: seal.id }),
+                })),
+            },
         } });
     });
     await expectUiAuditBoot(page, runtime, "worldMap");

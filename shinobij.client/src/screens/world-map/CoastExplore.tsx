@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { requestAiFight } from "../../lib/ai-fight-request";
-import { getAllItems } from "../../lib/items";
+import { starterItems } from "../../data/starter-items";
+import { getAllTileCards } from "../../data/tile-cards";
 import { exploreAmbushFightRequest } from "../../lib/road-flee-api";
 import { openAncientChest, recordSectorExplore, worldRewardFailureMessage, type SectorExploreResult } from "../../lib/world-reward-api";
 import { beginResolvedWorldExplore, beginWorldChestOperation, settleWorldRewardOperation } from "../../lib/world-reward-operations";
@@ -9,7 +10,7 @@ import type { Character, VersionedCharacterCommit } from "../../types/character"
 
 const label = (key: string) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]/g, " ");
 // A granted item reads as Inventory names it ("Rustflame Tanto"), not as its key; anything unknown keeps the old wording.
-const itemName = (id: string) => getAllItems([]).find(item => item.id === id)?.name ?? label(id);
+const itemName = (id: string) => starterItems.find(item => item.id === id)?.name ?? label(id);
 type Ambush = NonNullable<SectorExploreResult["pendingBattle"]>;
 
 export default function CoastExplore({ character, sector, commit, disabled }: {
@@ -22,6 +23,7 @@ export default function CoastExplore({ character, sector, commit, disabled }: {
     const [message, setMessage] = useState("");
     const [busy, setBusy] = useState(false);
     const mounted = useRef(true), running = useRef(false);
+    const admitted = useRef<Ambush | null>(null);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     async function act() {
         if (running.current || disabled) return;
@@ -42,7 +44,12 @@ export default function CoastExplore({ character, sector, commit, disabled }: {
                 if (mounted.current) {
                     setChest(undefined);
                     const loot = Object.entries(result.loot).filter(([key, value]) => value && key !== "duplicateSaleRyo")
-                        .map(([key, value]) => typeof value === "number" ? value + " " + (key === "xp" ? "XP" : label(key)) : itemName(String(value)));
+                        .flatMap(([key, value]) => {
+                            if (Array.isArray(value)) return value.map(itemName);
+                            if (typeof value === "number") return value + " " + (key === "xp" ? "XP" : label(key));
+                            if (key === "cardId") return getAllTileCards([]).find(card => card.id === value)?.name ?? label(value);
+                            return itemName(value) + (key === "itemId" && result.loot?.duplicateSaleRyo ? " (sold)" : "");
+                        });
                     setMessage("The Ancient Chest held " + loot.join(", ") + ".");
                 }
                 return;
@@ -52,7 +59,10 @@ export default function CoastExplore({ character, sector, commit, disabled }: {
             if (result.character) commit(result.character, result.saveVersion);
             if (result.pendingBattle || result.outcome?.kind === "battle") {
                 const battle = result.pendingBattle ?? { sector, requestId: operation.id, encounter: result.outcome?.kind === "battle" ? result.outcome.encounter : undefined };
-                if (result.pendingBattle && battle.requestId !== operation.id) settleWorldRewardOperation(name, operation.id);
+                if (result.pendingBattle && battle.requestId !== operation.id) {
+                    settleWorldRewardOperation(name, operation.id);
+                    beginResolvedWorldExplore(name, battle.sector, undefined, battle.requestId);
+                }
                 if (mounted.current) { setAmbush(battle); setMessage("Explore encounter: " + (battle.encounter?.displayName ?? "an Unmoored ambusher") + " stops your search."); }
             } else if (!result.character) {
                 if (result.retryable === false) settleWorldRewardOperation(name, operation.id);
@@ -69,8 +79,12 @@ export default function CoastExplore({ character, sector, commit, disabled }: {
     }
     return <div className="coast-explore-control">
         {ambush ? <button type="button" className="sector-hud-explore" disabled={disabled} onClick={() => {
+            if (admitted.current === ambush) return;
             if (requestAiFight(exploreAmbushFightRequest(ambush.sector, ambush.requestId, character.level, ambush.encounter))) {
-                settleWorldRewardOperation(name, ambush.requestId);
+                // The host clears the saved discovery only after the server confirms the fight.
+                admitted.current = ambush;
+                setAmbush(null);
+                setMessage("");
             } else setMessage("The fight could not start. Try again.");
         }}><span>Fight {ambush.encounter?.displayName ?? "the ambusher"}</span><small>Explore encounter</small></button>
         : <button type="button" className="sector-hud-explore" disabled={busy || disabled} onClick={() => void act()}><span>{busy ? "Searching…" : chest ? "Open Ancient Chest" : "Explore"}</span>{!chest && <small>Search this sector</small>}</button>}

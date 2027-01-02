@@ -32,7 +32,7 @@ test('a failed gift remains retryable; double clicks issue one request and a sta
     globalThis.fetch = (async () => {
         attempts++; if (attempts === 1) return new Response(JSON.stringify({ error: 'try again' }), { status: 503 });
         await new Promise<void>(resolve => { release = resolve; });
-        return new Response(JSON.stringify({ ok: true, character: { name: 'scout' }, runState: { keys: 0, torch: 1, threat: 0, secondWindArmed: false } }));
+        return new Response(JSON.stringify({ ok: true, character: { name: 'scout' }, _saveVersion: 5, runState: { keys: 0, torch: 1, threat: 0, secondWindArmed: false } }));
     }) as typeof fetch;
     try {
         openHollowGateTraveler(run!.wanderers![0], ctx);
@@ -55,7 +55,7 @@ test('a gift response from an exited run does not adopt a character, close a new
     try {
         openHollowGateTraveler(run.wanderers![0], ctx); event!.choices[0].onSelect();
         active = false; event = { title: 'New run', body: 'Keep this dialog', kind: 'npc', choices: [] };
-        release!(new Response(JSON.stringify({ ok: true, character: { name: 'scout' } }))); await new Promise(resolve => setTimeout(resolve, 0));
+        release!(new Response(JSON.stringify({ ok: true, character: { name: 'scout' }, _saveVersion: 6, runState: { keys: 0, torch: 3, threat: 0, secondWindArmed: false } }))); await new Promise(resolve => setTimeout(resolve, 0));
         assert.equal(event.title, 'New run'); assert.equal(commits, 0); assert.equal(updates, 0);
     } finally { globalThis.fetch = original; }
 });
@@ -66,7 +66,7 @@ test('the static Keeper stays unresolved through skip and network failure, then 
         setHollowGateRun: update => { run = typeof update === 'function' ? update(run) : update; },
         setHollowGateEvent: update => { event = typeof update === 'function' ? update(event) : update; }, onVersionedCharacter: () => true, pushHollowGateLog: () => {} } as HollowGateTileCtx;
     const original = globalThis.fetch; let attempt = 0;
-    globalThis.fetch = (async () => new Response(JSON.stringify(++attempt === 1 ? { error: 'connection dropped' } : { ok: true, runState: { keys: 1, torch: 3, threat: 0, secondWindArmed: false } }), { status: attempt === 1 ? 503 : 200 })) as typeof fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify(++attempt === 1 ? { error: 'connection dropped' } : { ok: true, character: { name: 'scout' }, _saveVersion: 7, runState: { keys: 1, torch: 3, threat: 0, secondWindArmed: false } }), { status: attempt === 1 ? 503 : 200 })) as typeof fetch;
     try {
         assert(hollowGateNpcCanTalk(run, 6)); openHollowGateKeeper(6, 'A quiet alcove.', ctx);
         event!.onDismiss!(); assert.equal(event, null); assert.equal(run.tiles[6].resolved, false);

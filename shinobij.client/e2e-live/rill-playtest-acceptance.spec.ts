@@ -26,7 +26,7 @@ async function openSite(page: Page, id: string) {
 test('Wrack Strand distinguishes both harvests, fills one quest cycle, and survives reload', async ({ page, request, context }, info) => {
     const site = coastSite('saltstair-harvest-102')!;
     const position = model.fallback(site.sector, site.approach)!;
-    await seedWorldActor(request, context, position, model.location(position), {
+    const actor = await seedWorldActor(request, context, position, model.location(position), {
         questLines: rounds(1), character: { level: 85, equipment: { kama: 'tool-basic-harvest-kama' }, gatheringToolUses: { 'tool-basic-harvest-kama': 0 } },
     });
     await openWorld(page);
@@ -62,7 +62,53 @@ test('Wrack Strand distinguishes both harvests, fills one quest cycle, and survi
     panel = await openSite(page, site.id);
     await expect(panel.getByText(/You hold 6 of 6\. You have 0 of 3 attempts/)).toBeVisible();
     await panel.locator('.quest-line-card').filter({ hasText: /Saltstair Rounds II(?!I)/ }).getByRole('button', { name: 'That is enough' }).click();
-    await expect(panel.locator('.quest-line-card').filter({ hasText: /Saltstair Rounds II(?!I)/ }).getByText('Step 3 of 5')).toBeVisible();
+    const next = panel.locator('.quest-line-card').filter({ hasText: /Saltstair Rounds II(?!I)/ });
+    await expect(next.getByText('Step 3 of 5')).toBeVisible();
+    await expect(next).toContainText(/Mine 4 .*Splitstone/);
+    await expect(next.getByRole('button')).toHaveCount(0);
+    const saved = await (await request.get('/api/save/' + actor.name, { headers: actor.headers })).json();
+    expect(saved.questLines.active['saltstair-rounds-2'].stage).toBe(2);
+});
+
+test('a reload after the last Wrack Strand charge resumes the paid attempt', async ({ page, request, context }) => {
+    const site = coastSite('saltstair-harvest-102')!;
+    const position = model.fallback(site.sector, site.approach)!;
+    const actor = await seedWorldActor(request, context, position, model.location(position), {
+        questLines: rounds(1), character: {
+            level: 85, equipment: { kama: 'tool-basic-harvest-kama' }, gatheringToolUses: { 'tool-basic-harvest-kama': 2 },
+            itemStacks: [{ itemId: 'quest-wrack-cord', count: 4 }],
+            resourceGathering: { nodes: { [site.id]: { attempts: 2, refillAt: 0 } } },
+        },
+    });
+    await openWorld(page);
+    const before = await openSite(page, site.id);
+    await expect(before.getByText(/You hold 4 of 6\. You have 1 of 3 attempts/)).toBeVisible();
+    const starts: string[] = [], resolves: string[] = [];
+    await page.route('**/api/world/resource', async route => {
+        const body = route.request().postDataJSON();
+        if (body?.action === 'start') starts.push(body.requestId);
+        if (body?.action === 'resolve') {
+            resolves.push(body.requestId);
+            // The server admitted the work, but neither settlement request arrives.
+            if (resolves.length < 3) return route.abort('failed');
+        }
+        return route.continue();
+    });
+    await before.getByRole('button', { name: 'Harvest Wrack Cord', exact: true }).click();
+    await expect(before.getByRole('button', { name: 'Finish quest work' })).toBeEnabled();
+    expect(resolves).toEqual([starts[0], starts[0]]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openWorld(page);
+    const after = await openSite(page, site.id);
+    await expect(after.getByText(/You hold 4 of 6\. You have 0 of 3 attempts/)).toBeVisible();
+    await after.getByRole('button', { name: 'Finish quest work' }).click();
+    await expect(after.getByText(/You hold 6 of 6\. You have 0 of 3 attempts/)).toBeVisible();
+    expect(starts).toHaveLength(1);
+    expect(resolves).toEqual([starts[0], starts[0], starts[0]]);
+    const saved = await (await request.get('/api/save/' + actor.name, { headers: actor.headers })).json();
+    expect(saved.character.resourceGathering.nodes[site.id].attempts).toBe(3);
+    expect(saved.character.resourceGathering.active).toBeFalsy();
+    expect(saved.character.gatheringToolUses['tool-basic-harvest-kama']).toBe(3);
 });
 
 test('Record House receives exactly six persisted Wrack Cord on the correct stage', async ({ page, request, context }) => {

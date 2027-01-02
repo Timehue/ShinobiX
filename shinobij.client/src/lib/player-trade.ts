@@ -1,3 +1,4 @@
+import { timedJsonPostInit } from './json-post-init';
 import { AMBIGUOUS_ACTION_MESSAGE } from "./ambiguous-action";
 import { apiErrorContract } from '../../../shared/api-contract';
 
@@ -112,11 +113,7 @@ export async function sendCurrency(playerName: string, toPlayer: string, currenc
     const key = tradeIntentKey(playerName, toPlayer, currency, amount);
     const nonce = tradeNonceFor(key);
     try {
-        const res = await fetch('/api/player/trade', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ playerName, toPlayer, currency, amount, nonce }),
-        });
+        const res = await fetch('/api/player/trade', timedJsonPostInit({ playerName, toPlayer, currency, amount, nonce }));
         const raw: unknown = await res.json().catch(() => null);
         const error = apiErrorContract.safeParse(raw);
         const confirmed = res.ok && confirmedReceipt(raw, toPlayer, currency, amount);

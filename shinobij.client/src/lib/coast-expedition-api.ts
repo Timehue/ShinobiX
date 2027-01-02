@@ -1,4 +1,7 @@
 /** Coast expeditions (api/coast/expedition.ts). Every call names the player; authFetch adds the credential. */
+import { economyIntentSettled, pendingEconomyIntent } from "./economy-request-intent";
+import { timedJsonPostInit } from "./json-post-init";
+import { playerSlug } from "./utils";
 import type { CoastRunBriefing } from "../../../shared/coast-run-brief";
 import type { CoastBoon, CoastExpeditionStage, CoastInfamyOption, CoastShopItem } from "../../../shared/coast-expeditions";
 
@@ -57,32 +60,52 @@ export type CoastExpeditionState = {
     run: CoastExpeditionRunView | null;
 };
 
-const requestId = () => `cexp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+type CoastReply = Partial<CoastExpeditionState & CoastExpPartyState> & {
+    ok?: boolean; error?: string; fightId?: string; foe?: string; outcome?: string;
+};
 
-/**
- * One request id per action, kept until the server gives a definite answer. If the
- * answer is lost (no reply, or a server error), pressing the same button again sends
- * the same id, so the server finishes that action and does not charge a second time.
- */
-const pendingIds = new Map<string, string>();
-async function send(url: string, playerName: string, body: Record<string, unknown>): Promise<Response> {
-    const slot = `${url}|${playerName}|${JSON.stringify(body)}`;
-    const id = pendingIds.get(slot) ?? requestId();
-    pendingIds.set(slot, id);
-    const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerName, requestId: id, ...body }),
-    });
-    if (response.status < 500) pendingIds.delete(slot);
-    return response;
+function confirmedReply(data: CoastReply, player: string, body: Record<string, unknown>, room: boolean) {
+    if (room) {
+        const { party } = data;
+        return data.entry?.slug === player && Array.isArray(data.invitations) && Array.isArray(data.rallies)
+            && (party === null || (!!party?.id && Array.isArray(party.members)
+                && Array.isArray(party.invitedSlugs) && Number.isSafeInteger(party.version)));
+    }
+    if (data.ok !== true) return false;
+    const { run } = data;
+    if (body.action === "state") {
+        if (!Array.isArray(data.expeditions) || !Array.isArray(data.infamy)
+            || !Number.isSafeInteger(data.runsLeft) || !Number.isSafeInteger(data.runsPerDay)) return false;
+        if (run === null) return true;
+    } else if (body.runId && run?.id !== body.runId) return false;
+    if (!run?.id || !run.expedition || !run.stage || !run.bankWorth || !Number.isFinite(run.spoils)
+        || (run.status !== "active" && run.status !== "over") || !Number.isFinite(run.endsAt) || !Number.isFinite(run.now)
+        || !Array.isArray(run.members) || !run.members.every(m => m?.slug) || !run.members.some(m => m.slug === player)
+        || !Array.isArray(run.boons) || !Array.isArray(run.prep) || !Array.isArray(run.shop)) return false;
+    if (body.action === "fight") return !!data.foe && !!data.fightId && data.fightId === run.fightId;
+    // Closing the fight can be deferred while party members' items are saved.
+    // A second member may see "none" once the first has closed it.
+    if (body.action === "settle") return run.fightId === null && ["won", "lost", "none"].includes(data.outcome ?? "");
+    return true;
 }
 
-async function call<T>(playerName: string, body: Record<string, unknown>): Promise<T> {
-    const response = await send("/api/coast/expedition", playerName, body);
-    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-    if (!response.ok) throw new Error(String(data.error || "The expedition did not answer."));
-    return data as T;
+// A malformed success can follow a committed checkpoint purchase. Only retire
+// that action's id once its own reply has been read and checked.
+async function call<T>(playerName: string, body: Record<string, unknown>, room = false): Promise<T> {
+    const url = room ? "/api/coast/expedition-party" : "/api/coast/expedition";
+    const player = playerSlug(playerName);
+    const read = body.action === "state";
+    const intent = read ? null : pendingEconomyIntent("coast-expedition", [url, player, body]);
+    const response = room && read
+        ? await fetch(`${url}?playerName=${encodeURIComponent(playerName)}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) })
+        : await fetch(url, timedJsonPostInit({ ...body, playerName, requestId: intent?.requestId }));
+    const data = await response.json().catch(() => null) as CoastReply | null;
+    if (response.ok && data && confirmedReply(data, player, body, room)) {
+        intent?.complete();
+        return data as T;
+    }
+    if (!response.ok && data?.error && economyIntentSettled(response.status, data)) intent?.complete();
+    throw new Error(data?.error || (room ? "The party did not answer. Try again." : "The expedition did not answer. Try again."));
 }
 
 export const fetchCoastExpedition = (playerName: string, runId?: string) =>
@@ -91,10 +114,10 @@ export const startCoastExpedition = (playerName: string, expedition: string, inf
     call<{ run: CoastExpeditionRunView }>(playerName, { action: "start", expedition, infamy });
 export const actCoastExpedition = (playerName: string, action: string, extra: Record<string, unknown> = {}) =>
     call<{ run: CoastExpeditionRunView }>(playerName, { action, ...extra });
-export const fightCoastExpedition = (playerName: string) =>
-    call<{ fightId: string; foe: string; run: CoastExpeditionRunView }>(playerName, { action: "fight" });
-export const settleCoastExpedition = (playerName: string) =>
-    call<{ outcome: "won" | "lost" | "pending" | "none"; run: CoastExpeditionRunView }>(playerName, { action: "settle" });
+export const fightCoastExpedition = (playerName: string, runId?: string) =>
+    call<{ fightId: string; foe: string; run: CoastExpeditionRunView }>(playerName, { action: "fight", runId });
+export const settleCoastExpedition = (playerName: string, runId?: string, fightId?: string) =>
+    call<{ outcome: "won" | "lost" | "none"; run: CoastExpeditionRunView }>(playerName, { action: "settle", runId, fightId });
 /** The host sets out with their ready room. */
 export const startCoastExpeditionParty = (playerName: string, expedition: string, infamy: string[], partyId: string, expectedVersion: number) =>
     call<{ run: CoastExpeditionRunView }>(playerName, { action: "start", expedition, infamy, partyId, expectedVersion });
@@ -123,17 +146,9 @@ export type CoastExpPartyState = {
     invitations: Array<{ partyId: string; hostSlug: string; hostDisplayName: string; memberCount: number }>;
     /** Rooms rallied by the player's own faction, open to them without an invitation. */
     rallies: Array<{ partyId: string; byName: string; hostName: string; members: string[]; max: number; plantedAt: number }>;
-    entry: { minLevel: number; level: number; runsToday: number; runsPerDay: number; activeRunId: string | null; pledge: string | null; rallyFaction: string };
+    entry: { slug?: string; minLevel: number; level: number; runsToday: number; runsPerDay: number; activeRunId: string | null; pledge: string | null; rallyFaction: string };
 };
 
-async function partyCall(playerName: string, method: "GET" | "POST", body: Record<string, unknown> = {}): Promise<CoastExpPartyState> {
-    const response = method === "GET"
-        ? await fetch(`/api/coast/expedition-party?playerName=${encodeURIComponent(playerName)}`, { cache: "no-store" })
-        : await send("/api/coast/expedition-party", playerName, body);
-    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-    if (!response.ok) throw new Error(String(data.error || "The party did not answer."));
-    return data as CoastExpPartyState;
-}
-
-export const fetchCoastExpParty = (playerName: string) => partyCall(playerName, "GET");
-export const actCoastExpParty = (playerName: string, action: string, extra: Record<string, unknown> = {}) => partyCall(playerName, "POST", { action, ...extra });
+export const fetchCoastExpParty = (playerName: string) => call<CoastExpPartyState>(playerName, { action: "state" }, true);
+export const actCoastExpParty = (playerName: string, action: string, extra: Record<string, unknown> = {}) =>
+    call<CoastExpPartyState>(playerName, { action, ...extra }, true);

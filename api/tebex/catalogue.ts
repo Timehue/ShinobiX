@@ -42,9 +42,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
 
     const token = String(process.env.TEBEX_PUBLIC_TOKEN ?? '').trim();
-    // An empty list is the honest answer for an unconfigured store, and the shop
-    // renders its reference prices from it. This is not an error state to shout
-    // about — it is exactly what a store with no packages yet looks like.
+    // With no catalog, leave prices off the tiles.
     if (!token) return res.status(200).json({ ok: true, prices: [], reason: 'unconfigured' });
 
     const hit = cached();
@@ -81,8 +79,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         cache = { at: Date.now(), prices };
         return res.status(200).json({ ok: true, prices });
     } catch (error) {
-        // Never fail the shop over a price lookup. The tiers still render from
-        // the reference figures, clearly labelled, and checkout shows the truth.
+        // Keep the shop usable and defer prices to checkout.
         console.warn('[tebex] catalogue error', (error as Error)?.name);
         return res.status(200).json({ ok: true, prices: [], reason: 'error' });
     }

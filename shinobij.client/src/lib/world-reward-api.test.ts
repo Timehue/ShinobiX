@@ -32,7 +32,8 @@ describe("world-map reward settlement", () => {
             const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
             calls.push({ url: String(url), body });
             await waiting;
-            return new Response(JSON.stringify({ character: { name: body.playerName }, loot: { xp: 0, ryo: 80 } }));
+            return new Response(JSON.stringify({ ok: true, character: { name: body.playerName }, _saveVersion: 4,
+                reward: { sector: 61, xp: 0, ryo: 20 }, outcome: { kind: "none" }, loot: { xp: 0, ryo: 80 } }));
         }) as typeof fetch;
         try {
             const explore = () => recordSectorExplore("Rill", 61, "tile", "singleflight123", { resolveOutcome: true });
@@ -287,9 +288,12 @@ describe("world-map reward settlement", () => {
             "reload recovery must retain the receipt until mission progress ACKs");
         assert.match(worldMap, /requestAiFight\(exploreAmbushFightRequest\(sector, worldExploreRequestId, character\.level, preview\)\)/,
             "the sealed preview metadata and server-rolled battle must start from that same receipt");
-        assert.match(app, /worldExploreRequestId/);
-        assert.match(app, /result\?\.recorded !== true[\s\S]{0,80}return false/);
-        assert.match(app, /if \(fieldProgress\)[\s\S]{0,500}setAcceptedMissionIds[\s\S]{0,500}setMissionProgress/,
+        assert.match(app, /const recordMissionExplore = createFieldExploreRecorder\(\{/);
+        assert.match(app, /recordMissionExplore=\{recordMissionExplore\}/);
+        const recorder = source("./field-exploration.ts");
+        assert.match(recorder, /worldExploreRequestId/);
+        assert.match(recorder, /result\?\.recorded !== true[\s\S]{0,80}return false/);
+        assert.match(recorder, /if \(fieldProgress\)[\s\S]{0,500}setAcceptedMissionIds[\s\S]{0,500}setMissionProgress/,
             "the exact explore replay must hydrate cross-device mission UI without trusting stale accepted ids");
         assert.doesNotMatch(app, /pendingExploreSector|setPendingExploreSector/,
             "field exploration is proven by the tile receipt, not a later local combat callback");
@@ -297,7 +301,7 @@ describe("world-map reward settlement", () => {
 
     test("the village-war mission reward is claimed from the server", () => {
         const logbook = source("../screens/Logbook.tsx");
-        const call = logbook.indexOf("claimWarMissionServer(character.name, index)");
+        const call = logbook.indexOf("claimWarMissionServer(character.name, index, missionDay, activeVillageWar)");
         assert.notEqual(call, -1, "the war mission must settle through /api/village/war-mission");
         const adopt = logbook.indexOf("onVersionedCharacter(settled.character, settled.saveVersion)", call);
         assert.ok(adopt > call, "the server's character and save version must be adopted atomically");
@@ -341,4 +345,90 @@ describe("world-map reward settlement", () => {
             assert.ok(routes.includes(`route('${path}'`), `${path} must be registered in server.ts`);
         }
     });
+});
+
+test("invalid saves and broken exploration records never complete the discovery", { concurrency: false }, async () => {
+    const real = globalThis.fetch;
+    const snapshot = { ok: true, _saveVersion: 4, character: { name: "Rill" } };
+    const reward = { sector: 41, xp: 0, ryo: 20 };
+    const base = { ...snapshot, reward, outcome: { kind: "none" } };
+    const loot = { xp: 0, ryo: 45 };
+    const sweep = { missionId: "fetch-field", runId: "active_contract", exploreCount: 1, replayed: true };
+    const broken: Record<string, unknown>[] = [
+        { fieldProgress: [sweep, sweep] },
+        { fieldProgress: [{ ...sweep, missionId: " " }] },
+        { fieldProgress: [{ ...sweep, runId: " " }] },
+        { fieldProgress: [sweep], character: { name: "Rill", serverFieldMissionRuns: {} } },
+        { fieldProgress: [sweep], character: { name: "Rill", serverFieldMissionRuns: {
+            [sweep.missionId]: { ...sweep, runId: "closed_contract" },
+        } } },
+        { ok: false }, { character: { name: "Other" } }, { requestId: "other-receipt" },
+        { reward: { ...reward, sector: 40 } }, { reward: { ...reward, ryo: -1 } },
+        { outcome: { kind: "gather" } }, { outcome: { kind: "battle", encounter: {} } },
+        { outcome: { kind: "external", source: "pet" } }, { outcome: { kind: "unknown" } },
+        { outcome: undefined }, { outcome: undefined, replayed: true, reward: { ...reward, ryo: 0 } },
+        { outcome: { kind: "external", source: "pet" }, replayed: true },
+        { outcome: { kind: "external", source: "other" }, replayed: true, reward: { ...reward, ryo: 0 } },
+        { outcome: { kind: "external", source: "dungeon" }, requestId: "other-proof", replayed: true, reward: { ...reward, ryo: 0 } },
+        { _saveVersion: 0 }, { _saveVersion: 4.5 }, { fieldProgress: [{}] }, { replayed: "no" },
+    ];
+    const brokenChests: Record<string, unknown>[] = [
+        { character: { name: "Other" } }, { _saveVersion: null }, { _saveVersion: 0 },
+        { loot: { xp: 0, ryo: -1 } }, { loot: { ...loot, itemId: 5 } }, { loot: { ...loot, fateShards: 1.5 } },
+        { loot: { ...loot, schematicIds: "blueprint" } }, { loot: { ...loot, schematicIds: [""] } },
+        { loot: { ...loot, schematicIds: [false] } },
+        { loot: {} }, { worldExploreRequestId: "another-exploration" }, { requestId: "another-opening" }, { ok: false },
+    ];
+    const counts = new Map<string, number>();
+    let bounded = true;
+    try {
+        globalThis.fetch = async (url, init) => {
+            const { requestId } = JSON.parse(String(init?.body)) as { requestId: string };
+            bounded &&= Boolean(init?.signal);
+            counts.set(requestId, 1 + (counts.get(requestId) ?? 0));
+            const i = Number(requestId.split("-").at(-1));
+            if (String(url).endsWith("open-chest")) return Response.json({ ...snapshot, loot, ...brokenChests[i] });
+            return Response.json({ ...base, ...broken[i] });
+        };
+        const results = await Promise.all([
+            ...broken.map((_, i) => recordSectorExplore("Rill", 41, "tile", "bad-explore-" + i, { resolveOutcome: true })),
+            ...brokenChests.map((_, i) => openAncientChest("Rill", 41, "bad-chest-" + i, "explore-before-chest")),
+        ]);
+        assert.equal(bounded, true);
+        assert.equal(counts.size, results.length);
+        for (const [i, result] of results.entries()) {
+            assert.equal(result.character, undefined, "receipt " + i);
+            assert.equal(result.retryable, true, "keep the original operation for " + i);
+        }
+        for (const [id, count] of counts) assert.equal(count, 3, id);
+    } finally { globalThis.fetch = real; }
+});
+
+test("a saved contract and its sweep can still be reconciled on a second device", async t => {
+    const state = { missionId: "fetch-d-supply-trail", runId: "contract_run_001", acceptedAt: 1 };
+    const fieldProgress = [{ missionId: state.missionId, runId: state.runId, exploreCount: 2, replayed: true }];
+    const character = { name: "Rill", serverFieldMissionRuns: { [state.missionId]: state } };
+    t.mock.method(globalThis, "fetch", async () => Response.json({
+        ok: true, _saveVersion: 14, requestId: "field-record-01", character, fieldProgress,
+        reward: { sector: 18, xp: 0, ryo: 20 }, outcome: { kind: "none" },
+    }));
+    const result = await recordSectorExplore("Rill", 18, "tile", "field-record-01", { resolveOutcome: true });
+    assert.deepEqual(result.fieldProgress, fieldProgress);
+    assert.equal(result.saveVersion, 14);
+});
+
+test("a valid tile must match the kind of discovery already found", { concurrency: false }, async () => {
+    const real = globalThis.fetch;
+    try {
+        let calls = 0;
+        globalThis.fetch = async () => Response.json({
+            ok: true, character: { name: "Rill" }, _saveVersion: 3,
+            reward: { sector: 36, ryo: 0, xp: 0 },
+            outcome: { kind: "external", source: ++calls === 1 ? "pet" : "dungeon" },
+        });
+        const result = await recordSectorExplore("Rill", 36, "tile", "dungeon-explore-01",
+            { externalOutcomeProof: { kind: "dungeon", token: "dungeon-test-01" } });
+        assert.deepEqual(result.outcome, { kind: "external", source: "dungeon" });
+        assert.equal(calls, 2);
+    } finally { globalThis.fetch = real; }
 });

@@ -32,7 +32,8 @@ export type Mutation = { character?: Character; _saveVersion?: number };
 type Service = "patrols" | "land" | "landing" | "rematch";
 export class CoastError extends Error {
     readonly status: number;
-    constructor(message: string, status = 0) { super(message); this.status = status; }
+    readonly settled: boolean;
+    constructor(message: string, status = 0, settled = false) { super(message); this.status = status; this.settled = settled; }
 }
 
 // Same-origin requests are signed by the installed authFetch interceptor.
@@ -40,7 +41,10 @@ export async function coastPost<T>(service: Service, body: Record<string, unknow
     const response = await fetch("/api/coast/" + service, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000) });
     const data = await response.json().catch(() => null);
-    if (!response.ok || data?.ok !== true) throw new CoastError(data?.error || "The coast record could not be read. Try again.", response.status);
+    if (!response.ok || data?.ok !== true) {
+        const refused = [400, 403, 404, 409, 422].includes(response.status) && typeof data?.error === "string" && !data.reconcile;
+        throw new CoastError(data?.error || "The coast record could not be read. Try again.", response.status, refused || data?.refunded === true);
+    }
     return data as T;
 }
 export function coastMessage(error: unknown) {

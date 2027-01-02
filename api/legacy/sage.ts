@@ -18,6 +18,7 @@ import {
     attemptSageRoll,
     bumpSageMetric,
     publicSageOffer,
+    waitingSageOffer,
     sageMetricKey,
     sageOfferKey as offerKey,
     sagePityKey as pityKey,
@@ -55,6 +56,31 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 export { sageMetricKey };
 
+/** Record the departure together with its cooldown. The player decision
+ * lock also serializes the legacy single-key store with rolls and accepts. */
+async function declineOffer(playerName: string, offer: SageOffer, now: number, days: number) {
+    const key = offerKey(playerName);
+    const pity = await kv.get<PityState>(pityKey(playerName));
+    const next: PityState = {
+        offerHistory: [...offer.offers.map(entry => entry.legacyId), ...(pity?.offerHistory ?? [])]
+            .filter((id, index, all) => all.indexOf(id) === index).slice(0, 100),
+        declinedUntil: now + days * DAY_MS,
+    };
+    const departure = { ...offer, status: 'declined', declinedAt: now };
+    if (kv.compareSetMany) {
+        return kv.compareSetMany([
+            { op: 'assert', key: legacyAcceptedKey(playerName), expected: null },
+            { op: 'cas', key, expected: offer, value: departure, ex: OFFER_TTL_SECONDS },
+            { op: 'cas', key: pityKey(playerName), expected: pity, value: next },
+        ]);
+    }
+    if (!await kv.compareSet(pityKey(playerName), pity, next)) return false;
+    if (await kv.compareSet(key, offer, departure, { ex: OFFER_TTL_SECONDS })) return true;
+    if (pity) await kv.compareSet(pityKey(playerName), next, pity);
+    else await kv.delIfEqual(pityKey(playerName), next);
+    return false;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(200).end();
@@ -91,7 +117,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const character = (rec?.character ?? null) as Record<string, unknown> | null;
             const legacy = (character?.legacy ?? null) as CharacterLegacy | null;
             return res.status(200).json({
-                offer: offer && offer.status === 'spawned' ? publicSageOffer(offer) : null,
+                offer: !accepted && !legacy && waitingSageOffer(offer) ? publicSageOffer(offer) : null,
                 legacy,
                 sealed: Boolean(accepted),
                 repaired: recovery.status === 'ok' && recovery.repaired,
@@ -126,19 +152,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!identity.admin && !(await enforceRateLimitKv(req, res, 'legacy-sage-act', 5, 60_000, identity.name))) return;
             const overlay = await getLegacyOverlay();
             const declineCooldownDays = overlay.sage?.declineCooldownDays ?? 3;
-            const offer = await kv.get<SageOffer>(offerKey(playerName));
-            if (!offer || offer.status !== 'spawned') return res.status(200).json({ ok: false, reason: 'no-offer' });
-            const now = Date.now();
-            await kv.set(offerKey(playerName), { ...offer, status: 'declined', declinedAt: now }, { ex: OFFER_TTL_SECONDS });
-            const pity = (await kv.get<PityState>(pityKey(playerName))) ?? {};
-            await kv.set(pityKey(playerName), {
-                offerHistory: [...offer.offers.map((entry) => entry.legacyId), ...(pity.offerHistory ?? [])]
-                    .filter((id, index, all) => all.indexOf(id) === index).slice(0, 100),
-                declinedUntil: now + declineCooldownDays * DAY_MS,
-            });
-            await appendLegacyEvent(playerName, { type: 'offer-declined', meta: { offers: offer.offers.map((o) => o.legacyId) } });
-            await bumpSageMetric('declines');
-            return res.status(200).json({ ok: true });
+            const out = await withKvLock(`legacy:accept:${playerName}`, async () => {
+                if (await kv.get(legacyAcceptedKey(playerName))) return { ok: false, reason: 'sealed' };
+                const offer = await kv.get<SageOffer>(offerKey(playerName));
+                const now = Date.now();
+                if (!waitingSageOffer(offer, now)) return { ok: false, reason: 'no-offer' };
+                if (body.spawnedAt !== undefined && body.spawnedAt !== offer.spawnedAt) {
+                    return { ok: false, reason: 'offer-changed' };
+                }
+                if (!await declineOffer(playerName, offer, now, declineCooldownDays)) {
+                    return { ok: false, reason: 'busy' };
+                }
+                await appendLegacyEvent(playerName, { type: 'offer-declined', meta: { offers: offer.offers.map(o => o.legacyId) } });
+                await bumpSageMetric('declines');
+                return { ok: true };
+            }, { failClosed: true });
+            return res.status(out.reason === 'busy' ? 503 : 200).json(out);
         }
 
         // ── ACCEPT: the permanent choice ─────────────────────────────────────
@@ -222,10 +251,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 if (!sealed) {
                     const offer = await kv.get<SageOffer>(offerKey(playerName));
-                    if (!offer || offer.status !== 'spawned' || now > offer.expiresAt) {
+                    if (!waitingSageOffer(offer, now)) {
                         return { status: 200, body: { ok: false, reason: 'no-offer' } };
                     }
-                    if (!offer.offers.some((o) => o.legacyId === legacyId)) {
+                    // A sealed retry above must still work after the original offer disappears.
+                if (body.spawnedAt !== undefined && body.spawnedAt !== offer.spawnedAt) {
+                    return { status: 200, body: { ok: false, reason: 'offer-changed' } };
+                }
+                if (!offer.offers.some((o) => o.legacyId === legacyId)) {
                         return { status: 200, body: { ok: false, reason: 'not-offered' } };
                     }
                     const rec = await kv.get<Record<string, unknown>>(`save:${playerName}`);

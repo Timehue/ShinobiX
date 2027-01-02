@@ -99,3 +99,17 @@ test('interest rejects incomplete credits and retains the server refusal reason'
     t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true, eligible: false, claimed: 0, reason: 'cooldown', nextClaimAt: 1000, _saveVersion: 5 }));
     assert.deepEqual((await claimBankInterest('Ninja')).data, { ok: true, eligible: false, claimed: 0, reason: 'cooldown', nextClaimAt: 1000, _saveVersion: 5 });
 });
+
+test('bank writes have a deadline even if no response headers ever arrive', async t => {
+    const signal = AbortSignal.abort(new DOMException('Bank response lost', 'TimeoutError'));
+    t.mock.method(AbortSignal, 'timeout', () => signal);
+    const sent: Array<string | undefined> = [];
+    t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+        sent.push(JSON.parse(String(init.body)).requestId);
+        init.signal?.throwIfAborted();
+        return Response.json(valid);
+    });
+    await assert.rejects(transferBankRyo('Ninja', 'deposit', 300, requestId), { name: 'TimeoutError' });
+    await assert.rejects(claimBankInterest('Ninja'), { name: 'TimeoutError' });
+    assert.equal(sent[0], requestId);
+});

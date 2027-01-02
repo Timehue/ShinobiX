@@ -1,7 +1,7 @@
 import { kv as realKv, type KvLike } from '../_storage.js';
 import { safeName } from '../_utils.js';
 import { aiFightTokenExpiresAt, aiFightTokenKey, AI_FIGHT_EXTENDED_MAX_SECONDS, type AiFightToken } from './_ai-fight-token.js';
-import { worldAiActiveKey } from './_world-ai-fight.js';
+import { worldAiActiveKey, worldAiChainKey, WORLD_AI_CHAIN_TTL_SECONDS, type WorldAiChainLease } from './_world-ai-fight.js';
 
 /*
  * An AI fight's reward token, its active pointer and any raid reservation were
@@ -51,7 +51,19 @@ export async function extendAiFightAuthority(
         if (until <= current) continue;
         const ex = Math.max(60, Math.ceil((until - now) / 1000));
         if (!await store.compareSet(tokenKey, token, { ...token, extendedUntil: until }, { ex })) continue;
-        await store.compareSet(pointerKeys[i], pointer, pointer, { ex });
+        const held = await store.compareSet(pointerKeys[i], pointer, pointer, { ex });
+        const wave = token.worldContext;
+        if (held && wave?.chainId && (wave.kind === 'wanderer-ambush' || wave.kind === 'hunt-pack')) {
+            // A long turn can carry this session beyond the original chain lifetime.
+            // Only refresh the same unreported wave. A later wave owns its own expiry.
+            const key = worldAiChainKey(slug, wave.kind, wave.sourceId);
+            const cursor = await store.get<WorldAiChainLease>(key);
+            if (cursor?.status === 'active' && cursor.chainId === wave.chainId && cursor.kind === wave.kind
+                && cursor.sourceId === wave.sourceId && cursor.sector === wave.sector
+                && cursor.nextStage === wave.stage && cursor.inFlightStage === wave.stage) {
+                await store.compareSet(key, cursor, cursor, { ex: Math.max(ex, WORLD_AI_CHAIN_TTL_SECONDS) });
+            }
+        }
         if (typeof token.raidTokenId === 'string' && token.raidTokenId) {
             const raidKey = `raid-token:${slug}:${token.raidTokenId}`;
             const raid = await store.get<{ status?: unknown; aiFightToken?: unknown; sessionId?: unknown }>(raidKey);

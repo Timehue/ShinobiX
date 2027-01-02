@@ -16,8 +16,9 @@ import { kv } from '../_storage.js';
 import { withKvLock, type LockOptions } from '../_lock.js';
 import { readSoloPveSession, soloPveSessionKey, writeSoloPveSession } from './_store.js';
 import { DUNGEON_HOLD_LOSS_HP_PCT, dungeonCardWasWon, dungeonHoldLosses, dungeonPetWasWon } from '../dungeon/_proof-state.js';
+import { continueSoloPveExchange } from './_engine.js';
 import { breakBossHoldByProof, bossHoldRaised } from './_boss-hold.js';
-import type { SoloPveSession } from './_session.js';
+import { recordSoloPveStep, type SoloPveSession } from './_session.js';
 
 /** Which hold duels the run has won, and how many of each it has lost. */
 export type BossHoldProofs = { card: boolean; pet: boolean; losses?: { card: number; pet: number } };
@@ -26,7 +27,8 @@ export type BossHoldProofs = { card: boolean; pet: boolean; losses?: { card: num
 export type BossHoldProofReader = (ownerSlug: string, runToken: string) => Promise<BossHoldProofs>;
 
 export const readBossHoldProofs: BossHoldProofReader = async (ownerSlug, runToken) => {
-    const save = await kv.get<Record<string, unknown>>(`save:${ownerSlug}`).catch(() => null);
+    // A transient failure must not waive the cost of duels already lost.
+    const save = await kv.get<Record<string, unknown>>(`save:${ownerSlug}`);
     const character = save?.character && typeof save.character === 'object' && !Array.isArray(save.character)
         ? save.character as Record<string, unknown>
         : null;
@@ -77,17 +79,17 @@ export async function settleRaisedBossHolds(
     const hold = session.bossHold!;
     if (!hold.runToken || !hold.proof) return false;
     const proofs = await readProofs(session.ownerSlug, hold.runToken);
-    // Lost tries are paid for first, so a loss before the win still costs.
-    let changed = chargeLostHoldDuels(session, proofs);
-    if (session.status !== 'active') return changed;
-    // A broken Hold lets the next rise un-raised; it is raised again only when
-    // the boss reaches its floor, so one pass here breaks at most the one that
-    // waits. The loop guards a seal that put two Holds at the same floor.
-    for (let guard = 0; guard < 4 && bossHoldRaised(session); guard++) {
-        const proof = session.bossHold!.proof!;
-        if (session.bossHold!.runToken !== hold.runToken || !proofs[proof]) break;
-        if (!breakBossHoldByProof(session, proof)) break;
+    let changed = false;
+    // Completing the interrupted turn can raise the next Hold. Apply only
+    // its own unpaid losses, before checking for its own proof.
+    for (let guard = 0; guard < 4 && session.status === 'active' && bossHoldRaised(session); guard++) {
+        const pending = session.bossHold!;
+        if (pending.runToken !== hold.runToken || !pending.proof) break;
+        if (chargeLostHoldDuels(session, proofs)) changed = true;
+        if (session.status !== 'active' || !proofs[pending.proof]) break;
+        if (!breakBossHoldByProof(session, pending.proof)) break;
         changed = true;
+        continueSoloPveExchange(session, 'hold');
     }
     return changed;
 }
@@ -104,7 +106,8 @@ export type BreakAtRestDeps = {
  * The state read's half: under the session lock, re-read the parked fight and
  * break any raised Hold its run has won, as a new session version. Returns the
  * session as stored afterwards (unchanged when nothing broke), or null when it
- * is gone. The expiry is left alone: only an action refreshes it.
+ * is gone. Polling never extends an active fight. A knockout retains the
+ * same settlement evidence and lifetime as a knockout on a move.
  */
 export async function breakRaisedBossHoldsAtRest(sessionId: string, deps: BreakAtRestDeps = {}): Promise<SoloPveSession | null> {
     const read = deps.read ?? readSoloPveSession;
@@ -115,7 +118,9 @@ export async function breakRaisedBossHoldsAtRest(sessionId: string, deps: BreakA
         const session = await read(sessionId);
         if (!session || session.status !== 'active' || session.expiresAt <= now()) return session;
         if (!(await settleRaisedBossHolds(session, deps.readProofs ?? readBossHoldProofs))) return session;
-        const next: SoloPveSession = { ...session, version: session.version + 1 };
+        const next: SoloPveSession = session.terminalReason
+            ? recordSoloPveStep(session, session, `hold-${session.terminalReason}-v${session.version + 1}`, now())
+            : { ...session, version: session.version + 1 };
         await write(next);
         return next;
     }, { failClosed: true, ttlSec: 10 });

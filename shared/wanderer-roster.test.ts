@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FESTIVAL_SECTOR } from './sector-geo.js';
 import {
+    banditAmbushReady,
     WANDERER_ARCHETYPES,
     WANDERER_BUCKET_MS,
     WANDERER_GRID,
@@ -286,4 +287,9 @@ test('the server resolves a night ninja at night, briefly after dawn, and never 
     assert.equal(nightWandererAt(sector, BUCKET, DAWN), null);
     assert.equal(resolveWandererById(w.id, DAWN + NIGHT_WANDERER_GRACE_MS + 1), null);
     assert.equal(resolveWandererById(w.id, NOON), null);
+});
+
+test('the road ambush starts at exactly five wins', () => {
+    for (const wins of [0, 1, 4, -1, null, undefined, NaN, Infinity, 'invalid']) assert.equal(banditAmbushReady(wins), false);
+    for (const wins of [5, '5', 6, 100]) assert.equal(banditAmbushReady(wins), true);
 });

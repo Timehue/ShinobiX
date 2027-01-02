@@ -95,6 +95,16 @@ test("evolvePet mirror: applies deltas, preserves id + element, advances stage",
     assert.equal(legendary.moveRange, 4); // +1 at legendary
 });
 
+test("older saves retain numbered stages while empty fields fall back to rarity", () => {
+    for (const stage of [null, "", " ", false]) {
+        const saved = pet({ rarity: "rare", evolutionStage: stage as unknown as Pet["evolutionStage"] });
+        assert.equal(nextEvolution(saved)?.stage, 2);
+    }
+    const saved = pet({ rarity: "rare", evolutionStage: "0" as unknown as Pet["evolutionStage"] });
+    assert.equal(currentStage(saved), 0);
+    assert.equal(nextEvolution(pet({ id: "toString" })), null);
+});
+
 test("nextEvolution + petVisualId track the stage", () => {
     assert.equal(nextEvolution(pet({ rarity: "standard" }))?.rarity, "rare");
     assert.equal(nextEvolution(pet({ rarity: "rare", evolutionStage: 1 }))?.rarity, "legendary");

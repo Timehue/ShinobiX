@@ -50,7 +50,7 @@ export function HollowGateBossCinematic({
                     <h2 id={`hg-boss-${mode}-title`}>{title}</h2>
                     <p id={`hg-boss-${mode}-body`}>{body}</p>
                     {runSummary && <details className="hg-run-summary">
-                        <summary>Run summary</summary>
+                        <summary>Floor summary</summary>
                         <dl>{runSummary.split('\n').map(line => {
                             const split = line.indexOf(': ');
                             return split < 0 ? null : <div key={line}>

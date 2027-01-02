@@ -62,6 +62,8 @@ test("accepting Senna's rift travels to the sealed destination instead of openin
     assert.match(accept, /if \(!presentation\.isCurrent\(\)\) return/);
     assert.match(accept, /if \(onServerVersion\?\.\(resp\._saveVersion\) === false\) return/);
     assert.match(accept, /const sealedSector = resp\.activeRiftQuest\.targetSector/);
+    assert.match(accept, /const atGiver = captureSectorAction\(getWorldPosition\(\)\.sector\)/);
+    assert.match(accept, /if \(atGiver\(\)\) \{[\s\S]*?triggerTravelPoint\(/);
     assert.match(accept, /triggerTravelPoint\(playableFieldObjectiveSector\(sealedSector\)\)/);
     assert.doesNotMatch(accept, /setSelectedSector\(/);
 

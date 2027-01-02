@@ -381,6 +381,23 @@ describe('fallbacks', () => {
         assert.equal(ledgerMod.classifyCurrencyLedger(saveRecord(5, { ryo: 10 }), row), 'match');
     });
 
+    test('DISABLE_CURRENCY_LEDGER_ATOMIC=1 still lands a payout proof with its save, or neither', async () => {
+        process.env.DISABLE_CURRENCY_LEDGER_ATOMIC = '1';
+        const before = saveRecord(4);
+        await store.set(SAVE, before);
+        const paid = saveRecord(5, { ryo: 250 });
+        const proof = { key: 'sector:contract:receipt:coinkeeper:job-1', expected: null, value: { paid: 250 } };
+        const { store: s, calls } = spied(store);
+        assert.equal(await commit(s, before, paid, { atomicProof: proof }), true);
+        assert.equal(calls.some((c) => c === `compareSetMany:${SAVE},${proof.key}`), true, 'the ledger row stays out of the transaction');
+        assert.deepEqual(await store.get(proof.key), proof.value);
+        assert.equal(ledgerMod.classifyCurrencyLedger(paid, await store.get<Rec>(LEDGER)), 'match');
+        // The receipt now exists, so the same payout cannot commit a second time.
+        const stored = await store.get<Rec>(SAVE);
+        assert.equal(await commit(store, stored, saveRecord(6, { ryo: 500 }), { atomicProof: proof }), false);
+        assert.deepEqual(await store.get(SAVE), stored);
+    });
+
     test('a store without multi-key support (a test fake) gets the plain compare-and-set', async () => {
         const before = saveRecord(4);
         let stored: unknown = before;
@@ -429,4 +446,89 @@ describe('deploy overlap', () => {
         assert.deepEqual(ledgerMod.compareLedger(saveRecord(8, { ryo: 5 }), row), { status: 'match' });
         assert.deepEqual(ledgerMod.compareLedger(saveRecord(9, { ryo: 5 }), row).status, 'stale');
     });
+});
+
+test('a clan release can remove this player only from the saved clan and cannot replace a player save', async () => {
+    const before = saveRecord(7, { clan: 'Reed Marsh' });
+    const next = saveRecord(8, { clan: null });
+    const key = 'save:clan-reedmarsh';
+    const member = { name: 'Coinkeeper' };
+    const roster = { name: 'Reed Marsh', members: [member] };
+    const released = { ...roster, members: [] };
+    const change = { key, expected: roster, value: released };
+    await store.set(SAVE, before);
+    await store.set(key, roster);
+    for (const invalid of [
+        { ...change, key: 'save:someoneelse' }, { ...change, key: 'save:clan-other' },
+        { ...change, value: roster }, { ...change, value: { ...released, name: 'Other' } },
+        { ...change, value: { ...released, character: { name: 'Other' } } },
+    ]) await assert.rejects(commit(store, before, structuredClone(next), { clanRelease: invalid }), /Invalid clan/);
+    await assert.rejects(commit(store, before, saveRecord(8, { clan: 'Other' }), { clanRelease: change }), /Invalid clan/);
+    await assert.rejects(commit(store, before, structuredClone(next), { atomicProof: change }), /Invalid atomic/);
+    assert.equal(await commit(store, before, structuredClone(next), {
+        clanRelease: { ...change, expected: { ...roster, level: 3 } },
+    }), false, 'a roster conflict prevents the player write');
+    assert.deepEqual(await store.get(SAVE), before);
+    assert.deepEqual(await store.get(key), roster);
+    assert.equal(await commit(store, before, next, { clanRelease: change }), true);
+    assert.deepEqual(await store.get(key), released);
+    assert.deepEqual(await store.get(SAVE), next);
+});
+
+test('a job can be consumed only once and in the same commit as its payment', async () => {
+    for (const paid of [false, true]) {
+        const key = 'courier:coinkeeper';
+        const expected = { id: 'outbound' };
+        const proof = { key, expected, consume: true } as const;
+        const before = saveRecord(paid ? 3 : 1);
+        const next = saveRecord(paid ? 4 : 2, { ryo: paid ? 1_100 : 1_000 });
+        await store.set(SAVE, before);
+        await store.set(key, { id: 'newer' });
+        assert.equal(await commit(store, before, next, { atomicProof: proof }), false);
+        assert.deepEqual(await store.get(SAVE), before);
+        assert.deepEqual(await store.get(key), { id: 'newer' });
+        await store.set(key, expected);
+        assert.equal(await commit(store, before, next, { atomicProof: proof }), true);
+        assert.equal(await store.get(key), null);
+        const stored = await store.get<Rec>(SAVE);
+        assert.equal(await commit(store, stored, saveRecord(5, { ryo: 1_200 }), { atomicProof: proof }), false);
+        assert.deepEqual(await store.get(SAVE), stored);
+    }
+});
+
+test('the save-key writer commits the matching ledger and refuses an out-of-date caller', async () => {
+    const before = saveRecord(1);
+    const after = saveRecord(2, { ryo: 1_040 });
+    await store.set(SAVE, before);
+    assert.equal(commitMod.playerNameOfSaveKey(SAVE), 'coinkeeper');
+    assert.equal(commitMod.playerNameOfSaveKey('coinkeeper'), 'coinkeeper');
+    assert.equal(await commitMod.commitPlayerSave(store, SAVE, before, after), true);
+    const ledger = await store.get<Rec>(LEDGER);
+    assert.equal(ledgerMod.classifyCurrencyLedger(after, ledger), 'match');
+    assert.equal(await commitMod.commitPlayerSave(store, SAVE, before, saveRecord(3, { ryo: 1_090 })), false);
+    assert.deepEqual(await store.get(SAVE), after);
+    assert.deepEqual(await store.get<Rec>(LEDGER), ledger);
+});
+
+test('an exact mission payment recovers a lost payment reply only from its own saved result', async () => {
+    const expected = saveRecord(1);
+    const intended = saveRecord(2, { ryo: 1_100 });
+    await store.set(SAVE, expected);
+    const commit = { playerName: 'Coinkeeper', saveKey: SAVE, expected, intended };
+    const lost: Store = {
+        ...store,
+        compareSetMany: async ops => {
+            await store.compareSetMany!(ops);
+            throw new Error('payment-reply-lost');
+        },
+    };
+    await commitMod.commitPlayerSaveExact(lost, commit);
+    assert.deepEqual(await store.get(SAVE), intended);
+    assert.equal(ledgerMod.classifyCurrencyLedger(intended, await store.get<Rec>(LEDGER)), 'match');
+    const different = saveRecord(2, { ryo: 1_200 });
+    await assert.rejects(commitMod.commitPlayerSaveExact(store, { ...commit, intended: different }), /kv-compare-set-unconfirmed/);
+    await assert.rejects(commitMod.commitPlayerSaveExact({
+        ...store, compareSetMany: async () => { throw new Error('payment-write-refused'); },
+    }, { ...commit, expected: intended, intended: saveRecord(3, { ryo: 1_300 }) }), /payment-write-refused/);
+    assert.deepEqual(await store.get(SAVE), intended);
 });

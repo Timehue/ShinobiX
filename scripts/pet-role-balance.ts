@@ -1,12 +1,11 @@
 /*
- * Headless role-balance harness for the LIVE 1v1 pet battle engine
- * (runPetArenaBattle). Validates that the native-role base-stat LEAN doesn't make
- * any role dominate — Claude can't playtest, so this gives hard win-rate numbers.
+ * Compatibility check for the retired 1v1 arena simulator. Use
+ * scripts/showdown-balance.mjs for current turn-based Showdown battles.
  *
  * Run:  node --import tsx scripts/pet-role-balance.ts
  *
  * For every ordered role pair (A vs B) it runs a representative set of real pool
- * pets of each role across many seeds and reports A's win rate. A balanced system:
+ * pets of each role across many seeds and reports A’s score in the player seat. A balanced system:
  *   • each role's OVERALL win rate ≈ 50%
  *   • no single pair wildly lopsided beyond element/rng noise (~40–60%).
  * Element type-advantage (Fire>Wind>…) adds real noise, so reps span elements.
@@ -14,7 +13,7 @@
  * The computation is exposed as the pure `roleBalanceReport()` so the colocated
  * `pet-role-balance.test.ts` can assert win-rate BANDS (a balance ratchet, like
  * App.size.test.ts) without re-implementing the sim. The console output below is
- * a thin main() wrapper, kept identical to the previous script behaviour.
+ * a thin wrapper around those same results.
  */
 import { runPetArenaBattle } from "../shinobij.client/src/lib/pet-battle-sim";
 import { balanceBuiltInPetTemplate } from "../shinobij.client/src/lib/pet-balance";
@@ -37,9 +36,9 @@ function repsFor(role: PetRole, repCount: number): Pet[] {
 }
 
 export interface RoleBalanceReport {
-    /** matrix[a][b] = fraction of battles role A wins vs role B (diagonal = 0.5). */
+    /** Player-side score for A against B. Draws earn half and the diagonal is fixed at 0.5. */
     matrix: Record<PetRole, Record<PetRole, number>>;
-    /** overall[a] = role A's average win rate vs the OTHER three roles. */
+    /** overall[a] = role A’s average score in the player seat against the other three roles. */
     overall: Record<PetRole, number>;
     seeds: number;
     reps: number;
@@ -57,7 +56,7 @@ export function roleBalanceReport(opts: { seeds?: number[]; reps?: number } = {}
         sage: repsFor("sage", repCount),
     };
 
-    // A vs B: fraction of battles A wins (draws count 0.5), averaged over reps × seeds.
+    // Each row takes the player seat. Reversing the roles runs a different set of fights.
     function winRate(a: PetRole, b: PetRole): number {
         let aw = 0, n = 0;
         for (const pa of reps[a]) for (const pb of reps[b]) for (const seed of seeds) {
@@ -81,13 +80,14 @@ export function roleBalanceReport(opts: { seeds?: number[]; reps?: number } = {}
 }
 
 function printReport(r: RoleBalanceReport): void {
-    console.log(`pet-role-balance — rare tier, ${r.reps} reps/role, ${r.seeds} seeds\n`);
+    console.log(`Retired 1v1 arena compatibility check — rare tier, ${r.reps} reps/role, ${r.seeds} seeds\n`);
+    console.log("Player-side score by role. A draw counts half. The diagonal is fixed at 50%.");
     const hdr = "vs".padEnd(10) + ROLES.map((role) => role.slice(0, 8).padStart(9)).join("");
     console.log(hdr);
     for (const a of ROLES) {
         console.log(a.padEnd(10) + ROLES.map((b) => `${(r.matrix[a][b] * 100).toFixed(0)}%`.padStart(9)).join(""));
     }
-    console.log("\noverall win rate (vs the other 3 roles):");
+    console.log("\noverall player-side score (vs the other 3 roles):");
     for (const a of ROLES) {
         console.log(`  ${a.padEnd(10)} ${(r.overall[a] * 100).toFixed(1)}%`);
     }

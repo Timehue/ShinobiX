@@ -1,20 +1,21 @@
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import "../styles/pet-battle-theme.css";
-import { useState, useCallback, useRef, useEffect, lazy, Suspense } from "react";
+import { useState, useCallback, useRef, useEffect, useLayoutEffect, lazy, Suspense } from "react";
 import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
+import { activeCarriedPets } from "../lib/entitlements";
 import { CardClashDuel } from "./CardClashDuel";
 import { PetArenaCard } from "../components/PetBattleAvatar";
 import { ExpeditionHeading } from '../components/underground/ExpeditionUI';
 import { type TileCard } from "../data/tile-cards";
-import { isPetOnExpedition, petDisplayName } from "../lib/pet";
+import { petDisplayName } from "../lib/pet";
 import { primePetSfx } from "../lib/pet-sfx";
-import { startBattleMusic } from "../lib/pet-music";
 import { applyVnTextVars, vnTextVarsFor, defaultVnScene, hidePlayerPortraitDuringNarration, splitDialogueLine, vnSceneCaption } from "../lib/vn";
 import { rewardSummary } from "../lib/currency";
 import { hiddenDungeonVnEvent } from "../data/vn-events";
 import { CinematicVisualNovelStage } from "../components/CinematicVisualNovelStage";
-import { activeCarriedPets } from "../lib/entitlements";
+import { dungeonPetResumeId, petChallengeChoices } from "../lib/dungeon-pet-entry";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
 import { dungeonRunIsElemental, dungeonStagePage, resolveDungeonStage } from "../lib/dungeon-stage";
 import { resolveDungeonSpeakerPortrait } from "../lib/ai-fight-art";
 import { useVerifiedSharedArt, useVnArtwork } from '../lib/useVnArtwork';
@@ -24,6 +25,7 @@ import { isLowEndMobile, prefersReducedMotion } from '../lib/device-tier';
 import { claimVnAction } from '../lib/vn-action-gate';
 import {
     startAuthoredEncounter,
+    savedDungeonPetOutcome,
     submitShowdownTurn,
     forfeitShowdown,
     type ShowdownCommand,
@@ -49,6 +51,7 @@ export function DungeonEncounter({
     onTileWin,
     onPetWin,
     onClaimReward,
+    pendingAction,
     onLeave,
     sharedImages = {},
 }: {
@@ -68,6 +71,7 @@ export function DungeonEncounter({
     onTileWin: () => void;
     onPetWin: () => void | Promise<void>;
     onClaimReward: () => void | Promise<void>;
+    pendingAction?: "abandon" | "settle";
     onLeave: () => void | Promise<void>;
     sharedImages?: Record<string, string>;
 }) {
@@ -150,9 +154,10 @@ export function DungeonEncounter({
                 <p>{elemental
                     ? "You beat the Card Guardian and the Beast Guardian, broke both Holds, and defeated the Warden."
                     : "You defeated the Warden, won the Chronicle Showdown, and beat the Rare Beast."} Reopen this dungeon if your claim is interrupted.</p>
-                <div className="expedition-actions">
-                    <button className="danger-button" onClick={onLeave}>Abandon dungeon</button>
-                    <button className="admin-button" onClick={onClaimReward}>Claim dungeon reward</button>
+                {pendingAction && <p role="status">{pendingAction === "settle" ? "Collecting your reward…" : "Leaving the dungeon…"}</p>}
+                <div className="expedition-actions" aria-busy={!!pendingAction}>
+                    <button className="danger-button" disabled={!!pendingAction} onClick={onLeave}>Abandon dungeon</button>
+                    <button className="admin-button" disabled={!!pendingAction} onClick={onClaimReward}>Claim dungeon reward</button>
                 </div>
             </div>
         );
@@ -222,98 +227,157 @@ export function DungeonRareBeastBattle({ character, dungeonRunToken, onVersioned
  * so the dungeon run's own settle endpoint and the event's completion stay the
  * only things that grant anything.
  */
-export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharacter, sharedImages = {}, encounter, enemyOwner = "Dungeon Beast", dungeonPetImage }: { character: Character; onWin: () => void | Promise<void>; onLeave: () => void | Promise<void>; onVersionedCharacter?: (character: Character, saveVersion: number) => boolean; sharedImages?: Record<string, string>; encounter: ShowdownEncounterRef; enemyOwner?: string; dungeonPetImage?: string }) {
+type DungeonPetBattleProps = {
+    character: Character; onWin: () => void | Promise<void>; onLeave: () => void | Promise<void>; onCancel?: () => void;
+    onVersionedCharacter?: (character: Character, saveVersion: number) => boolean; sharedImages?: Record<string, string>;
+    encounter: ShowdownEncounterRef; enemyOwner?: string; dungeonPetImage?: string;
+};
+
+export function DungeonPetBattle(props: DungeonPetBattleProps) {
+    const { encounter } = props;
+    const key = encounter.kind === "dungeon-seal"
+        ? [props.character.name, encounter.kind, encounter.runToken, encounter.slot]
+        : [props.character.name, encounter.kind, encounter.eventId, encounter.petId, encounter.difficulty];
+    return <DungeonPetBattleSession key={JSON.stringify(key)} {...props} />;
+}
+
+function DungeonPetBattleSession({ character, onWin, onLeave, onCancel, onVersionedCharacter, sharedImages = {}, encounter, enemyOwner = "Dungeon Beast", dungeonPetImage }: DungeonPetBattleProps) {
+    const breedingParents = useBreedingParentIds(character);
     const eligiblePets = activeCarriedPets<Pet>(character);
-    const defaultPetId = eligiblePets.find((pet) => pet.id === character.activePetId)?.id ?? eligiblePets[0]?.id ?? "";
-    const [chosenPetId, setChosenPetId] = useState(defaultPetId);
-    const selectedPet = eligiblePets.find((pet) => pet.id === chosenPetId) ?? eligiblePets[0];
+    const choices = petChallengeChoices(eligiblePets, breedingParents);
+    const resumeSessionId = dungeonPetResumeId(character.activeDungeonRun, encounter);
+    const [chosenPetId, setChosenPetId] = useState("");
+    const selected = choices.find(({ pet }) => pet.id === chosenPetId)
+        ?? choices.find(choice => !choice.reason) ?? choices[0];
+    const selectedPet = selected?.pet;
+    const locked = !resumeSessionId && (!selected || !!selected.reason);
+    const storyEvent = encounter.kind === "story-event";
+    const hold = encounter.kind === "dungeon-seal" && encounter.slot === "hold";
     const [starting, setStarting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [battle, setBattle] = useState<{ state: ShowdownStateView; key: number } | null>(null);
-    const battleKey = useRef(1);
+    const battleKey = useRef(0);
+    const opening = useRef(false);
+    const conceding = useRef(false);
+    const [forfeiting, setForfeiting] = useState(false);
+    const mounted = useRef(false);
+    useLayoutEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
     // A ref, not state: onExit can fire in the same tick as onFinished (an
     // exit-forfeit settles then leaves), so a state write would still be stale
     // when it is read.
     const outcome = useRef<"win" | "loss" | null>(null);
 
     async function startBattle() {
-        if (!selectedPet || starting) return;
-        if (isPetOnExpedition(selectedPet)) {
-            setError(`${petDisplayName(selectedPet)} is exploring and cannot battle right now.`);
-            return;
+        if (opening.current || locked || !mounted.current) return;
+        opening.current = true;
+        try { await openBattle(); }
+        finally {
+            opening.current = false;
+            if (mounted.current) setStarting(false);
         }
+    }
+
+    async function openBattle() {
         primePetSfx(); // unlock the audio context inside the click gesture
-        startBattleMusic(); // rotate to a fresh battle track
+        // The mounted showdown starts its own score after the encounter is confirmed.
         setStarting(true);
         setError(null);
-        const result = await startAuthoredEncounter(character.name, selectedPet.id, encounter);
+        const request = encounter.kind === "dungeon-seal" && resumeSessionId
+            ? { ...encounter, resumeSessionId } : encounter;
+        const result = await startAuthoredEncounter(character.name, selectedPet?.id ?? "", request);
+        if (!mounted.current) return;
         if ("error" in result) {
-            setStarting(false);
             setError(result.error);
             return;
         }
         if (result.character && result._saveVersion !== undefined
             && onVersionedCharacter && !onVersionedCharacter(result.character as Character, result._saveVersion)) {
-            setStarting(false); setError("Reopen the Dungeon to recover its recorded battle."); return;
+            setError("Reopen the Dungeon to recover its recorded battle."); return;
         }
-        if ('completed' in result) { setStarting(false); outcome.current = 'win'; void onWin(); return; }
-        // Reopening adopts the sealed lead, even if the picker changed meanwhile.
-        const sealedPet = eligiblePets.find(pet => pet.id === result.state.player[0]?.id) ?? selectedPet;
-        setChosenPetId(sealedPet.id);
+        if ('completed' in result) { outcome.current = 'win'; void onWin(); return; }
+        // A resumed fighter can have moved to the Sanctuary. The sealed view
+        // supplies its identity if the roster no longer contains it.
         // The sealed beast is only named by the response, so its model can only
         // be warmed here — and the renderer suspends an unwarmed one into
         // nothing rather than a placeholder. Imported dynamically to match the
         // lazy PetShowdownBattle above: this screen keeps three/drei out of its
         // eager chunk, and a static import here would undo that.
         await import("../lib/pet-model-preload")
-            // Use the same eligible sealed lead as the renderer, including resumes.
-            .then((m) => m.warmShowdownModels(result.state, [sealedPet]))
+            .then((m) => m.warmShowdownModels(result.state, eligiblePets))
             .catch(() => undefined);
-        setStarting(false);
-        outcome.current = null;
-        setBattle({ state: result.state, key: battleKey.current++ });
+        if (!mounted.current) return;
+        outcome.current = result.state.outcome ?? null;
+        setBattle({ state: result.state, key: ++battleKey.current });
     }
 
-    const sessionId = battle?.state.sessionId ?? null;
     const submitTurn = useCallback(
         async (commands: ShowdownCommand[], expectedRound: number) => {
-            if (!sessionId) return null;
+            if (!mounted.current || !battle || battle.key !== battleKey.current || conceding.current) return null;
+            const { sessionId, player } = battle.state;
             const result = await submitShowdownTurn(character.name, sessionId, commands, expectedRound);
-            if (result && 'state' in result && result.character && result._saveVersion !== undefined
+            if (!mounted.current || battle.key !== battleKey.current) return null;
+            if (!result || !('state' in result)) return result;
+            if (result.state.finished && encounter.kind === "dungeon-seal") {
+                const recorded = savedDungeonPetOutcome(result.character, encounter, sessionId, player[0].id);
+                if (!recorded || recorded !== result.state.outcome || result.state.player[0].id !== player[0].id) return null;
+            }
+            if (result.character && result._saveVersion !== undefined
                 && onVersionedCharacter && !onVersionedCharacter(result.character as Character, result._saveVersion)) return null;
             return result;
         },
-        [character.name, sessionId, onVersionedCharacter],
+        [character.name, battle, encounter, onVersionedCharacter],
     );
-    // A forfeit is recorded as a defeat before leaving, so quitting
-    // a losing seal can never advance it.
-    async function forfeit() {
-        if (sessionId && !(await forfeitShowdown(character.name, sessionId,
-            onVersionedCharacter ? (snapshot, version) => onVersionedCharacter(snapshot as Character, version) : undefined))) {
-            setError("The concession could not be recorded. Retry before leaving."); return;
-        }
-        outcome.current = "loss";
+
+    function exitBattle() {
+        if (!mounted.current || !battle || battle.key !== battleKey.current) return;
+        battleKey.current++;
         setBattle(null);
-        void onLeave();
+        void (outcome.current === "win" ? onWin() : onLeave());
+    }
+
+    // A finishing turn may have reached the server before the concession.
+    async function forfeit() {
+        if (!mounted.current || !battle || battle.key !== battleKey.current || conceding.current) return;
+        conceding.current = true;
+        setForfeiting(true);
+        setError(null);
+        const { sessionId, player } = battle.state;
+        try {
+            const confirmed = await forfeitShowdown(character.name, sessionId, storyEvent ? undefined : (snapshot, version) => {
+                if (!mounted.current || battle.key !== battleKey.current) return false;
+                const recorded = savedDungeonPetOutcome(snapshot, encounter, sessionId, player[0].id);
+                if (!recorded || (onVersionedCharacter && !onVersionedCharacter(snapshot as Character, version))) return false;
+                outcome.current = recorded;
+                return true;
+            });
+            if (!mounted.current || battle.key !== battleKey.current) return;
+            if (!confirmed) { setError("The concession could not be recorded. Retry before leaving."); return; }
+            exitBattle();
+        } finally {
+            conceding.current = false;
+            if (mounted.current) setForfeiting(false);
+        }
     }
 
     if (!battle) {
-        const locked = !selectedPet || isPetOnExpedition(selectedPet);
-        const storyEvent = encounter.kind === "story-event";
         return (
             <div className="card expedition-ui expedition-sheet pet-battle-theme pet-battle-lobby" data-encounter={storyEvent ? "story" : "seal"}>
-                <ExpeditionHeading icon="petTamer" label={enemyOwner}>{storyEvent ? "Companion Challenge" : "Rare Beast Seal"}</ExpeditionHeading>
-                {eligiblePets.length > 1 && (
+                <ExpeditionHeading icon="petTamer" label={enemyOwner}>{storyEvent ? "Companion Challenge" : hold ? "Beast Hold" : "Rare Beast Seal"}</ExpeditionHeading>
+                {!resumeSessionId && choices.length > 1 && (
                     <label className="expedition-pick">Choose your pet
-                        <select value={chosenPetId} onChange={e => setChosenPetId(e.target.value)}>
-                            {eligiblePets.map(p => (
-                                <option key={p.id} value={p.id}>{p.nickname ?? p.name} (Lv {p.level} · {p.rarity})</option>
+                        <select disabled={starting} value={selectedPet?.id} onChange={e => { setChosenPetId(e.target.value); setError(null); }}>
+                            {choices.map(({ pet, reason }) => (
+                                <option key={pet.id} value={pet.id}>{petDisplayName(pet)} (Lv {pet.level} · {pet.rarity}){reason && ` · ${reason}`}</option>
                             ))}
                         </select>
                     </label>
                 )}
-                {!selectedPet ? <p>{storyEvent ? "Bring a companion to face this challenge." : "You need at least one pet to complete this seal."}</p>
-                    : locked ? <p>{petDisplayName(selectedPet)} is away exploring. Choose another pet or wait for it to return.</p>
+                {resumeSessionId ? <p>Resume the battle with the companion already on the field.</p>
+                    : !selectedPet ? <p>{storyEvent ? "Bring a companion to face this challenge." : "You need at least one pet to complete this seal."}</p>
+                    : selected.reason ? <p>{petDisplayName(selectedPet)} · {selected.reason}</p>
                     : <div className="pet-arena-grid">
                         <PetArenaCard owner="You" pet={selectedPet} sharedImages={sharedImages} />
                         {/* The server reveals the beast and its stats when this seal opens. */}
@@ -331,9 +395,9 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
                     </div>}
                 {error && <p role="alert">{error}</p>}
                 <div className="expedition-actions">
-                    <button className="danger-button" onClick={onLeave}>{storyEvent ? "Leave encounter" : "Leave dungeon"}</button>
+                    <button className="danger-button" disabled={starting} onClick={onCancel ?? onLeave}>{storyEvent ? "Leave encounter" : hold ? "Back to the Hold" : "Leave dungeon"}</button>
                     {!locked && <button disabled={starting} onClick={() => void startBattle()}>
-                        {starting ? (storyEvent ? "Preparing battle…" : "Breaking the seal…") : "Start pet battle"}
+                        {starting ? "Preparing battle…" : resumeSessionId ? "Resume pet battle" : "Start pet battle"}
                     </button>}
                 </div>
             </div>
@@ -344,11 +408,10 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
     // finishing turn, never from anything decided here.
     return (
         <Suspense fallback={<div className="summary-box" style={{ padding: "2rem", textAlign: "center", color: "var(--sj-text-secondary)" }}>Loading the arena…</div>}>
-            {error && <div role="alert" className="pet-battle-record-error pet-battle-theme">{error}</div>}
             <PetShowdownBattle
                 key={battle.key}
                 initialState={battle.state}
-                playerPets={[selectedPet]}
+                playerPets={eligiblePets}
                 // Admin-uploaded dungeon art still dresses the boss: the server
                 // names the species it built, so the portrait is overlaid onto
                 // that species' art key for this fight only.
@@ -357,10 +420,11 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
                     : sharedImages}
                 submitTurn={submitTurn}
                 onForfeit={forfeit}
-                onFinished={(result) => { outcome.current = result; }}
-                onExit={() => { setBattle(null); void (outcome.current === "win" ? onWin() : onLeave()); }}
+                forfeitStatus={{ pending: forfeiting, error }}
+                onFinished={(result) => { if (battle.key === battleKey.current) outcome.current = result; }}
+                onExit={exitBattle}
                 hideRematch
-                exitLabel="Continue dungeon"
+                exitLabel={storyEvent ? "Return to story" : hold ? "Return to boss" : "Continue dungeon"}
                 onRematch={() => {}}
             />
         </Suspense>

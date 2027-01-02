@@ -4,6 +4,7 @@ import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { GameItem } from '../types/combat';
 import { Modal } from './ui/Modal';
 import { getAllItems } from '../lib/items';
+import { playerSlug } from '../lib/utils';
 import { expectGearDropReveal } from '../lib/gear-drop-store';
 import { ExchangeRequestError, pendingExchangeRequest, requestExchange, requestExchangeMarket, requestExchangeReadiness, savePendingExchangeRequest, type ExchangeRequest, type ExchangeSnapshot } from '../lib/sunscar-exchange';
 import { clearExchangeReturnContext, peekExchangeReturnContext, saveExchangeReturnContext } from '../lib/exchange-return';
@@ -19,7 +20,6 @@ import '../styles/sunscar-exchange.css';
 
 const money = (n: number) => n.toLocaleString('en-US');
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const playerSlug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
 const rarityOrder: Readonly<Record<string, number>> = EXCHANGE_RARITY_ORDER;
 const catalogArt = new Map(getAllItems([]).filter(item => item.image).map(item => [item.id, item.image!]));
 
@@ -70,7 +70,10 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
     const [affordable, setAffordable] = useState(returnContext?.market.affordable ?? false);
     const [page, setPage] = useState(returnContext?.market.page ?? 1);
     const [busy, setBusy] = useState(true);
-    const [error, setError] = useState('');
+    const [actionError, setError] = useState('');
+    const [marketError, setMarketError] = useState('');
+    // Refreshing prices cannot confirm or dismiss a player's last trade.
+    const error = actionError || marketError;
     const [notice, setNotice] = useState('');
     const noticeRef = useRef<HTMLDivElement>(null);
     const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -192,10 +195,11 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
     }
     const staleReply = 'Your character changed while the Exchange was loading. Refresh to confirm the trade and latest balance.';
 
-    async function run(action: ExchangeRequest) {
+    async function run(action: ExchangeRequest, background = false) {
         const signal = lifetime.current?.signal;
         if (actionRef.current || !signal || signal.aborted) return;
-        actionRef.current = true; setBusy(true); setError(''); setNotice('');
+        actionRef.current = true; setBusy(true); setMarketError('');
+        if (!background) { setError(''); setNotice(''); }
         const mutation = action.action !== 'browse';
         if (mutation) { setPendingRequest(action); savePendingExchangeRequest(character.name, action); }
         const requestedKey = marketWantedRef.current;
@@ -224,12 +228,19 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
                 setPendingRequest(null); savePendingExchangeRequest(character.name, null);
                 readinessListing.current = null;
                 setSelected(null); setSellAsset(null); setReview(false);
-                setNotice(action.action === 'list' ? 'Listing published. Your goods are now held by the Exchange.' : action.action === 'buy' ? 'Purchase complete. Your goods have been delivered.' : action.action === 'bid' ? 'Your bid is now the highest bid.' : 'Listing cancelled. Your goods have been returned.');
+                if (data.listing?.state === 'cancelled') setNotice('Listing cancelled. Your goods have been returned.');
+                else if (action.action === 'list') setNotice(data.listing?.state === 'sold'
+                    ? 'Your listing has already sold. Check your trade ledger for the sale.'
+                    : 'Listing published. Your goods are now held by the Exchange.');
+                else if (action.action === 'buy') setNotice('Purchase complete. Your goods have been delivered.');
+                else if (action.action === 'bid') setNotice('Your bid is now the highest bid.');
                 if (action.action === 'list') setTab('listings');
             }
         } catch (caught) {
             if (signal?.aborted) return;
-            setError(caught instanceof Error ? caught.message : 'Unable to reach the Exchange.');
+            const message = caught instanceof Error ? caught.message : 'Unable to reach the Exchange.';
+            if (background) setMarketError(message);
+            else setError(message);
             if (mutation && caught instanceof ExchangeRequestError && !caught.uncertain) { setPendingRequest(null); savePendingExchangeRequest(character.name, null); }
         } finally { actionRef.current = false; if (!signal?.aborted) setBusy(false); }
     }
@@ -282,7 +293,7 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
         // Coalesce incoming sales, and never interrupt an unconfirmed trade.
         if (saleRevision === refreshedSaleRevision.current || busy || pendingRequest || actionRef.current) return;
         refreshedSaleRevision.current = saleRevision;
-        void run({ action: 'browse' });
+        void run({ action: 'browse' }, true);
         // run uses this render's account and current callbacks; it is not a stable dependency.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [saleRevision, busy, pendingRequest]);
@@ -310,10 +321,10 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
                 const answered = await requestExchangeMarket(character.name, marketQuery, signal);
                 if (seq !== marketSeq.current || signal.aborted) return;
                 acceptMarket(answered, requestedKey);
-                if (!pendingExchangeRequest(character.name)) setError('');
+                setMarketError('');
             } catch (caught) {
                 if (seq !== marketSeq.current || signal.aborted) return;
-                if (!pendingExchangeRequest(character.name)) setError(caught instanceof Error ? caught.message : 'Unable to reach the Exchange.');
+                if (!pendingExchangeRequest(character.name)) setMarketError(caught instanceof Error ? caught.message : 'Unable to reach the Exchange.');
             } finally { if (seq === marketSeq.current) setMarketBusy(false); }
         })();
         return () => controller.abort();

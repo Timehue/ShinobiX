@@ -87,6 +87,7 @@ describe('academy ambush fight', () => {
             [{ kind: 'move', petId: 'buddy', moveIndex: 7, targetId: bearId }]);
         assert.deepEqual(academyAmbushCommands(session, [{ kind: 'move', petId: bearId, moveIndex: 0 }]), []);
         assert.deepEqual(academyAmbushCommands(session, 'nonsense'), []);
+        assert.deepEqual(academyAmbushCommands(session, [null]), []);
         assert.equal(academyAmbushCommands(session, [{ kind: 'guard', petId: 'buddy' }, { kind: 'super', petId: 'buddy' }]).length, 1);
     });
 });

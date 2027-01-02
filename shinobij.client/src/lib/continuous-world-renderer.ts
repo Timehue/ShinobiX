@@ -875,7 +875,31 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     }
     let entryPoint: WorldPoint | undefined, entrySector: number | undefined;
     let lastScreen = '';
+    function releaseRaster() {
+        for (const tile of tiles.values()) shrink(tile.surface);
+        for (const surface of spare) shrink(surface);
+        for (const surface of ground.values()) shrink(surface);
+        if (overMask) shrink(overMask);
+        if (overScratch) shrink(overScratch);
+        overMask = overScratch = undefined;
+        clearPaintings(); finishedFloors.clear(); tiles.clear(); spare.length = 0; ground.clear(); fieldSources.clear();
+        groundGrain = trailPatterns = undefined;
+        tileRange = NaN;
+        lastDraw = lastScreen = '';
+    }
+
     function draw(position: WorldPoint, sector: number, zoom = 1) {
+        try { return drawFrame(position, sector, zoom); }
+        catch (error) {
+            // A canvas can lose its backing image between frames. A partially
+            // painted tile must never count as current, even on the first draw.
+            if (!(error instanceof DOMException && error.name === 'InvalidStateError')) throw error;
+            releaseRaster();
+            return drawFrame(position, sector, zoom);
+        }
+    }
+
+    function drawFrame(position: WorldPoint, sector: number, zoom: number) {
         if(bannerVersion!==sectorBannerRevision()){bannerVersion=sectorBannerRevision();clearPaintings();revision++;}
         if(restorationVersion!==sectorRestorationRevision()){restorationVersion=sectorRestorationRevision();clearPaintings();revision++;}
         if(groundVersion!==sectorGroundRevision()){groundVersion=sectorGroundRevision();revision++;}
@@ -1061,7 +1085,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         forgetDisplayedFloors(images);
         resize?.disconnect();
         // Shrink every offscreen canvas this renderer made, so leaving the world returns its GPU memory at once.
-        for (const surface of [...[...tiles.values()].map(tile => tile.surface), ...spare, ...ground.values()]) shrink(surface);
-        clearPaintings(); tiles.clear(); spare.length = 0; images.clear();pending.clear(); materials.clear(); districtLoads.clear(); ground.clear(); fieldSources.clear(); finishedFloors.clear(); trailPatterns = undefined; blockBiome.clear();
+        releaseRaster();
+        images.clear(); pending.clear(); materials.clear(); districtLoads.clear(); blockBiome.clear();
     } };
 }

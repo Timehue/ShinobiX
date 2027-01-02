@@ -14,7 +14,7 @@ import { characterMayUseJutsu } from '../pvp/_bloodline-gate.js';
 import { moraleForCharacter } from '../_war-morale.js';
 import { boostMultiplier } from '../_boost-event.js';
 import { LockContendedError } from '../_lock.js';
-import { jutsuTrainingBonusPct } from './_jutsu-ryo.js';
+import { currentJutsuLevel, jutsuTrainingBonusPct } from './_jutsu-ryo.js';
 import { recordEconomySaveDeltas } from '../_economy.js';
 
 const JUTSU_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -49,8 +49,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // own clamp still bounds how short a lesson can get. Read outside the lock.
         const jutsuEventBoost = action === 'start' || action === 'queue' ? await boostMultiplier('jutsu') : 1;
         const result = await mutatePlayerSave<Record<string, unknown>>(playerName, async ({ record, character }) => {
-            const receipts = Array.isArray(character.redeemedJutsuTrainingActions) ? (character.redeemedJutsuTrainingActions as Receipt[]).slice(-127) : [];
-            if (receipts.some((entry) => entry?.requestId === requestId)) return { ok: true as const, character, recordPatch: { activeJutsuTraining: record.activeJutsuTraining ?? null }, value: { activeJutsuTraining: record.activeJutsuTraining ?? null, replayed: true, cost: 0, refund: 0 } };
+            const receipts = Array.isArray(character.redeemedJutsuTrainingActions) ? character.redeemedJutsuTrainingActions as Receipt[] : [];
+            if (receipts.some((entry) => entry?.requestId === requestId)) return {
+                ok: true as const, write: false, character,
+                value: { activeJutsuTraining: record.activeJutsuTraining ?? null, replayed: true, cost: 0, refund: 0 },
+            };
             if ((action === 'start' || action === 'queue') && homeTrainingBusy(await liveHomeCharacter(playerName, character), 'jutsu', String(body.jutsuId ?? '').trim().toLowerCase())) {
                 return { ok: false as const, status: 409, error: 'Stop Home practice before scheduling this jutsu.' };
             }
@@ -93,6 +96,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const jutsuId = String(body.jutsuId ?? '').trim().toLowerCase(); if (!JUTSU_ID.test(jutsuId)) return { ok: false as const, status: 400, error: 'invalid-jutsu-id' };
                 if (!jutsuIsKnown(jutsuId)) return { ok: false as const, status: 409, error: 'unknown-or-unowned-jutsu' };
                 if (jutsuBloodlineBlocked(jutsuId)) return { ok: false as const, status: 409, error: 'bloodline-required' };
+                // A second tab may have unlocked this technique after a free quote.
+                if (body.expectedFromLevel !== undefined && body.expectedFromLevel !== currentJutsuLevel(character, jutsuId)) {
+                    return { ok: false as const, status: 409, error: 'lesson-changed' };
+                }
                 const start = paysWithSeals ? startJutsuSealTraining : paysHighRyo ? startJutsuHighRyoTraining : startJutsuRyoTraining;
                 changed = start(character, jutsuId, String(body.label ?? jutsuId), randomUUID().replace(/-/g, ''), Date.now(), trainingBonus, jutsuMorale.jutsuTimeMult / jutsuEventBoost);
             } else {
@@ -109,12 +116,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     && !String(active.serverToken ?? '').trim()
                     && (action === 'complete' || action === 'cancel');
                 if (!active || (!legacySettle && active.serverToken !== String(body.serverToken ?? ''))) return { ok: false as const, status: 409, error: 'invalid-or-legacy-jutsu-training' };
+                // A queued lesson can be removed and replaced without changing the active token.
+                if (body.queuedToken !== undefined && body.queuedToken !== (active.next?.serverToken ?? '')) {
+                    return { ok: false as const, status: 409, error: 'lesson-changed' };
+                }
                 if (action === 'queue') {
                     const jutsuId = String(body.jutsuId ?? '').trim().toLowerCase();
                     if (!JUTSU_ID.test(jutsuId) || !jutsuIsKnown(jutsuId)) return { ok: false as const, status: 409, error: 'unknown-or-unowned-jutsu' };
                     if (jutsuBloodlineBlocked(jutsuId)) return { ok: false as const, status: 409, error: 'bloodline-required' };
+                    const fromLevel = active.jutsuId === jutsuId ? active.toLevel : currentJutsuLevel(character, jutsuId);
+                    if (body.expectedFromLevel !== undefined && body.expectedFromLevel !== fromLevel) {
+                        return { ok: false as const, status: 409, error: 'lesson-changed' };
+                    }
                     const queue = paysWithSeals ? queueJutsuSealTraining : paysHighRyo ? queueJutsuHighRyoTraining : queueJutsuRyoTraining;
-                    changed = queue(character, active, jutsuId, String(body.label ?? jutsuId), randomUUID().replace(/-/g, ''), trainingBonus, jutsuMorale.jutsuTimeMult / jutsuEventBoost);
+                    // Promotion starts at the preceding deadline. If that lesson
+                    // was already ready, time before this reservation is unpaid.
+                    const predecessor = { ...active, endsAt: Math.max(active.endsAt, Date.now()) };
+                    changed = queue(character, predecessor, jutsuId, String(body.label ?? jutsuId), randomUUID().replace(/-/g, ''), trainingBonus, jutsuMorale.jutsuTimeMult / jutsuEventBoost);
                 } else if (action === 'cancel-queue') {
                     changed = cancelQueuedJutsuRyoTraining(character, active);
                 } else if (action === 'advance') {

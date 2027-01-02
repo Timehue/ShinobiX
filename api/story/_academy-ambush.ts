@@ -87,7 +87,7 @@ export function academyAmbushCommands(session: ShowdownSession, raw: unknown): S
     const targetId = session.enemy[0]?.id;
     const list = Array.isArray(raw) ? raw as Array<Record<string, unknown>> : [];
     return list.slice(0, 1).flatMap<ShowdownCommand>((command) => {
-        if (!playerId || !targetId || command.petId !== playerId) return [];
+        if (!playerId || !targetId || !command || command.petId !== playerId) return [];
         if (command.kind === 'guard' || command.kind === 'rest') return [{ kind: command.kind, petId: playerId }];
         if (command.kind === 'move' && Number.isSafeInteger(command.moveIndex)) {
             return [{ kind: 'move', petId: playerId, moveIndex: Math.max(0, Math.min(7, Number(command.moveIndex))), targetId }];

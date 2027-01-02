@@ -38,11 +38,14 @@ function harness(responses: Array<{ ok: boolean; status?: number; body: unknown 
 
 const PREVIEW: ResetPreview = {
     ok: true,
+    dryRun: true,
+    subscriptionsToCancel: [],
+    subscriptionCancelConfigured: true,
     totalKeys: 10369,
     deletedCount: 1161,
     preservedCount: 9208,
-    wouldDeleteByNamespace: { receipt: 449, save: 127, auth: 125 },
-    wouldPreserveByNamespace: { "save-snapshot": 6329, shared: 1360 },
+    wouldDeleteByNamespace: { receipt: 449, save: 127, auth: 125, other: 460 },
+    wouldPreserveByNamespace: { "save-snapshot": 6329, shared: 1360, other: 1519 },
 };
 
 test("a failed preview destroys nothing and never asks for confirmation", async () => {
@@ -66,7 +69,7 @@ test("declining the confirmation destroys nothing", async () => {
 test("confirming sends exactly one real reset after the dry run", async () => {
     const h = harness([
         { ok: true, body: PREVIEW },
-        { ok: true, body: { ...PREVIEW, sessionsRevoked: 125 } },
+        { ok: true, body: { ...PREVIEW, dryRun: false, sessionsRevoked: 125, subscriptionsCancelled: [], subscriptionsParked: [] } },
     ]);
     try {
         await runServerReset(h.deps(true));
@@ -126,4 +129,67 @@ test("namespace formatting ranks by size and caps the list", () => {
     assert.match(formatted, /…and 4 more groups/);
     assert.equal(formatResetNamespaces(undefined), "  (none)");
     assert.equal(formatResetNamespaces({}), "  (none)");
+});
+
+test("an incomplete or inconsistent preview cannot reach confirmation", async () => {
+    for (const patch of [
+        { ok: 1 }, { dryRun: false }, { dryRun: undefined }, { totalKeys: undefined }, { totalKeys: PREVIEW.totalKeys! + 1 },
+        { deletedCount: -1 }, { preservedCount: 1.5 }, { wouldDeleteByNamespace: null }, { wouldPreserveByNamespace: {} },
+        { wouldDeleteByNamespace: { save: -1, other: PREVIEW.deletedCount! + 1 } },
+        { subscriptionsToCancel: undefined }, { subscriptionsToCancel: [42] }, { subscriptionCancelConfigured: undefined },
+    ]) {
+        const h = harness([{ ok: true, body: { ...PREVIEW, ...patch } }]);
+        try { await runServerReset(h.deps(true)); } finally { h.restore(); }
+        assert.equal(h.confirmedWith, null, JSON.stringify(patch));
+        assert.deepEqual(h.calls, [{ dryRun: true }]);
+        assert.match(h.messages.at(-1)!, /preview|confirm/i);
+    }
+});
+
+test("the preview and reset confirmation belong to the staff screen that started them", async () => {
+    for (const stage of ["closed", "preview", "confirm"]) {
+        const controller = new AbortController();
+        if (stage === "closed") controller.abort();
+        const h = harness([{ ok: true, body: PREVIEW }]);
+        let confirmed = false;
+        const deps = { ...h.deps(true), signal: controller.signal, confirm: async () => {
+            confirmed = true;
+            controller.abort();
+            return true;
+        } };
+        try {
+            const run = runServerReset(deps);
+            if (stage === "preview") controller.abort();
+            await run;
+        } finally { h.restore(); }
+        assert.deepEqual(h.calls, stage === "closed" ? [] : [{ dryRun: true }], stage);
+        assert.equal(confirmed, stage === "confirm");
+    }
+});
+
+test("a preview, wrong HTTP status or damaged completion cannot clear the player list or claim a reset", async () => {
+    const receipt = { ...PREVIEW, dryRun: false, sessionsRevoked: 125, subscriptionsCancelled: [], subscriptionsParked: [] };
+    for (const outcome of [
+        { ok: true, body: PREVIEW }, { ok: false, status: 503, body: receipt }, { ok: true, body: { ok: true } },
+        { ok: true, body: { ...receipt, sessionsRevoked: -1 } },
+        { ok: true, body: { ...receipt, subscriptionsParked: [{}] } }, { ok: true, body: null }, undefined,
+    ]) {
+        const h = harness([{ ok: true, body: PREVIEW }, ...(outcome ? [outcome] : [])]);
+        let cleared = false;
+        try { await runServerReset({ ...h.deps(true), onPlayersCleared: () => { cleared = true; } }); } finally { h.restore(); }
+        assert.equal(cleared, false);
+        assert.deepEqual(h.calls, [{ dryRun: true }, { dryRun: false }]);
+        assert.match(h.messages.at(-1)!, /unconfirmed.*audit/i);
+        assert.doesNotMatch(h.messages.at(-1)!, /complete/i);
+    }
+});
+
+test("a local refresh failure after a confirmed reset still reports the outcome", async () => {
+    const receipt = { ...PREVIEW, dryRun: false, sessionsRevoked: 125,
+        subscriptionsCancelled: [], subscriptionsParked: [{ slug: "marble", reason: "waiting" }] };
+    const h = harness([{ ok: true, body: PREVIEW }, { ok: true, body: receipt }]);
+    try { await runServerReset({ ...h.deps(true), onPlayersCleared() { throw new Error("view closed"); } }); }
+    finally { h.restore(); }
+    assert.match(h.messages.at(-1)!, /reset complete.*marble.*refresh/i);
+    assert.equal(h.calls.length, 2);
 });

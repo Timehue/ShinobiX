@@ -399,3 +399,17 @@ test('a finished quest pays at the level it was finished at, not when claimed', 
     const midway: QuestLinesRecord = { ...emptyQuestLines(), active: { trial: { stage: 2, at: 1 } } };
     assert.equal(withQuestReadyLevels(deps, midway, 50), midway);
 });
+
+test('a stale remake cannot spend a second set of ingredients', () => {
+    const record = parseQuestLines({ active: { trial: { stage: 6, at: 9, took: true } } });
+    const start = hero({ itemStacks: [{ itemId: 'saltreed', count: 8 }] });
+    const order = { presence: at(101, 66), now: 10, stageKey: 'make', expectedInputs: [8] };
+    const done = makeQuestLineItem(deps, record, start, 'trial', order);
+    assert.equal(done.ok, true);
+    assert.equal(countOwned(done.character!, 'saltreed'), 4);
+    const duplicate = makeQuestLineItem(deps, record, done.character!, 'trial', order);
+    assert.equal(duplicate.ok, false);
+    assert.equal(duplicate.reason, 'stale');
+    assert.equal(duplicate.character, undefined);
+    assert.equal(makeQuestLineItem(deps, record, done.character!, 'trial', { ...order, expectedInputs: [4] }).ok, true);
+});

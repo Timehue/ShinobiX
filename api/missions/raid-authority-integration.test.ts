@@ -554,6 +554,7 @@ describe('sealed raid authority', () => {
         const won = await post(reportRaid, attacker, { battleId: 'raidbattleattackerwin' });
         assert.equal(won.statusCode, 200);
         assert.equal(won.body?.ok, true);
+        assert.equal(won.body?.battleId, 'raidbattleattackerwin');
 
         await kv.set('pvp:raidbattledefenderwin', { ...base, battleId: 'raidbattledefenderwin', winner: 'p1' });
         const defended = await post(reportRaid, defender, { battleId: 'raidbattledefenderwin' });

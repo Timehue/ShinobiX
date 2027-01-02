@@ -12,7 +12,7 @@ import { guestNames } from "./guest-play";
 import type { Biome } from "../types/core";
 import type { ActiveTraining, ActiveJutsuTraining } from "../types/combat";
 import { PLAYER_ACCOUNTS_STORAGE } from "../constants/game";
-import { isTokenExpired } from "../authFetch";
+import { getSocketAuth, isTokenExpired, setActiveToken } from "../authFetch";
 import { travelMaskMs } from './travel-mask';
 
 export type PendingTravelSave = { destinationSector: number; arrivalAt: number };
@@ -99,6 +99,20 @@ function writeAccountToken(name: string, token: string | null) {
 
 /** Keep the per-account token blob in step after any successful sign-in. */
 export const rememberAccountToken = (name: string, token: string) => writeAccountToken(name, token);
+
+/** Keep "Continue as" valid after a token rotation. Only replace the exact
+ * sign-in that was already remembered. A different tab may have removed it
+ * or installed a newer one, and temporary sessions must stay temporary. */
+export function renewActivePlayerToken(token: string): void {
+    const previous = getSocketAuth();
+    setActiveToken(token);
+    if (!previous.name || !previous.token || previous.token === token) return;
+    const accounts = loadPlayerAccounts();
+    const key = accountKey(previous.name);
+    if (accounts[key]?.token !== previous.token) return;
+    accounts[key] = { ...accounts[key], token };
+    savePlayerAccounts(accounts);
+}
 
 /** Forget a token the server has proved dead (a 401 on the save pull). */
 export const forgetAccountToken = (name: string) => writeAccountToken(name, null);

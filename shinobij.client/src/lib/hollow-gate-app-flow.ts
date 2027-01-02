@@ -10,7 +10,8 @@ import { hollowGateHoundName, type HollowGateHoundKind } from "../../../shared/h
 import { hollowGateNextDepthCap } from "../../../shared/hollow-gate-depth";
 import { HOLLOW_GATE_LOSS_HP_PERCENT } from "../../../shared/hollow-gate-loss";
 import { applyAttunementToRun } from "./hollow-gate-attunement";
-import type { HollowGateCombatSettleResult } from "./hollow-gate-combat-api";
+import { settleHollowGateCombat, type HollowGateCombatSettleResult, type HollowGateServerFight } from "./hollow-gate-combat-api";
+import { hollowGateDiveEnded, matchesHollowGateFight } from "./hollow-gate-run-scope";
 // The procedural floor generator is loaded on demand — see
 // ./hollow-gate-generator-loader.
 import { loadHollowGateGenerator, warmHollowGateGenerator } from "./hollow-gate-generator-loader";
@@ -217,6 +218,7 @@ export function useHollowGateAppFlow(params: {
     setHiddenChamber: SetState<HiddenChamberState>;
     /** The run-bound Showdown pet encounter, or null when none is open. */
     setPetFight: SetState<HollowGatePetFightRef | null>;
+    setPveFight: SetState<HollowGateServerFight | null>;
     setScreen: SetState<Screen>;
     clearRunState: (exit?: boolean) => void;
     clearLog: () => void;
@@ -233,6 +235,7 @@ export function useHollowGateAppFlow(params: {
         setEvent,
         setHiddenChamber,
         setPetFight,
+        setPveFight,
         setScreen,
         clearRunState,
         clearLog,
@@ -290,7 +293,8 @@ export function useHollowGateAppFlow(params: {
             });
             if (!result.adopted || !scope.isCurrent()) return;
             clearRunUi();
-            setScreen(opts?.death ? "hospital" : "worldMap");
+            const died = result.outcome ? result.outcome === "death" : opts?.death;
+            setScreen(died ? "hospital" : "worldMap");
         } catch (error) {
             if (!scope.isCurrent()) return;
             reportHollowGateRunError(
@@ -365,6 +369,8 @@ export function useHollowGateAppFlow(params: {
      * swaps out the untouched pet duel (retireUnstartedHollowGatePetBinding).
      */
     function onPetFightUnavailable() {
+        if (run?.runToken !== runRef.current?.runToken || !run?.activeCombat
+            || !matchesHollowGateFight(runRef.current, { ...run.activeCombat, token: run.runToken }, "pet")) return;
         const petName = (character?.pets ?? []).find((pet) => pet.id === character?.activePetId)?.name ?? "Your companion";
         setRun(hollowGateShinobiFallback);
         setPetFight(null);
@@ -447,7 +453,7 @@ export function useHollowGateAppFlow(params: {
                     presentation: "boss-victory",
                     image: rift ? riftStandee(riftCast[rift]) : region ? deepFoe(region, 'boss').avatarImage : prison ? prisonArt(true) : hollowGateAlphaCinematicImage(sharedImages),
                     body: rift ? "Leave the Rift to file your report and collect your reward, including one Veil of the Hollow."
-                        : deeper ? `A stair opens to Floor ${deeper}. Leave to bank your haul or descend to face stronger enemies.` : '',
+                        : deeper ? `Bank your haul now or descend to Floor ${latestRun.floor + 1}. The next guardian waits on Floor ${deeper}.` : '',
                     runSummary: buildRunSummary(),
                     kind: "boss",
                     choices: [{
@@ -493,13 +499,65 @@ export function useHollowGateAppFlow(params: {
             : `${latestRun.wanderers?.some(n => n.nodeId === resolved?.nodeId) ? 'Hunter' : questRift(latestRun.variant?.id) ? encounterName(latestRun, latestRun.floor, 'battle') : latestRun.wanderers?.[0]?.device ? 'Sentry' : latestRun.wanderers?.[0]?.pursuit === 'tide' ? 'Spirit' : 'Hollow Hound'} defeated. Threat fades, but the Torch of Reiki keeps burning down.`);
     }
 
+    function acceptCombatResult(result: HollowGateCombatSettleResult) {
+        const saved = result.character?.hollowGateRun;
+        if ((saved?.runToken && saved.runToken !== run?.runToken)
+            || (saved?.floor != null && saved.floor !== run?.floor)
+            || (saved?.activeCombat && saved.activeCombat.runId !== run?.activeCombat?.runId)) {
+            throw new Error("The shrine has moved on. Reload to resume your current dive.");
+        }
+        if (!result.character || !commitCharacter(result.character, result._saveVersion)) {
+            throw new Error("A newer save is available. Retry to confirm the result.");
+        }
+    }
+
+    async function settlePveBattle(runId: string, playerName: string): Promise<HollowGateCombatSettleResult> {
+        const fight = run?.activeCombat;
+        const token = run?.runToken;
+        const scope = captureRunScope();
+        const isCurrent = () => scope.isCurrent() && matchesHollowGateFight(runRef.current, fight ?? null, "pve");
+        if (!token || character?.name !== playerName || fight?.runId !== runId || !isCurrent()) {
+            throw new Error("This Hollow Gate encounter is no longer active.");
+        }
+        const result = await settleHollowGateCombat({ playerName, token, runId });
+        if (!isCurrent()) throw new Error("This Hollow Gate encounter is no longer active.");
+        acceptCombatResult(result);
+        return result;
+    }
+
+    function closeEndedDive(result: HollowGateCombatSettleResult) {
+        clearRunUi();
+        clearRunState();
+        const defeated = result.character?.hospitalized || (result.character && result.character.hp <= 0);
+        setScreen(defeated ? "hospital" : "worldMap");
+    }
+
+    function onPveBattleEnd(result: HollowGateCombatSettleResult, fight: HollowGatePveFightRef) {
+        if (run?.runToken !== runRef.current?.runToken || !matchesHollowGateFight(runRef.current, fight, "pve")) return;
+        setPveFight(null);
+        if (hollowGateDiveEnded(result)) {
+            closeEndedDive(result);
+        } else if (result.won) {
+            const rewardLine = result.alreadyReported ? "" : formatHollowGateCombatReward(result);
+            if (rewardLine) pushLog(`Server reward banked: ${rewardLine}.`);
+            onBattleWin({ isBoss: fight.kind === "boss", isAmbush: fight.kind === "ambush", nodeId: fight.nodeId });
+        } else if (result.escaped) {
+            setRun(previous => hollowGateRunAfterUnresolvedFight(previous, result.character?.hollowGateRun ?? undefined));
+            pushLog("You withdraw. The path remains open and Threat resets.");
+        } else if (result.revived) {
+            setRun(previous => hollowGateRunAfterUnresolvedFight(previous, result.character?.hollowGateRun ?? undefined, { secondWindArmed: false }));
+            pushLog("Second Wind pulls you back from defeat at half health.");
+        } else {
+            closeEndedDive(result);
+        }
+    }
+
     function onPetBattleEnd(result: HollowGateCombatSettleResult, gate: HollowGatePetFightRef) {
-        if (runRef.current?.runToken !== gate.token || runRef.current.floor !== gate.floor) return;
+        if (!matchesHollowGateFight(runRef.current, gate, "pet")) return;
+        acceptCombatResult(result);
         setPetFight(null);
-        if (result.ended || result.character?.hollowGateRun === null || (result.character && result.character.hp <= 0)) {
-            clearRunUi();
-            clearRunState();
-            setScreen(result.character?.hospitalized || (result.character && result.character.hp <= 0) ? "hospital" : "worldMap");
+        if (hollowGateDiveEnded(result)) {
+            closeEndedDive(result);
             return;
         }
         if (result.won) {
@@ -514,7 +572,7 @@ export function useHollowGateAppFlow(params: {
             return;
         }
         const opponent = hollowGatePetDefeatOpponent(runRef.current, gate.floor, gate.kind);
-        setRun((previous) => hollowGateRunAfterPetDefeat(previous, result.character?.hollowGateRun));
+        setRun((previous) => hollowGateRunAfterPetDefeat(previous, result.character?.hollowGateRun ?? undefined));
         pushLog(result.alreadyReported ? "The pet result was already sealed. No HP or rewards are applied again."
             : `${opponent} wins the pet duel. The seal takes ${HOLLOW_GATE_LOSS_HP_PERCENT}% of maximum HP, stopping at 1 HP; the encounter remains unresolved.`);
     }
@@ -526,7 +584,8 @@ export function useHollowGateAppFlow(params: {
         abandon,
         launchPetFight,
         onPetFightUnavailable,
-        onBattleWin,
+        settlePveBattle,
+        onPveBattleEnd,
         onPetBattleEnd,
     };
 }

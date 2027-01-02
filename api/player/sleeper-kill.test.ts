@@ -487,3 +487,35 @@ test('sleeper-kill handler: a lost pair commit reply retries the same legitimate
     assert.notEqual(replay.statusCode, 200, 'a committed KO cannot be paid again');
     assert.equal((await charOf('retrycamphunter')).ryo, balance);
 });
+
+test('sleeper bounty reply reflects an intervening save under the final payout version', async (t) => {
+    const { mutatePlayerSave } = await import('../save/_mutate-player-save.js');
+    const board = 'pvp:bounties';
+    await kv.set(board, { bounties: [{ target: 'dormant', amount: 9_000, contributors: ['ridge'], updatedAt: Date.now() }] });
+    await seedSave('sentry', 0, { ryo: 7_000, honorSeals: 3 });
+    await stage('sentry', 'dormant', 8);
+    const read = kv.get.bind(kv);
+    let intervened = false;
+    // Bounties take a separate lock after the KO releases the attacker's save.
+    t.mock.method(kv, 'get', async (key: string) => {
+        if (key === board && !intervened) {
+            intervened = true;
+            const changed = await mutatePlayerSave('sentry', ({ character }) => ({
+                ok: true, character: { ...character, ryo: Number(character.ryo) - 731, honorSeals: 5 }, value: null,
+            }));
+            assert.ok(changed.ok);
+        }
+        return read(key);
+    });
+    const out = await postKill('sentry', 'dormant', '10.9.0.75');
+    assert.equal(out.statusCode, 200);
+    assert.equal(intervened, true);
+    const stored = await read<{ character: Record<string, unknown>; _saveVersion: number }>('save:sentry');
+    const reward = out.body.reward as Record<string, number>;
+    assert.equal(reward.bounty, 9_000);
+    assert.equal(stored?.character.ryo, 7_000 + reward.ryo - 731 + 9_000);
+    assert.equal(out.body._saveVersion, stored?._saveVersion);
+    const shown = out.body.character as Record<string, unknown>;
+    assert.equal(shown.ryo, stored?.character.ryo);
+    assert.equal(shown.honorSeals, 5);
+});

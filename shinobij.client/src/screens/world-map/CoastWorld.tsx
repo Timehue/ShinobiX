@@ -21,9 +21,8 @@ import { resolveOwnAvatar } from "../../lib/own-avatar";
 import { getLocalSectorTile, setLocalSectorTile } from "../../lib/presence-store";
 import { requestContinuousWorldWalk } from "../../lib/continuous-world-control";
 
-import { travelMaskMs } from "../../lib/travel-mask";
 import {
-    coastTravel, loadCoastWorld, loadQuestLines, questLineAction, questRefusal, questSiteGather,
+    coastTravel, finishQuestGather, loadCoastWorld, loadQuestLines, questLineAction, questRefusal, resumableQuestGather,
     type CoastSector, type CoastSite, type CoastWorld as CoastWorldData, type QuestLinesList,
 } from "../../lib/quest-lines-api";
 import { COAST_LANDING_SECTOR, HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps";
@@ -99,6 +98,7 @@ export type CoastWorldProps = Readonly<{
     onVersionedCharacter: (character: Character, version: unknown) => boolean;
     setTravelingUntil: (until: number) => void;
     setPendingTravel: (travel: { destinationSector: number; arrivalAt: number } | null) => void;
+    capturePvpCreateScope: (ownerName: string) => { isCurrent: () => boolean };
     creatorItems: GameItem[];
     sharedImages?: Record<string, string>;
     /** The home map's world attack and spectating (WorldMap passes all of its props through). */
@@ -117,8 +117,6 @@ const MARKER = { harvesting: ART + "markers/harvest-v1.webp", mining: ART + "mar
 
 const pause = (ms: number) => new Promise<void>(resolve => { window.setTimeout(resolve, ms); });
 const clock = () => Date.now();
-/** A fresh id for one gathering attempt, in the form the server asks for. */
-const attemptId = () => `coast-${crypto.randomUUID().replace(/-/g, "")}`;
 
 /**
  * The player's tile, outside React state. Walking crosses a tile several times a
@@ -152,7 +150,7 @@ function AtTile({ tiles, children }: { tiles: TileStore; children: (tile: number
 }
 
 export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiome, setScreen, onVersionedCharacter, setTravelingUntil, setPendingTravel, sharedImages, creatorItems,
-    sectorAttackPlayer, setPvpBattleId, setPvpRole, setPvpBattleContext }: CoastWorldProps) {
+    capturePvpCreateScope, sectorAttackPlayer, setPvpBattleId, setPvpRole, setPvpBattleContext }: CoastWorldProps) {
     const [world, setWorld] = useState<CoastWorldData | null>(null);
     const [failed, setFailed] = useState(false);
     const [atlasOpen, setAtlasOpen] = useState(false);
@@ -168,6 +166,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     const [nodeId, setNodeId] = useState<string | null>(null);
     const [status, setStatus] = useState("");
     const [busy, setBusy] = useState<{ kind: "travel" | "gather"; label: string } | null>(null);
+    const questRequest = useRef(0);
     const [quests, setQuests] = useState<QuestLinesList | null>(null);
     /** A Tracked Whistle's beast, met at its den: the encounter takes the whole screen, as on the main world map. */
     const [denBeast, setDenBeast] = useState<{ token: string; pet: Pet } | null>(null);
@@ -175,6 +174,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     const [questKey, setQuestKey] = useState(0);
     const alive = useRef(true);
+    const tripInFlight = useRef(false);
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
@@ -202,7 +202,10 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     useEffect(() => {
         let active = true;
-        void loadQuestLines(character.name).then(next => { if (active && next) setQuests(next); });
+        const revision = questRequest.current;
+        void loadQuestLines(character.name).then(next => {
+            if (active && revision === questRequest.current && next) setQuests(next);
+        });
         return () => { active = false; };
     }, [character.name, sector, questKey, atlasOpen]);
 
@@ -213,6 +216,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     const entryQuest = site?.requiresQuest ? quests?.lines.find(line => line.id === site.requiresQuest) : undefined;
     const entryLocked = !!site?.requiresQuest && entryQuest?.state !== "done";
     const questSite = site ? quests?.sites.find(entry => entry.id === site.id) : undefined;
+    const resumeWork = site && resumableQuestGather(character, site.id);
     const refillAt = questSite?.remaining === 0 ? questSite.refillAt : 0;
     useEffect(() => {
         if (!refillAt) return;
@@ -266,41 +270,49 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     /** A timed crossing: the boat, or a pin on the atlas. The server mints the wait. */
     async function travel(destination: number, label: string, continueTo?: number | CoastStop) {
-        if (busy) return;
+        if (busy || tripInFlight.current) return;
+        const scope = capturePvpCreateScope(character.name);
+        if (!scope.isCurrent()) return;
+        tripInFlight.current = true;
         setBusy({ kind: "travel", label });
         setStatus("");
-        const reply = await coastTravel({ destinationSector: destination });
-        if (!reply.ok) { if (alive.current) { setBusy(null); setStatus(reply.error ?? ""); } return; }
-        const wait = travelMaskMs(reply.travelMs), arrivalAt = clock() + wait;
-        setPendingTravel({ destinationSector: destination, arrivalAt });
-        setTravelingUntil(arrivalAt);
-        await pause(wait);
-        // Arrival is committed even if this screen has gone: the player did travel.
-        if (typeof reply.arrivalTile === "number") setLocalSectorTile(reply.arrivalTile);
-        setPendingTravel(null);
-        setTravelingUntil(0);
-        if (alive.current && continueTo) {
-            if (typeof continueTo === "number") setSectorTravelIntent(character.name, continueTo);
-            else pendingStop.current = continueTo;
+        try {
+            const reply = await coastTravel({ destinationSector: destination });
+            if (!scope.isCurrent()) return;
+            if (!reply.ok) { if (alive.current) setStatus(reply.error); return; }
+            const arrivalAt = clock() + reply.travelMs;
+            if (reply.travelMs > 0) {
+                setPendingTravel({ destinationSector: destination, arrivalAt });
+                setTravelingUntil(arrivalAt);
+                await pause(reply.travelMs);
+            }
+            // The trip survives closing this screen, but belongs to the session
+            // that boarded. A later sign-in must keep its own position and timer.
+            if (!scope.isCurrent()) return;
+            if (reply.arrivalTile !== undefined) setLocalSectorTile(reply.arrivalTile);
+            setPendingTravel(null);
+            setTravelingUntil(0);
+            if (alive.current && continueTo) {
+                if (typeof continueTo === "number") setSectorTravelIntent(character.name, continueTo);
+                else pendingStop.current = continueTo;
+            }
+            setCurrentSector(destination);
+            if (alive.current) setAtlasOpen(false);
+        } finally {
+            tripInFlight.current = false;
+            if (alive.current) setBusy(null);
         }
-        setCurrentSector(destination);
-        if (alive.current) { setBusy(null); setAtlasOpen(false); }
     }
 
     async function gather(target: CoastSite) {
         if (busy || !target.gather) return;
         setBusy({ kind: "gather", label: WORK[target.gather] });
         setStatus("");
-        const requestId = attemptId();
-        const started = await questSiteGather({ action: "start", nodeId: target.id, mode: "relaxed", requestId });
-        if (started.character) onVersionedCharacter(started.character, started._saveVersion);
-        if (!started.ok) { if (alive.current) { setBusy(null); setStatus(started.error ?? ""); } return; }
-        await pause(3_200);
-        let done = await questSiteGather({ action: "resolve", requestId });
-        if (!done.ok) { await pause(900); done = await questSiteGather({ action: "resolve", requestId }); }
-        if (done.character) onVersionedCharacter(done.character, done._saveVersion);
+        const scope = capturePvpCreateScope(character.name);
+        const done = await finishQuestGather(character, target.id, onVersionedCharacter, pause, scope.isCurrent);
         if (!alive.current) return;
         setBusy(null);
+        if (!scope.isCurrent()) return;
         const receipt = done.receipt;
         setStatus(!done.ok ? done.error ?? ""
             : receipt?.outcome === "success" ? `The work paid off. You have ${(receipt.count ?? 1) > 1 ? receipt.count : "one"} more.${receipt.toolBroke ? " Your tool broke on the last stroke." : ""}`
@@ -312,9 +324,14 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     function siteClues(target: CoastSite) {
         const line = quests?.lines.find(entry => entry.state === "active" && entry.stage?.clues?.length
             && entry.stage.place?.sector === sector && entry.stage.place.name === target.name);
-        return line?.stage?.clues?.map(clue => ({ floor: clue.floor, station: clue.station, examine: async () => {
-            const reply = await questLineAction(character.name, "examine", line.id, { clueKey: clue.key });
-            if (reply.ok) setQuestKey(key => key + 1);
+        const stage = line?.stage;
+        if (!line || !stage) return undefined;
+        return stage.clues?.map(clue => ({ floor: clue.floor, station: clue.station, examine: async () => {
+            const reply = await questLineAction(character.name, "examine", line.id, {
+                clueKey: clue.key, expectedStage: stage.index, expectedAt: stage.at,
+            });
+            if (reply.character) onVersionedCharacter(reply.character, reply._saveVersion);
+            if (alive.current && (reply.ok || reply.reason === "stage-changed")) setQuestKey(key => key + 1);
             const talk = Array.isArray(reply.talk) ? reply.talk as { speaker: string; text: string }[] : [];
             return { order: reply.reason === "clue-order", text: reply.ok ? talk.map(say => (say.speaker ? `${say.speaker}: ` : "") + say.text).join(" ") : questRefusal(reply) };
         } }));
@@ -322,7 +339,10 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     const atlasGoals = atlasOpen ? coastAtlasGoals(quests) : null;
     const avatar = resolveOwnAvatar(character, sharedImages);
-    const questPanel = (target?: CoastSite) => <QuestLinesPanel playerName={character.name} mode="sector" sector={sector} onVersionedCharacter={onVersionedCharacter} onLoaded={setQuests} refreshKey={questKey} character={character} sharedImages={sharedImages} site={target} keeper={target && keeperOf(target)} />;
+    const questPanel = (target?: CoastSite) => <QuestLinesPanel
+        key={character.name + ":" + (target?.id ?? sector)} playerName={character.name} mode="sector" sector={sector}
+        onVersionedCharacter={onVersionedCharacter} onLoaded={next => { questRequest.current++; setQuests(next); }}
+        refreshKey={questKey} character={character} sharedImages={sharedImages} site={target} keeper={target && keeperOf(target)} />;
     // The keeper who works this site's counter, by name ("Orito"): the site's own hand-in is a report to them.
     const keeperOf = (target: CoastSite) => {
         const name = quests?.coast.figures?.find(figure => figure.site === target.id && figure.room && !figure.boss)?.label.split(",")[0];
@@ -475,7 +495,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             commit={onVersionedCharacter} walk={requestContinuousWorldWalk} directRoadWalking={false} onAtlas={() => setAtlasOpen(true)} />}</AtTile></Suspense>}
         <CoastPatrols mask={patrolMask} key={"patrols-" + sector} sector={sector} disabled={!!busy} notify={setStatus} />
         <CoastDenBeast den={den} mask={patrolMask} disabled={!!busy} sharedImages={sharedImages} />
-        {quests?.coast.rematchSector === sector && <CoastRematch key={"rematch-" + sector} sector={sector} character={character}
+        {(quests?.coast.rematchSectors?.includes(sector) ?? quests?.coast.rematchSector === sector) && <CoastRematch key={JSON.stringify([character.name, character.clan, sector])} sector={sector} character={character}
             disabled={!!busy} commit={onVersionedCharacter} notify={setStatus} />}
         {/* The keepers at their counters, and the boss a quest has brought the player to: choosing one goes to its place. */}
         {quests?.coast.figures?.filter(figure => figure.sector === sector && posts.has(figure.label)).map(figure => (
@@ -613,7 +633,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     {statusLine}
                 </section>
             ) : (
-                <div className="instance-frame sector-instance-frame"><AtTile tiles={tiles}>{tile => <ContinuousWorldSector space={world.space} sector={sector} playerTile={tile}
+                <div className="instance-frame sector-instance-frame"><AtTile tiles={tiles}>{tile => <ContinuousWorldSector key={character.name} space={world.space} sector={sector} playerTile={tile}
                     foreground={layout.foreground && coastPropPieces(layout.foreground)}
                     contactMask={layout.mask} weather={area?.sky?.fixed ? area.sky.weather : undefined}
                     biome={layout.biome as Biome} playerName={character.name} playerAvatarImage={avatar || ""}
@@ -635,7 +655,15 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             {selectedJob && <AtTile tiles={tiles}>{tile => <CoastWorkDialog key={selectedJob.id} job={selectedJob} index={progress[selectedJob.id] ?? 0}
                 speech={quests?.coast.people?.find(person => person.label === selectedJob.resident)?.say}
                 character={character} sector={sector} tile={tile} close={() => setJobId(null)} walk={at => meet(selectedJob, at)}
-                commit={onVersionedCharacter} update={coastWork => { setQuests(current => current && { ...current, coastWork }); setQuestKey(key => key + 1); }} />}</AtTile>}
+                commit={onVersionedCharacter} update={next => {
+                    // Work is permanent. A late reply cannot replace a newer job
+                    // or rewind another worker's progress from an older snapshot.
+                    questRequest.current++;
+                    const id = selectedJob.id;
+                    if (next !== undefined) setQuests(current => current && next > (current.coastWork?.[id] ?? 0)
+                        ? { ...current, coastWork: { ...current.coastWork, [id]: next } } : current);
+                    setQuestKey(key => key + 1);
+                }} />}</AtTile>}
             {selectedNode && <Suspense fallback={entering}><AtTile tiles={tiles}>{tile => <ResourceWorld key={selectedNode.id} coastNode={selectedNode} onLeave={() => setNodeId(null)}
                 character={character} sector={sector} tile={tile} commit={onVersionedCharacter} walk={requestContinuousWorldWalk} onContest={sectorAttackPlayer} />}</AtTile></Suspense>}
             {site && createPortal(
@@ -658,7 +686,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                             <button type="button" onClick={() => setView("entry")}>Back</button>
                         </Suspense></div> : view === "hill" && isHill(site.id) ? <div className="coast-site-body"><Suspense fallback={<p role="status">Looking over the hills…</p>}>
                             <p className="coast-world-eyebrow">{site.name}</p>
-                            <CoastHill character={character} commit={onVersionedCharacter} />
+                            <CoastHill key={character.name} character={character} commit={onVersionedCharacter} />
                             <button type="button" onClick={() => setView("entry")}>Back</button>
                         </Suspense></div> : view === "broker" && brokerAt(site.id) ? <div className="coast-site-body"><Suspense fallback={<p role="status">Finding the broker…</p>}>
                             <CoastBroker character={character} faction={brokerAt(site.id)!} commit={onVersionedCharacter} sharedImages={sharedImages} leave={() => setView("entry")} />
@@ -687,7 +715,10 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                                 <div className="coast-gather">
                                     <p>You hold {questSite.have}{questSite.kept ? "" : " of " + questSite.need}. You have {questSite.remaining} of 3 attempts here before it must rest. It takes a {TOOL[site.gather]} and skill level {questSite.level}.</p>
                                     {refillAt > 0 && <p className="hint">Attempts reset at <time dateTime={new Date(refillAt).toISOString()}>{new Date(refillAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time> (your time).</p>}
-                                    <button type="button" disabled={!!busy || questSite.remaining < 1} onClick={() => void gather(site)}>{busy?.kind === "gather" ? "Working…" : site.id === "saltstair-harvest-102" ? "Harvest Wrack Cord" : WORK[site.gather] + " quest material"}</button>
+                                    <button type="button" disabled={!!busy || (!resumeWork && questSite.remaining < 1)} onClick={() => void gather(site)}>
+                                        {busy?.kind === "gather" ? "Working…" : resumeWork ? "Finish quest work"
+                                            : site.id === "saltstair-harvest-102" ? "Harvest Wrack Cord" : WORK[site.gather] + " quest material"}
+                                    </button>
                                 </div>
                             ) : <p className="hint">Story materials become available when a quest sends you here.</p>)}
                             {siteNode && <button type="button" disabled={!!busy} onClick={() => workNode(siteNode)}>{WORK[siteNode.activity]} {siteNode.name}</button>}

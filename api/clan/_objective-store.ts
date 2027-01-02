@@ -332,7 +332,7 @@ export async function clanObjectiveView(playerName: string, now = Date.now()): P
     const { name, clan, record } = await membership(playerName);
     // A finale whose fight is gone or over, or whose win was sealed but never
     // recorded, is finished before the card is built (never throws).
-    const { healStaleClanFinale } = await import('./_objective-finale.js');
+    const { finaleView, healStaleClanFinale } = await import('./_objective-finale.js');
     await healStaleClanFinale(clan, now);
     const [run, rival, members, scrolls, boost] = await Promise.all([
         loadClanObjectiveRun(clan, { fresh: true, now }), latestRival(clan, now), eligibleRoster(record),
@@ -355,10 +355,13 @@ export async function clanObjectiveView(playerName: string, now = Date.now()): P
     const beast = beastSealView(record.beastSeal, (id) => TAILED_BEASTS.find((b) => b.id === id)?.name, now);
     const bladeFields = { ...(blade ? { blade, canStyleBlade: role === 'founder' || role === 'leader' } : {}), ...(blade2 ? { blade2 } : {}), ...(beast ? { beast } : {}) };
     const extras = { scrolls, trophies: trophiesView(record), boost };
-    if (!run) return { serverNow: now, clan, canPick, names, ...bladeFields, ...extras, run: null, board };
+    if (!run) return { serverNow: now, clan, canPick, names, ...bladeFields, ...extras, run: null, finale: null, board };
 
     const def = CLAN_OBJECTIVES[run.objectiveId];
-    const points = await loadRunPoints(run, roster);
+    const [points, finale] = await Promise.all([
+        loadRunPoints(run, roster),
+        finaleView(clan, run, name, now, roster),
+    ]);
     const totals = barTotals(run, points);
     const scored = points
         .map((row) => ({ name: row.name, points: row.bars.reduce((sum, bar) => sum + Math.min(run.memberCap, bar), 0) }))
@@ -375,7 +378,7 @@ export async function clanObjectiveView(playerName: string, now = Date.now()): P
         myReward = readMemberPayout(save?.character, run.runId, name);
     }
     return {
-        serverNow: now, clan, canPick, names, ...bladeFields, ...extras, board,
+        serverNow: now, clan, canPick, names, ...bladeFields, ...extras, board, finale,
         run: {
             ...run,
             name: def.name, tagline: def.tagline, payoffText: def.payoffText,

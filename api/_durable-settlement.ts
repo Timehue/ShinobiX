@@ -137,12 +137,21 @@ export async function beginDurableSettlement(
 
 export async function updateDurableSettlement(
     transactionId: string,
-    patch: Partial<Pick<DurableSettlementRecord, 'state' | 'failureReason' | 'completedAt' | 'result' | 'meta'>>,
+    patch: Partial<Pick<DurableSettlementRecord, 'state' | 'failureReason' | 'completedAt' | 'result' | 'meta'>>
+        | { state: 'reserved'; amount: number },
     opts: { kv: SettlementStore },
 ): Promise<DurableSettlementRecord> {
     const key = durableSettlementKey(transactionId);
     const current = await opts.kv.get<DurableSettlementRecord>(key);
     if (!current) throw new Error(`Settlement ${transactionId} does not exist.`);
+    // A field heal can cost less after idle recovery. Only its unpaid
+    // reservation may confirm a new price. Never rewrite a settled debit.
+    if ('amount' in patch && (current.operationType !== 'healer-cross-heal' || current.resource !== 'chakra'
+        || patch.state !== 'reserved'
+        || !['pending', 'reserved', 'cancelled'].includes(current.state)
+        || !Number.isSafeInteger(patch.amount) || patch.amount < 0)) {
+        throw new Error('Invalid settlement price change.');
+    }
     const next: DurableSettlementRecord = {
         ...current,
         ...patch,

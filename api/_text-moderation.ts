@@ -179,7 +179,12 @@ const COLLAPSED_BLOCKLIST_NAME_EXEMPT: ReadonlyArray<string> = BLOCKLIST_NAME_EX
 const wordBoundaryRe = (canonical: string) => new RegExp(`(^|[^a-z0-9])(${canonical})(?=[^a-z0-9]|$)`, 'i');
 const BLOCKLIST_WORD_RES: ReadonlyArray<RegExp> = COLLAPSED_BLOCKLIST.map(wordBoundaryRe);
 const BLOCKLIST_LITERAL_RES: ReadonlyArray<RegExp> = BLOCKLIST.map(original => new RegExp(original, 'gi'));
-const BLOCKLIST_FUZZY_RES: ReadonlyArray<RegExp> = COLLAPSED_BLOCKLIST.map(canonical => new RegExp(canonical.split('').map(c => `${c}+`).join('\\W*'), 'gi'));
+// Starting again inside the same initial letter run cannot find another
+// match. The first attempt already tries every length of that prefix.
+const BLOCKLIST_FUZZY_RES: ReadonlyArray<RegExp> = COLLAPSED_BLOCKLIST.map(canonical => {
+    const letters = canonical.split('').map(c => `${c}+`).join('\\W*');
+    return new RegExp(`(?<!${canonical[0]})${letters}`, 'gi');
+});
 
 /** True when a name, compacted the way isCleanPlayerName compacts it, holds a swear. */
 export function hasNameProfanity(input: unknown): boolean {
@@ -223,7 +228,7 @@ export function sanitizeUserText(input: unknown, maxLen: number): string {
     // Redact PII patterns first so the asterisk pass below doesn't corrupt
     // them (e.g., asterisking inside an email would leave a partial address
     // visible).
-    text = text.replace(EMAIL_RE, '[redacted email]');
+    if (text.includes('@')) text = text.replace(EMAIL_RE, '[redacted email]');
     text = text.replace(URL_RE, '[redacted link]');
     text = text.replace(PHONE_RE, '[redacted #]');
 
@@ -236,11 +241,11 @@ export function sanitizeUserText(input: unknown, maxLen: number): string {
     // repeat-character runs so "niiigger" / "n!gger" / "n1gger" all collapse
     // to the same canonical form the blocklist stores.
     const collapsedWithSpace = leetCollapsePreserveSpace(text);
-    const collapsedNoSpace = leetCollapseStripSpace(text);
+    const collapsedNoSpace = /\s/.test(text) ? leetCollapseStripSpace(text) : collapsedWithSpace;
     for (let i = 0; i < BLOCKLIST.length; i++) {
         const original = BLOCKLIST[i]!;
         const re = BLOCKLIST_WORD_RES[i]!;
-        const hit = re.test(collapsedWithSpace) || re.test(collapsedNoSpace);
+        const hit = re.test(collapsedWithSpace) || (collapsedNoSpace !== collapsedWithSpace && re.test(collapsedNoSpace));
         if (hit) {
             // Mask the original word form in the visible string. If it doesn't
             // appear literally (bypass attempt), the redacted output still

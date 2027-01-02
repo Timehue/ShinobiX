@@ -60,6 +60,10 @@ before(async () => {
 });
 
 beforeEach(async () => {
+    // Each test uses the same loopback address. Keep independent recovery
+    // scenarios out of one another's request windows.
+    const { __resetRateLimitsForTest } = await import('../_ratelimit.js');
+    __resetRateLimitsForTest();
     for (const pattern of [
         'save:missionsaga*',
         'legacy:stats:missionsaga*',
@@ -657,6 +661,101 @@ describe('mission queue publication recovery', { concurrency: false }, () => {
 });
 
 describe('mission payout receipt recovery', { concurrency: false }, () => {
+    it('rolls daily AI and mission counts together, then counts the next victory once', async t => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 10, 2, 12) });
+        const player = 'missionsagadaykills';
+        await seedPlayer(player);
+        const key = `save:${player}`;
+        const record = (await kv.get<Record<string, unknown>>(key))!;
+        await kv.set(key, { ...record, character: {
+            ...record.character as Record<string, unknown>, lastDailyReset: '2026-11-01', dailyAiKills: 8, totalAiKills: 27,
+            dailyMissionsCompleted: 20, dailyPetWins: 100, dailyHuntsCompleted: 8, lastHuntReset: '2026-11-01',
+        } });
+        for (let i = 1; i <= 2; i++) {
+            const runId = await seedWonRun(player, `daykills${i}`);
+            assert.equal((await queue(player, runId)).statusCode, 200);
+            assert.equal((await claim(player)).statusCode, 200);
+            assert.equal((await claim(player)).statusCode, 200);
+            const char = await savedCharacter(player);
+            assert.deepEqual([char.lastDailyReset, char.dailyMissionsCompleted, char.dailyAiKills, char.totalAiKills],
+                ['2026-11-02', i, i, 27 + i]);
+            assert.deepEqual([char.dailyPetWins, char.dailyHuntsCompleted, char.lastHuntReset], [0, 8, '2026-11-01']);
+        }
+    });
+
+    it('a reserved payout recovered after midnight leaves the newer day intact', async t => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-02T23:59:59Z') });
+        const player = 'missionsagaprevious';
+        await seedPlayer(player);
+        const key = `save:${player}`;
+        const runId = await seedWonRun(player, 'previousday');
+        assert.equal((await queue(player, runId)).statusCode, 200);
+        const failed = await withSetFault(
+            (k, value) => k === key && hasPayoutReceipt(value), 'throw-before-commit', () => claim(player),
+        );
+        assert.equal(failed.statusCode, 500);
+        t.mock.timers.tick(2000);
+        const record = (await kv.get<Record<string, unknown>>(key))!;
+        await kv.set(key, { ...record, character: {
+            ...record.character as Record<string, unknown>, lastDailyReset: '2026-11-03', dailyAiKills: 2, totalAiKills: 8,
+            dailyMissionsCompleted: 4, dailyPetWins: 5, totalMissionsCompleted: 18,
+        } });
+        assert.equal((await claim(player)).statusCode, 200);
+        assert.equal((await claim(player)).statusCode, 200);
+        const char = await savedCharacter(player);
+        assert.deepEqual([char.lastDailyReset, char.dailyMissionsCompleted, char.dailyAiKills, char.dailyPetWins],
+            ['2026-11-03', 4, 2, 5]);
+        assert.deepEqual([char.totalMissionsCompleted, char.totalAiKills], [19, 9]);
+    });
+
+    it('credits a legacy egg once per distinct same-day run, including a recovered payment', async t => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 10, 2, 12) });
+        const player = 'missionsagaegg';
+        await seedPlayer(player);
+        const key = `save:${player}`;
+        const record = (await kv.get<Record<string, unknown>>(key))!;
+        await kv.set(key, { ...record, character: {
+            ...record.character as Record<string, unknown>,
+            petBreeding: {
+                state: 'egg', eggCreatedAt: Date.now() - 1000, incubationRemainingMs: 1000,
+                requirements: [{ id: 'work', category: 'adventure', kind: 'mission-complete', label: 'Finish missions', progress: 0, target: 5 }],
+            },
+        } });
+        for (let i = 1; i <= 3; i++) {
+            if (i > 1) t.mock.timers.tick(11_000);
+            const runId = await seedWonRun(player, `eggmission${i}`);
+            assert.equal((await queue(player, runId)).statusCode, 200);
+            if (i === 2) {
+                const failed = await withSetFault(
+                    (k, value) => k === key && hasPayoutReceipt(value), 'throw-before-commit', () => claim(player),
+                );
+                assert.equal(failed.statusCode, 500);
+            }
+            assert.equal((await claim(player)).statusCode, 200);
+            assert.equal((await claim(player)).statusCode, 200);
+            const char = await savedCharacter(player);
+            const egg = char.petBreeding as { requirements: { progress: number }[] };
+            assert.equal(egg.requirements[0].progress, i);
+            assert.equal(new Set(char.petBreedingProgressReceipts as string[]).size, i);
+        }
+    });
+
+    it('repeat wins add two purses to the player economy and replays add none', async t => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 10, 2, 12) });
+        const { readPlayerEconomyDays } = await import('../_economy.js');
+        const player = 'missionsagamoney';
+        await seedPlayer(player);
+        for (let i = 1; i <= 2; i++) {
+            const runId = await seedWonRun(player, `money${i}`);
+            assert.equal((await queue(player, runId)).statusCode, 200);
+            assert.equal((await claim(player)).statusCode, 200);
+            assert.equal((await claim(player)).statusCode, 200);
+        }
+        const rows = await readPlayerEconomyDays(['2026-11-02']);
+        const claims = rows['2026-11-02'][player].ryo?.['mission.claim'];
+        assert.deepEqual(claims, { n: 2, c: 2 * missionByKey(MISSION_ID)!.ryo, d: 0 });
+    });
+
     it('distinct runs of the same mission reserve distinct points from the shared daily budget', async (t) => {
         t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 10, 2, 12) });
         const { reserveDailyStatPoints, readDailyStatBudget } = await import('../_daily-stat-budget.js');

@@ -30,9 +30,13 @@ function contestNames(contest: CoastContest, player: string): boolean {
         || (contest.duels ?? []).some(pair => pair.split('|').slice(0, 2).includes(player));
 }
 
+/** A copy of a name-keyed record with one name left out. It never writes a property under a caller-supplied name. */
+function withoutName<T>(record: Record<string, T>, player: string): Record<string, T> {
+    return Object.fromEntries(Object.entries(record).filter(([name]) => name !== player));
+}
+
 function withoutPlayer(contest: CoastContest, player: string): CoastContest {
-    const wins = { ...contest.wins };
-    delete wins[player];
+    const wins = withoutName(contest.wins, player);
     return {
         ...contest,
         roster: contest.roster.filter(name => name !== player),
@@ -74,11 +78,8 @@ export async function releaseCoastRecordsOfPlayer(playerName: string, clanName: 
             await withKvLock(key, async () => {
                 const landing = await readCoastLanding(clanSlug);
                 if (!landing || !named(landing)) return;
-                const contributions = Object.fromEntries(Object.entries(landing.contributions ?? {}).map(([week, givers]) => {
-                    const rest = { ...givers };
-                    delete rest[player];
-                    return [week, rest];
-                }));
+                const contributions = Object.fromEntries(Object.entries(landing.contributions ?? {})
+                    .map(([week, givers]) => [week, withoutName(givers, player)]));
                 await kv.set(key, { ...landing, contributions, foundedBy: landing.foundedBy === player ? '' : landing.foundedBy } satisfies CoastLanding);
                 touched.push(`coast-landing:${clanSlug}`);
             }, lockOptions);

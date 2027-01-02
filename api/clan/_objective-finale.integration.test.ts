@@ -428,3 +428,29 @@ test('combined boosts never pass the event maximum', () => {
     assert.equal(boost.combineBoosts(2, 1.25), 2);
     assert.equal(boost.combineBoosts(1.5, 1.5), 2);
 });
+
+test('the finale lists eligible members in launch order and expires readiness at the same instant', async () => {
+    const run = await seed();
+    await finale.setFinaleReady('rei', true, NOW + 1);
+    await finale.setFinaleReady('kuro', true, NOW + 2);
+    await finale.setFinaleReady('mei', true, NOW + 3);
+    await finale.setFinaleReady('rei', true, NOW + 4);
+    // Kuro changed clans before the old roster caught up.
+    const save = await kv.get<{ character: Record<string, unknown> }>('save:kuro');
+    await kv.set('save:kuro', { ...save, character: { ...save!.character, clan: 'Violet' } });
+
+    const view = await store.clanObjectiveView('rei', NOW + 5);
+    assert.deepEqual(view.finale?.ready, ['mei', 'rei']);
+    assert.equal(view.finale?.imReady, true);
+    const expiry = NOW + 3 + finale.FINALE_READY_TTL_MS;
+    const later = await store.clanObjectiveView('mei', expiry);
+    assert.deepEqual(later.finale?.ready, ['rei']);
+    assert.equal(later.finale?.imReady, false);
+    const started = await finale.startClanObjectiveFinale('akira', {}, expiry);
+    const active = await store.clanObjectiveView('akira', expiry + 1);
+    assert.deepEqual(active.finale?.ready, []);
+    assert.deepEqual(active.finale?.active?.party, ['akira', 'rei']);
+    assert.equal(active.finale?.active?.towerRunId, started.runId);
+    const next = await finale.finaleView('Azure', { ...run, runId: 'later-run' }, 'rei', expiry + 1);
+    assert.deepEqual(next, { ready: [], imReady: false, active: null, last: null });
+});

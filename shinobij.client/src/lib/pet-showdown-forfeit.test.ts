@@ -35,6 +35,14 @@ test("an expired concession reads current progress and preserves its versioned c
     assert.deepEqual(paths, ["/api/pet/showdown", "/api/first-pact/state"]);
 });
 
+test("a damaged concession reply recovers the complete record before returning to the road", async () => {
+    const progress = createFirstPactProgress(1);
+    globalThis.fetch = async input => String(input).endsWith("showdown")
+        ? json({ ok: true, firstPact: { progress: { journey: {} } } })
+        : json({ ok: true, progress });
+    assert.deepEqual(await forfeitFirstPactShowdown("Rin", "sealed"), { progress });
+});
+
 test("a failed concession or recovery read stays recoverable", async () => {
     let requests = 0;
     globalThis.fetch = async () => { requests++; return json({ error: "Busy" }, 503); };

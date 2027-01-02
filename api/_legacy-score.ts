@@ -80,7 +80,8 @@ function dominantStoryLane(lanes: StoryLaneTally | null | undefined): keyof Stor
 }
 
 function floorFor(def: LegacyDef, stat: LegacyStatKey, base: number, overlay: LegacyOverlay): number {
-    const o = Number(overlay.thresholds?.[def.id]?.[stat]);
+    const override: unknown = overlay.thresholds?.[def.id]?.[stat];
+    const o = typeof override === 'number' || (typeof override === 'string' && override.trim()) ? Number(override) : NaN;
     // An explicit overlay 0 WAIVES the requirement (every value passes a
     // 0 floor) — the admin hot-fix lever for a requirement that turns out to
     // be broken in production (verification finding: the old >0 check made a
@@ -149,7 +150,7 @@ export function evaluateAllLegacies(
     opts: { level?: number; village?: string | null; overlay?: LegacyOverlay; storyLanes?: StoryLaneTally | null } = {},
 ): LegacyEvaluation[] {
     const overlay = opts.overlay ?? {};
-    const disabled = new Set(overlay.disabled ?? []);
+    const disabled = new Set(Array.isArray(overlay.disabled) ? overlay.disabled : []);
     const suspicious = num(stats.suspicionFlags) > SUSPICION_RARITY_CAP;
     const underLevel = (opts.level ?? 0) < LEGACY_MIN_LEVEL;
     const out: LegacyEvaluation[] = [];

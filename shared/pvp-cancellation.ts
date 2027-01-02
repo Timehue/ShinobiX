@@ -18,6 +18,9 @@ export const PVP_NO_SHOW_CLAIM_MS = 60_000;
 /** A create refused because of where the opponent stands: retrying cannot help. */
 export const PVP_OPPONENT_UNAVAILABLE = 'pvp-opponent-unavailable';
 
+/** A confirmed ranked cancellation ends retries even after a lost reply. */
+export const PVP_RANKED_NO_CONTEST = 'pvp-ranked-no-contest';
+
 type CancellableDuel = {
     status: string;
     winner: string | null;

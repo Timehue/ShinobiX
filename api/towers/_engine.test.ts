@@ -84,6 +84,29 @@ function frontline(squadChar = STRONG, enemyChar = WEAK): TowerActor[] {
 }
 
 describe('Battle Towers engine (P1.A2)', () => {
+    for (const [towerId, label] of [
+        ['hunt', /hunt/i], ['sunscar-caravan-ambush', /escort|ambush|road is open/i], ['merc-skirmish', /skirmish/i],
+    ] as const) {
+        it(`describes victories, defeats and round limits for ${towerId} without inventing a floor`, () => {
+            const floor = makeFloor('defeat-all');
+            for (const result of ['win', 'loss', 'time']) {
+                const session = makeSession([makeActor('sq', 'squad', 0), makeActor('en', 'enemy', 63)], { towerId });
+                if (result === 'time') {
+                    session.round = 25;
+                    startRound(session);
+                    while (session.round === 25 && session.status === 'active') endTurn(session, floor);
+                } else {
+                    session.actors[result === 'win' ? 1 : 0].hp = 0;
+                    checkTowerWinner(session, floor);
+                }
+                assert.equal(session.winner, result === 'win' ? 'squad' : 'enemy');
+                const line = session.log.at(-1)!;
+                assert.match(line, label);
+                assert.doesNotMatch(line, /floor/i);
+            }
+        });
+    }
+
     it('Story par is not a timeout, but an uncleared floor fails after round 25', () => {
         const floor = makeFloor('defeat-all', { id: 7, roundBudget: 16 });
         const session = makeSession([makeActor('sq', 'squad', 0), makeActor('enemy', 'enemy', 63)], { towerId: 'celestial', floor: 7 });

@@ -660,3 +660,29 @@ test('Emergency Forfeit retires a live duel together with its run', async () => 
     assert.equal(await kv.get(`sd-hg:${PLAYER}:${state.sessionId}`), null);
     assert.equal((await showdown({ action: 'turn', sessionId: state.sessionId, commands: [] })).status, 404);
 });
+
+test('a conflicting receipt cannot confirm a concession or a resumed duel', async () => {
+    await seed();
+    const { runId } = await sendPet();
+    const { state } = (await openDuel(runId)).body;
+    const sessionId = state.sessionId;
+    const key = `hg-pet-result:${PLAYER}:${sessionId}`;
+    await decide(sessionId, 'loss');
+    assert.equal((await openDuel(runId)).status, 200);
+    const receipt = await kv.get<Record<string, unknown>>(key);
+    assert.equal(receipt?.outcome, 'loss');
+    const elsewhere = { ...receipt, runId: 'differentrun0001' };
+    await kv.set(key, elsewhere);
+
+    const refused = await showdown({ action: 'forfeit', sessionId });
+    assert.equal(refused.status, 503);
+    assert.ok(!refused.body.hollowGate);
+    assert.equal((await openDuel(runId)).status, 503);
+    assert.deepEqual(await kv.get(key), elsewhere);
+    assert.equal(await ryo(), 400);
+    await kv.del(sessionKey(sessionId));
+    assert.equal((await openDuel(runId)).status, 409);
+    assert.equal((await kv.keys(`pet:showdown:${PLAYER}:*`)).length, 0);
+    await kv.set(key, receipt);
+    assert.deepEqual((await openDuel(runId)).body.decided, { petReceipt: sessionId, outcome: 'loss' });
+});

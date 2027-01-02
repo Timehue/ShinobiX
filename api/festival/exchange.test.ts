@@ -752,3 +752,24 @@ it('refuses a seller cancel once an auction has a bid, but allows it before any 
     assert.equal((still.highestBid as Obj).player, 'buyer');
     assert.equal((await record('seller')).character.inventory.length, 2, 'the first auction returned its item; the bid-on one stays in escrow');
 });
+
+it('a rejected account read after accepting a bid leaves that bid available to retry', async () => {
+    const { ExchangeError } = await import('./_exchange-assets.js');
+    const listing = await list({ listingType: 'auction', durationHours: 24, price: 800 });
+    const order = { action: 'bid', playerName: 'buyer', listingId: listing.body.listing.id, expectedPrice: 900, expectedCurrency: 'ryo' };
+    const hgetall = kv.hgetall;
+    kv.hgetall = async <T>(key: string) => {
+        if (key === 'sunscar-exchange:player:buyer') throw new ExchangeError('Snapshot unavailable', 409);
+        return hgetall<T>(key);
+    };
+    try {
+        const interrupted = await post(order);
+        assert.equal(interrupted.status, 409);
+        assert.equal(interrupted.body.pending, true);
+    } finally { kv.hgetall = hgetall; }
+    const confirmed = await post(order);
+    assert.equal(confirmed.status, 200);
+    assert.equal(confirmed.body.listing.bidCount, 1);
+    assert.equal(confirmed.body.listing.highestBid.player, 'buyer');
+    assert.equal((await record('buyer')).character.ryo, 10_000);
+});

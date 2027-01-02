@@ -1,3 +1,4 @@
+import { hollowGateBossCleared } from '../../shared/hollow-gate-depth.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { KvLike } from '../_storage.js';
 import { readKvProjection, type KvProjection } from '../_storage-projection.js';
@@ -114,7 +115,7 @@ export async function loadHollowGateRunForAction(
         store.get<HollowGateRunToken>(runKey),
         readHollowGatePendingProof(store, playerName),
     ]);
-    return repairHollowGateRun(store, runKey, run, token, saved);
+    return repairHollowGateRun(store, runKey, run, playerName, token, saved);
 }
 
 /** Caller holds the run lock. The proof exists only after its player CAS
@@ -123,10 +124,26 @@ export async function loadHollowGateRunForAction(
 export async function recoverHollowGatePendingOperation(
     store: KvLike, runKey: string, run: HollowGateRunToken | null, playerName: string, token: string,
 ): Promise<HollowGateRunToken | null> {
-    return repairHollowGateRun(store, runKey, run, token, await readHollowGatePendingProof(store, playerName));
+    return repairHollowGateRun(store, runKey, run, playerName, token, await readHollowGatePendingProof(store, playerName));
 }
 
 async function repairHollowGateRun(
+    store: KvLike, runKey: string, run: HollowGateRunToken | null, playerName: string, token: string, character: Character | undefined,
+): Promise<HollowGateRunToken | null> {
+    const current = await applyHollowGatePendingProof(store, runKey, run, token, character);
+    // Older runs could fill the threat meter again after the guardian fell.
+    // Combat refuses that rematch, so it would block movement, descent and extraction.
+    if (current?.pendingAmbush?.kind !== 'boss' || current.activeEncounter || current.playerName !== playerName
+        || !character || hollowGateSavedTokenMismatch(character, token)) return current;
+    const floor = current.currentFloor ?? 1;
+    if (!current.pendingAmbush.nodeId.startsWith(`floor:${floor}:ambush:threat-v`)
+        || !hollowGateBossCleared(current.resolvedEncounterIds, floor)) return current;
+    const repaired = { ...current, pendingAmbush: null, threat: 0 };
+    if (!await store.compareSet(runKey, current, repaired)) throw new Error('hollow-gate-ambush-repair-conflict');
+    return repaired;
+}
+
+async function applyHollowGatePendingProof(
     store: KvLike, runKey: string, run: HollowGateRunToken | null, token: string, character: Character | undefined,
 ): Promise<HollowGateRunToken | null> {
     const proof = hollowGatePendingOperationOf(character, token);

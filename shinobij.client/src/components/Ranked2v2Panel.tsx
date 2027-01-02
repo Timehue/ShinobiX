@@ -14,6 +14,7 @@ import {
 } from "../lib/ranked-2v2-api";
 import { setTowerPvpMatchId } from "../lib/screen-guards";
 import { useMatchFoundSfx } from "../lib/match-alert-sfx";
+import { ArenaQueueRequests } from "../lib/arena-queue-requests";
 import { visiblePoll } from "../lib/poll";
 import { gameConfirm } from "./GameAlert";
 import { rankedLevelEligible, RANKED_LEVEL_WARNING } from "../../../shared/ranked-eligibility";
@@ -41,17 +42,17 @@ export function Ranked2v2Panel({ character, sharedImages, onVersionedCharacter }
     const [busy, setBusy] = useState<Ranked2v2Action | null>(null);
     const [error, setError] = useState<string | null>(null);
     const mountedRef = useRef(true);
-
-    useEffect(() => {
-        mountedRef.current = true;
-        return () => { mountedRef.current = false; };
-    }, []);
+    const requestsRef = useRef(new ArenaQueueRequests());
 
     const refresh = useCallback(async () => {
+        const requests = requestsRef.current;
+        const signal = requests.beginPoll();
+        if (!signal) return;
         try {
-            const next = await ranked2v2("status", me);
-            if (mountedRef.current) setState(next);
-        } catch { /* transient; the next tick retries */ }
+            const next = await ranked2v2("status", me, {}, signal);
+            if (mountedRef.current && !signal.aborted) setState(next);
+        } catch { /* Keep the last confirmed state until the next tick. */ }
+        finally { requests.finishPoll(signal); }
     }, [me]);
 
     const exitMatch = useCallback(() => {
@@ -62,19 +63,15 @@ export function Ranked2v2Panel({ character, sharedImages, onVersionedCharacter }
         void refresh();
     }, [refresh]);
 
-    // Inlined rather than calling refresh(): the setState must be provably AFTER
-    // an await, and the local `alive` latch drops a response that lands after a
-    // partner change or unmount instead of writing stale duo state.
     useEffect(() => {
-        let alive = true;
-        void (async () => {
-            try {
-                const next = await ranked2v2("status", me);
-                if (alive && mountedRef.current) setState(next);
-            } catch { /* transient; the poll below retries */ }
-        })();
-        return () => { alive = false; };
-    }, [me]);
+        mountedRef.current = true;
+        const requests = requestsRef.current;
+        void refresh();
+        return () => {
+            mountedRef.current = false;
+            requests.cancelPoll();
+        };
+    }, [refresh]);
 
     // An unpaired player must keep polling to discover an invitation from
     // another account. The live board polls through the fight screen instead.
@@ -108,6 +105,8 @@ export function Ranked2v2Panel({ character, sharedImages, onVersionedCharacter }
             setError(RANKED_LEVEL_WARNING);
             return;
         }
+        const requests = requestsRef.current;
+        if (!requests.beginAction()) return;
         setBusy(action);
         setError(null);
         try {
@@ -116,6 +115,7 @@ export function Ranked2v2Panel({ character, sharedImages, onVersionedCharacter }
         } catch (actionError) {
             if (mountedRef.current) setError(String((actionError as Error)?.message ?? actionError));
         } finally {
+            requests.finishAction();
             if (mountedRef.current) setBusy(null);
         }
     }, [me, character.level]);

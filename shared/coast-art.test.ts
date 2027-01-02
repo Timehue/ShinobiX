@@ -109,6 +109,16 @@ test('Rebuilt coast border paintings cover each exit, bend and intervening tile'
     }
 });
 
+test('border queries ignore empty views and keep row order across sparse views', () => {
+    const index = indexBorderSheets({
+        tileSize: 2, exits: [], imagePrefix: 'edge-', sheets: [[2, 2, 3, 3], [0, 0, 3, 3], [-2, 0, 3, 3]],
+    });
+    assert.deepEqual([...index.inBounds(1, 1, 1, 2)], []);
+    assert.deepEqual([...index.inBounds(1, 1, 2, 0)], []);
+    assert.deepEqual([...index.inBounds(-Infinity, 0, 2, 2)], []);
+    assert.deepEqual([...index.inBounds(0, 0, 1e12, 1e12)].map(t => t.x), [0, 2]);
+});
+
 test('an adjoining painting preserves the older ground through its transparent cells', () => {
     const index = indexBorderSheets({
         tileSize: 2, exits: [], imagePrefix: 'older-', sheets: [[0, 0, 3, 3]],

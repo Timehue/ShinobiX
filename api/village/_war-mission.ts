@@ -31,8 +31,8 @@ export function applyVillageWarMissionClaim(
     today: string,
     month: string,
 ) {
-    const missionIndex = Math.floor(Number(missionIndexRaw));
-    if (!Number.isFinite(missionIndex) || missionIndex < 0 || missionIndex >= VILLAGE_WAR_DAILY_MISSIONS) {
+    const missionIndex = missionIndexRaw;
+    if (typeof missionIndex !== 'number' || !Number.isSafeInteger(missionIndex) || missionIndex < 0 || missionIndex >= VILLAGE_WAR_DAILY_MISSIONS) {
         return { ok: false as const, reason: 'invalid-mission' as const };
     }
     if (!String(character.village ?? '').trim()) return { ok: false as const, reason: 'no-village' as const };

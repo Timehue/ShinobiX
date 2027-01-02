@@ -198,9 +198,14 @@ test('real players list, safely retry, spend both currencies, make roster room, 
         await openExchange(buyerPage);
 
         let droppedCommittedBuy = false;
+        let blockedRetry = false;
         await buyerPage.route('**/api/festival/exchange', async route => {
             const body = route.request().postDataJSON() as { action?: string } | null;
-            if (body?.action !== 'buy' || droppedCommittedBuy) return route.continue();
+            if (body?.action !== 'buy' || blockedRetry) return route.continue();
+            if (droppedCommittedBuy) {
+                blockedRetry = true;
+                return route.fulfill({ status: 429, json: { error: 'Please wait before retrying.' } });
+            }
             const response = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });
             expect(response.status(), 'the real server committed the purchase before the client received an uncertain result').toBe(200);
             droppedCommittedBuy = true;
@@ -214,6 +219,10 @@ test('real players list, safely retry, spend both currencies, make roster room, 
         await buyerPage.getByRole('button', { name: 'Buy for 201 ryo', exact: true }).click();
         await expect.poll(() => droppedCommittedBuy).toBe(true);
         await expect(buyerPage.getByRole('alert')).toContainText('Connection interrupted. Retry the saved trade');
+        await buyerPage.getByRole('dialog', { name: 'Inspect listing' })
+            .getByRole('button', { name: 'Retry saved trade', exact: true }).click();
+        await expect(buyerPage.getByRole('alert')).toContainText('Please wait before retrying.');
+        expect(blockedRetry).toBe(true);
         await buyerPage.unroute('**/api/festival/exchange');
         await buyerPage.getByRole('dialog', { name: 'Inspect listing' })
             .getByRole('button', { name: 'Retry saved trade', exact: true }).click();
@@ -230,7 +239,7 @@ test('real players list, safely retry, spend both currencies, make roster room, 
         await expect(buyerPage.getByRole('heading', { name: 'Companion Sanctuary', exact: true })).toBeVisible();
         await buyerPage.getByLabel('Owned companion').selectOption(buyerPets[0].id);
         await buyerPage.getByRole('button', { name: 'Move to Sanctuary', exact: true }).click();
-        await expect(buyerPage.getByRole('status')).toContainText(`${buyerPets[0].name} is resting safely in the Sanctuary.`);
+        await expect(buyerPage.getByRole('status').filter({ hasText: buyerPets[0].name })).toContainText(`${buyerPets[0].name} is resting safely in the Sanctuary.`);
         await buyerPage.getByRole('button', { name: 'Return to Exchange', exact: true }).click();
         await expect(buyerPage.getByRole('button', { name: 'Buy for 303 ryo', exact: true })).toBeEnabled();
         await buyerPage.getByRole('button', { name: 'Buy for 303 ryo', exact: true }).click();
@@ -270,10 +279,13 @@ test('real players list, safely retry, spend both currencies, make roster room, 
         await buyerPage.getByRole('button', { name: 'Buy for 404 ryo', exact: true }).click();
         await expect.poll(() => race).not.toBeNull();
         expect([race!.buyerStatus, race!.rivalStatus].sort()).toEqual([200, 409]);
-        await expect(
-            buyerPage.getByText('Purchase complete. Your goods have been delivered.', { exact: true })
-                .or(buyerPage.getByRole('alert')),
-        ).toBeVisible();
+        await test.step(`Buyer received ${race!.buyerStatus} during the contested purchase`, async () => {
+            if (race!.buyerStatus === 200) {
+                await expect(buyerPage.getByText('Purchase complete. Your goods have been delivered.', { exact: true })).toBeVisible();
+            } else {
+                await expect(buyerPage.getByRole('dialog').getByRole('alert')).toBeVisible();
+            }
+        });
         await buyerPage.unroute('**/api/festival/exchange');
 
         const afterRaceBuyer = await saved();

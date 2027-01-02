@@ -1,6 +1,8 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { accountKey, forgetAccountToken, loadPlayerAccounts, rememberedShinobi, savePlayerAccounts } from "./player-accounts";
+import { forgetRemovedPlayer } from "./player-login";
+import { writeSavePreview } from "./save-preview";
 import { PLAYER_ACCOUNTS_STORAGE } from "../constants/game";
 import { clearGuestSessionFor, loadGuestSession, rememberGuestSession } from "./guest-play";
 
@@ -181,4 +183,19 @@ test("forgetAccountToken is a no-op for an unknown or empty name", () => {
     forgetAccountToken("   ");
 
     assert.equal(store.get(PLAYER_ACCOUNTS_STORAGE), before);
+});
+
+test("removing a confirmed account drops only its guest shortcut, token and preview", () => {
+    const store = installLocalStorage();
+    for (const name of ["rain", "rainfall"]) {
+        rememberGuestSession({ name, resume: "sample-credential-for-" + name });
+        writeSavePreview(name, { character: { name } });
+    }
+    savePlayerAccounts({ rain: { token: "first" }, rainfall: { token: "second" } });
+    forgetRemovedPlayer("Rain");
+    assert.deepEqual(loadPlayerAccounts(), { rainfall: { token: "second" } });
+    assert.equal(loadGuestSession("rain"), null);
+    assert.ok(loadGuestSession("rainfall"));
+    assert.equal(store.has("ninjav-save-preview-v1:rain"), false);
+    assert.equal(store.has("ninjav-save-preview-v1:rainfall"), true);
 });

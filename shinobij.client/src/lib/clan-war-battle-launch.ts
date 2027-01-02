@@ -1,7 +1,7 @@
 import type {Biome,WeatherType,Screen} from '../types/core';
 import type {usePvpSessionController} from './use-pvp-session-controller';
 import {sharedClanWarCache,type CwChallenge} from './clan-war-read-api';
-import {clanWarLaunchOrigin} from './clan-war-launch-origin';
+import {clanWarLaunchOrigin, readClanWarRoute, storeClanWarRoute} from './clan-war-navigation';
 import {stringifyPvpSessionPayload,pvpSessionEnvironment} from './pvp-session';
 import {weatherEffects} from '../data/world';
 import {playerSlug} from './utils';
@@ -13,6 +13,8 @@ type LaunchContext=Pick<ReturnType<typeof usePvpSessionController>,
     loadPvpSessionCreate:()=>Promise<typeof import('./pvp-session-create')>;
 };
 
+let lastLaunch = 0;
+
 /** Routes the accepted server match through its existing battle host. */
 export function launchClanWarBattle(context:LaunchContext,ch:CwChallenge,warId?:string,onLaunchFailed?:()=>void) {
     const {ownerName,currentBiome,currentWeather,capturePvpCreateScope,loadPvpSessionCreate,installPvpRecovery,
@@ -22,38 +24,39 @@ export function launchClanWarBattle(context:LaunchContext,ch:CwChallenge,warId?:
     // Stash the server-matched context for battle and return;
     // Browser navigation never decides battle or reward authority.
     const inferredWarId = warId ?? Object.values(sharedClanWarCache).find(w => w.pendingChallenges.some(c => c.id === ch.id))?.id ?? "";
+    if (!inferredWarId || !ch.id || (ch.mode === "pvp1v1" && (!ch.fromPlayer || !ch.acceptedPlayer))) {
+        alert("This Clan War match is missing its details. Refresh and try again.");
+        onLaunchFailed?.();
+        return;
+    }
+    const launch = ++lastLaunch;
     const origin = clanWarLaunchOrigin(sharedClanWarCache[inferredWarId], ch.campaignMatchId);
-    try {
-        sessionStorage.setItem("clanWarChallenge.v1", JSON.stringify({
-            warId: inferredWarId,
-            challengeId: ch.id,
-            mode: ch.mode,
-            fromClan: ch.fromClan,
-            fromPlayer: ch.fromPlayer,
-            fromPlayer2: ch.fromPlayer2 ?? null,
-            acceptedPlayer: ch.acceptedPlayer ?? null,
-            acceptedPlayer2: ch.acceptedPlayer2 ?? null,
-            battleId: ch.battleId ?? null,
-            petBattleSeed: ch.petBattleSeed ?? null,
-            stashedAt: Date.now(), ...origin,
-        }));
-    } catch { /* sessionStorage may be unavailable */ }
+    const route = {
+        warId: inferredWarId, challengeId: ch.id, mode: ch.mode, fromClan: ch.fromClan,
+        fromPlayer: ch.fromPlayer, fromPlayer2: ch.fromPlayer2 ?? null,
+        acceptedPlayer: ch.acceptedPlayer ?? null, acceptedPlayer2: ch.acceptedPlayer2 ?? null,
+        battleId: ch.battleId ?? null, petBattleSeed: ch.petBattleSeed ?? null,
+        stashedAt: Date.now(), ...origin,
+    };
+    storeClanWarRoute(route);
 
     switch (ch.mode) {
         case "pvp2v2": {
             // Four-player board; ClanWar2v2Battle resolves the match itself.
-            if (inferredWarId) setScreen("clanWar2v2"); else onLaunchFailed?.();
+            setScreen("clanWar2v2");
             break;
         }
         case "pvp1v1": {
             const p1Name = ch.fromPlayer ?? "";
             const p2Name = ch.acceptedPlayer ?? "";
-            if (!inferredWarId || !p1Name || !p2Name) {
-                alert("This accepted Clan War duel is missing its server match details. Refresh and try again.");
-                onLaunchFailed?.(); return;
-            }
             void (async () => {
                 const createScope = capturePvpCreateScope(ownerName);
+                // The account can be unchanged when the player opens another match.
+                const isCurrent = () => {
+                    if (launch !== lastLaunch || !createScope.isCurrent()) return false;
+                    const active = readClanWarRoute();
+                    return active.warId === inferredWarId && active.challengeId === ch.id;
+                };
                 const requestBody = stringifyPvpSessionPayload({
                     clanWarId: inferredWarId,
                     clanWarChallengeId: ch.id,
@@ -64,21 +67,17 @@ export function launchClanWarBattle(context:LaunchContext,ch:CwChallenge,warId?:
                 });
                 try {
                     const result = await (await loadPvpSessionCreate()).createPvpSessionWithRecovery(fetch, ownerName, requestBody, {
-                        signal: createScope.signal, isCurrent: createScope.isCurrent,
+                        signal: createScope.signal, isCurrent,
                     });
-                    if (!createScope.isCurrent()) return;
+                    if (!isCurrent()) return;
                     if (result.kind === "recovered") {
                         installPvpRecovery(result.pending);
                         setScreen("pvpBattle");
                         return;
                     }
                     if (result.kind === "rejected") { alert(result.error); onLaunchFailed?.(); return; }
-                    const battleId = result.kind === "created" ? result.battleId : result.battleId;
-                    try {
-                        const raw = sessionStorage.getItem("clanWarChallenge.v1");
-                        const stashed = raw ? JSON.parse(raw) as Record<string, unknown> : {};
-                        sessionStorage.setItem("clanWarChallenge.v1", JSON.stringify({ ...stashed, battleId }));
-                    } catch { /* optional resume breadcrumb */ }
+                    const { battleId } = result;
+                    storeClanWarRoute({ ...route, battleId });
                     if (result.kind === "created") setPvpSeedSession(result.session);
                     setPvpBattleId(battleId);
                     setPvpRole(onFromSide ? "p1" : "p2");
@@ -86,7 +85,7 @@ export function launchClanWarBattle(context:LaunchContext,ch:CwChallenge,warId?:
                     setScreen("pvpBattle");
                     if (result.kind === "ambiguous") alert("The battle response was interrupted. Reconnecting to your battle…");
                 } catch (error) {
-                    if (createScope.isCurrent() && !(error instanceof DOMException && error.name === "AbortError")) {
+                    if (isCurrent() && !(error instanceof DOMException && error.name === "AbortError")) {
                         alert("Could not start the Clan War battle. Try again."); onLaunchFailed?.();
                     }
                 }

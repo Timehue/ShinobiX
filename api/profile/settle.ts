@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { authedPlayer } from '../_auth.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
+import { getActiveSilence, silenceRefusal } from '../admin/moderation.js';
 import { appendCustomTitleLog } from '../_titles-registry.js';
 import { cors, safeName } from '../_utils.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -26,21 +27,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (identityName !== playerName) return res.status(403).json({ error: 'You can only update your own profile.' });
         if (!(await enforceRateLimitKv(req, res, 'profile-settlement', 20, 60_000, identityName, { strict: true }))) return;
 
+        // Custom text is public, whichever profile screen submitted it.
+        if (action.type === 'purchase-title') {
+            const silence = await getActiveSilence(identityName);
+            if (silence) return res.status(403).json(silenceRefusal(silence));
+        }
+
         const out = await mutatePlayerSave(playerName, ({ character }) => {
             const applied = applyProfileSettlement(character, action);
             if (!applied.ok) return applied;
             return {
                 ok: true,
                 character: applied.character,
+                write: applied.changed,
                 value: { changed: applied.changed, cost: applied.cost, action: applied.action },
             };
         });
         if (!out.ok) return res.status(out.status).json({ error: out.error });
 
         if (out.value.changed && out.value.cost > 0) {
-            const now = Date.now();
             await recordEconomyTxn({
-                txnId: `profile-settlement:${playerName}:${out.value.action}:${now}`,
+                txnId: `profile-settlement:${playerName}:${out.value.action}:${out._saveVersion}`,
                 player: playerName,
                 currency: 'fateShards',
                 delta: -out.value.cost,

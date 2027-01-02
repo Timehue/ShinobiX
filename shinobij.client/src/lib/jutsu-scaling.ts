@@ -61,14 +61,21 @@ export function gainJutsuXp(character: Character, jutsuId: string, amount: numbe
     return { ...character, jutsuMastery: [...existing.filter((j) => j.jutsuId !== jutsuId), { jutsuId, level, xp }] };
 }
 
-export function scaleJutsuByLevel(jutsu: Jutsu, level: number) {
+export function scaledJutsuPower(effectPower: number, level: number): number {
     // EP at the jutsu's current mastery — MUST mirror the dealt-damage formula in
     // combat-math.ts / api/pvp/move.ts so the inspect card shows what actually
     // lands. epAtMax is the fully-mastered value (base + JUTSU_MAX_LEVEL×0.2); an
     // untrained jutsu shows MASTERY_MIN_DAMAGE_FRAC of it, ramping to 100% at max.
-    const epAtMax = jutsu.effectPower + JUTSU_MAX_LEVEL * 0.2;
+    const epAtMax = effectPower + JUTSU_MAX_LEVEL * 0.2;
     const masteryFrac = MASTERY_MIN_DAMAGE_FRAC + (1 - MASTERY_MIN_DAMAGE_FRAC) * (Math.max(0, Math.min(JUTSU_MAX_LEVEL, level)) / JUTSU_MAX_LEVEL);
-    const scaledEffectPower = Math.max(1, Math.floor(epAtMax * masteryFrac));
+    // Only the displayed integer is rounded here. Allow for the last two
+    // floating-point digits at a whole EP boundary (50 × 0.44 can land below 22).
+    const power = epAtMax * masteryFrac;
+    return Math.max(1, Math.floor(power + Math.abs(power) * Number.EPSILON * 2));
+}
+
+export function scaleJutsuByLevel(jutsu: Jutsu, level: number) {
+    const scaledEffectPower = scaledJutsuPower(jutsu.effectPower, level);
     const costMultiplier = Math.max(0.8, 1 - Math.max(0, level - 1) * 0.004);
     const chakraCostPercent = jutsu.chakraCost > 0 ? jutsuResourceCostPercent(jutsu, level) : 0;
     const staminaCostPercent = jutsu.staminaCost > 0 ? jutsuResourceCostPercent(jutsu, level) : 0;

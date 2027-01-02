@@ -65,10 +65,19 @@ test('a Warfront host invites a player, replaces a declined invite, and both loc
             if (client === page) await expect(start).toBeDisabled();
         }
         await expect(start).toBeEnabled();
+        const firstPick = page.getByRole('group', { name: 'Choose two pets' }).getByRole('button').first();
+        await firstPick.click();
+        await expect(start).toBeDisabled();
+        await expect(page.getByText(/last pair stays locked/)).toBeVisible();
+        await firstPick.click();
+        await expect(page.getByRole('button', { name: 'Change picks' })).toBeEnabled();
+        await page.getByRole('button', { name: 'Change picks' }).click();
+        await expect(start).toBeEnabled();
         await peer.reload({ waitUntil: 'domcontentloaded' });
         await openArena(peer);
         await expect(peer.getByText(host, { exact: true })).toBeVisible();
         await expect(peer.getByText(/Your pets .*locked in/)).toBeVisible();
+        await expect(peer.getByRole('group', { name: 'Choose two pets' }).getByRole('button', { pressed: true })).toHaveCount(2);
         await expect(peer.getByLabel('Invite a player')).toHaveCount(0);
         await page.screenshot({ path: info.outputPath('arena-coop-party.png') });
         await page.getByRole('button', { name: 'Leave lobby', exact: true }).click();

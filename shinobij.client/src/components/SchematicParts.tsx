@@ -1,12 +1,11 @@
 import { useId } from 'react';
-import { schematicOdds, type SchematicKind, type SchematicTier } from '../../../shared/schematic-roll';
+import { schematicOdds, type SchematicKind, type SchematicSelection, type SchematicTier } from '../../../shared/schematic-roll';
 import './schematic-parts.css';
 
 const percent = (value: number) => `${Number(value.toFixed(1))}%`;
 
-/** The exact odds of a basic schematic. A paid roll shows these before the purchase, so every chance stays on screen. */
-export function SchematicOdds({ tier, kind }: { tier: SchematicTier; kind: SchematicKind }) {
-    const lines = schematicOdds(tier, kind);
+export function SchematicOdds({ tier, kind, ...selection }: { tier: SchematicTier; kind: SchematicKind } & SchematicSelection) {
+    const lines = schematicOdds(tier, kind, selection);
     const table = (group: 'effect' | 'number', caption: string) => {
         const rows = lines.filter(line => line.group === group);
         return rows.length > 0 && (
@@ -17,12 +16,12 @@ export function SchematicOdds({ tier, kind }: { tier: SchematicTier; kind: Schem
             </table>
         );
     };
-    const effects = lines.some(line => line.group === 'effect');
+    const effects = lines.filter(line => line.group === 'effect').length;
     return (
         <div className="schematic-odds">
-            {table('effect', 'One of these effects')}
+            {table('effect', effects === 1 ? 'Guaranteed effect' : 'One of these effects')}
             {table('number', effects ? 'And all of these' : 'All of these')}
-            <p>The chance is for each single result. Every value in a range is equally likely.</p>
+            <p>Effect chances apply to the effect itself. Each value within a range is equally likely.</p>
         </div>
     );
 }

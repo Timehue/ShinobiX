@@ -1,5 +1,5 @@
 import type { BetaFunnelEvent } from '../_beta-funnel.js';
-import { ACADEMY_PATH_STEPS, type AcademyPathStep } from '../../shared/academy-path.js';
+import { ACADEMY_PATH_STEPS, resolveAcademyStep, type AcademyPathStep } from '../../shared/academy-path.js';
 
 export { ACADEMY_PATH_STEPS } from '../../shared/academy-path.js';
 
@@ -44,13 +44,7 @@ export interface OnboardingFunnelInput {
 function canonicalStep(value: unknown): AcademyPathStep | null {
     const raw = String(value ?? '').trim();
     if (!raw) return null;
-    // Legacy aliases, matching the client's normalizer.
-    const alias: Record<string, AcademyPathStep> = {
-        spar: 'academySpar',
-        tour: 'training',
-        storyUnlocked: 'sectorReturn',
-    };
-    const step = alias[raw] ?? raw;
+    const step = resolveAcademyStep(raw);
     return (ACADEMY_PATH_STEPS as readonly string[]).includes(step) ? step as AcademyPathStep : null;
 }
 

@@ -12,9 +12,9 @@ type SleeperReward = { ryo: number; xp: number; seals: number; rewardEligible: b
 type SleeperKillResponse = {
     ok?: boolean;
     error?: string;
-    character?: Character;
+    character?: Character & { pvpShieldUntil?: number };
     reward?: SleeperReward;
-    /** Present only when the KO actually credited (and so bumped) the attacker's save. */
+    /** Present when this attack wrote the attacker's save, including a shield spend. */
     _saveVersion?: number;
 };
 
@@ -39,7 +39,7 @@ export function isRecentlyStruckDown(name: string): boolean {
     return true;
 }
 
-export async function strikeDownSleeper(opts: {
+type SleeperAttack = {
     opponent: PlayerRecord;
     attackerName: string;
     isTraveling: boolean;
@@ -52,8 +52,44 @@ export async function strikeDownSleeper(opts: {
      * Optional so existing callers (and tests) keep working unchanged.
      */
     onServerVersion?: (version: unknown) => boolean;
-}): Promise<void> {
-    const { opponent, attackerName, isTraveling, setCharacter, setPlayerRoster, onServerVersion } = opts;
+};
+
+export function adoptSleeperReward(
+    data: SleeperKillResponse,
+    { attackerName, setCharacter, onServerVersion }: Pick<SleeperAttack, "attackerName" | "setCharacter" | "onServerVersion">,
+) {
+    // A knockout can move only the target. Its untouched attacker snapshot
+    // must never replace a newer balance, even if the target left the map.
+    const sc = data.character;
+    if (!sc || !Number.isSafeInteger(data._saveVersion) || (data._saveVersion ?? 0) <= 0) return;
+    const owner = attackerName.trim().toLowerCase();
+    if (typeof sc.name !== "string" || sc.name.trim().toLowerCase() !== owner) return;
+    if (onServerVersion?.(data._saveVersion) === false) return;
+    setCharacter(prev => prev?.name.trim().toLowerCase() === owner ? {
+        ...prev,
+        ...(sc.pvpShieldUntil === 0 ? { pvpShieldUntil: 0 } : {}),
+        ryo: sc.ryo ?? prev.ryo,
+        xp: sc.xp ?? prev.xp,
+        level: sc.level ?? prev.level,
+        rankTitle: sc.rankTitle ?? prev.rankTitle,
+        maxHp: sc.maxHp ?? prev.maxHp,
+        maxChakra: sc.maxChakra ?? prev.maxChakra,
+        maxStamina: sc.maxStamina ?? prev.maxStamina,
+        unspentStats: sc.unspentStats ?? prev.unspentStats,
+        honorSeals: sc.honorSeals ?? prev.honorSeals,
+        professionXp: sc.professionXp ?? prev.professionXp,
+        professionRank: sc.professionRank ?? prev.professionRank,
+        totalPvpKills: sc.totalPvpKills ?? prev.totalPvpKills,
+        monthlyPvpKills: sc.monthlyPvpKills ?? prev.monthlyPvpKills,
+        pvpKillMonth: sc.pvpKillMonth ?? prev.pvpKillMonth,
+        dailyHonorSealsEarned: sc.dailyHonorSealsEarned ?? prev.dailyHonorSealsEarned,
+        dailyHonorSealsByTarget: sc.dailyHonorSealsByTarget ?? prev.dailyHonorSealsByTarget,
+        vanguardDailyResetDate: sc.vanguardDailyResetDate ?? prev.vanguardDailyResetDate,
+    } : prev);
+}
+
+export async function strikeDownSleeper(opts: SleeperAttack): Promise<void> {
+    const { opponent, attackerName, isTraveling, setPlayerRoster } = opts;
     if (isTraveling) { alert("You cannot attack while traveling."); return; }
     if (!(await gameConfirm(`${opponent.name} sleeps, defenseless, in this sector.\n\nStrike them down? They'll wake battered in their village's hospital.`, { danger: true, confirmLabel: "Strike" }))) return;
 
@@ -72,36 +108,7 @@ export async function strikeDownSleeper(opts: {
             return;
         }
 
-        // Apply the server-authoritative reward to our own character — the server
-        // already persisted it, so we just mirror the changed fields locally.
-        // Adopt the bumped version FIRST: a rejected version means this snapshot
-        // is for a save this tab no longer owns, so painting it would be wrong.
-        // A KO that paid nothing sends no version and skips the check entirely.
-        const sc = data._saveVersion !== undefined && onServerVersion?.(data._saveVersion) === false
-            ? undefined
-            : data.character;
-        if (sc) {
-            setCharacter(prev => prev ? {
-                ...prev,
-                ryo: sc.ryo ?? prev.ryo,
-                xp: sc.xp ?? prev.xp,
-                level: sc.level ?? prev.level,
-                rankTitle: sc.rankTitle ?? prev.rankTitle,
-                maxHp: sc.maxHp ?? prev.maxHp,
-                maxChakra: sc.maxChakra ?? prev.maxChakra,
-                maxStamina: sc.maxStamina ?? prev.maxStamina,
-                unspentStats: sc.unspentStats ?? prev.unspentStats,
-                honorSeals: sc.honorSeals ?? prev.honorSeals,
-                professionXp: sc.professionXp ?? prev.professionXp,
-                professionRank: sc.professionRank ?? prev.professionRank,
-                totalPvpKills: sc.totalPvpKills ?? prev.totalPvpKills,
-                monthlyPvpKills: sc.monthlyPvpKills ?? prev.monthlyPvpKills,
-                pvpKillMonth: sc.pvpKillMonth ?? prev.pvpKillMonth,
-                dailyHonorSealsEarned: sc.dailyHonorSealsEarned ?? prev.dailyHonorSealsEarned,
-                dailyHonorSealsByTarget: sc.dailyHonorSealsByTarget ?? prev.dailyHonorSealsByTarget,
-                vanguardDailyResetDate: sc.vanguardDailyResetDate ?? prev.vanguardDailyResetDate,
-            } : prev);
-        }
+        adoptSleeperReward(data, opts);
 
         // Optimistically drop the KO'd player out of this sector (they're now in
         // the village). The tombstone keeps them hidden even if a stale (edge-

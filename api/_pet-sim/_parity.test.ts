@@ -87,7 +87,7 @@ test("the generated mirror carries no client-only import paths", () => {
     // and surfaced only in tsc. Assert against what is COMMITTED, so a hand-edit
     // is caught too.
     const CLIENT_ONLY = [
-        '"../types/pet"', '"../data/pet-config"', '"./pet-coliseum-flag"',
+        '"../types/pet"', '"../data/pet-config"', '"../data/pet-battle-gear"', '"./pet-battle-gear"', '"./pet-coliseum-flag"',
         '"../constants/game"', '"./core"', '"../lib/pet-roles"', '"../types/core"',
         "../../../shared/",
     ];

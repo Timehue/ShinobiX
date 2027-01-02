@@ -1,4 +1,5 @@
 import { kv } from '../../_storage.js';
+import { clanRecordKey, safeName } from '../../_utils.js';
 
 // Clan pet-escort offers. Each active offer is a single KV key with a 1h TTL
 // so offers naturally expire if the Pet Tamer doesn't refresh. Storage shape
@@ -23,30 +24,34 @@ export async function cancelEscort(clanName: string, petTamerName: string): Prom
     await kv.del(escortKey(clanName, petTamerName));
 }
 
-// Returns the names of Pet Tamers currently offering escort to this clan.
-// Verifies that each offerer is still actually in this clan (handles the
-// case where a Pet Tamer left clan A and joined clan B — their stale A
-// offer would otherwise still fire for A's Vanguards).
+/** Offering and serving an escort require an active seat in the same clan. */
+export function escortRoster(clan: Record<string, unknown> | null): Set<string> {
+    const members = Array.isArray(clan?.members) ? clan.members : [];
+    return new Set(members.map(member => safeName(String(member?.name ?? ''))).filter(Boolean));
+}
+
 export async function listActiveEscorters(clanName: string): Promise<string[]> {
     try {
-        const keys = await kv.keys(`${escortPrefix(clanName)}*`);
         const prefix = escortPrefix(clanName);
-        const candidateNames = keys.map(k => k.slice(prefix.length)).filter(Boolean);
-        if (candidateNames.length === 0) return [];
-
-        // Cross-check each candidate's current clan membership. Stale offers
-        // are best-effort deleted so they don't keep wasting lookup cost.
-        const records = await kv.mget(...candidateNames.map(n => `save:${n.toLowerCase()}`));
+        const keys = (await kv.keys(`${prefix}*`)).filter(key => key.startsWith(prefix) && key.length > prefix.length);
+        if (keys.length === 0) return [];
+        const names = keys.map(key => key.slice(prefix.length));
+        // Read the offer versions with the roster and players. A cancellation
+        // during enumeration must not count, and cleanup must spare fresh offers.
+        const [clan, ...rows] = await kv.mget<Record<string, unknown>[]>(
+            clanRecordKey(clanName), ...names.map(name => `save:${name}`), ...keys,
+        );
+        const members = escortRoster(clan);
         const valid: string[] = [];
-        await Promise.all(candidateNames.map(async (name, i) => {
-            const r = records[i] as Record<string, unknown> | null;
-            const c = r?.character as Record<string, unknown> | undefined;
-            const currentClan = typeof c?.clan === 'string' ? c.clan : '';
-            if (currentClan.toLowerCase() === clanName.toLowerCase()) {
+        await Promise.all(names.map(async (name, i) => {
+            const offer = rows[names.length + i];
+            if (!offer) return;
+            const character = rows[i]?.character as Record<string, unknown> | undefined;
+            if (members.has(name) && character?.profession === 'petTamer'
+                && typeof character.clan === 'string' && character.clan.toLowerCase() === clanName.toLowerCase()) {
                 valid.push(name);
             } else {
-                // Best-effort cleanup of the stale offer.
-                try { await kv.del(escortKey(clanName, name)); } catch { /* ignore */ }
+                await kv.delIfEqual(keys[i], offer).catch(() => false);
             }
         }));
         return valid;

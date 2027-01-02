@@ -304,26 +304,19 @@ export function calculateDamage(
     masteryLevel: number = JUTSU_MAX_LEVEL,
 ) {
     if (isZeroDamageFortyApJutsu(jutsu)) return 0;
-    // Increase Generals: pooled + Seal-gated stat lift, added above any per-rank cap.
-    // Feeds both the statFactor below AND the pierce true-damage path (offense-scaled),
-    // matching how the server folds generalsBonus into the capped fighters in move.ts.
+    // As in the live resolver, the caller supplies rank-capped stats. Pass
+    // the original offense to Pierce before applying any temporary bonuses.
+    if (jutsu.tags?.some(tag => tag.name === "Pierce")) {
+        return pvpPierceTrueDamage(getOffenseStat(attackerStats, jutsu.type), jutsu.ap ?? 40, masteryLevel);
+    }
+
     const attackerGeneralsBonus = generalsBonusFromStatuses(attackerStatuses);
     const defenderGeneralsBonus = generalsBonusFromStatuses(defenderStatuses);
-    // Increase Discipline: style-locked offense lift — applies only when THIS cast's
-    // type matches the buffed discipline. Added to the offense composite (so it feeds
-    // Pierce too), never the defense side — matching the server's *Offense-field fold.
+    // Only a matching discipline raises the ordinary offense composite.
     const attackerDisciplineBonus = disciplineBonusFromStatuses(attackerStatuses, jutsu.type);
     const offense = getOffenseStat(attackerStats, jutsu.type, attackerGeneralsBonus) + attackerDisciplineBonus;
     const defense = getDefenseStat(defenderStats, jutsu.type, defenderGeneralsBonus);
     const statFactor = clampNumber(1 + ((offense - defense) / (MAX_STAT * 2)) * 0.85, 0.35, 1.85);
-
-    // Pierce short-circuits to true damage (capped 900). Caller still needs
-    // to handle shield/absorb-bypass semantics — this function only returns
-    // the raw damage number.
-    const pierce = jutsu.tags?.some(t => t.name === "Pierce");
-    if (pierce) {
-        return pvpPierceTrueDamage(offense, jutsu.ap ?? 40, masteryLevel);
-    }
 
     // Steep mastery → damage ramp. epAtMax is the unchanged fully-mastered value
     // (effectPower + JUTSU_MAX_LEVEL×0.2); an untrained jutsu deals only

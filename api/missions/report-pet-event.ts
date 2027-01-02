@@ -94,15 +94,8 @@ export function tamerXpForExpedition(durationMinutes: number, opts: { isFirstTod
     return Math.floor(Math.floor(base * mult) * tamerXpMult());
 }
 
-// Pet Tamer mission progress reporter. Pet expedition/training state is
-// currently client-side, so this endpoint trusts the client's event claim
-// but is rate-limited so it can't be spammed to inflate mission progress.
-// Profession XP impact is small (~150 XP per
-// mission completion); abuse risk is bounded by daily mission count + the
-// per-save professionXp cap.
-//
-// When a server-side pet system exists, this endpoint should be replaced
-// with direct hooks in the expedition/training-claim endpoints.
+// Expeditions use the server record from departure. The historical training
+// event now returns 410 because training settles through pet progress.
 
 const VALID_EVENTS = ['expedition', 'long-expedition', 'pet-train'] as const;
 type PetEvent = typeof VALID_EVENTS[number];
@@ -284,13 +277,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
         const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
         const playerName = safeName(String(body.playerName ?? ''));
-        // event/duration/expType/petLevel are re-derived from the sealed
-        // expedition token below for expedition events (audit M1), so they're
-        // `let`. They stay client-supplied only for the non-currency pet-train.
         let event = String(body.event ?? '') as PetEvent;
-        let durationMinutes = Math.max(0, Math.min(MAX_EXPEDITION_MINUTES, Math.floor(Number(body.durationMinutes ?? 0))));
-        let expType = (body.expType && VALID_EXPEDITION_TYPES.includes(body.expType) ? body.expType : null) as ExpType | null;
-        let petLevel = Math.max(1, Math.min(100, Math.floor(Number(body.petLevel ?? 1))));
+        let durationMinutes = 0;
+        let expType: ExpType | null = null;
+        let petLevel = 1;
         const returnChoice = (body.returnChoice == null
             ? 'secure'
             : PET_EXPEDITION_RETURN_CHOICES.includes(body.returnChoice)
@@ -343,6 +333,54 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const preChar = preCheck?.character as Record<string, unknown> | undefined;
         const isTamer = preChar?.profession === 'petTamer';
         const isExpeditionEvent = event === 'expedition' || event === 'long-expedition';
+        // A paid expedition can be recovered with or without its temporary
+        // token. Both paths must return the original decision and repair the
+        // same downstream receipts without paying a second haul.
+        const replayReturn = async (
+            completed: Record<string, unknown>, currentChar: Record<string, unknown> | null | undefined,
+            expeditionReceipt: string, reportedEvent: PetEvent,
+        ) => {
+            if (bodyPetId && completed.petId && completed.petId !== bodyPetId) {
+                return res.status(409).json({ error: 'The expedition belongs to another companion.' });
+            }
+            const missionsCompleted = await replayExpeditionMissions(playerName, currentChar, completed, reportedEvent, expeditionReceipt);
+            if (!await deliverPetExpeditionLegacy(playerName, expeditionReceipt, currentChar)) {
+                return res.status(503).json({
+                    error: 'The expedition is safe, but its Legacy record is still being sealed. Retry the same expedition.',
+                    code: 'legacy-delivery-pending',
+                    retryable: true,
+                });
+            }
+            const replayCredit = await creditClanObjective({
+                player: playerName, activity: 'petExpedition', eventId: `pet-expedition:${expeditionReceipt}`,
+                replaySettledAt: Number(completed.settledAt),
+            });
+            // Re-read after any recovered profession XP was paid.
+            const settled = await kv.get<Record<string, unknown>>(saveKey);
+            return res.status(200).json({
+                ok: true,
+                ...(replayCredit ? { clanObjectiveCredit: replayCredit } : {}),
+                petTamer: isTamer,
+                replayed: true,
+                petId: completed.petId,
+                expeditionToken: expeditionReceipt,
+                returnChoice: completed.returnChoice ?? 'secure',
+                expeditionXp: Number(completed.tamerXp ?? 0),
+                petXpEarned: Number(completed.petXp ?? 0),
+                ryoEarned: Number(completed.ryo ?? 0),
+                foundBone: Number(completed.foundBone ?? 0),
+                foundAura: Number(completed.foundAura ?? 0),
+                foundFate: Number(completed.foundFate ?? 0),
+                materialRewards: Array.isArray(completed.materialRewards) ? completed.materialRewards : [],
+                story: String(completed.story ?? ''),
+                returnOutcome: String(completed.returnOutcome ?? 'secured'),
+                outcomeLabel: String(completed.outcomeLabel ?? 'Haul secured'),
+                happinessCost: Number(completed.happinessCost ?? 0),
+                character: settled?.character ?? null,
+                _saveVersion: Number(settled?._saveVersion ?? 0),
+                missionsCompleted,
+            });
+        };
         // All level-eligible pets can earn sealed expedition rewards. Profession
         // XP and Tamer missions remain exclusive to that profession.
         if (!isTamer && !isExpeditionEvent) {
@@ -375,10 +413,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const tok = tokRaw && /^[A-Za-z0-9]+$/.test(tokRaw) ? tokRaw : undefined;
             if (!tok) {
                 const healed = await selfHealStuckExpedition({ petId: bodyPetId });
-                return res.status(200).json({ ok: true, petTamer: true, reason: 'missing-expedition-token', ...NO_REWARD, character: healed.character, _saveVersion: healed.saveVersion });
+                return res.status(200).json({ ok: true, petTamer: isTamer, reason: 'missing-expedition-token', ...NO_REWARD, character: healed.character, _saveVersion: healed.saveVersion });
             }
             const tokenKey = `pet-exp-token:${playerName}:${tok}`;
-            let tokenData = await kv.get<PetExpeditionSeal>(tokenKey);
+            const recorded = petExpeditionSealForToken(preChar, tok, playerName, { requireSeal: true })
+                ?? await kv.get<PetExpeditionSeal>(tokenKey);
+            // A partial cache row is a miss. Recover the saved route and its
+            // complete reward seal before reading any payout terms.
+            let tokenData = recorded && typeof recorded.playerName === 'string'
+                && recorded.playerName.toLowerCase() === playerName.toLowerCase()
+                && typeof recorded.petId === 'string' && recorded.petId && VALID_EXPEDITION_TYPES.includes(recorded.expType)
+                && Number.isSafeInteger(recorded.endsAt) && recorded.endsAt > 0
+                && Number.isSafeInteger(recorded.durationMinutes) && recorded.durationMinutes > 0
+                && Number.isFinite(recorded.petLevel) && recorded.petLevel > 0
+                ? recorded : null;
             if (!tokenData) {
                 // KV is an expiring acceleration cache. The exact server-owned
                 // pet lease remains durable claim authority after that cache ages
@@ -389,45 +437,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const completed = (Array.isArray(currentChar?.petExpeditionLog)
                     ? currentChar.petExpeditionLog as Array<Record<string, unknown>>
                     : []).find((entry) => entry?.id === tok);
-                if (!tokenData && completed) {
-                    const replayedMissions = await replayExpeditionMissions(playerName, currentChar, completed, loggedExpeditionEvent(completed), tok);
-                    if (!await deliverPetExpeditionLegacy(playerName, tok, currentChar)) {
-                        return res.status(503).json({
-                            error: 'The expedition is safe, but its Legacy record is still being sealed. Retry the same expedition.',
-                            code: 'legacy-delivery-pending',
-                            retryable: true,
-                        });
-                    }
-                    // Re-read: a re-report pays the profession XP its row owes into the save.
-                    const settled = await kv.get<Record<string, unknown>>(saveKey);
-                    return res.status(200).json({
-                        ok: true,
-                        petTamer: isTamer,
-                        replayed: true,
-                        expeditionXp: Number(completed.tamerXp ?? 0),
-                        petXpEarned: Number(completed.petXp ?? 0),
-                        ryoEarned: Number(completed.ryo ?? 0),
-                        foundBone: Number(completed.foundBone ?? 0),
-                        foundAura: Number(completed.foundAura ?? 0),
-                        foundFate: Number(completed.foundFate ?? 0),
-                        materialRewards: Array.isArray(completed.materialRewards) ? completed.materialRewards : [],
-                        story: String(completed.story ?? ''),
-                        returnOutcome: String(completed.returnOutcome ?? 'secured'),
-                        outcomeLabel: String(completed.outcomeLabel ?? 'Haul secured'),
-                        happinessCost: Number(completed.happinessCost ?? 0),
-                        character: settled?.character ?? null,
-                        _saveVersion: Number(settled?._saveVersion ?? 0),
-                        missionsCompleted: replayedMissions,
-                    });
-                }
+                if (!tokenData && completed) return await replayReturn(completed, currentChar, tok, loggedExpeditionEvent(completed));
             }
             if (!tokenData || tokenData.playerName.toLowerCase() !== playerName.toLowerCase()) {
                 const healed = await selfHealStuckExpedition({ token: tok, petId: bodyPetId });
-                return res.status(200).json({ ok: true, petTamer: true, reason: 'invalid-or-spent-expedition-token', ...NO_REWARD, character: healed.character, _saveVersion: healed.saveVersion });
+                return res.status(200).json({ ok: true, petTamer: isTamer, reason: 'invalid-or-spent-expedition-token', ...NO_REWARD, character: healed.character, _saveVersion: healed.saveVersion });
+            }
+            if (bodyPetId && tokenData.petId !== bodyPetId) {
+                return res.status(409).json({ error: 'The expedition belongs to another companion.' });
             }
             // Must have actually elapsed (60s grace for clock/latency skew).
             if (Date.now() < Number(tokenData.endsAt ?? 0) - 60_000) {
-                return res.status(200).json({ ok: true, petTamer: true, reason: 'expedition-not-complete', ...NO_REWARD });
+                return res.status(200).json({ ok: true, petTamer: isTamer, reason: 'expedition-not-complete', ...NO_REWARD });
             }
             // Remember the token key; it is consumed under the save lock below.
             expeditionTokenKey = tokenKey;
@@ -436,9 +457,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // Drive all reward math from the SEALED token values, not the client
             // body — including the expedition/long-expedition split (long fires
             // extra mission progress) which is re-derived from the sealed duration.
-            if (tokenData.expType && VALID_EXPEDITION_TYPES.includes(tokenData.expType)) expType = tokenData.expType;
-            durationMinutes = Math.max(0, Math.min(MAX_EXPEDITION_MINUTES, Math.floor(Number(tokenData.durationMinutes ?? durationMinutes))));
-            petLevel = Math.max(1, Math.min(100, Math.floor(Number(tokenData.petLevel ?? petLevel))));
+            expType = tokenData.expType;
+            durationMinutes = Math.min(MAX_EXPEDITION_MINUTES, tokenData.durationMinutes);
+            petLevel = Math.max(1, Math.min(100, Math.floor(tokenData.petLevel)));
             event = durationMinutes >= 240 ? 'long-expedition' : 'expedition';
             // Capture the sealed mastery multipliers (clamped for safety).
             expRewardMult = Math.max(1, Math.min(2, Number(tokenData.expRewardMult ?? 1)));
@@ -466,6 +487,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         let happinessCost = 0;
         let firstExpedition = false;
         let escortBonus = false;
+        let escortXp = 0;
         let dailyCapHit = false;
         let materialRewards: PetExpeditionMaterialReward[] = [];
         let dailyClaimCount = 0;
@@ -482,10 +504,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // deleted mid-call answers 404 and settles nothing, as before).
             const settlement = await retryOnSaveVersionConflict(() => mutatePlayerSave<null>(playerName, async ({ character: char }) => {
                 const unwritten = { ok: true as const, write: false, character: char, value: null };
+                const receipts = expeditionTokenKey && Array.isArray(char.redeemedPetExpeditionTokens)
+                    ? (char.redeemedPetExpeditionTokens as unknown[]).filter((entry): entry is string => typeof entry === 'string')
+                    : [];
                 if (expeditionTokenKey) {
-                    const receipts = Array.isArray(char.redeemedPetExpeditionTokens)
-                        ? (char.redeemedPetExpeditionTokens as unknown[]).filter((entry): entry is string => typeof entry === 'string').slice(-63)
-                        : [];
                     if (receipts.includes(expeditionReceipt)) {
                         await kv.del(expeditionTokenKey).catch(() => undefined);
                         tokenAlreadySpent = true;
@@ -522,20 +544,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return unwritten;
                 }
                 const redeemedReceipts = expeditionTokenKey
-                    ? {
-                        redeemedPetExpeditionTokens: [
-                            ...(Array.isArray(char.redeemedPetExpeditionTokens)
-                                ? (char.redeemedPetExpeditionTokens as unknown[]).filter((entry): entry is string => typeof entry === 'string').slice(-63)
-                                : []),
-                            expeditionReceipt,
-                        ],
-                    }
+                    ? { redeemedPetExpeditionTokens: [...receipts, expeditionReceipt].slice(-64) }
                     : {};
                 const isFirstToday = claimedToday === 0;
                 const modernRewards = expeditionSeal?.rewardVersion === PET_EXPEDITION_REWARD_VERSION;
                 const escortReady = !!char.petEscortBonusReady;
                 firstExpedition = tamerToken && isFirstToday && !modernRewards;
-                escortBonus = tamerToken && escortReady;
                 const rank = Number(char.professionRank ?? 1);
                 const rewardPet = (Array.isArray(char.pets) ? char.pets as Array<Record<string, unknown>> : [])
                     .find((pet) => String(pet?.id ?? '') === expeditionPetId);
@@ -551,16 +565,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 happinessCost = riskRule.happinessCost;
 
                 // New runs use the fixed reward lane, without first-run doubling.
-                expeditionXp = tamerToken ? tamerXpForExpedition(durationMinutes, { isFirstToday: isFirstToday && !modernRewards, escortReady }) : 0;
+                const xpTerms = { isFirstToday: isFirstToday && !modernRewards, escortReady };
+                const tamerAward = tamerToken && char.profession === 'petTamer'
+                    ? tamerXpForExpedition(durationMinutes, xpTerms) : 0;
                 // The XP is credited in THIS write, beside the token receipt, so
                 // a retry that finds the receipt has nothing left to pay. It used
                 // to be a second save write after this one: when that write failed
                 // (a contended save lock, a crash, a lost reply), the retry
                 // replayed the receipt and the XP was never paid. Same rule and
                 // amount as awardProfessionXp: only a current Pet Tamer is credited.
-                const tamerXpCredit = expeditionXp > 0 && char.profession === 'petTamer'
-                    ? professionXpAfterAward('petTamer', char.professionXp, char.professionRank, expeditionXp)
+                const tamerXpCredit = tamerAward > 0
+                    ? professionXpAfterAward('petTamer', char.professionXp, char.professionRank, tamerAward)
                     : null;
+                expeditionXp = tamerXpCredit?.granted ?? 0;
+                escortBonus = escortReady && expeditionXp > 0;
+                // Rounding happens twice. Reversing the multiplier on the
+                // credited total loses XP in the notification.
+                escortXp = escortBonus ? Math.max(0, expeditionXp -
+                    tamerXpForExpedition(durationMinutes, { ...xpTerms, escortReady: false })) : 0;
 
                 if (expType) {
                     // Version 2 seals the full fixed-profession payout at launch.
@@ -682,43 +704,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // The lock callback may assign this replay record; TypeScript
                 // does not model closure writes across the awaited boundary.
                 const replay = replayedLog as Record<string, unknown> | null;
-                if (replay) {
-                    const currentChar = (current?.character ?? null) as Record<string, unknown> | null;
-                    const replayedMissions = await replayExpeditionMissions(playerName, currentChar, replay, event, expeditionReceipt);
-                    if (!await deliverPetExpeditionLegacy(playerName, expeditionReceipt, currentChar)) {
-                        return res.status(503).json({
-                            error: 'The expedition is safe, but its Legacy record is still being sealed. Retry the same expedition.',
-                            code: 'legacy-delivery-pending',
-                            retryable: true,
-                        });
-                    }
-                    // Clan objective bars: the replay heals a credit the first report lost.
-                    const replayCredit = expeditionReceipt
-                        ? await creditClanObjective({ player: playerName, activity: 'petExpedition', eventId: `pet-expedition:${expeditionReceipt}` })
-                        : null;
-                    // Re-read: a re-report pays the profession XP its row owes into the save.
-                    const settled = await kv.get<Record<string, unknown>>(saveKey);
-                    return res.status(200).json({
-                        ok: true,
-                        ...(replayCredit ? { clanObjectiveCredit: replayCredit } : {}),
-                        petTamer: isTamer,
-                        replayed: true,
-                        expeditionXp: Number(replay.tamerXp ?? 0),
-                        petXpEarned: Number(replay.petXp ?? 0),
-                        ryoEarned: Number(replay.ryo ?? 0),
-                        foundBone: Number(replay.foundBone ?? 0),
-                        foundAura: Number(replay.foundAura ?? 0),
-                        foundFate: Number(replay.foundFate ?? 0),
-                        materialRewards: Array.isArray(replay.materialRewards) ? replay.materialRewards : [],
-                        story: String(replay.story ?? ''),
-                        returnOutcome: String(replay.returnOutcome ?? 'secured'),
-                        outcomeLabel: String(replay.outcomeLabel ?? 'Haul secured'),
-                        happinessCost: Number(replay.happinessCost ?? 0),
-                        character: settled?.character ?? null,
-                        _saveVersion: Number(settled?._saveVersion ?? 0),
-                        missionsCompleted: replayedMissions,
-                    });
-                }
+                if (replay) return await replayReturn(replay, current?.character as Record<string, unknown> | undefined, expeditionReceipt, event);
                 return res.status(200).json({ ok: true, petTamer: isTamer, reason: 'invalid-or-spent-expedition-token', ...NO_REWARD, character: current?.character ?? null, _saveVersion: Number(current?._saveVersion ?? 0) });
             }
             // failClosed: this credits real currency (ryo/bone/aura/fate), so under
@@ -790,6 +776,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({
             ok: true,
             petTamer: isTamer,
+            petId: expeditionPetId,
+            expeditionToken: expeditionReceipt,
             expeditionXp,
             petXpEarned,
             ryoEarned,
@@ -804,6 +792,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             happinessCost,
             firstExpedition,
             escortBonus,
+            escortXp,
             dailyClaims: dailyClaimCount + 1,
             dailyCap: dailyClaimCap,
             balances: {

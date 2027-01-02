@@ -238,3 +238,23 @@ test('the third run of a UTC day is refused for the whole party and counts again
     assert.equal(after.entry.runsToday, 2);
     assert.equal(after.party?.status, 'forming', 'the ready room reopens');
 });
+
+test('a leave received after the timer returns the settled result and preserves the earned shards', async () => {
+    const names = ['cata-clock1', 'cata-clock2'];
+    for (const name of names) await seed(name, 50);
+    const room = await readyParty(names);
+    const entered = await call(start, names[0]!, { partyId: room.id, expectedVersion: room.version });
+    assert.equal(entered.status, 200, JSON.stringify(entered.body));
+    const runId = entered.body!.run.id;
+    const runKey = `catacombs-run:${runId}`, me = `catacombs-member:${runId}:${names[0]}`;
+    await kv.set(me, { ...await kv.get<Record<string, unknown>>(me), points: 57 });
+    await kv.set(runKey, { ...await kv.get<Record<string, unknown>>(runKey), endsAt: Date.now() - 1 });
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const result = await call(leave, names[0]!, { runId });
+        assert.equal(result.body?.settled, true);
+        const summary = await call(state, names[0]!, { runId }, 'GET');
+        assert.equal(summary.body?.run.status, 'settled');
+        assert.equal(summary.body?.run.you.paid, 5);
+        assert.equal(summary.body?.character.hollowShards, 5);
+    }
+});

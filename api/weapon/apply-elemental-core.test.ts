@@ -15,6 +15,18 @@ function baseChar(over: Record<string, unknown> = {}): Record<string, unknown> {
 }
 
 describe('decideElementalCoreAttunement (server-authoritative validation)', () => {
+    it('a damaged core cannot authorize attunement or shadow a real copy', () => {
+        for (const count of ['Infinity', true, [2], 'broken']) {
+            const broken = { itemId: 'elemental-core', count };
+            const tryCore = (itemStacks: unknown[]) =>
+                decideElementalCoreAttunement(baseChar({ itemStacks }), [], 'black-lotus-dagger', 'Fire');
+            assert.equal(tryCore([broken]).ok, false);
+            const applied = tryCore([broken, { itemId: 'elemental-core', count: '1' }]);
+            assert.ok(applied.ok);
+            assert.deepEqual(applied.character.itemStacks, []);
+        }
+    });
+
     it('attunes an owned legendary weapon to an awakened element, consuming one Core', () => {
         const d = decideElementalCoreAttunement(baseChar(), [], 'black-lotus-dagger', 'Fire');
         assert.equal(d.ok, true);

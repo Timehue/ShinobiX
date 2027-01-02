@@ -16,7 +16,11 @@ export async function prepareAtTower(page:Page,request:APIRequestContext,context
         const level=(i+1)*12;
         return gainServerPetXp(pet,50*level*(level-1));
     });
-    save.character={...save.character,name,level:50,pets,starterWorldModel:starter,...(veteran?{serverTitles:['Pactbound']}: {})};
+    // The live fight resolves equipped techniques against the server catalog.
+    const jutsuId='ashen-eyes-blood-gaze';
+    save.character={...save.character,name,level:50,pets,starterWorldModel:starter,
+        equippedJutsuIds:[jutsuId],jutsuMastery:[{jutsuId,level:10,xp:0}],
+        ...(veteran?{serverTitles:['Pactbound']}: {})};
     const seeded=await request.post('/api/save/'+name+'?signal=1',{headers:{'x-admin-password':'live-express-e2e-admin'},data:save});
     expect(seeded.status(),await seeded.text()).toBe(200);
     await request.post('/api/save/'+name+'?ack=1',{headers});

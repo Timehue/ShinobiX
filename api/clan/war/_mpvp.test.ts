@@ -156,6 +156,47 @@ describe('Clan War 2v2 match creation', { concurrency: false }, () => {
 });
 
 describe('Clan War 2v2 settlement', { concurrency: false }, () => {
+    it('settles an older duel with no history and never needs an empty pending queue to replay it', async () => {
+        const { completedChallenges: _missing, ...older } = war();
+        const key = `clan-war:${WAR_ID}`;
+        await kv.set(key, older);
+        const started = await startClanWar2v2Match({ warId: WAR_ID, challengeId: CHALLENGE_ID, actor: FROM[0] });
+        assert.ok(started.ok);
+        const terminal = { ...started.match, status: 'done' as const, winner: 'amber' as const, updatedAt: Date.now() };
+        assert.equal((await settleClanWar2v2Match(terminal))?.outcome, 'applied');
+        const { pendingChallenges: _empty, ...published } = (await kv.get<ClanWar>(key))!;
+        assert.equal(published.hp.beta, 940);
+        await kv.set(key, published);
+        assert.equal((await settleClanWar2v2Match(terminal))?.replayed, true);
+        assert.deepEqual(await kv.get(key), published);
+    });
+
+    it('cannot credit a replacement teammate, a new challenge or swapped clans for an earlier match', async () => {
+        const started = await startClanWar2v2Match({ warId: WAR_ID, challengeId: CHALLENGE_ID, actor: FROM[0] });
+        assert.ok(started.ok);
+        const terminal = { ...started.match, status: 'done' as const, winner: 'amber' as const, updatedAt: Date.now() };
+        const key = `clan-war:${WAR_ID}`;
+        for (const changed of [challenge({ acceptedPlayer2: 'replacement' }), challenge({ status: 'pending' }),
+            challenge({ fromClan: 'beta' }), challenge({ fromPlayer: TO[0], acceptedPlayer: FROM[0] })]) {
+            const next = war({ pendingChallenges: [changed] });
+            await kv.set(key, next);
+            await assert.rejects(() => settleClanWar2v2Match(terminal), /challenge-conflict/);
+            assert.deepEqual(await kv.get(key), next);
+        }
+        // The invitation has a placeholder before the four-player battle is published.
+        await kv.set(key, war({ pendingChallenges: [challenge({ battleId: `pvp-clanwar-${CHALLENGE_ID}` })] }));
+        assert.equal((await settleClanWar2v2Match(terminal))?.outcome, 'applied');
+        assert.equal((await kv.get<ClanWar>(key))?.hp.beta, 940);
+    });
+
+    it('a missing challenge on an early declaration is unavailable for a new match', async () => {
+        const { pendingChallenges: _empty, completedChallenges: _missing, ...older } = war();
+        await kv.set(`clan-war:${WAR_ID}`, older);
+        const result = await startClanWar2v2Match({ warId: WAR_ID, challengeId: CHALLENGE_ID, actor: FROM[0] });
+        assert.equal(result.ok, false);
+        if (!result.ok) assert.equal(result.code, 'challenge-not-ready');
+    });
+
     it('maps the sealed team winner to a challenge result', async () => {
         const started = await startClanWar2v2Match({ warId: WAR_ID, challengeId: CHALLENGE_ID, actor: FROM[0] });
         assert.ok(started.ok);
@@ -175,18 +216,21 @@ describe('Clan War 2v2 settlement', { concurrency: false }, () => {
         if (!started.ok) return;
         const terminal = { ...started.match, status: 'done' as const, winner: 'amber' as const, updatedAt: Date.now() };
 
+        terminal.combat.terminalAt = terminal.updatedAt;
+        terminal.updatedAt += 10_000;
         const first = await settleClanWar2v2Match(terminal);
         assert.equal(first?.outcome, 'applied');
         assert.equal(first?.result, 'from-wins');
 
         const afterFirst = await kv.get<ClanWar>(`clan-war:${WAR_ID}`);
+        assert.equal(afterFirst?.completedChallenges[0].completedAt, terminal.combat.terminalAt);
         assert.equal(afterFirst?.hp.beta, 940, 'defending clan takes exactly one 60 HP hit');
         assert.equal(afterFirst?.completedChallenges.length, 1);
         assert.equal(afterFirst?.pendingChallenges.length, 0);
 
         // The other three members settle too, plus a lost-response retry.
         for (let attempt = 0; attempt < 4; attempt += 1) {
-            const again = await settleClanWar2v2Match(terminal);
+            const again = await settleClanWar2v2Match({ ...terminal, updatedAt: terminal.updatedAt + 100 * attempt });
             assert.equal(again?.replayed, true, 'a repeat settle is a replay, not a second hit');
         }
         const afterAll = await kv.get<ClanWar>(`clan-war:${WAR_ID}`);
@@ -228,6 +272,40 @@ describe('Clan War 2v2 settlement', { concurrency: false }, () => {
         assert.equal((await settleClanWar2v2Match(terminal))?.replayed, true);
         assert.deepEqual(await clanPoints(), [50, 50, 25, 25], 'a later settle never pays twice');
         assert.equal((await kv.get<ClanWar>(warKey))?.hp.beta, 940, 'war HP moved exactly once');
+    });
+
+    it('recovers rewards for a published 2v2 after a restart before delivery', async () => {
+        const { applyFinalResult } = await import('./_storage.js');
+        for (const [slug, clan] of [[FROM[0], 'alpha'], [FROM[1], 'alpha'], [TO[0], 'beta'], [TO[1], 'beta']] as const) {
+            const save = (await kv.get<{ character: Record<string, unknown> }>(`save:${slug}`))!;
+            await kv.set(`save:${slug}`, { ...save, character: { ...save.character, clan } });
+        }
+        const started = await startClanWar2v2Match({ warId: WAR_ID, challengeId: CHALLENGE_ID, actor: FROM[0] });
+        assert.ok(started.ok);
+        if (!started.ok) return;
+        const terminal = { ...started.match, status: 'done' as const, winner: 'amber' as const, updatedAt: Date.now() };
+        terminal.combat.terminalAt = terminal.updatedAt;
+        const acknowledged = { ...terminal, updatedAt: terminal.updatedAt + 10_000 };
+        const wrongFinish = { ...acknowledged, combat: { ...terminal.combat, terminalAt: terminal.updatedAt + 1 } };
+        const key = `clan-war:${WAR_ID}`;
+        const current = (await kv.get<ClanWar>(key))!;
+        const { war: published } = applyFinalResult(current, {
+            ...current.pendingChallenges[0], battleId: terminal.matchId, pvpSettlementVersion: 1,
+        }, 'from-wins', terminal.updatedAt);
+        await kv.set(key, published);
+        await assert.rejects(settleClanWar2v2Match({ ...terminal, matchId: 'another-match' }), /completed-conflict/);
+        await assert.rejects(settleClanWar2v2Match(wrongFinish), /completed-conflict/);
+        const points = async () => Promise.all(ALL.map(async slug => (
+            (await kv.get<{ character: { clanPoints?: number } }>(`save:${slug}`))!.character.clanPoints ?? 0
+        )));
+        assert.deepEqual(await points(), [0, 0, 0, 0]);
+        const result = await settleClanWar2v2Match(acknowledged);
+        assert.equal(result?.outcome, 'applied');
+        assert.deepEqual(await points(), [50, 50, 25, 25]);
+        assert.equal((await settleClanWar2v2Match(terminal))?.replayed, true);
+        await assert.rejects(settleClanWar2v2Match(wrongFinish), /receipt-result-conflict/);
+        assert.deepEqual(await points(), [50, 50, 25, 25]);
+        assert.equal((await kv.get<ClanWar>(key))?.hp.beta, 940);
     });
 
     it('charges spent consumables so a potion costs the same as it does in 1v1', async () => {

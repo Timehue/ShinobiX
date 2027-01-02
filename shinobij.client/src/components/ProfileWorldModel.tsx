@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { isPlayerModel, type PlayerModel } from '../lib/player-model';
+import { capturePlayerSession } from '../authFetch';
+import { isPlayerModel, matchesModelSelection, type PlayerModel } from '../lib/player-model';
 import { readPlayerSaveSnapshot } from '../lib/save-api';
 import { visiblePoll } from '../lib/poll';
 import { recentModelRequest, rememberModelRequest, modelRequestOutcome } from '../lib/model-request-receipt';
@@ -26,6 +27,7 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
     character: Character; canUploadAvatar: boolean; onVersionedCharacter: VersionedCharacterCommit;
     children: (makeModel: ReactNode, equipModel: ReactNode) => ReactNode;
 }) {
+    const [sameSession] = useState(capturePlayerSession);
     const enabled = useSectorModelArtBase();
     const creationEnabled = useWorldModelCreationAvailable();
     const equipped = isPlayerModel(character.playerModel) ? character.playerModel.assetId : '';
@@ -42,6 +44,7 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
     const accessibleSlots = canUploadAvatar ? slots : slots.slice(0, 1);
     const selectedModel = models.find(m => m.assetId === selected) ??
         accessibleSlots.find(m => m?.assetId === selected) ?? (selected === equipped ? character.playerModel : undefined);
+    const selection = selected ? selectedModel : null;
     const [busy, setBusy] = useState(false);
     const [creationAvailable, setCreationAvailable] = useState(false);
     const [check, setCheck] = useState('');
@@ -64,12 +67,13 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
         if (!open || !jobId || !jobMonth) return;
         const controller = new AbortController();
         const stop = visiblePoll(async () => {
+            if (!sameSession()) return;
             try {
                 const res = await fetch('/api/avatar-model/jobs/' + jobId, {
                     headers: { 'x-player-name': character.name }, cache: 'no-store',
                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
                 });
-                if (controller.signal.aborted) return;
+                if (controller.signal.aborted || !sameSession()) return;
                 if (res.status === 404 || res.status === 401) {
                     setPending(null);
                     setMessage('Model request unavailable. Reopen your library to refresh it.');
@@ -77,7 +81,7 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
                 }
                 if (!res.ok) throw new Error();
                 const job = await res.json();
-                if (controller.signal.aborted) return;
+                if (controller.signal.aborted || !sameSession()) return;
                 if (job.id !== jobId || job.month !== jobMonth) throw new Error();
                 if (isPendingModelJob(job)) {
                     setPending(job);
@@ -97,21 +101,21 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
                     return;
                 } else throw new Error();
             } catch {
-                if (!controller.signal.aborted) setMessage(retryMessage);
+                if (!controller.signal.aborted && sameSession()) setMessage(retryMessage);
             }
         }, 12_000, 0.1);
         return () => {
             stop();
             controller.abort();
         };
-    }, [open, jobId, jobMonth, character.name, showReady]);
+    }, [open, jobId, jobMonth, character.name, sameSession, showReady]);
     // While the server finishes a check, refresh until the model starts (or the check ends).
     useEffect(() => {
         if (!open || check !== 'checking') return;
         return visiblePoll(() => change('list'), 15_000, 0.1);
     }, [open, check]); // eslint-disable-line react-hooks/exhaustive-deps
     async function change(action: 'list' | 'older' | 'equip', opening?: 'create' | 'library') {
-        if (request.current) return;
+        if (request.current || !sameSession()) return;
         const controller = new AbortController();
         request.current = controller;
         setBusy(true);
@@ -126,8 +130,8 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
                 });
                 if (!res.ok) throw new Error(res.status === 404 ? 'That model is unavailable. Reopen the list to refresh it.' : 'Could not confirm the change. You can retry.');
                 const save = await readPlayerSaveSnapshot<{ character: Character }>(await res.json(), character.name);
-                if (controller.signal.aborted) return;
-                if (!Number.isSafeInteger(save._saveVersion) || (save.character.playerModel?.assetId ?? '') !== selected || onVersionedCharacter(save.character, save._saveVersion) === false)
+                if (controller.signal.aborted || !sameSession()) return;
+                if (!Number.isSafeInteger(save._saveVersion) || !matchesModelSelection(save.character, selection, slot) || onVersionedCharacter(save.character, save._saveVersion) === false)
                     throw new Error('Your character changed. Reopen your profile to check the equipped model.');
                 setMessage(selected ? 'World model equipped.' : 'Default character equipped.');
             } else {
@@ -141,7 +145,7 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
                 const page = await res.json();
                 if (!Array.isArray(page.models) || !page.models.every((m: Owned) => isPlayerModel(m) && monthPattern.test(m.month)) ||
                     !(page.before === null || typeof page.before === 'string' && monthPattern.test(page.before))) throw new Error('Could not read the model list.');
-                if (controller.signal.aborted) return;
+                if (controller.signal.aborted || !sameSession()) return;
                 if (page.pending !== undefined && !isPendingModelJob(page.pending)) throw new Error('Could not read model progress.');
                 if (page.ended !== undefined && !isEndedModelJob(page.ended)) throw new Error('Could not read the model result.');
                 if (action === 'list') {
@@ -166,10 +170,13 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
                 setBefore(page.before);
             }
         } catch (error) {
-            if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : 'Could not reach the game server.');
+            if (!controller.signal.aborted && sameSession()) setMessage(error instanceof Error ? error.message : 'Could not reach the game server.');
         } finally {
             request.current = null;
-            if (!controller.signal.aborted) setBusy(false);
+            if (!controller.signal.aborted) {
+                setBusy(false);
+                if (!sameSession()) setMessage('Your session changed. Reopen your profile to check your model.');
+            }
         }
     }
     function openPanel(next: 'create' | 'library', button: HTMLButtonElement) {
@@ -242,7 +249,7 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
                 <ProfileModelPreview key={selected} artBase={enabled} avatar={character.avatarImage || ''}
                     starterWorldModel={character.starterWorldModel} model={selected ? selectedModel : undefined} self />}
             {enabled && selected && selectedModel && <ProfileCombatPreview key={'combat-' + selected} model={selectedModel} />}
-            <button type="button" disabled={busy || selected === equipped && (!selected || slots[slot - 1]?.assetId === selected)}
+            <button type="button" disabled={busy || selection === undefined || matchesModelSelection(character, selection, slot)}
                 onClick={() => void change('equip')}>Equip</button>
             </>}
             {(busy || message) && <small role="status">{busy ? 'Updating…' : message}</small>}

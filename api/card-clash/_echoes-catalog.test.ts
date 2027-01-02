@@ -308,3 +308,25 @@ test('the first-win bonus keys on the UTC day of the settlement time', () => {
     const thatDay = applyEchoesVictory(justAfter.character, tovin, Date.UTC(2026, 9, 19, 0, 0, 2));
     assert.equal(thatDay.summary.points, 15);
 });
+
+test('each displayed win matches settlement across all ten memories and the UTC reset', async () => {
+    const source = '../../shinobij.client/src/data/echoes-of-war.js';
+    const client = await import(source);
+    const now = Date.parse('2027-02-03T23:59:59.999Z');
+    for (const encounter of ECHOES_ENCOUNTERS) {
+        for (const prior of [{}, { wins: 1 }, { firstClearAt: 9 }, { wins: 4, firstClearAt: 7 }]) {
+            for (const paid of [0, 1, 9, 10, 11]) {
+                const raw = { [encounter.id]: prior, _daily: { day: '2027-02-03', paid } };
+                const entry = client.echoesClientProgress(raw)[encounter.id];
+                for (const time of [now, now + 1]) {
+                    const preview = client.echoesWinPreview(
+                        client.echoesOpponentById(encounter.id), entry, client.echoesRepeatWinsLeftToday(raw, time),
+                        client.echoesFirstDailyWinAvailable(raw, time),
+                    );
+                    const { summary } = applyEchoesVictory({ echoesOfWar: raw }, encounter, time);
+                    assert.deepEqual(preview, { firstClear: summary.firstClear, points: summary.points });
+                }
+            }
+        }
+    }
+});

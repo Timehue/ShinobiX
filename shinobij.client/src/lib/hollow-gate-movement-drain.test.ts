@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { activateHollowGateConsumable } from './hollow-gate-consumable-confirmation';
 import { drainHollowGateMovement } from './hollow-gate-movement-drain';
 import type { HollowGateShrineRun } from '../types/character';
 import type { HollowGateMoveEffect } from './hollow-gate-movement-projection';
@@ -57,3 +58,39 @@ test('a rejected combat step stops the walker and reopens the exact unresolved n
     assert.ok(!f.calls.some(c => c.startsWith('tile:'))); assert.ok(f.calls.includes('pending'));
     assert.equal(f.run().playerX, 2); assert.equal(f.ctx.queue.current.length, 0);
 });
+
+for (const order of ['step first', 'relic first', 'step first in the same batch'] as const) {
+    test(`a paid ward and a step keep the later resources when the browser receives the ${order}`, async () => {
+        const f = fixture();
+        f.ctx.queue.current = [f.effect(2)];
+        const stepFirst = order !== 'relic first';
+        const step = { ok: true, position: { x: 2, y: 1 }, stepVersion: 6, torch: 7,
+            threat: stepFirst ? 0 : 5, wardSteps: stepFirst ? 5 : 0 };
+        const receipt = { ok: true, _saveVersion: 3, character: { name: 'scout', hollowShards: 75 },
+            stepVersion: stepFirst ? 5 : 6, runState: { keys: 1, torch: stepFirst ? 8 : 7, threat: 0,
+                wardSteps: 6, divinerUsed: false, secondWindArmed: false } };
+        let deliverStep!: () => void, deliverRelic!: () => void;
+        f.ctx.sealStep = () => new Promise(resolve => { deliverStep = () => resolve(step); });
+        const saved = globalThis.fetch;
+        globalThis.fetch = () => new Promise(resolve => { deliverRelic = () => resolve(Response.json(receipt)); });
+        const scope = () => ({ run: f.run(), playerName: 'scout' });
+        let commits = 0;
+        const visible = scope();
+        try {
+            const paid = activateHollowGateConsumable('hollow-ward', scope(), {
+                current: order.endsWith('batch') ? () => visible : scope,
+                updateRun: update => f.replace(update(f.run())), pushLog: () => {},
+                onVersionedCharacter: () => { commits++; return true; },
+            });
+            const walked = drainHollowGateMovement(f.ctx);
+            if (stepFirst) { deliverStep(); await walked; }
+            deliverRelic(); await paid;
+            if (!stepFirst) { deliverStep(); await walked; }
+        } finally { globalThis.fetch = saved; }
+        const { torch, threat, wardSteps, keys } = f.run();
+        assert.deepEqual({ torch, threat, wardSteps, keys }, { torch: 7, threat: 0, wardSteps: stepFirst ? 5 : 6, keys: 1 });
+        assert.equal(commits, 1);
+        assert.equal(f.calls.filter(call => call === 'tile:empty').length, 1, 'tile interactions still run exactly on the accepted step');
+        assert.equal('stepVersion' in JSON.parse(JSON.stringify(f.run())), false, 'ordering metadata is transient');
+    });
+}

@@ -5,11 +5,11 @@ import {
     TITLE_STYLE_IDS,
 } from '../_titles-registry.js';
 
-export const PROFILE_RESPEC_COST = 50;
-export const PROFILE_TITLE_COST = 10;
-export const PROFILE_TITLE_STYLE_COST = 40;
-export const PROFILE_TITLE_ICON_COST = 25;
-export const PROFILE_TITLE_MAX_LENGTH = 15;
+import {
+    PROFILE_RESPEC_COST, PROFILE_TITLE_COST, PROFILE_TITLE_STYLE_COST, PROFILE_TITLE_ICON_COST,
+    PROFILE_TITLE_MAX_LENGTH, type ProfileSettlementAction,
+} from '../../shared/profile-settlement.js';
+export * from '../../shared/profile-settlement.js';
 
 export const PROFILE_STAT_KEYS = [
     'strength', 'speed', 'intelligence', 'willpower',
@@ -18,12 +18,6 @@ export const PROFILE_STAT_KEYS = [
     'genjutsuOffense', 'genjutsuDefense',
     'ninjutsuOffense', 'ninjutsuDefense',
 ] as const;
-
-export type ProfileSettlementAction =
-    | { type: 'respec-stats' }
-    | { type: 'purchase-title'; title: string }
-    | { type: 'purchase-title-style'; styleId: string }
-    | { type: 'purchase-title-icon'; icon: string };
 
 export type ProfileSettlementResult =
     | {

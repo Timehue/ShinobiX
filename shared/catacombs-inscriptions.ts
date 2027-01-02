@@ -58,7 +58,7 @@ export function stairLeg(mask: string, width: number, start: number, goal: numbe
     const queue = [goal];
     const distance = new Int32Array(mask.length).fill(-1);
     distance[goal] = 0;
-    const dirs = [[-width, 'north'], [1, 'east'], [width, 'south'], [-1, 'west']] as const;
+    const dirs = width === 1 ? [[-1, 'north'], [1, 'south']] as const : [[-width, 'north'], [1, 'east'], [width, 'south'], [-1, 'west']] as const;
     const adjacent = (a: number, b: number) => Math.abs(a % width - b % width) + Math.abs(Math.floor(a / width) - Math.floor(b / width)) === 1;
     for (let i = 0; i < queue.length; i++) {
         const tile = queue[i]!;

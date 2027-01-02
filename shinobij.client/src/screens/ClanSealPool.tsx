@@ -1,40 +1,33 @@
 import { displayPlayerName } from "../../../shared/player-name";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { serverNow } from "../lib/server-clock";
 import { visiblePoll } from "../lib/poll";
-import { hasPendingSealDistribution, hasPendingSealDonation, postSealDistribution, postSealDonation } from "../lib/clan-seal-pool-api";
+import { playerSlug } from "../lib/utils";
+import {
+    changeClanEscort, hasPendingSealDistribution, hasPendingSealDonation, postSealDistribution, postSealDonation,
+    readClanEscorts, readSealPool, type SealPoolView,
+} from "../lib/clan-seal-pool-api";
 import { GameArtIcon } from "../components/GameArtIcon";
-import type { Character } from "../App";
-
-type LogEntry = {
-    kind: "donate" | "distribute" | "distribute-refund" | "war-declare";
-    by: string;
-    to?: string;
-    amount: number;
-    at: number;
-};
-
-type PoolResponse = {
-    clanName: string;
-    balance: number;
-    log: LogEntry[];
-};
+import type { BeginWalletReceipt, Character } from "../types/character";
 
 export function ClanSealPool({
     character,
-    updateCharacter,
+    beginWalletReceipt,
 }: {
     character: Character;
-    updateCharacter: (c: Character) => void;
+    beginWalletReceipt: BeginWalletReceipt;
 }) {
-    const [pool, setPool] = useState<PoolResponse | null>(null);
+    const [pool, setPool] = useState<SealPoolView | null>();
     // Names the pool action in flight, so only its own button shows a busy verb.
     const [busy, setBusy] = useState<"" | "donate" | "give">("");
     const busyRef = useRef(false);
     const [msg, setMsg] = useState<string | null>(null);
-    const [donateAmount, setDonateAmount] = useState(10);
-    const [distributeAmount, setDistributeAmount] = useState(10);
+    const [donateField, setDonateField] = useState("10");
+    const donateAmount = Number(donateField);
+    const [distributeField, setDistributeField] = useState("10");
+    const distributeAmount = Number(distributeField);
     const [recipient, setRecipient] = useState("");
-    const [escorters, setEscorters] = useState<string[]>([]);
+    const [escorters, setEscorters] = useState<string[] | null>();
     const [escortBusy, setEscortBusy] = useState(false);
     const escortBusyRef = useRef(false);
 
@@ -43,75 +36,70 @@ export function ClanSealPool({
     const isLeader = !!character.clanFounder;
     // Daily-cumulative cap: 50% of (balance + already-donated-today). Resets
     // at UTC midnight. Lazy reset — if dailyDonationDate isn't today, count is 0.
-    const todayUtc = new Date().toISOString().slice(0, 10);
+    const todayUtc = new Date(serverNow()).toISOString().slice(0, 10);
     const donatedToday = character.dailyDonationDate === todayUtc ? (character.dailyDonatedSeals ?? 0) : 0;
     const dailyCap = Math.floor(((character.honorSeals ?? 0) + donatedToday) * 0.5);
     const remainingToday = Math.max(0, dailyCap - donatedToday);
-    const iAmEscorting = escorters.some(n => n.toLowerCase() === character.name.toLowerCase());
+    const iAmEscorting = !!escorters?.some(n => playerSlug(n) === playerSlug(character.name));
     // An unconfirmed identical request may already have moved Seals; pressing
     // again finishes it without moving them twice (lib/clan-seal-pool-api), so
     // the local balance checks must not block that retry.
     const donationPending = hasPendingSealDonation(character.name, character.clan ?? "", donateAmount);
     const distributionPending = hasPendingSealDistribution(character.name, character.clan ?? "", recipient, distributeAmount);
 
-    async function fetchPool() {
+    const reads = useRef({ pool: 0, escort: 0 });
+    const fetchPool = useCallback(async () => {
         if (!character.clan) return;
-        try {
-            const res = await fetch(`/api/clan/seal-pool/get?clanName=${encodeURIComponent(character.clan)}`);
-            if (res.ok) setPool(await res.json());
-        } catch { /* ignore */ }
-    }
-
-    async function fetchEscorters() {
-        if (!character.clan) return;
-        try {
-            const res = await fetch(`/api/clan/pet-escort/list?clanName=${encodeURIComponent(character.clan)}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data.escorters)) setEscorters(data.escorters);
-            }
-        } catch { /* ignore */ }
-    }
-
-    useEffect(() => {
-        return visiblePoll(() => Promise.all([fetchPool(), fetchEscorters()]), 30_000, 0.1, { immediate: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+        const request = ++reads.current.pool;
+        const next = await readSealPool(character.clan);
+        if (request === reads.current.pool) setPool(next);
     }, [character.clan]);
 
+    const fetchEscorters = useCallback(async () => {
+        if (!character.clan) return;
+        const request = ++reads.current.escort;
+        const next = await readClanEscorts(character.clan);
+        if (request === reads.current.escort) setEscorters(next);
+    }, [character.clan]);
+
+    useEffect(() => {
+        const active = reads.current;
+        const stop = visiblePoll(() => Promise.all([fetchPool(), fetchEscorters()]), 30_000, 0.1, { immediate: true });
+        return () => { ++active.pool; ++active.escort; stop(); };
+    }, [fetchPool, fetchEscorters]);
+
     async function toggleEscortOffer() {
-        if (escortBusyRef.current || !isPetTamer) return;
+        if (escortBusyRef.current || !isPetTamer || !escorters || !character.clan) return;
         escortBusyRef.current = true;
         setEscortBusy(true); setMsg(null);
         try {
-            const endpoint = iAmEscorting ? '/api/clan/pet-escort/cancel' : '/api/clan/pet-escort/offer';
-            const res = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ playerName: character.name }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) setMsg(`Error: ${data.error ?? 'The escort offer could not be updated. Refresh the pool and try again.'}`);
+            const confirmed = await changeClanEscort(character.name, character.clan, iAmEscorting);
+            if (!confirmed.ok) setMsg(`Error: ${confirmed.error ?? "The escort change was not confirmed. Check the refreshed list."}`);
             else setMsg(iAmEscorting ? 'Success: Escort offer canceled' : 'Success: Escort offer active for 1 hour');
-            void fetchEscorters();
-        } catch { setMsg('Error: The escort offer did not reach the server. Check your connection and try again.'); }
-        finally { escortBusyRef.current = false; setEscortBusy(false); }
+        } catch { setMsg("Error: Escort change unconfirmed. Check the refreshed list before trying again."); }
+        finally { await fetchEscorters(); escortBusyRef.current = false; setEscortBusy(false); }
     }
 
+    const canDonate = Number.isSafeInteger(donateAmount) && donateAmount >= 1 && donateAmount <= 200
+        && (donationPending || donateAmount <= remainingToday);
+    const canGive = Number.isSafeInteger(distributeAmount) && distributeAmount >= 1 && distributeAmount <= 500
+        && (distributionPending || distributeAmount <= (pool?.balance ?? 0)) && !!playerSlug(recipient);
+
     async function donate() {
-        if (busyRef.current || !isVanguard) return;
+        if (busyRef.current || !isVanguard || !canDonate) return;
         busyRef.current = true;
         setBusy("donate"); setMsg(null);
         try {
+            const commitWallet = beginWalletReceipt(character.name);
             const { ok, data } = await postSealDonation(character.name, character.clan ?? "", donateAmount);
             if (!ok) {
                 setMsg(`Error: ${data.error ?? 'The Seal Pool refused that. Refresh the pool and try again.'}`);
             } else {
-                updateCharacter({
-                    ...character,
-                    honorSeals: Number(data.honorSealsRemaining),
-                    dailyDonatedSeals: Number(data.dailyDonatedToday),
-                    dailyDonationDate: todayUtc,
-                });
+                commitWallet({
+                    honorSeals: data.honorSealsRemaining,
+                    dailyDonatedSeals: data.dailyDonatedToday,
+                    dailyDonationDate: data.dailyDonationDate,
+                }, data._saveVersion);
                 setMsg(`Success: Donated ${data.donated} Seals`);
                 void fetchPool();
             }
@@ -120,7 +108,7 @@ export function ClanSealPool({
     }
 
     async function distribute() {
-        if (busyRef.current || !isLeader || !recipient.trim()) return;
+        if (busyRef.current || !isLeader || !canGive) return;
         busyRef.current = true;
         setBusy("give"); setMsg(null);
         try {
@@ -146,8 +134,14 @@ export function ClanSealPool({
                     {pool?.balance.toLocaleString() ?? "—"} Seals
                 </span>
             </div>
+            {(pool === null || (escorters === null && isPetTamer)) && (
+                <p role="status" className="hint">
+                    {pool === null && "Seal Pool balance unavailable. "}
+                    <button type="button" onClick={() => { void fetchPool(); void fetchEscorters(); }}>Retry</button>
+                </p>
+            )}
             <p className="hint" style={{ margin: "6px 0 8px", fontSize: "0.78rem" }}>
-                Vanguards can donate up to half of the Honor Seals they started the day with, and at most 200 in one donation. The clan founder distributes the pool to clan-mates,
+                Vanguards may donate 1–200 whole Seals at once. The daily limit is half the sum of your current balance and today’s donations, rounded down. The clan founder distributes the pool to clan-mates,
                 who can spend Seals on jutsu Seal training and timer speedups.
             </p>
 
@@ -158,17 +152,17 @@ export function ClanSealPool({
                         aria-label="Honor Seals to donate"
                         type="number"
                         min={1}
-                        max={remainingToday}
-                        value={donateAmount}
-                        onChange={(e) => setDonateAmount(Math.max(1, Number(e.target.value)))}
+                        max={200}
+                        value={donateField}
+                        onChange={(e) => setDonateField(e.target.value)}
                         style={{ flex: "0 1 100px", minWidth: 70, maxWidth: 120 }}
                     />
                     <button
                         onClick={() => void donate()}
-                        disabled={busy !== "" || (donateAmount > remainingToday && !donationPending) || donateAmount < 1}
+                        disabled={busy !== "" || !canDonate}
                         style={{ background: "var(--sj-surface-high)", borderColor: "var(--gold)" }}
                     >
-                        {busy === "donate" ? "Donating…" : `Donate ${donateAmount} Seals`}
+                        {busy === "donate" ? "Donating…" : donateField ? `Donate ${donateAmount} Seals` : "Donate"}
                     </button>
                     <span className="hint" style={{ fontSize: "0.75rem" }}>
                         Today: {donatedToday}/{dailyCap} (resets midnight UTC) · {remainingToday} left
@@ -183,13 +177,14 @@ export function ClanSealPool({
 
             {isLeader && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
-                    <span className="hint">Distribute</span>
+                    <span className="hint">Distribute 1–500 whole Seals</span>
                     <input
                         aria-label="Honor Seals to distribute"
                         type="number"
                         min={1}
-                        value={distributeAmount}
-                        onChange={(e) => setDistributeAmount(Math.max(1, Number(e.target.value)))}
+                        max={500}
+                        value={distributeField}
+                        onChange={(e) => setDistributeField(e.target.value)}
                         style={{ flex: "0 1 100px", minWidth: 70, maxWidth: 120 }}
                     />
                     <span className="hint">to</span>
@@ -203,7 +198,7 @@ export function ClanSealPool({
                     />
                     <button
                         onClick={() => void distribute()}
-                        disabled={busy !== "" || !recipient.trim() || distributeAmount < 1 || ((pool?.balance ?? 0) < distributeAmount && !distributionPending)}
+                        disabled={busy !== "" || !canGive}
                         style={{ background: "var(--sj-surface-high)", borderColor: "var(--gold)" }}
                     >
                         {busy === "give" ? "Giving…" : "Give"}
@@ -211,7 +206,7 @@ export function ClanSealPool({
                 </div>
             )}
 
-            {(isPetTamer || isVanguard || escorters.length > 0) && (
+            {(isPetTamer || isVanguard || !!escorters?.length) && (
                 <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(132,204,22,0.25)" }}>
                     <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#98b892" }}><GameArtIcon kind="petTamer" size={20} /> Pet Escort</strong>
                     <p className="hint" style={{ margin: "4px 0 8px", fontSize: "0.78rem" }}>
@@ -219,20 +214,20 @@ export function ClanSealPool({
                         active pet get +5% Honor Seals, and the offering Pet Tamer earns +20% Tamer XP
                         on their next expedition.
                     </p>
-                    {escorters.length > 0 ? (
+                    {escorters?.length ? (
                         <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.78rem" }}>
                             Active escorts: <strong style={{ color: "#98b892" }}>{escorters.join(", ")}</strong>
                         </p>
                     ) : (
                         <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.78rem", color: "var(--text-dim)" }}>
-                            No active escort offers in your clan.
+                            {escorters ? "No active escort offers in your clan." : escorters === null ? "Escort list unavailable." : "Checking escorts…"}
                         </p>
                     )}
                     {isPetTamer && (
                         <button
                             onClick={() => void toggleEscortOffer()}
-                            disabled={escortBusy}
-                            style={{ background: iAmEscorting ? "#374835" : "#374835", borderColor: "#98b892" }}
+                            disabled={escortBusy || !escorters}
+                            style={{ background: "#374835", borderColor: "#98b892" }}
                         >
                             {escortBusy ? (iAmEscorting ? "Cancelling…" : "Offering…") : iAmEscorting ? "Cancel escort offer" : "Offer escort (1h)"}
                         </button>
@@ -245,7 +240,7 @@ export function ClanSealPool({
                 </div>
             )}
 
-            {msg && <p className="hint" style={{ display: "flex", alignItems: "center", gap: 5, margin: "8px 0 6px", color: msg.startsWith("Success:") ? "var(--gold)" : "var(--red-400)" }}><GameArtIcon kind={msg.startsWith("Success:") ? "crown" : "warning"} size={16} /> {msg.replace(/^(Success|Error):\s*/, "")}</p>}
+            {msg && <p role="status" className="hint" style={{ display: "flex", alignItems: "center", gap: 5, margin: "8px 0 6px", color: msg.startsWith("Success:") ? "var(--gold)" : "var(--red-400)" }}><GameArtIcon kind={msg.startsWith("Success:") ? "crown" : "warning"} size={16} /> {msg.replace(/^(Success|Error):\s*/, "")}</p>}
 
             {pool && pool.log.length > 0 && (
                 <details>
@@ -253,7 +248,8 @@ export function ClanSealPool({
                     <div style={{ marginTop: 6, fontSize: "0.75rem", maxHeight: 180, overflowY: "auto" }}>
                         {pool.log.map((e, i) => (
                             <div key={i} style={{ padding: "3px 0", borderBottom: "1px solid rgba(148,163,184,0.15)" }}>
-                                {e.kind === "war-declare" ? `${displayPlayerName(e.by)} funded a war against ${e.to ?? 'a rival'}` : e.kind === "donate"
+                                {e.kind === "war-refund" ? `War declaration refunded · ${e.amount} Seals returned to the pool`
+                                    : e.kind === "war-declare" ? `${displayPlayerName(e.by)} funded a war against ${e.to ?? 'a rival'}` : e.kind === "donate"
                                     ? <><GameArtIcon kind="crown" size={15} /> {displayPlayerName(e.by)} donated <strong>{e.amount}</strong> Seals</>
                                     : e.kind === "distribute-refund"
                                         ? <><GameArtIcon kind="warning" size={15} /> <strong>{e.amount}</strong> Seals returned to the pool ({displayPlayerName(e.to)} could not be credited)</>

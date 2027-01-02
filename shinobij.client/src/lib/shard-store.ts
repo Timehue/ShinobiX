@@ -13,6 +13,7 @@
  */
 import { SHARD_PACKAGES, shardBonusPercent, type ShardPackage } from "../../../shared/shard-packages";
 import type { Character } from "../types/character";
+import { readPlayerSaveSnapshot } from "./save-api";
 import { canUsePlayBilling, isPlayApp } from "./surface";
 
 export type ShardRail =
@@ -32,7 +33,7 @@ export function shardRail(): ShardRail {
 export interface ShardTier {
     pack: ShardPackage;
     bonusPercent: number;
-    /** Tebex's price for THIS buyer. Null when the storefront could not answer. */
+    /** Catalog price, or null if the shop could not confirm it. */
     price: { amount: number; currency: string } | null;
 }
 
@@ -42,16 +43,15 @@ export interface CataloguePriceRow {
     currency: string;
 }
 
-/**
- * Ask the server what Tebex will charge. Never throws and never rejects: a
- * price lookup failing must not stop the shop rendering, so the caller gets
- * an empty list and falls back to the reference figures.
- */
+/** An unavailable catalog leaves each pack visible with its price deferred to checkout. */
 export async function fetchShardPrices(signal?: AbortSignal): Promise<CataloguePriceRow[]> {
     try {
         const response = await fetch("/api/tebex/catalogue", { signal, cache: "no-cache" });
         const body = await response.json().catch(() => ({})) as { prices?: CataloguePriceRow[] };
-        return Array.isArray(body.prices) ? body.prices : [];
+        if (!response.ok || !Array.isArray(body?.prices)) return [];
+        return body.prices.filter(row => typeof row?.packageId === "string" && row.packageId
+            && Number.isFinite(row.amount) && row.amount > 0
+            && typeof row.currency === "string" && /^[a-z]{3}$/i.test(row.currency));
     } catch {
         return [];
     }
@@ -70,7 +70,7 @@ export function buildShardTiers(prices: CataloguePriceRow[]): ShardTier[] {
     });
 }
 
-/** Render a provider price in the buyer's own currency, falling back gracefully. */
+/** Render the currency returned with this catalog price. */
 export function formatPrice(price: { amount: number; currency: string }): string {
     try {
         return new Intl.NumberFormat(undefined, { style: "currency", currency: price.currency }).format(price.amount);
@@ -86,53 +86,53 @@ export interface CheckoutResult {
     error?: string;
 }
 
-/**
- * Open a checkout for one package.
- *
- * `tab` is the window opened SYNCHRONOUSLY by the click handler — see the note
- * in FateShardSection. Passing it in lets this function do the async work and
- * still land in a tab the popup blocker allowed.
- */
-export async function openShardCheckout(packageId: string, tab: Window | null): Promise<CheckoutResult> {
+/** The click handler opens the tab synchronously. Only this basket can use it. */
+export async function openShardCheckout(packageId: string, tab: Window | null, signal?: AbortSignal): Promise<CheckoutResult> {
+    if (!tab) return { ok: false, error: "Your browser blocked the checkout window. Allow pop-ups and try again." };
+    const closed = { ok: false, error: "The checkout window was closed." };
+    if (tab.closed) return closed;
     try {
+        const timeout = AbortSignal.timeout(30_000);
         const response = await fetch("/api/tebex/basket", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ packageId }),
+            signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
-        const body = await response.json().catch(() => ({})) as { ok?: boolean; checkoutUrl?: string; error?: string };
-        if (!response.ok || !body.ok || !body.checkoutUrl) {
-            tab?.close();
-            return { ok: false, error: body.error || "Could not open checkout." };
+        const body = await response.json().catch(() => null);
+        if (tab.closed) return closed;
+        if (signal?.aborted || !response.ok || body?.ok !== true || body.packageId !== packageId
+            || typeof body.checkoutUrl !== "string" || new URL(body.checkoutUrl).protocol !== "https:") {
+            tab.close();
+            return { ok: false, error: typeof body?.error === "string" ? body.error : "Could not open checkout." };
         }
-        if (tab) tab.location.href = body.checkoutUrl;
+        tab.location.href = body.checkoutUrl;
         return { ok: true, checkoutUrl: body.checkoutUrl };
     } catch {
-        tab?.close();
+        tab.close();
         return { ok: false, error: "Could not reach the shop. Check your connection and try again." };
     }
 }
 
 /**
- * Re-read the authoritative save after a purchase.
- *
- * Shards are credited by the Tebex webhook, straight into the stored save, so
- * the running tab's copy is stale the moment payment lands. Re-reading is not
- * just cosmetic: `fateShards` is a server ledger where client saves may spend
- * but never grant, so a tab that kept autosaving its pre-purchase balance would
- * be writing a LOWER number over the credited one. Pulling the server's version
- * back in — and committing it through the normal versioned path — is what stops
- * a purchase being quietly undone by the next autosave.
+ * The webhook credits the stored wallet or activates Supporter. Accept only a
+ * versioned read of this account. The caller still checks for newer local state.
  */
 export async function refreshPurchasedSave(
     playerName: string,
     signal?: AbortSignal,
-): Promise<{ character: Character; version: unknown } | null> {
+): Promise<{ character: Character; version: number } | null> {
     try {
-        const response = await fetch(`/api/save/${encodeURIComponent(playerName.toLowerCase())}`, { cache: "no-cache", signal });
-        const body = await response.json().catch(() => ({})) as { character?: Character; _saveVersion?: unknown };
-        if (!response.ok || !body.character) return null;
-        return { character: body.character, version: body._saveVersion };
+        const timeout = AbortSignal.timeout(20_000);
+        const response = await fetch(`/api/save/${encodeURIComponent(playerName.toLowerCase())}`, {
+            cache: "no-cache", signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        });
+        if (!response.ok) return null;
+        const { character, _saveVersion: version } = await readPlayerSaveSnapshot<{ character: Character }>(
+            await response.json(), playerName,
+        );
+        if (signal?.aborted || !version || !Number.isSafeInteger(character.fateShards) || character.fateShards < 0) return null;
+        return { character, version };
     } catch {
         return null;
     }

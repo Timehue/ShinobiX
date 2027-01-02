@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { towerRoundPresentation } from './tower-round-presentation';
+import { towerExitProgress, towerRoundPresentation, towerSquadReport } from './tower-round-presentation';
 import type { TowerSession } from './towers-api';
 
 const story = { towerId: 'celestial', floor: 7, round: 17, objectiveState: { kind: 'defeat-all' },
@@ -31,4 +31,43 @@ test('shared round formatting preserves generic limits and the unbounded fallbac
         hudLabel: 'Round 17', hudTitle: 'Current round 17.', hardLimit: null,
     });
     assert.equal(towerRoundPresentation({ ...story, roundCap: 0 }).hudLabel, 'Round 17/0 · Par 16');
+});
+
+test('a visit to the sealed exit is not a win once the squad steps away', () => {
+    const exit = {
+        status: 'active', round: 3, winner: null, map: { goalOpensRound: 4, objectiveTiles: [83] },
+        actors: [{ side: 'squad', hp: 10, pos: 83 }], objectiveState: { kind: 'reach-tile', reachedGoal: true },
+    } as TowerSession;
+    assert.equal(towerExitProgress(exit), 'Hold the exit until round 4');
+    exit.actors[0]!.pos = 82;
+    assert.equal(towerExitProgress(exit), 'The exit opens on round 4');
+    exit.round++;
+    assert.equal(towerExitProgress(exit), 'Reach the goal tile');
+    exit.actors[0]!.pos = 83;
+    assert.equal(towerExitProgress(exit), 'Hold the exit');
+    exit.actors[0]!.hp = 0;
+    assert.equal(towerExitProgress(exit), 'Reach the goal tile');
+    assert.equal(towerExitProgress({ ...exit, status: 'done', winner: 'enemy' }), 'Exit not reached');
+    assert.equal(towerExitProgress({ ...exit, status: 'done', winner: 'squad' }), 'Goal reached');
+});
+
+test('a summon cannot keep the squad standing or turn a simultaneous knockout into a clear', () => {
+    const fight = {
+        ...story, towerId: 'endless-spire', status: 'done', winner: 'enemy', phaseState: { bossId: 'boss' },
+        actors: [
+            { id: 'fighter', side: 'squad', hp: 0, maxHp: 100, character: {} },
+            { id: 'helper', side: 'squad', hp: 100, maxHp: 100, character: { companion: true } },
+            { id: 'boss', side: 'enemy', hp: 0, maxHp: 100, character: {} },
+        ],
+    } as TowerSession;
+    const report = towerSquadReport(fight);
+    assert.equal(report.size, 1);
+    assert.equal(report.standing, 0);
+    assert.equal(report.healthPercent, 0);
+    assert.match(report.explanation ?? '', /one fighter must survive/);
+    assert.equal(towerSquadReport({ ...fight, towerId: 'clan-boss' }).explanation, null);
+    fight.actors[2]!.hp = 1;
+    assert.equal(towerSquadReport(fight).explanation, null);
+    fight.actors[0]!.hp = 25;
+    assert.deepEqual(towerSquadReport(fight), { size: 1, standing: 1, healthPercent: 25, explanation: null });
 });

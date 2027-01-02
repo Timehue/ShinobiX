@@ -22,16 +22,11 @@ test("Tower round copy distinguishes score par, timed holds, and hard limits", (
 });
 
 test("Story and Spire phase gates announce one actionable mechanic summary", () => {
-    assert.match(fight, /function buildTowerPhaseBanner\(session: TowerSession, boss: TowerActor \| undefined/);
-    assert.match(fight, /Eliminate \$\{addsRemaining \|\| "the"\} reinforcement/);
-    assert.match(fight, /Aegis raised[\s\S]{0,140}?break it before committing burst damage/);
-    assert.match(fight, /mechanic === "enrage"[\s\S]{0,160}?protect the weakest ally/);
-    assert.match(fight, /mechanic === "regen"[\s\S]{0,160}?outpace its end-of-round healing/);
-    assert.match(fight, /mechanic === "bulwark"[\s\S]{0,220}?remove its damage reduction/);
-    assert.match(fight, /if \(triggeredCount > triggeredCountRef\.current\) \{\s*setPhaseBanner\(buildTowerPhaseBanner/);
-    assert.doesNotMatch(fight, /triggeredCount > triggeredCountRef\.current && isSpire/);
+    assert.match(fight, /import \{ buildTowerPhaseBanner \} from "\.\.\/lib\/tower-phase-banner";/);
+    assert.match(fight, /if \(triggeredCount && \(transforming \|\| \(session\.runId === previous\.run && triggeredCount > previous\.count\)\)\) \{\s*setAnnouncedPhase\(phaseKey\);/);
+    assert.match(fight, /const phaseBanner = announcedPhase === phaseKey && !transforming && !showIntro\s*\? buildTowerPhaseBanner\(session, bossActor, spireMeta\?\.boss\.mechanic, spireMeta\?\.boss\.name\)\s*: null;/);
     assert.match(fight, /key=\{phaseBanner\.key\} className="spire-phase-banner tower-phase-banner" role="status" aria-live="polite" aria-atomic="true"/);
-    assert.match(fight, /setTimeout\(\(\) => setPhaseBanner\(null\), 4200\)/);
+    assert.match(fight, /const shownPhase = phaseBanner\?\.key;[\s\S]*?if \(!shownPhase\) return;\s*const id = setTimeout\(\(\) => setAnnouncedPhase\(""\), 4200\);\s*return \(\) => clearTimeout\(id\);\s*\}, \[shownPhase\]\);/);
 });
 
 test("combat hierarchy remains legible and reachable on narrow touch screens", () => {

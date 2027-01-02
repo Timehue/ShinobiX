@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
 import { CompactJournal } from './CompactJournal';
-import { rememberCompactJournal, returningToCompact } from './compact-client';
+import { rememberCompactJournal, returningToCompact } from './compact-journal-state';
 import { compactScriptReady } from '../../../../shared/compact-script';
 import './compact.css';
 

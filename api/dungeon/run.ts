@@ -138,7 +138,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 : action === 'probe-free'
                     ? Math.floor(Number(body.sector))
                     : undefined;
-            return { ok: true as const, character: out.character, atomicProof: seat?.atomicProof, value: {
+            // A discovery receipt may restore a lost active run. Only an unchanged replay is read-only.
+            return { ok: true as const, character: out.character, write: !out.alreadyApplied || out.character !== character, atomicProof: seat?.atomicProof, value: {
                 token: out.token,
                 found: 'found' in out ? out.found : undefined,
                 alreadyApplied: out.alreadyApplied,

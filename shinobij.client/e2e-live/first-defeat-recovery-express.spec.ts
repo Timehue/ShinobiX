@@ -103,6 +103,7 @@ test(`persistent world defeat and recovery: ${recovery}`, async ({ page, request
   await page.goto('/#/worldMap');
   await expect(page.locator('.anime-world-map')).toBeVisible();
   await capture('01-before');
+  const readingAt = Date.now();
   const entering = await save(); events.push({ moment: 'immediatelyBeforeCombat', save: entering });
   expect(entering.currentSector).toBe(sector);
   expect(entering.character.hospitalized).not.toBe(true);
@@ -110,9 +111,16 @@ test(`persistent world defeat and recovery: ${recovery}`, async ({ page, request
   const started = await start.json(); events.push({ moment: 'start', status: start.status(), body: started });
   expect(start.status(), JSON.stringify(started)).toBe(200);
   expect(started.session.encounter.metadata.continuousVitals).toBe(true);
+  // This unbuffed fixture earns one of each vital per second. Admission
+  // commits the earned ticks and the active fight then freezes idle recovery.
+  const maxTicks = Math.ceil((Date.now() - readingAt) / 1000);
+  const admitted = await save();
+  const earned = started.session.player.hp - entering.character.hp;
+  expect(earned).toBeGreaterThanOrEqual(0);
+  expect(earned).toBeLessThanOrEqual(maxTicks);
   for (const vital of ['hp', 'chakra', 'stamina']) {
-   expect(started.session.player[vital]).toBeGreaterThanOrEqual(entering.character[vital]);
-   expect(started.session.player[vital]).toBeLessThanOrEqual(entering.character[vital] + 2);
+   expect(started.session.player[vital]).toBe(entering.character[vital] + earned);
+   expect(started.session.player[vital]).toBe(admitted.character[vital]);
   }
   await page.reload();
   await expect(page.locator('.mission-arena-fight')).toBeVisible();
@@ -134,12 +142,16 @@ test(`persistent world defeat and recovery: ${recovery}`, async ({ page, request
     await route.abort();
    });
   }
-  for (let turn = 0; turn < 24 && await page.getByRole('dialog', { name: 'Fight lost', exact: true }).count() === 0; turn++) {
-   const wait = page.locator('.mission-arena-fight').getByRole('button', { name: /End Turn|Wait/ }).first();
-   if (await wait.count()) { await wait.click(); await page.waitForTimeout(900); }
-   else { await capture('02-combat-no-wait'); throw new Error('No wait command'); }
+  const loss = page.getByRole('dialog', { name: 'Fight lost', exact: true });
+  const wait = page.locator('.mission-arena-fight').getByRole('button', { name: /End Turn|Wait/ })
+   .and(page.locator(':enabled')).first();
+  for (let turn = 0; turn < 24; turn++) {
+   // The disabled Wait button stays mounted underneath the terminal dialog.
+   await expect(loss.or(wait).first()).toBeVisible();
+   if (await loss.isVisible()) break;
+   await wait.click();
   }
-  await expect(page.getByRole('dialog', { name: 'Fight lost', exact: true })).toBeVisible();
+  await expect(loss).toBeVisible();
   await capture('03-defeat');
   if (recovery === 'terminal-retry') {
    const failed = page.getByRole('dialog', { name: 'Fight lost', exact: true });

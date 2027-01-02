@@ -884,3 +884,53 @@ test("bare external stakes and top-level Dungeon-looking fields cannot mint a ru
     undefined,
   );
 });
+
+test("a guarded Hall start never forfeits a different live match or writes a deck on refusal", async () => {
+  store.clear();
+  const playerName = "rejoin";
+  store.set("save:" + playerName, { character: {
+    name: "Rejoin", ryo: 7, cardClashLosses: 0, tileCards: CHRONICLE_FIXED_FALLBACK_DECK,
+  } });
+  const start = (replaceMatchId: string | null) => call(aiStart, {
+    playerName, difficulty: "medium", deck: CHRONICLE_FIXED_FALLBACK_DECK, replaceMatchId,
+  });
+  const first = await start(null);
+  assert.equal(first.statusCode, 200);
+  const id = (first.body as { matchId: string }).matchId;
+  const saved = structuredClone(store.get("save:" + playerName));
+  const refused = await call(aiStart, { playerName, deck: [...CHRONICLE_FIXED_FALLBACK_DECK].reverse(), replaceMatchId: null });
+  assert.equal(refused.statusCode, 409);
+  assert.equal((refused.body as { interruptedMatchId: string }).interruptedMatchId, id);
+  assert.deepEqual(store.get("save:" + playerName), saved);
+  assert.equal(store.get("cc-ai-active:" + playerName), id);
+  assert.equal((await call(aiMove, { matchId: id, action: "state" })).statusCode, 200);
+  const next = await start(id);
+  assert.equal(next.statusCode, 200);
+  const latest = (next.body as { matchId: string }).matchId;
+  assert.notEqual(latest, id);
+  assert.equal(character(playerName).cardClashLosses, 1);
+  const stale = await start(id);
+  assert.equal(stale.statusCode, 409);
+  assert.equal((stale.body as { interruptedMatchId: string }).interruptedMatchId, latest);
+  assert.equal(character(playerName).cardClashLosses, 1);
+  assert.equal(store.get("cc-ai-active:" + playerName), latest);
+  assert.equal((await call(aiMove, { matchId: latest, action: "forfeit" })).statusCode, 200);
+  assert.equal((await start(null)).statusCode, 200);
+  assert.equal(character(playerName).cardClashLosses, 2);
+});
+
+test("two tabs trying to start one protected showdown leave one active match and no loss", async () => {
+  store.clear();
+  const playerName = "simultaneous";
+  store.set("save:" + playerName, { character: {
+    name: "Simultaneous", ryo: 4, cardClashLosses: 0, tileCards: CHRONICLE_FIXED_FALLBACK_DECK,
+  } });
+  const start = () => call(aiStart, { playerName, deck: CHRONICLE_FIXED_FALLBACK_DECK, replaceMatchId: null });
+  const results = await Promise.all([start(), start()]);
+  assert.deepEqual(results.map(r => r.statusCode).sort(), [200, 409]);
+  const started = results.find(r => r.statusCode === 200)!.body as { matchId: string };
+  const other = results.find(r => r.statusCode === 409)!.body as { interruptedMatchId: string };
+  assert.equal(other.interruptedMatchId, started.matchId);
+  assert.equal(store.get("cc-ai-active:" + playerName), started.matchId);
+  assert.equal(character(playerName).cardClashLosses, 0);
+});

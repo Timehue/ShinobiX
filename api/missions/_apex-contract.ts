@@ -8,10 +8,10 @@
  *
  * Reward flow, matching the mint→prove→claim pattern used everywhere else:
  *   1. Arena mints an ai-fight token sealing the opponentId (ai-fight-start).
- *   2. report-ai-fight consumes it. If the sealed opponentId is THIS week's apex
- *      beast, it writes the kill receipt below.
+ *   2. report-ai-fight consumes it. It credits the roster for the
+ *      recorded victory week, including a late report during the grace week.
  *   3. claim-mission pays from THIS catalog — never from the client body — and
- *      stamps apexWeekClaimed so the purse is once per ISO week.
+ *      records the paid week in the existing mission log beside apexWeekClaimed.
  *
  * apexWeekClaimed lives in the SERVER-OWNED save field set (api/save/[name].ts)
  * alongside hunterRank: a client-writable copy would let a player reset it and
@@ -76,7 +76,7 @@ export function isApexBeastForWeek(apexAiId: string, weekKey: string): boolean {
     return !!apexAiId && apexBeastForWeek(weekKey).apexAiId === apexAiId;
 }
 
-type ApexChar = { hunterRank?: unknown; level?: unknown; apexWeekClaimed?: unknown };
+type ApexChar = { hunterRank?: unknown; level?: unknown; apexWeekClaimed?: unknown; claimedServerMissions?: unknown };
 
 export function canTakeApex(char: ApexChar | null | undefined): boolean {
     if (!char) return false;
@@ -84,8 +84,25 @@ export function canTakeApex(char: ApexChar | null | undefined): boolean {
         && Math.floor(Number(char.level ?? 0)) >= APEX_MIN_LEVEL;
 }
 
+export function apexMissionReceipt(weekKey: string): string {
+    return `apex:${weekKey}`;
+}
+
 export function apexClaimedThisWeek(char: ApexChar | null | undefined, weekKey: string): boolean {
-    return typeof char?.apexWeekClaimed === 'string' && char.apexWeekClaimed === weekKey;
+    return char?.apexWeekClaimed === weekKey || (Array.isArray(char?.claimedServerMissions)
+        && char.claimedServerMissions.includes(apexMissionReceipt(weekKey)));
+}
+
+/** Keep proof for both payable weeks even if ordinary claims fill the log.
+ * The stamp from older saves is also proof, including on the first rollover. */
+export function appendMissionReceipt(history: string[], receipt: string, priorWeek: unknown, now: Date): string[] {
+    const active = apexClaimableWeeks(now).map(apexMissionReceipt);
+    const prior = typeof priorWeek === 'string' ? apexMissionReceipt(priorWeek) : '';
+    const receipts = [...history, receipt];
+    const weekly = [...new Set(receipts.filter(id => active.includes(id)))];
+    if (active.includes(prior) && !weekly.includes(prior)) weekly.unshift(prior);
+    const other = receipts.filter(id => !id.startsWith('apex:'));
+    return [...other.slice(weekly.length - 100), ...weekly];
 }
 
 /** Kill receipt written by report-ai-fight, consumed by claim-mission. */
@@ -109,9 +126,8 @@ export function previousWeekKey(now: Date): string {
  * with no recourse. That is exactly the stale-claim trap this codebase keeps
  * having to self-heal, so it is designed out rather than patched later.
  *
- * It cannot double-pay: each week has its own receipt, and `apexWeekClaimed`
- * records WHICH week was paid, so settling last week's kill still leaves this
- * week's claimable — and neither can be claimed twice.
+ * The weekly payment markers survive a delayed kill report and a failed
+ * receipt deletion. Both weeks are independently claimable once.
  */
 export function apexClaimableWeeks(now: Date): readonly string[] {
     return [isoWeekKey(now), previousWeekKey(now)];

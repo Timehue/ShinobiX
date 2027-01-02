@@ -1,6 +1,7 @@
 import type { Character } from '../types/character';
 import { runSingleFlight } from './single-flight';
 import { MAX_WILD_SECTOR } from "../../../shared/sector-geo";
+import { hasPlayerSave } from './save-version';
 
 export class DungeonProbeError extends Error {
     readonly retryable: boolean;
@@ -34,14 +35,22 @@ export function dungeonProbeFailureMessage(error: unknown): string {
 import { rememberTrail } from './trail-invite';
 import { medallionName } from '../../../shared/model-medallions';
 
-export async function mutateDungeonRunServer(playerName: string, action: 'start' | 'settle' | 'abandon', token = '', presentationEventId?: string, relayCode?: string): Promise<{ character: Character; token: string; _saveVersion?: number; gearDropItemId?: string; medallion?: string }> {
-    const response = await fetch('/api/dungeon/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerName, action, token, relayCode, ...(action === 'start' && presentationEventId ? { presentationEventId } : {}) }) });
-    const data = await response.json().catch(() => null) as { character?: Character; token?: string; error?: string; _saveVersion?: number; gearDrop?: { itemId?: string }; medallionId?: string } | null;
-    if (!response.ok || !data?.character || !data.token) throw new Error(data?.error || 'Dungeon run could not be verified.');
-    if (action === 'start' && relayCode) rememberTrail('dungeon', playerName, relayCode);
+export async function mutateDungeonRunServer(playerName: string, action: 'start' | 'settle' | 'abandon', token = '', presentationEventId?: string, relayCode?: string): Promise<{ character: Character; token: string; _saveVersion: number; alreadyApplied: boolean; gearDropItemId?: string; medallion?: string }> {
+    const response = await fetch('/api/dungeon/run', { method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerName, action, token, relayCode, ...(action === 'start' && presentationEventId ? { presentationEventId } : {}) }) });
+    const data = await response.json().catch(() => null) as { ok?: boolean; character?: Character; token?: string; error?: string; alreadyApplied?: boolean; _saveVersion?: number; gearDrop?: { itemId?: string }; medallionId?: string } | null;
+    if (!response.ok || !data || data.ok !== true || data.error || !hasPlayerSave(data, playerName) || data._saveVersion < 1
+        || (data.alreadyApplied !== undefined && typeof data.alreadyApplied !== 'boolean')
+        || typeof data.token !== 'string' || !data.token.trim()
+        || (action === 'start' ? data.character.activeDungeonRun?.token !== data.token
+            : data.token !== token || data.character.activeDungeonRun?.token === token)) {
+        throw new Error(typeof data?.error === 'string' && data.error || 'Dungeon run could not be verified.');
+    }
+    // A repeated start resumes the existing run. Only a newly accepted
+    // invitation reserved a seat with this code.
+    if (action === 'start' && relayCode && !data.alreadyApplied) rememberTrail('dungeon', playerName, relayCode);
     const gearDropItemId = typeof data.gearDrop?.itemId === 'string' && data.gearDrop.itemId ? data.gearDrop.itemId : undefined;
     const medallion = medallionName(data.medallionId);
-    return { character: data.character, token: data.token, _saveVersion: data._saveVersion,
+    return { character: data.character, token: data.token, _saveVersion: data._saveVersion, alreadyApplied: data.alreadyApplied === true,
         ...(gearDropItemId ? { gearDropItemId } : {}), ...(medallion ? { medallion } : {}) };
 }
 
@@ -85,7 +94,7 @@ async function requestFreeDungeonProbe(playerName: string, sector: number, reque
     let response: Response;
     try {
         response = await fetch('/api/dungeon/run', {
-            method: 'POST',
+            method: 'POST', signal: AbortSignal.timeout(30_000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ playerName, action: 'probe-free', sector, requestId }),
         });
@@ -93,6 +102,7 @@ async function requestFreeDungeonProbe(playerName: string, sector: number, reque
         throw dungeonProbeFailure('The hidden-dungeon server is unreachable.');
     }
     const data = await response.json().catch(() => null) as {
+        ok?: boolean;
         character?: Character;
         requestId?: string;
         found?: boolean;
@@ -111,7 +121,8 @@ async function requestFreeDungeonProbe(playerName: string, sector: number, reque
             ? 'no-presence' : data?.error);
         throw dungeonProbeFailure(data?.error || 'The hidden-dungeon search could not be verified.', response.status, reason);
     }
-    if (!data?.character || typeof data.character !== 'object' || Array.isArray(data.character)) {
+    if (!data || (data.ok !== undefined && data.ok !== true) || !hasPlayerSave(data, playerName)
+        || data._saveVersion < 1 || data.error || (data.resolved !== undefined && typeof data.resolved !== 'boolean')) {
         throw dungeonProbeFailure('The hidden-dungeon search could not be verified.');
     }
     if (typeof data.requestId !== 'string' || !/^[A-Za-z0-9_-]{8,96}$/.test(data.requestId)) {
@@ -124,7 +135,8 @@ async function requestFreeDungeonProbe(playerName: string, sector: number, reque
     if (typeof sealedSector !== 'number' || !Number.isSafeInteger(sealedSector) || sealedSector < 1 || sealedSector > MAX_WILD_SECTOR) {
         throw dungeonProbeFailure('The Dungeon location could not be loaded.');
     }
-    if (typeof data.found !== 'boolean' || (data.found && (typeof data.token !== 'string' || !data.token))) {
+    if (typeof data.found !== 'boolean' || (data.found && (typeof data.token !== 'string' || !data.token.trim()))
+        || (!data.found && data.token !== undefined && data.token !== '')) {
         throw dungeonProbeFailure('The dungeon server returned an incomplete discovery.');
     }
     const boundRequestId = data.exploreReceiptId ?? data.worldExploreRequestId

@@ -294,3 +294,48 @@ test('real paid companion settlement stages proof; practice and capped wins do n
         }
     }
 });
+
+test('an old trial leave cannot close a different discipline in the same Circuit', async () => {
+    const eventId = await create();
+    const first = await request({ action: 'begin', eventId, discipline: 'cards' }, player());
+    const leave = { action: 'leaveTrial', eventId, discipline: 'cards', expectedOpenedAt: first.body.attempt.openedAt, expectedVictoryId: null };
+    assert.equal((await request(leave, player())).status, 200);
+    const second = await request({ action: 'begin', eventId, discipline: 'pets' }, player());
+    assert.equal(second.status, 200);
+    assert.equal((await request(leave, player())).status, 409);
+    assert.deepEqual((await request(undefined, player())).body.attempt, second.body.attempt);
+});
+
+test('leaving before a verified win arrives cannot silently discard that victory', async () => {
+    const eventId = await create();
+    const opened = await request({ action: 'begin', eventId, discipline: 'cards' }, player());
+    const openedAt = opened.body.attempt.openedAt;
+    const leave = { action: 'leaveTrial', eventId, discipline: 'cards', expectedOpenedAt: openedAt, expectedVictoryId: null };
+    const proof = { matchId: 'newly-verified-card', startedAt: openedAt, finishedAt: Date.now() };
+    await store.recordCircuitPendingVictory('akira', 'cards', proof);
+    assert.equal((await request(leave, player())).status, 409);
+    assert.deepEqual((await request(undefined, player())).body.attempt.verifiedVictory, proof);
+    const discarded = await request({ ...leave, expectedVictoryId: proof.matchId }, player());
+    assert.equal(discarded.status, 200);
+    assert.equal(discarded.body.attempt, null);
+    assert.deepEqual(discarded.body.event.entrants[0].seals, []);
+});
+
+test('delayed trial actions cannot spend a later verified win for the same discipline', async context => {
+    const eventId = await create();
+    const first = await request({ action: 'begin', eventId, discipline: 'pets' }, player());
+    const old = { eventId, discipline: 'pets', expectedOpenedAt: first.body.attempt.openedAt };
+    await request({ ...old, action: 'leaveTrial', expectedVictoryId: null }, player());
+    context.mock.timers.tick(1000);
+    const second = await request({ action: 'begin', eventId, discipline: 'pets' }, player());
+    const openedAt = second.body.attempt.openedAt;
+    assert.ok(openedAt > old.expectedOpenedAt);
+    const proof = { matchId: 'companion-proof', startedAt: openedAt, finishedAt: Date.now() };
+    await store.recordCircuitPendingVictory('akira', 'pets', proof);
+    assert.equal((await request({ ...old, action: 'check' }, player())).status, 409);
+    assert.equal((await request({ ...old, action: 'leaveTrial', expectedVictoryId: proof.matchId }, player())).status, 409);
+    const checked = await request({ ...old, expectedOpenedAt: openedAt, action: 'check' }, player());
+    assert.equal(checked.status, 200);
+    assert.deepEqual(checked.body.event.entrants[0].seals, [{ discipline: 'pets', earnedAt: proof.finishedAt }]);
+    assert.equal(checked.body.attempt, null);
+});

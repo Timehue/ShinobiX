@@ -61,7 +61,9 @@ import type { FieldLedger } from './first-pact/JourneyRecords';
 import { useJourneySky } from './first-pact/JourneySky';
 import { setBackgroundMusicRegion } from '../lib/background-music';
 import type { JourneyCompanionRecord } from '../../../shared/first-pact-journey';
-import type { FirstPactExhibitionView } from '../lib/first-pact-api';
+import { exhibitionOf, hasPactProgress, type FirstPactExhibitionView } from '../lib/first-pact-api';
+import { timedJsonPostInit } from '../lib/json-post-init';
+import { hasBattle, hasPlayerSave } from '../lib/showdown-response';
 import { isRealtimeConnected, onRoadRoster } from '../lib/presence-socket';
 import { playGameSfx, primeGameAudio, startGameAmbience, stopGameAmbience, type GameAmbienceCue } from '../lib/game-audio';
 import type { RoadRoster } from '../../../shared/first-pact-travelers';
@@ -108,9 +110,11 @@ function touchReply(touch:FrontierTouch){
         :(step.kind==='talk'?'':step.text+' ')+(r.steps[r.steps.indexOf(step)+1]?.hint??'');
 }
 async function loadSceneBook(){
-    const response=await fetch(sceneBookUrl);
+    const response=await fetch(sceneBookUrl,{signal:AbortSignal.timeout(30_000)});
     if(!response.ok)throw new Error('The journey conversations could not be loaded.');
     const scenes:CreatorEvent[]=await response.json();
+    if(!Array.isArray(scenes)||!scenes.length||scenes.some(s=>!s?.id?.startsWith('first-pact-')||!s.vnPages?.length))
+        throw new Error('The journey conversations could not be loaded.');
     return new Map(scenes.map(source=>{
         const s={...source,vnPages:source.vnPages?.map(p=>({...p,cinematic:{
             backgroundMotion:'none' as const,cue:'none' as const,...p.cinematic,
@@ -123,10 +127,39 @@ function readSceneBook(){
     return sceneBook??=loadSceneBook().catch(error=>{sceneBook=undefined;throw error;});
 }
 const crossingUnavailable='The crossing could not be reached. Try again.';
+const recordMissing='The journey record is incomplete. Retry the crossing.';
+function currentTravelers(roster:RoadRoster|undefined,area:string|undefined):roster is RoadRoster{
+    if(!roster||roster.area!==area||!Array.isArray(roster.travelers))return false;
+    const map=journeyArea(roster.area);
+    return !!map&&roster.travelers.every(t=>typeof t?.name==='string'&&!!t.name.trim()&&typeof t.busy==='boolean'
+        &&Number.isInteger(t.x)&&t.x>=0&&t.x<map.width&&Number.isInteger(t.y)&&t.y>=0&&t.y<map.height);
+}
+function validInvitation(invite:Reply['invitation']){
+    return invite===null||!!invite&&typeof invite.from==='string'&&!!invite.from.trim()&&Number.isSafeInteger(invite.expires);
+}
+/** These answer with their own record, not with the journey. */
+const RECORD_ACTIONS=['journey-leave','journey-heartbeat','journey-companions','journey-records'];
 async function request<T>(url:string,body:Record<string,unknown>):Promise<T>{
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const r=await fetch(url,timedJsonPostInit(body));
     const data=await r.json().catch(()=>null);
-    if(!r.ok || data==null)throw new Error(typeof data?.error==='string' ? data.error : crossingUnavailable);
+    const action=body.action;
+    if(!r.ok||!data||data.ok===false||data.error)throw new Error(typeof data?.error==='string' ? data.error : crossingUnavailable);
+    if(action==='first-pact'){
+        if(!hasBattle(data)||(body.journey===true&&data.state.journeyEncounterId!==body.encounterId))throw new Error('The arena did not confirm the teams. Try again.');
+    }else if(!RECORD_ACTIONS.includes(String(action))){
+        const j=data.progress?.journey;
+        const map=journeyArea(j?.position?.area);
+        if(action==='journey-answer'&&!validInvitation(data.invitation))throw new Error('The challenge reply could not be confirmed.');
+        // A reply with no record at all keeps its own line. A damaged record gets the one below.
+        if(!data.progress)throw new Error(recordMissing);
+        if(!hasPactProgress(data.progress)||(j&&(!map||j.position.x>=map.width||j.position.y>=map.height))
+            ||(data.previousBattle!=null&&(typeof data.previousBattle!=='string'||!data.previousBattle.trim()))
+            ||(data.binding!=null&&(!data.binding.token||typeof data.binding.token!=='string'||typeof data.binding.pet?.name!=='string'))
+            ||(data.journeyChoices!=null&&(!Array.isArray(data.journeyChoices)||data.journeyChoices.some((o:JourneyChoice)=>typeof o?.key!=='string'||!o.key||typeof o.name!=='string')))
+            ||(!j&&action==='journey-enter'&&!data.previousBattle)
+            ||(data.exhibition!=null&&!exhibitionOf(data.exhibition)))throw new Error('The crossing record was incomplete. Try again.');
+        if(!Array.isArray(data.journeyChoices))data.journeyChoices=[];
+    }
     return data as T;
 }
 export function FirstPact(props:Props){
@@ -267,39 +300,49 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
     const [peer,setPeer]=useState(''),[invitation,setInvitation]=useState<Reply['invitation']>(null),[inviteSent,setInviteSent]=useState('');
     useEffect(()=>{apply.current=onVersionedCharacter;},[onVersionedCharacter]);
     const adopt=useCallback((data:Reply)=>{
-        if(!alive.current)return;
-        if(!data?.progress)throw new Error('The journey record is incomplete. Retry the crossing.');
-        if(data.character&&data.character.name===character.name&&data._saveVersion)apply.current?.(data.character,data._saveVersion);
-        if(data.binding!==undefined)setBinding(data.binding);
-        const from=latest.current?.progress.journey?.position.area,place=journeyArea(data.progress.journey?.position.area??'');
+        if(!alive.current)return false;
+        if(!data?.progress)throw new Error(recordMissing);
+        if(hasPlayerSave(data,character.name)&&data._saveVersion>0)apply.current?.(data.character,data._saveVersion);
+        // A reconnect read may finish after a move. Save receipts and road
+        // revisions advance independently, even on the same response.
+        if((data.progress.journey?.revision??-1)<(latest.current?.progress.journey?.revision??-1))return false;
+        // A concession can reuse the current road and choices, never a previous save receipt.
+        const {character: _character,_saveVersion: _version,...road}=data;
+        if(road.binding!==undefined)setBinding(road.binding);
+        const from=latest.current?.progress.journey?.position.area,place=journeyArea(road.progress.journey?.position.area??'');
         if(place&&place.id!==from){
             const inside=place.kind==='home'||place.kind==='rest';
             // Stepping back out of a room is the same place, not a new one.
             setSign(from&&!inside&&place.id!==outdoors.current?{name:place.name,region:JOURNEY_ROADS[Math.min(place.district,5)].town}:undefined);
             if(!inside)outdoors.current=place.id;
         }
-        latest.current=data;setReply(data);if(data.roster)setRoster(data.roster);
-        if(data.grantedSeals)setFieldReply('Fen gave you '+data.grantedSeals+' Worn Beast Seal'+(data.grantedSeals===1?'.':'s.'));
+        latest.current=road;setReply(road);
+        if(currentTravelers(road.roster,road.progress.journey?.position.area))setRoster(road.roster);
+        if(validInvitation(road.invitation))setInvitation(road.invitation);
+        if(road.grantedSeals)setFieldReply('Fen gave you '+road.grantedSeals+' Worn Beast Seal'+(road.grantedSeals===1?'.':'s.'));
+        return true;
     },[character.name]);
     const post=useCallback((action:string,extra:Record<string,unknown>={})=>request<Reply>('/api/first-pact/state',{
         playerName:character.name,tab,action:'journey-'+action,revision:latest.current?.progress.journey?.revision,...extra,
     }),[character.name,tab]);
     useEffect(()=>{
         let active=true;
-        const cancel=onRoadRoster(snapshot=>{if(active&&snapshot.area===latest.current?.progress.journey?.position.area)setRoster(snapshot);});
+        const cancel=onRoadRoster(snapshot=>{if(active&&currentTravelers(snapshot,latest.current?.progress.journey?.position.area))setRoster(snapshot);});
         let timer:ReturnType<typeof setTimeout>;
         async function heartbeat(){
             try{
                 if(!document.hidden && latest.current?.progress.journey){
+                    const before=latest.current;
                     const result=await post('heartbeat');
-                    if(active&&result.roster?.area===latest.current?.progress.journey?.position.area)setRoster(result.roster??null);
-                    if(active){
-                        setInvitation(result.invitation);
-                        const j=latest.current?.progress.journey;
+                    if(active&&latest.current===before&&!lock.current){
+                        const j=before.progress.journey;
+                        if(currentTravelers(result.roster,j?.position.area))setRoster(result.roster);
+                        if(validInvitation(result.invitation))setInvitation(result.invitation);
                         if(((result.groveDay && j?.position.area===GROVE_AREA && j.groveVisitor?.day!==result.groveDay)
                             || (result.meadowDay && j?.wildVisit?.templates && j.meadowDay?.day!==result.meadowDay))
-                            && !latest.current?.binding && !lock.current)setRetry(n=>n+1);
-                        if(result.sparRoom!==undefined&&result.sparRoom!==(latest.current?.progress.journey?.spar?.room??null))setRetry(n=>n+1);
+                            && !before.binding)setRetry(n=>n+1);
+                        if((result.sparRoom===null||typeof result.sparRoom==='string'&&result.sparRoom.trim())
+                            &&result.sparRoom!==(j?.spar?.room??null))setRetry(n=>n+1);
                     }
                 }
             }catch{/* The next heartbeat reconciles presence. */}
@@ -320,34 +363,48 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
             if(current)setEvents(book);
         },()=>{if(current)setError('The journey conversations could not be loaded.');});
         if(character.level>=FIRST_PACT_MIN_LEVEL)void (async()=>{
-            try{
+            async function arrive():Promise<Reply>{
                 const stored=await post('state');
-                if(!current)return;
-                if(!stored?.progress)throw new Error('The journey record is incomplete. Retry the crossing.');
-                let data=stored;
-                if(!stored.previousBattle && (!stored.progress.journey || (!document.hidden && enteredFor.current!==character.name))){
-                    const arrival=await post('enter');
+                if(!current||stored.previousBattle||
+                    (stored.progress.journey&&(document.hidden||enteredFor.current===character.name)))return stored;
+                const arrival=await post('enter');
+                if(!current)return stored;
+                enteredFor.current=character.name;
+                // Another device may have moved on since the state read.
+                // Preserve any repaired save from that read, even if entry has no grant.
+                return stored.progress.journey&&!arrival.previousBattle&&
+                    (arrival.progress.journey?.revision??-1)<=stored.progress.journey.revision
+                    ?{...stored,roster:arrival.roster,grantedSeals:arrival.grantedSeals??stored.grantedSeals,
+                        ...(arrival.character&&{character:arrival.character,_saveVersion:arrival._saveVersion})}
+                    :{...stored,...arrival};
+            }
+            try{
+                // Recheck the road once after a terminal result. A stale Court
+                // reference must not start a loop of lookups or settlements.
+                let cleared:string|undefined;
+                for(let pass=0;pass<2;pass++){
+                    let data=await arrive();
                     if(!current)return;
-                    enteredFor.current=character.name;
-                    data=stored.progress.journey?{...stored,roster:arrival.roster,grantedSeals:arrival.grantedSeals??stored.grantedSeals,
-                        ...(arrival.character&&{character:arrival.character,_saveVersion:arrival._saveVersion})}:arrival;
-                }
-                if(!current)return;
-                if(!data?.previousBattle&&!data?.progress?.journey)throw new Error(crossingUnavailable);
-                const seen=latest.current;
-                // The party may have walked on while this was being asked.
-                if(seen?.progress.journey&&data.progress.journey&&seen.progress.journey.revision>data.progress.journey.revision)
-                    data={...data,progress:seen.progress,journeyChoices:seen.journeyChoices,binding:undefined};
-                adopt(data);
-                const id=data.previousBattle??data.progress.journey?.fight?.sessionId;
-                if(id){
+                    if(!data.previousBattle&&!data.progress.journey)throw new Error(crossingUnavailable);
+                    const seen=latest.current;
+                    // The party may have walked on while this was being asked.
+                    if(seen?.progress.journey&&data.progress.journey&&seen.progress.journey.revision>data.progress.journey.revision)
+                        data={...data,progress:seen.progress,journeyChoices:seen.journeyChoices,binding:undefined};
+                    if(!adopt(data))return;
+                    const id=data.previousBattle??data.progress.journey?.fight?.sessionId;
+                    if(!id)return;
+                    if(id===cleared)break;
+                    const stillHere=()=>current&&(latest.current?.previousBattle??latest.current?.progress.journey?.fight?.sessionId)===id;
                     const recovered=await recoverShowdownSession(character.name,id);
-                    if(!current)return;
+                    if(!stillHere())return;
                     if('error' in recovered)throw new Error(recovered.error);
-                    if('state' in recovered && !recovered.state.finished)await openShowdown(recovered.state,'resume',()=>current);
-                    else if(data.previousBattle)setRetry(n=>n+1);
-                    else adopt(await post('state'));
+                    if('state' in recovered&&!recovered.state.finished){
+                        await openShowdown(recovered.state,'resume',stillHere);
+                        return;
+                    }
+                    cleared=id;
                 }
+                throw new Error('The previous battle is still being cleared. Try again in a moment.');
             }catch(e){if(current)setError(e instanceof Error && !(e instanceof TypeError) ? e.message : crossingUnavailable);}
         })();
         return()=>{current=false;alive.current=false;};
@@ -358,7 +415,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
     useEffect(()=>{onBattleActiveChange?.(!showingHospital&&Boolean(binding||battle||sparRoom||drill));return()=>onBattleActiveChange?.(false);},[showingHospital,binding,battle,sparRoom,drill,onBattleActiveChange]);
     /** `door` dims the view while the way is asked for. `landed` runs together with the new state. */
     const act=useCallback(async(action:string,extra:Record<string,unknown>={},door=false,landed?:()=>void):Promise<JourneyProgress|null>=>{
-        if(lock.current)return null;
+        if(!alive.current||lock.current)return null;
         if(action==='wild')warmWildPetBinding();
         // Closing the result of Fen's bout keeps the line about his gift.
         if(action!=='ack-result')setFieldReply('');
@@ -366,20 +423,29 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
         const from=latest.current?.progress.journey?.position.area,cover=door?curtainRef.current?.fade():undefined;
         try{
             const data=await post(action,extra);
+            if(!alive.current){raise();return null;}
             // A step answers with the traveling party alone. The rest of the roster stays as it was.
-            if(action==='walk'&&latest.current)data.journeyChoices=[...new Map([...latest.current.journeyChoices,...data.journeyChoices??[]].map(o=>[o.key,o])).values()];
+            if(action==='walk'&&latest.current)data.journeyChoices=[...new Map([...latest.current.journeyChoices??[],...data.journeyChoices??[]].map(o=>[o.key,o])).values()];
             if(action==='wild'&&data.binding){setFreshWild(data.binding.token);await ink();}
             await cover;
-            adopt(data);landed?.();
-            if(!alive.current)raise();
-            else if(door){
+            if(!alive.current){raise();return null;}
+            if(!adopt(data))throw new Error('Your journey changed. Check your position and try again.');
+            landed?.();
+            if(door){
                 if(data.progress.journey?.position.area===from)raise();
                 else{setDimmed(true);dim.current=window.setTimeout(raise,600);}
             }
             if(action!=='walk'&&action!=='state')setSaves(n=>n+1);
             return data.progress.journey??null;
         }
-        catch(e){raise();if(alive.current)setError((e as Error).message);try{adopt(await post('state'));}catch{/* Surface the original failure. */}return null;}
+        catch(e){
+            raise();
+            if(alive.current){
+                setError((e as Error).message);
+                try{adopt(await post('state'));}catch{/* Surface the original failure. */}
+            }
+            return null;
+        }
         finally{lock.current=false;if(alive.current)setBusy(false);}
     },[post,adopt,curtainRef,ink,raise]);
     const storage=useJourneyStorage(character.name,panel==='party',rosterSearch);
@@ -452,8 +518,19 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
     },[bowlCue]);
     const heardDoorstep=useRef(false);
     useEffect(()=>{
-        if(doorstep && pageIndex===0 && !heardDoorstep.current)playGameSfx('floodbell',{pan:-.18});
-        heardDoorstep.current=doorstep;
+        if(!doorstep || pageIndex!==0){
+            heardDoorstep.current=doorstep;
+            return;
+        }
+        if(heardDoorstep.current)return;
+        const page=new AbortController();
+        // Let a Strict Mode cleanup cancel the first attempt before it uses the cue.
+        queueMicrotask(()=>{
+            if(page.signal.aborted)return;
+            heardDoorstep.current=true;
+            playGameSfx('floodbell',{pan:-.18,signal:page.signal});
+        });
+        return ()=>page.abort();
     },[doorstep,pageIndex]);
     // A frontier place sounds like what it is: rooms and caves indoors, a hamlet as a village, anything else as open road.
     const wilds=area?.frontier?journeyGroundSound(area.id):undefined;
@@ -482,7 +559,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
     function prepareParty(p:JourneyProgress){
         setRosterView('all');
         setRosterSearch('');
-        const available=latest.current?.journeyChoices.filter(o=>!o.disabled&&!o.stored)??[];
+        const available=latest.current?.journeyChoices?.filter(o=>!o.disabled&&!o.stored)??[];
         const defaults=available.filter(o=>o.owned).slice(0,JOURNEY_PARTY_SIZE).map(o=>o.key);
         setOrder(p.party.length?p.party:defaults);setPanel('party');
     }
@@ -519,7 +596,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
             await act('interact',{site:s.id});return;
         }
         if(s.kind==='tower'){setPanel('exit');return;}
-        if(s.kind==='desk'){await act('interact',{site:s.id});setPanel('desk');return;}
+        if(s.kind==='desk'){if(await act('interact',{site:s.id}))setPanel('desk');return;}
         setPanel('talk');
     }
     /** `direct` skips the team sheet. When it is refused or cannot be reached, the sheet opens with the reason. */
@@ -536,11 +613,13 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
             if(alive.current)setPanel('world');
         }catch(e){
             raise();
-            if(alive.current)setError((e as Error).message);
-            try{adopt(await post('state'));}catch{/* Retain the retry. */}
-            const after=latest.current?.progress.journey;
-            if(direct&&alive.current&&after&&!after.fight&&after.position.area===now.position.area){
-                setSite(target);setOrder(team);setPanel('formation');
+            if(alive.current){
+                setError((e as Error).message);
+                try{adopt(await post('state'));}catch{/* Retain the retry. */}
+                const after=latest.current?.progress.journey;
+                if(direct&&alive.current&&after&&!after.fight&&after.position.area===now.position.area){
+                    setSite(target);setOrder(team);setPanel('formation');
+                }
             }
         }
         finally{lock.current=false;if(alive.current){setBusy(false);setStarting(false);}}
@@ -568,7 +647,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
             if(!alive.current)return;
             if('error' in result)throw new Error(result.error);
             if(battle.journeyEncounterId && result.progress.journey && !result.progress.journey.fight && latest.current){
-                adopt({...latest.current,...result,exhibition:result.exhibition??latest.current.exhibition});
+                adopt({...latest.current,...result,exhibition:result.exhibition===undefined?latest.current.exhibition:result.exhibition??undefined});
                 setBattle(null);
                 setPanel('world');
             }else{
@@ -587,26 +666,42 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
         lock.current=true;setBusy(true);setError('');
         try{
             const r=await request<Reply>('/api/first-pact/state',{playerName:character.name,action,...extra});
-            adopt({...r,journeyChoices:latest.current?.journeyChoices??[]});return true;
+            if(!alive.current)return false;
+            if(action==='exhibition-order'){
+                const run=r.exhibition, order=extra.petIds;
+                if(!run || run.runId!==extra.runId || run.status!=='active' || !run.nextRoundId
+                    || run.nextRoundId!==latest.current?.exhibition?.nextRoundId || !Array.isArray(order)
+                    || run.team.length!==order.length || run.team.some((pet,index)=>pet.id!==order[index])){
+                    throw new Error('The Exhibition changed. Check your rental order before starting the round.');
+                }
+            }
+            if(!adopt({...r,journeyChoices:latest.current?.journeyChoices??[]}))
+                throw new Error('Your journey changed. Check the current round before starting.');
+            return true;
         }catch(e){
-            if(alive.current)setError((e as Error).message);
-            try{adopt(await post('state'));}catch{/* Retain the retry. */}
+            if(alive.current){
+                setError((e as Error).message);
+                try{adopt(await post('state'));}catch{/* Retain the retry. */}
+            }
             return false;
         }
         finally{lock.current=false;if(alive.current)setBusy(false);}
     }
-    async function deskFight(id:string,team:string[],replayMode?:'hard'|'unbroken'|'weekly'|'chronicle'){
-        if(lock.current)return;
+    async function deskFight(id:string,team:string[],replayMode?:'hard'|'unbroken'|'weekly'|'chronicle',runId?:string){
+        if(!alive.current||lock.current)return;
         lock.current=true;setBusy(true);setError('');setFieldReply('');
         try{
-            const r=await request<{state:ShowdownStateView}>('/api/pet/showdown',{playerName:character.name,action:'first-pact',encounterId:id,petIds:team,
+            const r=await request<{state:ShowdownStateView}>('/api/pet/showdown',{playerName:character.name,action:'first-pact',encounterId:id,
+                ...(runId?{runId,rentalOrder:team}:{petIds:team}),
                 ...(replayMode==='chronicle'?{replay:{unbroken:true,hard:latest.current?.progress.replays.run?.hard===true}}:
                     replayMode?{journey:true,replayMode,revision:latest.current?.progress.journey?.revision}:{})});
             if(alive.current){await openShowdown(r.state,'desk');if(alive.current)setPanel('world');}
         }catch(e){
             raise();
-            if(alive.current)setError((e as Error).message);
-            try{adopt(await post('state'));}catch{/* Retain the retry. */}
+            if(alive.current){
+                setError((e as Error).message);
+                try{adopt(await post('state'));}catch{/* Retain the retry. */}
+            }
         }
         finally{lock.current=false;if(alive.current)setBusy(false);}
     }
@@ -644,7 +739,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
         </JourneySpriteView>
         {error&&<p role="alert" className="journey-error">{error}</p>}
     </main>;
-    if(!j||!area||!reply||!events)return (
+    if(!j||!area||!reply||reply.previousBattle||!events)return (
         <main className="journey-screen journey-admission journey-loading">
             <section className="journey-sheet">
                 <small>Celestial Tower</small>
@@ -834,13 +929,14 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
     const trainingSpot=recap && result?.won && !partnerDistrict && !j.closed && result.levels.some(row=>row.to>row.from)
         ? closestPartyBowls(j) : undefined;
     const newPartner=partnerDistrict?choice('loan:habitat-'+partnerDistrict):undefined;
-    async function takeFieldPartner(restingKey:string) {
+    async function takeFieldPartner(restingKey?:string) {
         if(!newPartner||!result)return;
-        const updated=await act('ack-result',{sessionId:result.sessionId,restingKey});
+        const updated=await act('ack-result',{sessionId:result.sessionId,...(restingKey?{restingKey}:{addPartner:true})});
         const seat=updated?.party.indexOf(newPartner.key)??-1;
         if(seat<0)return;
         const place=seat<2?'Lead '+(seat+1):'Reserve '+(seat-1);
-        setFieldReply(newPartner.name+' joined you in '+place+'. '+(choice(restingKey)?.name??'Your companion')+' is resting at the bowls.');
+        const resting=restingKey?' '+(choice(restingKey)?.name??'Your companion')+' is resting at the bowls.':'';
+        setFieldReply(newPartner.name+' joined you in '+place+'.'+resting);
     }
     const newFieldPartner = partnerDistrict && HABITATS[partnerDistrict];
     const fieldResident = newFieldPartner && journeyArea(newFieldPartner.area)?.sites.find(s=>s.id===newFieldPartner.resident);
@@ -1385,7 +1481,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
             {errorNotice}</JourneySheet>}
         {showInvitation&&invitation&&<JourneySheet label="Companion challenge"><h2>{invitation.from} challenges your party</h2>
             <p>An unrated companion match. A defeat returns you to your refuge.</p>{[true,false].map(accept=><button disabled={busy} key={String(accept)} onClick={async()=>{
-                close();await act('answer',{from:invitation.from,accept});setInvitation(null);
+                close();await act('answer',{from:invitation.from,expires:invitation.expires,accept});
             }}>{accept?'Accept challenge':'Decline'}</button>)}{errorNotice}</JourneySheet>}
     </main>;
 }

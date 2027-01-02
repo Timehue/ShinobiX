@@ -2,6 +2,8 @@
    20s interval refresh; verbatim move from App.tsx, which carries the same
    file-level disable for this idiomatic data-fetch effect. */
 import { useCallback, useEffect, useState } from "react";
+import { openClanBattles } from "../lib/arena-handoff";
+import { clanBattleCount, clanWarResult } from "../lib/clan-war-history";
 import { cwPollWars, type CwWar, type CwChallenge } from "../lib/clan-war-api";
 import {ClanWarCampaignPanel} from './ClanWarCampaignPanel';
 import { visiblePoll } from "../lib/poll";
@@ -122,7 +124,7 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
                         Started {new Date(activeWar.startedAt).toLocaleDateString()} · {activeWar.completedChallenges.length} battles completed · {activeWar.pendingChallenges.length} pending
                     </small>
                     <div className="menu" style={{ marginTop: 8 }}>
-                        <button onClick={() => setScreen("shinobiCouncil")}><GameArtIcon kind="clanHall" size={17} /> Open Clan Battles</button>
+                        <button onClick={() => openClanBattles(character.name, setScreen)}><GameArtIcon kind="clanHall" size={17} /> Open Clan Battles</button>
                     </div>
                 </div>
             )}
@@ -135,7 +137,7 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
                         New campaigns have 24 hours of preparation, followed by 72 hours of scored battles. Four battle queues and golden-shrine bonus fights decide the winner.
                     </p>
                     <div className="menu" style={{ marginTop: 8 }}>
-                        <button onClick={() => setScreen("shinobiCouncil")}><GameArtIcon kind="clanHall" size={17} /> Open Clan Battles</button>
+                        <button onClick={() => openClanBattles(character.name, setScreen)}><GameArtIcon kind="clanHall" size={17} /> Open Clan Battles</button>
                     </div>
                 </div>
             )}
@@ -161,13 +163,15 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
                     <div className="war-record-grid">
                         {recentEnded.map(w => {
                             const opponent = w.clans.find(c => c !== clanName) ?? "?";
-                            const weWon = w.winnerClan === clanName;
+                            const result = clanWarResult(w, clanName);
+                            const color = result === "Victory" ? "var(--green-400)" : result === "Defeat" ? "var(--red-400)" : "var(--text-dim)";
+                            const scores = w.campaignView?.scores ?? w.hp;
                             const mvp = w.mvpByClan?.[clanName];
                             return (
                                 <div key={w.id} className="war-record-card">
-                                    <strong style={{ color: weWon ? "var(--green-400)" : "var(--red-400)" }}><GameArtIcon kind={weWon ? "crown" : "warning"} size={17} /> {weWon ? "Victory" : "Defeat"} vs {opponent}</strong>
-                                    <small>HP: {clanName} {(w.hp[clanName] ?? 0).toLocaleString()} · {opponent} {(w.hp[opponent] ?? 0).toLocaleString()}</small>
-                                    <small>Battles: {w.completedChallenges.length} · Ended {w.endedAt ? new Date(w.endedAt).toLocaleDateString() : "—"}</small>
+                                    <strong style={{ color }}><GameArtIcon kind={result === "Victory" ? "crown" : result === "Defeat" ? "warning" : "roleSage"} size={17} /> {result} vs {opponent}</strong>
+                                    <small>{w.campaignView ? "War Points" : "HP"} · {clanName} {(scores[clanName] ?? 0).toLocaleString()} · {opponent} {(scores[opponent] ?? 0).toLocaleString()}</small>
+                                    <small>{clanBattleCount(w)} · Ended {w.endedAt ? new Date(w.endedAt).toLocaleDateString() : "—"}</small>
                                     {mvp && <small><GameArtIcon kind="crown" size={15} /> MVP: {mvp}</small>}
                                 </div>
                             );
@@ -176,9 +180,9 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
                 </div>
             )}
 
-            <p className="hint" style={{ marginTop: 14, fontSize: "0.78rem" }}>
-                Tip: Clan wars deal HP damage by challenge type: Combat ({CW_DAMAGE.pvp1v1} / {CW_DAMAGE.pvp2v2}) &gt; Pet ({CW_DAMAGE.pet1v1} / {CW_DAMAGE.pet2v2}) &gt; Chronicle Showdown ({CW_DAMAGE.tilecards}). Drive the enemy clan to 0 HP to win.
-            </p>
+            {activeWar && <p className="hint" style={{ marginTop: 14, fontSize: "0.78rem" }}>
+                In this HP war, damage depends on the challenge. Combat ({CW_DAMAGE.pvp1v1} / {CW_DAMAGE.pvp2v2}) &gt; Pet ({CW_DAMAGE.pet1v1} / {CW_DAMAGE.pet2v2}) &gt; Chronicle Showdown ({CW_DAMAGE.tilecards}). Drive the enemy clan to 0 HP to win.
+            </p>}
             <p className="hint" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>You are playing as {character.name}.</p>
         </div>
     );

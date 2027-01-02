@@ -580,3 +580,118 @@ describe("pvp-reward-claim", () => {
         await assert.rejects(readPvpOwnerSaveForContinuation("rin", continuation, fetch), /PvP completion scope changed/);
     });
 });
+
+describe("PvP reward replay validation", () => {
+    const request = { playerName: "Rin", battleId: "duel-54", outcome: "win" } as const;
+    it("never skips a server-pending continuation on an inconsistent local completion", () => {
+        for (const completedAt of [null, 99, 201]) {
+            const storage = memoryStorage();
+            beginPvpRewardCompletion(storage, request, 100);
+            const corrupt = { ...storage, getItem(key: string) {
+                return JSON.stringify({ ...JSON.parse(storage.getItem(key)!), state: "completed", completedAt });
+            } };
+            assert.equal(shouldRunPvpRewardCompletion(corrupt, request, true, 200), true);
+            assert.equal(shouldRunPvpRewardCompletion(corrupt, request, false, 200), false);
+        }
+    });
+    it("does not turn malformed raid fields into territory, mission or scroll rewards", async () => {
+        const result = await postPvpRewardClaim(async () => response(200, {
+            ok: true, completionPending: true, rewardAuthorized: true,
+            clanWarScrollDrop: { awarded: true, chancePercent: 20 },
+            raidProgression: {
+                sector: null, territoryDamage: "Infinity", bonusRyo: true, bonusSeals: 3, xpAwarded: -1,
+                missionsCompleted: [{ id: "a", name: "Trial", xpReward: null }],
+            },
+        }), request);
+        assert.equal(result.status, "confirmed");
+        if (result.status !== "confirmed") return;
+        assert.equal(result.clanWarScrollDrop, undefined);
+        assert.deepEqual(result.raidProgression, {
+            sector: null, territoryDamage: 0, bonusRyo: 0, bonusSeals: 3, xpAwarded: 0,
+            missionsCompleted: [], fetchMissionsCredited: [], replayed: false,
+        });
+        assert.deepEqual(pvpRewardImpactLines(result), []);
+    });
+    for (const submit of [postPvpRewardClaim, postPvpRewardCompletionAck]) {
+        it(`${submit.name} retires cancelled work even if transport ignores cancellation`, async () => {
+            const controller = new AbortController();
+            const options = { signal: controller.signal };
+            let calls = 0;
+            const transport = async () => {
+                calls++;
+                return { ok: true, status: 200, json: async () => {
+                    controller.abort();
+                    return { ok: true, completionPending: false };
+                } };
+            };
+            assert.equal((await submit(transport, request, options)).status, "retry");
+            assert.equal((await submit(transport, request, options)).status, "retry");
+            assert.equal(calls, 1);
+        });
+        it(`${submit.name} cancels a backoff without resending`, async () => {
+            const controller = new AbortController();
+            let calls = 0;
+            const pending = submit(async () => {
+                calls++;
+                return response(503, {});
+            }, request, { signal: controller.signal, transientRetryDelaysMs: [1000] });
+            await Promise.resolve();
+            controller.abort();
+            assert.equal((await pending).status, "retry");
+            assert.equal(calls, 1);
+        });
+    }
+    it("requires an explicit save version before completing a battle from an owner refresh", async () => {
+        const scope = { signal: new AbortController().signal, isCurrentScope: () => true };
+        for (const version of [undefined, null, -1, 0, 1.5, "4", Number.MAX_SAFE_INTEGER + 1]) {
+            await assert.rejects(readPvpOwnerSaveForContinuation("Rin", scope, async () =>
+                new Response(JSON.stringify({ character: { name: "Rin" }, _saveVersion: version }))), /version/i);
+        }
+        const snapshot = await readPvpOwnerSaveForContinuation("Rin", scope, async () =>
+            new Response(JSON.stringify({ character: { name: "rin" }, _saveVersion: 4 })));
+        assert.equal(snapshot.version, 4);
+    });
+    const rating = { field: "rankedRating", value: 1012, delta: 12 };
+    const totals = { ryo: 175, xp: 250, level: 3 };
+    const read = (fields: Record<string, unknown>) => postPvpRewardClaim(async () => response(200, {
+        ok: true, alreadyClaimed: true, completionPending: true, ...fields,
+    }), request);
+
+    it("keeps explicit payout and progress decisions even when old totals are present", async () => {
+        for (const rewardAuthorized of [false, true]) {
+            const base = { ...totals, reward: { ryo: 80, combatGrowth: 3, auraDust: 1 } };
+            const received = await read({ rating, base, rewardAuthorized, progressionAuthorized: false });
+            if (received.status !== "confirmed") return assert.fail("expected a confirmed result");
+            assert.equal(received.rewardAuthorized, rewardAuthorized);
+            assert.equal(received.progressionAuthorized, false);
+            assert.equal(received.rating?.delta, 12);
+            assert.equal(received.base?.reward?.ryo, rewardAuthorized ? 80 : undefined);
+        }
+    });
+
+    it("recognizes older settlements only when they contain valid totals or a rating", async () => {
+        for (const proof of [{ rating }, { base: totals }, { base: { reward: { ryo: 15, combatGrowth: 3, auraDust: 1 } } }]) {
+            const received = await read(proof);
+            if (received.status !== "confirmed") return assert.fail("expected legacy receipt");
+            assert.ok(received.rewardAuthorized && received.progressionAuthorized);
+        }
+        for (const fragment of [{ base: [] }, { base: {} }, { base: { level: -1, xp: 0, ryo: 0 } },
+            { rating: { field: "", value: null, delta: false } }, { base: { reward: { ryo: null, combatGrowth: 3, auraDust: 2 } } }]) {
+            const received = await read(fragment);
+            if (received.status !== "confirmed") return assert.fail("the optional summary can be dropped");
+            assert.equal(received.rewardAuthorized, false);
+            assert.equal(received.progressionAuthorized, false);
+        }
+    });
+
+    it("requires a retrievable owner save before accepting a claim that includes one", async () => {
+        for (const character of [{ name: "Anya" }, [], {}, { name: 3 }]) {
+            assert.equal((await read({ character, _saveVersion: 5 })).status, "retry");
+        }
+        const character = { name: "rin" };
+        for (const _saveVersion of [undefined, null, -1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+            assert.equal((await read({ character, _saveVersion })).status, "retry");
+        }
+        assert.equal((await read({ character, _saveVersion: 5 })).status, "confirmed");
+    });
+});

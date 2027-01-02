@@ -1,4 +1,5 @@
 /* Existing client entry point; shared core also serves authoritative outcome receipts. */
+import { COMBAT_MAX_ROUNDS } from "../../../shared/combat-limits";
 import { groupBattleLogActions } from "./battle-log-format";
 import type { BattleHistoryAction } from "../types/character";
 import { capBattleActions, normalizeBattleHistoryRole } from "../../../shared/battle-history";
@@ -53,7 +54,8 @@ export function buildActionsFromPvpLog(
         const m = line.match(/^--- Round (\d+) ---$/);
         if (m) {
             flush();
-            round = parseInt(m[1]!, 10) || round;
+            // A legacy timeout may include a round heading after the last turn.
+            round = Math.min(COMBAT_MAX_ROUNDS, parseInt(m[1]!, 10) || round);
             maxRound = Math.max(maxRound, round);
             continue;
         }

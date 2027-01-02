@@ -59,6 +59,7 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
     /** The server names players by slug (leader, members, host). */
     const mySlug = playerSlug(character.name);
     const [state, setState] = useState<CoastExpeditionState | null>(null);
+    const [gateAttempt, setGateAttempt] = useState(0);
     const [run, setRun] = useState<CoastExpeditionRunView | null>(null);
     /** When `run` was read, by this device's clock, so the time left keeps counting between reads. */
     const [readAt, setReadAt] = useState(0);
@@ -88,7 +89,7 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
         fetchCoastExpedition(me).then((next) => { if (alive) { setState(next); showRun(next.run); } })
             .catch((error: Error) => { if (alive) setNote(error.message); });
         return () => { alive = false; };
-    }, [me, showRun]);
+    }, [me, showRun, gateAttempt]);
     const fighting = !!fight;
     useEffect(() => {
         setScreenFightActive("worldMap", fighting);
@@ -125,26 +126,42 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
         return () => { alive = false; window.clearTimeout(timer); };
     }, [run, readAt, busy, fighting, showRun, me]);
 
-    // The ready room. Read once on open, then kept current while the player is in a room or on a party run.
-    const [room, setRoom] = useState<CoastExpPartyState | null>(null);
+    // Keep the visible invitation list current even before the player joins.
+    // Undefined while we check for a host, null after a failed check.
+    const [room, setRoom] = useState<CoastExpPartyState | null>();
     useEffect(() => {
         let alive = true;
-        fetchCoastExpParty(me).then((next) => { if (alive) setRoom(next); }).catch(() => undefined);
+        fetchCoastExpParty(me).then((next) => { if (alive) setRoom(next); }).catch(() => { if (alive) setRoom(null); });
         return () => { alive = false; };
     }, [me]);
     const inRoom = !!room?.party;
+    const partyChecked = room !== undefined;
+    const expeditionChecked = !!state;
+    const waitingForInvites = !run && !!room && !inRoom;
     const onPartyRun = !!run && run.status === "active" && run.members.length > 1;
     useEffect(() => {
-        if (fight || busy || (!inRoom && !onPartyRun)) return;
+        const watchRun = inRoom || onPartyRun;
+        if (!expeditionChecked || fight || busy || (!watchRun && !waitingForInvites)) return;
         let alive = true;
+        // Poll the two resources independently. A slow read must never
+        // arrive after a newer poll and rewind the party or the route.
+        let readingParty = false, readingRun = false;
         const timer = window.setInterval(() => {
             if (document.hidden) return;
-            void fetchCoastExpParty(me).then((next) => { if (alive) setRoom(next); }).catch(() => undefined);
-            void fetchCoastExpedition(me, run?.id).then((next) => { if (alive) { setState(next); showRun(next.run); } }).catch(() => undefined);
+            if (partyChecked && !readingParty) {
+                readingParty = true;
+                void fetchCoastExpParty(me).then((next) => { if (alive) setRoom(next); })
+                    .catch(() => undefined).finally(() => { readingParty = false; });
+            }
+            if (watchRun && !readingRun) {
+                readingRun = true;
+                void fetchCoastExpedition(me, run?.id).then((next) => { if (alive) { setState(next); showRun(next.run); } })
+                    .catch(() => undefined).finally(() => { readingRun = false; });
+            }
         }, PARTY_POLL_MS);
         // A read sent before a choice must not land over that choice's answer: `alive` drops it.
         return () => { alive = false; window.clearInterval(timer); };
-    }, [fight, busy, inRoom, onPartyRun, me, run?.id, showRun]);
+    }, [fight, busy, inRoom, onPartyRun, waitingForInvites, partyChecked, expeditionChecked, me, run?.id, showRun]);
     const roomAct = (action: string, extra: Record<string, unknown> = {}) => {
         if (busy) return;
         setBusy(true);
@@ -160,13 +177,13 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
         catch (error) { setNote((error as Error).message); }
         finally { setBusy(false); }
     };
-    const choose = (action: string, extra: Record<string, unknown> = {}) => act(() => actCoastExpedition(me, action, extra));
+    const choose = (action: string, extra: Record<string, unknown> = {}) => act(() => actCoastExpedition(me, action, { ...extra, runId: run?.id }));
     const openFight = async () => {
         if (busy) return;
         setBusy(true);
         setNote("");
         try {
-            const started = await fightCoastExpedition(me);
+            const started = await fightCoastExpedition(me, run?.id);
             showRun(started.run);
             setFight({ runId: started.fightId, session: await fetchTowerState(started.fightId, me), detour: started.run.stage === "detour" });
         } catch (error) { setNote((error as Error).message); }
@@ -176,26 +193,42 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
         if (await gameConfirm("Abandon this run? You will lose all unbanked Spoils.")) void choose("forfeit");
     };
     // The fight is played on the Tower's own screen; the run reads its result back.
-    const settleFight = useCallback(async () => { showRun((await settleCoastExpedition(me)).run); return {}; }, [me, showRun]);
-    const closeFight = () => { setFight(null); void load(run?.id).catch(() => undefined); };
+    const settleFight = useCallback(async () => {
+        const result = await settleCoastExpedition(me, run?.id, fight?.runId);
+        showRun(result.run);
+        return result.outcome;
+    }, [me, run?.id, fight?.runId, showRun]);
+    const closeFight = () => {
+        setFight(null);
+        setBusy(true);
+        void load(run?.id).catch((error: Error) => setNote(error.message)).finally(() => setBusy(false));
+    };
 
     if (fight) {
         return <Suspense fallback={<div className="coast-site-body"><p role="status">The fight is starting…</p></div>}>
             <BattleTowerFight character={character} sharedImages={sharedImages} runId={fight.runId} initialSession={fight.session}
                 settleFn={settleFight} settleOnAnyDone resumeFrom={run?.name ?? "the expedition"} onExit={closeFight} onLeaveActive={closeFight}
-                renderResult={({ won, settleState, retry, onExit: exit }) => (
+                renderResult={({ won, settleState, settleResult, retry, onExit: exit }) => (
                     <BattleResultDialog step={settleState} title={won ? "You won the fight" : "You were beaten"}>
-                        <p role="status">{settleState === "failed" ? "The outcome could not be saved."
+                        <p role="status">{settleState === "failed" ? "The result is unconfirmed. Retry or check the expedition."
+                            : settleState !== "settled" ? "Saving the fight result…"
+                            : settleResult === "none" ? "The party has already resolved this fight."
+                            : run?.trial ? (won ? "The trial fight is won." : "The trial is over.")
                             : fight.detour ? (won ? "The freight is through." : "The outriders took the freight. The expedition goes on.")
                             : won ? "Your Spoils are counted." : "The expedition is over. Anything not banked is lost."}</p>
                         {settleState === "failed" && <button type="button" onClick={retry}>Retry</button>}
-                        <button type="button" disabled={settleState === "pending" || settleState === "idle"} onClick={exit}>Return to the expedition</button>
+                        {settleState === "failed" ? <button type="button" onClick={closeFight}>Check expedition</button>
+                            : <button type="button" disabled={settleState !== "settled"} onClick={exit}>Return to the expedition</button>}
                     </BattleResultDialog>
                 )} />
         </Suspense>;
     }
 
-    if (!state) return <div className="coast-site-body"><p role="status">{note || "Asking the keeper…"}</p><button type="button" onClick={leave}>Back</button></div>;
+    if (!state) return <div className="coast-site-body">
+        <p role="status">{note || "Asking the keeper…"}</p>
+        {note && <button type="button" onClick={() => { setNote(""); setGateAttempt(n => n + 1); }}>Retry expedition</button>}
+        <button type="button" onClick={leave}>Back</button>
+    </div>;
     const def = state.expeditions.find((entry) => entry.id === expedition);
     if (!run) {
         if (!def) return <div className="coast-site-body">
@@ -203,7 +236,7 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
             <button type="button" onClick={leave}>Back</button>
         </div>;
         return <CoastLaunch def={def} floors={coastRunFloors(sectors, expedition, def.sector)}
-            state={state} room={room} busy={busy} note={note} me={mySlug} roomAct={roomAct} leave={leave}
+            state={state} room={room} level={character.level} busy={busy} note={note} me={mySlug} roomAct={roomAct} leave={leave}
             start={(picked, party) => void act(() => party
                 ? startCoastExpeditionParty(me, expedition, picked, party.id, party.version)
                 : startCoastExpedition(me, expedition, picked))} />;

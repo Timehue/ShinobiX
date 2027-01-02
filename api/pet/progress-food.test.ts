@@ -52,7 +52,11 @@ test('concurrent feeds cannot exceed the allowance; retrying a receipt is a no-o
     assert.equal((stored.pets as Json[])[0].foodXpUsed, 2000);
     assert.equal((stored.itemStacks as Array<{ itemId: string; count: number }>).find(s => s.itemId === 'pet-treat')!.count, 29);
     const winningId = responses[0].status === 200 ? 'food-request-00001' : 'food-request-00002';
-    assert.equal((await post({ action: 'feed', itemId: 'pet-treat', requestId: winningId })).status, 200);
+    const replay = await post({ action: 'feed', itemId: 'pet-treat', requestId: winningId });
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.requestId, winningId);
+    assert.equal(replay.body.replayed, true);
+    assert.equal((await post({ action: 'care-feed', itemId: 'pet-treat', requestId: winningId })).status, 409);
     assert.deepEqual(await read(), stored);
 });
 
@@ -116,4 +120,24 @@ test('a feed queued across UTC midnight uses the day inside the authoritative sa
     const companion = ((await read()).pets as Json[])[0];
     assert.equal(companion.foodXpDay, Math.floor(now / 86400000));
     assert.equal(companion.foodXpUsed, 2000);
+});
+
+test('checking an absent or expired companion receipt cannot spend an item', async () => {
+    await seed();
+    const requestId = 'lost-companion-check-001';
+    const body = { action: 'feed', itemId: 'pet-treat' };
+    const check = { action: 'check-receipt', forAction: 'feed', itemId: body.itemId };
+    const before = await read();
+    assert.equal((await post({ ...check, requestId })).status, 409);
+    assert.equal((await post(check)).status, 400);
+    assert.equal((await post({ ...check, requestId, forAction: 'pet' })).status, 400);
+    assert.equal((await post({ ...check, requestId, forAction: 'release' })).status, 400);
+    assert.deepEqual(await read(), before);
+
+    assert.equal((await post({ ...body, requestId })).status, 200);
+    const paid = await read();
+    const checked = await post({ ...check, requestId });
+    assert.equal(checked.status, 200);
+    assert.equal(checked.body.replayed, true);
+    assert.deepEqual(await read(), paid);
 });

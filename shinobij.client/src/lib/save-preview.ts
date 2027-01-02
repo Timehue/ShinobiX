@@ -65,7 +65,7 @@ export function readSavePreview(name: string): Record<string, unknown> | null {
         const charRecord = (parsed.character && typeof parsed.character === "object")
             ? parsed.character as Record<string, unknown>
             : null;
-        if (!charRecord || accountKey(String(charRecord.name ?? "")) !== accountKey(name)) return null;
+        if (typeof charRecord?.name !== "string" || !charRecord.name.trim() || accountKey(charRecord.name) !== accountKey(name)) return null;
         // A live server answer, not save state. A cached copy would reimport the
         // same ids on every load, long after the server cleared them.
         delete parsed.pendingWorldRewards;

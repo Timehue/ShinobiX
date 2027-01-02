@@ -20,6 +20,12 @@ export const HOLLOW_GATE_DEEP_MAX_FLOOR = 20;
 /** A boss guards every fifth floor. */
 export const HOLLOW_GATE_BOSS_EVERY = 5;
 
+/** A guardian fought in a threat ambush has a different node from its board tile. */
+export function hollowGateBossCleared(encounters: readonly string[] | undefined, floor: number): boolean {
+    const prefix = `${floor}:boss:`;
+    return Boolean(encounters?.some(id => id.startsWith(prefix)));
+}
+
 export function hollowGateIsBossFloor(floor: number): boolean {
     return Number.isInteger(floor) && floor >= HOLLOW_GATE_BOSS_EVERY && floor % HOLLOW_GATE_BOSS_EVERY === 0;
 }

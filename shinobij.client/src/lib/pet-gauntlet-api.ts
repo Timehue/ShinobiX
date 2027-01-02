@@ -15,6 +15,8 @@
  */
 import type { Character } from "../types/character";
 import type { GauntletRun } from './pet-gauntlet';
+import { confirmedEconomySave } from "./economy-request-intent";
+import { hasGauntletRound, validGauntletDraw } from "./pet-gauntlet-rolls";
 
 // One player decision in a run, in the order performed. Fight outcomes are NOT
 // recorded — the server re-fights each round. Mirrors GauntletAction in
@@ -74,9 +76,20 @@ export function rememberGauntlet(value: PendingGauntlet | null) {
     try { if (value) localStorage.setItem(pendingKey, JSON.stringify(value)); else localStorage.removeItem(pendingKey); } catch { /* unavailable storage */ }
 }
 
+/** A late acknowledgement must leave a newer terminal run available after reload. */
+export function clearGauntletReport(player: string, token: string) {
+    if (pendingGauntlet(player)?.meta.token === token) rememberGauntlet(null);
+}
+
+function count(value: unknown): value is number {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 const entryKey = 'pet.gauntlet.entry.v1';
 const entryRequests = new Map<string, { requestId: string; savedAt: number }>();
-export async function startGauntlet(player = ''): Promise<GauntletStart | null> {
+export interface GauntletQuote { requiredRyo: number; availableRyo: number; rewardEligible: boolean }
+
+export async function startGauntlet(player: string, maxChargeRyo = 0): Promise<GauntletStart | GauntletQuote | null> {
     let entry = entryRequests.get(player);
     try {
         const saved = JSON.parse(localStorage.getItem(entryKey) || 'null');
@@ -94,15 +107,24 @@ export async function startGauntlet(player = ''): Promise<GauntletStart | null> 
         const r = await fetch("/api/pet/gauntlet", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "start", requestId, drawMode: "reveal" }),
+            body: JSON.stringify({ action: "start", requestId, drawMode: "reveal", maxChargeRyo }),
         });
-        const data = await r.json().catch(() => null) as (GauntletStart & { error?: string }) | null;
+        const data = await r.json().catch(() => null) as (GauntletStart & Partial<GauntletQuote> & { code?: string; error?: string }) | null;
         if (!r.ok) {
+            if (r.status === 409 && data?.code === 'GAUNTLET_ENTRY_PRICE'
+                && count(data.requiredRyo) && data.requiredRyo > maxChargeRyo && count(data.availableRyo)
+                && typeof data.rewardEligible === "boolean") {
+                return { requiredRyo: data.requiredRyo, availableRyo: data.availableRyo, rewardEligible: data.rewardEligible };
+            }
             if (r.status === 409 && data?.error === 'This Gauntlet entry has already finished. Its reward is saved.') confirmed();
             return null;
         }
-        if (typeof data?.runToken !== 'string') return null;
-        if (!Number.isSafeInteger(data.legacySeed) && !isDrawMap(data.draws)) return null;
+        if (!data || data.runToken !== requestId || !confirmedEconomySave(data, player)
+            || typeof data.weekKey !== "string" || !data.weekKey.trim() || typeof data.rewardEligible !== "boolean"
+            || !count(data.chargedRyo) || data.chargedRyo > maxChargeRyo || !count(data.balances?.ryo) || data.balances.ryo !== data.character.ryo) return null;
+        if (data.legacySeed === undefined
+            ? !isDrawMap(data.draws) || !hasGauntletRound(data.draws, 1)
+            : !validGauntletDraw(data.legacySeed)) return null;
         confirmed();
         return data;
     } catch {
@@ -112,7 +134,7 @@ export async function startGauntlet(player = ''): Promise<GauntletStart | null> 
 
 function isDrawMap(value: unknown): value is Record<string, number> {
     return !!value && typeof value === 'object' && !Array.isArray(value)
-        && Object.values(value as Record<string, unknown>).every((v) => Number.isSafeInteger(v));
+        && Object.keys(value).length > 0 && Object.values(value).every(validGauntletDraw);
 }
 
 /**
@@ -137,7 +159,7 @@ export async function drawGauntlet(runToken: string, transcript: GauntletAction[
     }
 }
 
-export async function reportGauntlet(runToken: string, transcript: GauntletAction[]): Promise<GauntletReward | { expired: true } | null> {
+export async function reportGauntlet(runToken: string, transcript: GauntletAction[], player: string): Promise<GauntletReward | { expired: true } | { locked: true } | null> {
     try {
         const r = await fetch("/api/pet/gauntlet", {
             method: "POST",
@@ -145,11 +167,17 @@ export async function reportGauntlet(runToken: string, transcript: GauntletActio
             body: JSON.stringify({ action: "report", runToken, transcript }),
         });
         const data = await r.json().catch(() => null) as (GauntletReward & { code?: string }) | null;
+        if (r.status === 409 && data?.code === 'GAUNTLET_MOVES_LOCKED') return { locked: true };
         if (r.status === 409 && data?.code === 'GAUNTLET_REPORT_EXPIRED') return { expired: true };
-        if (!r.ok) return null;
-        return Number.isFinite(data?.ryo) && Number.isFinite(data?.fateShards) && Number.isFinite(data?.boneCharms)
-            && typeof data?.character?.name === 'string' && Number.isSafeInteger(data._saveVersion)
-            && (data.score === null || Number.isFinite(data.score)) && (data.rank === null || Number.isFinite(data.rank)) ? data : null;
+        if (!r.ok || !data?.character || !confirmedEconomySave(data, player)
+            || !count(data.ryo) || !count(data.fateShards) || data.fateShards > 1
+            || !count(data.boneCharms) || data.boneCharms > 1
+            || !(data.score === null || count(data.score))
+            || !(data.rank === null || (count(data.rank) && data.rank > 0))) return null;
+        for (const currency of ["ryo", "fateShards", "boneCharms"] as const) {
+            if (!count(data.balances?.[currency]) || data.balances[currency] !== (data.character[currency] ?? 0)) return null;
+        }
+        return data;
     } catch {
         return null;
     }
@@ -158,12 +186,16 @@ export async function reportGauntlet(runToken: string, transcript: GauntletActio
 export interface GauntletLbRow { rank: number; name: string; village?: string; score: number; roundsCleared: number; heartsLeft: number; }
 
 export async function fetchGauntletLeaderboard(top = 25): Promise<{ weekKey: string; leaderboard: GauntletLbRow[] }> {
-    try {
-        const r = await fetch(`/api/pet/gauntlet?top=${top}`);
-        if (!r.ok) return { weekKey: "", leaderboard: [] };
-        const data = await r.json();
-        return { weekKey: String(data.weekKey ?? ""), leaderboard: (data.leaderboard ?? []) as GauntletLbRow[] };
-    } catch {
-        return { weekKey: "", leaderboard: [] };
+    const limit = Number.isInteger(top) && top > 0 && top <= 100 ? top : 50;
+    const r = await fetch(`/api/pet/gauntlet?top=${limit}`, { signal: AbortSignal.timeout(15_000), cache: "no-store" });
+    if (!r.ok) throw new Error("The gauntlet leaderboard is unavailable.");
+    const data = await r.json() as { weekKey: string; total: number; leaderboard: GauntletLbRow[] };
+    if (typeof data?.weekKey !== "string" || !data.weekKey.trim() || !count(data.total)
+        || !Array.isArray(data.leaderboard) || data.leaderboard.length !== Math.min(limit, data.total)
+        || !data.leaderboard.every((row, index) => row?.rank === index + 1
+            && typeof row.name === "string" && !!row.name.trim() && (row.village == null || typeof row.village === "string")
+            && count(row.roundsCleared) && count(row.heartsLeft) && count(row.score))) {
+        throw new Error("The gauntlet leaderboard is incomplete.");
     }
+    return { weekKey: data.weekKey, leaderboard: data.leaderboard };
 }

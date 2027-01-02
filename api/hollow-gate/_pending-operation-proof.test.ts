@@ -162,3 +162,45 @@ test('a run repair whose compare-set reply is lost is recognised from the JSON P
     assert.deepEqual(repaired?.resolvedEventIds, ['chest:floor:1:tile:28']);
     assert.deepEqual(repaired?.appliedSaveOperationIds, ['event:chest:floor:1:tile:28']);
 });
+
+test('guardian recovery keeps other floors, live fights, other players and newer steps intact', async () => {
+    const { _makeMemoryKv } = await import('../_storage.js');
+    const { loadHollowGateRunForAction, recoverHollowGatePendingOperation } = await import('./_pending-operation.js');
+    const { hollowGateRunKey } = await import('./_run-token.js');
+    const store = _makeMemoryKv();
+    const playerName = 'deepkeeper';
+    const token = 'stair-guardian';
+    const key = hollowGateRunKey(playerName, token);
+    const marker = { character: { hollowGateRun: { runToken: token } } };
+    await store.set(`save:${playerName}`, marker);
+    const nodeId = 'floor:5:ambush:threat-v37';
+    const run: HollowGateRunToken = {
+        playerName, mintedAt: 1, currentFloor: 5, floorDepth: 5, seed: 'deep',
+        offeredAugmentIds: ['keen-edge'], chosenAugmentId: 'keen-edge', dailyRunOrdinal: 1,
+        entryCurrencies: {}, resolvedEncounterIds: ['5:boss:floor:5:tile:7'], threat: 100,
+        pendingAmbush: { kind: 'boss', nodeId },
+    };
+    const keep: HollowGateRunToken[] = [
+        { ...run, playerName: 'other' },
+        { ...run, resolvedEncounterIds: ['1:boss:floor:1:tile:7'] },
+        { ...run, resolvedEncounterIds: ['5:battle:floor:5:tile:7'] },
+        { ...run, pendingAmbush: { kind: 'card', nodeId } },
+        { ...run, pendingAmbush: { kind: 'boss', nodeId: 'floor:5:tile:7' } },
+        { ...run, activeEncounter: { floor: 5, kind: 'boss', runId: 'held', nodeId, enemyProfileId: 'warden', createdAt: 1 } },
+    ];
+    for (const current of keep) {
+        await store.set(key, current);
+        assert.deepEqual(await loadHollowGateRunForAction(store, key, playerName, token), current);
+        assert.deepEqual(await store.get(key), current);
+    }
+    await store.set(key, run);
+    await store.set(`save:${playerName}`, { character: { hollowGateRun: { runToken: 'newer' } } });
+    assert.deepEqual(await loadHollowGateRunForAction(store, key, playerName, token), run);
+    await store.set(`save:${playerName}`, marker);
+    const newer = { ...run, stepVersion: 38 };
+    await store.set(key, newer);
+    await assert.rejects(recoverHollowGatePendingOperation(store, key, run, playerName, token), /ambush-repair-conflict/);
+    assert.deepEqual(await store.get(key), newer);
+    assert.deepEqual(await loadHollowGateRunForAction(store, key, playerName, token), { ...newer, pendingAmbush: null, threat: 0 });
+    assert.deepEqual(await store.get(`save:${playerName}`), marker);
+});

@@ -35,5 +35,5 @@ export async function publishShowdownPresence(store: BattleProjectionStore, play
 export async function retireShowdownPresence(store: BattleProjectionStore, playerName: string, sessionId: string): Promise<void> {
     const slug = safeName(playerName);
     if (!slug || !sessionId) return;
-    await retireBattlePresence(store, slug, sessionId).catch(() => false);
+    await retireBattlePresence(store, slug, { kind: 'pet-showdown', sessionId }).catch(() => false);
 }

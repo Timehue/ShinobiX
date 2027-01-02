@@ -661,6 +661,8 @@ describe('executable multi-engine runtime registry', () => {
 
     const rankedCompat = runtimeModeById('pet-ranked-legacy-compat');
     assert.equal(rankedCompat.status, 'match');
+    assert.equal(rankedCompat.routes.find(route => route.path === '/pet/ranked-start')?.clientCallerRequired, false);
+    assert.equal(clientRouteLiterals.has('/pet/ranked-start'), false, 'a new challenge cannot start a legacy ranked duel');
     assert.equal(rankedCompat.authorityEngine, E.PET_SHOWDOWN);
     assert.match(rankedPetStartSource, /_ranked-authority\.js/);
     assert.doesNotMatch(rankedPetStartSource, /_ranked-engine\.js/);
@@ -746,7 +748,7 @@ describe('executable multi-engine runtime registry', () => {
     assert.match(cardAiMoveSource, /applyDungeonCardTerminal/);
     // The version lives in the leaf module _encounter-proof.ts re-exports from.
     assert.match(dungeonProofSource, /DUNGEON_CARD_AUTHORITY_VERSION/);
-    assert.match(readFileSync(join(ROOT, 'api', 'dungeon', '_proof-state.ts'), 'utf8'), /DUNGEON_CARD_AUTHORITY_VERSION = 1/);
+    assert.match(readFileSync(join(ROOT, 'shared', 'dungeon-duel-proof.ts'), 'utf8'), /DUNGEON_CARD_AUTHORITY_VERSION = 1/);
     assert.match(dungeonRunSource, /dungeonCardWasWon\(active\)/);
     assert.match(dungeonRunSource, /dungeon-card-proof-required/);
 

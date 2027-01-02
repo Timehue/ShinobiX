@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Character, HollowGateShrineRun } from "../types/character";
+import { hollowGateDeathRetention, reconcileLedgerAmount } from "../../../api/hollow-gate/_ledger";
 import {
+    HOLLOW_GATE_CLAWBACK_KEYS,
     snapshotHollowGateCurrencies,
     clawBackHollowGateLoot,
     hollowGateClawBackPreview,
@@ -25,20 +27,20 @@ test("snapshot captures all clawback currencies, defaulting missing to 0", () =>
     assert.equal(snap.hollowShards, 0);
 });
 
-test("claw-back removes 50% of net gain since entry, floored", () => {
+test("claw-back floors the kept half of each unspent gain", () => {
     const entry = { ryo: 1000, boneCharms: 10, hollowShards: 0 };
     // earned this run: +400 ryo, +5 bone charms, +7 shards
     const after = char({ ryo: 1400, boneCharms: 15, hollowShards: 7 });
     const clawed = clawBackHollowGateLoot(after, runWith(entry));
     assert.equal(clawed.ryo, 1400 - 200);          // lose floor(400*0.5)=200
-    assert.equal(clawed.boneCharms, 15 - 2);        // lose floor(5*0.5)=2
-    assert.equal((clawed as Record<string, number>).hollowShards, 7 - 3); // lose floor(7*0.5)=3
+    assert.equal(clawed.boneCharms, 10 + 2);       // keep floor(5*0.5)=2
+    assert.equal((clawed as Record<string, number>).hollowShards, 3); // keep floor(7*0.5)=3
 });
 
 test("claw-back never drops a balance below its entry value", () => {
     const entry = { ryo: 1000 };
     const clawed = clawBackHollowGateLoot(char({ ryo: 1001 }), runWith(entry));
-    assert.equal(clawed.ryo, 1001); // earned 1 → lose floor(0.5)=0
+    assert.equal(clawed.ryo, 1000); // one earned ryo leaves the entry amount intact
 });
 
 test("claw-back ignores currency spent below entry (no negative)", () => {
@@ -73,4 +75,29 @@ test("shard drops scale with depth and source", () => {
     assert.equal(hollowShardDrop(5, "shardVein"), 8);
     // deeper sources always pay at least as much
     assert.ok(hollowShardDrop(3, "lockedChest") > hollowShardDrop(3, "chest"));
+});
+
+test("risk follows server retention and rounding across all seven currencies and all ranks", () => {
+    for (const rank of [0, 1, 2, 3]) {
+        for (const amount of [1, 2, 5, 10, 11, 113]) {
+            const entry = Object.fromEntries(HOLLOW_GATE_CLAWBACK_KEYS.map(key => [key, 17]));
+            const earned = Object.fromEntries(HOLLOW_GATE_CLAWBACK_KEYS.map(key => [key, 17 + amount]));
+            const player = { ...char(earned), hollowGateAttunement: { 'greedy-hands': rank } };
+            const retention = hollowGateDeathRetention(player);
+            const preview = hollowGateClawBackPreview(player, runWith(entry));
+            for (const key of HOLLOW_GATE_CLAWBACK_KEYS) {
+                const retained = reconcileLedgerAmount(earned[key], entry[key], amount, retention);
+                assert.equal(preview[key] ?? 0, earned[key] - retained, `rank ${rank} · ${amount} ${key}`);
+            }
+        }
+    }
+});
+
+test("external credits from this run remain safe across reloads and are ignored on a new dive", () => {
+    const run = { ...runWith({ ryo: 100, fateShards: 4, hollowShards: 5 }), runToken: 'first' };
+    const player = { ...char({ ryo: 320, fateShards: 14, hollowShards: 157 }),
+        hollowGateExternalCredits: { runToken: 'first', currencies: { ryo: 200, fateShards: 10, hollowShards: 150 } } };
+    assert.deepEqual(hollowGateClawBackPreview(player, run), { ryo: 10, hollowShards: 1 });
+    assert.deepEqual(hollowGateClawBackPreview(player, { ...run, runToken: 'second' }), { ryo: 110, fateShards: 5, hollowShards: 76 });
+    assert.deepEqual(hollowGateClawBackPreview(player, runWith(undefined)), {});
 });

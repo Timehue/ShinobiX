@@ -56,7 +56,9 @@ describe("owner-save elapsed-vital reconciliation", () => {
         assert.ok(adopter.indexOf('result !== "accepted"') < adopter.indexOf("reconcileOwnSaveReadVitals"));
 
         assert.match(app, /await loadOwnSaveRead\(\)[\s\S]*?(?:const\s+)?p2ReadAnchor = captureOwnSaveRead\(acceptingCharacter\)[\s\S]*?fetchPlayerCombatSave\(acceptingCharacter\.name\)[\s\S]*?await adoptOwnSaveRead\(p2ReadAnchor, p2CombatSave\.character, p2CombatSave\._saveVersion\)/);
-        assert.match(worldMap, /await loadOwnSaveRead\(\)[\s\S]*?const selfReadAnchor = captureOwnSaveRead\(character\)[\s\S]*?fetchPlayerCombatSave\(character\.name\)[\s\S]*?await onOwnSaveRead\(selfReadAnchor, selfSave\.character, selfSave\._saveVersion\)/);
+        const raid = worldMap.slice(worldMap.indexOf("async function startPvpRaid("), worldMap.indexOf("function pickGuardAi("));
+        assert.match(raid, /await loadOwnSaveRead\(\);\s*if \(!canStart\(\)\) return;\s*const anchor = captureOwnSaveRead\(character\);\s*const own = await fetchPlayerCombatSave\(character\.name\);/);
+        assert.match(raid, /if \(!canStart\(\)\) return;\s*if \(own && await onOwnSaveRead\(anchor, own\.character, own\._saveVersion\) === "foreign"\) return;\s*if \(!canStart\(\)\) return;[\s\S]*?await createPvpSessionWithRecovery\(/);
         // The Vanguard reward no longer does a client save read. Settlement moved
         // to api/pvp/_vanguard-rewards.ts with durable terminal outcomes, so the
         // vanguardReadAnchor capture/adopt pair is gone rather than relocated.

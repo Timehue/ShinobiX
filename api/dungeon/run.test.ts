@@ -147,6 +147,7 @@ test('daily cap explains its reset and still permits recovery of an existing rec
     assert.equal(replay.body.requestId, requestId);
     assert.equal(replay.body.sector, 27);
     assert.equal(replay.body.found, false);
+    assert.equal(replay.body._saveVersion, 1);
     assert.equal((await storedCharacter()).serverFreeDungeonProbesToday, 100);
 });
 
@@ -185,10 +186,68 @@ test('lost response replays the committed discovery without another daily attemp
     onlineStore.remove(player);
     const recovered = await probe();
     assert.equal(recovered.status, 200);
-    for (const field of ['requestId', 'found', 'token', 'sector']) {
+    for (const field of ['requestId', 'found', 'token', 'sector', '_saveVersion']) {
         assert.deepEqual(recovered.body[field], lost.committed[field], field);
     }
     const saved = await storedCharacter();
     assert.equal(saved.serverFreeDungeonProbesToday, 1);
     assert.equal((saved.serverFreeDungeonProbeReceipts as unknown[]).length, 1);
+});
+
+test('a discovered dungeon repairs a missing run once and then replays read-only', async () => {
+    const at = Date.now();
+    const day = new Date(at).toISOString().slice(0, 10);
+    const token = 'restored-free-dungeon';
+    await seed({ serverFreeDungeonProbeReceipts: [{ requestId, day, sector: 27, found: true, token, at }] });
+
+    const repair = await probe();
+    assert.equal(repair.status, 200);
+    assert.equal(repair.body._saveVersion, 2);
+    const active = (await storedCharacter()).activeDungeonRun as Json;
+    assert.equal(active.token, token);
+    assert.equal(active.sector, 27);
+    const retry = await probe();
+    assert.equal(retry.status, 200);
+    assert.equal(retry.body._saveVersion, 2);
+    assert.deepEqual((await storedCharacter()).activeDungeonRun, active);
+});
+
+test('the side-chamber ward and both hold outcomes belong only to the current run', async () => {
+    const { dungeonMapKey, dungeonWardTaken } = await import('./_ward.js');
+    const { readBossHoldProofs } = await import('../solo-pve/_boss-hold-proof.js');
+    const token = 'shrine-tunnel-set', previous = 'shrine-tunnel-before';
+    const outcome = (kind: 'card' | 'pet') => {
+        const prefix = kind + 'Hold', id = kind + '-hold-confirmed';
+        return {
+            [prefix + 'AuthorityVersion']: 1, [prefix + 'LastOutcome']: kind === 'card' ? 'player' : 'win',
+            [prefix + 'LastProofId']: id, [prefix + 'ProofId']: id,
+            [prefix + 'Defeated']: true, [prefix + 'SettledAt']: Date.now(), [prefix + 'DefeatedAt']: Date.now(),
+        };
+    };
+    const run = { token, ...outcome('card'), ...outcome('pet'), petHoldLastPetIds: ['companion'],
+        petHoldLosses: 1, cardHoldAttempt: 2 };
+    await seed({ activeDungeonRun: run });
+    assert.equal(await dungeonWardTaken(player, token), false);
+    await kv.set(dungeonMapKey(player), { token, ward: true, position: 8, visited: '', recent: [] });
+    assert.equal(await dungeonWardTaken(player, token), true);
+    assert.equal(await dungeonWardTaken(player, previous), false);
+    assert.deepEqual(await readBossHoldProofs(player, previous), { card: false, pet: false });
+    assert.deepEqual(await readBossHoldProofs(player, token), { card: true, pet: true, losses: { card: 2, pet: 1 } });
+    await seed({ activeDungeonRun: { ...run, cardHoldLastProofId: 'old-proof', petHoldLastPetIds: [] } });
+    assert.deepEqual(await readBossHoldProofs(player, token), { card: false, pet: false, losses: { card: 2, pet: 1 } });
+});
+
+test('an unavailable ward or hold record cannot be treated as a negative answer', async () => {
+    const { dungeonMapKey, dungeonWardTaken } = await import('./_ward.js');
+    const { readBossHoldProofs } = await import('../solo-pve/_boss-hold-proof.js');
+    const token = 'closed-bridge';
+    const get = kv.get.bind(kv);
+    try {
+        kv.get = (async (key: string) => {
+            if (key === dungeonMapKey(player) || key === `save:${player}`) throw new Error('read interrupted');
+            return get(key);
+        }) as typeof kv.get;
+        await assert.rejects(dungeonWardTaken(player, token), /read interrupted/);
+        await assert.rejects(readBossHoldProofs(player, token), /read interrupted/);
+    } finally { kv.get = get; }
 });

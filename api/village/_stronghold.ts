@@ -181,7 +181,7 @@ export async function handleStrongholdAction(playerName: string, action: string,
                 await kv.set(key, visit, { ex: TTL });
                 if (session.outcome !== 'win') leaveStrongholdPresence(playerName);
             }
-            return snapshot(playerName, visit, { ...settled, won: session.outcome === 'win' });
+            return snapshot(playerName, visit, { ...settled, runId: session.sessionId, won: session.outcome === 'win' });
         }
         if (ordering) {
             const player = onlineStore.get(playerName);

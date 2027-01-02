@@ -10,6 +10,7 @@
  * server gate therefore cannot drift, including when the kill switch is thrown.
  */
 import { useEffect, useState } from "react";
+import { capturePlayerSession } from "../authFetch";
 import type { AccountStatus, AccountStatusResponse } from "../../../shared/account-status";
 
 const ENDPOINT = "/api/player/account-status";
@@ -18,6 +19,7 @@ type Listener = (status: AccountStatus | null) => void;
 
 let cached: AccountStatus | null = null;
 let inFlight: Promise<AccountStatus | null> | null = null;
+let currentSession: (() => boolean) | null = null;
 const listeners = new Set<Listener>();
 
 function publish(next: AccountStatus | null): void {
@@ -43,24 +45,29 @@ function isAccountStatus(value: unknown): value is AccountStatus {
  * lock a real player's, for the life of the page.
  */
 export function loadAccountStatus(): Promise<AccountStatus | null> {
+    if (currentSession && !currentSession()) clearAccountStatus();
     if (cached) return Promise.resolve(cached);
     if (inFlight) return inFlight;
+    const session = capturePlayerSession();
+    currentSession = session;
     inFlight = (async () => {
         try {
-            const res = await fetch(ENDPOINT);
+            const res = await fetch(ENDPOINT, { signal: AbortSignal.timeout(15_000) });
             // 401 is the ordinary answer before sign-in; there is nothing to
             // report and nothing to lock, since every gated screen needs a
             // character anyway.
             if (!res.ok) return null;
             const data = await res.json().catch(() => null) as AccountStatusResponse | null;
-            const account = data && data.ok ? data.account : null;
-            if (!isAccountStatus(account)) return null;
+            const account = data?.ok === true ? data.account : null;
+            // A refresh after a guest claims a character supersedes the old read
+            // even when the name and the browser session have stayed the same.
+            if (currentSession !== session || !session() || !isAccountStatus(account)) return null;
             publish(account);
             return account;
         } catch {
             return null;
         } finally {
-            inFlight = null;
+            if (currentSession === session) inFlight = null;
         }
     })();
     return inFlight;
@@ -73,20 +80,13 @@ export function loadAccountStatus(): Promise<AccountStatus | null> {
  * or a first password being set — so the tavern opens without a page reload.
  */
 export function refreshAccountStatus(): Promise<AccountStatus | null> {
-    cached = null;
-    inFlight = null;
-    publish(null);
+    clearAccountStatus();
     return loadAccountStatus();
 }
 
-/**
- * Forget the account entirely.
- *
- * No production caller today: switching shinobi in one page is already handled
- * by the name check in `useSocialLock`, and signing out reloads. This exists so
- * tests can isolate, and as the correct hook if a sign-out ever stops reloading.
- */
+/** Invalidate both the answer and ownership of any unfinished read. */
 export function clearAccountStatus(): void {
+    currentSession = null;
     cached = null;
     inFlight = null;
     publish(null);
@@ -97,16 +97,18 @@ export function clearAccountStatus(): void {
  * account cards that change shape with it (Google linked or not, password set
  * or not); the tavern lock has its own, stricter hook below.
  */
-export function useAccountStatus(): AccountStatus | null {
+export function useAccountStatus(playerName?: string): AccountStatus | null {
+    const expected = playerName?.trim().toLowerCase();
     const [status, setStatus] = useState<AccountStatus | null>(cached);
     useEffect(() => {
         let cancelled = false;
         const listener: Listener = (next) => { if (!cancelled) setStatus(next); };
         listeners.add(listener);
-        void loadAccountStatus().then((next) => { if (!cancelled && next) setStatus(next); });
+        const read = cached && expected && cached.name.toLowerCase() !== expected ? refreshAccountStatus : loadAccountStatus;
+        void read().then((next) => { if (!cancelled && next && next === cached) setStatus(next); });
         return () => { cancelled = true; listeners.delete(listener); };
-    }, []);
-    return status;
+    }, [expected]);
+    return (!expected || status?.name.toLowerCase() === expected) && currentSession?.() ? status : null;
 }
 
 export type SocialLock = {
@@ -140,9 +142,9 @@ export function useSocialLock(playerName?: string): SocialLock {
             setSettled(next !== null);
         };
         listeners.add(listener);
-        const stale = !!forName && !!cached && cached.name !== forName;
+        const stale = !!forName && !!cached && cached.name.toLowerCase() !== forName;
         void (stale ? refreshAccountStatus() : loadAccountStatus())
-            .then(() => { if (!cancelled) setSettled(true); });
+            .then(() => { if (!cancelled && !inFlight) setSettled(true); });
         return () => { cancelled = true; listeners.delete(listener); };
     }, [forName]);
 
@@ -150,7 +152,7 @@ export function useSocialLock(playerName?: string): SocialLock {
     // the server owns the rule, including the "a password releases you" half.
     return {
         locked: status?.socialLocked === true,
-        loading: !settled,
+        loading: !settled || Boolean(forName && status && status.name.toLowerCase() !== forName),
     };
 }
 

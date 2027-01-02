@@ -150,6 +150,33 @@ describe('Sector War pet table — purse evidence', { concurrency: false }, () =
 });
 
 describe('Sector War pet table — who sees what', { concurrency: false }, () => {
+    it('uses the active lead when omitted and refuses malformed explicit choices', async () => {
+        const contest = await seedContest();
+        const join = { action: 'join', playerName: RAIDER, sectorWarId: contest.id };
+        for (const petId of [null, '', ' ', 3]) {
+            assert.equal((await call({ ...join, petId })).statusCode, 400);
+        }
+        const opened = await call(join);
+        assert.equal(opened.statusCode, 200, JSON.stringify(opened.body));
+        assert.equal((session(opened).p1.pet as { id: string }).id, 'atk1');
+    });
+
+    it('refuses an absent lead and reopens a sealed team even after the roster changes', async () => {
+        const contest = await seedContest();
+        const send = (petId: string) => call({ action: 'join', playerName: RAIDER, sectorWarId: contest.id, petId });
+        const invalid = await send('not-carried');
+        assert.equal(invalid.statusCode, 400);
+        const opened = await send('atk2');
+        assert.equal(opened.statusCode, 200, JSON.stringify(opened.body));
+        assert.equal((session(opened).p1.pet as { id: string }).id, 'atk2');
+        assert.deepEqual((session(opened).p1.team as { id: string }[]).map(p => p.id), ['atk2', 'atk1']);
+        await kv.set(`save:${RAIDER}`, { character: { name: RAIDER, village: ATTACKER, pets: [] } });
+        const reopened = await send('atk2');
+        assert.equal(reopened.statusCode, 200, JSON.stringify(reopened.body));
+        assert.deepEqual(session(reopened).p1, session(opened).p1);
+        assert.equal((await receipts(contest.id)).count, 0);
+    });
+
     it('the defender sees who opened the duel, never the team they sent, and may answer it', async () => {
         const contest = await seedContest();
         const opened = await call({ action: 'join', playerName: RAIDER, sectorWarId: contest.id, petId: 'atk1' });

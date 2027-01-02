@@ -11,6 +11,7 @@
  */
 
 import { ELEMENTAL_DUNGEON_KEY_IDS } from './elemental-dungeon-keys.js';
+import { heldUnits } from './stacked-materials.js';
 
 export const DUNGEON_ELEMENTS =['Fire', 'Water', 'Wind', 'Earth', 'Lightning'] as const;
 export type DungeonElement = typeof DUNGEON_ELEMENTS[number];
@@ -75,15 +76,7 @@ export function dungeonElementForRoll(roll: number): DungeonElement {
 type KeyHolder = { inventory?: unknown; itemStacks?: unknown };
 
 export function countHeldItem(character: KeyHolder, itemId: string): number {
-    const inline = Array.isArray(character.inventory) ? character.inventory.filter((id) => id === itemId).length : 0;
-    const stacked = Array.isArray(character.itemStacks)
-        ? (character.itemStacks as unknown[]).reduce<number>((sum, raw) => {
-            if (!raw || typeof raw !== 'object') return sum;
-            const row = raw as Record<string, unknown>;
-            return row.itemId === itemId ? sum + Math.max(0, Math.floor(Number(row.count) || 0)) : sum;
-        }, 0)
-        : 0;
-    return inline + stacked;
+    return heldUnits(character, itemId);
 }
 
 /** Keys that open this element's door: its own key first, then the wildcard. */

@@ -561,6 +561,48 @@ describe('the admin tools', () => {
     const D = T0 + 300 * HOUR; // past the founding grace
     const declare = async (now = D) => (await declareCoastContest({ playerName: 'rival-1', sector: STRAND, now })) as { ok: boolean; error?: string; contest?: { id: string; declaredAt: number; opensAt: number; closesAt: number } };
 
+    it('staff actions stay bound to the holder and contest visible during review', async () => {
+        await held();
+        process.env.ADMIN_PASSWORD = 'coast-admin-test-password';
+        const handle = (await import('./admin.js')).default as unknown as (req: never, res: never) => Promise<unknown>;
+        const call = async (action: string, fields: Record<string, unknown>) => {
+            const res = {
+                statusCode: 200, setHeader() { return this; }, status(code: number) { this.statusCode = code; return this; },
+                json() { return this; }, end() { return this; },
+            };
+            await handle({
+                method: 'POST', headers: { 'x-admin-password': 'coast-admin-test-password' }, query: {},
+                body: { action, sector: STRAND, ...fields }, socket: { remoteAddress: '127.4.9.81' },
+            } as never, res as never);
+            return res.statusCode;
+        };
+        const prior = (await readCoastClaim(STRAND))!;
+        const expectedHolder = { clan: prior.clan, since: prior.since - 1 };
+        for (const action of ['set-immunity', 'grant-claim', 'release-claim']) {
+            assert.equal(await call(action, { expectedHolder, clan: 'Rimewake', hours: 0 }), 409, action);
+        }
+        assert.equal(await call('grant-claim', { expectedHolder: null, clan: 'Rimewake' }), 409);
+        assert.deepEqual(await readCoastClaim(STRAND), prior);
+        assert.equal((await readCoastLanding('tidewatch'))?.status, 'active');
+        for (const hours of ['', '   ', null, false, []]) assert.equal(await call('set-immunity', { hours }), 400);
+        assert.equal(await call('set-immunity', { sector: STRAND + 0.2, hours: 0 }), 400);
+        const pause = await pauseCoastLand('roster review', Date.now() - HOUR);
+        assert.equal(await call('resume', { expectedPauseAt: pause.at - 1 }), 409);
+        assert.deepEqual(await readCoastLandPause(), pause);
+        assert.equal(await call('resume', { expectedPauseAt: pause.at }), 200);
+        assert.equal(await readCoastLandPause(), null);
+        const first = (await declare()).contest!;
+        await cancelCoastContest(STRAND, D + HOUR);
+        const other = (await declare(D + 2 * HOUR)).contest!;
+        for (const action of ['force-settle', 'cancel-contest']) {
+            assert.equal(await call(action, { expectedContestId: first.id }), 409, action);
+            assert.equal((await readCoastContest(STRAND))?.id, other.id);
+        }
+        assert.equal(await call('cancel-contest', { expectedContestId: other.id }), 200);
+        assert.equal(await readCoastContest(STRAND), null);
+        assert.equal(await call('set-immunity', { expectedHolder: { clan: prior.clan, since: prior.since }, hours: 0 }), 200);
+    });
+
     it('a lit Watch Fire makes a declaration on that ground open 12 hours later', async () => {
         await held();
         const row = (await readCoastLanding('tidewatch'))!;

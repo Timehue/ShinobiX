@@ -110,3 +110,17 @@ test('unmount during the readback also ignores its newer response', async () => 
         } });
     assert.equal(result, null); assert.equal(commits, 1); assert.equal(calls, 2);
 });
+
+test('identity and version checks happen before the save callback or any retry', async () => {
+    for (const response of [
+        { ok: true, character: { ...character(), name: 'Rival' }, _saveVersion: 2 },
+        { ok: true, character: character(), _saveVersion: -1 },
+    ]) {
+        let commits = 0, reads = 0;
+        const result = await recoverResourceStatus({ playerName: 'GatherQA', isCurrent: () => true,
+            commit: () => { commits++; return true; }, request: async () => { reads++; return response; } });
+        assert.equal(result?.accepted, false);
+        assert.equal(commits, 0);
+        assert.equal(reads, 1);
+    }
+});

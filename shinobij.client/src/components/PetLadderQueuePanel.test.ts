@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 const panel = readFileSync(new URL('./PetLadderQueuePanel.tsx', import.meta.url), 'utf8');
 const ladder = readFileSync(new URL('../screens/PetLadder.tsx', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+const watchClient = readFileSync(new URL('../lib/pet-ranked-watch-api.ts', import.meta.url), 'utf8');
 const asyncClient = readFileSync(new URL('../lib/pet-ladder-client.ts', import.meta.url), 'utf8');
 
 /*
@@ -22,7 +23,11 @@ describe('live Pet Ranked UI', () => {
         assert.doesNotMatch(panel, /runPetDuel|runPetDuelCinematic|Math\.random/);
         // The winner shown is the server's, read off the watch response.
         assert.match(panel, /fetchRankedPetDuel/);
-        assert.match(panel, /watched\.winnerName\.toLowerCase\(\) === character\.name\.toLowerCase\(\)/);
+        assert.match(panel, /fetchRankedPetDuel\(token, character\.name, opponent\)/);
+        assert.match(panel, /const outcome = watched\.outcome/);
+        assert.match(watchClient, /me = playerSlug\(player\).*winner = playerSlug\(data\.winnerName\)/);
+        assert.match(watchClient, /winner === me \? "win" : "loss"/);
+        assert.match(watchClient, /readPlayerPetReplay\(data\.script, foe, outcome\)/);
         // No local fallback: showing an unrated fight is the original bug.
         assert.match(panel, /Retry to recover its recorded result/);
     });

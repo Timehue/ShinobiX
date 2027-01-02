@@ -1,16 +1,17 @@
 import {warSectionCard,warActionRow,warFlexibleField,warMutedHeading,warPrimaryButton,warSmallButton} from '../lib/clan-battles-styles';
-/* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { requestFullRoster } from "../lib/roster-delta";
-import { visiblePoll } from "../lib/poll";
 import { GameArtIcon } from "../components/GameArtIcon";
-import type { Character, PlayerRecord } from "../types/character";
+import { MAX_PENDING_PER_PLAYER as CW_MAX_PER_PLAYER, occupiedChallengeSlots } from "../../../shared/clan-challenge-slots";
+import type { Character, PlayerRecord, VersionedCharacterCommit } from "../types/character";
 import type { Screen } from "../types/core";
 import { ClanWarManual } from "../components/ClanWarManual";
 import { CW_ADMITTED_CHALLENGE_MODES, CW_DAMAGE, CW_HP_MAX, CW_MODE_LABEL } from "../constants/clan";
-import { cwChallengeAction, cwDeclareWar, cwPollWars, type CwChallenge, type CwChallengeMode, type CwChallengeResult, type CwWar } from "../lib/clan-war-api";
+import { clanBattleCount } from "../lib/clan-war-history";
+import { cwChallengeAction, cwDeclareWar, type CwChallenge, type CwChallengeMode, type CwWar } from "../lib/clan-war-api";
 import { gameConfirm } from "../components/GameAlert";
 import { fetchClanData } from "../lib/clan-api";
+import { CouncilCampaignCard } from "../components/CouncilCampaignCard";
 import {ClanWarCampaignPanel} from '../components/ClanWarCampaignPanel';
 import { NPC_CLAN_NAMES } from "../../../shared/npc-clan-names";
 
@@ -29,55 +30,54 @@ function ClanWarModeIcon({ mode, size = 18 }: { mode: string; size?: number }) {
     return <GameArtIcon kind={kind} size={size} />;
 }
 
-export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanWarBattle }: { character: Character; playerRoster: PlayerRecord[]; setScreen: (s: Screen) => void; launchClanWarBattle: (ch: CwChallenge, warId?: string) => void }) {
-    const [wars, setWars] = useState<CwWar[]>([]);
-    const [loading, setLoading] = useState(true);
+export function ClanBattlesTab({
+    character, playerRoster, setScreen, launchClanWarBattle, onVersionedCharacter,
+    wars, loading, listUnavailable, refresh, onDeclared,
+}: {
+    character: Character;
+    playerRoster: PlayerRecord[];
+    setScreen: (s: Screen) => void;
+    launchClanWarBattle: (ch: CwChallenge, warId?: string) => void;
+    onVersionedCharacter: VersionedCharacterCommit;
+    wars: CwWar[];
+    loading: boolean;
+    listUnavailable: boolean;
+    refresh: () => Promise<void>;
+    onDeclared: (war: CwWar) => void;
+}) {
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
     const [declareTarget, setDeclareTarget] = useState("");
     const [declareFunding,setDeclareFunding]=useState<'personal'|'pool'>('personal');
     const [composeMode, setComposeMode] = useState<CwChallengeMode>("pvp1v1");
-    // composePartner is unused now that 2v2 is queue-based, but kept as
-    // a no-op so existing handleSend reset-state lines compile cleanly.
-    const [, setComposePartner] = useState("");
     // Tutorial popover — toggled by the ? button next to the section
     // title. Same UX pattern as the Village War manual.
     const [showClanWarManual, setShowClanWarManual] = useState(false);
-    // This player's appointed clan role ("Leader"/"Officer" from the clan
-    // record's roleOverrides, or "" ). Read so appointed leadership — not just
-    // the founder — can declare war, matching the server's loadClanContext.
-    const [myAppointedRole, setMyAppointedRole] = useState("");
-
-    const refresh = useCallback(async () => {
-        const list = await cwPollWars();
-        if (list) {
-            setWars(list);
-            setError(previous => previous === CLAN_WAR_NO_ANSWER ? "" : previous);
-        } else setError(CLAN_WAR_NO_ANSWER);
-        setLoading(false);
-    }, []);
     // Lists every account, not just those active this week (lib/roster-delta.ts).
     useEffect(requestFullRoster, []);
-    useEffect(() => {
-        return visiblePoll(refresh, 15_000, 0.1, { immediate: true });
-    }, [refresh]);
 
     const myClan = (character.clan ?? "").trim();
-    // Pull my appointed role from the clan record so Leaders/Officers (set by the
-    // founder in the Clan Hall roster) can declare war too — the server already
-    // allows them (api/clan/war/_storage.ts loadClanContext).
+    // The current roster can name a founder even when an old character
+    // record lacks the flag. Payment still checks the live clan record.
+    const [canLead, setCanLead] = useState<boolean | null>(null);
+    const [roleUnavailable, setRoleUnavailable] = useState(false);
+    const [roleRetry, setRoleRetry] = useState(0);
     useEffect(() => {
-        if (!myClan) { setMyAppointedRole(""); return; }
+        if (!myClan) return;
         let alive = true;
         void fetchClanData(myClan).then(data => {
-            if (!alive || !data) return;
-            const overrides = (data as { roleOverrides?: Record<string, string> }).roleOverrides ?? {};
-            const mine = Object.entries(overrides).find(([k]) => k.toLowerCase() === character.name.toLowerCase());
-            setMyAppointedRole(mine?.[1] ?? "");
+            if (!alive) return;
+            setRoleUnavailable(!data);
+            if (!data) return;
+            const me = character.name.trim().toLowerCase();
+            const member = data.members.some(entry => entry.name.trim().toLowerCase() === me);
+            const overrides = (data as { roleOverrides?: Record<string,string> }).roleOverrides ?? {};
+            const role = Object.entries(overrides).find(([name]) => name.toLowerCase() === me)?.[1];
+            setCanLead(member && (String(data.founderName ?? "").trim().toLowerCase() === me || role === "Leader" || role === "Officer"));
         });
         return () => { alive = false; };
-    }, [myClan, character.name]);
+    }, [myClan, character.name, roleRetry]);
     const myClanmates: string[] = useMemo(() => {
         if (!myClan) return [];
         return playerRoster
@@ -87,22 +87,14 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
     }, [playerRoster, myClan, character.name]);
     const myWar = wars.find(w => !w.endedAt && w.clans.includes(myClan));
     const enemyClan = myWar?.clans.find(c => c !== myClan) ?? "";
-    // Per-player slot count: in-flight challenges (pending or queuing)
-    // where I sit in EITHER challenger slot. Caps at 2 per the server.
-    const CW_MAX_PER_PLAYER = 2;
-    const mySlotCount = myWar ? myWar.pendingChallenges.filter(c => {
-        if (c.status !== "pending" && c.status !== "queuing") return false;
-        const me = character.name.toLowerCase();
-        return (c.fromPlayer ?? "").toLowerCase() === me
-            || (c.fromPlayer2 ?? "").toLowerCase() === me;
-    }).length : 0;
+    const mySlotCount = myWar ? occupiedChallengeSlots(myWar.pendingChallenges, character.name) : 0;
     const atSlotCap = mySlotCount >= CW_MAX_PER_PLAYER;
+    const needsPartner = composeMode === "pvp2v2" || composeMode === "pet2v2";
 
     // Eligible clans to declare war on: any clan that exists in the
     // roster, isn't mine, and isn't currently in a clan war.
-    const clansInWar = new Set<string>();
-    for (const w of wars) if (!w.endedAt) for (const c of w.clans) clansInWar.add(c);
     const eligibleTargets: string[] = useMemo(() => {
+        const clansInWar = new Set(wars.filter(war => !war.endedAt).flatMap(war => war.clans));
         const set = new Set<string>();
         for (const p of playerRoster) {
             const clan = (p.character?.clan ?? "").trim();
@@ -114,119 +106,43 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
         // Cinderhold's clans have no members on the player roster; offer them too.
         for (const name of NPC_CLAN_NAMES) if (name !== myClan && !clansInWar.has(name)) set.add(name);
         return [...set].sort((a: string, b: string) => a.localeCompare(b));
-    }, [playerRoster, myClan, clansInWar]);
+    }, [playerRoster, myClan, wars]);
 
-    // Leadership gate — mirror the server's loadClanContext. Founder flag is on
-    // the character; Leader/Officer come from the clan record's roleOverrides
-    // (fetched above). If the role check somehow fails server-side the API
-    // surfaces the error, so this is a display gate, not the security boundary.
-    const canLead = character.clanFounder === true || myAppointedRole === "Leader" || myAppointedRole === "Officer";
-
-    async function runClanMutation<T>(action: () => Promise<T>): Promise<T | null> {
-        if (busyRef.current) return null;
+    async function runClanMutation(action: () => Promise<void>) {
+        if (busyRef.current) return;
         busyRef.current = true;
         setBusy(true);
-        try { return await action(); }
+        try { await action(); }
         finally { busyRef.current = false; setBusy(false); }
     }
 
-    async function handleDeclare() {
-        if (!declareTarget) return;
-        const result = await runClanMutation(async () => {
-            if (!(await gameConfirm(`Declare war on ${declareTarget}? This spends 100 Honor Seals (90 with Warmonger) from ${declareFunding==='pool'?'the clan Seal Pool':'your personal Seals'}, opens 24 hours of preparation, then 72 hours of scored battles. Your rival does not need to accept.`))) return null;
-            return cwDeclareWar(declareTarget, character.name,declareFunding);
+    const selectedTarget = eligibleTargets.includes(declareTarget) ? declareTarget : "";
+    function handleDeclare() {
+        if (!selectedTarget || listUnavailable) return;
+        void runClanMutation(async () => {
+            const source = declareFunding === "pool" ? "the clan Seal Pool" : "your personal Seals";
+            if (!await gameConfirm(`Declare war on ${selectedTarget}? This spends 100 Honor Seals (90 with Warmonger) from ${source}. Preparation lasts 24 hours, followed by 72 hours of scored battles. Your rival does not need to accept.`)) return;
+            const result = await cwDeclareWar(selectedTarget, character.name, declareFunding);
+            if (!result.ok) { setError(clanWarActionError(result.error)); return; }
+            onVersionedCharacter(result.character, result._saveVersion);
+            onDeclared(result.war);
+            setError("");
+            setDeclareTarget("");
+            await refresh();
         });
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        setDeclareTarget("");
-        await refresh();
     }
 
-    // Send a new challenge. 1v1 modes go straight to pending; 2v2 modes
-    // create a 'queuing' challenge with just the current player as seed.
-    // A second clanmate has to call join-send to convert it to pending.
-    async function handleSend() {
+    type ChallengeAction = "send" | "join-send" | "leave-send" | "accept" | "join-accept" | "leave-accept" | "cancel" | "decline";
+    function changeChallenge(action: ChallengeAction, challengeId?: string) {
         if (!myWar) return;
-        const result = await runClanMutation(() => cwChallengeAction({
-            action: "send",
-            warId: myWar.id,
-            mode: composeMode,
-        }));
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        setComposePartner("");
-        await refresh();
-    }
-
-    async function handleJoinSend(challengeId: string) {
-        if (!myWar) return;
-        const result = await runClanMutation(() => cwChallengeAction({ action: "join-send", warId: myWar.id, challengeId }));
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        await refresh();
-    }
-
-    async function handleLeaveSend(challengeId: string) {
-        if (!myWar) return;
-        const result = await runClanMutation(() => cwChallengeAction({ action: "leave-send", warId: myWar.id, challengeId }));
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        await refresh();
-    }
-
-    // 1v1: immediately accepts. 2v2: queues as the 1st defender — a
-    // clanmate has to call join-accept to fill the second slot.
-    async function handleAccept(ch: CwChallenge) {
-        if (!myWar) return;
-        const result = await runClanMutation(() => cwChallengeAction({
-            action: "accept",
-            warId: myWar.id,
-            challengeId: ch.id,
-        }));
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        await refresh();
-    }
-
-    async function handleJoinAccept(challengeId: string) {
-        if (!myWar) return;
-        const result = await runClanMutation(() => cwChallengeAction({ action: "join-accept", warId: myWar.id, challengeId }));
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        await refresh();
-    }
-
-    async function handleLeaveAccept(challengeId: string) {
-        if (!myWar) return;
-        const result = await runClanMutation(() => cwChallengeAction({ action: "leave-accept", warId: myWar.id, challengeId }));
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        await refresh();
-    }
-
-    async function handleCancel(challengeId: string) {
-        if (!myWar) return;
-        const result = await runClanMutation(() => cwChallengeAction({ action: "cancel", warId: myWar.id, challengeId }));
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        await refresh();
-    }
-
-    async function handleDecline(challengeId: string) {
-        if (!myWar) return;
-        const result = await runClanMutation(() => cwChallengeAction({ action: "decline", warId: myWar.id, challengeId }));
-        if (!result) return;
-        if (!result.ok) { setError(clanWarActionError(result.error)); return; }
-        setError("");
-        await refresh();
+        const warId = myWar.id;
+        void runClanMutation(async () => {
+            const result = await cwChallengeAction(action === "send"
+                ? {action, warId, mode:composeMode}
+                : {action, warId, challengeId});
+            setError(result.ok ? "" : clanWarActionError(result.error));
+            await refresh();
+        });
     }
 
     // Launch into the matching battle screen. The actual state plumbing
@@ -239,14 +155,8 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
         launchClanWarBattle(ch, myWar.id);
     }
 
-    // handleReport removed — reporting is fully automatic via the
-    // PvP win/loss handlers and PetArena onClanWarBattleEnd hook,
-    // both routed through autoReportClanWarBattleResult at the App
-    // level. Server-side: two-phase tentative+confirm + the new
-    // validateAgainstPvpSession check in report.ts catch any drift.
-
-
-    if (myWar?.campaignView) return <ClanWarCampaignPanel key={myWar.campaignView.instanceId} war={myWar} name={character.name} clanName={myClan} onRefresh={refresh} onLaunchBattle={launchClanWarBattle} onOpenMap={()=>setScreen('worldMap')} canProvision={canLead}/>;
+    const listWarning = listUnavailable && <p role="alert">{CLAN_WAR_NO_ANSWER} <button disabled={busy} onClick={() => void refresh()}>Retry war list</button></p>;
+    if (myWar?.campaignView) return <>{listWarning}<ClanWarCampaignPanel key={myWar.campaignView.instanceId} war={myWar} name={character.name} clanName={myClan} onRefresh={refresh} onLaunchBattle={launchClanWarBattle} onOpenMap={()=>setScreen('worldMap')} canProvision={canLead === true}/></>;
 
     if (!myClan) {
         return (
@@ -271,7 +181,8 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                 </button>
             </div>
             {showClanWarManual && <ClanWarManual legacy={!!myWar&&!myWar.campaignView} onClose={() => setShowClanWarManual(false)} />}
-            {error && <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--red-400)", marginBottom: "0.5rem", padding: "0.4rem 0.6rem", background: "#3b0a0a", borderRadius: 4 }}><GameArtIcon kind="warning" size={18} /> {error}</div>}
+            {listWarning}
+            {error && <div role="alert" style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--red-400)", marginBottom: "0.5rem", padding: "0.4rem 0.6rem", background: "#3b0a0a", borderRadius: 4 }}><GameArtIcon kind="warning" size={18} /> {error}</div>}
             {loading && <p className="council-empty">Loading clan wars…</p>}
 
             {!loading && myWar && (
@@ -294,7 +205,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                             </div>
                         </div>
                         <div className="council-war-meta">
-                            Started {new Date(myWar.startedAt).toLocaleDateString()} · {myWar.completedChallenges.length} battles completed
+                            Started {new Date(myWar.startedAt).toLocaleDateString()} · {clanBattleCount(myWar)} completed
                         </div>
                     </div>
 
@@ -307,7 +218,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                             </span>
                         </div>
                         <p style={{ fontSize: "0.78rem", color: "var(--text-dim)", margin: "4px 0 8px" }}>
-                            {composeMode === "pet2v2"
+                            {needsPartner
                                 ? `2v2 modes open a send queue. A clanmate has to join from Your Queued Challenges below before ${enemyClan} sees it.`
                                 : `${enemyClan} will see your clan but not the specific challenger until they accept. Challenges expire in 1h, and ignored ones cost the defender ${5} HP.`}
                         </p>
@@ -320,18 +231,18 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                     <option key={m} value={m}>{CW_MODE_LABEL[m]} (−{CW_DAMAGE[m]} HP)</option>
                                 ))}
                             </select>
-                            <button onClick={handleSend} disabled={busy || atSlotCap} style={{ padding: "0.4rem 0.8rem", background: atSlotCap ? "var(--sj-surface-low)" : "var(--sj-seal)", borderColor: atSlotCap ? "var(--slate-600)" : "var(--red-400)" }}>
-                                {busy ? "Sending…" : atSlotCap ? "Slot cap reached" : composeMode === "pet2v2" ? "Open 2v2 queue" : "Send challenge"}
+                            <button onClick={() => changeChallenge("send")} disabled={busy || atSlotCap} style={{ padding: "0.4rem 0.8rem", background: atSlotCap ? "var(--sj-surface-low)" : "var(--sj-seal)", borderColor: atSlotCap ? "var(--slate-600)" : "var(--red-400)" }}>
+                                {busy ? "Sending…" : atSlotCap ? "Slot cap reached" : needsPartner ? "Open 2v2 queue" : "Send challenge"}
                             </button>
                         </div>
                         <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", margin: "6px 0 0" }}>
                             Shinobi 2v2 is a single four-player battle: both pairs fight on one board and the server settles the whole challenge.
                         </p>
                         {atSlotCap && (
-                            <p style={{ fontSize: "0.78rem", color: "var(--red-400)", marginTop: 6 }}>You're at the {CW_MAX_PER_PLAYER}-slot cap. Cancel one of your active challenges or wait for them to resolve / expire.</p>
+                            <p style={{ fontSize: "0.78rem", color: "var(--red-400)", marginTop: 6 }}>You're at the {CW_MAX_PER_PLAYER}-slot cap. Finish a battle, leave a queue or wait for a challenge to expire.</p>
                         )}
-                        {!atSlotCap && myClanmates.length === 0 && composeMode === "pet2v2" && (
-                            <p style={{ fontSize: "0.78rem", color: "#e6c477", marginTop: 6 }}>You can still open a queue but no clanmates are online to fill the partner slot yet.</p>
+                        {!atSlotCap && myClanmates.length === 0 && needsPartner && (
+                            <p style={{ fontSize: "0.78rem", color: "#e6c477", marginTop: 6 }}>A clanmate must join your queue. No other members are listed yet.</p>
                         )}
                     </div>
 
@@ -355,12 +266,12 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                                 <span style={warMutedHeading}> · seed: {ch.fromPlayer} · expires in {minsLeft}m</span>
                                             </strong>
                                             {!isSeed && (
-                                                <button onClick={() => handleJoinSend(ch.id)} disabled={busy} style={warPrimaryButton}>
+                                                <button onClick={() => changeChallenge("join-send", ch.id)} disabled={busy || atSlotCap} style={warPrimaryButton}>
                                                     <GameArtIcon kind="roleSage" size={17} /> Join as partner
                                                 </button>
                                             )}
                                             {isSeed && (
-                                                <button onClick={() => handleLeaveSend(ch.id)} disabled={busy} className="danger-button" style={warSmallButton}>
+                                                <button onClick={() => changeChallenge("leave-send", ch.id)} disabled={busy} className="danger-button" style={warSmallButton}>
                                                     ✕ Cancel queue
                                                 </button>
                                             )}
@@ -398,25 +309,25 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                                 {isTwoV && ch.acceptedPlayer && <span style={{ color: "var(--green-300)", fontSize: "0.78rem", marginLeft: 6 }}>· queued: {ch.acceptedPlayer}{ch.acceptedPlayer2 ? ` + ${ch.acceptedPlayer2}` : ""}</span>}
                                             </strong>
                                             {!isTwoV && !meQueued && (
-                                                <button onClick={() => handleAccept(ch)} disabled={busy} style={{ padding: "0.3rem 0.6rem", background: "var(--sj-surface-high)", borderColor: "var(--green-400)" }}>Accept</button>
+                                                <button onClick={() => changeChallenge("accept", ch.id)} disabled={busy || atSlotCap} style={{ padding: "0.3rem 0.6rem", background: "var(--sj-surface-high)", borderColor: "var(--green-400)" }}>Accept</button>
                                             )}
                                             {isTwoV && !meQueued && !ch.acceptedPlayer && (
-                                                <button onClick={() => handleAccept(ch)} disabled={busy} style={warPrimaryButton}>
+                                                <button onClick={() => changeChallenge("accept", ch.id)} disabled={busy || atSlotCap} style={warPrimaryButton}>
                                                     <GameArtIcon kind="roleDefender" size={17} /> Queue to accept (1st)
                                                 </button>
                                             )}
                                             {isTwoV && !meQueued && ch.acceptedPlayer && !ch.acceptedPlayer2 && (
-                                                <button onClick={() => handleJoinAccept(ch.id)} disabled={busy} style={warPrimaryButton}>
+                                                <button onClick={() => changeChallenge("join-accept", ch.id)} disabled={busy || atSlotCap} style={warPrimaryButton}>
                                                     <GameArtIcon kind="roleSage" size={17} /> Join accept queue (2nd)
                                                 </button>
                                             )}
                                             {isTwoV && meQueued && (
-                                                <button onClick={() => handleLeaveAccept(ch.id)} disabled={busy} className="danger-button" style={warSmallButton}>
+                                                <button onClick={() => changeChallenge("leave-accept", ch.id)} disabled={busy} className="danger-button" style={warSmallButton}>
                                                     ✕ Leave accept queue
                                                 </button>
                                             )}
                                             {!meQueued && (
-                                                <button onClick={() => handleDecline(ch.id)} disabled={busy} className="danger-button" style={warSmallButton}>
+                                                <button onClick={() => changeChallenge("decline", ch.id)} disabled={busy} className="danger-button" style={warSmallButton}>
                                                     Decline (clan)
                                                 </button>
                                             )}
@@ -448,12 +359,12 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                                 <span style={warMutedHeading}> · {ch.fromPlayer}{ch.fromPlayer2 ? ` + ${ch.fromPlayer2}` : ""} · expires in {minsLeft}m{enemyQueueLabel}</span>
                                             </strong>
                                             {isTwoV && mine && (
-                                                <button onClick={() => handleLeaveSend(ch.id)} disabled={busy} style={warSmallButton}>
+                                                <button onClick={() => changeChallenge("leave-send", ch.id)} disabled={busy} style={warSmallButton}>
                                                     <GameArtIcon kind="speed" size={17} /> Leave send queue
                                                 </button>
                                             )}
                                             {mine && (
-                                                <button onClick={() => handleCancel(ch.id)} disabled={busy} className="danger-button" style={warSmallButton}>
+                                                <button onClick={() => changeChallenge("cancel", ch.id)} disabled={busy} className="danger-button" style={warSmallButton}>
                                                     Cancel (full)
                                                 </button>
                                             )}
@@ -477,7 +388,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                             <div style={{ background: "#1f1606", border: "1px solid #e6c477", borderRadius: 6, padding: "0.8rem", marginBottom: "1rem" }}>
                             <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#e6c477" }}><GameArtIcon kind="attack" size={20} /> Your Active Battles ({myActive.length})</strong>
                                 <p style={{ fontSize: "0.78rem", color: "var(--sj-gold-bright)", margin: "4px 0 8px" }}>
-                                    When a challenge is accepted, both clients are <strong>auto-pulled</strong> into the matching battle screen. There are no buttons to click. The win &amp; loss handlers post the result to the server when the fight ends, the opposing client's report confirms it, and damage applies. If you navigated away, use <em>Re-launch</em> below to jump back in.
+                                    The server records the result when the battle ends. If you leave before it finishes, select <strong>Re-launch</strong> to return.
                                 </p>
                                 {myActive.map(ch => {
                                     const fromSide = (ch.fromPlayer ?? "").toLowerCase() === character.name.toLowerCase()
@@ -485,22 +396,6 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                     const opponents = fromSide
                                         ? [ch.acceptedPlayer, ch.acceptedPlayer2].filter(Boolean) as string[]
                                         : [ch.fromPlayer, ch.fromPlayer2].filter(Boolean) as string[];
-                                    const myWinResult: CwChallengeResult = fromSide ? "from-wins" : "to-wins";
-                                    // _oppWinResult kept for symmetry / future dispute-against-opponent flow.
-                                    const _oppWinResult: CwChallengeResult = fromSide ? "to-wins" : "from-wins";
-                                    void _oppWinResult;
-                                    // Two-phase state. A tentative claim
-                                    // by someone shows differently for the
-                                    // opposing side (confirm/dispute) vs.
-                                    // the tentative reporter (waiting).
-                                    const hasTentative = !!ch.tentativeResult;
-                                    const iAmTentative = (ch.tentativeBy ?? "").toLowerCase() === character.name.toLowerCase();
-                                    const tentativeMins = ch.tentativeAt
-                                        ? Math.max(0, 15 - Math.floor((Date.now() - ch.tentativeAt) / 60_000))
-                                        : 15;
-                                    const tentativeStale = ch.tentativeAt ? (Date.now() - ch.tentativeAt) >= 15 * 60_000 : false;
-                                    const tentativeMyWin = ch.tentativeResult === myWinResult;
-                                    const tentativeLabel = ch.tentativeResult === "draw" ? "draw" : (tentativeMyWin ? "you won" : "opponent won");
                                     return (
                                         <div key={ch.id} style={{ background: "var(--sj-surface-low)", padding: "0.6rem 0.7rem", borderRadius: 4, marginTop: 6 }}>
                                             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 6 }}>
@@ -512,18 +407,6 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                                     ↻ Re-launch
                                                 </button>
                                             </div>
-                                            {hasTentative && (
-                                                <div style={{ background: "#0f1a2a", border: "1px solid var(--blue-400)", borderRadius: 4, padding: "0.4rem 0.6rem", marginBottom: 6, fontSize: "0.82rem" }}>
-                                                    {iAmTentative
-                                                        ? <span style={{ color: "#e6c477" }}><GameArtIcon kind="mission" size={16} /> Your tentative report (<strong>{tentativeLabel}</strong>) is awaiting opposing-side confirmation. {tentativeStale ? "Time is up. Click any button below to auto-confirm." : `${tentativeMins}m remaining.`}</span>
-                                                        : <span style={{ color: "var(--green-300)" }}><GameArtIcon kind="mission" size={16} /> Opposing side reported <strong>{tentativeLabel}</strong>. {tentativeStale ? "Time is up. Clicking below will auto-confirm." : `Confirm to apply damage, or dispute to record a draw. ${tentativeMins}m remaining.`}</span>}
-                                                </div>
-                                            )}
-                                            {/* No manual reporting. PvP win/loss handlers + the
-                                                Pet Arena onClanWarBattleEnd hook post the result
-                                                automatically when the battle resolves. The two-
-                                                phase server merge + the PvpSession cross-check
-                                                cover correctness without player input. */}
                                             {ch.battleId && <small style={{ display: "block", marginTop: 4, color: "var(--text-muted)" }}>Battle ID: {ch.battleId}</small>}
                                             {ch.petBattleSeed && <small style={{ display: "block", marginTop: 4, color: "var(--text-muted)" }}>Pet seed: {ch.petBattleSeed}</small>}
                                         </div>
@@ -536,7 +419,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                     {/* Recent battles log */}
                     {myWar.completedChallenges.length > 0 && (
                         <div style={warSectionCard}>
-                            <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--text-dim)" }}><GameArtIcon kind="mission" size={18} /> Recent Battles</strong>
+                            <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--text-dim)" }}><GameArtIcon kind="mission" size={18} /> Recent Challenges</strong>
                             <div style={{ display: "grid", gap: 4, marginTop: 6, fontSize: "0.82rem" }}>
                                 {myWar.completedChallenges.slice(0, 10).map(ch => {
                                     const winnerSide = ch.result === "from-wins" ? ch.fromClan : ch.result === "to-wins" ? (myWar.clans.find(c => c !== ch.fromClan) ?? "?") : null;
@@ -559,19 +442,19 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
             )}
 
             {/* No active war — show declare form if I'm leadership */}
-            {!loading && !myWar && (
+            {!loading && !listUnavailable && !myWar && (
                 <div style={warSectionCard}>
                     <p style={{ marginTop: 0 }}>Your clan ({myClan}) is not currently in a clan war.</p>
-                    {canLead ? (
+                    {roleUnavailable ? <p role="alert">Couldn’t check your clan role. <button onClick={() => setRoleRetry(value => value + 1)}>Check role again</button></p> : canLead === null ? <p role="status">Checking your clan role…</p> : canLead ? (
                         <>
-                            <p style={{ fontSize: "0.82rem", color: "#e6c477" }}>100 Honor Seals · 24-hour preparation · 72-hour campaign. Win through the four battle queues and golden-shrine bonus fights. Three-day recovery; seven-day rematch cooldown.</p>
+                            <p style={{ fontSize: "0.82rem", color: "#e6c477" }}>100 Honor Seals (90 with Warmonger) · 24-hour preparation · 72-hour campaign. Win through the four battle queues and golden-shrine bonus fights. Three-day recovery; seven-day rematch cooldown.</p>
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                                <select aria-label="Enemy clan" value={declareTarget} onChange={e => setDeclareTarget(e.target.value)} style={{ padding: "0.35rem" }} disabled={busy}>
+                                <select aria-label="Enemy clan" value={selectedTarget} onChange={e => setDeclareTarget(e.target.value)} style={{ padding: "0.35rem" }} disabled={busy}>
                                     <option value="">Pick enemy clan…</option>
                                     {eligibleTargets.map(c => <option key={c} value={c}>{c}</option>)}
                                 </select>
                                 <select aria-label="Declaration funding" value={declareFunding} onChange={event=>setDeclareFunding(event.target.value as 'personal'|'pool')} disabled={busy}><option value="personal">My Honor Seals</option><option value="pool">Clan Seal Pool</option></select>
-                                <button onClick={handleDeclare} disabled={busy || !declareTarget} style={{ padding: "0.4rem 0.8rem", background: "var(--sj-seal)", borderColor: "var(--red-400)" }}>
+                                <button onClick={handleDeclare} disabled={busy || !selectedTarget} style={{ padding: "0.4rem 0.8rem", background: "var(--sj-seal)", borderColor: "var(--red-400)" }}>
                                     {busy ? "Declaring…" : <><GameArtIcon kind="attack" size={18} /> Declare Clan War</>}
                                 </button>
                             </div>
@@ -592,12 +475,13 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                         <h4 style={{ display: "flex", alignItems: "center", gap: 5, color: "var(--text-dim)", marginTop: 0, marginBottom: 8 }}><GameArtIcon kind="attack" size={19} /> Other Active Clan Wars</h4>
                         <div style={{ display: "grid", gap: 8 }}>
                             {others.map(w => {
+                                if (w.campaignView) return <CouncilCampaignCard key={w.id} clans={w.clans} view={w.campaignView} />;
                                 const [cA, cB] = w.clans;
                                 return (
                                     <div key={w.id} style={{ background: "var(--sj-surface-low)", padding: "0.5rem 0.7rem", borderRadius: 4, fontSize: "0.85rem" }}>
                                         <strong>{cA}</strong> <span style={{ color: "var(--text-muted)" }}>vs</span> <strong>{cB}</strong>
                                         <div style={{ color: "var(--text-dim)", fontSize: "0.78rem", marginTop: 2 }}>
-                                            {cA}: {(w.hp[cA] ?? 0).toLocaleString()} HP · {cB}: {(w.hp[cB] ?? 0).toLocaleString()} HP · {w.completedChallenges.length} battles
+                                            {cA}: {(w.hp[cA] ?? 0).toLocaleString()} HP · {cB}: {(w.hp[cB] ?? 0).toLocaleString()} HP · {clanBattleCount(w)} completed
                                         </div>
                                     </div>
                                 );

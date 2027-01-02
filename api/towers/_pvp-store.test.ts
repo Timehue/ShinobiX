@@ -7,6 +7,7 @@ import {
     TOWER_PVP_QUEUE_TTL,
     TOWER_PVP_QUEUE_KEY,
     joinTowerPvpQueue,
+    leaveTowerPvp,
     readTowerPvpMatch,
     readTowerPvpQueue,
     setTowerPvpReady,
@@ -15,6 +16,7 @@ import {
     towerPvpPresence,
     type TowerPvpStoreDeps,
 } from './_pvp-store.js';
+import { towerPvpState } from './_pvp-lifecycle.js';
 import { TOWER_PVP_READY_MS, type TowerPvpFighterSeed } from './_pvp-session.js';
 
 const NOW = 1_800_000_000_000;
@@ -114,6 +116,28 @@ async function joinFour(deps: TowerPvpStoreDeps) {
 }
 
 describe('Tower MPvP queue and ready coordinator', () => {
+    it('drops only the knocked-out and still-admitted seats at the exact recovery boundary', async () => {
+        const deps = setup();
+        const getFighter = deps.loadFighter!;
+        deps.loadFighter = async slug => {
+            const seed = (await getFighter(slug))!;
+            const status = slug === 'alpha' ? { hp: 0 }
+                : slug === 'bravo' ? { hp: 1, hospitalizedUntil: NOW + 1 }
+                    : { hp: 1, hospitalizedUntil: NOW };
+            return { ...seed, character: { ...seed.character, ...status } };
+        };
+        const joined = await joinFour(deps);
+        assert.equal(joined[3]?.presence.state, 'queued');
+        assert.deepEqual((await readTowerPvpQueue(deps)).map(row => row.slug), ['charlie', 'delta']);
+        assert.equal(await readTowerPvpMatch(MATCH_ID, deps), null);
+        for (const seed of roster) assert.equal(await deps.kv.get(battleLockKey(seed.slug)), null);
+        deps.loadFighter = getFighter;
+        for (const seed of roster.slice(0, 2)) {
+            await joinTowerPvpQueue({ fighter: seed, requestId: request(seed.slug, 'recovered') }, deps);
+        }
+        assert.equal((await readTowerPvpMatch(MATCH_ID, deps))?.roster.length, 4);
+    });
+
     it('publishes one exact 2v2 match and recoverable player pointers/leases', async () => {
         const deps = setup();
         const joined = await joinFour(deps);
@@ -142,6 +166,44 @@ describe('Tower MPvP queue and ready coordinator', () => {
         assert.deepEqual(await deps.kv.get(towerPvpPlayerKey('charlie')), { state: 'match', matchId: MATCH_ID });
     });
 
+    for (const rejoin of [false, true]) {
+        it(`a delayed lost-pointer lookup cannot undo a ready cancellation${rejoin ? ' and requeue' : ''}`, async () => {
+            const deps = setup();
+            await joinFour(deps);
+            const fighter = roster[0]!;
+            const slug = fighter.slug;
+            const key = towerPvpPlayerKey(slug);
+            const store = deps.kv;
+            await store.del(key);
+            let delayed = false;
+            const pollStore: TowerKv = {
+                ...store,
+                async get<T>(name: string) {
+                    const value = await store.get<T>(name);
+                    if (name === towerPvpMatchKey(MATCH_ID) && !delayed) {
+                        delayed = true;
+                        const left = await leaveTowerPvp({
+                            slug, matchId: MATCH_ID, requestId: 'leave-ready-while-reconnecting',
+                            expectedVersion: 0, requireBinding: 'public-queue',
+                        }, deps);
+                        assert.ok(left.ok && left.match?.status === 'cancelled');
+                        if (rejoin) {
+                            const next = await joinTowerPvpQueue({ fighter, requestId: request(slug, 'next') }, deps);
+                            assert.equal(next.presence.state, 'queued');
+                        }
+                    }
+                    return value;
+                },
+            };
+            const recovered = await towerPvpPresence(slug, { ...deps, kv: pollStore });
+            assert.ok(delayed);
+            const expected = rejoin ? 'queued' : 'idle';
+            assert.equal(recovered.state, expected);
+            assert.equal((await towerPvpPresence(slug, deps)).state, expected);
+            assert.deepEqual(await store.get(key), rejoin ? { state: 'queued', joinedAt: NOW } : null);
+        });
+    }
+
     it('replays any original queue command after its matched response is lost', async () => {
         const deps = setup();
         await joinFour(deps);
@@ -154,9 +216,31 @@ describe('Tower MPvP queue and ready coordinator', () => {
         const restored = await readTowerPvpMatch(MATCH_ID, deps);
         assert.deepEqual(restored!.combat.actors.map(actor => actor.pos), positions, 'recovery retains the stored random formation');
         await assert.rejects(
+            joinTowerPvpQueue({ fighter: roster[0]!, requestId: request('bravo') }, deps),
+            /already-matched/,
+            'another fighter’s receipt cannot restore this seat',
+        );
+        await assert.rejects(
             joinTowerPvpQueue({ fighter: roster[0]!, requestId: request('alpha', 'different') }, deps),
             /already-matched/,
         );
+    });
+
+    it('recovers each matching join when different players use the same request ID', async () => {
+        const deps = setup();
+        const requestId = 'queue-local-selection-0001';
+        for (const seed of roster) await joinTowerPvpQueue({ fighter: seed, requestId }, deps);
+        const before = await readTowerPvpMatch(MATCH_ID, deps);
+        assert.equal(before?.status, 'ready');
+        for (const seed of roster) {
+            await deps.kv.del(towerPvpPlayerKey(seed.slug));
+            const result = await joinTowerPvpQueue({ fighter: seed, requestId }, deps);
+            assert.equal(result.replayed, true, seed.slug);
+            assert.equal(result.presence.match?.matchId, MATCH_ID);
+            assert.equal((await towerPvpPresence(seed.slug, deps)).state, 'matched');
+            await assert.rejects(joinTowerPvpQueue({ fighter: seed, requestId: request(seed.slug) }, deps), /already-matched/);
+        }
+        assert.deepEqual(await readTowerPvpMatch(MATCH_ID, deps), before);
     });
 
     it('releases a confirmed-missing MPvP publication lease after grace', async () => {
@@ -236,6 +320,31 @@ describe('Tower MPvP queue and ready coordinator', () => {
         assert.ok(await readTowerPvpMatch(MATCH_ID, deps));
         assert.deepEqual(await readTowerPvpQueue(deps), []);
         assert.equal(dropped, true);
+    });
+
+    it('retires the original queue even if one match pointer cannot be written', async () => {
+        const store = _makeMemoryKv() as unknown as TowerKv;
+        let rejected = false;
+        const deps = setup({
+            ...store,
+            set: async (key, value, options) => {
+                if (!rejected && key === towerPvpPlayerKey('alpha')
+                    && (value as { state?: string })?.state === 'match') {
+                    rejected = true;
+                    return null;
+                }
+                return store.set(key, value, options);
+            },
+        });
+        const joined = await joinFour(deps);
+        assert.ok(rejected);
+        assert.equal(joined.at(-1)!.presence.state, 'matched');
+        assert.deepEqual(await readTowerPvpQueue(deps), []);
+        for (const { slug } of roster) {
+            const seat = await towerPvpPresence(slug, deps);
+            assert.equal(seat.match?.matchId, MATCH_ID);
+            assert.deepEqual(await store.get(towerPvpPlayerKey(slug)), { state: 'match', matchId: MATCH_ID });
+        }
     });
 
     it('recovers a lost publication acknowledgement when Postgres reorders the match keys', async () => {
@@ -339,6 +448,125 @@ describe('Tower MPvP queue and ready coordinator', () => {
         assert.equal((await readTowerPvpMatch(MATCH_ID, deps))?.status, 'cancelled');
         for (const seed of roster) assert.equal(await deps.kv.get(battleLockKey(seed.slug)), null);
     });
+
+    for (const binding of [
+        { kind: 'ranked-2v2', amberDuoId: 'left', violetDuoId: 'right', amberRating: 1000, violetRating: 1000 },
+        { kind: 'clan-war', warId: 'war', challengeId: 'battle', fromClan: 'north', toClan: 'south' },
+        { kind: 'tournament', eventId: 'season', bracketMatchId: 'final', endsAt: NOW + 90_000, tieWinner: 'amber' },
+    ] as const) {
+        it(`keeps a ${binding.kind} battle out of public presence even after refreshing an old lease`, async () => {
+            const deps = setup();
+            await joinFour(deps);
+            const match = { ...(await readTowerPvpMatch(MATCH_ID, deps))!, binding };
+            await deps.kv.set(towerPvpMatchKey(MATCH_ID), match);
+            assert.ok((await towerPvpState(MATCH_ID, 'alpha', deps)).ok);
+            const mode = binding.kind === 'clan-war' ? 'clan-war-mpvp' : binding.kind;
+            for (const { slug } of roster) {
+                const lease = await deps.kv.get<{ meta: { mode: string } }>(battleLockKey(slug));
+                assert.equal(lease?.meta.mode, mode);
+                assert.equal((await towerPvpPresence(slug, deps)).state, 'idle');
+            }
+        });
+    }
+
+    it('does not surface or release a private match behind a stale public lease', async () => {
+        const deps = setup();
+        await joinFour(deps);
+        const match = (await readTowerPvpMatch(MATCH_ID, deps))!;
+        await deps.kv.set(towerPvpMatchKey(MATCH_ID), { ...match, binding: {
+            kind: 'clan-war', warId: 'raid', challengeId: 'bound', fromClan: 'moon', toClan: 'sun',
+        } });
+        await deps.kv.del(towerPvpPlayerKey('alpha'));
+        deps.clock.now += TOWER_BATTLE_PUBLICATION_GRACE_MS + 1;
+        assert.equal((await towerPvpPresence('alpha', deps)).state, 'idle');
+        assert.ok(await deps.kv.get(battleLockKey('alpha')));
+        assert.equal(await deps.kv.get(towerPvpPlayerKey('alpha')), null);
+    });
+
+    it('a queue poll during publication cannot erase a new seat', async () => {
+        const store = _makeMemoryKv() as unknown as TowerKv;
+        const seed = roster[0]!;
+        let polled = false;
+        const deps = setup({
+            ...store,
+            set: async (key, value, options) => {
+                if (key === TOWER_PVP_QUEUE_KEY && !polled) {
+                    polled = true;
+                    await towerPvpPresence(seed.slug, deps);
+                }
+                return store.set(key, value, options);
+            },
+        });
+        const joined = await joinTowerPvpQueue({ fighter: seed, requestId: request(seed.slug) }, deps);
+        assert.ok(polled);
+        assert.equal(joined.presence.state, 'queued');
+        assert.equal((await towerPvpPresence(seed.slug, deps)).state, 'queued');
+        assert.equal((await readTowerPvpQueue(deps)).length, 1);
+    });
+
+    it('a delayed queue cancel cannot remove a newer seat even within the same millisecond', async () => {
+        const deps = setup();
+        const seed = roster[0]!;
+        const first = request(seed.slug);
+        const second = request(seed.slug, 'again');
+        await joinTowerPvpQueue({ fighter: seed, requestId: first }, deps);
+        const cancel = { slug: seed.slug, requestId: 'leave-queue-before-battle', queueRequestId: first };
+        assert.ok((await leaveTowerPvp(cancel, deps)).ok);
+        const joined = await joinTowerPvpQueue({ fighter: seed, requestId: second }, deps);
+        const stale = await leaveTowerPvp(cancel, deps);
+        assert.ok(!stale.ok && stale.status === 409 && stale.code === 'queue-changed');
+        assert.ok(joined.presence.state === 'queued');
+        assert.equal(joined.presence.queueRequestId, second);
+        assert.deepEqual(await towerPvpPresence(seed.slug, deps), joined.presence);
+        assert.ok((await leaveTowerPvp({ ...cancel, requestId: 'leave-queue-after-return', queueRequestId: second }, deps)).ok);
+        assert.deepEqual(await readTowerPvpQueue(deps), []);
+    });
+
+    it('a lost matchmaking pointer can be recovered before the next four-player match', async () => {
+        const deps = setup();
+        const seed = roster[0]!;
+        const joined = await joinTowerPvpQueue({ fighter: seed, requestId: request(seed.slug) }, deps);
+        await deps.kv.del(towerPvpPlayerKey(seed.slug));
+        assert.deepEqual(await towerPvpPresence(seed.slug, deps), joined.presence);
+        assert.equal((await readTowerPvpQueue(deps)).length, 1);
+    });
+
+    it('can unqueue and return without leaving a player pointer', async () => {
+        const deps = setup();
+        const fighter = roster[0]!;
+        await joinTowerPvpQueue({ fighter, requestId: request(fighter.slug) }, deps);
+        const input = { slug: fighter.slug, requestId: 'leave-queue-before-battle' };
+        assert.ok((await leaveTowerPvp(input, deps)).ok);
+        assert.ok((await leaveTowerPvp(input, deps)).ok);
+        assert.equal((await towerPvpPresence(input.slug, deps)).state, 'idle');
+        assert.deepEqual(await readTowerPvpQueue(deps), []);
+        const back = await joinTowerPvpQueue({ fighter, requestId: request(fighter.slug, 'return') }, deps);
+        assert.equal(back.presence.state, 'queued');
+    });
+
+    for (const command of ['leave', 'timeout', 'poll'] as const) {
+        it(`can retry ${command} after a failed release without unlocking a newer fight`, async () => {
+            const deps = setup();
+            await joinFour(deps);
+            const match = (await readTowerPvpMatch(MATCH_ID, deps))!;
+            const input = { matchId: MATCH_ID, slug: 'alpha', requestId: 'end-ready-again-' + command,
+                expectedVersion: match.version, ready: true, requireBinding: 'public-queue' as const };
+            const interrupted = { ...deps, release: async () => { throw new Error('storage interrupted'); } };
+            if (command !== 'leave') deps.clock.now += TOWER_PVP_READY_MS + 1;
+            const send = (arg: TowerPvpStoreDeps) => command === 'leave' ? leaveTowerPvp(input, arg)
+                : command === 'timeout' ? setTowerPvpReady(input, arg) : towerPvpState(MATCH_ID, 'alpha', arg);
+            await send(interrupted);
+            const cancelled = (await readTowerPvpMatch(MATCH_ID, deps))!;
+            assert.equal(cancelled.status, 'cancelled');
+            assert.ok(await deps.kv.get(battleLockKey('bravo')));
+            const other = { battleId: 'fresh-battle', kind: 'mission' };
+            await deps.kv.set(battleLockKey('alpha'), other);
+            await send(deps);
+            assert.deepEqual(await deps.kv.get(battleLockKey('alpha')), other);
+            for (const { slug } of roster.slice(1)) assert.equal(await deps.kv.get(battleLockKey(slug)), null);
+            assert.equal((await readTowerPvpMatch(MATCH_ID, deps))?.version, cancelled.version);
+        });
+    }
 
     it('keeps MPvP state outside the reward-bearing tower session namespace', async () => {
         const deps = setup();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findSectorSpectatorBattle, verifyPvpSpectatorBattle } from './sector-spectate';
+import { fetchArenaActiveFights, findSectorSpectatorBattle, verifyPvpSpectatorBattle } from './sector-spectate';
 import { projectSectorPlayers } from './sector-player-roster';
 import type { PlayerRecord } from '../types/character';
 
@@ -66,4 +66,28 @@ test('watching bypasses no attack gate and requires current presence', () => {
     assert.equal(row.actionDisabled, true);
     assert.equal(row.spectateDisabled, false);
     assert.equal(projectSectorPlayers([player], { ...options, spectateBlockedReason: 'Reconnecting' })[0].spectateDisabled, true);
+});
+
+test('the live board preserves usable broadcasts and distinguishes an empty tab from a failed reply', async () => {
+    const row = { id: 'shown', battleId: 'battle', fighters: ['Reed', 'Tide'], startedAt: 8, title: 'Reed vs Tide', mode: 'PvP' };
+    const read = (payload: unknown) => fetchArenaActiveFights(async () => Response.json(payload));
+    assert.deepEqual(await read({ arenaActiveFights: [] }), []);
+    const broken = [null, {}, { ...row, battleId: 1 }, { ...row, fighters: [null, 'Tide'] },
+        { ...row, fighters: ['Reed', ' REED '] }, { ...row, startedAt: '9' }];
+    for (const reply of [{}, null, { error: 'Unavailable' }, { arenaActiveFights: broken }, { arenaActiveFights: 'closed' }]) {
+        await assert.rejects(read(reply), /load live fights/);
+    }
+    assert.deepEqual(await read({ arenaActiveFights: [...broken, row, { ...row, id: 'same battle' }] }), [row]);
+    const [compact] = await read({ arenaActiveFights: [{ battleId: 'entry', startedAt: 8, fighters: row.fighters,
+        mode: {}, title: ['missing'], biome: { name: 'world' } }] });
+    assert.deepEqual(compact, { ...row, id: 'entry', battleId: 'entry' });
+});
+
+test('checking an arena row binds both advertised fighters and stops after a visit ends', async () => {
+    const read = async () => Response.json(active);
+    assert.equal(await verifyPvpSpectatorBattle('live-id', 'Viewer', [' Rival ', 'Opponent'], read), 'live-id');
+    await assert.rejects(verifyPvpSpectatorBattle('live-id', 'Viewer', ['Opponent', 'Coast'], read), /available/);
+    const stale = new AbortController();
+    const late = async () => { stale.abort(); return Response.json(active); };
+    await assert.rejects(verifyPvpSpectatorBattle('live-id', 'Viewer', undefined, late, stale.signal), { name: 'AbortError' });
 });

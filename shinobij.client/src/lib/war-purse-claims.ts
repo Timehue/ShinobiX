@@ -11,6 +11,8 @@
  */
 
 import type { Character } from "../types/character";
+import { SECTOR_PURSE_PREFIX } from "../../../shared/war-receipts";
+import { hasPlayerSave } from "./save-version";
 
 export const SECTOR_PURSE_CLAIM_INTERVAL_MS = 10 * 60 * 1000;
 
@@ -33,8 +35,8 @@ export function resetSectorPurseClaimSlots(): void {
 
 export type SectorPurseClaim = { character: Character; _saveVersion: unknown; ryo: number };
 
-/** Claim the player's sector-war purses (throttled). Null when nothing was paid. */
-export async function claimSectorWarPurses(character: Pick<Character, "name">, now: number = Date.now()): Promise<SectorPurseClaim | null> {
+/** A missing receipt can recover a previous payment. Only a new grant reports ryo. */
+export async function claimSectorWarPurses(character: Pick<Character, "name" | "claimedWarCrateIds">, now: number = Date.now()): Promise<SectorPurseClaim | null> {
     if (!takeSectorPurseClaimSlot(character.name, now)) return null;
     try {
         const response = await fetch("/api/war/claim-reward", {
@@ -43,9 +45,17 @@ export async function claimSectorWarPurses(character: Pick<Character, "name">, n
             body: JSON.stringify({ playerName: character.name, kind: "sector" }),
         });
         if (!response.ok) return null;
-        const body = await response.json() as { granted?: boolean; character?: Character; _saveVersion?: unknown; sectorPurseRyo?: unknown };
-        if (body.granted !== true || !body.character) return null;
-        return { character: body.character, _saveVersion: body._saveVersion, ryo: Math.max(0, Number(body.sectorPurseRyo) || 0) };
+        const body = await response.json() as { ok?: boolean; granted?: boolean; character?: Character; _saveVersion?: unknown; sectorPurseRyo?: unknown };
+        if (body?.ok !== true || typeof body.granted !== "boolean" || !hasPlayerSave(body, character.name)
+            || !Number.isSafeInteger(body.sectorPurseRyo) || Number(body.sectorPurseRyo) < 0) return null;
+        if (!body.granted) {
+            const paid = body.character.claimedWarCrateIds;
+            const held = new Set(character.claimedWarCrateIds ?? []);
+            if (body.sectorPurseRyo !== 0 || !Array.isArray(paid) || !paid.some(id =>
+                typeof id === "string" && id.startsWith(SECTOR_PURSE_PREFIX) &&
+                /^.+:.+$/.test(id.slice(SECTOR_PURSE_PREFIX.length)) && !held.has(id))) return null;
+        }
+        return { character: body.character, _saveVersion: body._saveVersion, ryo: Number(body.sectorPurseRyo) };
     } catch {
         // Fail closed; the next slot asks again, and the server pays once.
         return null;

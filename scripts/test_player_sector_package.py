@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 from PIL import Image
 
@@ -16,6 +17,28 @@ spec.loader.exec_module(sector_model)
 
 
 class PlayerSectorPackage(unittest.TestCase):
+    def test_refreshing_a_fit_preserves_its_separate_dialogue_portrait(self):
+        with TemporaryDirectory() as tmp, patch.object(sector_model, "CLIENT", Path(tmp).resolve()) as client:
+            source = client / "src/assets/sector-model-sources/medic.webp"
+            display = client / "public/portraits/medic.webp"
+            pin_file = client / "src/data/sector-models/medic.json"
+            for file in (source, display, pin_file):
+                file.parent.mkdir(parents=True)
+            source.write_bytes(b"original fit")
+            display.write_bytes(b"dialogue portrait")
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            pin = dict(portrait="public/portraits/medic.webp", fitSource="src/assets/sector-model-sources/medic.webp",
+                       displaySha256=hashlib.sha256(display.read_bytes()).hexdigest(),
+                       portraitSha256=digest, manifestSha256="a" * 64)
+            pin_file.write_text(json.dumps(pin))
+            sector_model.pin_revision("medic", source, digest, "b" * 64)
+            refreshed = {**pin, "manifestSha256": "b" * 64}
+            self.assertEqual(json.loads(pin_file.read_bytes()), refreshed)
+            display.write_bytes(b"unreviewed change")
+            with self.assertRaises(ValueError):
+                sector_model.pin_revision("medic", source, digest, "c" * 64)
+            self.assertEqual(json.loads(pin_file.read_bytes()), refreshed)
+
     def test_corrupt_sheet_cannot_replace_an_equipped_revision(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

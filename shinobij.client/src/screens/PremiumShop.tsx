@@ -34,7 +34,7 @@ export function PremiumShop({ character, onBack, onVersionedCharacter }: {
                 title="Premium Shop"
                 tone="violet"
             />
-            <PremiumOffers character={character} onVersionedCharacter={onVersionedCharacter} />
+            <PremiumOffers key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} />
         </div>
     );
 }

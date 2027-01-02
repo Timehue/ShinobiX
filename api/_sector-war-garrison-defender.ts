@@ -30,6 +30,8 @@
 import { kv } from './_storage.js';
 import { safeName } from './_utils.js';
 import {
+    fieldHushDefender,
+    hushDefenderOrder,
     hushLastDefKey,
     loadHushAppointees,
     pickHushDefender,
@@ -91,13 +93,7 @@ export const NO_GARRISON_DEFENDER_ERROR =
  */
 export async function garrisonRotation(village: string, appointees: readonly string[]): Promise<string[]> {
     const lastMap = (await kv.get<Record<string, unknown>>(hushLastDefKey(villageSlug(village)))) ?? {};
-    const lastDefended = (slug: string): number => {
-        const at = Number(Object.prototype.hasOwnProperty.call(lastMap, slug) ? lastMap[slug] : 0);
-        return Number.isFinite(at) ? at : 0;
-    };
-    // Slug order first, then a STABLE sort on the timestamp: equal timestamps
-    // keep slug order, exactly the tie-break pickHushDefender applies.
-    return [...appointees].sort().sort((a, b) => lastDefended(a) - lastDefended(b));
+    return hushDefenderOrder(appointees, lastMap);
 }
 
 export type FieldedGarrison<T> =
@@ -130,14 +126,9 @@ export async function fieldGarrisonDefender<T>(
     field: (slug: string) => Promise<T | null | undefined>,
 ): Promise<FieldedGarrison<T>> {
     const appointees = await loadHushAppointees(village);
-    for (const slug of await garrisonRotation(village, appointees)) {
-        const fielded = await field(slug);
-        if (fielded == null) continue;
-        // Stamp exactly the appointee who defends: a one-name roster makes
-        // pickHushDefender choose (and timestamp) them, so the shared rotation
-        // moves past them the same way it always has.
-        await pickHushDefender(village, [slug]);
-        return { ok: true, defender: { slug, byKage: false }, fielded, appointees };
+    const picked = await fieldHushDefender(village, appointees, field);
+    if (picked) {
+        return { ok: true, defender: { slug: picked.slug, byKage: false }, fielded: picked.fielded, appointees };
     }
     const kage = await seatedKageOf(village);
     if (kage && !appointees.includes(kage)) {

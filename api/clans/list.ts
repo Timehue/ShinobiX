@@ -3,7 +3,7 @@ import { kv } from '../_storage.js';
 import { cors } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { cachedFor } from '../_proc-cache.js';
-import { clanPublicView, clanRecordSlug, playerClanSlug } from './_clan-public-view.js';
+import { CLAN_DIRECTORY_CACHE, clanPublicView, clanRecordSlug, playerClanSlug } from './_clan-public-view.js';
 
 // Process-local cache for the clan list build. `kv.keys('save:clan-*')` routes
 // to the DISK overlay, and the disk/proxy keys() implementation walks the
@@ -38,7 +38,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // (a migrated clan can exist under both) preferring the `save:clan-*`
         // copy, which is the one the rest of the app reads/writes.
         // Auth is enforced per-request ABOVE; only the storage build is shared.
-        const clans = await cachedFor('clans:list', CLANS_LIST_TTL_MS, async () => {
+        const clans = await cachedFor(CLAN_DIRECTORY_CACHE, CLANS_LIST_TTL_MS, async () => {
             const [saveKeys, legacyKeys] = await Promise.all([
                 kv.keys('save:clan-*'),
                 kv.keys('clan:*').catch(() => [] as string[]),

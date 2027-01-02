@@ -176,7 +176,9 @@ any divergence it found as `ledger-divergent`.
 ## Emergency switches (opt-out, never a rollout step)
 
 - `DISABLE_CURRENCY_LEDGER_ATOMIC=1` — back to the plain compare-and-set
-  followed by a best-effort ledger projection.
+  followed by a best-effort ledger projection. A payout that carries a proof
+  (a receipt, a consumed token, a shared row) still commits that proof in one
+  transaction with the save; only the ledger row leaves the transaction.
 - `DISABLE_CURRENCY_LEDGER_GATE=1` — after step 4, lets the save win a
   `divergent` disagreement again.
 

@@ -4,8 +4,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import {
-    buyCatacombsShop, CatacombsError, fetchCatacombsShop, newCatacombsRequestId,
-    type CatacombsShopReveal, type CatacombsShopShelf, type CatacombsShopView,
+    buyCatacombsShop, fetchCatacombsShop, pendingCatacombsOrder,
+    type CatacombsShopReveal, type CatacombsShopShelf,
 } from "../../lib/catacombs-api";
 import { getAllTileCards, type TileCard } from "../../data/tile-cards";
 import { SchematicChoice } from "../../components/SchematicParts";
@@ -30,11 +30,13 @@ const shelfArt = (reward: CatacombsShopShelf["reward"]) => reward.kind === "item
     // The pack's wrapper, by the path packArtUrl (lib/card-pack-reveal.ts) gives; importing that module here costs its whole chunk.
     : reward.kind === "cardPack" ? `/chronicle/packs/${reward.pack === "epic" ? "elite" : reward.pack}-cardgame.webp?v=2` : reward.gear === "armor" ? armorCache : weaponCache;
 
+type Shelf = CatacombsShopShelf & { retry: ReturnType<typeof pendingCatacombsOrder> };
 export function CatacombsShop({ character, creatorCards, onVersionedCharacter }: {
     character: Character; creatorCards?: TileCard[]; onVersionedCharacter?: (character: Character, saveVersion: number) => boolean;
 }) {
     const me = character.name;
-    const [shop, setShop] = useState<CatacombsShopView | null>(null);
+    const [shop, setShop] = useState<{ shards: number; items: Shelf[] } | null>();
+    const [refresh, setRefresh] = useState(0);
     const [note, setNote] = useState("");
     const [picked, setPicked] = useState("");
     const [busy, setBusy] = useState(false);
@@ -42,16 +44,19 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
     const [line, setLine] = useState("");
     const [slot, setSlot] = useState("body");
     const [choice, setChoice] = useState(FIRST_CHOICE);
-    // A purchase whose reply never arrived is asked for again by the same id, so it is paid once.
-    const pending = useRef<{ itemId: string; requestId: string } | null>(null);
+    const buying = useRef(false);
 
     useEffect(() => {
         let alive = true;
-        fetchCatacombsShop(me).then((next) => { if (alive) setShop(next); }).catch(() => { if (alive) setNote("The shop did not answer."); });
+        fetchCatacombsShop(me).then((next) => {
+            if (alive) setShop({ ...next, items: next.items.map(item => ({ ...item, retry: pendingCatacombsOrder(me, item.id) })) });
+        }).catch(() => { if (alive) setShop(null); });
         return () => { alive = false; };
-    }, [me]);
+    }, [me, refresh]);
 
-    const told = (reveal: CatacombsShopReveal, item: CatacombsShopShelf) => {
+    const told = (reveal: CatacombsShopReveal, item: Shelf, replayed: boolean) => {
+        if (replayed && reveal.kind === "namedRoll") return reveal.item?.name ? `You rolled ${reveal.item.name}.` : "You rolled a named piece.";
+        if (replayed && reveal.kind === "items") return `${item.name} bought.`;
         if (reveal.kind === "namedRoll") return `You rolled ${reveal.item?.name || "a named piece"}. It is in your bag.`;
         if (reveal.kind === "items") return `${item.name} bought. It is in your bag.`;
         const cards = getAllTileCards(creatorCards ?? []);
@@ -60,28 +65,33 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
         return `The pack held ${names}.${back ? ` A card you already own was turned into ${back}.` : ""}`;
     };
 
-    const buy = async (item: CatacombsShopShelf) => {
-        if (busy) return;
+    const buy = async (item: Shelf) => {
+        if (buying.current) return;
+        buying.current = true;
         setBusy(true); setNote("");
-        const requestId = pending.current?.itemId === item.id ? pending.current.requestId : newCatacombsRequestId();
-        pending.current = { itemId: item.id, requestId };
         try {
-            const reply = await buyCatacombsShop(me, { itemId: item.id, requestId, ...(item.reward.kind === "namedRoll" ? { name, flavorText: line, slot } : {}),
-                ...(item.reward.kind === "inscribedSchematic" ? { choice } : {}) });
-            pending.current = null;
-            // A bought schematic is not a drop: keep the drop card quiet for it.
-            if (item.reward.kind === "inscribedSchematic") expectGearDropReveal(choice);
-            else if (item.reward.kind === "items") expectGearDropReveal(item.reward.itemId);
-            onVersionedCharacter?.(reply.character, reply._saveVersion);
-            setShop((current) => current && { shards: reply.shards,
-                items: current.items.map((entry) => entry.id === item.id ? { ...entry, bought: reply.bought, remaining: reply.remaining } : entry) });
+            const reply = await buyCatacombsShop(me, { itemId: item.id, ...(item.reward.kind === "namedRoll" ? { name, flavorText: line, slot } : {}),
+                ...(item.reward.kind === "inscribedSchematic" ? { choice } : {}) }, item.retry);
+            // A replay can describe an earlier schematic choice. Use the item actually granted.
+            if (reply.reveal.kind === "items") expectGearDropReveal(reply.reveal.itemId);
+            const stale = onVersionedCharacter?.(reply.character, reply._saveVersion) === false;
+            if (stale) {
+                setShop(undefined);
+                setRefresh(value => value + 1);
+            } else {
+                setShop((current) => current && { shards: reply.shards,
+                    items: current.items.map((entry) => entry.id === item.id
+                        ? { ...entry, bought: reply.bought, remaining: reply.remaining, retry: null } : entry) });
+            }
             setPicked("");
-            setNote(told(reply.reveal, item));
+            setNote((reply.replayed ? "Earlier purchase confirmed. " : "") + told(reply.reveal, item, reply.replayed || stale));
         } catch (error) {
-            // A refusal spent nothing, so the next try is a new purchase.
-            if (error instanceof CatacombsError && error.status < 500) pending.current = null;
+            const retry = pendingCatacombsOrder(me, item.id);
+            setShop(current => current && { ...current,
+                items: current.items.map(entry => entry.id === item.id ? { ...entry, retry } : entry) });
+            if (!retry) setPicked("");
             setNote(error instanceof Error ? error.message : "That did not go through.");
-        } finally { setBusy(false); }
+        } finally { buying.current = false; setBusy(false); }
     };
 
     return (
@@ -102,7 +112,7 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
                             <span><b>{item.name}</b> <span className="catacombs-price">{item.cost.toLocaleString()} shards</span>
                                 <span className="catacombs-muted"><br />{item.description}{!item.unlimited && <> <span className="catacombs-stock">{item.remaining} of {item.limit.count} left this {period}.</span></>}</span></span>
                         </span>
-                        {picked !== item.id ? <button className="secondary" disabled={!!why || busy} onClick={() => { setPicked(item.id); setNote(""); }}>{why || "Buy"}</button> : (
+                        {picked !== item.id ? <button className="secondary" disabled={busy || (!!why && !item.retry)} onClick={() => { setPicked(item.id); setNote(""); }}>{item.retry ? "Resume order" : why || "Buy"}</button> : (
                             <span className="catacombs-inline catacombs-checkout">
                                 {named && <>
                                     <input aria-label="Name for the piece" placeholder="Name" value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
@@ -117,14 +127,16 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
                                     <span className="catacombs-inscribe">{INSCRIBED_CHOICES.map(({ kind, options }) => <SchematicChoice key={kind}
                                         legend={kind === "weapon" ? "Weapon effect" : "Armor effect"} options={options} value={choice} onChange={setChoice} disabled={busy} />)}</span>
                                 )}
-                                <button disabled={busy} onClick={() => void buy(item)}>{busy ? "Paying…" : `Pay ${item.cost.toLocaleString()} shards`}</button>
+                                {item.retry && <span>Retry the same order. You pay {item.cost.toLocaleString()} shards only if the first attempt did not go through.</span>}
+                                <button disabled={busy} onClick={() => void buy(item)}>{busy ? "Paying…" : item.retry ? "Retry order" : `Pay ${item.cost.toLocaleString()} shards`}</button>
                                 <button className="secondary" disabled={busy} onClick={() => setPicked("")}>Cancel</button>
                             </span>
                         )}
                     </div>
                 );
             })}
-            {!shop && !note && <p className="catacombs-muted">Opening the shop…</p>}
+            {shop === undefined && <p className="catacombs-muted">Opening the shop…</p>}
+            {shop === null && <p role="status">The shop did not answer. <button onClick={() => { setShop(undefined); setRefresh(value => value + 1); }}>Try again</button></p>}
         </section>
     );
 }

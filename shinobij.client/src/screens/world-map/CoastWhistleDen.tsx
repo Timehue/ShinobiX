@@ -23,6 +23,7 @@ export default function CoastWhistleDen({ den, disabled, children }: { den: Whis
                 <span>{busy ? "Approaching…" : `Capture the ${here.name}`}</span>
                 <small>{coastBeastKind(here) ? `${coastBeastKind(here)} · ` : ""}Whistle den</small>
             </button>}
+            {den.failed && <button type="button" disabled={busy || disabled} onClick={den.reload}>Check trail again</button>}
             {note
                 ? <p role="status">{note}</p>
                 : here && <p role="status">A {here.name} answered your whistle. It watches you from its den.</p>}

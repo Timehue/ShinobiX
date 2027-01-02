@@ -53,6 +53,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const now = Date.now();
         const result = await mutatePlayerSave<KeeperPathRecord>(playerName, ({ character }) => {
             const current = keeperPathOf(character);
+            // Node and boon IDs recur. Compare against the run inside the save
+            // mutation, including on a retry after a concurrent save.
+            if ((action !== "start" && body.runId !== undefined && body.runId !== current.run?.runId)
+                || (action === "choose-boon" && body.position !== undefined && body.position !== current.run?.position)) {
+                return { ok: false as const, status: 409, error: "The path has changed. Refresh it before choosing again." };
+            }
             let next: KeeperPathRecord | null = null;
             let refusal = "";
             let nextCharacter: Record<string, unknown> = character;

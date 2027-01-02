@@ -9,6 +9,7 @@ import { capabilityAdmissionAllowed } from "../lib/live-capability-admission";
 import { normalizeOnboardingStep } from "../lib/onboarding-step";
 import {
     buyCafeteriaMeal,
+    mealRecovery,
     CAFETERIA_MEALS,
     COOK_MATERIAL_IDS,
     COOK_RECIPES,
@@ -76,15 +77,15 @@ export function Cafeteria({
     const staminaPercent = poolPercent(character.stamina, character.maxStamina);
     const academyCafeteriaStep = normalizeOnboardingStep(character.onboardingStep) === "cafeteria";
     const academyRecoveryMealId = academyCafeteriaStep
-        ? (CAFETERIA_MEALS.find((meal) => character.ryo >= meal.cost && character.hp + meal.hp >= character.maxHp)
+        ? (CAFETERIA_MEALS.find((meal) => character.ryo >= meal.cost && character.hp + mealRecovery(character, meal).hp >= character.maxHp)
             ?? CAFETERIA_MEALS.find((meal) => character.ryo >= meal.cost))?.id
         : undefined;
 
     async function eat(mealId: CafeteriaMealId) {
-        if (busyMeal) return;
+        if (busyMeal || busyRecipe) return;
         const meal = CAFETERIA_MEALS.find((m) => m.id === mealId);
         if (!meal) return;
-        if (character.ryo < meal.cost) {
+        if (character.ryo < meal.cost && !readPendingEconomyIntent('cafeteria-meal', [character.name, mealId])) {
             alert("Not enough ryo.");
             return;
         }
@@ -99,7 +100,7 @@ export function Cafeteria({
         // Paid even if a newer save was adopted first and this commit is refused
         // as stale (the coordinator then reads the stored save back); confirm it.
         onVersionedCharacter(res.character, res._saveVersion);
-        gameToast(`${res.meal?.name ?? meal.name} restored your resources.`, { kind: "success" });
+        gameToast(res.replayed ? `Confirmed your earlier order of ${meal.name}.` : `${res.meal?.name ?? meal.name} restored your resources.`, { kind: "success" });
     }
 
     // Village Stores — cook rations (anyone, any time). The server debits the
@@ -135,7 +136,8 @@ export function Cafeteria({
     }
 
     const rationsOwned = countOwnedItem(character, RATION_ITEM_ID);
-    const hasSpoils = hasAnyCookMaterial(character);
+    const hasSpoils = hasAnyCookMaterial(character) || COOK_RECIPES.some(recipe =>
+        readPendingEconomyIntent('cook-rations', [character.name, recipe.id]));
 
     return (
         <div className="card civic-facility-screen cafeteria-screen">
@@ -182,7 +184,9 @@ export function Cafeteria({
                 {CAFETERIA_MEALS.map((meal) => {
                     const fullRestore = meal.id === "feast";
                     const copy = MEAL_COPY[meal.id];
-                    const affordable = character.ryo >= meal.cost;
+                    const recovery = mealRecovery(character, meal);
+                    const pending = !!readPendingEconomyIntent('cafeteria-meal', [character.name, meal.id]);
+                    const affordable = pending || character.ryo >= meal.cost;
                     return (
                         <article key={meal.id} className={`cafeteria-meal-card cafeteria-meal-card--${meal.id}`} data-affordable={affordable}>
                             <div className="cafeteria-meal-art art-backdrop" aria-hidden="true" style={artBackdropStyle(MEAL_ART[meal.id])}>
@@ -197,9 +201,9 @@ export function Cafeteria({
                                     <span className="cafeteria-full-restore"><GameIcon name="sparkle" size={18} /> All vitals to 100%</span>
                                 ) : (
                                     <>
-                                        <span><GameIcon name="hp" size={16} /> +{meal.hpPct}% HP</span>
-                                        <span><GameIcon name="chakra" size={16} /> +{meal.chakraPct}% Chakra</span>
-                                        <span><GameIcon name="bolt" size={16} /> +{meal.staminaPct}% Stamina</span>
+                                        <span><GameIcon name="hp" size={16} /> +{recovery.hp.toLocaleString()} HP</span>
+                                        <span><GameIcon name="chakra" size={16} /> +{recovery.chakra.toLocaleString()} Chakra</span>
+                                        <span><GameIcon name="bolt" size={16} /> +{recovery.stamina.toLocaleString()} Stamina</span>
                                     </>
                                 )}
                             </div>
@@ -207,10 +211,10 @@ export function Cafeteria({
                                 className={`${meal.id === "shinobi-meal" ? "facility-primary-action" : "facility-secondary-action"}${academyRecoveryMealId === meal.id ? " academy-click-target" : ""}`}
                                 data-academy-hint={academyRecoveryMealId === meal.id ? "Next · recover HP" : undefined}
                                 data-academy-autoscroll={academyRecoveryMealId === meal.id ? "true" : undefined}
-                                disabled={Boolean(busyMeal) || !affordable}
+                                disabled={Boolean(busyMeal) || Boolean(busyRecipe) || !affordable}
                                 onClick={() => void eat(meal.id)}
                             >
-                                <span>{busyMeal === meal.id ? "Preparing…" : affordable ? `Order ${meal.name}` : "Not enough ryo"}</span>
+                                <span>{busyMeal === meal.id ? "Preparing…" : pending ? "Retry order" : affordable ? `Order ${meal.name}` : "Not enough ryo"}</span>
                                 <strong><ShinobiCurrencyIcon name="ryo" size={19} /> {meal.cost}</strong>
                             </button>
                         </article>
@@ -240,21 +244,22 @@ export function Cafeteria({
                         {COOK_RECIPES.filter(recipe => recipe.id.startsWith('fish-rations-') || (storesOpen && !kitchenClosed)).map((recipe) => {
                             const gate = cookRecipeGate(character, recipe);
                             const busy = busyRecipe === recipe.id;
+                            const pending = !!readPendingEconomyIntent('cook-rations', [character.name, recipe.id]);
                             const reasonId = `cook-reason-${recipe.id}`;
                             return (
                                 <article key={recipe.id} className="cafe-recipe">
                                     <button
                                         type="button"
                                         className="location-button"
-                                        disabled={Boolean(busyRecipe) || Boolean(busyMeal) || (!gate.ok && !readPendingEconomyIntent('cook-rations', [character.name, recipe.id]))}
-                                        aria-describedby={gate.ok ? undefined : reasonId}
+                                        disabled={Boolean(busyRecipe) || Boolean(busyMeal) || (!gate.ok && !pending)}
+                                        aria-describedby={gate.ok || pending ? undefined : reasonId}
                                         onClick={() => void cook(recipe.id)}
                                     >
                                         {recipe.name}
                                         <br />
-                                        <small>{busy ? "Cooking…" : cookRecipeLine(recipe)}</small>
+                                        <small>{busy ? "Cooking…" : pending ? "Retry this batch" : cookRecipeLine(recipe)}</small>
                                     </button>
-                                    {gate.ok !== true && <p className="cafe-recipe-reason" id={reasonId}>{gate.reason}</p>}
+                                    {gate.ok !== true && !pending && <p className="cafe-recipe-reason" id={reasonId}>{gate.reason}</p>}
                                 </article>
                             );
                         })}

@@ -232,6 +232,20 @@ export type WandererCooldownClaim =
     | { ok: true; cooldownUntil: number }
     | { ok: false; reason: 'invalid-wanderer' | 'cooldown'; cooldownUntil?: number };
 
+/** Build the cooldown write for services that settle through the player save.
+ * A competing use between this read and the save will refuse the whole commit. */
+export async function prepareWandererUse(
+    kv: Pick<CooldownKv, 'get'>, playerName: string, wandererId: string, now: number,
+) {
+    if (!parseNaturalWandererId(wandererId)) return { ok: false, reason: 'invalid-wanderer' } as const;
+    const key = wandererUseCooldownKey(playerName, wandererId);
+    const expected = await kv.get<{ cooldownUntil?: unknown } | number>(key);
+    const until = typeof expected === 'number' ? expected : num(expected?.cooldownUntil);
+    if (until > now) return { ok: false, reason: 'cooldown', cooldownUntil: until } as const;
+    const value = { cooldownUntil: now + WANDERER_ENCOUNTER_COOLDOWN_MS };
+    return { ok: true, proof: { key, expected, value, ex: WANDERER_ENCOUNTER_COOLDOWN_SECONDS } } as const;
+}
+
 export async function claimWandererUseCooldown(
     kv: CooldownKv,
     playerName: string,

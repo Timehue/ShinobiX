@@ -327,7 +327,8 @@ test('Home reads and sends the two Tavern rooms and clan feed without crossing d
     await page.route('**/api/clan/chat/send', route => {
         const body = route.request().postDataJSON();
         sent.push({ room: body.clan, body });
-        return route.fulfill({ json: { messages: [...notes, { id: 'b', name: body.playerName, text: body.text, ts: Date.now() }] } });
+        const message = { id: 'b', name: body.playerName, text: body.text, ts: Date.now() };
+        return route.fulfill({ json: { ok: true, message, messages: [...notes, message] } });
     });
     await page.route('**/api/game-state?activeFights=1', route => route.fulfill({ json: { arenaActiveFights: [
         { battleId: 'finished', mode: 'Spar', fighters: ['Aki', 'Sora'], startedAt: Date.now() },

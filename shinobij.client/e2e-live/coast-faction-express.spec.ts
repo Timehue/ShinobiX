@@ -123,10 +123,17 @@ test('a faction that invited the player takes the pledge, and its broker sells t
     // The Trait Cord, bought twice with one request id, is charged once.
     const cord = COAST_SPECIALTY_GOODS.find((good) => good.id === 'wild:trait-cord')!;
     const order = requestId('cord');
+    const check = { action: 'check-buy', good: cord.id, requestId: order };
+    expect((await faction(request, player, check, 409)).errorCode).toBe('receipt-missing');
+    expect((await saved(request, player)).tideCoins).toBe(COINS);
     const bought = await faction(request, player, { action: 'buy', good: cord.id, requestId: order });
     expect(bought).toMatchObject({ replayed: false, tideCoins: COINS - cord.price, bought: 1 });
     const again = await faction(request, player, { action: 'buy', good: cord.id, requestId: order });
     expect(again).toMatchObject({ replayed: true, tideCoins: COINS - cord.price });
+    expect(await faction(request, player, check)).toMatchObject({
+        order: 'buy', requestId: order, goodId: cord.id, replayed: true,
+        _saveVersion: bought._saveVersion, tideCoins: COINS - cord.price, bought: 1,
+    });
     const after = await saved(request, player);
     expect(after.tideCoins).toBe(COINS - cord.price);
     expect(after.coastGoods?.['trait-cord']).toBe(1);

@@ -4,7 +4,7 @@ import { _makeMemoryKv } from '../_storage.js';
 import { extendAiFightAuthority } from './_ai-fight-extend.js';
 import { AI_FIGHT_EXTENDED_MAX_SECONDS, AI_FIGHT_TOKEN_TTL_SECONDS, aiFightTokenExpiresAt, aiFightTokenKey, type AiFightToken } from './_ai-fight-token.js';
 import { inspectAiFightRedemptionAuthority } from './_ai-fight-redemption-authority.js';
-import { worldAiActiveKey } from './_world-ai-fight.js';
+import { worldAiActiveKey, worldAiChainKey } from './_world-ai-fight.js';
 
 const MIN = 60_000;
 const NAME = 'extendfixture';
@@ -41,6 +41,35 @@ test('a fight still being played extends its token, pointer and raid reservation
     const unextended = inspectAiFightRedemptionAuthority({ character: {}, token: 'tok-1', fingerprint: 'f', mintedAt: minted,
         now: minted + 33 * MIN, date: '2026-12-16', paysReward: false });
     assert.equal(unextended.ok, false);
+});
+
+test('progress during a long world wave keeps only its own live cursor available to settle', async () => {
+    const minted = 1_000_000_000;
+    for (const state of ['same', 'later', 'different', 'closed', 'missing']) {
+        const kv = _makeMemoryKv();
+        const worldContext = { kind: 'wanderer-ambush' as const, sourceId: 'wanderer-ambush', sector: 10,
+            stage: 1, chainId: 'chain1234', displayName: 'Road Bandit', nextStage: 2 };
+        const key = worldAiChainKey(NAME, worldContext.kind, worldContext.sourceId);
+        await kv.set(aiFightTokenKey(NAME, 'tok-1'), token(minted, { worldContext }));
+        await kv.set(worldAiActiveKey(NAME), { playerName: NAME, token: 'tok-1', sessionId: 'sess-1', context: worldContext });
+        if (state !== 'missing') await kv.set(key, { ...worldContext, playerName: NAME, createdAt: minted,
+            chainId: state === 'different' ? 'chain5678' : worldContext.chainId,
+            inFlightStage: state === 'later' ? 2 : 1, nextStage: state === 'later' ? 2 : 1,
+            status: state === 'closed' ? 'closed' : 'active' });
+        const refreshes: number[] = [];
+        const store = {
+            get: kv.get.bind(kv), mget: kv.mget.bind(kv),
+            compareSet: async (...args: Parameters<typeof kv.compareSet>) => {
+                if (args[0] === key) refreshes.push(args[3]?.ex ?? 0);
+                return kv.compareSet(...args);
+            },
+        };
+        const before = await kv.get(key);
+        await extendAiFightAuthority({ sessionId: 'sess-1', ownerSlug: NAME, expiresAt: minted + 55 * MIN }, minted + 25 * MIN, store);
+        assert.equal(refreshes.length, state === 'same' ? 1 : 0, state);
+        if (state === 'same') assert.ok(refreshes[0]! >= 40 * 60);
+        assert.deepEqual(await kv.get(key), before);
+    }
 });
 
 test('the extension never outlives its cap, and never revives a consumed token', async () => {

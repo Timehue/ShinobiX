@@ -88,3 +88,12 @@ test("a bare 409 is still retried, because the create may have landed", async ()
     assert.equal(creates.length, 4);
     assert.equal(result.kind, "ambiguous");
 });
+
+test("a confirmed ranked no-contest ends ambiguous retries and does not reopen the battle", async () => {
+    let attempt = 0;
+    const { creates, fetchFn } = server(() => ++attempt === 1 ? json(503, { error: "Confirmation interrupted." })
+        : json(409, { error: "This ranked match ended as a no-contest.", errorCode: "pvp-ranked-no-contest" }));
+    const result = await createPvpSessionWithRecovery(fetchFn, "Miri", BODY, { wait: async () => undefined });
+    assert.equal(creates.length, 2);
+    assert.deepEqual(result, { kind: "rejected", error: "This ranked match ended as a no-contest." });
+});

@@ -265,6 +265,7 @@ export function ChronicleDuelBoard({
   timedTurns,
   error,
   onExit,
+  exitDisabled,
   exitLabel = "Leave table",
   eventLabel,
   onAction,
@@ -281,6 +282,7 @@ export function ChronicleDuelBoard({
   timedTurns?: boolean;
   error?: string;
   onExit?: () => void;
+  exitDisabled?: boolean;
   exitLabel?: string;
   eventLabel?: string;
   onAction: (intent: ChronicleActionIntent) => void;
@@ -903,7 +905,7 @@ export function ChronicleDuelBoard({
         <div className="chronicle-room-banner__actions">
           <small>Founding card pool · Sealed Limited Scroll</small>
           {onExit ? (
-            <button type="button" onClick={onExit}>
+            <button type="button" disabled={exitDisabled} onClick={onExit}>
               {exitLabel}
             </button>
           ) : null}

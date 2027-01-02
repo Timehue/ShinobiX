@@ -7,10 +7,9 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { LockContendedError } from '../_lock.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { isPlayerSaveVersionConflict } from '../save/_projected-write.js';
-import { saveUnchangedSince } from '../save/_save-unchanged.js';
 import { decideWandererGift, rollWandererGift, WANDERER_GIFTS_PER_DAY } from './_wanderer-gift.js';
 import {
-    claimWandererUseCooldown,
+    prepareWandererUse,
     currentWandererCooldownUntil,
     naturalWandererOffers,
     resolveNaturalWanderer,
@@ -32,7 +31,7 @@ import { MAX_WILD_SECTOR } from '../../shared/sector-geo.js';
  * recompute-server-side pattern in docs/auth-and-anti-cheat-patterns.md.
  *
  * Body: { playerName, sector?, wandererId }
- * → { ok:true, ryo, totalRyo, claimsLeft } | { ok:false, reason }
+ * A settled gift or a repeat visit carries the current versioned character.
  */
 
 function utcDateKey(): string {
@@ -80,7 +79,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         let legacyWandererId = '';
 
         type Reply = Record<string, unknown>;
-        const committed = await mutatePlayerSave<Reply>(playerName, async ({ character: char, record, saveKey }) => {
+        const committed = await mutatePlayerSave<Reply>(playerName, async ({ character: char }) => {
             const refuse = (body: Reply) => ({ ok: true as const, write: false, character: char, value: body });
             const now = Date.now();
 
@@ -99,26 +98,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return refuse({ ok: false, reason: 'invalid-wanderer' });
             }
 
-            const claimsSoFar = Math.max(0, Number((await kv.get<number>(dayKey)) ?? 0));
+            const storedClaims = await kv.get<number>(dayKey);
+            const claimsSoFar = Math.max(0, Number(storedClaims ?? 0));
             const decision = decideWandererGift(claimsSoFar);
             if (!decision.ok) {
                 return refuse({ ok: false, reason: decision.reason, claimsLeft: 0 });
             }
 
-            const hardCooldown = await claimWandererUseCooldown(kv, playerName, wandererId, now);
+            const hardCooldown = await prepareWandererUse(kv, playerName, wandererId, now);
             if (!hardCooldown.ok) {
                 return refuse({ ok: false, reason: hardCooldown.reason, cooldownUntil: hardCooldown.cooldownUntil });
             }
 
-            // Burn the daily slot after save/cooldown eligibility is verified.
-            // The save lock serializes this player's gift requests, so a full
-            // daily cap rejects above without spending this wanderer cooldown.
-            const countAfter = await kv.incr(dayKey, { ex: 25 * 60 * 60 });
-            const handBack = async () => {
-                await kv.delIfEqual(wandererUseCooldownKey(playerName, wandererId), { cooldownUntil: hardCooldown.cooldownUntil });
-                if (await kv.get<number>(dayKey) === countAfter) await kv.set(dayKey, countAfter - 1, { ex: 25 * 60 * 60 });
-            };
-            // Roll the bundle SERVER-SIDE (never trust the client) and grant it.
+            const countAfter = claimsSoFar + 1;
             const gift = rollWandererGift(Number(char.level ?? 1), Math.random);
             const rewarded = {
                 ...char,
@@ -139,19 +131,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     cooldownUntil: used.cooldownUntil,
                     moveToSector: used.moveToSector,
                 },
-                // A gift that loses its compare-and-set paid nothing: hand back
-                // the wanderer cooldown and the daily slot it spent, so the
-                // player's retry is a fresh claim rather than "cooldown". Only
-                // this player's gift path touches either key, always under this
-                // save lock.
-                onConflict: handBack,
-                // A write that failed without a confirmed commit may still have
-                // landed. Hand the cooldown and the slot back only when the stored
-                // save provably still holds the version this read; an unreadable
-                // or moved save keeps both spent, so a gift that DID land can
-                // never be claimed a second time.
-                onUnconfirmedWrite: async () => {
-                    if (await saveUnchangedSince(saveKey, record)) await handBack();
+                atomicProof: {
+                    ...hardCooldown.proof,
+                    additionalOps: [{ op: 'cas', key: dayKey, expected: storedClaims, value: countAfter, ex: 25 * 60 * 60 }],
                 },
             };
         });
@@ -159,10 +141,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (committed.status === 404) return res.status(404).json({ error: 'Your save was not found.' });
             return res.status(committed.status).json({ error: committed.error });
         }
-        const out = { status: 200, body: committed.value };
+        if (committed.value.ok === true || committed.value.reason === 'cooldown') {
+            Object.assign(committed.value, {
+                action: 'gift', wandererId, character: committed.character, _saveVersion: committed._saveVersion,
+            });
+        }
         if (committed.value.ok === true) {
             legacyWandererId = wandererId;
-            committed.value._saveVersion = committed._saveVersion;
             // Telemetry (I-19), once the gift has committed. A gift has no replay
             // branch (a retry answers "cooldown"), so this runs once per gift.
             const gift = committed.value.gift as Record<string, unknown>;
@@ -186,7 +171,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 });
             }
         }
-        return res.status(out.status).json(out.body);
+        return res.status(200).json(committed.value);
     } catch (err) {
         if (err instanceof LockContendedError || isPlayerSaveVersionConflict(err)) {
             return res.status(503).json({ error: 'Could not grant the gift. Please retry.' });

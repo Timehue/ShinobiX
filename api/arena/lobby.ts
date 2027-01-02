@@ -22,7 +22,7 @@ import { RoomInvitations } from '../_room-invitations.js';
  *   invitations / decline                 → { invitations }
  *   join    {code, inviteId, team?}       → { lobby }
  *   pets    {code, petIds:[a,b]}          → { lobby }   (ownership-validated)
- *   start   {code}  host only             → { lobby }   (seals seed + rosters)
+ *   start   {code, petIds?}  host only             → { lobby }   (seals seed + rosters)
  *   leave   {code}                        → { ok }
  *   poll    {code}  (read-only)           → { lobby }
  * GET ?code=XXXX also returns the lobby for the authed viewer.
@@ -39,6 +39,8 @@ const asTeam = (v: unknown): Team | undefined => (v === 'blue' || v === 'red' ? 
 const invitations = new RoomInvitations();
 const view = (lobby: Lobby, me: string) => ({
     ...publicView(lobby, me),
+    // Only the signed-in viewer can restore their own picks while waiting.
+    yourPetIds: findPlayerSlot(lobby, me)?.pets.map(pet => pet.id) ?? [],
     invited: me === lobby.host && lobby.state === 'lobby' ? invitations.pending(lobby.code, me) : [],
 });
 
@@ -191,6 +193,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (action === 'start') {
                 const block = startBlock(lobby, me);
                 if (block) return { status: 409, body: { error: block } };
+                // A second tab can change the locked pair after the last poll.
+                // Older clients omit the check. Always build the match from the save.
+                if (body.petIds !== undefined) {
+                    const locked = findPlayerSlot(lobby, me)!.pets;
+                    if (!Array.isArray(body.petIds) || body.petIds.length !== locked.length ||
+                        locked.some((pet, index) => pet.id !== body.petIds[index])) {
+                        return { status: 409, body: { error: 'Your locked pair changed. Check your picks before starting.' } };
+                    }
+                }
                 const occupied = lobby.slots.filter((slot) => slot.name);
                 const currentPets = await Promise.all(occupied.map(async (slot) => {
                     const save = await kv.get<{ character?: Record<string, unknown> }>(`save:${safeName(slot.name ?? '')}`);

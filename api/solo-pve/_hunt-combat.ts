@@ -1,4 +1,5 @@
 import type { WorldAiFightContext } from '../../shared/world-ai-fight.js';
+import { corneredHuntHp, enragedHuntStats } from '../../shared/hunt-opening.js';
 import type { HuntCombatAction, HuntFormation } from '../../shared/hunt-combat.js';
 import { huntHash } from '../missions/_hunt-trail.js';
 import type { PvpFighter } from '../pvp/session.js';
@@ -31,6 +32,7 @@ function fighterActor(fighter: PvpFighter, id: string, ownerSlug: string | null,
 /** The Tower record is the combat authority. The outer fight record owns the
  * existing authenticated lifecycle, move receipts, expiry and hunt settlement. */
 export function attachHuntCombat(session: SoloPveSession, context: WorldAiFightContext): void {
+    if (session.huntCombat) return;
     const formation = context.huntFormation;
     if (!formation || !context.huntRunId || (context.kind !== 'hunt-pack' && context.kind !== 'hunt-target')) return;
     const spawns = combatFormationPositions(session.sessionId, { allies: [62], enemies: [33, 57, 81].slice(0, formation.count), blockedTiles: session.environment.blockedTiles });
@@ -58,6 +60,13 @@ export function attachHuntCombat(session: SoloPveSession, context: WorldAiFightC
         actor.name = target || formation.count === 1 ? session.enemy.name : `${session.enemy.name} ${index + 1}`;
         actor.character.name = actor.name;
         actor.character.huntContractTarget = target;
+        if (target && context.huntOpening === 'cornered') {
+            actor.maxHp = corneredHuntHp(actor.maxHp);
+            actor.hp = Math.min(actor.hp, actor.maxHp);
+            Object.assign(actor.character, { hp: actor.hp, maxHp: actor.maxHp });
+        } else if (target && context.huntOpening === 'enraged') {
+            actor.character.stats = enragedHuntStats(actor.character.stats as Record<string, number>);
+        }
         if (tacticalHunt) actor.character.huntAiPolicy = HUNT_AI_POLICY;
         else delete actor.character.huntAiPolicy;
         actor.character.huntRank = rank;

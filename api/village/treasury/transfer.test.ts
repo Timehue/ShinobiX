@@ -66,6 +66,30 @@ describe('village treasury transfer settlement', () => {
         assert.equal('_saveVersion' in (first.body ?? {}), false, 'a fresh transfer must not echo the recipient version');
         assert.equal('_saveVersion' in (replay.body ?? {}), false, 'nor may the durable replay of its stored result');
         assert.ok(Number(recipient?._saveVersion) > 1, 'the recipient save was committed with a new version');
+
+        assert.equal(first.body?.requestId, body.requestId);
+        assert.equal(first.body?.recipientName, 'recipient');
+        assert.equal(first.body?.replayed, false);
+        assert.equal(replay.body?.requestId, body.requestId);
+        assert.equal(replay.body?.replayed, true);
+        const again = await post({ ...body, requestId: body.requestId + '-second' });
+        assert.equal(again.statusCode, 200);
+        assert.equal(again.body?.replayed, false);
+        assert.equal(again.body?.amount, 22);
+        assert.equal(again.body?.burned, 3);
+        assert.equal((await kv.get<{ treasury: { ryo: number } }>(VILLAGE_KEY))?.treasury.ryo, 50);
+        assert.equal((await kv.get<{ character: { ryo: number } }>(RECIPIENT_KEY))?.character.ryo, 54);
+    });
+
+    it('refuses absent or nonfinite amounts before changing either record', async () => {
+        const before = await kv.get(VILLAGE_KEY);
+        const recipient = await kv.get(RECIPIENT_KEY);
+        for (const amount of [undefined, 'not an amount', Infinity]) {
+            const result = await post({ village: 'Leaf', recipientName: 'Recipient', currency: 'ryo', amount });
+            assert.equal(result.statusCode, 400);
+        }
+        assert.deepEqual(await kv.get(VILLAGE_KEY), before);
+        assert.deepEqual(await kv.get(RECIPIENT_KEY), recipient);
     });
 
     it('keeps the idle recovery the recipient earned since their last save', { concurrency: false }, async () => {

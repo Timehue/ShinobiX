@@ -29,6 +29,7 @@ const MAX_SAMPLE_AGE_MS = 5_000;
 
 let offsetMs = 0;
 let sampled = false;
+const deadlineListeners = new Set<() => void>();
 
 /**
  * Record a server timestamp. `sentAt` (when the request left) is optional: pass
@@ -48,11 +49,37 @@ export function noteServerTime(serverNow: unknown, sentAt?: number, receivedAt: 
     const sample = stamp - reference;
     if (Math.abs(sample - offsetMs) <= OFFSET_DEADBAND_MS) return;
     offsetMs = sample;
+    for (const refresh of deadlineListeners) refresh();
 }
 
 /** Now, on the clock that minted the server's deadlines. */
 export function serverNow(): number {
     return Date.now() + offsetMs;
+}
+
+/** Report the current side of a server deadline and subsequent crossings.
+ * A clock correction can move an open panel back across the deadline. Keep
+ * one timeout per pending deadline and none while it is ready. */
+export function observeServerDeadline(deadline: number, announce: (ready: boolean) => void): () => void {
+    if (!Number.isFinite(deadline) || deadline <= 0) return () => {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let previous: boolean | undefined;
+    const refresh = () => {
+        if (timer !== undefined) clearTimeout(timer);
+        const ms = deadline - serverNow();
+        const ready = ms <= 0;
+        timer = ready ? undefined : setTimeout(refresh, Math.min(2_147_483_647, Math.ceil(ms)));
+        if (ready !== previous) {
+            previous = ready;
+            announce(ready);
+        }
+    };
+    deadlineListeners.add(refresh);
+    refresh();
+    return () => {
+        deadlineListeners.delete(refresh);
+        if (timer !== undefined) clearTimeout(timer);
+    };
 }
 
 /** How far this browser's clock sits from the server's (server − local). */

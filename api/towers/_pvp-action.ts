@@ -160,6 +160,8 @@ export async function applyTowerPvpCommand(
             return { status: 400, applied: false, replayed: false, reason: 'invalid-expected-version', match, currentVersion: command.currentVersion };
         }
         if (command.status === 'replay') {
+            // The terminal write may have committed just before an interrupted release.
+            if (isTerminalMatch(match)) terminal = match;
             return { status: 200, applied: true, replayed: true, match, currentVersion: command.currentVersion };
         }
         if (command.status === 'conflict') {

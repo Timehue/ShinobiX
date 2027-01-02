@@ -12,12 +12,11 @@ import { clanBossWeekId, clanSlug, loadClanBossWeek, resolveClanBossForClan, loa
 import { clanBossPartiesEnabled } from '../_release-flags.js';
 import {
     activePartyForPlayer,
-    addPartyInvitation,
     addPartyMember,
     canClaimPartyLeadership,
     CLAN_BOSS_PARTY_TTL,
     clearPartyMemberIndices,
-    clearPartyPlayerIndex,
+    clearDepartedPartyIndex,
     createParty,
     heartbeatParty,
     indexPartyMembers,
@@ -28,7 +27,7 @@ import {
     partyEnvelope,
     partyView,
     queueParty,
-    removePartyInvitation,
+    syncPartyInvitation,
     removePartyMember,
     snapshotForPlayer,
 } from './_party.js';
@@ -78,7 +77,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // Same 400 rule as loadPartyPlayerContext below.
             const viewer = await loadPartyViewerContext(playerName);
             if (!viewer) return res.status(400).json({ error: 'Join a clan before forming an operation party.' });
-            const current = await activePartyForPlayer(viewer.slug);
+            const current = await activePartyForPlayer(viewer.slug, false, true);
             if (current) await heartbeatParty(current.id, viewer.slug);
             res.setHeader('Cache-Control', 'private, no-store');
             return res.status(200).json(await partyEnvelope(viewer));
@@ -139,15 +138,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         if (exhausted.length) return { ok: false, status: 409, code: 'attempts-exhausted', error: exhaustedReply(exhausted).error, party };
                         const invited = party.invitedSlugs.includes(player.slug);
                         if (party.visibility !== 'public' && !invited) return { ok: false, status: 403, code: 'invite-required', error: 'That private party requires an invitation.', party };
-                        return addPartyMember(party, player, now);
+                        const added = addPartyMember(party, player, now);
+                        if (added.ok && !added.replayed) {
+                            // Reserve the player link before publishing the seat. On a
+                            // failed roster write the next locked join clears that link.
+                            await kv.set(partyPlayerKey(player.slug), partyId, { ex: CLAN_BOSS_PARTY_TTL });
+                        }
+                        return added;
                     },
                 });
-                if (joined.ok) await kv.set(partyPlayerKey(player.slug), joined.party.id, { ex: CLAN_BOSS_PARTY_TTL });
+                if (joined.ok && joined.replayed && !own && joined.party.members.some((m) => m.slug === player.slug)
+                    && ['forming', 'queued', 'starting', 'active'].includes(joined.party.status)) {
+                    await kv.set(partyPlayerKey(player.slug), joined.party.id, { ex: CLAN_BOSS_PARTY_TTL });
+                }
                 return joined;
             }, { failClosed: true });
             if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code, party: result.party ? partyView(result.party) : null });
-            await removePartyInvitation(player.slug, partyId);
-            captureServerProductEvent('clan_boss_party_state_changed', { partySizeBucket: String(result.party.members.length), stateCategory: 'joined' });
+            await syncPartyInvitation(player.slug, partyId);
+            if (!result.replayed) captureServerProductEvent('clan_boss_party_state_changed', { partySizeBucket: String(result.party.members.length), stateCategory: 'joined' });
             return res.status(200).json(await partyEnvelope(player));
         }
 
@@ -174,6 +182,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (action === 'transfer' && !['forming','queued'].includes(party.status)) return { ok: false, status: 409, code: 'party-locked', error: 'Leadership is locked during an assault.', party };
                 if (action === 'leave') return removePartyMember(party, player.slug, now);
                 if (action === 'invite') {
+                    if (party.status !== 'forming') return { ok: false, status: 409, code: 'party-not-forming', error: 'Invite clanmates while the party is forming.', party };
                     if (!leader) return { ok: false, status: 403, code: 'leader-required', error: 'Only the party leader can invite members.', party };
                     if (isNpcTarget(body.target)) return { ok: false, status: 400, code: 'invalid-clanmate', error: "You can't invite NPCs to a party.", party };
                     const target = await loadPartyPlayerContext(String(body.target ?? ''));
@@ -238,10 +247,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code, party: result.party ? partyView(result.party) : null });
 
         const target = safeName(String(body.target ?? ''));
-        if (action === 'invite' && target) await addPartyInvitation(target, partyId);
-        if (action === 'decline') await removePartyInvitation(player.slug, partyId);
-        if (action === 'leave') await clearPartyPlayerIndex(player.slug, partyId).catch(() => false);
-        if (action === 'kick' && target) await clearPartyPlayerIndex(target, partyId).catch(() => false);
+        if (action === 'invite' && target) await syncPartyInvitation(target, partyId);
+        if (action === 'decline') await syncPartyInvitation(player.slug, partyId);
+        if (action === 'leave') await clearDepartedPartyIndex(player.slug, partyId).catch(() => false);
+        if (action === 'kick' && target) await clearDepartedPartyIndex(target, partyId).catch(() => false);
         if (result.party.status === 'disbanded') await clearPartyMemberIndices(result.party);
         else await indexPartyMembers(result.party);
         if (!result.replayed && action !== 'heartbeat' && action !== 'ping') {

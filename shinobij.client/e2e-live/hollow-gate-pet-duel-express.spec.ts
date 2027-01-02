@@ -215,7 +215,7 @@ async function expectDuelOnScreen(page: Page, state: DuelState, size: number) {
 }
 
 type Dive = {
-    started: { token: string; augmentOffers: Array<{ id: string; label: string }> };
+    started: { token: string; augmentOffers: Array<{ id: string; label: string; description: string }> };
     manifest: FloorManifest;
     plan: WalkPlan;
     hound: number;
@@ -306,6 +306,10 @@ async function enterDive(page: Page, info: TestInfo, diver: Diver, host?: string
     // not move until one is sealed.
     const augments = page.getByRole('dialog', { name: 'Choose Your Hollow Gate Augment', exact: true });
     await expect(augments).toBeVisible();
+    for (const offer of started.augmentOffers) {
+        expect(offer.description.trim()).not.toBe('');
+        await expect(augments).toContainText(offer.description);
+    }
     const chosen = started.augmentOffers[0];
     const chooseReply = apiReply(page, '/api/hollow-gate/choose-augment');
     await augments.getByRole('button', { name: chosen.label }).first().click();
@@ -404,6 +408,26 @@ test('Send pet opens the server-drawn duel on the shrine, and a forfeit settles 
     // Retain the actual fight presentation as well as the post-fight shrine.
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: info.outputPath('hollow-gate-pet-duel.png'), animations: 'disabled' });
+    // Interrupt the concession before the server sees it. No dungeon
+    // settlement should be sent until the duel has actually been decided.
+    let premature = 0;
+    await page.route('**/api/hollow-gate/combat-settle', route => {
+        premature++;
+        return route.abort();
+    });
+    await page.route('**/api/pet/showdown', route => {
+        if (route.request().postDataJSON().action !== 'forfeit') return route.fallback();
+        return route.fulfill({ status: 503, json: { error: 'Interrupted' } });
+    });
+    await page.getByRole('button', { name: 'Forfeit the battle', exact: true }).click({ timeout: 45_000 });
+    const dialog = page.getByRole('alertdialog', { name: 'Forfeit the battle?' });
+    await dialog.getByRole('button', { name: 'Yes, concede' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('could not confirm your concession');
+    await expect(dialog.getByRole('button', { name: 'Yes, concede' })).toBeEnabled();
+    expect(premature).toBe(0);
+    await page.unroute('**/api/pet/showdown');
+    await page.unroute('**/api/hollow-gate/combat-settle');
+    await dialog.getByRole('button', { name: 'Keep fighting' }).click();
     await forfeitTheDuel(page, dive);
 
     // The shrine shows the defeat, and the run goes on. The settle reply's

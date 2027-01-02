@@ -408,7 +408,7 @@ export async function ensureTowerBattleLeases(input: {
 
 /** A released lease ends this account's fight for presence and retires its projection. */
 async function retireTowerPresence(kv: TowerKv, member: string, runId: string): Promise<void> {
-    await retireBattlePresence(kv, member, runId).catch(() => false);
+    await retireBattlePresence(kv, member, { kind: 'tower', sessionId: runId }).catch(() => false);
 }
 
 /** Read a well-formed Tower-owned lease for one account. */

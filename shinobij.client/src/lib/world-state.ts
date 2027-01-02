@@ -1,4 +1,5 @@
 import { leadershipNameKey } from '../../../shared/village-hush';
+import { publicTournamentSchedule, type TournamentSchedule } from '../../../shared/tournaments';
 import { setRestoredRuinFeed, setSectorBannerOwners } from './sector-banner-state';
 import { elderSeatsForTerm } from "../../../shared/village-elders";
 import { cacheVillageElders, resetVillageElders } from "./village-elder-focus";
@@ -27,9 +28,12 @@ import type { TreasuryItemStack } from "./items";
 import { villages } from "../data/sectors";
 import { isWildSector, MAX_WILD_SECTOR, WILD_SECTOR_IDS } from "../../../shared/sector-geo";
 import { resolveSectorWeather } from "../../../shared/sector-weather";
+import { clanWarReceiptIds, villageWarReceiptIds } from "../../../shared/war-receipts";
 import { VILLAGE_WAR_REWARD_MIN_DURATION_HOURS } from "../../../shared/village-war-reward-floor";
 import { setSharedProgressionDialsPayload } from "./progression-dials-store";
+import { readArenaFights } from './arena-fights';
 import { clampNumber, playerSlug } from "./utils";
+import { hasPlayerSave } from "./save-version";
 import { cleanVillageTreasury, defaultVillageTreasury, makeVillageDailyAgenda, normalizeHushAppointees, normalizeVillageDailyAgenda } from "./village-state";
 import { normalizeNoticePosts } from "./clan-notices";
 import { sharedClanWarCache } from "./clan-war-read-api";
@@ -82,6 +86,8 @@ export type ArenaTournament = {
 export type ArenaSpectatorFight = { id: string; title: string; mode: string; startedAt: number; fighters: string[]; battleId?: string; biome?: string };
 type PendingClanPetBattle = { clanName?: string; points: number; opponentName: string; createdAt: number };
 let sharedArenaTournamentCache: ArenaTournament | null = null;
+let tournamentSchedule: TournamentSchedule | null = null;
+export function loadTournamentSchedule() { return tournamentSchedule; }
 let sharedArenaActiveFightsCache: ArenaSpectatorFight[] = [];
 let sharedDojoCircuitEnabledCache = false;
 /** Fights registered locally that haven't been confirmed by the server yet.
@@ -89,7 +95,13 @@ let sharedDojoCircuitEnabledCache = false;
 const locallyRegisteredFights = new Map<string, ArenaSpectatorFight>();
 let sharedPendingClanPetBattleCache: PendingClanPetBattle | null = null;
 let sharedGameStateOwnerName = "";
-export function setSharedGameStateOwnerName(v: string) { sharedGameStateOwnerName = v; }
+let sharedOwnerClan = "";
+export function setSharedGameStateOwnerName(v: string, clan?: string) {
+    const nextClan = v && typeof clan === "string" ? clan.trim() : "";
+    if (sharedGameStateOwnerName !== v || sharedOwnerClan !== nextClan) sharedPendingClanPetBattleCache = null;
+    sharedGameStateOwnerName = v;
+    sharedOwnerClan = nextClan;
+}
 export let sharedWeeklyBossAiIdCache: string = "";
 export function setSharedWeeklyBossAiId(v: string) { sharedWeeklyBossAiIdCache = v; }
 
@@ -119,33 +131,6 @@ export function setSharedBoostEventPayload(event: unknown): void {
     sharedBoostEventPayloadCache = event ?? null;
 }
 
-export function saveArenaTournament(tournament: ArenaTournament | null) {
-    sharedArenaTournamentCache = tournament;
-    persistSharedGameState({ kind: "arenaTournament", tournament });
-}
-
-export async function finalizeArenaTournamentWinner(tournamentId: string, winnerName: string): Promise<{
-    tournament: ArenaTournament;
-    character: Character;
-    _saveVersion: number;
-} | null> {
-    if (typeof fetch === "undefined") return null;
-    const response = await fetch(GAME_STATE_API, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "arenaTournamentWinner", tournamentId, winnerName }),
-    });
-    if (!response.ok) return null;
-    const data = await response.json() as {
-        tournament?: ArenaTournament;
-        character?: Character;
-        _saveVersion?: number;
-    };
-    if (!data.tournament || !data.character || !Number.isSafeInteger(data._saveVersion)) return null;
-    sharedArenaTournamentCache = data.tournament;
-    return { tournament: data.tournament, character: data.character, _saveVersion: Number(data._saveVersion) };
-}
-
 export function loadArenaActiveFights(): ArenaSpectatorFight[] {
     return sharedArenaActiveFightsCache.filter((fight) => Date.now() - fight.startedAt < 2 * 60 * 60 * 1000);
 }
@@ -163,23 +148,31 @@ export function removeArenaFight(fightId: string) {
     persistSharedGameState({ kind: "arenaActiveFight", action: "remove", fightId });
 }
 
+function ownClanPetBattle(battle?: PendingClanPetBattle | null) {
+    if (!battle || !sharedOwnerClan || !Number.isFinite(battle.createdAt)) return null;
+    const age = serverNow() - battle.createdAt;
+    if (age < 0 || age >= 86_400_000 || !Number.isFinite(battle.points) || typeof battle.opponentName !== "string" || !battle.opponentName.trim()) return null;
+    if (battle.clanName != null && (typeof battle.clanName !== "string"
+        || sharedVillageStateKey(battle.clanName) !== sharedVillageStateKey(sharedOwnerClan))) return null;
+    return { ...battle, clanName: sharedOwnerClan };
+}
+
 export function loadPendingClanPetBattle(): PendingClanPetBattle | null {
-    const battle = sharedPendingClanPetBattleCache;
-    if (!battle || Date.now() - battle.createdAt > 24 * 60 * 60 * 1000) return null;
-    return battle;
+    return ownClanPetBattle(sharedPendingClanPetBattleCache);
 }
 
 export function savePendingClanPetBattle(battle: PendingClanPetBattle | null) {
-    sharedPendingClanPetBattleCache = battle;
-    if (sharedGameStateOwnerName) {
-        persistSharedGameState({ kind: "pendingClanPetBattle", ownerName: sharedGameStateOwnerName, battle });
-    }
+    const next = ownClanPetBattle(battle);
+    if (battle ? !next : !loadPendingClanPetBattle()) return;
+    sharedPendingClanPetBattleCache = next;
+    persistSharedGameState({ kind: "pendingClanPetBattle", clanName: sharedOwnerClan, battle: next });
 }
 
 let lastSharedGameStateSnapshot = "";
 export function hydrateSharedGameState(data: {
     villageStates?: Record<string, unknown> | (Partial<VillageState> & { village?: string })[];
     arenaTournament?: ArenaTournament | null;
+    tournamentSchedule?: TournamentSchedule | null;
     arenaActiveFights?: ArenaSpectatorFight[];
     pendingClanPetBattle?: PendingClanPetBattle | null;
     clanPetBattles?: Record<string, PendingClanPetBattle>;
@@ -225,31 +218,30 @@ export function hydrateSharedGameState(data: {
     // and api/game-state.ts ?images=1) — don't touch the cache here, or an absent
     // field would wipe the loaded portraits every poll.
     sharedArenaTournamentCache = data.arenaTournament ?? null;
-    const serverFights = Array.isArray(data.arenaActiveFights)
-        ? data.arenaActiveFights.filter((fight: ArenaSpectatorFight) => Date.now() - fight.startedAt < 2 * 60 * 60 * 1000)
-        : [];
+    tournamentSchedule = publicTournamentSchedule(data.tournamentSchedule);
+    const board = readArenaFights(data.arenaActiveFights);
+    const serverFights = (board ?? sharedArenaActiveFightsCache).filter(fight => Date.now() - fight.startedAt < 2 * 60 * 60 * 1000);
     // Merge locally-registered fights that the server hasn't reflected yet (CDN cache lag).
     // Once a fight appears on the server, remove it from local tracking.
     const serverFightIds = new Set(serverFights.map((f: ArenaSpectatorFight) => f.id));
     const now = Date.now();
     for (const [id, f] of locallyRegisteredFights) {
-        if (serverFightIds.has(id)) { locallyRegisteredFights.delete(id); continue; }
+        if (serverFightIds.has(id)) {
+            if (board) locallyRegisteredFights.delete(id);
+            continue;
+        }
         // Keep local fights for up to 60s to survive CDN staleness
         if (now - f.startedAt > 60_000) { locallyRegisteredFights.delete(id); continue; }
         serverFights.push(f);
     }
     sharedArenaActiveFightsCache = serverFights.slice(0, 20);
-    // Server returns clanPetBattles as object keyed by clan name; also support legacy singular field
-    let pendingBattle: PendingClanPetBattle | null = null;
-    if (data.pendingClanPetBattle) {
-        pendingBattle = data.pendingClanPetBattle;
-    } else if (data.clanPetBattles && typeof data.clanPetBattles === "object") {
-        const entries = Object.values(data.clanPetBattles) as PendingClanPetBattle[];
-        pendingBattle = entries.find(b => b && Date.now() - b.createdAt <= 24 * 60 * 60 * 1000) ?? null;
-    }
-    sharedPendingClanPetBattleCache = pendingBattle && Date.now() - pendingBattle.createdAt <= 24 * 60 * 60 * 1000
-        ? pendingBattle
-        : null;
+    // The public frame contains many clans. An old singular record needs
+    // its own explicit clan name because it has no enclosing clan key.
+    const clanKey = sharedVillageStateKey(sharedOwnerClan);
+    const slots = data.clanPetBattles;
+    const pending = clanKey && slots && Object.hasOwn(slots, clanKey)
+        ? slots[clanKey] : data.pendingClanPetBattle?.clanName ? data.pendingClanPetBattle : null;
+    sharedPendingClanPetBattleCache = ownClanPetBattle(pending);
     sharedWeeklyBossAiIdCache = data.weeklyBossAiId ?? "";
     sharedDojoCircuitEnabledCache = data.dojoCircuitEnabled === true;
     sharedBoostEventPayloadCache = data.boostEvent ?? null;
@@ -258,7 +250,7 @@ export function hydrateSharedGameState(data: {
     // wasted full-app re-render when the server payload is unchanged.
     const snapshot = JSON.stringify([
         sharedVillageStateCache,
-        sharedArenaTournamentCache, sharedArenaActiveFightsCache,
+        sharedArenaTournamentCache, tournamentSchedule, sharedArenaActiveFightsCache,
         sharedPendingClanPetBattleCache, sharedWeeklyBossAiIdCache,
         sharedDojoCircuitEnabledCache, sharedBoostEventPayloadCache,
         // A Railway dial flip re-renders the Training preview and mission cards.
@@ -305,7 +297,7 @@ export type VillageDailyAgenda = { date: string; tasks: VillageAgendaTask[] };
 export type VillageState = { treasury: VillageTreasury; upgrades: Record<string, number>; contributionPoints: number; notices: string[]; noticePosts: NoticePost[]; warRecords: DetailedVillageWarRecord[]; kageSystemUnlocked: boolean; firstLiberator?: string; seatedKage?: string; hushAppointees: string[]; hushEarned?: string[]; hushMembers?: string[]; elderAppointees: string[]; elderTerm?: import("../../../shared/elder-elections").ElderCouncil; kageHistory?: KageHistoryEntry[]; dailyAgenda: VillageDailyAgenda; hollowGateUnlockedUntil?: number; };
 function defaultVillageWarRecords(village: string): DetailedVillageWarRecord[] { const leadership = villageLeadership[village]; return (leadership?.pastWars ?? ["No recorded wars yet."]).map((war, index) => ({ opponent: war.replace(/^Won |^Lost |^Draw at /, ""), winner: war.startsWith("Won") ? village : war.startsWith("Lost") ? "Enemy Village" : "Draw", finalScore: index === 0 ? "112 - 88" : index === 1 ? "76 - 91" : "64 - 64", topDefender: leadership?.elders?.[index % 3] ?? "Village Guard", topAttacker: leadership?.kage ?? "Kage Council", mvpClan: index === 0 ? "Fated Reunion" : "Unclaimed", rewards: index === 0 ? "Village standing / guard medals" : "Archive record", date: index === 0 ? "Recent Season" : "Previous Season" })); }
 function defaultVillageState(village: string): VillageState { const notices = ["Town Hall upgrades are open for donation funding.", "Village Guard queue is accepting defenders."]; return { treasury: defaultVillageTreasury(), upgrades: {}, contributionPoints: 0, notices, noticePosts: normalizeNoticePosts(undefined), warRecords: defaultVillageWarRecords(village), kageSystemUnlocked: false, elderAppointees: ["", "", ""], hushAppointees: ["", "", ""], dailyAgenda: makeVillageDailyAgenda(village), hollowGateUnlockedUntil: 0 }; }
-function sharedVillageStateKey(village: string) { return village.toLowerCase().replace(/[^a-z0-9]/g, ""); }
+export function sharedVillageStateKey(village: string) { return village.toLowerCase().replace(/[^a-z0-9]/g, ""); }
 let sharedVillageStateCache: Record<string, VillageState> = {};
 /* A village's members-only fields (owner ruling 2026-10-08): the public game-state
  * frame no longer carries them, so lib/village-member-state.ts reads them from
@@ -317,14 +309,28 @@ const VILLAGE_MEMBER_FIELDS = ["treasury", "upgrades", "contributionPoints", "no
 const villageMemberFields: Record<string, Partial<VillageState>> = {};
 let villageMemberEdits = 0;
 function withMemberFields(village: string, state: Partial<VillageState>): Partial<VillageState> { return { ...state, ...villageMemberFields[sharedVillageStateKey(village)] }; }
+/** Invalidate pending reads on sign-out or village transfer. Keep the public
+ * map, leadership and war records, and remove the previous membership data. */
+export function clearVillageMemberState(): void {
+    villageMemberEdits++;
+    for (const key of Object.keys(villageMemberFields)) delete villageMemberFields[key];
+    for (const [key, state] of Object.entries(sharedVillageStateCache)) {
+        const defaults = defaultVillageState(key);
+        sharedVillageStateCache[key] = {
+            ...state, ...Object.fromEntries(VILLAGE_MEMBER_FIELDS.map(field => [field, defaults[field]])),
+        };
+    }
+}
 export function villageMemberEditCount(): number { return villageMemberEdits; }
 export function villageMemberStateLoaded(village: string): boolean { return sharedVillageStateKey(village) in villageMemberFields; }
 export function adoptVillageMemberState(village: string, fields: Partial<VillageState>, editsAtRead: number): boolean {
     if (editsAtRead !== villageMemberEdits) return false;
     const key = sharedVillageStateKey(village);
     const before = JSON.stringify(sharedVillageStateCache[key]);
-    villageMemberFields[key] = fields;
-    sharedVillageStateCache[key] = normalizeVillageState(village, { ...loadVillageState(village), ...fields });
+    const member = Object.fromEntries(VILLAGE_MEMBER_FIELDS.filter(field => field in fields).map(field => [field, fields[field]]));
+    const next = normalizeVillageState(village, { ...loadVillageState(village), ...member });
+    villageMemberFields[key] = member;
+    sharedVillageStateCache[key] = next;
     return JSON.stringify(sharedVillageStateCache[key]) !== before;
 }
 /* Village upgrades are SHARED village infrastructure bought from the treasury
@@ -402,7 +408,8 @@ export function saveVillageState(village: string, state: VillageState) {
 export function adoptVillageOrders(village: string, noticePosts: NoticePost[]): void {
     const key = sharedVillageStateKey(village);
     sharedVillageStateCache[key] = { ...loadVillageState(village), noticePosts };
-    if (villageMemberFields[key]) { villageMemberFields[key] = { ...villageMemberFields[key], noticePosts }; villageMemberEdits++; }
+    villageMemberEdits++;
+    if (villageMemberFields[key]) villageMemberFields[key] = { ...villageMemberFields[key], noticePosts };
 }
 export function adoptVillageHush(village: string, roster: { appointed: string[]; earned: string[]; members: string[] }): void {
     sharedVillageStateCache[sharedVillageStateKey(village)] = { ...loadVillageState(village), hushAppointees: roster.appointed, hushEarned: roster.earned, hushMembers: roster.members };
@@ -537,6 +544,25 @@ function normalizeVillageWar(data: Partial<VillageWar> & { villages: [string, st
 // tab. Self-describing (each row carries its village name) — populated by the
 // world-state GET, which reads village:war-standing:* and stamps the name.
 export type WarStandingRecord = { wins: number; losses: number; lastResult?: "win" | "loss"; updatedAt: number; village: string };
+/** A partial refresh cannot replace the last complete table. */
+export function villageWarRecords(value: unknown): WarStandingRecord[] | null {
+    if (!Array.isArray(value)) return null;
+    const records: WarStandingRecord[] = [];
+    const seen = new Set<string>();
+    for (const row of value) {
+        if (typeof row?.village !== "string" || !row.village.trim()
+            || !Number.isSafeInteger(row.wins) || row.wins < 0
+            || !Number.isSafeInteger(row.losses) || row.losses < 0
+            || (row.lastResult != null && row.lastResult !== "win" && row.lastResult !== "loss")
+            || (row.updatedAt != null && (!Number.isFinite(row.updatedAt) || row.updatedAt < 0))) return null;
+        const village = row.village.trim();
+        const key = village.toLowerCase();
+        if (seen.has(key)) return null;
+        seen.add(key);
+        records.push({ village, wins: row.wins, losses: row.losses, lastResult: row.lastResult ?? undefined, updatedAt: row.updatedAt ?? 0 });
+    }
+    return records;
+}
 let sharedWarStandingsCache: WarStandingRecord[] = [];
 export function loadWarStandings(): WarStandingRecord[] { return sharedWarStandingsCache; }
 
@@ -606,11 +632,8 @@ export function hydrateSharedWorldState(data: { territories?: Partial<SectorTerr
         wars[normalized.id] = normalized;
     });
     sharedVillageWarCache = wars;
-    sharedWarStandingsCache = Array.isArray(data.standings)
-        ? data.standings
-            .filter((s): s is WarStandingRecord => Boolean(s && s.village))
-            .map(s => ({ wins: Math.max(0, Math.floor(Number(s.wins ?? 0))), losses: Math.max(0, Math.floor(Number(s.losses ?? 0))), lastResult: s.lastResult, updatedAt: Number(s.updatedAt ?? 0), village: String(s.village) }))
-        : [];
+    const standings = villageWarRecords(data.standings);
+    if (standings) sharedWarStandingsCache = standings;
     // Report whether anything actually changed so the poller can skip a wasted
     // full-app re-render when the server payload is identical (common in the
     // village / when idle). The cache still updates every poll, so any re-render
@@ -731,27 +754,44 @@ export function villageWarCrateEarnedBy(
     const entry = war.contributions?.[playerSlug(String(character.name ?? ""))];
     return Number(entry?.damage) > 0 && (!entry?.side || entry.side === winner);
 }
-export function unlockVillageKageSystem(village: string, playerName: string): VillageState {
-    // POST to server — server is the single source of truth for kage status.
-    // If another player already unlocked the kage system for this village, the server
-    // returns the existing state (first liberator keeps the seat).
-    fetch('/api/village/kage', {
+/** A finale saves the personal reward first. The same idempotent request can
+ * finish the village change after a lost reply without replaying the reward. */
+export async function unlockVillageKageSystem(
+    village: string,
+    playerName: string,
+    commit: (character: Character, version: unknown) => boolean,
+    signal?: AbortSignal,
+): Promise<void> {
+    const response = await fetch('/api/village/kage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ village, playerName, action: 'unlock' }),
-    }).then(r => r.ok ? r.json() : null).then((serverState) => {
-        if (!serverState) return;
-        const latest = loadVillageState(village);
-        saveVillageState(village, normalizeVillageState(village, {
-            ...latest,
-            kageSystemUnlocked: true,
-            seatedKage: serverState.seatedKage,
-            firstLiberator: serverState.firstLiberator ?? latest.firstLiberator,
-        }));
-    }).catch(() => {});
-
-    // Leadership appears only after the server verifies liberation.
-    return loadVillageState(village);
+        signal,
+    });
+    if (!response.ok) throw new Error('The village could not confirm the story finale.');
+    const state = await response.json() as {
+        kageSystemUnlocked?: boolean; seatedKage?: string; firstLiberator?: string;
+        character?: Character; _saveVersion?: number; liberatorRewardPending?: boolean;
+    };
+    signal?.throwIfAborted();
+    if (state.kageSystemUnlocked !== true || state.liberatorRewardPending) {
+        throw new Error('Village confirmation is pending.');
+    }
+    if (state.character) {
+        if (playerSlug(state.character.name) !== playerSlug(playerName) || !Number.isSafeInteger(state._saveVersion)) {
+            throw new Error('The village returned an invalid title confirmation.');
+        }
+        commit(state.character, state._saveVersion);
+    }
+    const latest = loadVillageState(village);
+    // The seat already belongs to the server. Never publish a stale snapshot
+    // of the village's other fields while acknowledging this one action.
+    sharedVillageStateCache[sharedVillageStateKey(village)] = {
+        ...latest,
+        kageSystemUnlocked: true,
+        seatedKage: state.seatedKage,
+        firstLiberator: state.firstLiberator ?? latest.firstLiberator,
+    };
 }
 
 /*
@@ -804,7 +844,7 @@ export function __resetSettledWarClaimsForTest(): void {
     settledWarClaims.clear();
 }
 
-/** Crates the server granted, plus the versioned save its last grant wrote. */
+/** Only new grants may be mirrored. A recovered receipt can also carry a newer save. */
 export type WarCrateClaimResult = { ids: string[]; character: Character | null; _saveVersion: unknown };
 
 export async function claimServerWarCrates(
@@ -846,15 +886,21 @@ export async function claimServerWarCrates(
                 body: JSON.stringify({ playerName: character.name, warCrateId }),
             });
             if (!r.ok) continue;
-            const res = (await r.json().catch(() => null)) as { granted?: boolean; character?: Character; _saveVersion?: unknown } | null;
-            if (res) settleWarClaim(settledKey, res.granted === true);
-            if (res?.granted) {
-                result.ids.push(warCrateId);
-                // The grant is a versioned server write. Keep its save so the
-                // caller adopts that version; mirroring only the crate left the
-                // client a version behind and turned the next autosave into a 409.
-                if (res.character) { result.character = res.character; result._saveVersion = res._saveVersion; }
+            const res = await r.json() as { ok?: boolean; granted?: boolean; reason?: string; character?: Character; _saveVersion?: unknown };
+            if (res?.ok !== true || typeof res.granted !== "boolean") continue;
+            if (!res.granted && res.reason !== "already-claimed") {
+                settleWarClaim(settledKey, false);
+                continue;
             }
+            if (!hasPlayerSave(res, character.name)) continue;
+            // A retry after a lost reply may find that the crate was already
+            // opened. Recover that save without adding a replacement crate.
+            if (!res.granted && !(Array.isArray(res.character.claimedWarCrateIds)
+                && res.character.claimedWarCrateIds.includes(warCrateId))) continue;
+            settleWarClaim(settledKey, true);
+            if (res.granted) result.ids.push(warCrateId);
+            result.character = res.character;
+            result._saveVersion = res._saveVersion;
             // a definitive granted:false (server says not-winner / already-claimed / …) is respected.
         } catch {
             // Fail closed. The polling caller retries after connectivity returns.
@@ -882,31 +928,38 @@ export type ServerWarRewardClaim = {
  */
 export async function claimServerWarRewards(character: Character): Promise<ServerWarRewardClaim | null> {
     const now = Date.now();
-    const candidates = new Map<string, { kind: "village" | "clan"; warId: string }>();
+    const candidates = new Map<string, { kind: "village" | "clan"; warId: string; stamps: (string | undefined)[] }>();
     for (const war of Object.values(sharedVillageWarCache)) {
         if (!war.endedAt || now - war.endedAt > WAR_CRATE_EXPIRY_MS) continue;
         // Pair ids repeat on rematches. A settled predecessor cannot suppress
         // the next generation's MVP, consolation or contribution rewards.
         const instance = war.declarationGeneration ?? war.endedAt;
-        if (war.villages.includes(character.village)) candidates.set(`village:${war.id}:${instance}`, { kind: "village", warId: war.id });
+        if (war.villages.includes(character.village)) candidates.set(`village:${war.id}:${instance}`, {
+            kind: "village", warId: war.id,
+            stamps: [war.warCrateId, war.loserCrateId, ...Object.values(villageWarReceiptIds(war))],
+        });
     }
     if (character.clan) {
         for (const war of Object.values(sharedClanWarCache)) {
             if (!war.endedAt || now - war.endedAt > WAR_CRATE_EXPIRY_MS) continue;
-            if (war.clans.includes(character.clan)) candidates.set(`clan:${war.id}`, { kind: "clan", warId: war.id });
+            if (war.clans.includes(character.clan)) candidates.set(`clan:${war.id}`, {
+                kind: "clan", warId: war.id,
+                stamps: [war.warCrateId, ...Object.values(clanWarReceiptIds(war.id, character.clan, character.name))],
+            });
         }
     }
     if (candidates.size === 0) return null;
 
     let latest: Character | null = null;
-    let latestSaveVersion: unknown;
+    let latestSaveVersion = -1;
     let granted = false;
     let crates = 0;
     let mvp = false;
     let consolation = false;
     let lifetimeDamage = 0;
     let purse = 0;
-    for (const [claimId, candidate] of candidates) {
+    const held = new Set(character.claimedWarCrateIds ?? []);
+    for (const [claimId, { stamps, ...candidate }] of candidates) {
         const settledKey = warClaimKey(character, claimId);
         if (warClaimSettled(settledKey)) continue;
         try {
@@ -916,15 +969,21 @@ export async function claimServerWarRewards(character: Character): Promise<Serve
                 body: JSON.stringify({ playerName: character.name, ...candidate }),
             });
             if (!response.ok) continue;
-            const result = await response.json() as Partial<ServerWarRewardClaim>;
-            settleWarClaim(settledKey, result.granted === true);
-            // A no-op claim returns the stored save unchanged; adopting it could
-            // only paint over unsaved local edits, so commit granted claims only.
-            if (result.character && result.granted === true) {
+            const result = await response.json() as Partial<ServerWarRewardClaim> & { ok?: boolean };
+            if (result?.ok !== true || typeof result.granted !== "boolean" || !hasPlayerSave(result, character.name)) continue;
+            settleWarClaim(settledKey, result.granted);
+            // The server may have paid before the previous reply was lost.
+            // Recover the exact saved payment without announcing another grant.
+            if (!result.granted) {
+                const paid = result.character.claimedWarCrateIds;
+                if (!Array.isArray(paid) || !stamps.some(id => id && !held.has(id) && paid.includes(id))) continue;
+            }
+            if (result._saveVersion > latestSaveVersion) {
                 latest = result.character;
                 latestSaveVersion = result._saveVersion;
             }
-            granted ||= result.granted === true;
+            if (!result.granted) continue;
+            granted = true;
             crates += Number(result.crates ?? 0);
             mvp ||= result.mvp === true;
             consolation ||= result.consolation === true;
@@ -946,7 +1005,7 @@ export async function claimServerWarRewards(character: Character): Promise<Serve
  */
 export function applyWarCrateGrants(character: Character, warCrateIds: string[]): { character: Character; count: number } {
     const claimed = new Set(character.claimedWarCrateIds ?? []);
-    const fresh = warCrateIds.filter((id) => !claimed.has(id));
+    const fresh = [...new Set(warCrateIds)].filter((id) => typeof id === "string" && id.trim() && !claimed.has(id));
     if (fresh.length === 0) return { character, count: 0 };
     return {
         character: {
@@ -958,10 +1017,6 @@ export function applyWarCrateGrants(character: Character, warCrateIds: string[])
         count: fresh.length,
     };
 }
-
-// Weekly world-boss scheduling (seeded boss pick + spawn window + status)
-// extracted to ./lib/weekly-boss. weeklyBossSchedule is imported back near the
-// top of this file; it was not part of the public "../App" surface.
 
 // (Removed: patchPlayerSaveCharacter + grantCurrencyToPlayer /
 // grantInventoryItemToPlayer — the cross-player save-write gift paths that

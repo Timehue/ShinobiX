@@ -7,6 +7,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Character } from "../types/character";
+import { capturePlayerSession } from "../authFetch";
+import { hasPlayerSave } from "../lib/save-version";
 import { visiblePoll } from "../lib/poll";
 import {
     HILL_ACTIVE_MS, HILL_CAPTURE_MS, HILL_CHALLENGE_MS, HILL_MATCH_MS, HILL_NOTICE_MS, HILL_POINT_MS, HILL_ROSTER, HILL_WIN_POINTS, HILLS, type HillSide,
@@ -18,14 +20,38 @@ type Match = {
     clans: Record<HillSide, string>; rosters: Record<HillSide, string[]>;
     answerBy: number; startsAt?: number; endsAt?: number;
     points: Record<HillSide, number>; hill: { name: string; index: number } | null; holder: HillSide | null;
-    winner?: HillSide | "draw"; harvest: "open" | "taken" | null;
+    winner?: HillSide | "draw"; harvest: "open" | "taken" | "daily-paid" | null;
 };
-type View = { clan: { name: string; canLead: boolean; members: string[] } | null; matches: Match[]; rule: { roster: number; deposit: { items: Array<{ name: string; count: number }>; tideCoins: number } } };
+type View = { clan: { name: string; canLead: boolean; members: string[] } | null; matches: Match[]; rule: { roster: number; deposit: { items: Array<{ itemId: string; name: string; count: number }>; tideCoins: number } } };
 
 const OPEN = ["challenged", "scheduled", "live"];
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const minutes = (ms: number) => Math.round(ms / 60_000);
 const seconds = (ms: number) => Math.round(ms / 1000);
+
+const text = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+const amount = (v: number) => Number.isSafeInteger(v) && v >= 0;
+function readableHill(hill?: View): hill is View {
+    const rule = hill?.rule;
+    return !!hill && rule?.roster === HILL_ROSTER && Array.isArray(rule.deposit?.items)
+        && rule.deposit.items.length > 0 && rule.deposit.items.every(i => text(i?.itemId) && text(i.name) && amount(i.count))
+        && amount(rule.deposit.tideCoins)
+        && (hill.clan === null || (text(hill.clan?.name) && typeof hill.clan.canLead === "boolean"
+            && Array.isArray(hill.clan.members) && hill.clan.members.every(text)))
+        && Array.isArray(hill.matches) && hill.matches.every(m =>
+            text(m?.id) && text(m.status) && (m.side === "challenger" || m.side === "defender")
+            && (!m.hill || text(m.hill.name)) && Number.isFinite(m.answerBy)
+            && (m.status !== "done" || ["draw", "challenger", "defender"].includes(m.winner ?? ""))
+            && (["challenger", "defender"] as const).every(side => text(m.clans?.[side]) && amount(m.points?.[side])
+                && Array.isArray(m.rosters?.[side]) && m.rosters[side].every(text)));
+}
+
+function confirmedHarvest(data: { items?: View["rule"]["deposit"]["items"]; tideCoins?: number }, hill: View, id: unknown) {
+    const { items, tideCoins } = hill.rule.deposit;
+    return hill.matches.some(match => match.id === id && match.harvest === "taken")
+        && data.tideCoins === tideCoins && Array.isArray(data.items) && data.items.length === items.length
+        && items.every(i => data.items!.some(item => item?.itemId === i.itemId && item.count === i.count));
+}
 
 function Roster({ members, picked, setPicked }: { members: string[]; picked: string[]; setPicked: (names: string[]) => void }) {
     return <fieldset className="coast-record-checks"><legend>Name {HILL_ROSTER} members ({picked.length} named)</legend>
@@ -48,33 +74,66 @@ export default function CoastHill({ character, commit }: { character: Character;
     const commitRef = useRef(commit);
     useEffect(() => { commitRef.current = commit; }, [commit]);
     const alive = useRef(true);
-    useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+    const writing = useRef(false);
+    const request = useRef(0);
+    const rosterFor = useRef("");
+    useEffect(() => {
+        // Invalidate work from a previous mount before accepting responses again.
+        request.current++;
+        alive.current = true;
+        return () => { alive.current = false; };
+    }, []);
 
     const playerName = character.name;
     const ask = useCallback(async (body: Record<string, unknown>) => {
+        const ticket = ++request.current;
+        const current = capturePlayerSession();
         const response = await fetch("/api/coast/hill", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerName, ...body }), signal: AbortSignal.timeout(12_000) });
         const data = await response.json().catch(() => null);
-        if (!alive.current) return { ok: false, data: null };
-        if (data?.hill) { setView(data.hill); setFailed(false); }
-        if (data?.character) commitRef.current(data.character, data._saveVersion);
-        return { ok: response.ok, data };
+        if (!alive.current || ticket !== request.current || !current()) return null;
+        const hill = data?.hill;
+        if (!response.ok || data?.ok !== true || !readableHill(hill)
+            || (body.action === "harvest" && (!hasPlayerSave(data, playerName) || !confirmedHarvest(data, hill, body.id)))) {
+            return { ok: false, data };
+        }
+        // A poll can replace an incoming challenge or remove a member while
+        // the roster is open. No invisible selection can count toward four.
+        const clan = hill.clan;
+        const open = hill.matches.find((match: Match) => OPEN.includes(match.status));
+        const scope = clan?.canLead ? JSON.stringify([clan.name, open?.id]) : "";
+        if (scope !== rosterFor.current) {
+            rosterFor.current = scope;
+            setPicked([]);
+        } else if (clan?.canLead) {
+            setPicked(names => names.every(name => clan.members.includes(name))
+                ? names : names.filter(name => clan.members.includes(name)));
+        }
+        setView(hill);
+        setFailed(false);
+        if (body.action === "harvest") commitRef.current(data.character, data._saveVersion);
+        return { ok: true, data };
     }, [playerName]);
 
     const act = async (body: Record<string, unknown>, done: string) => {
-        if (busy) return;
+        if (writing.current) return;
+        writing.current = true;
         setBusy(true);
-        const { ok, data } = await ask(body).catch(() => ({ ok: false, data: null }));
+        const result = await ask(body).catch(() => null);
+        writing.current = false;
         if (!alive.current) return;
         setBusy(false);
-        setNote(ok ? done : data?.error ?? "That did not go through. Try again.");
-        if (ok) setPicked([]);
+        setNote(result?.ok ? done : typeof result?.data?.error === "string" && result.data.error || "Could not confirm that action. Check the hill record and try again.");
+        if (result?.ok) setPicked([]);
     };
 
     const running = !!view?.matches.some(match => match.status === "live" || match.status === "scheduled");
     const waiting = !!view?.matches.some(match => OPEN.includes(match.status));
-    useEffect(() => visiblePoll(() => ask({}).then(({ data }) => { if (!data?.hill && alive.current) setFailed(true); }).catch(() => { if (alive.current) setFailed(true); }),
-        running ? 2_000 : 15_000, 0.1, { immediate: true }), [ask, running]);
+    useEffect(() => visiblePoll(async () => {
+        if (writing.current) return;
+        const result = await ask({}).catch(() => ({ ok: false }));
+        if (result && !result.ok && alive.current && !writing.current) setFailed(true);
+    }, running ? 2_000 : 15_000, 0.1, { immediate: true }), [ask, running]);
     // The countdowns tick each second on their own; only the score needs the server.
     useEffect(() => {
         if (!waiting) return;
@@ -92,6 +151,7 @@ export default function CoastHill({ character, commit }: { character: Character;
     return <section aria-label="King of the Hill" className="coast-record-part">
         <h3>King of the Hill</h3>
         <p>{view.rule.roster} of your clan stand against {view.rule.roster} of theirs. One of the {HILLS.length} hills is active at a time, for {minutes(HILL_ACTIVE_MS)} minutes each. Stand on it alone for {seconds(HILL_CAPTURE_MS)} seconds to take it, then hold it to score a point every {seconds(HILL_POINT_MS)} seconds. The first clan to {HILL_WIN_POINTS} wins. Otherwise the higher score after {minutes(HILL_MATCH_MS)} minutes wins. The winners take the first harvest of the High Sill iron ledge: {deposit}. It pays each player once a day.</p>
+        {failed && <p role="status">The hill record has not refreshed. Checking again…</p>}
         {note && <p role="status">{note}</p>}
         {view.matches.map(match => <div key={match.id} className="coast-room-duty">
             <h4>{name("challenger", match)} against {name("defender", match)}</h4>
@@ -114,6 +174,7 @@ export default function CoastHill({ character, commit }: { character: Character;
                 <button type="button" disabled={busy} onClick={() => void act({ action: "harvest", id: match.id }, `You took ${deposit} from the ledge.`)}>Take the first harvest</button>
             </>}
             {match.harvest === "taken" && <p className="hint">You took your harvest.</p>}
+            {match.harvest === "daily-paid" && <p className="hint">You already harvested the ledge today. The daily limit resets at midnight UTC.</p>}
             {view.clan!.canLead && match.status === "challenged" && match.side === "defender" && <>
                 <Roster members={view.clan!.members} picked={picked} setPicked={setPicked} />
                 <div className="coast-work-actions">

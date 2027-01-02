@@ -39,6 +39,7 @@ beforeEach(async () => {
     for (const pattern of [
         'save:huntjourney*',
         'missions:progress:huntjourney*',
+        'missions:apex-kill:huntjourney*',
         'missions:newbie-daily:huntjourney*',
         'ai-fight-token:huntjourney*',
         'world-ai-active:huntjourney*',
@@ -484,6 +485,62 @@ describe('sealed hunt handler journey', () => {
         assert.notEqual(reaccept.body?.claimedToday, true);
         assert.ok(reaccept.body?.state);
         assert.equal((reaccept.body?.state as Record<string, unknown>).missionId, MISSION_ID);
+        const beforeKill = await post(claimHandler, player, { missionType: 'hunt', missionId: MISSION_ID });
+        assert.equal(beforeKill.body?.applied, false, 'a fresh run cannot reuse the previous kill');
+        let lead = state(reaccept);
+        for (let stage = 0; stage < 2; stage++) {
+            const sector = Number(lead.sector);
+            await moveTo(player, sector);
+            const safe = serverHuntSign(MISSION_ID, stage, player).choices.find(
+                choice => choice.outcome.advances && choice.outcome.ambushChance === 0,
+            );
+            assert.ok(safe);
+            const step = await post(trailHandler, player, { action: 'choose', missionId: MISSION_ID, choiceId: safe.id, sector });
+            assert.equal(step.statusCode, 200, JSON.stringify(step.body));
+            lead = state(step);
+        }
+        assert.equal(lead.ready, true);
+        await moveTo(player, Number(lead.sector));
+        const newTarget = await startWorld(player, { ...targetDescriptor, sector: Number(lead.sector) });
+        await playHuntToVictory(player, String(newTarget.body?.sessionId));
+        const newVictory = await post(reportHandler, player, { aiFightToken: newTarget.body?.token });
+        assert.equal(newVictory.body?.outcome, 'win');
+        const newClaim = await post(claimHandler, player, { missionType: 'hunt', missionId: MISSION_ID });
+        assert.equal(newClaim.body?.applied, true, String(newClaim.body?.reason));
+        const paidAgain = newClaim.body?.character as Record<string, unknown>;
+        assert.ok(Number(paidAgain.ryo) > paidRyo);
+        assert.equal(paidAgain.dailyHuntsCompleted, 2);
+        const retry = await post(claimHandler, player, { missionType: 'hunt', missionId: MISSION_ID });
+        assert.equal(retry.body?.applied, false);
+        assert.equal((retry.body?.character as Record<string, unknown>).ryo, paidAgain.ryo);
+
+    });
+
+    it('keeps an older paid trail closed even if its target still appears defeated', async () => {
+        const player = 'huntjourneyoldpaid';
+        await seedPlayer(player);
+        const receipt = `${new Date().toISOString().slice(0, 10)}:hunt:${MISSION_ID}`;
+        await patchSave(player, save => ({
+            ...save,
+            acceptedMissionIds: [MISSION_ID],
+            missionProgress: { [MISSION_ID]: 3 },
+            character: {
+                ...(save.character as Record<string, unknown>),
+                claimedServerMissions: [receipt],
+                serverHuntTrails: {
+                    [MISSION_ID]: {
+                        missionId: MISSION_ID, runId: '0123456789abcdef0123456789abcdef', acceptedAt: Date.now(),
+                        progress: 2, quality: 0, targetDefeated: true, targetProofId: 'previous-kill',
+                    },
+                },
+            },
+        }));
+        const restored = await post(trailHandler, player, { action: 'accept', missionId: MISSION_ID });
+        assert.equal(state(restored).runId, '0123456789abcdef0123456789abcdef');
+        const attempt = await post(claimHandler, player, { missionType: 'hunt', missionId: MISSION_ID });
+        assert.equal(attempt.body?.reason, 'already-claimed-today');
+        assert.equal(attempt.body?.applied, false);
+        assert.equal((attempt.body?.character as Record<string, unknown>).ryo, 50);
     });
 
     it('rejects a forged generic hunt-kill receipt without the sealed trail target proof', async () => {
@@ -530,6 +587,8 @@ describe('sealed hunt handler journey', () => {
         assert.equal((won.body?.worldContext as Record<string, unknown>).finalStage, true);
         const replay = await post(reportHandler, player, { aiFightToken: token });
         assert.equal(replay.statusCode, 200);
+        assert.equal(won.body?.replayed, false);
+        assert.equal(replay.body?.replayed, true);
         assert.equal((replay.body?.worldContext as Record<string, unknown>).stage, 0);
         const recovery = await post(startHandler, player, { resumeWorldFight: true });
         assert.equal(recovery.statusCode, 404);
@@ -541,5 +600,71 @@ describe('sealed hunt handler journey', () => {
         const character = save?.character as Record<string, unknown>;
         assert.equal((character.worldAiChainWins as unknown[]).length, 1);
         assert.equal((character.worldAiChainHeals as unknown[] | undefined)?.length ?? 0, 0);
+    });
+});
+
+describe('Apex week rollover', () => {
+    const monday = Date.parse('2027-01-04T00:00:00Z');
+
+    async function prepareMaxRankHunter(player: string) {
+        await seedPlayer(player);
+        await patchSave(player, save => ({ ...save, character: {
+            ...save.character as Record<string, unknown>, hunterRank: 5, level: 100,
+        } }));
+    }
+
+    async function claim(player: string) {
+        const result = await post(claimHandler, player, { missionType: 'apex', missionId: 'apex-weekly' });
+        assert.equal(result.statusCode, 200, JSON.stringify(result.body)?.slice(0, 260));
+        return result.body!;
+    }
+
+    async function proveWin(player: string, weekKey: string) {
+        const { apexBeastForWeek, apexKillReceiptKey } = await import('./_apex-contract.js');
+        await kv.set(apexKillReceiptKey(player, weekKey), {
+            playerName: player, weekKey, apexAiId: apexBeastForWeek(weekKey).apexAiId,
+            at: monday + (weekKey === '2026-W53' ? -30_000 : 30_000),
+        });
+    }
+
+    for (const olderFirst of [true, false]) {
+        it(`pays both weeks once when ${olderFirst ? 'the grace week' : 'the current week'} settles first`, async t => {
+            t.mock.timers.enable({ apis: ['Date'], now: monday + 60_000 });
+            const player = olderFirst ? 'huntjourneygrace' : 'huntjourneynew';
+            await prepareMaxRankHunter(player);
+            await proveWin(player, '2026-W53');
+            if (!olderFirst) await proveWin(player, '2027-W01');
+            const first = await claim(player);
+            assert.equal(first.applied, true);
+            assert.equal((first.character as { apexWeekClaimed: string }).apexWeekClaimed, olderFirst ? '2026-W53' : '2027-W01');
+            if (olderFirst) await proveWin(player, '2027-W01');
+            const second = await claim(player);
+            assert.equal(second.applied, true);
+            const afterBoth = await kv.get<{ character: Record<string, unknown> }>(`save:${player}`);
+            // A late report or a failed receipt cleanup must never reopen a paid week.
+            await proveWin(player, '2026-W53');
+            await proveWin(player, '2027-W01');
+            assert.equal((await claim(player)).applied, false);
+            assert.deepEqual(await kv.get(`save:${player}`), afterBoth);
+            assert.equal(afterBoth?.character.apexWeekClaimed, '2027-W01');
+        });
+    }
+
+    it('a sealed Sunday victory reported on Monday belongs to the old week', async t => {
+        const player = 'huntjourneymidnight';
+        t.mock.timers.enable({ apis: ['Date'], now: monday - 75_000 });
+        await prepareMaxRankHunter(player);
+        const { apexBeastForWeek, apexKillReceiptKey } = await import('./_apex-contract.js');
+        const opponentId = apexBeastForWeek('2026-W53').apexAiId;
+        const started = await post(startHandler, player, { battleKind: 'raidAi', opponentId });
+        assert.equal(started.statusCode, 200, JSON.stringify(started.body)?.slice(0, 240));
+        t.mock.timers.setTime(monday - 30_000);
+        await terminalize(String(started.body?.sessionId), 'win', 'apex');
+        t.mock.timers.setTime(monday + 15_000);
+        const report = await post(reportHandler, player, { aiFightToken: started.body?.token });
+        assert.equal(report.statusCode, 200, JSON.stringify(report.body)?.slice(0, 240));
+        assert.equal(await kv.get(apexKillReceiptKey(player, '2027-W01')), null);
+        assert.ok(await kv.get(apexKillReceiptKey(player, '2026-W53')));
+        assert.equal((await claim(player)).applied, true);
     });
 });

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { isCleanText as isCleanClanText, sanitizeUserText, TEXT_LIMITS } from './_text-moderation.js';
 import { cleanTreasuryItems } from './_treasury-donate.js';
 import { safeName } from './_utils.js';
@@ -52,6 +53,21 @@ const MEMBER_COUNTER_FIELDS = [
     ['eventContrib', 'clanEventContrib'],
     ['missionContrib', 'clanMissionContrib'],
 ] as const;
+
+/** Show the member the credits committed after membership offsets and raid awards. */
+export function clanSyncReceipt(committed: unknown, owner: string | null) {
+    const members = (committed as ClanBlob | null)?.members;
+    const row = owner && Array.isArray(members)
+        ? members.find(member => safeName(String(member?.name ?? '')) === owner) : null;
+    if (!row || typeof row.month !== 'string'
+        || !MEMBER_COUNTER_FIELDS.every(([key]) => Number.isSafeInteger(row[key]) && Number(row[key]) >= 0)) {
+        return { ok: true };
+    }
+    return { ok: true, memberCounts: {
+        name: owner, month: row.month, battleContrib: row.battleContrib,
+        eventContrib: row.eventContrib, missionContrib: row.missionContrib,
+    } };
+}
 
 function pinMemberCounters(
     incomingMembers: Record<string, unknown>[],
@@ -243,6 +259,48 @@ function callerRole(blob: ClanBlob | null, callerName: string): string {
     return ''; // ordinary member
 }
 
+// A hall refresh must use the roster under the clan lock. In particular, a
+// founder reading before a kick must never replay that member on refresh.
+// These request fields are consumed here and never become save fields.
+const HALL_FIELDS = ['members', 'joinRequests', 'notices', 'roleOverrides', 'recruitment'] as const;
+export function prepareClanEdit(
+    stored: ClanBlob | null, request: ClanBlob, ctx: ClanContext,
+): { update: ClanBlob; checked: boolean } | { error: string } {
+    const sync = Object.hasOwn(request, '_syncMember');
+    if (!sync && !Object.hasOwn(request, '_clanBase')) return { update: request, checked: false };
+    if (!stored) return { error: 'This clan no longer exists.' };
+    const update: ClanBlob = { name: stored.name, village: stored.village, founderName: stored.founderName };
+    const members = Array.isArray(stored.members) ? stored.members : [];
+    const changed = { error: 'The clan changed. Reopen the hall and review the latest entries.' };
+    if (sync) {
+        const row = request._syncMember as Record<string, unknown> | null;
+        const owner = safeName(String(row?.name ?? ''));
+        const self = members.find(m => safeName(String(m?.name ?? '')) === owner);
+        if (!self || !owner || owner !== ctx.callerName || !ctx.callerCharacter
+            || typeof row?.specialty !== 'string' || members.length > MAX_MEMBERS) return changed;
+        // pinMemberCounters replaces the level, month and counters with the
+        // caller's stored values. Preserve fields managed by other endpoints.
+        update.members = members.map(m => m !== self ? m : {
+            ...self, village: ctx.callerCharacter!.village, specialty: row.specialty,
+            isFounder: safeName(String(stored.founderName ?? '')) === owner,
+            level: 0, month: '', battleContrib: 0, eventContrib: 0, missionContrib: 0,
+        });
+    } else {
+        const base = request._clanBase as Record<string, unknown> | null;
+        if (!base || base.createdAt !== (stored.createdAt ?? null)) return changed;
+        for (const field of HALL_FIELDS) {
+            if (!Object.hasOwn(request, field)) continue;
+            if (!isDeepStrictEqual(base[field], stored[field] ?? null)) return changed;
+            update[field as string] = request[field];
+        }
+        if (request.roleOverrides && !isDeepStrictEqual(base.members, stored.members ?? null)) return changed;
+        if (Array.isArray(request.members) && request.members.length > MAX_MEMBERS) return { error: 'The clan roster is full.' };
+        if (Array.isArray(request.joinRequests) && request.joinRequests.length > MAX_JOIN_REQUESTS) return { error: 'The clan request list is full.' };
+        if (Array.isArray(request.notices) && request.notices.length > MAX_NOTICES) return { error: 'The notice board is full.' };
+    }
+    return { update, checked: true };
+}
+
 /**
  * Audit-validate an incoming clan-save write against the existing blob.
  * Returns the merged next-state and any suppressed-field reasons.
@@ -251,7 +309,7 @@ export function validateClanSaveWrite(
     existing: ClanBlob | null,
     incoming: ClanBlob,
     ctx: ClanContext,
-): { next: ClanBlob; suppressed: string[] } {
+): { next: ClanBlob; suppressed: string[]; blocked: boolean } {
     const suppressed: string[] = [];
     const prev: ClanBlob = existing ?? {};
     const next: ClanBlob = { ...prev, ...incoming };
@@ -639,7 +697,7 @@ export function validateClanSaveWrite(
                 }
                 // A new post needs its author to be the caller. An EMPTY author
                 // used to skip this check, so any writer could post anonymously.
-                if (!lower(post.author) || lower(post.author) !== ctx.callerName) {
+                if (!ctx.callerName || safeName(String(post.author ?? '')) !== ctx.callerName) {
                     suppressed.push(`clan notice rejected (author "${lower(post.author)}" ≠ caller)`);
                     continue;
                 }
@@ -658,6 +716,9 @@ export function validateClanSaveWrite(
         }
     }
 
+    // A stale war can finish on a successful edit. Keep that diagnostic
+    // separate from refused fields when acknowledging the write.
+    const blocked = suppressed.length > 0;
     // ── Lazy-finalize stale activeWar ───────────────────────────────
     // Independent of the write: if the resulting blob has an activeWar
     // whose endsAt is > ACTIVE_WAR_GRACE_MS in the past, move it into
@@ -692,5 +753,5 @@ export function validateClanSaveWrite(
         }
     }
 
-    return { next, suppressed };
+    return { next, suppressed, blocked };
 }

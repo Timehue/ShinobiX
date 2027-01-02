@@ -8,11 +8,11 @@ import { usePlayerSaveCoordinator } from "./lib/use-player-save-coordinator";
 import { decideBootBattleRecovery } from "./lib/boot-battle-recovery";
 import { towerBattleRecoveryScreen } from "./lib/arena-navigation";
 import { usePlayerSaveState, isContentAdminName as snapshotContentAdminName, savedJutsuPool as restoredJutsuPool } from './lib/use-player-save-state';
-import { retireStalePetDuel } from "./lib/pet-duel-legacy-challenge";
+import { petInvitationEntry } from "./lib/pet-duel-legacy-challenge";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 /* eslint-disable react-hooks/exhaustive-deps */
 import type * as React from "react";
-import { installAuthFetch, setActivePlayer, setActiveToken, setAdminSession, SESSION_EXPIRED_EVENT } from "./authFetch";
+import { capturePlayerSession, installAuthFetch, setActivePlayer, setActiveToken, setAdminSession, SESSION_EXPIRED_EVENT } from "./authFetch";
 import { isReleaseSafeClientEvent } from "./lib/release-safe-content";
 import { canonicalNarrativeEvent, isReservedNarrativeId, sameNarrativeArtwork } from "./lib/canonical-narrative";
 import { GameAlertHost, GameConfirmHost, GamePasswordPromptHost, gameConfirm } from "./components/GameAlert";
@@ -31,7 +31,7 @@ import { SessionExpiredModal } from "./components/SessionExpiredModal";
 import { startBootGateWatchdog } from "./lib/boot-gate-watchdog";
 import { ScreenErrorBoundary } from "./components/ScreenErrorBoundary";
 import { ProfessionGate } from "./components/ProfessionGate";
-import { ScreenLoadingFallback } from "./components/ScreenLoadingFallback";
+import { ScreenLoadingFallback, ScreenStatus } from "./components/ScreenLoadingFallback";
 import { SessionRestoreView } from "./components/SessionRestoreView";
 import { needsPetIncubator, showsCircuitReturn } from "./lib/signed-in-overlays";
 import { ScreenReadyProbe } from "./components/ScreenReadyProbe";
@@ -44,28 +44,29 @@ import {
     flushRaidReportOutbox,
     postPvpRaidReport,
     requireRaidReportAcknowledgement,
-    type RaidReportDrainResult,
+    watchRaidReports,
+    type RaidReportPresentation,
 } from "./lib/raid-report-outbox";
 import { requestAiFight } from "./lib/ai-fight-request";
-import type { FieldExploreProgress } from "./lib/world-reward-api";
-import { useEndlessTowerActions } from "./lib/use-endless-tower-actions";
-import { clearSavePreview, readSavePreview, writeSavePreview } from "./lib/save-preview";
+import { createFieldExploreRecorder } from "./lib/field-exploration";
+import { readSavePreview, writeSavePreview } from "./lib/save-preview";
 import { setBootKind as perfSetBootKind, notifyScreen as perfNotifyScreen, notifyRestoreComplete as perfNotifyRestoreComplete } from "./lib/perfTelemetry";
-import { lazyWithRetry, retryDynamicImport } from "./lib/lazyWithRetry";
+import { cacheDynamicImport, lazyWithRetry, retryDynamicImport } from "./lib/lazyWithRetry";
 import { pullSharedAdminSnapshots, rememberSharedAdminItems } from "./lib/shared-admin-items";
 import { runSingleFlight } from "./lib/single-flight";
 import { adoptSaveVersion } from "./lib/save-version";
-import { accountKey, forgetAccountToken, loadPlayerAccounts, normalizePendingTravel, rememberAccountToken, savePlayerAccounts } from "./lib/player-accounts";
+import { accountKey, forgetAccountToken, loadPlayerAccounts, normalizePendingTravel, rememberAccountToken, renewActivePlayerToken, savePlayerAccounts } from "./lib/player-accounts";
 // Types only — the tile resolver itself is loaded on demand (see
 // ./lib/hollow-gate-generator-loader); its one call site already awaits the
 // server's step seal first, so the import costs nothing extra.
 import type { HiddenChamberState, HollowGateEventModal } from "./lib/hollow-gate-tile";
 import { nextSavePayloadRevision } from "./lib/save-flight";
+import { characterForFirstSave } from "./features/character-creator/starterAvatarSave";
 import { beginSessionLoad, sessionLoadFetch, sessionLoadMatchesAccount } from "./lib/session-load-authority";
 import { restoreAccountFromServer } from "./lib/boot-restore";
 
 import { saveConflictAccountKey } from "./lib/save-conflict";
-import { continueRememberedPlayer, fetchPlayerSave, saveLoadFailure, verifyPlayerCredentials, SAVE_UNREACHABLE_MESSAGE, SESSION_ENDED_MESSAGE, type SaveLoadFailure } from "./lib/player-login";
+import { continueRememberedPlayer, fetchPlayerSave, forgetRemovedPlayer, releaseIncompleteRegistration, saveLoadFailure, verifyPlayerCredentials, SAVE_UNREACHABLE_MESSAGE, SESSION_ENDED_MESSAGE, type SaveLoadFailure } from "./lib/player-login";
 import { finishGoogleRedirect, forgetGoogleNonce, readGoogleRedirect } from "./lib/google-signin";
 import { clearGuestSessionFor, rememberGuestSession, resumeGuestFor, signupRequestBody, type SignupCredential } from "./lib/guest-play";
 import { preloadScreen } from "./lib/screen-preload";
@@ -100,6 +101,7 @@ import { villageBiomeMap } from "./data/village-biomes";
 import { mergeServerPendingWorldRewards } from "./lib/world-reward-recovery";
 import { presenceCharacter } from "./lib/presence-character";
 import { noteServerTime } from "./lib/server-clock";
+import { reconcileDuelInbox, useDuelInbox } from "./lib/duel-inbox";
 import {
     percentageTags,
     cappedDamageTags,
@@ -107,9 +109,6 @@ import {
     allTags,
     tagCapForRank,
 } from "./lib/tags";
-import {
-    getBloodlineMultiplier,
-} from "./lib/combat-math";
 import {
     getActiveAuraSphereBonuses,
 } from "./lib/aura-sphere";
@@ -121,9 +120,9 @@ import {
 import {
     getAllItems,
     getItemById,
-    addInventoryItems, gearDropRewardLine,
+    addInventoryItems,
 } from "./lib/items";
-import { ELEMENTAL_DUNGEONS, dungeonKeyToSpend } from "../../shared/elemental-dungeons";
+import { loadDungeonPresentation, useDungeonActions } from "./lib/dungeon-actions";
 import type { TileCard } from "./data/tile-cards";
 import {
     scaleJutsuTagsForDisplay,
@@ -165,7 +164,7 @@ export { dailyMissionsCompleted, dailyHuntsCompleted };
 // Install the global fetch interceptor once at module load. From here on,
 // every fetch('/api/...') call automatically picks up x-player-name and
 // x-player-password from the active session (managed via setActivePlayer).
-installAuthFetch();
+installAuthFetch(renewActivePlayerToken);
 import backgroundImage from "./assets/background-image.webp";
 import { academyTrainingDummyImg, withAcademySparringPortrait } from "./lib/academy-ai-art";
 const Inventory = lazyWithRetry(() => import("./screens/Inventory").then(m => ({ default: m.Inventory })), "inventory");
@@ -179,11 +178,10 @@ const Cafeteria = lazyWithRetry(() => import("./screens/Cafeteria").then(m => ({
 const HallOfLegends = lazyWithRetry(() => import("./screens/HallOfLegends").then(m => ({ default: m.HallOfLegends })), "hallOfLegends");
 const ProfessionPicker = lazyWithRetry(() => import("./screens/ProfessionPicker").then(m => ({ default: m.ProfessionPicker })));
 const Professions = lazyWithRetry(() => import("./screens/Professions").then(m => ({ default: m.Professions })), "professions");
-const loadIntroCinematic = () => import("./features/intro-cinematic/IntroCinematic").then(m => ({ default: m.IntroCinematic }));
+const loadIntroCinematic = cacheDynamicImport(() => import("./features/intro-cinematic/IntroCinematic").then(m => ({ default: m.IntroCinematic })));
 const IntroCinematic = lazyWithRetry(loadIntroCinematic);
 const Bank = lazyWithRetry(() => import("./screens/Bank").then(m => ({ default: m.Bank })), "bank");
-const EndlessTowerLobby = lazyWithRetry(() => import("./screens/EndlessTowerLobby").then(m => ({ default: m.EndlessTowerLobby })), "endlessTower");
-const EndlessTowerFight = lazyWithRetry(() => import("./screens/EndlessTowerFight").then(m => ({ default: m.EndlessTowerFight })));
+const EndlessTower = lazyWithRetry(() => import("./screens/EndlessTower").then(m => ({ default: m.EndlessTower })), "endlessTower");
 const HollowGateFight = lazyWithRetry(() => loadHollowGateFight().then(m => ({ default: m.HollowGateFight })));
 // The sealed PET duel, on the Showdown engine and bound to the run.
 const HollowGatePetFight = lazyWithRetry(() => import("./components/HollowGatePetFight").then(m => ({ default: m.HollowGatePetFight })));
@@ -206,15 +204,11 @@ const StoryHall = lazyWithRetry(() => import("./screens/StoryBoss").then(m => ({
 const TownHall = lazyWithRetry(() => import("./screens/TownHall").then(m => ({ default: m.TownHall })), "townHall");
 const ClanTown = lazyWithRetry(() => import("./screens/world-map/ClanTown"), "clanTown");
 const ClanHall = lazyWithRetry(() => import("./screens/ClanHall").then(m => ({ default: m.ClanHall })), "clan");
-import { BATTLE_LOCK_ID_KEY, BATTLE_LOCK_RESOLVED_KEY, postBattleLock, arenaStoryCtxKey, battleResumeStateExists, readArenaStoryContext, type ClientBattleLock } from "./lib/battle-save";
-import { notifyFieldTrailStateChanged, postFieldTrail } from "./lib/field-trail-api";
-import { loadPlayerApi, warmPlayerApi } from "./lib/player-api-loader";
+import { BATTLE_LOCK_ID_KEY, BATTLE_LOCK_RESOLVED_KEY, postBattleLock, retryResolvedBattleLock, arenaStoryCtxKey, battleResumeStateExists, arenaStoryKindReader, type ClientBattleLock } from "./lib/battle-save";
+import { postFieldTrail } from "./lib/field-trail-api";
+import { loadPlayerApi } from "./lib/player-api-loader";
 const WorldMap = lazyWithRetry(() => import("./screens/WorldMap").then(m => ({ default: m.WorldMap })), "worldMap");
 const WorldCrisis = lazyWithRetry(() => import("./screens/WorldCrisis").then(m => ({ default: m.WorldCrisis })), "worldCrisis");
-const loadMissionCatalog = () => import("./data/missions");
-const mutateDungeonRunServer = (playerName: string, action: "start" | "settle" | "abandon", token = "", presentationEventId?: string, relayCode?: string) =>
-    import("./lib/dungeon-api").then((api) => api.mutateDungeonRunServer(playerName, action, token, presentationEventId, relayCode));
-const loadDungeonPresentation = () => retryDynamicImport(() => import('./lib/dungeon-presentation'));
 import { fetchPlayerCombatSave, stripDataUrlImages, stringifyPvpSessionPayload, pvpSessionEnvironment, pvpResultReturn, pvpBattleIdForPresence, leavePvpSpectator, preparePvpResultReturn, confirmRankedPvpContext, preloadPvpChallengeModules, pvpChallengeAcceptanceMessage, hasVersionedPvpClaimSnapshot } from "./lib/pvp-session";
 import { readPvpBrowserBreadcrumb, type PvpRecoveryContext } from "./lib/pvp-pending-session";
 const loadPvpSessionCreate = () => import("./lib/pvp-session-create"), loadPvpPendingFetch = () => import("./lib/pvp-pending-fetch");
@@ -244,8 +238,8 @@ const EchoesOfWar = lazyWithRetry(() => import("./screens/EchoesOfWar").then(m =
 const GuidesLibrary = lazyWithRetry(() => import("./components/GuidesLibrary").then(m => ({ default: m.GuidesLibrary })), "guides");
 const DungeonEncounter = lazyWithRetry(() => import("./screens/Dungeon").then(m => ({ default: m.DungeonEncounter })));
 const DungeonPetBattle = lazyWithRetry(() => import("./screens/Dungeon").then(m => ({ default: m.DungeonPetBattle })));
-import { sharedClanWarCache, cwListWars, onClanWarChange, type CwChallenge, type CwChallengeResult } from "./lib/clan-war-read-api";
-const loadPvpBattleScreen = () => import("./screens/PvpBattleScreen").then(m => ({ default: m.PvpBattleScreen }));
+import { sharedClanWarCache, cwListWars, onClanWarChange, type CwChallenge } from "./lib/clan-war-read-api";
+const loadPvpBattleScreen = cacheDynamicImport(() => import("./screens/PvpBattleScreen").then(m => ({ default: m.PvpBattleScreen })));
 const PvpBattleScreen = lazyWithRetry(loadPvpBattleScreen, "pvpBattle");
 const Arena = lazyWithRetry(() => import("./screens/Arena").then(m => ({ default: m.Arena })), ["battleArena", "arena", "arenaDistrict"]);
 import type { HollowGatePetFightRef } from "./components/HollowGatePetFight";
@@ -265,13 +259,13 @@ import { BATTLE_LEAVE_NOTICE, useBattleNavigationGuard } from "./lib/use-battle-
 import { blocksClanWarAutoLaunch, visibleClanWarChallengeId, isBattleFlowScreen as resolveBattleFlowScreen } from "./lib/battle-flow-screen";
 import { isBattleViewScreen, savedRunScreen, shouldHideBattleChrome } from "./lib/notifications-core";
 import { usePetHomeReturn, petHomeReturnLabel, markPactVisit, visitingFromPact } from "./lib/pet-home-navigation";
-import { mergePlayerRoster, mergeRosterSnapshot } from "./lib/roster-merge";
+import { mergePlayerRoster, mergeRosterSnapshot, snapshotRosterRecords } from "./lib/roster-merge";
 import { setOwnAvatarFallback } from "./lib/own-avatar";
 import { sharedAvatarFor } from "./lib/shared-avatar";
 import { activeCarriedPets } from "./lib/entitlements";
 const AdminPanel = lazyWithRetry(() => import("./screens/AdminPanel").then(m => ({ default: m.AdminPanel })), "adminPanel");
 import { builtinAis, balanceExistingAiProfiles } from "./lib/combat-ai";
-import { extendHollowGateUnlock, hydrateSharedGameState, hydrateSharedWorldState, isHollowGateUnlocked, loadVillageState, normalizeVillageState, saveVillageState, setSharedGameStateOwnerName, subscribeSharedWorldStateLateChanges, unlockVillageKageSystem, weatherForSector } from "./lib/world-state";
+import { clearVillageMemberState, extendHollowGateUnlock, hydrateSharedGameState, hydrateSharedWorldState, isHollowGateUnlocked, loadVillageState, normalizeVillageState, saveVillageState, setSharedGameStateOwnerName, subscribeSharedWorldStateLateChanges, unlockVillageKageSystem, weatherForSector } from "./lib/world-state";
 import { useWarRewardClaims } from "./lib/use-war-reward-claims";
 import { useVillageTax } from "./lib/use-village-tax";
 import { requireServerSettlement } from "./lib/server-settlement-gate";
@@ -289,7 +283,6 @@ import {
     type Profession,
     type Screen,
     type Rank,
-    type JutsuType,
     type JutsuTarget,
     type WeatherType,
     type AdminAccount,
@@ -386,7 +379,7 @@ import {
     getCharacterElements,
 } from "./lib/elements";
 
-import { isPetOnExpedition, resolveAvailablePetBattlePair } from "./lib/pet";
+import { activeClientBreedingParentIds, availableWarfrontPetCount } from "./lib/pet";
 import { buildAcceptedArenaMatch, type ArenaMatchPayload } from "./lib/arena-challenge";
 import { setBackgroundMusicScene } from "./lib/background-music";
 
@@ -432,7 +425,6 @@ const MobileNav = lazyWithRetry(() => import("./components/MobileNav").then(m =>
 import { loadStoryTrigger } from "./lib/story-trigger-loader";
 import { resolveStoryContinuation } from "./lib/story-load-authority";
 import { auraSphereLv9VnEvent, hiddenDungeonVnEvent } from "./data/vn-events";
-import { dungeonElementForEvent } from "./data/elemental-dungeon-events";
 import {
     weatherEffects,
 } from "./data/world";
@@ -458,12 +450,6 @@ export type SharedPvpBattleContext = PvpRecoveryContext;
 // JutsuTag / Jutsu / EquipmentSlot moved to ./types/combat.
 // itemSectionOptions / normalizeEquipmentSlot / equipmentSlotLabel /
 // armorQualityTiers / armorReductionForQuality moved to ./lib/equipment.
-
-// Equipment/armor-derived combat stats (armor factor, raw DR, item-bonus sum,
-// PvP loadout) + the active-pet trait helper extracted to ./lib/equipment-stats.
-import {
-    pvpFighterLoadout,
-} from "./lib/equipment-stats";
 
 // GameItem / EquipmentSlots / SavedBloodline / ReviewBloodline /
 // ActiveTraining / ActiveJutsuTraining moved to ./types/combat.
@@ -501,20 +487,17 @@ export type { CreatorEvent, PendingArenaStoryBattle, StoryStep };
 // is loaded ON DEMAND — see ./lib/hollow-gate-generator-loader for why that is free.
 import { loadHollowGateMovementDrain, loadHollowGateTileRuntime } from "./lib/hollow-gate-generator-loader";
 import { buildHollowGateRunFromStart, HOLLOW_GATE_FLOOR_LOAD_FAILED } from "./lib/hollow-gate-run-build";
-import { resumeHollowGateServerRun, settleHollowGateRunOnly, startHollowGateServerRun, attachStartedRun, clearHollowGateRunLocal, reportHollowGateRunError } from "./lib/hollow-gate-server";
+import { resumeHollowGateServerRun, startHollowGateServerRun, attachStartedRun, clearHollowGateRunLocal } from "./lib/hollow-gate-server";
 import { returnToWorldBossHollowBeast } from "./lib/world-boss-hub-navigation";
-import { startHollowGateCombat, settleHollowGateCombat, type HollowGateCombatKind, type HollowGateCombatSettleResult, type HollowGateServerFight } from "./lib/hollow-gate-combat-api";
+import { openHollowGateEncounter, sameGateEncounter, type HollowGateBattleOptions } from "./lib/hollow-gate-encounter-start";
+import type { HollowGateServerFight } from "./lib/hollow-gate-combat-api";
 import { hollowGateRewardLines, hollowGateSealRunMarkers, resolveHollowGateServerEvent, sealHollowGateFloor, takeFreshHollowGateSeal } from "./lib/hollow-gate-event-api";
 import { hollowGateRunSummary } from "./lib/hollow-gate-summary";
 import { hollowGateNpcCanTalk } from './lib/hollow-gate-npc-range';
-import { hollowGateRunScopeMatches } from "./lib/hollow-gate-run-scope";
-import { startHollowGateCardAmbush, hollowGateCardAmbushLogLine } from "./lib/hollow-gate-card-api";
-import { finishHollowGateCardAmbushFlow, leaveHollowGateCardAmbushFlow } from "./lib/hollow-gate-card-return";
-import {
-    formatHollowGateCombatReward,
-    type HollowGatePveFightRef,
-} from "./lib/hollow-gate-pve";
-import { hollowGateRunAfterUnresolvedFight, loadHollowGateFight, loadHollowGateShrineView, useHollowGateAppFlow, useHollowGateRunMirror, useHollowGateShrineWarmup } from "./lib/hollow-gate-app-flow";
+import { hollowGateRunScopeMatches, matchesHollowGateFight } from "./lib/hollow-gate-run-scope";
+import { openHollowGateCardAmbush, finishHollowGateCardAmbushFlow, leaveHollowGateCardAmbushFlow } from "./lib/hollow-gate-card-return";
+import type { HollowGatePveFightRef } from "./lib/hollow-gate-pve";
+import { loadHollowGateFight, loadHollowGateShrineView, useHollowGateAppFlow, useHollowGateRunMirror, useHollowGateShrineWarmup } from "./lib/hollow-gate-app-flow";
 import { enterHollowGateShrineFlow, recoverHollowGateRunOnBoot, reportHollowGateEntryFailure } from "./lib/hollow-gate-entry";
 import { useHollowGateEntryPreview } from './lib/use-hollow-gate-entry-preview';
 import { HollowGateRecoveryView } from "./components/HollowGateRecoveryView";
@@ -778,6 +761,11 @@ export default function App() {
     const characterRef = useRef<Character | null>(null);
     const [character, setCharacter] = useIdleVitalsCharacter(...useState<Character | null>(null), characterRef);
     usePlayerAccountNameMirror(character);
+    useLayoutEffect(() => clearVillageMemberState, [character?.name, character?.village]);
+    useLayoutEffect(() => {
+        setSharedGameStateOwnerName(character?.name ?? "", character?.clan);
+        return () => setSharedGameStateOwnerName("");
+    }, [character?.name, character?.clan]);
     const [currentAccountName, setCurrentAccountName] = useState("");
     const [viewingUserName, setViewingUserName] = useState<string | null>(null);
     const [messageTarget, setMessageTarget] = useState<string | null>(null); // set only by a profile's Message button; Messages consumes it once
@@ -1140,8 +1128,6 @@ export default function App() {
             if (inFlight) return;
             inFlight = true;
             try {
-                const owner = characterRef.current?.name ?? currentAccountName;
-                setSharedGameStateOwnerName(owner); // seeds the POST (pendingClanPetBattle) owner; NOT sent as a GET query (would fragment the CDN cache key)
                 const response = await fetch(GAME_STATE_API, { cache: "no-cache", signal: AbortSignal.timeout(12000) }); // no-cache (not no-store): browser revalidates via the api/game-state.ts ETag, gets 304 on unchanged frames → no re-download. Freshness identical.
                 if (!response.ok) return;
                 const data = await response.json();
@@ -1212,7 +1198,7 @@ export default function App() {
         pvpBattleContext, setPvpBattleContext, pvpSeedSession, setPvpSeedSession,
         pvpCompletionConfirmed, setPvpCompletionConfirmed, installPvpRecovery, installPvpBreadcrumb, clearPvpBattleState,
     } = usePvpSessionController({ characterName: character?.name, accountSessionEpoch: saveSessionEpochRef.current, restoringSession, storageKey: PVP_SESSION_KEY });
-    const [returnToSpectateTab, setReturnToSpectateTab] = useState(false);
+    const [spectateReturnOwner, setSpectateReturnOwner] = useState<string | null>(null);
     const pvpContinuationResultRef = useRef(new Map<string, {
         bounty: Awaited<ReturnType<typeof claimBountyOnWin>> | undefined;
         missionCompletions: Array<{ id: string; name: string; xpReward: number }> | undefined;
@@ -1222,7 +1208,7 @@ export default function App() {
         if (screen !== "pvpBattle" && pvpCompletionConfirmed && pvpBattleId) clearPvpBattleState();
     }, [screen, pvpCompletionConfirmed, pvpBattleId]);
     const [temporaryStoryAi, setTemporaryStoryAi] = useState<CreatorAi | null>(null);
-    const { storyFightOpen, setStoryFightOpen, setAiFightOpen, sealedFightOpen, engagedRef: sealedFightEngagedRef, lockedRef: sealedFightLockedRef } = useSealedFightPresence(!!character);
+    const { storyFightOpen, setStoryFightOpen, setAiFightOpen, sealedFightOpen, checkingForBattle, engagedRef: sealedFightEngagedRef, lockedRef: sealedFightLockedRef } = useSealedFightPresence(!!character);
     // Set when a sector gambler deals the player into Chronicle Showdown.
     const [cardAutoStart, setCardAutoStart] = useState(false);
     const [raidBattleKind, setRaidBattleKind] = useState<"none" | "raidAi" | "raidPlayer" | "defense">("none");
@@ -1244,9 +1230,22 @@ export default function App() {
     const hollowGateMovementRunRef = useRef(hollowGateRun);
     useLayoutEffect(() => { hollowGateMovementRunRef.current = hollowGateRun; }, [hollowGateRun]);
     const [hollowGateLog, setHollowGateLog] = useState<string[]>([]);
-    const [hollowGatePveFight, setHollowGatePveFight] = useState<HollowGateServerFight | null>(null);
+    const [storedGatePve, setHollowGatePveFight] = useState<HollowGateServerFight | null>(null);
+    const hollowGatePveFight = matchesHollowGateFight(hollowGateRun, storedGatePve, "pve") ? storedGatePve : null;
     const [hollowGateCombatStarting, setHollowGateCombatStarting] = useState(false);
-    const hollowGateCombatStartRef = useRef(false);
+    const hollowGateCombatStartRef = useRef<AbortController | null>(null);
+    const gateVisit = useRef<AbortController | null>(null);
+    const gateEncounter = hollowGateRun?.activeCombat;
+    useLayoutEffect(() => {
+        const visit = gateVisit.current = new AbortController();
+        setHollowGateCombatStarting(false);
+        return () => {
+            visit.abort();
+            hollowGateMoveFxRef.current = [];
+            hollowGateCombatStartRef.current?.abort();
+            hollowGateCombatStartRef.current = null;
+        };
+    }, [screen, character?.name, hollowGateRun?.runToken, hollowGateRun?.floor, gateEncounter?.runId, gateEncounter?.mode, gateEncounter?.nodeId, gateEncounter?.kind]);
     const [hollowGateEvent, setHollowGateEvent] = useState<HollowGateEventModal>(null);
     const [hollowGateHiddenChamber, setHollowGateHiddenChamber] = useState<HiddenChamberState>(null);
     // Intro VN page index — null = not showing, 0..N = pages of the intro sequence.
@@ -1263,13 +1262,13 @@ export default function App() {
     const [hollowGateCardAmbush, setHollowGateCardAmbush] = useState<{ token: string; nodeId: string; matchId: string } | null>(null);
     const hollowGateCardAmbushRef = useRef(hollowGateCardAmbush);
     hollowGateCardAmbushRef.current = hollowGateCardAmbush;
-    const [hollowGateCardStarting, setHollowGateCardStarting] = useState(false);
     const hollowGateStepDrainRef = useRef<Promise<void>>(Promise.resolve());
 
     // A sealed Hollow Gate pet duel, fought on the Showdown engine on the shrine
     // screen itself. It used to detour through the Pet Arena as a pending
     // opponent; the encounter belongs to the run, so it stays with the run.
-    const [hollowGatePetFight, setHollowGatePetFight] = useState<HollowGatePetFightRef | null>(null);
+    const [storedGatePet, setHollowGatePetFight] = useState<HollowGatePetFightRef | null>(null);
+    const hollowGatePetFight = matchesHollowGateFight(hollowGateRun, storedGatePet, "pet") ? storedGatePet : null;
 
     // Hollow Gate Shrine movement — click-to-walk (sector-style pathing) plus
     // the WASD/arrow key handler, both owned by the walk hook. Every walked
@@ -1278,7 +1277,7 @@ export default function App() {
     const { walkTo: hollowGateWalkTo, stopWalk: stopHollowGateWalk, walkTarget: hollowGateWalkTarget } = useHollowGateWalk({
         active: screen === "hollowGateShrine",
         run: hollowGateRun,
-        blocked: !!hollowGateEvent || !!hollowGateHiddenChamber || hollowGateIntroPage !== null || !!hollowGatePveFight || !!hollowGatePetFight || !!hollowGatePendingAmbush || !!hollowGateRun?.activeCombat || hollowGateCombatStarting || hollowGateCardStarting,
+        blocked: !!hollowGateEvent || !!hollowGateHiddenChamber || hollowGateIntroPage !== null || !!hollowGatePveFight || !!hollowGatePetFight || !!hollowGatePendingAmbush || !!hollowGateRun?.activeCombat || hollowGateCombatStarting,
         moveStep: moveHollowGatePlayer,
     });
 
@@ -1329,32 +1328,14 @@ export default function App() {
     }, [screen, character?.name, hollowGateRun?.runToken, hollowGateRun?.floor]);
 
 
-    // Refresh/reconnect: the save carries only a pointer to the server board.
-    // Re-submit the same sealed binding so the API can validate and return the
-    // current session; a forged pointer cannot open or settle another fight.
+    // The server owns the board. Reopening uses the same room and retry
+    // controls as a fresh encounter, including an untouched pet fallback.
     useEffect(() => {
-        const active = hollowGateRun?.activeCombat;
-        const token = hollowGateRun?.runToken;
-        if (screen !== "hollowGateShrine" || !character || !active || !token || hollowGatePveFight || hollowGatePetFight) return;
-        let cancelled = false;
-        void startHollowGateCombat({
-            playerName: character.name,
-            token,
-            floor: active.floor,
-            nodeId: active.nodeId,
-            kind: active.kind,
-            mode: active.mode,
-        }).then((started) => {
-            if (cancelled) return;
-            const fight = { ...active, runId: started.runId };
-            if (started.combatMode === "pet" || active.mode === "pet") launchHollowGatePetFight(fight);
-            else if (started.session) launchHollowGatePveFight(fight, started.session);
-            else throw new Error("The Hollow Gate battle could not be loaded.");
-        }).catch((error) => {
-            if (!cancelled) reportHollowGateRunError(error, "The active encounter could not be resumed. Retry from the shrine.", () => clearHollowGateRunState(true)); // self-heal on run-expiry instead of locking the player in the shrine
-        });
-        return () => { cancelled = true; };
-    }, [screen, character?.name, hollowGateRun?.runToken, hollowGateRun?.activeCombat?.runId, hollowGateRun?.activeCombat?.mode, hollowGatePveFight, hollowGatePetFight]);
+        if (screen === "hollowGateShrine" && character && gateEncounter && !hollowGatePveFight && !hollowGatePetFight) {
+            void startHollowGateBattle({ resume: gateEncounter });
+        }
+    }, [screen, character?.name, hollowGateRun?.runToken, hollowGateRun?.floor, gateEncounter?.runId, gateEncounter?.mode,
+        gateEncounter?.nodeId, gateEncounter?.kind, hollowGatePveFight, hollowGatePetFight]);
 
     function savedJutsuPool(source: Partial<ReturnType<typeof buildPlayerSavePayload>>) { return restoredJutsuPool(source); }
 
@@ -1373,32 +1354,9 @@ export default function App() {
     const [travelNow, setTravelNow] = useState(Date.now());
     const [playerRoster, setPlayerRoster] = useState<PlayerRecord[]>([]);
     const [allServerPlayers, setAllServerPlayers] = useState<ServerPlayerSummary[]>([]);
-    const [duelChallenges, setDuelChallenges] = useState<DuelChallenge[]>([]);
-
-    // Auto-cancel stale challenges after 3 minutes. The server inbox + outgoing
-    // slot expire via their TTL, but nothing pruned the client list by age — so
-    // an un-answered challenge lingered in the recipient's inbox and kept the
-    // sender's "pending challenge" guard tripped (e.g. after challenging an
-    // offline player who never responds). Sweep every 20s and drop anything
-    // older than 3 minutes that isn't tied to a live battle.
-    useEffect(() => {
-        if (!character?.name) return;
-        const CHALLENGE_TIMEOUT_MS = 180000; // 3 minutes — keep in sync with CHALLENGE_TTL in api/player/challenge.ts
-        const id = setInterval(() => {
-            setDuelChallenges((current) => {
-                const fresh = current.filter((c) => c.battleId || Date.now() - (c.createdAt ?? 0) < CHALLENGE_TIMEOUT_MS);
-                return fresh.length === current.length ? current : fresh;
-            });
-        }, 20000);
-        return () => clearInterval(id);
-    }, [character?.name]);
-
-    // Incoming duel challenges arrive over the authenticated heartbeat
-    // (`data.pendingChallenges`, merged below), nudged to fire immediately by the
-    // Socket.IO "kick" on an incoming challenge. A former anon-Realtime push on
-    // `challenges:<slug>` was removed when that key left the kv_store anon SELECT
-    // allowlist (2026-07-23 Chronicle-leak migration) — the row is no longer
-    // anon-readable, so the subscription could only ever be silent. (No Realtime client remains.)
+    const { duelChallenges, setDuelChallenges, dismissedChallengeIdsRef, dismissChallengeLocally,
+        incomingAttackBanner, showIncomingAttack, resetDuelInbox } = useDuelInbox();
+    const replyingToDuel = useRef(false);
     const [processingChallengeIds, setProcessingChallengeIds] = useState<string[]>([]);
     const [pendingPetBattleOpponent, setPendingPetBattleOpponent] = useState<PetArenaOpponent | null>(null);
     const {
@@ -1408,7 +1366,8 @@ export default function App() {
         abandon: abandonHollowGateShrine,
         launchPetFight: launchHollowGatePetFight,
         onPetFightUnavailable: onHollowGatePetFightUnavailable,
-        onBattleWin: onHollowGateBattleWin,
+        settlePveBattle: settleActiveHollowGateCombat,
+        onPveBattleEnd: finishHollowGatePveFight,
         onPetBattleEnd: onHollowGatePetBattleEnd,
     } = useHollowGateAppFlow({
         character,
@@ -1419,6 +1378,7 @@ export default function App() {
         setEvent: setHollowGateEvent,
         setHiddenChamber: setHollowGateHiddenChamber,
         setPetFight: setHollowGatePetFight,
+        setPveFight: setHollowGatePveFight,
         setScreen,
         clearRunState: clearHollowGateRunState,
         clearLog: () => setHollowGateLog([]),
@@ -1427,114 +1387,6 @@ export default function App() {
     });
     const [pendingArenaMatch, setPendingArenaMatch] = useState<ArenaMatchPayload | null>(null); // Tactical Arena PvP match → PetArena
     const [pendingArenaResponse, setPendingArenaResponse] = useState<DuelChallenge | null>(null); // incoming arena challenge → PetArena responder picker
-    // IDs of challenges the user already handled (accepted / declined /
-    // consumed an accepted-or-declined notice). Both the realtime push and the
-    // heartbeat poll re-merge from the server, which keeps each challenge for a
-    // 120s TTL and NEVER signals removal — so without this guard a stale
-    // server snapshot resurrects a challenge the user already dealt with,
-    // making accepted challenges "hang around" and block sending/accepting new
-    // ones. Any id here is filtered out of every incoming merge. A ref (not
-    // state) so the long-lived realtime subscription closure sees it live.
-    const dismissedChallengeIdsRef = useRef<Set<string>>(new Set<string>());
-    const dismissChallengeLocally = useCallback((id: string) => {
-        if (!id) return;
-        dismissedChallengeIdsRef.current.add(id);
-        setDuelChallenges(prev => prev.filter(c => c.id !== id));
-    }, []);
-
-    // Auto-report a clan-war battle result on behalf of the actual
-    // battle systems. Reads the clan-war stash placed in
-    // sessionStorage by launchClanWarBattle; computes the canonical
-    // 'from-wins' / 'to-wins' / 'draw' result based on which side
-    // the current player is on. Both the winner's and the loser's
-    // clients call this when their respective battle screen
-    // resolves — the two-phase tentative+confirm logic on the
-    // server merges the matching reports into a single finalized
-    // outcome and only applies HP damage once. Players never need
-    // to click an "I won" button; the report flows through the
-    // game's own win/loss handlers.
-    const autoReportClanWarBattleResult = useCallback(async (
-        youWon: boolean | "draw",
-        opponentName?: string,
-        continuation?: PvpRewardContinuationContext,
-    ) => {
-        if (continuation && (continuation.signal.aborted || !continuation.isCurrentScope())) {
-            throw new DOMException("PvP completion scope changed.", "AbortError");
-        }
-        if (!character) return;
-        let stashed: unknown;
-        try {
-            const raw = sessionStorage.getItem("clanWarChallenge.v1");
-            if (!raw) return;
-            stashed = JSON.parse(raw);
-        } catch { return; }
-        const s = stashed as {
-            warId?: string;
-            challengeId?: string;
-            fromClan?: string;
-            fromPlayer?: string;
-            fromPlayer2?: string | null;
-            acceptedPlayer?: string | null;
-            acceptedPlayer2?: string | null;
-            stashedAt?: number;
-        } | null;
-        if (!s?.warId || !s.challengeId || !s.fromClan) return;
-        // Safety: discard stale stashes (> 24h) so a forgotten
-        // sessionStorage entry can't auto-report against an unrelated
-        // future battle.
-        if (s.stashedAt && Date.now() - s.stashedAt > 24 * 60 * 60 * 1000) {
-            try { sessionStorage.removeItem("clanWarChallenge.v1"); } catch { /* ignore */ }
-            return;
-        }
-        const me = character.name.toLowerCase();
-        const onFromSide = (s.fromPlayer ?? "").toLowerCase() === me
-            || (s.fromPlayer2 ?? "").toLowerCase() === me;
-        // Opponent-match check: when the battle screen knows who the
-        // opponent was (pet arena passes this), require them to be one
-        // of the expected clan-war participants on the opposing side.
-        // Stops a stale stash from booking a false report against an
-        // unrelated random battle.
-        if (opponentName) {
-            const opp = opponentName.toLowerCase();
-            const expected = onFromSide
-                ? [s.acceptedPlayer, s.acceptedPlayer2]
-                : [s.fromPlayer, s.fromPlayer2];
-            const matches = expected.some(n => (n ?? "").toLowerCase() === opp);
-            if (!matches) return;
-        }
-        let result: CwChallengeResult;
-        if (youWon === "draw") {
-            result = "draw";
-        } else if (youWon) {
-            result = onFromSide ? "from-wins" : "to-wins";
-        } else {
-            result = onFromSide ? "to-wins" : "from-wins";
-        }
-        try {
-            const r = await fetch("/api/clan/war/report", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ warId: s.warId, challengeId: s.challengeId, result }),
-                ...(continuation ? { signal: continuation.signal } : {}),
-            });
-            const data = await r.json().catch(() => ({}));
-            if (!r.ok) throw new Error(String(data?.error ?? `Clan-war report failed (HTTP ${r.status}).`));
-            if (continuation && (continuation.signal.aborted || !continuation.isCurrentScope())) {
-                throw new DOMException("PvP completion scope changed.", "AbortError");
-            }
-            // Only clear the stash on a finalized report (both sides
-            // matched, or the tentative auto-confirmed). Leave it in
-            // place during the tentative phase so the OTHER side's
-            // client gets a chance to confirm/dispute without the
-            // launching player losing context.
-            if (r.ok && data?.tentative === false) {
-                try { sessionStorage.removeItem("clanWarChallenge.v1"); } catch { /* ignore */ }
-            }
-        } catch (error) {
-            if (continuation) throw error;
-            // Non-PvP callers retain the old best-effort behavior.
-        }
-    }, [character]);
 
     // Stage the accepted server capability before routing into one of the
     // four existing battle hosts. Each host owns its outcome and rewards.
@@ -1597,7 +1449,6 @@ export default function App() {
     // liveSectorPlayers now lives in lib/presence-store (external store) so the
     // ~1s heartbeat updates only the sector view, not the whole App tree. Read it
     // with useLiveSectorPlayers(); write it with pushLiveSectorPlayers()/etc.
-    const [incomingAttackBanner, setIncomingAttackBanner] = useState("");
     const [activeTriggeredEvent, setActiveTriggeredEvent] = useState<CreatorEvent | null>(null);
     const [activeTriggerReturnScreen, setActiveTriggerReturnScreen] = useState<Screen>("village");
     const [pendingArenaStoryBattle, setPendingArenaStoryBattle] = useState<PendingArenaStoryBattle | null>(null);
@@ -1606,7 +1457,6 @@ export default function App() {
     const [triggerPage, setTriggerPage] = useState(0);
     const [triggerLine, setTriggerLine] = useState(0);
     const [activeDungeonEvent, setActiveDungeonEvent] = useState<CreatorEvent | null>(null);
-    const dungeonActionRef = useRef(false);
     const [activeDungeonRunToken, setActiveDungeonRunToken] = useState<string | null>(null);
     const [pendingEventEncounter, setPendingEventEncounter] = useState<PendingEventEncounter | null>(null);
     const [dungeonLine, setDungeonLine] = useState(0);
@@ -1821,7 +1671,7 @@ export default function App() {
                 character: presenceCharacter(char),
                 travelingUntil: isTraveling ? travelingUntil : 0,
                 inBattle: inBattleNow,
-                tile: getLocalSectorTile(), continuousWorld: true, ...heartbeatNoticeAckFields(), ...heartbeatRosterFields({ socketLive: isRealtimePresenceLive(), sector: currentSector, tabVisible }),
+                tile: getLocalSectorTile(), continuousWorld: true, ...heartbeatNoticeAckFields(pvpCreateScopeAbortRef.current.signal), ...heartbeatRosterFields({ socketLive: isRealtimePresenceLive(), sector: currentSector, tabVisible }),
             };
             // Mirror the same frame onto the Socket.IO presence channel (no-op when
             // the socket isn't connected). Because a sector change re-runs this
@@ -1896,24 +1746,11 @@ export default function App() {
                     lastRosterMergeAt.current = Date.now();
                     setPlayerRoster(prev => mergePlayerRoster(prev, data.allPlayers!, normalizeCharacter));
                 }
-                if (data.pendingChallenges?.length) {
-                    setDuelChallenges((current) => {
-                        const incoming = data.pendingChallenges!
-                            .filter((challenge) => challengeTargetsPlayer(challenge, char.name))
-                            .filter((challenge) => !dismissedChallengeIdsRef.current.has(challenge.id))
-                            .map((challenge) => ({ ...challenge, challenger: normalizeCharacter(challenge.challenger) }));
-                        if (!incoming.length) return current;
-                        const merged = current.filter((existing) => !incoming.some((challenge) => challenge.id === existing.id));
-                        return [...merged, ...incoming];
-                    });
+                if (Array.isArray(data.pendingChallenges)) {
+                    setDuelChallenges(current => reconcileDuelInbox(current, data.pendingChallenges, char.name, dismissedChallengeIdsRef.current, normalizeCharacter));
                 }
                 void import('./lib/tower-party-invite-toast').then(({ noteTowerPartyInvites }) => noteTowerPartyInvites(data.towerPartyInvites, char.name, { isCurrent: heartbeatIsCurrent, openCatacombs: () => setScreen("catacombs") })).catch(() => {});
-                if (data.pendingAttacker && !isTraveling) {
-                    // The duel challenge supplies the server battle ID. Show only the banner until it arrives.
-                    const attacker = normalizeCharacter(data.pendingAttacker);
-                    setIncomingAttackBanner(`${attacker.name} is attacking you!`);
-                    setTimeout(() => setIncomingAttackBanner(""), 4000);
-                }
+                if (!isTraveling && data.pendingAttacker) showIncomingAttack(data.pendingAttacker.name);
                 // A healer notification can outlive its admission. Reconcile the
                 // current versioned save before announcing or applying recovery.
                 // Another accepted snapshot may already have cleared the local
@@ -1982,7 +1819,7 @@ export default function App() {
 
     async function clearChallengeOnServer(challenge: DuelChallenge) {
         await fetch('/api/player/challenge', {
-            method: 'DELETE',
+            method: 'DELETE', signal: AbortSignal.timeout(8_000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 targetName: challenge.toName,
@@ -1992,158 +1829,52 @@ export default function App() {
         }).catch(() => {});
     }
 
-    function declineChallengeGlobal(challenge: DuelChallenge) {
-        dismissChallengeLocally(challenge.id);
-        void clearChallengeOnServer(challenge);
-        fetch('/api/player/challenge', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                targetName: challenge.fromName,
-                challenge: {
-                    ...challenge,
-                    declined: true,
-                    fromName: character?.name ?? challenge.toName,
-                    toName: challenge.fromName,
-                },
-            }),
-        }).catch(() => {});
+    async function declineChallengeGlobal(challenge: DuelChallenge) {
+        if (!character || processingChallengeIds.includes(challenge.id) || dismissedChallengeIdsRef.current.has(challenge.id)
+            || (!challenge.sectorAttack && replyingToDuel.current)) return;
+        const scope = capturePvpCreateScope(character.name);
+        if (!scope.isCurrent()) return;
+        if (challenge.kageChallengeId && challenge.kageVillage) {
+            // Later closes the popup only. Town Hall still owns the response clock.
+            dismissChallengeLocally(challenge.id);
+            void clearChallengeOnServer(challenge);
+            return;
+        }
+        if (challenge.sectorAttack) dismissChallengeLocally(challenge.id);
+        else replyingToDuel.current = true;
+        setProcessingChallengeIds(prev => [...prev, challenge.id]);
+        try {
+            const result = await loadPlayerApi().then(api => api.declinePlayerChallenge(challenge, scope)).catch(() => "unconfirmed");
+            if (!scope.isCurrent() || challenge.sectorAttack) return;
+            if (result === "expired") alert("This invitation is no longer open.");
+            if (result === "unconfirmed" && !await gameConfirm("The server did not confirm your decline. Keep the invitation to try again, or hide it for this session.", {
+                title: "Decline unconfirmed", confirmLabel: "Hide invitation", cancelLabel: "Keep invitation", initialFocus: "cancel", signal: scope.signal,
+            })) return;
+            if (scope.isCurrent()) dismissChallengeLocally(challenge.id);
+        } finally {
+            if (scope.isCurrent()) {
+                if (!challenge.sectorAttack) replyingToDuel.current = false;
+                setProcessingChallengeIds(prev => prev.filter(id => id !== challenge.id));
+            }
+        }
     }
 
-    async function acceptPetChallengeGlobal(challenge: DuelChallenge) {
+    function acceptPetChallengeGlobal(challenge: DuelChallenge) {
         if (!character) return;
         const acceptanceAccountKey = saveConflictAccountKey(character.name);
         const acceptanceSessionEpoch = saveSessionEpochRef.current;
         const acceptanceIsCurrent = () => isCurrentSaveSession(acceptanceAccountKey, acceptanceSessionEpoch);
         if (!acceptanceIsCurrent()) return;
-        const acceptingCharacter = character;
-        const myEligiblePets = activeCarriedPets<Pet>(acceptingCharacter);
-        if (processingChallengeIds.includes(challenge.id)) return;
-        warmPlayerApi(); // the duel notice below is awaited BEFORE routing; fetch its chunk now, not then
-
-        // PvP pet duels are live-only (plan §10) — retire a pre-deploy challenge.
-        if (retireStalePetDuel(challenge, duelChallenges, setDuelChallenges)) return;
-        if (challenge.arenaMatch) { // Tactical Arena PvP — route to PetArena's responder team picker
-            const arenaSize = challenge.arenaSize === 2 ? 2 : 4;
-            const availablePets = myEligiblePets.filter((pet) => !isPetOnExpedition(pet)).length;
-            if (availablePets < arenaSize) {
-                if (!acceptanceIsCurrent()) return;
-                alert(`This ${arenaSize}v${arenaSize} challenge needs ${arenaSize} available pets. You currently have ${availablePets}; pets on expeditions do not count.`);
-                return;
-            }
-            if (!acceptanceIsCurrent()) return;
-            dismissChallengeLocally(challenge.id);
-            void clearChallengeOnServer(challenge);
-            setPendingArenaResponse(challenge);
-            setScreen("petArena");
-            return;
-        }
-
-        const myPet = myEligiblePets.find(pet => pet.id === acceptingCharacter.activePetId && !isPetOnExpedition(pet)) ?? myEligiblePets.find(pet => !isPetOnExpedition(pet));
-        const challengerPet = challenge.challenger.pets.find(pet => pet.id === challenge.challengerPetId && !isPetOnExpedition(pet)) ?? challenge.challenger.pets.find(pet => !isPetOnExpedition(pet));
-        if (!myPet || !challengerPet || isPetOnExpedition(challengerPet)) {
-            if (!acceptanceIsCurrent()) return;
-            alert("Both players need a pet before this pet battle can start.");
-            return;
-        }
-
-        // Keep 2v2 challenges in their requested mode: unavailable teams are
-        // rejected instead of silently falling back to a 1v1 battle.
-        const wantsParty = challenge.petParty === true && Array.isArray(challenge.challengerPetIds);
-        const myAvailable = myEligiblePets.filter(p => !isPetOnExpedition(p));
-        const requestedChallengerParty = wantsParty
-            ? resolveAvailablePetBattlePair(challenge.challenger.pets, challenge.challengerPetIds!)
-            : null;
-        if (wantsParty && (myAvailable.length < 2 || !requestedChallengerParty)) {
-            if (!acceptanceIsCurrent()) return;
-            alert("A 2v2 pet battle needs two available pets on each team. This challenge cannot start as 1v1 instead.");
-            return;
-        }
-        let myParty: [Pet, Pet] | null = null;
-        let challengerParty: [Pet, Pet] | null = null;
-        if (wantsParty && requestedChallengerParty) {
-            challengerParty = requestedChallengerParty;
-            // Smart 2v2 picker: given the challenger's locked-in lead+reserve,
-            // pick MY lead+reserve to maximize summed matchup score (stat
-            // ratio × element edge × trait counter penalty). Falls back to
-            // top-2-by-level if the picker can't decide (shouldn't happen
-            // with 2+ available pets).
-            const smart = await import("./lib/pet-battle-sim")
-                .then(({ pickBestPartyOrder }) => pickBestPartyOrder(myAvailable, requestedChallengerParty))
-                .catch((): [Pet, Pet] | null => null);
-            if (!acceptanceIsCurrent()) return;
-            if (smart) {
-                myParty = smart;
-            } else {
-                const sortedByLvl = [...myAvailable].sort((a, b) => (b.level ?? 0) - (a.level ?? 0));
-                myParty = [sortedByLvl[0], sortedByLvl[1]] as [Pet, Pet];
-            }
-        }
-        const doParty = !!(wantsParty && myParty && challengerParty);
-
-        if (!acceptanceIsCurrent()) return;
-        setProcessingChallengeIds(prev => [...prev, challenge.id]);
-        dismissChallengeLocally(challenge.id);
-        try {
-            await clearChallengeOnServer(challenge);
-            if (!acceptanceIsCurrent()) return;
-            const isRanked = challenge.mode === "rankedPet";
-            const acceptedNotice: DuelChallenge = {
-                ...challenge,
-                accepted: true,
-                fromName: acceptingCharacter.name,
-                toName: challenge.fromName,
-                responderPetId: myPet.id,
-                responderPet: myPet,
-                // Stamp my pet-ranked rating so the challenger can compute its
-                // symmetric Elo delta when the accepted notice routes it in.
-                ...(isRanked ? { responderPetRating: acceptingCharacter.petRankedRating ?? 1000 } : {}),
-                ...(doParty && myParty ? {
-                    petParty: true,
-                    responderPetIds: [myParty[0].id, myParty[1].id] as [string, string],
-                    responderParty: myParty,
-                } : {}),
-            };
-            const notified = await (await loadPlayerApi()).postPlayerChallengeNotice(challenge.fromName, acceptedNotice, { shouldContinue: acceptanceIsCurrent });
-            if (!acceptanceIsCurrent()) return;
-            const opponentForResume: PetArenaOpponent = {
-                owner: challenge.fromName,
-                pet: challengerPet,
-                battleSeed: challenge.petBattleSeed,
-                // For ranked, the challenger is my opponent — carry their rating
-                // snapshot so my own Elo math has both sides. selfPet locks MY
-                // combatant to the exact pet I just sent as responderPet so the
-                // canonical sim matches the challenger's view of it.
-                ...(isRanked ? { ranked: true, opponentRating: challenge.challengerPetRating ?? 1000, selfPet: myPet, petRankedToken: challenge.petRankedToken } : {}),
-                // ONE server-sealed duel, keyed by the id the challenger also holds,
-                // so both of us watch the identical fight instead of simulating our own.
-                ...(isRanked ? {} : { pvpChallengeId: challenge.id }),
-                ...(doParty && challengerParty && myParty ? {
-                    opponentParty: challengerParty,
-                    challengerParty: myParty,
-                } : {}),
-            };
-            // Persist so a mid-fight refresh restores the same deterministic
-            // battle on remount instead of silently abandoning it. 5-min TTL.
-            // stripDataUrlImages keeps the payload bounded — pet/avatar art
-            // gets re-hydrated from sharedImages on remount.
-            //
-            // Ranked battles are NOT persisted: the resume path re-runs
-            // startBattle, and ranked applies the Elo delta purely client-side
-            // (no server-deduped reportKey like the clan-war/PvE win path), so a
-            // refresh would re-award rating. Better to abandon an interrupted
-            // ranked fight than to open a refresh-to-farm-Elo exploit.
-            if (!isRanked) {
-                try {
-                    localStorage.setItem(PENDING_PET_PVP_KEY, JSON.stringify({ opponent: stripDataUrlImages(opponentForResume), savedAt: Date.now() }));
-                } catch { /* private mode / quota — battle will just not resume on refresh */ }
-            }
-            setPendingPetBattleOpponent(opponentForResume);
-            setScreen("petArena");
-            if (!notified) alert(`${challenge.fromName} may not be pulled in automatically. Ask them to open the Pet Colosseum if they do not see the fight.`);
-        } finally {
-            setProcessingChallengeIds(prev => prev.filter(id => id !== challenge.id));
-        }
+        if (replyingToDuel.current || processingChallengeIds.includes(challenge.id) || dismissedChallengeIdsRef.current.has(challenge.id)) return;
+        if (pendingArenaResponse || isPresenceBattleActive()) return;
+        const myEligiblePets = activeCarriedPets<Pet>(character);
+        const available = availableWarfrontPetCount(myEligiblePets, activeClientBreedingParentIds(character));
+        const entry = petInvitationEntry(challenge, character.name, available);
+        if (entry.action === "ignore") return;
+        if (entry.action !== "wait") dismissChallengeLocally(challenge.id);
+        if (entry.action !== "choose") { alert(entry.message); return; }
+        setPendingArenaResponse(challenge);
+        setScreen("petArena");
     }
 
     // Fetch full server player list (includes offline players from registry)
@@ -2166,25 +1897,7 @@ export default function App() {
                 if (reply) {
                     const notSelf = (p: ServerPlayerSummary) => p.name.toLowerCase() !== rosterAccountName.toLowerCase();
                     setAllServerPlayers(reply.all.filter(notSelf));
-                    const records: PlayerRecord[] = [];
-                    for (const incoming of reply.changed.filter(notSelf)) {
-                        if (!incoming.character) continue;
-                        const normalized = normalizeCharacter(incoming.character);
-                        const eligiblePets = Array.isArray(incoming.eligiblePets)
-                            ? incoming.eligiblePets.map(normalizePet)
-                            : [];
-                        records.push({
-                            name: incoming.name || normalized.name,
-                            level: incoming.level ?? normalized.level,
-                            village: incoming.village || normalized.village,
-                            specialty: (incoming.specialty as JutsuType | undefined) ?? normalized.specialty,
-                            character: normalized,
-                            eligiblePets,
-                            currentSector: incoming.currentSector ?? 40,
-                            lastSeenAt: incoming.lastSeenAt ?? Date.now(),
-                            sleeping: incoming.sleeping === true,
-                        });
-                    }
+                    const records = snapshotRosterRecords(reply.changed.filter(notSelf), normalizeCharacter, normalizePet);
                     setPlayerRoster(prev => mergeRosterSnapshot(prev, records));
                 }
             } catch { /* silently skip */ }
@@ -2235,8 +1948,11 @@ export default function App() {
         void clearChallengeOnServer(accepted);
         if (accepted.arenaMatch) { // Tactical Arena PvP — challenger side
             const match = buildAcceptedArenaMatch(accepted);
-            if (match) setPendingArenaMatch(match);
-            else alert(`${accepted.fromName} accepted your Beastbound Warfront challenge. Open Pet Arena if it doesn't start.`);
+            if (!match) {
+                alert(`The Warfront match with ${accepted.fromName} was incomplete. Send a fresh 4v4 invitation.`);
+                return;
+            }
+            setPendingArenaMatch(match);
             setScreen("petArena");
             return;
         }
@@ -2271,12 +1987,8 @@ export default function App() {
                         challengerParty: myParty,
                     } : {}),
                 };
-                // Mirror of the accept-side persistence: store enough state
-                // so a refresh restores the deterministic battle. Strip data
-                // URLs before serializing — pet art rehydrates from sharedImages.
-                // Ranked is excluded (see acceptPetChallengeGlobal): its Elo
-                // delta is applied client-side without a deduped reportKey, so
-                // a refresh-resume would re-award rating.
+                // Retain only the casual duel for refreshing its server replay.
+                // The ranked queue handles its own recovery.
                 if (accepted.mode !== "rankedPet") {
                     try {
                         localStorage.setItem(PENDING_PET_PVP_KEY, JSON.stringify({ opponent: stripDataUrlImages(opponentForResume), savedAt: Date.now() }));
@@ -2326,15 +2038,14 @@ export default function App() {
             alert("This ranked invitation could not be verified. Decline it and rejoin the ranked queue.");
             return;
         }
-        if (processingChallengeIds.includes(challenge.id)) return;
-        if (!acceptanceIsCurrent()) return;
+        if (replyingToDuel.current || processingChallengeIds.includes(challenge.id) || dismissedChallengeIdsRef.current.has(challenge.id)) return;
+        if (!acceptanceIsCurrent() || pendingArenaResponse || isPresenceBattleActive()) return;
+        replyingToDuel.current = true;
         setProcessingChallengeIds(prev => [...prev, challenge.id]);
-        const createModulePromise = preloadPvpChallengeModules(
-            !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
-            loadPvpSessionCreate, loadPvpBattleScreen);
-        const challenger = normalizeCharacter(challenge.challenger);
-        dismissChallengeLocally(challenge.id);
         try {
+            const createModulePromise = preloadPvpChallengeModules(
+                !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
+                loadPvpSessionCreate, loadPvpBattleScreen);
             const { captureOwnSaveRead } = await loadOwnSaveRead();
             if (!acceptanceIsCurrent()) return;
             const p2ReadAnchor = captureOwnSaveRead(acceptingCharacter);
@@ -2346,58 +2057,20 @@ export default function App() {
                 const ownSaveReadResult = await adoptOwnSaveRead(p2ReadAnchor, p2CombatSave.character, p2CombatSave._saveVersion);
                 if (!acceptanceIsCurrent() || ownSaveReadResult === "foreign") return;
             }
-            const p1SavedBloodlines = savedBloodlines;
-            const p1CreatorJutsus = creatorJutsus;
-            const p2SavedBloodlines = p2CombatSave?.savedBloodlines ?? savedBloodlines;
-            const p2CreatorJutsus = p2CombatSave?.creatorJutsus ?? creatorJutsus;
-            const p1Character = challenger;
-            const p2Character = p2CombatSave?.character ?? acceptingCharacter;
-            const p1AllItems = getAllItems(creatorItems);
-            const p2AllItems = getAllItems(p2CombatSave?.creatorItems ? [...p2CombatSave.creatorItems, ...creatorItems] : creatorItems); // opponent's own entries first (find() = first wins); local admin content fills ids a slimmed save no longer copies
-            const p1Jutsus = challenge.challengerJutsus?.length
-                ? challenge.challengerJutsus.map(normalizeJutsu)
-                : getPvpJutsuLoadout(p1SavedBloodlines, p1CreatorJutsus, p1Character);
-            const p2Jutsus = getPvpJutsuLoadout(p2SavedBloodlines, p2CreatorJutsus, p2Character);
             const createBody = stringifyPvpSessionPayload({
-                    challengeId: challenge.id,
-                    // Sector attacks bring current vitals; spar/ranked reset to full.
-                    useCurrentVitals: !!challenge.sectorAttack,
-                    // Ranked-match markers (audit #7 / Stage 3). When ranked, the
-                    // server snapshots BOTH fighters' pre-match Elo from their
-                    // saves and claim-rewards credits the rating server-side; the
-                    // client still self-applies for now (the two converge — same
-                    // formula, same snapshot). Only the ranked ladder (queue +
-                    // ranked challenges) sets this — never spar / clan-war / sector.
-                    ranked: challenge.mode === "ranked",
-                    rankedKind: "player",
-                    ...(rankedAuthority ?? {}),
-                    // Server-authoritative base PvP-win reward (audit #7 / Stage 3
-                    // Phase 3; PvP-audit #1/#3): the server credits the winner's
-                    // base ryo + XP on claim-rewards and the client DEFERS to that
-                    // value (handlePvpWin → applyServerBaseReward), so the repeat-
-                    // opponent decay actually sticks and a tampered client can't
-                    // inflate the payout. Enabled for ALL PvP wins — including
-                    // practice spars — so spar round-robins are throttled by the
-                    // same decay instead of paying full ryo/XP every rematch (the
-                    // honest first win/hour is unchanged). rewardSector feeds ONLY
-                    // the Death's Gate 2× bonus. Spars (standard, no clan-war/sector stakes) → baseRewards false so the server grants nothing (matches isFriendlyDuel).
-                    baseRewards: !(!challenge.mode || (challenge.mode === "standard" && !challenge.clanWarPoints && !challenge.sectorAttack)),
-                    rewardSector: currentSector,
-                    // Biome + weather. Ranked forces neutral; everything else
-                    // ships the live values so terrainMultiplier/weatherMultiplier
-                    // actually fire server-side (they were dead before this).
-                    ...pvpSessionEnvironment(challenge.mode === "ranked", currentBiome, weatherEffects[currentWeather]?.positiveElement, weatherEffects[currentWeather]?.negativeElement),
-                    p1Character: {
-                        ...p1Character,
-                        jutsu: p1Jutsus,
-                        ...pvpFighterLoadout(p1Character, p1AllItems, challenge.challengerBloodlineMult ?? getBloodlineMultiplier(p1Character, p1SavedBloodlines)),
-                    },
-                    p2Character: {
-                        ...p2Character,
-                        jutsu: p2Jutsus,
-                        ...pvpFighterLoadout(p2Character, p2AllItems, getBloodlineMultiplier(p2Character, p2SavedBloodlines)),
-                    },
-                });
+                challengeId: challenge.id,
+                // Sector attacks bring current vitals; spar/ranked reset to full.
+                useCurrentVitals: !!challenge.sectorAttack,
+                ranked: challenge.mode === "ranked",
+                rankedKind: "player",
+                ...(rankedAuthority ?? {}),
+                // Ordinary practice spars carry no payout.
+                baseRewards: !(!challenge.mode || (challenge.mode === "standard" && !challenge.clanWarPoints && !challenge.sectorAttack)),
+                rewardSector: currentSector,
+                ...pvpSessionEnvironment(challenge.mode === "ranked", currentBiome, weatherEffects[currentWeather]?.positiveElement, weatherEffects[currentWeather]?.negativeElement),
+                p1Character: { name: challenge.challenger.name },
+                p2Character: { name: p2CombatSave?.character?.name ?? acceptingCharacter.name },
+            });
             const createScope = capturePvpCreateScope(acceptingCharacter.name);
             const createModule = await createModulePromise ?? await loadPvpSessionCreate();
             const createResult = await createModule.createPvpSessionWithRecovery(fetch, acceptingCharacter.name, createBody, {
@@ -2405,12 +2078,14 @@ export default function App() {
                 isCurrent: () => acceptanceIsCurrent() && createScope.isCurrent(),
             });
             if (!acceptanceIsCurrent()) return;
+            if (createResult.kind === "rejected") throw new Error(createResult.error);
             if (createResult.kind === "recovered") {
+                // This pointer belongs to another fight. Leave the invitation in the queue.
                 installPvpRecovery(createResult.pending);
                 setScreen("pvpBattle");
                 return;
             }
-            if (createResult.kind === "rejected") throw new Error(createResult.error);
+            dismissChallengeLocally(challenge.id);
             if (createResult.kind === "ambiguous") {
                 setPvpBattleId(createResult.battleId);
                 setPvpRole("p2");
@@ -2427,22 +2102,23 @@ export default function App() {
             setScreen("pvpBattle");
             // Publication is authoritative; route the accepter before advisory
             // notification so a hung notice cannot strand a live session.
-            const acceptedNotice: DuelChallenge = { ...challenge, battleId, accepted: true, fromName: acceptingCharacter.name, toName: challenge.fromName };
+            const acceptedNotice = { id: challenge.id, battleId, accepted: true, fromName: acceptingCharacter.name, toName: challenge.fromName };
             void loadPlayerApi().then(({ postPlayerChallengeNotice }) => postPlayerChallengeNotice(challenge.fromName, acceptedNotice, {
                 shouldContinue: () => acceptanceIsCurrent() && createScope.isCurrent(),
                 signal: createScope.signal,
-            })).then((notified) => {
+            })).catch(() => false).then((notified) => {
                 if (!notified && acceptanceIsCurrent() && createScope.isCurrent()) {
                     alert(`${challenge.fromName} may not join automatically. Ask them to reopen the game, or wait for their connection to update.`);
                 }
             });
         } catch (error) {
             if (!acceptanceIsCurrent()) return;
-            setDuelChallenges(prev => prev.some(c => c.id === challenge.id) ? prev : [challenge, ...prev]);
-            if (!acceptanceIsCurrent()) return;
             alert(pvpChallengeAcceptanceMessage(error, challenge.fromName));
         } finally {
-            setProcessingChallengeIds(prev => prev.filter(id => id !== challenge.id));
+            if (acceptanceIsCurrent()) {
+                replyingToDuel.current = false;
+                setProcessingChallengeIds(prev => prev.filter(id => id !== challenge.id));
+            }
         }
     }
 
@@ -2484,6 +2160,7 @@ export default function App() {
             }
             setCharacter(normalized);
             currentAccountNameRef.current = snap.character.name;
+            saveCoordinator.recordCharacterBaseline(normalized);
             setCurrentAccountName(snap.character.name);
             void rehydrateSaveConflictDraft(snap.character.name, snap);
             applyProgressSnapshot(snap, { clearPendingAi: () => setPendingAiProfileId(""), applySector: applySnapshotSectorWithGuard });
@@ -2540,10 +2217,11 @@ export default function App() {
 
             (() => {
                 let target = restoreScreenForSave(null, !!normalized.hollowGateRun && !normalized.hollowGateRun.completed, normalized.hospitalized, !!normalized.activeDungeonRun?.token, isFieldSector(Number(snap.currentSector ?? 0)), normalizePendingTravel(snap.pendingTravel) !== null);
+                const readStoryKind = arenaStoryKindReader(normalized.name);
                 const recovery = decideBootBattleRecovery({
                     pvpSessionAliveOnServer, restoredPvpBattleId, hasPendingPetPvp: Boolean(restoredPendingPetPvp), bootLock,
                     readRecentlyResolved: () => { try { return localStorage.getItem(BATTLE_LOCK_RESOLVED_KEY) ?? ""; } catch { return ""; } },
-                    readStoryKind: () => (readArenaStoryContext(normalized.name)?.battle as { kind?: string } | undefined)?.kind,
+                    readStoryKind,
                     hasResumeState: () => Boolean(bootLock && battleResumeStateExists(bootLock, normalized.name, normalized)),
                 });
                 // FORCE re-entry into a live PvP battle — overrides whatever
@@ -2583,8 +2261,7 @@ export default function App() {
                         // The fight already ended on this client; the server
                         // resolve just didn't land (network). Retry the clear and
                         // do NOT re-punish — fall through to normal restore routing.
-                        try { localStorage.removeItem(BATTLE_LOCK_RESOLVED_KEY); } catch { /* ignore */ }
-                        void postBattleLock({ action: "resolve", playerName: normalized.name, battleId: bootLock.battleId });
+                        void retryResolvedBattleLock(normalized.name, bootLock.battleId);
                     } else if (recovery === "endless") {
                         // Endless combat now resumes from the server-owned solo
                         // session when the player re-enters the lobby. Retire any
@@ -2636,25 +2313,15 @@ export default function App() {
                             setScreen("worldMap");
                         }
                         return;
-                    } else if (recovery === "story-event") {
-                        // Creator-event flavor fights and Academy sparring now use
-                        // sealed hosts. Never revive their pre-cutover local Arena
-                        // reducer or its client-authored reward settlement.
-                        const legacyKind = (readArenaStoryContext(normalized.name)?.battle as { kind?: string } | undefined)?.kind;
+                    } else if (recovery === "story-event" || recovery === "story-fallback") {
+                        // Retire only the local snapshot. The server still owns every active run.
                         void postBattleLock({ action: "resolve", playerName: normalized.name, battleId: bootLock.battleId });
                         try { localStorage.removeItem(arenaStoryCtxKey(normalized.name)); localStorage.removeItem(`arena.battle.v3.${normalized.name}`); } catch { /* private mode */ }
                         setPendingArenaStoryBattle(null); setTemporaryStoryAi(null); setPendingAiProfileId("");
-                        gameToast("This older story battle is no longer supported. Re-enter the encounter to continue.");
-                        setScreen(legacyKind === "academySparring" ? "village" : "worldMap");
-                        return;
-                    } else if (recovery === "story-fallback") {
-                        // Unknown/older story breadcrumbs are never permission to
-                        // revive a browser-owned opponent. Preserve all server
-                        // run pointers and return to the sealed Story Hall entry.
-                        void postBattleLock({ action: "resolve", playerName: normalized.name, battleId: bootLock.battleId });
-                        try { localStorage.removeItem(arenaStoryCtxKey(normalized.name)); localStorage.removeItem(`arena.battle.v3.${normalized.name}`); } catch { /* private mode */ }
-                        setPendingArenaStoryBattle(null); setTemporaryStoryAi(null); setPendingAiProfileId("");
-                        setScreen("storyHall");
+                        if (recovery === "story-event") {
+                            gameToast("This older story battle is no longer supported. Re-enter the encounter to continue.");
+                            setScreen(readStoryKind() === "academySparring" ? "village" : "worldMap");
+                        } else setScreen("storyHall");
                         return;
                     } else if (recovery === "resume") {
                         // Resume state intact → drop back into the same fight; the
@@ -2685,30 +2352,6 @@ export default function App() {
                             setCharacter({ ...normalized, hp: 0 });
                             void postBattleLock({ action: "resolve", playerName: normalized.name, battleId: bootLock.battleId });
                             setScreen("storyHall");
-                        } else if (bootLock.kind === "arenaStory") {
-                            // Arena story fights hospitalize on defeat (server applies
-                            // it atomically). A HollowGate KO also claws back the haul +
-                            // clears the run (matching the live death path) so a lost-
-                            // snapshot refresh can't heal-and-resume the run for free.
-                            try { localStorage.removeItem(arenaStoryCtxKey(normalized.name)); } catch { /* ignore */ }
-                            setPendingArenaStoryBattle(null);
-                            setTemporaryStoryAi(null);
-                            const hgRun = normalized.hollowGateRun && !normalized.hollowGateRun.completed ? normalized.hollowGateRun : null;
-                            if (hgRun) { setHollowGateRun(null); setHollowGateEvent(null); setHollowGateHiddenChamber(null); setHollowGateLog([]); }
-                            if (!hgRun) setCharacter({ ...normalized, hp: 0, hospitalized: true });
-                            const dungeonToken = normalized.activeDungeonRun?.token;
-                            if (dungeonToken) {
-                                void mutateDungeonRunServer(normalized.name, "abandon", dungeonToken).then((result) => {
-                                    commitVersionedCharacter({ ...result.character, hp: 0, hospitalized: true }, result._saveVersion);
-                                }).catch(() => {
-                                    gameToast("Your interrupted Dungeon run is saved. It will be checked again when you reload.");
-                                });
-                            }
-                            // If this KO recovery is the first to settle the run's token, reconcile
-                            // to the server credit (single-use → a no-op if the live device already did).
-                            if (hgRun) void settleHollowGateRunOnly(hgRun, "death", normalized, { commitCharacter: commitVersionedCharacter, isCurrent: capturePvpCreateScope(normalized.name).isCurrent, currentRunToken: () => characterRef.current?.hollowGateRun?.runToken });
-                            void postBattleLock({ action: "resolve", playerName: normalized.name, battleId: bootLock.battleId, outcome: "loss" });
-                            setScreen("hospital");
                         } else if (bootLock.kind === "hollowGateTiles") {
                             // The Chronicle match is bound to the server run, not
                             // this compatibility lock. Rehydrate the saved board;
@@ -2801,7 +2444,7 @@ export default function App() {
         // A Google redirect is an explicit "sign me in as this account", so it
         // takes precedence over restoring whoever used this browser last. Its
         // own effect drives the rest.
-        if (googleRedirect) localAccountName = "";
+        if (googleRedirect) return;
 
         // Always try to pull full save from server (images live here, not in localStorage).
         // Re-prime the authFetch interceptor from localStorage so the auto-load fetch
@@ -2919,24 +2562,20 @@ export default function App() {
     useEffect(() => {
         if (!googleRedirect) return;
         let cancelled = false;
-        // Backstop mirroring the boot restore's 12s timer: this chain holds the
-        // same "Restoring…" gate up (restoringSession initializes true on a
-        // pending redirect), and its .finally only fires when the claim chain
-        // SETTLES — a stalled connection on the redirect return would pin the
-        // gate with no other way down. Dropping the gate does not cancel the
-        // chain: a late success still signs in via the generation-guarded
-        // enterGameAsPlayer, so the worst case is the login form appearing
-        // before the game does.
+        const generation = sessionLoadGenerationRef.current;
+        const current = () => !cancelled && generation === sessionLoadGenerationRef.current;
+        // Leave the login form available on a slow connection. Once the player
+        // chooses another character the pending return can no longer enter.
         const googleRestoreBackstop = window.setTimeout(() => {
             if (cancelled) return;
-            setGoogleNotice("Google sign-in is taking longer than expected. You can log in below or try Google again.");
+            if (current()) setGoogleNotice("Google sign-in is taking longer than expected. You can log in below or try Google again.");
             setRestoringSession(false);
         }, 20_000);
         void finishGoogleRedirect(googleRedirect, {
-            needsSignup: (handoff) => { if (!cancelled) setGoogleSignup(handoff); },
-            failed: (message) => { if (!cancelled) setGoogleNotice(message); },
+            isCurrent: current,
+            needsSignup: setGoogleSignup,
+            failed: setGoogleNotice,
             signedIn: async (name, token, linked) => {
-                if (cancelled) return;
                 // Linking is what stops a guest character being disposable, so
                 // its browser-bound credential is no longer the way back in.
                 if (linked) {
@@ -3014,46 +2653,32 @@ export default function App() {
         const name = currentAccountName;
         const char = characterRef.current;
         if (!name || !char) { setSessionExpired(false); return; }
+        if (reauthBusy) return;
+        const session = capturePlayerSession();
+        const active = () => session() && accountKey(currentAccountNameRef.current) === accountKey(name) && characterRef.current?.name === char.name;
         setReauthError("");
         setReauthBusy(true);
         try {
-            // sessionLoadFetch, not plain fetch: a stalled verify used to hold
-            // reauthBusy forever, and the modal disables its buttons on busy —
-            // the exact trap this modal exists to prevent. The 15s deadline
-            // lands in the catch below as a normal connection error.
-            // Guest and Google accounts have no password (lib/session-reauth.ts).
             const { reauthenticate } = await import("./lib/session-reauth");
-            const data = await reauthenticate(char.accountName || name, reauthPw, sessionLoadFetch, resumeGuestFor);
-            // "Log out instead" is clickable while this was in flight; if the
-            // player took it, the session is gone — don't resurrect credentials.
-            if (!characterRef.current) return;
-            if (data.status === "ok") {
-                if (data.token) {
-                    // Fresh token → future requests authenticate again, and
-                    // setActiveToken re-arms the expiry latch in authFetch.
-                    setActiveToken(data.token);
-                } else {
-                    // SESSION_SECRET unset server-side — no token issued. Re-seed
-                    // the password fallback so requests keep authenticating.
-                    setActivePlayer(name, reauthPw);
-                }
-                // Persist the live state NOW so progress made since the token died
-                // is saved, rather than waiting on the 15s autosave tick. On a 409
-                // (another device wrote first) pushSaveToServer reconciles instead.
-                try {
-                    await pushSaveToServer(char, name, undefined, { useLatestAtExecution: true });
-                } catch {
-                    charDirtyRef.current = true; // immediate save failed — let the autosave retry
-                }
-                setSessionExpired(false);
-                setReauthPw("");
-                return;
+            if (!active()) return;
+            const data = await reauthenticate(char.accountName || name, reauthPw, sessionLoadFetch, resumeGuestFor, active, char.name);
+            if (!active()) return;
+            if (data.status !== "ok") { setReauthError(data.message); return; }
+            if (data.token) renewActivePlayerToken(data.token);
+            else setActivePlayer(char.name, reauthPw); // Local servers without a session secret.
+            // Save the latest live state. A conflict is reconciled by the save coordinator.
+            try {
+                await pushSaveToServer(char, name, undefined, { useLatestAtExecution: true });
+            } catch {
+                if (active()) charDirtyRef.current = true;
             }
-            setReauthError(data.message);
+            if (!active()) return;
+            setSessionExpired(false);
+            setReauthPw("");
         } catch {
-            setReauthError("Couldn't reach the server. Check your connection and try again.");
+            if (active()) setReauthError("Couldn't reach the server. Check your connection and try again.");
         } finally {
-            setReauthBusy(false);
+            if (active()) setReauthBusy(false);
         }
     }
 
@@ -3062,6 +2687,7 @@ export default function App() {
     // unsaved progress is forfeited (the server save is the source of truth),
     // but they're never trapped behind the modal.
     function logoutFromExpiry() {
+        setReauthBusy(false);
         setSessionExpired(false);
         setReauthPw("");
         setReauthError("");
@@ -3509,6 +3135,12 @@ export default function App() {
 
     function resetSaveAuthorityScope(): void {
         saveAuthority.reset();
+        resetDuelInbox();
+        replyingToDuel.current = false;
+        setProcessingChallengeIds([]);
+        setPendingPetBattleOpponent(null);
+        setPendingArenaMatch(null);
+        setPendingArenaResponse(null);
     }
     function isCurrentSaveSession(accountKey: string, sessionEpoch: number): boolean {
         return saveAuthority.isCurrent(accountKey, sessionEpoch);
@@ -3530,20 +3162,6 @@ export default function App() {
     function commitVersionedCharacter(nextCharacter: Character, incomingVersion: unknown): boolean {
         return saveCoordinator.commitVersionedCharacter(nextCharacter, incomingVersion);
     }
-    const {
-        endlessFight,
-        startEndlessBattle,
-        settleEndlessFight,
-        nextEndlessWave,
-        bankEndlessRewards,
-        closeEndlessFight,
-    } = useEndlessTowerActions({
-        character,
-        commitCharacter: (next, version) => {
-            commitVersionedCharacter(next, version);
-        },
-    });
-    useEffect(() => { setEndlessBattleActive(Boolean(endlessFight)); }, [endlessFight]);
     const starterPetCommitRef = useRef<{ accountName: string; promise: Promise<Pet | null> } | null>(null);
 
     // Pet ownership is a server entitlement. The generic save route intentionally
@@ -3644,17 +3262,16 @@ export default function App() {
     usePlayerSaveUnload(saveCoordinator, saveSessionEpochRef, mutationAvailability);
 
     async function createPlayerAccount(newCharacter: Character, credential: SignupCredential) {
-        // CharacterCreator can remain open while capability truth changes. This
-        // is the last client-side checkpoint before the registration POST, and it
-        // guards three signup modes now rather than one: a Google or guest signup
-        // is still a registration and is gated the same way.
+        // Password, guest and Google registrations share the final admission check.
+        const createLoad = beginSessionLoad(sessionLoadGenerationRef, newCharacter.name);
         const currentRegistration = await settleAdmission(() => mutationAvailability("registrations"), refreshCapabilities);
+        if (!createLoad.isCurrent()) return;
         if (currentRegistration === "unavailable") {
             const gameplay = await settleAdmission(() => viewAvailability(), refreshCapabilities);
+            if (!createLoad.isCurrent()) return;
             alert(gameplay === "unavailable" ? playerLoginAdmissionMessage(gameplay) : registrationAdmissionMessage(currentRegistration));
             return;
         }
-        const createLoad = beginSessionLoad(sessionLoadGenerationRef, newCharacter.name);
         // Registration gives us a useful network window to warm the cinematic
         // that appears immediately after the first save succeeds.
         void loadIntroCinematic().catch(() => {});
@@ -3687,7 +3304,7 @@ export default function App() {
             if (credential.mode === "guest" && regData?.guestResume) {
                 rememberGuestSession({ name: newCharacter.name, resume: regData.guestResume });
             }
-            if (credential.mode === "google") forgetGoogleNonce();
+            if (credential.mode === "google") forgetGoogleNonce(credential.nonce);
         } catch {
             alert("Could not reach the server to create the account. Check your connection and try again.");
             return;
@@ -3703,16 +3320,9 @@ export default function App() {
         savePlayerAccounts(accounts);
         setActivePlayer(newCharacter.name, regToken ? null : password ?? null);
 
-        // Race the avatar publish against 12s: registration has ALREADY
-        // committed (name taken, credentials stored), so a stalled upload here
-        // used to strand the creator on "Creating..." with an account the
-        // player never got to enter. On timeout we enter without the portrait
-        // — the publish keeps running and lands whenever it finishes, same as
-        // the existing rejection fallback.
-        const characterToCreate = await Promise.race([
-            import("./features/character-creator/starterAvatarPublish").then(({ publishStarterAvatarForCharacter }) => publishStarterAvatarForCharacter(newCharacter, (id, image) => setSharedImages(prev => ({ ...prev, [id]: image })))).catch((error) => { console.warn("[createPlayerAccount] starter avatar publish failed", error); return newCharacter; }),
-            new Promise<typeof newCharacter>((resolve) => window.setTimeout(() => resolve(newCharacter), 12_000)),
-        ]);
+        const portrait = import("./features/character-creator/starterAvatarPublish").then(({ publishStarterAvatarForCharacter }) =>
+            publishStarterAvatarForCharacter(newCharacter, (id, image) => setSharedImages(prev => ({ ...prev, [id]: image })), createLoad.isCurrent));
+        const characterToCreate = await characterForFirstSave(newCharacter, portrait);
         if (!createLoad.isCurrent()) return;
         scopeSaveAuthorityToAccount(characterToCreate.name);
         currentAccountNameRef.current = characterToCreate.name;
@@ -3811,15 +3421,16 @@ export default function App() {
     }
 
     /** One-click return for a shinobi this browser still holds a credential for. */
-    const continueRememberedAccount = (name: string) => continueRememberedPlayer(name, enterWithToken);
+    const continueRememberedAccount = (name: string) => continueRememberedPlayer(name, enterWithToken, sessionLoadGenerationRef);
 
     async function loginPlayerAccount(name: string, password: string) {
+        const loginLoad = beginSessionLoad(sessionLoadGenerationRef, name);
         const currentAvailability = await settleAdmission(() => viewAvailability(), refreshCapabilities);
+        if (!loginLoad.isCurrent()) return;
         if (currentAvailability === "unavailable") {
             alert(playerLoginAdmissionMessage(currentAvailability));
             return;
         }
-        const loginLoad = beginSessionLoad(sessionLoadGenerationRef, name);
 
         // Always verify against the server first — this is the authoritative
         // check; localStorage only provides a fast-path pre-check.
@@ -3859,78 +3470,53 @@ export default function App() {
         // Arm the password ONLY when the server minted no token (SESSION_SECRET
         // unset); behind a live token setActiveToken drops it on purpose, so an
         // expiry surfaces the re-auth modal instead of reusing a stale password.
+        if (opts.armPasswordFallback) setActiveToken(null);
         setActivePlayer(name, opts.armPasswordFallback ? password : null);
 
-        // Instant-paint from localStorage while the save fetch is in flight.
-        // The cached preview is written on every successful server save (both
-        // autosave paths) and after every applyServerSnapshot, so it mirrors
-        // the most-recent known state. The real save will arrive within a
-        // few seconds and applyServerSnapshot will reconcile any drift. Skip
-        // silently if no cache exists (first-time login on this device), if the
-        // cache's character.name doesn't match (handled inside readSavePreview),
-        // or if it predates a schema change and throws.
-        const cachedPreview = readSavePreview(name);
-        if (cachedPreview && cachedPreview.character) {
-            try { applyServerSnapshot(cachedPreview as ReturnType<typeof buildPlayerSavePayload>, { authoritative: false }); } catch { /* stale schema */ }
-        }
-
-        // Always pull the full server save — this is where the real character
-        // state lives. Retries once past a transient Supabase cold start.
+        // Manual entry stays on the login screen until the authoritative save
+        // arrives. Only a protected hub reload may display a local preview.
         const saveRes = await fetchPlayerSave(name, loginLoad.isCurrent);
         if (!loginLoad.isCurrent()) return "superseded";
-        if (!saveRes) {
-            alert(SAVE_UNREACHABLE_MESSAGE);
-            return "unreachable";
+        if (saveRes?.ok) {
+            try {
+                const serverSnapshot = await saveRes.json() as ReturnType<typeof buildPlayerSavePayload>;
+                if (!loginLoad.isCurrent() || saveConflictAccountKey(serverSnapshot.character.name) !== loginLoad.accountKey) return "superseded";
+                if (applyServerSnapshot(serverSnapshot)) {
+                    void pullSharedAdminContent(loginLoad);
+                    return "ok";
+                }
+            } catch {
+                if (!loginLoad.isCurrent()) return "superseded";
+            }
         }
-        if (saveRes.ok) {
-            const serverSnapshot = await saveRes.json() as ReturnType<typeof buildPlayerSavePayload>;
-            if (!loginLoad.isCurrent() || saveConflictAccountKey(serverSnapshot.character.name) !== loginLoad.accountKey) return "superseded";
-            applyServerSnapshot(serverSnapshot);
-            void pullSharedAdminContent(loginLoad);
-            return "ok";
-        }
-        const failure = saveLoadFailure(saveRes.status);
+        const failure = saveLoadFailure(saveRes?.status ?? 503);
         if (failure === "expired") {
-            // Drop the dead token — it can only keep 401-ing — and hand back a
-            // login form that can actually let them in. Silent when the caller
-            // still has a credential left to try: the remembered-shinobi chip
-            // falls through to the guest resume after this.
             forgetAccountToken(name);
-            setActivePlayer(null);
-            unwindToLoginForm();
             if (!opts.silentExpiry) alert(SESSION_ENDED_MESSAGE);
         } else if (failure === "no-save") {
-            // Save is missing but auth passed — clear the stale localStorage snapshot and
-            // also delete the auth record (password already verified above) so the player
-            // can immediately re-register and create a fresh character without getting
-            // a 409 "already exists" block. This handles the deadlock where auth:name exists
-            // but save:name does not (e.g. initial save failed on account creation).
-            const lsKey = accountKey(name);
-            if (lsKey) {
-                const accs = loadPlayerAccounts();
-                delete accs[lsKey]; savePlayerAccounts(accs);
-            }
-            clearSavePreview(name); // …and the cached snapshot (why: lib/save-preview.ts)
-            // Best-effort auth clear — if it fails they'll need admin help, but try.
-            // The session token authorises this too, so it works for an account
-            // that has no password to send (Google sign-in, guest).
-            const clearBody = { action: 'delete', name: name.trim().toLowerCase(), ...(password ? { password } : {}) };
-            void fetch('/api/player-auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(clearBody) });
-            unwindToLoginForm();
-            alert(`No save data was found for "${name}". Your login lock has been cleared, so you can create a new character with the same name.`);
+            const released = await releaseIncompleteRegistration(name, password);
+            if (!loginLoad.isCurrent()) return "superseded";
+            if (released) forgetRemovedPlayer(name);
+            alert(released
+                ? `No save data was found for "${name}". You can create a new character with this name.`
+                : "No save data was found. We couldn't confirm that this name is available. Try signing in again.");
         } else {
             alert(SAVE_UNREACHABLE_MESSAGE);
         }
+        setActivePlayer(null);
+        unwindToLoginForm();
         return failure;
     }
 
     async function deleteCharacter() {
         if (!character) return;
+        const current = capturePlayerSession();
         const accountName = currentAccountName || character.name;
         const { requestAccountDeletion } = await import("./lib/account-deletion-flow");
-        if (!(await requestAccountDeletion(character.name, accountName))) return;
-        const accounts = loadPlayerAccounts();
-        delete accounts[accountKey(accountName)]; savePlayerAccounts(accounts); endLocalSession();
+        if (!current() || !(await requestAccountDeletion(character.name, accountName)) || !current()) return;
+        saveCoordinator.saveConflictStoreRef.current?.clear(accountName);
+        forgetRemovedPlayer(accountName);
+        endLocalSession();
     }
 
     // Tear the session down and return to login. Shared by logout and account
@@ -3965,106 +3551,9 @@ export default function App() {
         return playerLogout.run({ character, currentAccountName, saveCoordinator, saveSessionEpochRef, confirm: gameConfirm, endLocalSession });
     }
 
-    async function recordBuiltInMissionProgress(
-        playerName: string,
-        missionId: string,
-        kind: "field-explore" | "field-raid" | "hunt-track" | "hunt-kill",
-        worldExploreRequestId?: string,
-        authoritativeRunId?: string,
-    ): Promise<boolean> {
-        if (!playerName) return false;
-        const expectedOwnerKey = playerSlug(playerName);
-        let runId = authoritativeRunId ?? characterRef.current?.serverFieldMissionRuns?.[missionId]?.runId ?? "";
-        if (kind === "field-explore" && !runId) {
-            const state = await postFieldTrail({ playerName, missionId, action: "state" });
-            if (!state.ok || !state.state?.runId || !state.character) return false;
-            if (playerSlug(characterRef.current?.name ?? "") !== playerSlug(playerName)) return false;
-            if (!commitVersionedCharacter(state.character, state._saveVersion)) return false;
-            if (state.acceptedMissionIds) setAcceptedMissionIds(state.acceptedMissionIds);
-            if (state.missionProgress) setMissionProgress(state.missionProgress);
-            runId = state.state.runId;
-        }
-        try {
-            const response = await fetch("/api/missions/record-progress", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    playerName,
-                    missionId,
-                    kind,
-                    ...(runId ? { runId } : {}),
-                    ...(worldExploreRequestId ? { worldExploreRequestId } : {}),
-                }),
-            });
-            const result = await response.json().catch(() => null) as {
-                recorded?: boolean;
-                progress?: { exploreCount?: number; raidCount?: number };
-            } | null;
-            if (!response.ok || result?.recorded !== true || typeof result.progress?.exploreCount !== "number") return false;
-            if (playerSlug(characterRef.current?.name ?? "") !== expectedOwnerKey) return false;
-            const raidProgressKey = typeof result.progress.raidCount === "number"
-                ? (await loadMissionCatalog()).missionRaidProgressKey(missionId)
-                : "";
-            if (playerSlug(characterRef.current?.name ?? "") !== expectedOwnerKey) return false;
-            setMissionProgress((current) => ({
-                ...current,
-                [missionId]: result.progress!.exploreCount!,
-                ...(raidProgressKey
-                    ? { [raidProgressKey]: result.progress!.raidCount! }
-                    : {}),
-            }));
-            if (kind === "field-explore" || kind === "field-raid") notifyFieldTrailStateChanged(playerName, missionId);
-            return true;
-        } catch {
-            // Stable explore receipt retries from WorldMap recovery.
-            return false;
-        }
-    }
-
-    async function recordMissionExplore(sector: number, worldExploreRequestId: string, fieldProgress?: FieldExploreProgress[]): Promise<boolean> {
-        const owner = characterRef.current?.name ?? "";
-        if (!owner) return false;
-        const expectedOwnerKey = playerSlug(owner);
-        if (fieldProgress) {
-            const credited = fieldProgress.filter((entry) => entry.missionId && entry.runId && Number.isFinite(entry.exploreCount));
-            if (credited.length) {
-                setAcceptedMissionIds((current) => [...new Set([...current, ...credited.map((entry) => entry.missionId)])]);
-                setMissionProgress((current) => Object.fromEntries([
-                    ...Object.entries(current),
-                    ...credited.map((entry) => [entry.missionId, Math.max(0, Math.floor(entry.exploreCount))]),
-                ]));
-            }
-            for (const entry of credited) notifyFieldTrailStateChanged(owner, entry.missionId);
-            return true;
-        }
-        const missionCatalog = await loadMissionCatalog().catch(() => null);
-        if (!missionCatalog || playerSlug(characterRef.current?.name ?? "") !== expectedOwnerKey) return false;
-        const { builtinFetchMissions } = missionCatalog;
-        const candidates = builtinFetchMissions.filter((mission) =>
-            mission.type === "fetchExplore" &&
-            !mission.id.startsWith("hunt-") &&
-            mission.targetSector === sector
-        );
-        if (candidates.length === 0) return true;
-        // Local accepted ids may be stale on a second device. Ask the server for
-        // every built-in field contract targeting this tile; state:null is a
-        // definitive inactive run, while transport/5xx remains retryable and
-        // keeps the stable World explore operation parked.
-        const activeRuns: Array<{ missionId: string; runId: string }> = [];
-        for (const mission of candidates) {
-            const state = await postFieldTrail({ playerName: owner, missionId: mission.id, action: "state" });
-            if (!state.ok) return false;
-            if (playerSlug(characterRef.current?.name ?? "") !== expectedOwnerKey) return false;
-            if (state.character) commitVersionedCharacter(state.character, state._saveVersion);
-            if (state.acceptedMissionIds) setAcceptedMissionIds(state.acceptedMissionIds);
-            if (state.missionProgress) setMissionProgress(state.missionProgress);
-            if (state.state?.runId) activeRuns.push({ missionId: mission.id, runId: state.state.runId });
-        }
-        if (activeRuns.length === 0) return true;
-        const acknowledgements = await Promise.all(activeRuns.map(({ missionId, runId }) =>
-            recordBuiltInMissionProgress(owner, missionId, "field-explore", worldExploreRequestId, runId)));
-        return acknowledgements.every(Boolean);
-    }
+    const recordMissionExplore = createFieldExploreRecorder({
+        characterRef, commitVersionedCharacter, setAcceptedMissionIds, setMissionProgress,
+    });
 
     const appliedRaidReportUiRef = useRef(new Set<string>());
 
@@ -4105,7 +3594,7 @@ export default function App() {
     }
 
     async function applyRaidReportDrain(
-        result: RaidReportDrainResult,
+        result: RaidReportPresentation,
         continuation?: PvpRewardContinuationContext,
     ): Promise<void> {
         const ownerKey = playerSlug(result.playerName);
@@ -4116,10 +3605,11 @@ export default function App() {
             }
             return current;
         };
-        if (!ownerKey || playerSlug(characterRef.current?.name ?? "") !== ownerKey) return;
+        if (!ownerKey || !requireCurrentOwner()) return;
         for (const acknowledged of result.acknowledgements) {
             if (!requireCurrentOwner()) return;
-            if (appliedRaidReportUiRef.current.has(acknowledged.entry.battleId)) continue;
+            const receipt = `${ownerKey}:${acknowledged.entry.battleId}`;
+            if (appliedRaidReportUiRef.current.has(receipt)) continue;
             if (acknowledged.character) {
                 commitVersionedCharacter(acknowledged.character, acknowledged.saveVersion);
             }
@@ -4129,14 +3619,14 @@ export default function App() {
             }
             await mirrorExactRaidMissionCredits(acknowledged.fetchMissionsCredited, ownerKey, continuation);
             if (!requireCurrentOwner()) return;
+            if (appliedRaidReportUiRef.current.has(receipt)) continue;
+            appliedRaidReportUiRef.current.add(receipt);
             for (const mission of acknowledged.missionsCompleted) {
                 if (!requireCurrentOwner()) return;
                 window.dispatchEvent(new CustomEvent('profession-mission-complete', {
                     detail: { name: mission.name, xp: mission.xpReward, profession: 'vanguard' },
                 }));
             }
-            if (!requireCurrentOwner()) return;
-            appliedRaidReportUiRef.current.add(acknowledged.entry.battleId);
         }
     }
 
@@ -4170,11 +3660,11 @@ export default function App() {
         const owner = expectedPlayerName;
         enqueueRaidReport(owner, battleId, _sector);
         requireCurrentOwner();
-        const result = await flushRaidReportOutbox(owner, undefined, postPvpRaidReport, continuation?.signal);
+        const result = await flushRaidReportOutbox(owner, undefined, postPvpRaidReport, continuation?.signal, {
+            battleId, deliver: report => applyRaidReportDrain(report, continuation),
+        });
         requireCurrentOwner();
-        const acknowledgement = requireRaidReportAcknowledgement(result, battleId);
-        await applyRaidReportDrain({ playerName: owner, acknowledgements: [acknowledgement] }, continuation);
-        requireCurrentOwner();
+        requireRaidReportAcknowledgement(result, battleId);
     }
 
     // Replays a lost PvP-raid ACK on login and whenever connectivity returns.
@@ -4183,16 +3673,7 @@ export default function App() {
     useEffect(() => {
         const owner = character?.name;
         if (!gameplayMutationsOpen || !owner) return;
-        let active = true;
-        const drain = () => void flushRaidReportOutbox(owner).then((result) => {
-            if (active && result) void applyRaidReportDrain(result);
-        });
-        drain();
-        window.addEventListener("online", drain);
-        return () => {
-            active = false;
-            window.removeEventListener("online", drain);
-        };
+        return watchRaidReports(owner, applyRaidReportDrain);
     }, [character?.name, gameplayMutationsOpen]);
 
     // Purge pre-cutover Arena story context after boot has had one chance to
@@ -4298,8 +3779,7 @@ export default function App() {
         preloadScreen(nextScreen, character?.storyVillage || character?.village);
         if (screen === "pvpBattle" && nextScreen !== "pvpBattle") {
             leavePvpSpectator(pvpBattleId, pvpBattleContext, character?.name);
-            preparePvpResultReturn(nextScreen, pvpBattleContext, currentSector, character?.name ?? "");
-            if (pvpBattleContext?.spectatingFromScreen === "arenaDistrict") setReturnToSpectateTab(true);
+            setSpectateReturnOwner(preparePvpResultReturn(nextScreen, pvpBattleContext, currentSector, character?.name ?? ""));
             clearPvpBattleState();
             setRaidBattleKind("none");
         }
@@ -4356,51 +3836,41 @@ export default function App() {
             alert("The Chronicle could not reopen yet. Stay in the Story Hall and try Resume again.");
         }
     }
-    function dungeonEventTemplate() {
-        return canonicalNarrativeEvent(hiddenDungeonVnEvent, creatorEvents.find((event) => event.id === DUNGEON_VN_ID));
-    }
-    async function triggerDungeonEncounter(returnScreen: Screen = "worldMap", dungeonOverride?: CreatorEvent, freeRunToken = "", relayCode?: string) {
-        if (!character || dungeonActionRef.current) return;
-        let event = dungeonOverride ?? dungeonEventTemplate();
-        if (character.level < event.levelReq) return;
-        // The explore-tile Hidden Dungeon (no override) is free to enter; only the
-        // Central Hub relic dungeons (passed as an override) stay gated behind a key.
-        if (dungeonOverride) {
-            const element = dungeonElementForEvent(event.id);
-            if (!element) return;
-            if (!character.activeDungeonRun?.token && !dungeonKeyToSpend(character, element)) return alert(`You need a ${ELEMENTAL_DUNGEONS[element].keyName} or a Dungeon Key to open this relic dungeon.`);
-            dungeonActionRef.current = true;
-            try {
-                const { dungeonEventForRun } = await loadDungeonPresentation();
-                const result = await mutateDungeonRunServer(character.name, "start", '', ELEMENTAL_DUNGEONS[element].id, relayCode);
-                commitVersionedCharacter(result.character, result._saveVersion); // The key is spent even if refused as stale: enter the run.
-                setActiveDungeonRunToken(result.token);
-                event = dungeonEventForRun(result.character.activeDungeonRun, creatorEvents, event);
-            } catch (error) {
-                alert(error instanceof Error ? error.message : "The dungeon seal is unavailable.");
-                return;
-            } finally {
-                dungeonActionRef.current = false;
+    const { triggerDungeonEncounter, completeDungeon, leaveDungeon, dungeonBusy, isDungeonBusy } = useDungeonActions({
+        character, screen, activeDungeonEvent, activeDungeonRunToken, creatorEvents, commitVersionedCharacter,
+        current: () => ({
+            epoch: saveSessionEpochRef.current, screen: screenRef.current, name: characterRef.current?.name,
+            run: characterRef.current?.activeDungeonRun?.token, fighting: sealedFightEngagedRef.current,
+        }),
+        enter: (event, token, returnScreen) => {
+            setActiveDungeonRunToken(token);
+            setActiveDungeonEvent(event);
+            setDungeonLine(0);
+            setDungeonReturnScreen(returnScreen);
+            setScreen("dungeon");
+        },
+        exit: abandoned => {
+            setActiveDungeonRunToken(null);
+            setActiveDungeonEvent(null);
+            setDungeonLine(0);
+            if (abandoned) {
+                setTemporaryStoryAi(null);
+                setPendingArenaStoryBattle(null);
+                setPendingAiProfileId("");
             }
-        } else {
-            if (!freeRunToken) return;
-            setActiveDungeonRunToken(freeRunToken);
-        }
-        setActiveDungeonEvent(event);
-        setDungeonLine(0);
-        setDungeonReturnScreen(returnScreen);
-        setScreen("dungeon");
-    }
+            setScreen(dungeonReturnScreen);
+        },
+    });
 
     async function startDungeonAiFight() {
-        if (!character || !activeDungeonEvent) return;
+        if (!character || !activeDungeonEvent || isDungeonBusy()) return;
         const owner = character.name, event = activeDungeonEvent;
         const runToken = activeDungeonRunToken ?? character.activeDungeonRun?.token;
         if (!runToken) return alert("The Dungeon run seal is missing. Reopen this dungeon from its entrance.");
         const { resolveVerifiedDungeonWardenPortrait } = await import("./lib/ai-fight-art");
         const enemyAvatar = await resolveVerifiedDungeonWardenPortrait(event, sharedImages);
         if (characterRef.current?.name !== owner || characterRef.current?.activeDungeonRun?.token !== runToken
-            || screenRef.current !== 'dungeon') return;
+            || screenRef.current !== 'dungeon' || isDungeonBusy()) return;
         setCurrentBiome(event.biome);
         setCurrentWeather(weatherForBiome(event.biome));
         if (!requestAiFight({
@@ -4444,62 +3914,6 @@ export default function App() {
         if (!started) alert("The Academy spar could not start. Please try again.");
     }
 
-    async function leaveDungeon() {
-        const current = character;
-        const token = activeDungeonRunToken;
-        if (sealedFightEngagedRef.current) return;
-        if (current && token && !dungeonActionRef.current) {
-            dungeonActionRef.current = true;
-            try {
-                const result = await mutateDungeonRunServer(current.name, "abandon", token);
-                commitVersionedCharacter(result.character, result._saveVersion);
-            } catch {
-                gameToast("The dungeon run remains reserved so it can be resumed safely.");
-            } finally {
-                dungeonActionRef.current = false;
-            }
-        }
-        setActiveDungeonRunToken(null);
-        setActiveDungeonEvent(null);
-        setDungeonLine(0);
-        setTemporaryStoryAi(null);
-        setPendingArenaStoryBattle(null);
-        setPendingAiProfileId("");
-        setScreen(dungeonReturnScreen);
-    }
-
-    // A Warden defeat settles server-side (report-ai-fight → applyDungeonWardenSettlement),
-    // which needs the run. So leaveDungeon() refuses while a sealed fight is engaged, and the
-    // Dungeon VN (whose window-level Escape = Leave) is unmounted under the fight.
-
-    async function completeDungeon() {
-        if (!character || !activeDungeonEvent || dungeonActionRef.current) return;
-        const token = activeDungeonRunToken;
-        if (!token) {
-            alert("The dungeon reward could not be verified. Return to the map and discover a new seal.");
-            return;
-        }
-        dungeonActionRef.current = true;
-        let gearFound: string | undefined;
-        let medallion: string | undefined;
-        try {
-            const result = await mutateDungeonRunServer(character.name, "settle", token);
-            commitVersionedCharacter(result.character, result._saveVersion);
-            gearFound = result.gearDropItemId;
-            medallion = result.medallion;
-        } catch (error) {
-            alert(error instanceof Error ? error.message : "The dungeon reward could not be verified.");
-            return;
-        } finally {
-            dungeonActionRef.current = false;
-        }
-        setActiveDungeonRunToken(null);
-        const bonus = medallion ? `\n+1 ${medallion} · Use in Profile → Make Model\n` : " ";
-        const pay = hiddenDungeonVnEvent.currencyRewards; alert(`${activeDungeonEvent.name} cleared.${bonus}+${pay?.boneCharms ?? 0} Bone Charms, +${pay?.auraStones ?? 0} Aura Stones, +${pay?.fateShards ?? 0} Fate Shards, +1 Dungeon Legendary Relic.${gearFound ? `\n${gearDropRewardLine(gearFound) ?? ""}` : ""}`);
-        setActiveDungeonEvent(null);
-        setScreen(dungeonReturnScreen);
-    }
-
     // Server-authoritative story boss settle effects (fight runs inside StoryHall
     // as a sealed Tower session): adopt the server character + App-scope finale wiring.
     function handleServerStoryBossSettled(result: StoryBossSettleResult) {
@@ -4510,11 +3924,12 @@ export default function App() {
         );
         storyEpilogueRef.current = { accountKey: "", lane: null };
         const accepted = commitVersionedCharacter(settledCharacter, result._saveVersion);
-        if (result.finale && !result.replayed) {
+        if (result.finale) {
             const finaleCharacter = accepted ? settledCharacter : characterRef.current;
             if (!finaleCharacter
                 || saveConflictAccountKey(finaleCharacter.name) !== saveConflictAccountKey(result.character.name)) return;
-            unlockVillageKageSystem(finaleCharacter.storyVillage || finaleCharacter.village, finaleCharacter.name);
+            if (result.replayed && result.title && finaleCharacter.serverTitles?.includes(result.title)) return;
+            return (signal?: AbortSignal) => unlockVillageKageSystem(finaleCharacter.storyVillage || finaleCharacter.village, finaleCharacter.name, commitVersionedCharacter, signal);
         }
     }
     // The explicit return target keeps same-tick WorldMap road events from reading stale state.
@@ -4532,13 +3947,6 @@ export default function App() {
     // ── Hollow Gate Shrine — actions ──────────────────────────────────────────
     function pushHollowGateLog(line: string) {
         setHollowGateLog(prev => [line, ...prev].slice(0, 30));
-    }
-    function isActivePetEligibleForHollowGate(): boolean {
-        if (!character) return false;
-        const pet = activeCarriedPets<Pet>(character).find(p => p.id === character.activePetId);
-        if (!pet) return false;
-        if (isPetOnExpedition(pet)) return false;
-        return Boolean(pet.unlockedForPve);
     }
     async function enterHollowGateShrine(eventCfg?: HollowGateEventConfig, relayCode?: string) {
         return hollowGateEntryPreview.run(signal => enterHollowGateShrineFlow({
@@ -4562,7 +3970,7 @@ export default function App() {
         setHollowGateEvent(null);
         setHollowGateHiddenChamber(null);
         setHollowGateLog([]);
-        setHollowGateIntroPage(null); setHollowGatePveFight(null);
+        setHollowGateIntroPage(null); setHollowGatePveFight(null); setHollowGatePetFight(null);
         setCharacter((prev) => prev ? clearHollowGateRunLocal(prev) : prev);
         if (exit) setScreen("worldMap");
     }
@@ -4630,42 +4038,25 @@ export default function App() {
         if (sealed?.kind === 'battle') { void startHollowGateBattle({ nodeId: sealed.nodeId, forceMode: 'pve' }); return; }
         if (!character) return;
         if (sealed?.kind === "card") {
-            const token = hollowGateRun?.runToken;
-            if (!token) return;
-            setHollowGateCardStarting(true);
-            void startHollowGateCardAmbush(character.name, token, sealed.nodeId).then((started) => {
-                setHollowGateCardStarting(false);
-                const activeCharacter = characterRef.current;
-                if (activeCharacter?.name !== character.name || activeCharacter?.hollowGateRun?.runToken !== token) return;
-                if (started.ok && started.resolved && started.character) {
+            const token = hollowGateRun?.runToken, visit = gateVisit.current;
+            if (!token || !visit) return;
+            const scope = capturePvpCreateScope(character.name);
+            void openHollowGateCardAmbush({
+                playerName: character.name, token, nodeId: sealed.nodeId, slot: hollowGateCombatStartRef,
+                isCurrent: () => !visit.signal.aborted && scope.isCurrent()
+                    && hollowGateRunScopeMatches(hollowGateMovementRunRef.current, hollowGateRun),
+                setBusy: setHollowGateCombatStarting, setEvent: setHollowGateEvent, pushLog: pushHollowGateLog,
+                recovered: (next, version, ended) => {
                     setHollowGateCardAmbush(null); setHollowGateTileGameActive(false);
-                    commitVersionedCharacter(started.character, started._saveVersion);
-                    if (started.ended) { clearHollowGateRunState(); setScreen(started.character.hp <= 0 ? "hospital" : "worldMap"); }
-                    else { setHollowGateRun(previous => previous?.runToken === token ? { ...previous, threat: 0 } : previous); setScreen("hollowGateShrine"); }
-                    return;
-                }
-                if (!started.ok || !started.matchId) {
-                    setHollowGateEvent({
-                        title: "Chronicle Seal Pending",
-                        body: started.error || "The card ambush could not open. Retry when the connection is stable.",
-                        kind: "tile_game",
-                        choices: [
-                            { label: "Retry Showdown", tone: "primary", onSelect: () => {
-                                setHollowGateEvent(null);
-                                triggerHollowGateAmbush(sealed);
-                            } },
-                            { label: "Emergency forfeit", tone: "danger", onSelect: () => {
-                                setHollowGateEvent(null);
-                                void abandonHollowGateShrine();
-                            } },
-                        ],
-                    });
-                    return;
-                }
-                pushHollowGateLog(hollowGateCardAmbushLogLine(started));
-                setHollowGateCardAmbush({ token, nodeId: sealed.nodeId, matchId: started.matchId });
-                setHollowGateTileGameActive(true);
-                setScreen("hollowGateTiles");
+                    commitVersionedCharacter(next, version);
+                    if (ended) { clearHollowGateRunState(); setScreen(next.hospitalized || next.hp <= 0 ? "hospital" : "worldMap"); }
+                    else setHollowGateRun(previous => previous?.runToken === token ? { ...previous, threat: 0 } : previous);
+                },
+                open: binding => {
+                    setHollowGateCardAmbush(binding);
+                    setHollowGateTileGameActive(true);
+                    setScreen("hollowGateTiles");
+                },
             });
             return;
         }
@@ -4681,8 +4072,9 @@ export default function App() {
         void startHollowGateBattle({ isAmbush: true, nodeId: sealed?.nodeId });
     }
     async function finishHollowGateCardAmbush() {
+        const current = capturePlayerSession();
         return finishHollowGateCardAmbushFlow({ character, binding: hollowGateCardAmbush,
-            isCurrent: () => characterRef.current?.name === character?.name
+            isCurrent: () => current() && characterRef.current?.name === character?.name
                 && hollowGateMovementRunRef.current?.runToken === hollowGateCardAmbush?.token
                 && hollowGateCardAmbushRef.current?.matchId === hollowGateCardAmbush?.matchId,
             commitCharacter: commitVersionedCharacter, setRun: setHollowGateRun,
@@ -4692,7 +4084,7 @@ export default function App() {
     useEffect(() => {
         if (screen !== "hollowGateShrine" || hollowGateIntroPage !== null || hollowGateEvent
             || hollowGateHiddenChamber || hollowGatePveFight || hollowGatePetFight
-            || hollowGateCombatStarting || hollowGateCardStarting || hollowGateRun?.activeCombat) return;
+            || hollowGateCombatStarting || hollowGateRun?.activeCombat) return;
         const pending = hollowGatePendingAmbush;
         if (!pending) return;
         if (pending.token !== hollowGateRun?.runToken || pending.floor !== hollowGateRun?.floor) {
@@ -4701,116 +4093,36 @@ export default function App() {
         }
         setHollowGatePendingAmbush(null);
         triggerHollowGateAmbush(pending);
-    }, [screen, hollowGateIntroPage, hollowGateEvent, hollowGateHiddenChamber, hollowGatePveFight, hollowGatePetFight, hollowGateCombatStarting, hollowGateCardStarting, hollowGatePendingAmbush, hollowGateRun?.runToken, hollowGateRun?.floor, hollowGateRun?.activeCombat]);
-    async function startHollowGateBattle(opts: { isBoss?: boolean; isAmbush?: boolean; isBeast?: boolean; isElite?: boolean; nodeId?: string; forceMode?: "pve" | "pet" }) {
-        if (!character) return;
-        if (hollowGatePveFight || hollowGatePetFight || hollowGateCombatStartRef.current) return;
-        const token = hollowGateRun?.runToken;
-        if (!token) {
+    }, [screen, hollowGateIntroPage, hollowGateEvent, hollowGateHiddenChamber, hollowGatePveFight, hollowGatePetFight, hollowGateCombatStarting, hollowGatePendingAmbush, hollowGateRun?.runToken, hollowGateRun?.floor, hollowGateRun?.activeCombat]);
+    function startHollowGateBattle(opts: HollowGateBattleOptions) {
+        const visit = gateVisit.current;
+        if (!character || !hollowGateRun || screen !== "hollowGateShrine" || !visit || hollowGatePetFight || hollowGatePveFight) return;
+        if (!hollowGateRun.runToken) {
             alert("This legacy Hollow Gate run has no secure combat seal. Leave the shrine and begin a new server-backed run before fighting.");
             return;
         }
-        const floor = hollowGateRun?.floor ?? 1;
-        const currentCombatScope = () => characterRef.current?.name === character.name && hollowGateRunScopeMatches(hollowGateMovementRunRef.current, hollowGateRun);
-        const kind: HollowGateCombatKind = opts.isBoss ? "boss" : opts.isAmbush ? "ambush" : opts.isBeast ? "beast" : opts.isElite ? "elite" : "battle";
-        const nodeId = opts.nodeId ?? `floor:${floor}:ambush:threat-${hollowGateRun?.playerX ?? 0}-${hollowGateRun?.playerY ?? 0}-${hollowGateRun?.tiles.filter((tile) => tile.resolved).length ?? 0}`;
-        const activePet = activeCarriedPets<Pet>(character).find((pet) => pet.id === character.activePetId);
-        const petReady = Boolean(activePet?.unlockedForPve && !isPetOnExpedition(activePet));
-        if (!opts.forceMode && petReady && activePet && !hollowGateRun?.wanderers?.some(n => n.nodeId === nodeId)) {
-            const houndPresentation = (await import("./lib/hollow-gate-presentation")).hollowGateEncounterPresentation(floor, kind, hollowGateRun?.wanderers?.[0]?.pursuit === 'tide', hollowGateRun?.wanderers?.[0]?.device?.region, hollowGateRun?.variant?.id);
-            if (!currentCombatScope() || hollowGateCombatStartRef.current) return;
-            setHollowGateEvent({
-                title: houndPresentation.name, image: houndPresentation.image,
-                body: `${houndPresentation.name} blocks the way.\n\nIts spectral chakra gathers into ${houndPresentation.signature}.\n\nPet combat is a Pet Colosseum duel led by ${activePet.name}: 1v1, 2v2 or 3v3 at random, with partners from your ready carried pets. A pet defeat costs 33% of maximum HP, stopping at 1 HP, and leaves the encounter unresolved.`,
-                kind: opts.isBoss ? "boss" : "pet_battle",
-                choices: [
-                    {
-                        label: "Fight as shinobi",
-                        tone: "primary",
-                        onSelect: () => {
-                            setHollowGateEvent(null);
-                            void startHollowGateBattle({ ...opts, forceMode: "pve" });
-                        },
-                    },
-                    {
-                        label: `Send ${activePet.name}`,
-                        tone: "safe",
-                        onSelect: () => {
-                            setHollowGateEvent(null);
-                            void startHollowGateBattle({ ...opts, forceMode: "pet" });
-                        },
-                    },
-                ],
-            });
-            return;
-        }
-        const mode: "pve" | "pet" = opts.forceMode === "pet" && petReady ? "pet" : "pve";
-        hollowGateCombatStartRef.current = true;
-        setHollowGateCombatStarting(true);
-        try {
-            const started = await startHollowGateCombat({
-                playerName: character.name,
-                token,
-                floor,
-                nodeId,
-                kind,
-                mode,
-            });
-            if (!currentCombatScope()) return;
-            const activeCombat = { runId: started.runId, nodeId, floor, kind, mode };
-            setHollowGateRun((prev) => hollowGateRunScopeMatches(prev, hollowGateRun) ? { ...prev!, activeCombat } : prev);
-            setCharacter((prev) => prev?.name === character.name && hollowGateRunScopeMatches(prev.hollowGateRun ?? null, hollowGateRun)
-                ? { ...prev, hollowGateRun: { ...prev.hollowGateRun!, activeCombat } } : prev);
-            if (mode === "pet") launchHollowGatePetFight(activeCombat);
-            else if (started.session) launchHollowGatePveFight(activeCombat, started.session);
-            else throw new Error("The Hollow Gate battle could not be loaded.");
-            return;
-        } catch (error) {
-            if (currentCombatScope()) reportHollowGateRunError(error, "The Hollow Gate encounter could not start.", () => clearHollowGateRunState(true));
-            return;
-        } finally {
-            hollowGateCombatStartRef.current = false;
-            setHollowGateCombatStarting(false);
-        }
+        const scope = capturePvpCreateScope(character.name);
+        const currentRoom = (run: HollowGateShrineRun | null) => hollowGateRunScopeMatches(run, hollowGateRun)
+            && sameGateEncounter(run?.activeCombat, opts.resume);
+        return openHollowGateEncounter({
+            run: hollowGateRun, character, slot: hollowGateCombatStartRef,
+            signal: AbortSignal.any([visit.signal, scope.signal]),
+            isCurrent: () => scope.isCurrent() && currentRoom(hollowGateMovementRunRef.current),
+            setBusy: setHollowGateCombatStarting, setEvent: setHollowGateEvent,
+            expired: () => clearHollowGateRunState(true),
+            open: (activeCombat, session) => {
+                setHollowGateRun(prev => currentRoom(prev) ? { ...prev!, activeCombat } : prev);
+                setCharacter(prev => prev?.name === character.name && currentRoom(prev.hollowGateRun ?? null)
+                    ? { ...prev, hollowGateRun: { ...prev.hollowGateRun!, activeCombat } } : prev);
+                if (activeCombat.mode === "pet") launchHollowGatePetFight(activeCombat);
+                else if (session) launchHollowGatePveFight(activeCombat, session);
+            },
+        }, opts);
     }
 
     function launchHollowGatePveFight(fight: HollowGatePveFightRef, session: HollowGateServerFight["session"]) {
         setHollowGatePveFight({ ...fight, session });
         pushHollowGateLog(`Encounter: ${session.enemy.name}.`);
-    }
-
-    async function settleActiveHollowGateCombat(
-        runId: string,
-        playerName: string,
-    ): Promise<HollowGateCombatSettleResult> {
-        const token = hollowGateRun?.runToken ?? character?.hollowGateRun?.runToken;
-        if (!token) throw new Error("The Hollow Gate run token is missing.");
-        const result = await settleHollowGateCombat({ playerName, token, runId });
-        if (result.character) commitVersionedCharacter(result.character, result._saveVersion);
-        return result;
-    }
-
-    function finishHollowGatePveFight(result: HollowGateCombatSettleResult) {
-        const fight = hollowGatePveFight;
-        if (!fight) return;
-        if (result.won) {
-            const rewardLine = formatHollowGateCombatReward(result);
-            if (rewardLine) pushHollowGateLog(`Server reward banked: ${rewardLine}.`);
-            onHollowGateBattleWin({ isBoss: fight.kind === "boss", isAmbush: fight.kind === "ambush", nodeId: fight.nodeId });
-        } else if (result.escaped) {
-            setHollowGateRun((previous) => hollowGateRunAfterUnresolvedFight(previous, result.character?.hollowGateRun));
-            pushHollowGateLog("You withdraw. The path remains open and Threat resets.");
-        } else if (result.revived) {
-            setHollowGateRun((previous) => hollowGateRunAfterUnresolvedFight(previous, result.character?.hollowGateRun, { secondWindArmed: false }));
-            pushHollowGateLog("Second Wind pulls you back from defeat at half health.");
-        } else {
-            setHollowGateRun(null);
-            setHollowGateEvent(null);
-            setHollowGateHiddenChamber(null);
-            setHollowGateLog([]);
-            setScreen("hospital");
-        }
-        setHollowGatePveFight(null);
     }
 
     // Shared run-summary builder — counts resolved tiles by kind and
@@ -4825,7 +4137,9 @@ export default function App() {
         // The whole queued fx batch was already emptied by the drain, so a
         // rejection here is invisible without this: the player steps onto a
         // chest / staircase / exit and simply nothing happens.
-        const current = () => characterRef.current?.name === character?.name && hollowGateRunScopeMatches(hollowGateMovementRunRef.current, hollowGateRun);
+        const visit = gateVisit.current, session = capturePlayerSession();
+        const current = () => !!visit && !visit.signal.aborted && session() && characterRef.current?.name === character?.name
+            && hollowGateRunScopeMatches(hollowGateMovementRunRef.current, hollowGateRun);
         if (!current()) return;
         const runtime = await loadHollowGateTileRuntime().catch(() => null);
         if (!current()) return;
@@ -4849,24 +4163,25 @@ export default function App() {
     // Drain the queued move side-effects. Runs on a macrotask AFTER React has
     // flushed the state updater(s) that enqueued them, so the tile fire can
     // never be dropped by the eager-updater timing race (see hollowGateMoveFxRef).
-    async function drainHollowGateMoveFx() {
-        if (!character || !hollowGateRun) return;
+    async function drainHollowGateMoveFx(visit: AbortController) {
+        if (!character || !hollowGateRun || visit.signal.aborted) return;
+        const session = capturePlayerSession();
         const { drainHollowGateMovement } = await loadHollowGateMovementDrain();
         await drainHollowGateMovement({ playerName: character.name, run: hollowGateRun,
-            currentPlayer: () => characterRef.current?.name, currentRun: () => hollowGateMovementRunRef.current,
+            currentPlayer: () => !visit.signal.aborted && session() ? characterRef.current?.name : undefined, currentRun: () => hollowGateMovementRunRef.current,
             queue: hollowGateMoveFxRef, setRun: setHollowGateRun, log: pushHollowGateLog, stopWalk: stopHollowGateWalk,
             acceptVersion: acceptExternalSaveVersion, openPending: setHollowGatePendingAmbush, openBattle: startHollowGateBattle, resolveTile: resolveHollowGateTile });
     }
     function moveHollowGatePlayer(dx: number, dy: number) {
-        if (hollowGateEvent || hollowGateHiddenChamber || hollowGatePendingAmbush || hollowGateCardStarting || hollowGateRun?.activeCombat || hollowGateCombatStartRef.current) return;
+        if (hollowGateEvent || hollowGateHiddenChamber || hollowGatePendingAmbush || hollowGateRun?.activeCombat || hollowGateCombatStartRef.current) return;
         if (hollowGateIntroPage !== null) return;
         // A post-boss descend is building the next floor. The current board is
         // about to be replaced, so a step taken now would be discarded — and its
         // in-flight seal could stamp this floor's coordinates onto the next one.
         if (hollowGateDescending) return;
 
-        const prev = hollowGateMovementRunRef.current;
-        if (!prev) return;
+        const prev = hollowGateMovementRunRef.current, visit = gateVisit.current;
+        if (!prev || !visit || visit.signal.aborted) return;
         const projected = projectHollowGateMovement(prev, dx, dy);
         if (!projected) return;
         hollowGateMoveFxRef.current.push(projected.effect);
@@ -4881,8 +4196,13 @@ export default function App() {
         // processed in order (extra drains just find an empty queue).
         setTimeout(() => {
             hollowGateStepDrainRef.current = hollowGateStepDrainRef.current
-                .then(drainHollowGateMoveFx)
-                .catch(() => undefined);
+                .then(() => drainHollowGateMoveFx(visit))
+                .catch(() => {
+                    if (visit.signal.aborted) return;
+                    stopHollowGateWalk();
+                    hollowGateMoveFxRef.current = [];
+                    pushHollowGateLog("The shrine could not confirm your path. Reload to return to your last saved tile.");
+                });
         }, 0);
     }
     function completeEventEncounter() {
@@ -4971,7 +4291,7 @@ export default function App() {
             facilityAccent={STUDIO_SCREEN_PRESENTATION[screen].facility?.accent}
             artwork={showRestore ? undefined : screen === "start" ? backgroundImage : STUDIO_SCREEN_PRESENTATION[screen].artwork}
         >
-            <GameAlertHost /><GameConfirmHost /><GamePasswordPromptHost /><GameToastHost />
+            <GameAlertHost /><GameConfirmHost key={`confirm-${character?.name ?? ""}`} /><GamePasswordPromptHost key={`password-${character?.name ?? ""}`} /><GameToastHost />
             {character && gameplayMutationsOpen && needsPetIncubator(character) && <Suspense fallback={null}><PetEggIncubator key={character.name} character={character} screen={screen} onVersionedCharacter={commitVersionedCharacter} beginCharacterSync={saveCoordinator.beginCharacterSync} sharedImages={sharedImages} blocked={sealedFightOpen || isPresenceBattleActive() || petFullscreenActive || !!activeTriggeredEvent || introCinematicActive || hasPendingNarrativeDelivery || worldExplorePresentationActive} /></Suspense>}
             <SaveErrorBanner visible={saveBlocked} />
             {sessionExpired && (
@@ -5052,6 +4372,7 @@ export default function App() {
             {character && <Suspense fallback={null}>
                 <IncomingChallengeModal
                     challenges={duelChallenges}
+                    paused={screen === "pvpBattle" || sealedFightOpen || isPresenceBattleActive(screen) || !!pendingArenaResponse || !!pendingArenaMatch}
                     selfName={character.name} sharedImages={sharedImages}
                     processingIds={processingChallengeIds}
                     onAccept={(c) => {
@@ -5151,6 +4472,7 @@ export default function App() {
                         onCreate={createPlayerAccount}
                         onLogin={loginPlayerAccount}
                         onContinueAs={continueRememberedAccount}
+                        onCancelLogin={() => { sessionLoadGenerationRef.current += 1; setActivePlayer(null); }}
                         googleSignup={googleSignup}
                         initialName={restoreFailed ? bootAccountName : ""}
                         notice={googleNotice || (restoreFailed ? "Your session timed out. Log back in to restore your save. No progress is lost." : "")}
@@ -5272,7 +4594,7 @@ export default function App() {
                         }}
                     />
                 )}
-
+                {activeTriggeredEvent && checkingForBattle && character && <ScreenStatus message="Checking for an unfinished battle…" />}
                 {activeTriggeredEvent && !sealedFightOpen && character && (
                     <ActiveStoryVisualNovel
                         event={activeTriggeredEvent}
@@ -5311,6 +4633,7 @@ export default function App() {
                         onTileWin={() => { setDungeonLine(0); }}
                         onPetWin={() => { setDungeonLine(0); }}
                         onClaimReward={completeDungeon}
+                        pendingAction={dungeonBusy}
                         onLeave={leaveDungeon}
                         sharedImages={sharedImages}
                     />
@@ -5345,7 +4668,6 @@ export default function App() {
                         setHollowGateRun={setHollowGateRun}
                         onVersionedCharacter={commitVersionedCharacter}
                         pushHollowGateLog={pushHollowGateLog}
-                        petEligible={isActivePetEligibleForHollowGate()}
                         exitPending={hollowGateExitPending}
                         onEmergencyForfeit={() => { void abandonHollowGateShrine(); }}
                         onSearchHiddenChamber={searchHollowGateHiddenChamber}
@@ -5451,7 +4773,7 @@ export default function App() {
                         setCurrentBiome={setCurrentBiome}
                         setScreen={navigate}
                         character={character}
-                        updateCharacter={setCharacter}
+                        updateCharacter={setCharacter} beginWalletReceipt={saveCoordinator.beginWalletReceipt}
                         combatActive={sealedFightOpen || isPresenceBattleActive()}
                         isCombatActive={() => sealedFightEngagedRef.current || isPresenceBattleActive()}
                         creatorEvents={creatorEvents}
@@ -5507,7 +4829,7 @@ export default function App() {
                     />
                 )}
                 {!activeTriggeredEvent && screen === "centralHub" && character && (
-                    <CentralHub
+                    <CentralHub key={character.name} isCurrentSession={saveAuthority.captureCreateScope(character.name).isCurrent}
                         character={character}
                         updateCharacter={setCharacter}
                         setScreen={setScreen}
@@ -5537,7 +4859,7 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "training" && character && <Training character={character} savedBloodlines={savedBloodlines} onVersionedCharacter={commitVersionedCharacter} activeTraining={activeTraining} setActiveTraining={setActiveTrainingNow} onBack={goBack} tip={screenHint} />}
                 {!activeTriggeredEvent && screen === "home" && character && <Home character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} beginCharacterSync={saveCoordinator.beginCharacterSync} onServerVersion={(version) => { acceptExternalSaveVersion(version, character.name); }} setScreen={navigate} onBack={leavePetHome} backLabel={petHomeReturnLabel(petHomeReturnScreen)} sharedImages={sharedImages} />}
                 {!activeTriggeredEvent && screen === "pets" && character && <PetYard key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} setScreen={navigate} onBack={leavePetHome} backLabel={petHomeReturnLabel(petHomeReturnScreen)} sharedImages={sharedImages} onImmediateSave={(char) => { void pushSaveToServer(char, currentAccountName).catch(() => {}); }} />}
-                {!activeTriggeredEvent && screen === "petArena" && character && <PetArena character={character} updateCharacter={setCharacter} allServerPlayers={allServerPlayers} setScreen={setScreen} returnScreen={petHomeReturnScreen} sharedImages={sharedImages} duelChallenges={duelChallenges} setDuelChallenges={setDuelChallenges} pendingPetBattleOpponent={pendingPetBattleOpponent?.wanderer ? null : pendingPetBattleOpponent} onPendingPetBattleStarted={() => setPendingPetBattleOpponent(null)} pendingArenaMatch={pendingArenaMatch} onPendingArenaMatchStarted={() => setPendingArenaMatch(null)} pendingArenaResponse={pendingArenaResponse} onArenaResponseHandled={() => { if (pendingArenaResponse) void clearChallengeOnServer(pendingArenaResponse); setPendingArenaResponse(null); }} onClanWarBattleEnd={autoReportClanWarBattleResult} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onServerVersion={acceptExternalSaveVersion} onVersionedCharacter={(next, version, origin) => saveConflictAccountKey(next.name) === saveConflictAccountKey(origin) ? (commitVersionedCharacter(next, version) ? "accepted" : "stale") : "foreign"} />}
+                {!activeTriggeredEvent && screen === "petArena" && character && <PetArena key={character.name} character={character} updateCharacter={setCharacter} allServerPlayers={allServerPlayers} setScreen={setScreen} returnScreen={petHomeReturnScreen} sharedImages={sharedImages} setDuelChallenges={setDuelChallenges} pendingPetBattleOpponent={pendingPetBattleOpponent?.wanderer ? null : pendingPetBattleOpponent} onPendingPetBattleStarted={() => setPendingPetBattleOpponent(null)} pendingArenaMatch={pendingArenaMatch} onPendingArenaMatchStarted={() => setPendingArenaMatch(null)} pendingArenaResponse={pendingArenaResponse} onArenaResponseHandled={() => setPendingArenaResponse(current => current?.id === pendingArenaResponse?.id ? null : current)} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onServerVersion={acceptExternalSaveVersion} onVersionedCharacter={(next, version, origin) => saveConflictAccountKey(next.name) === saveConflictAccountKey(origin) ? (commitVersionedCharacter(next, version) ? "accepted" : "stale") : "foreign"} />}
                 {!activeTriggeredEvent && screen === "petShowdown" && character && <PetShowdown character={character} updateCharacter={setCharacter} setScreen={setScreen} sharedImages={sharedImages} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} />}
                 {!activeTriggeredEvent && screen === "firstPact" && character && <FirstPact character={character} sharedImages={sharedImages} onHospital={() => navigate("hospital")} onExit={() => setScreen("centralHub")} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onVersionedCharacter={commitVersionedCharacter} canVisitHouse={currentSector===0} visit={destination=>{const opened=navigate(destination);if(opened)markPactVisit(character.name);return opened;}}
                     onWorldOpponent={name=>attackSectorPlayer({firstPactRoad:true,opponent:{name},character,isTraveling,creatorItems,creatorJutsus,savedBloodlines,currentSector,currentBiome,currentWeather,capturePvpCreateScope,installPvpRecovery,setPvpBattleId,setPvpRole,setPvpBattleContext,setPvpSeedSession,setRaidBattleKind,setScreen:next=>setScreen(next==='worldMap'?'firstPact':next)})}/>}
@@ -5564,17 +4886,17 @@ export default function App() {
                         sharedImages={sharedImages}
                     />
                 )}
-                {!activeTriggeredEvent && screen === "jutsuTraining" && character && <JutsuTrainingHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} activeJutsuTraining={activeJutsuTraining} setActiveJutsuTraining={setActiveJutsuTrainingNow} onBack={goBack} />}
+                {!activeTriggeredEvent && screen === "jutsuTraining" && character && <JutsuTrainingHall key={character.name} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} activeJutsuTraining={activeJutsuTraining} setActiveJutsuTraining={setActiveJutsuTrainingNow} onBack={goBack} />}
                 {!activeTriggeredEvent && screen === "missions" && character && <Missions key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} creatorMissions={creatorMissions} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onBack={goBack} onMissionBattleStart={() => setMissionBattleActive(true)} onMissionBattleEnd={() => setMissionBattleActive(false)} sharedImages={sharedImages} creatorItems={creatorItems} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} />}
-                {!activeTriggeredEvent && screen === "hunting" && character && <HunterBoard character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} setScreen={navigate} />}
+                {!activeTriggeredEvent && screen === "hunting" && character && <HunterBoard key={character.name} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} setScreen={navigate} />}
                 {!activeTriggeredEvent && screen === "logbook" && character && <Logbook beginCharacterSync={saveCoordinator.beginCharacterSync} onCompactSceneActive={onCompactSceneActive} onCompactBattleActive={setMissionBattleActive} character={character} updateCharacter={setCharacter} creatorAis={playableAis} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorMissions={creatorMissions} creatorEvents={creatorEvents} creatorRaids={creatorRaids} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
-                {!activeTriggeredEvent && screen === "townHall" && character && <TownHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorItems={creatorItems} setCreatorItems={setCreatorItems} allServerPlayers={allServerPlayers} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} sharedImages={sharedImages} setScreen={navigate} onBack={goBack} tip={screenHint} />}
-                {!activeTriggeredEvent && screen === "clan" && character && <ClanHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} creatorItems={creatorItems} setCreatorItems={setCreatorItems} savedBloodlines={savedBloodlines} setScreen={navigateFacility} sharedImages={sharedImages} onRecordBattle={recordBattle} onLaunchClanWarBattle={launchClanWarBattle} />}
+                {!activeTriggeredEvent && screen === "townHall" && character && <TownHall key={character.name + "/" + character.village} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorItems={creatorItems} setCreatorItems={setCreatorItems} allServerPlayers={allServerPlayers} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} sharedImages={sharedImages} setScreen={navigate} onBack={goBack} tip={screenHint} />}
+                {!activeTriggeredEvent && screen === "clan" && character && <ClanHall character={character} updateCharacter={setCharacter} beginWalletReceipt={saveCoordinator.beginWalletReceipt} onVersionedCharacter={commitVersionedCharacter} creatorItems={creatorItems} setCreatorItems={setCreatorItems} savedBloodlines={savedBloodlines} setScreen={navigateFacility} sharedImages={sharedImages} onRecordBattle={recordBattle} onLaunchClanWarBattle={launchClanWarBattle} />}
                 {!activeTriggeredEvent && screen === "bank" && character && <Bank character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} tip={screenHint} />}
                 {!activeTriggeredEvent && screen === "shop" && character && <Shop character={character} creatorItems={creatorItems} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "premiumShop" && character && <PremiumShop character={character} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "grandMarketplace" && character && <GrandMarketplace character={character} creatorItems={creatorItems} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
-                {!activeTriggeredEvent && screen === "shinobiTiles" && character && <CardHall character={character} updateCharacter={setCharacter} creatorCards={creatorCards} onBack={goBack} onOpenWorldMap={() => navigate("worldMap")} onReturnCircuit={() => navigate("dojoCircuit")} autoStart={cardAutoStart} onAutoStartConsumed={() => setCardAutoStart(false)} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} onOpenEchoesOfWar={() => setScreen("echoesOfWar")} onStartFreePlay={(matchId) => { try { sessionStorage.setItem("cardClashFreePlay.v1", JSON.stringify({ matchId })); } catch { /* ignore */ } setScreen("cardClashFreePlay"); }} />}
+                {!activeTriggeredEvent && screen === "shinobiTiles" && character && <CardHall character={character} updateCharacter={setCharacter} creatorCards={creatorCards} onBack={goBack} onOpenWorldMap={() => navigate("worldMap")} onReturnCircuit={() => navigate("dojoCircuit")} autoStart={cardAutoStart} onAutoStartConsumed={() => setCardAutoStart(false)} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} onOpenEchoesOfWar={() => setScreen("echoesOfWar")} onStartFreePlay={() => setScreen("cardClashFreePlay")} />}
                 {!activeTriggeredEvent && screen === "guides" && <GuidesLibrary onExit={goBack} />}
                 {!activeTriggeredEvent && screen === "eventTiles" && character && pendingEventEncounter && <CardClashDuel character={character} creatorCards={creatorCards} storyEventName={pendingEventEncounter.event.name} tileDifficulty={pendingEventEncounter.battle?.tileDifficulty ?? "normal"} onDungeonWin={completeEventEncounter} onDungeonLeave={leaveEventEncounter} />}
                 {/* The rift Chronicle ambush resumes its exact server match. */}
@@ -5599,15 +4921,22 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "professions" && character && <Professions sharedImages={sharedImages} character={character} updateCharacter={setCharacter} setScreen={navigate} onBack={goBack} playerRoster={playerRoster} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
                 {!activeTriggeredEvent && screen === "cafeteria" && character && <Cafeteria character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} tip={screenHint} />}
                 {!activeTriggeredEvent && screen === "tavern" && character && <VillageTavern character={character} onNavigate={navigate} onBack={() => navigate("village")} sharedImages={sharedImages} onViewProfile={(name) => { setViewingUserName(name); navigate("userView"); }} playerRoster={playerRoster} />}
-                {!activeTriggeredEvent && screen === "messages" && character && <Messages character={character} onBack={goBack} initialWith={messageTarget} onConsumeInitialWith={setMessageTarget} />}
+                {!activeTriggeredEvent && screen === "messages" && character && <Messages key={character.name} character={character} onBack={goBack} initialWith={messageTarget} onConsumeInitialWith={setMessageTarget} />}
                 {!activeTriggeredEvent && screen === "hallOfLegends" && character && <HallOfLegends character={character} setScreen={navigate} playerRoster={playerRoster} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "worldCrisis" && character && <WorldCrisis character={character} creatorItems={creatorItems} savedBloodlines={savedBloodlines} setScreen={navigate} sharedImages={sharedImages} onVersionedCharacter={commitVersionedCharacter} onRecordBattle={recordBattle} />}
                 {!activeTriggeredEvent && screen === "echoesOfWar" && character && <EchoesOfWar character={character} creatorCards={creatorCards} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} onOpenCardPacks={() => { try { sessionStorage.setItem("cardHall.initialTab", "packs"); } catch { /* Card Hall still opens at Collection */ } setScreen("shinobiTiles"); }} sharedImages={sharedImages} />}
                 {!activeTriggeredEvent && screen === "endlessTower" && character && (
-                    <EndlessTowerLobby
+                    <EndlessTower
+                        key={character.name}
                         character={character}
-                        onEnter={startEndlessBattle}
-                        onBank={bankEndlessRewards}
+                        commitCharacter={commitVersionedCharacter}
+                        captureSessionScope={capturePvpCreateScope}
+                        sharedImages={sharedImages}
+                        savedBloodlines={savedBloodlines}
+                        creatorJutsus={creatorJutsus}
+                        creatorItems={creatorItems}
+                        onBattleChange={setEndlessBattleActive}
+                        onHospital={() => navigate("hospital")}
                         onBack={() => navigate("battleTowers")}
                     />
                 )}
@@ -5623,18 +4952,14 @@ export default function App() {
                             character={character}
                             fight={hollowGatePetFight}
                             sharedImages={sharedImages}
-                            onSettled={(result) => {
-                                const gate = hollowGatePetFight;
-                                if (characterRef.current?.name !== character.name || hollowGateMovementRunRef.current?.runToken !== gate.token || hollowGateMovementRunRef.current.floor !== gate.floor || (result.character?.hollowGateRun?.runToken && result.character.hollowGateRun.runToken !== gate.token)) return;
-                                if (result.character) commitVersionedCharacter(result.character, result._saveVersion);
-                                onHollowGatePetBattleEnd(result, gate);
-                            }}
+                            onSettled={result => onHollowGatePetBattleEnd(result, hollowGatePetFight)}
                             onUnavailable={onHollowGatePetFightUnavailable}
                         />
                     </Suspense>
                 )}
                 {!activeTriggeredEvent && screen === "hollowGateShrine" && character && hollowGatePveFight && (
                     <HollowGateFight
+                        key={hollowGatePveFight.runId}
                         character={character}
                         fight={hollowGatePveFight}
                         sharedImages={sharedImages}
@@ -5642,31 +4967,16 @@ export default function App() {
                         creatorJutsus={creatorJutsus}
                         creatorItems={creatorItems}
                         settle={settleActiveHollowGateCombat}
-                        onResolved={finishHollowGatePveFight}
+                        onResolved={result => finishHollowGatePveFight(result, hollowGatePveFight)}
                         onRecordBattle={recordBattle}
                     />
                 )}
-                {endlessFight && character && (
-                    <EndlessTowerFight
-                        character={character}
-                        fight={endlessFight}
-                        sharedImages={sharedImages}
-                        savedBloodlines={savedBloodlines}
-                        creatorJutsus={creatorJutsus}
-                        creatorItems={creatorItems}
-                        settle={settleEndlessFight}
-                        onNext={nextEndlessWave}
-                        onBank={bankEndlessRewards}
-                        onClose={closeEndlessFight}
-                        onHospital={() => navigate("hospital")}
-                    />
-                )}
                 {!activeTriggeredEvent && screen === "battleTowers" && character && (
-                    <BattleTowers character={character} creatorItems={creatorItems} savedBloodlines={savedBloodlines} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} sharedImages={sharedImages} onExit={goBack} onWorldBossExit={() => returnToWorldBossHollowBeast(character.name, () => setScreen("weeklyBoss"))} onRecordBattle={recordBattle} onOpenEndless={() => navigate("endlessTower")} />
+                    <BattleTowers key={character.name} character={character} creatorItems={creatorItems} savedBloodlines={savedBloodlines} onVersionedCharacter={commitVersionedCharacter} sharedImages={sharedImages} onExit={goBack} onWorldBossExit={() => returnToWorldBossHollowBeast(character.name, () => setScreen("weeklyBoss"))} onRecordBattle={recordBattle} onOpenEndless={() => navigate("endlessTower")} />
                 )}
                 {!activeTriggeredEvent && screen === "catacombs" && character && <CatacombsScreen character={character} sharedImages={sharedImages} creatorCards={creatorCards} onVersionedCharacter={commitVersionedCharacter} onExit={goBack} />}
                 {!activeTriggeredEvent && screen === "weeklyBoss" && character && (
-                    <WorldBossesHub character={character} currentSector={currentSector}
+                    <WorldBossesHub key={character.name} character={character} currentSector={currentSector}
                         creatorItems={creatorItems} savedBloodlines={savedBloodlines}
                         onVersionedCharacter={commitVersionedCharacter} creatorAis={playableAis} setScreen={setScreen} playerRoster={playerRoster}
                         sharedImages={sharedImages} onRecordBattle={recordBattle} onBack={goBack}
@@ -5678,13 +4988,13 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "sectorCard" && villageWarScreenMountAllowed(screen, villageWarAvailability) && character && <SectorWarCardBattle character={character} setScreen={setScreen} sharedImages={sharedImages} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "sectorPet" && villageWarScreenMountAllowed(screen, villageWarAvailability) && character && <SectorWarPetBattle character={character} setScreen={setScreen} sharedImages={sharedImages} />}
                 {!activeTriggeredEvent && screen === "sectorGarrison" && villageWarScreenMountAllowed(screen, villageWarAvailability) && character && <SectorWarGarrisonAssault character={character} sharedImages={sharedImages} onVersionedCharacter={commitVersionedCharacter} setScreen={setScreen} />}
-                {!activeTriggeredEvent && screen === "clanWarPet" && character && <ClanWarPetBattle character={character} setScreen={setScreen} sharedImages={sharedImages} />}
+                {!activeTriggeredEvent && screen === "clanWarPet" && character && <ClanWarPetBattle character={character} onVersionedCharacter={commitVersionedCharacter} setScreen={setScreen} sharedImages={sharedImages} />}
                 {!activeTriggeredEvent && screen === "clanWar2v2" && character && <ClanWar2v2Battle character={character} setScreen={setScreen} sharedImages={sharedImages} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "cardClashFreePlay" && character && <CardClashFreePlay character={character} setScreen={setScreen} onVersionedCharacter={commitVersionedCharacter} />}
-                {!activeTriggeredEvent && screen === "shinobiCouncil" && character && <ShinobiCouncilHall character={character} setScreen={setScreen} playerRoster={playerRoster} launchClanWarBattle={launchClanWarBattle} onBack={goBack} />}
+                {!activeTriggeredEvent && screen === "shinobiCouncil" && character && <ShinobiCouncilHall character={character} onVersionedCharacter={commitVersionedCharacter} setScreen={setScreen} playerRoster={playerRoster} launchClanWarBattle={launchClanWarBattle} onBack={goBack} />}
                 {!activeTriggeredEvent && screen === "tilecardsDuel" && character && <ClanWarTileCardDuel character={character} setScreen={setScreen} sharedImages={sharedImages} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "userHub" && character && (
-                    <UserHub
+                    <UserHub key={character.name}
                         currentName={character.name}
                         allServerPlayers={allServerPlayers}
                         playerRoster={playerRoster}
@@ -5694,13 +5004,12 @@ export default function App() {
                     />
                 )}
                 {!activeTriggeredEvent && screen === "userView" && character && viewingUserName && (
-                    <UserView
+                    <UserView key={`${character.name}:${viewingUserName.toLowerCase()}`}
                         viewingName={viewingUserName}
                         viewerCharacter={character}
                         allServerPlayers={allServerPlayers}
                         playerRoster={playerRoster}
                         savedBloodlines={savedBloodlines}
-                        creatorJutsus={creatorJutsus}
                         sharedImages={sharedImages}
                         onMessage={() => { setMessageTarget(viewingUserName); setScreen("messages"); }}
                         onBack={goBack}
@@ -5721,7 +5030,7 @@ export default function App() {
                     />
                 )}
                 {!activeTriggeredEvent && screen === "battleLog" && character && viewedBattleId && (
-                    <BattleLogScreen
+                    <BattleLogScreen key={viewedBattleId}
                         battleId={viewedBattleId}
                         playerName={character.name}
                         onBack={goBack}
@@ -5743,7 +5052,7 @@ export default function App() {
                         lobbyMode={screen === "arenaDistrict" ? "arenaDistrict" : "battleArena"}
                         sharedImages={sharedImages}
                         character={character}
-                        updateCharacter={setCharacter}
+                        beginWalletReceipt={saveCoordinator.beginWalletReceipt}
                         onVersionedCharacter={commitVersionedCharacter}
                         savedBloodlines={savedBloodlines}
                         creatorJutsus={creatorJutsus}
@@ -5754,9 +5063,8 @@ export default function App() {
                         setPvpBattleId={setPvpBattleId}
                         setPvpRole={setPvpRole}
                         setPvpBattleContext={setPvpBattleContext}
-                        returnToSpectateTab={returnToSpectateTab}
-                        onSpectateReturnConsumed={() => setReturnToSpectateTab(false)}
-                        setPendingPetBattleOpponent={setPendingPetBattleOpponent}
+                        returnToSpectateTab={spectateReturnOwner === character.name}
+                        onSpectateReturnConsumed={() => setSpectateReturnOwner(null)}
                         onAcceptChallenge={(challenge) => { void acceptChallengeGlobal(challenge); }}
                         onDeclineChallenge={declineChallengeGlobal}
                         onAcceptPetChallenge={(challenge) => { void acceptPetChallengeGlobal(challenge); }}
@@ -5798,22 +5106,11 @@ export default function App() {
                         if (!progression) return;
                         if (!pvpBattleId) return;
                         if (!appliedRaidReportUiRef.current.has(pvpSettlementScopeKey)) {
-                            await mirrorExactRaidMissionCredits(
-                                progression.fetchMissionsCredited,
-                                playerSlug(pvpOriginatingPlayerName),
-                                continuation,
-                            );
+                            await applyRaidReportDrain({
+                                playerName: pvpOriginatingPlayerName,
+                                acknowledgements: [{ ...progression, entry: { battleId: pvpBattleId } }],
+                            }, continuation);
                             requirePvpContinuation(continuation);
-                            for (const mission of progression.missionsCompleted) {
-                                requirePvpContinuation(continuation);
-                                window.dispatchEvent(new CustomEvent('profession-mission-complete', {
-                                    detail: { name: mission.name, xp: mission.xpReward, profession: 'vanguard' },
-                                }));
-                            }
-                            if (progression.territoryDamage > 0) {
-                                await refreshWorldStateSnapshot(continuation);
-                                requirePvpContinuation(continuation);
-                            }
                             appliedRaidReportUiRef.current.add(pvpSettlementScopeKey);
                         }
                         requirePvpContinuation(continuation);
@@ -5965,8 +5262,7 @@ export default function App() {
                             onRankedSessionConfirmed={() => setPvpBattleContext(confirmRankedPvpContext)}
                             onRoadSessionConfirmed={() => setPvpBattleContext(previous=>previous?.firstPactRoad?previous:{mode:'standard',sectorAttack:true,firstPactRoad:true})}
                             onExit={(target) => {
-                                preparePvpResultReturn(target, pvpBattleContext, currentSector, pvpOriginatingPlayerName);
-                                if (pvpBattleContext?.spectatingFromScreen === "arenaDistrict") setReturnToSpectateTab(true);
+                                setSpectateReturnOwner(preparePvpResultReturn(target, pvpBattleContext, currentSector, pvpOriginatingPlayerName));
                                 clearPvpBattleState();
                                 setRaidBattleKind("none");
                                 setScreen(target);

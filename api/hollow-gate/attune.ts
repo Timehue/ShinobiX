@@ -19,9 +19,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });
         if (!identity.admin && identity.name !== playerName) return res.status(403).json({ error: 'Not your attunement.' });
         if (!identity.admin && !(await enforceRateLimitKv(req, res, 'hollow-gate-attune', 30, 60_000, identity.name))) return;
-        const result = await mutatePlayerSave(playerName, ({ character }) => {
-            const bought = buyHollowGateAttunement(character, body.id);
+        const result = await mutatePlayerSave<{ cost: number; rank: number; replayed?: boolean }>(playerName, ({ character }) => {
+            const bought = buyHollowGateAttunement(character, body.id, body.intendedRank);
             if (!bought.ok) return bought;
+            if ('replayed' in bought && bought.replayed) return {
+                ok: true as const, character, write: false,
+                value: { cost: 0, rank: bought.rank, replayed: true },
+            };
             return {
                 ok: true as const,
                 character: bought.character,

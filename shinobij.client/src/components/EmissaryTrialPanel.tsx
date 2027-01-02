@@ -6,12 +6,14 @@
  * tab. Self-contained: fetches status on mount, drives the same server-auth
  * trial endpoint the LegacyPanel uses.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     buildChronicleRecordReceipt, fetchLegacyStatus, fetchLegacyDefinitions, trialStart, trialComplete,
     TRIAL_STAT_LABELS, type LegacyStatusView, type LegacyDefView,
 } from "../lib/legacy";
 import type { EmissaryDef } from "../lib/legacy-emissaries";
+import { useLiveCapabilities } from "../lib/live-capabilities-context";
+import { capabilityAdmissionAllowed } from "../lib/live-capability-admission";
 import type { Character } from "../types/character";
 import { LegacyMoment, type LegacyMomentData } from "./LegacyMoment";
 import { legacyTrialHint } from "../lib/legacy-trial-guidance";
@@ -24,36 +26,72 @@ const STAGE_NAMES: Record<number, string> = {
     1: "Path Accepted", 2: "Awakened", 3: "Bound", 4: "Proven", 5: "Mythic",
 };
 
-export function EmissaryTrialPanel({ playerName, emissary, onVersionedCharacter }: {
+type EmissaryTrialProps = {
     playerName: string;
     emissary: EmissaryDef;
     onVersionedCharacter: (character: Character, saveVersion: number) => boolean | void;
-}) {
-    // undefined = fetch in flight, null = failed/flag-off (render nothing).
+};
+
+export function EmissaryTrialPanel(props: EmissaryTrialProps) {
+    return <EmissaryTrial key={`${props.playerName}:${props.emissary.slug}`} {...props} />;
+}
+
+function EmissaryTrial({ playerName, emissary, onVersionedCharacter }: EmissaryTrialProps) {
     const [status, setStatus] = useState<LegacyStatusView | null | undefined>(undefined);
-    const [defView, setDefView] = useState<LegacyDefView | null>(null);
+    const [definition, setDefView] = useState<LegacyDefView | null>(null);
     const [busy, setBusy] = useState(false);
     const [note, setNote] = useState<string | null>(null);
     const [moment, setMoment] = useState<LegacyMomentData | null>(null);
 
-    useEffect(() => {
-        let alive = true;
-        void fetchLegacyStatus(playerName).then(s => {
-            if (!alive) return;
-            setStatus(s);
-            if (s?.legacy) {
-                void fetchLegacyDefinitions().then(d => {
-                    if (alive && d) setDefView(d.legacies.find(l => l.id === s.legacy!.legacyId) ?? null);
-                });
-            }
-        });
-        return () => { alive = false; };
-    }, [playerName]);
+    const { mutationAvailability } = useLiveCapabilities();
+    const canAct = capabilityAdmissionAllowed(mutationAvailability("legacy"));
+    const mounted = useRef(false);
+    const pending = useRef(false);
+    const revision = useRef(0);
+    const commit = useRef(onVersionedCharacter);
+    useEffect(() => { commit.current = onVersionedCharacter; }, [onVersionedCharacter]);
 
-    // Reserve the section while the status fetch is pending so the dialog's
-    // buttons don't shift under the player's thumb when it pops in. A FAILED
-    // fetch (null — network error or flag off) hides the section instead of
-    // showing a forever-loading line (final-gate finding).
+    const refresh = useCallback(async () => {
+        const request = ++revision.current;
+        const fresh = await fetchLegacyStatus(playerName);
+        if (!mounted.current || request !== revision.current) return;
+        if (!fresh || (fresh.character && typeof fresh._saveVersion === "number"
+            && commit.current(fresh.character, fresh._saveVersion) === false)) {
+            setStatus(s => s ?? null);
+            setNote("I couldn't read the latest trial. Check again in a moment.");
+            return;
+        }
+        setStatus(fresh);
+        if (fresh.legacy) {
+            void fetchLegacyDefinitions().then(d => {
+                if (mounted.current && request === revision.current && d) setDefView(d.legacies.find(l => l.id === fresh.legacy!.legacyId) ?? null);
+            });
+        }
+    }, [playerName]);
+    useEffect(() => {
+        mounted.current = true;
+        void refresh();
+        // Each new refresh advances revision before its first await.
+        return () => { mounted.current = false; };
+    }, [refresh]);
+
+    async function run(action: () => Promise<void>) {
+        if (pending.current) return;
+        if (action !== refresh && !capabilityAdmissionAllowed(mutationAvailability("legacy"))) {
+            setNote("Trial changes are temporarily paused.");
+            return;
+        }
+        pending.current = true;
+        setBusy(true);
+        setNote(null);
+        try { await action(); }
+        finally {
+            pending.current = false;
+            if (mounted.current) setBusy(false);
+        }
+    }
+
+    // Reserve space while the first status is in flight.
     if (status === undefined) {
         return (
             <div style={{ borderTop: "1px solid rgba(192,132,252,.3)", marginTop: 10, paddingTop: 10 }}>
@@ -61,44 +99,35 @@ export function EmissaryTrialPanel({ playerName, emissary, onVersionedCharacter 
             </div>
         );
     }
-    if (!status?.legacy) return null;
+    if (!status) return <button disabled={busy} onClick={() => void run(refresh)}>Check Legacy again</button>;
+    if (!status.legacy) return null;
     const served = !!status.legacyCategory && emissary.categories.includes(status.legacyCategory);
     if (!served) return null;
 
     const stage = status.legacy.stage;
     const trial = status.trial;
 
+    const legacy = status.legacy;
+    const defView = definition?.id === legacy.legacyId ? definition : null;
     async function begin() {
-        setBusy(true);
-        const r = await trialStart(playerName);
-        setBusy(false);
+        const r = await trialStart(playerName, legacy);
+        if (!mounted.current) return;
         if (r?.ok && r.trial) {
             setStatus(s => s ? { ...s, trial: r.trial! } : s);
             setNote("“Then it begins. I will be watching.”");
-        } else if (r?.reason === "busy") {
-            // A trial already runs (started moments ago in the Profile tab) —
-            // refresh so it renders here instead of a misleading refusal.
-            const fresh = await fetchLegacyStatus(playerName);
-            if (fresh) setStatus(fresh);
-            setNote("“You already carry a trial, shinobi. Show me how you fare.”");
-        } else if (r?.reason === "complete") {
-            setNote("“Your path is already complete. Walk it proudly.”");
         } else {
-            setNote("“Not yet. I can't start this trial for you right now.”");
+            if (r?.reason === "busy") setNote("“You already carry a trial, shinobi. Show me how you fare.”");
+            else if (r?.reason === "complete") setNote("“Your path is already complete. Walk it proudly.”");
+            else setNote("“Let me check which trial you carry.”");
+            await refresh();
         }
     }
     async function complete() {
-        setBusy(true);
+        if (!trial) return;
         const r = await trialComplete(playerName, trial?.id);
-        setBusy(false);
-        if (r?.ok && r.legacy) {
-            if (!r.character || typeof r._saveVersion !== "number") {
-                setNote("“Your trial is complete, but your updated character could not be loaded. Refresh before continuing.”");
-                return;
-            }
-            // The trial is sealed even if a newer save was adopted first and this
-            // commit is refused as stale (the coordinator then reads the stored
-            // save back), so witness it rather than call the reply set aside.
+        if (!mounted.current) return;
+        if (r?.ok && r.legacy && r.character && typeof r._saveVersion === "number"
+            && r.legacy.legacyId === legacy.legacyId && r.legacy.stage === stage + 1) {
             onVersionedCharacter(r.character, r._saveVersion);
             setStatus(s => s ? { ...s, legacy: r.legacy!, trial: null } : s);
             const chronicleRecord = buildChronicleRecordReceipt(r.chronicleCards, "legacy-awakening", defView?.name);
@@ -118,17 +147,21 @@ export function EmissaryTrialPanel({ playerName, emissary, onVersionedCharacter 
                     ...(chronicleRecord ? { chronicleRecord } : {}),
                 });
             }
-        } else if (r?.objectives) {
+        } else if (r?.reason === "stale-trial" || r?.reason === "none") {
+            setNote("“Your trial changed. Let me check the current objectives.”");
+            await refresh();
+        } else if (r?.reason === "incomplete" && r.objectives) {
             setStatus(s => s?.trial ? { ...s, trial: { ...s.trial, objectives: r.objectives! } } : s);
             setNote("“Closer. But the trial is not finished with you.”");
         } else {
-            setNote("“I couldn't record that just now. Come back to me in a moment.”");
+            setNote("“I couldn't confirm that result. Ask me again to check this same trial.”");
         }
     }
 
     return (
         <div style={{ borderTop: "1px solid rgba(192,132,252,.3)", marginTop: 10, paddingTop: 10, textAlign: "left" }}>
             <p style={{ fontSize: ".76rem", fontStyle: "italic", color: "var(--sj-gold-bright)", margin: "0 0 8px" }}>{emissary.trialLine}</p>
+            {stage < 5 && !canAct && <p role="status">Trial changes are temporarily paused.</p>}
             {trial ? (
                 <>
                     <p style={{ fontSize: ".78rem", fontWeight: 700, margin: "0 0 6px", color: "var(--slate-200)" }}>
@@ -143,12 +176,12 @@ export function EmissaryTrialPanel({ playerName, emissary, onVersionedCharacter 
                             <p style={{ margin: "4px 0 0", fontSize: ".7rem", color: "var(--slate-300)" }}>{legacyTrialHint(o.stat)}</p>
                         </div>
                     ))}
-                    <button disabled={busy} onClick={() => void complete()} style={{ width: "100%", marginTop: 6 }}>
+                    <button disabled={busy || !canAct} onClick={() => void run(complete)} style={{ width: "100%", marginTop: 6 }}>
                         {trial.objectives.every(o => o.done) ? "Complete the trial here" : "Ask how you fare"}
                     </button>
                 </>
             ) : stage < 5 ? (
-                <button disabled={busy} onClick={() => void begin()} style={{ width: "100%" }}>
+                <button disabled={busy || !canAct} onClick={() => void run(begin)} style={{ width: "100%" }}>
                     Ask for your next trial
                 </button>
             ) : (

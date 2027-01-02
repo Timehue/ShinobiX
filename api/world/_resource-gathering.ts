@@ -35,7 +35,7 @@ export const resourceDraw = () => randomInt(0, 1_000_000_000) / 1_000_000_000;
 export function resourcePositionError(player: OnlinePlayer | null, node: ResourceNode) {
     if (!player || player.locationUnverified) return 'Connect to the world before gathering.';
     if (player.inBattle || (player.travelingUntil ?? 0) > Date.now()) return 'Finish your battle or travel first.';
-    if (player.sector !== node.sector || player.tile !== node.approach) return 'Walk to the marked shore or rock base first.';
+    if (player.sector !== node.sector || player.tile !== node.approach) return 'Walk to the marked gathering spot first.';
     return null;
 }
 export function resourceAdmissionError(character: Record<string, unknown>, node: ResourceNode, now: number, shared = false) {
@@ -82,7 +82,8 @@ export function mintResourceSeal(character: Record<string, unknown>, node: Resou
         successDraw: resourceDraw(), qualityDraw: resourceDraw(), traceDraw: resourceDraw(), toolBroke: false };
 }
 export function admitResourceAttempt(character: Record<string, unknown>, seal: ResourceSeal, now: number) {
-    const node = gatherNode(seal.nodeId)!;
+    const node = gatherNode(seal.nodeId);
+    if (!node) return null;
     const tool = useGatheringTool(character, RESOURCE_ACTIVITY_INFO[node.activity].slot);
     if (!tool) return null;
     const state = readResourceGathering(character.resourceGathering), prior = resourceNodeState(state.nodes[node.id], now);
@@ -105,6 +106,16 @@ export function admitResourceAttempt(character: Record<string, unknown>, seal: R
             ...(seal.wood ? { wood: seal.wood } : {}),
             movementSequence: seal.movementSequence, toolBroke: tool.broke, toolId: seal.toolId } } };
 }
+function finishAttempt(character: Record<string, unknown>, state: ReturnType<typeof readResourceGathering>, receipt: ResourceReceipt): {
+    ok: true; replayed: false; receipt: ResourceReceipt; character: Record<string, unknown>;
+} {
+    const { active: _active, ...rest } = state; void _active;
+    const skill = `${receipt.activity}Xp` as const;
+    return { ok: true as const, replayed: false, receipt, character: { ...character, resourceGathering: {
+        ...rest, [skill]: state[skill] + receipt.xp, receipts: [...state.receipts, receipt].slice(-100),
+    } } };
+}
+
 export function resolveResourceAttempt(character: Record<string, unknown>, id: string, input: { cancel?: boolean; placements?: unknown; events?: unknown }, player: OnlinePlayer | null, now: number, seal?: ResourceSeal, saltstairBatchCount = 0) {
     const state = readResourceGathering(character.resourceGathering);
     const prior = state.receipts.find(r => r.id === id);
@@ -117,7 +128,13 @@ export function resolveResourceAttempt(character: Record<string, unknown>, id: s
     // The public save contains no reward draws. Only the server journal can
     // supply them; cancellation and expiry can still close a missing journal.
     const active = { ...(validSeal ? seal : saved), toolBroke: saved.toolBroke ?? false } as ResourceSeal;
-    const node = gatherNode(active.nodeId)!;
+    const node = gatherNode(active.nodeId);
+    // A removed site has no position to verify. Close the attempt even if
+    // the old journal expired so the player can use tools again.
+    if (!node) return finishAttempt(character, state, {
+        id, activity: saved.activity, outcome: now >= active.expiresAt ? 'expired' : 'cancelled',
+        xp: 0, performance: 0, toolBroke: active.toolBroke, settledAt: now,
+    });
     // Keep the admitted reward table across a deployment. The fallback only
     // covers short-lived attempts created before rule snapshots were added.
     const rules = active.rules ?? { version: 1, difficulty: node.difficulty, ceiling: node.ceiling, family: node.family, trace: node.trace };
@@ -204,10 +221,7 @@ export function resolveResourceAttempt(character: Record<string, unknown>, id: s
             next = addOwned(next, trace, 1, true); receipt.traceId = trace;
         }
     }
-    const { active: _active, ...rest } = state; void _active;
-    return { ok: true as const, replayed: false, receipt, character: { ...next, resourceGathering: {
-        ...rest, [`${active.activity}Xp`]: state[`${active.activity}Xp`] + xp, receipts: [...state.receipts, receipt].slice(-100),
-    } } };
+    return finishAttempt(next, state, receipt);
 }
 export function equipGatheringTool(character: Record<string, unknown>, id: unknown, unequip: unknown) {
     const tool = gatheringTool(id); if (!tool) return null;

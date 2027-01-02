@@ -114,7 +114,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const risk = (PET_EXPEDITION_RISKS.includes(body.risk) ? body.risk : 'safe') as PetExpeditionRisk;
         const provision = (PET_EXPEDITION_PROVISIONS.includes(body.provision) ? body.provision : 'none') as PetExpeditionProvision;
         const launchIdRaw = typeof body.launchId === 'string' ? body.launchId.trim() : '';
-        const launchId = /^[0-9a-f-]{36}$/i.test(launchIdRaw) ? launchIdRaw.toLowerCase() : '';
+        const launchId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(launchIdRaw) ? launchIdRaw.toLowerCase() : '';
 
         if (!playerName) return res.status(400).json({ error: 'Invalid player name.' });
         if (!expType) return res.status(400).json({ error: 'Invalid expedition type.' });

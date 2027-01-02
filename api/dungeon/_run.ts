@@ -1,7 +1,7 @@
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from '../_gear-drops.js';
 import { medallionDrop } from '../_model-medallions.js';
 import { keyedSchematicRoll, rollSchematicDrops } from '../_schematic-drops.js';
-import { grantItemIds } from '../../shared/stacked-materials.js';
+import { grantItemIds, wholeStackCount } from '../../shared/stacked-materials.js';
 import { defeatedWardenLevel, dungeonWardenWasDefeated } from './_ai-fight.js';
 import { dungeonCardWasWon, dungeonPetWasWon } from './_encounter-proof.js';
 import { dungeonHoldsBroken, dungeonRunFightsGuardiansFirst } from './_proof-state.js';
@@ -67,7 +67,7 @@ function probeReceipts(character: Record<string, unknown>): FreeDungeonProbeRece
             && typeof value.token === 'string'
             && Number.isFinite(value.at)
             && (value.element === undefined || isDungeonElement(value.element));
-    }).slice(-179);
+    }).slice(-180);
 }
 
 export function freeDungeonProbeReceipt(
@@ -106,7 +106,9 @@ function removeOne(character: Record<string, unknown>, itemId: string) {
     });
     const itemStacks = (Array.isArray(character.itemStacks) ? character.itemStacks : []).flatMap((raw) => {
         if (!raw || typeof raw !== 'object') return [];
-        const row = raw as Record<string, unknown>; const id = String(row.itemId ?? ''); const count = Math.max(0, Math.floor(Number(row.count) || 0));
+        const row = raw as Record<string, unknown>;
+        const id = String(row.itemId ?? '');
+        const count = wholeStackCount(row.count);
         if (!id || count <= 0) return [];
         if (!removed && id === itemId) { removed = true; return count > 1 ? [{ itemId: id, count: count - 1 }] : []; }
         return [{ itemId: id, count }];
@@ -130,7 +132,7 @@ export function mutateDungeonRun(
     const action = typeof actionRaw === 'string' ? actionRaw : '';
     const token = typeof tokenRaw === 'string' ? tokenRaw.slice(0, 80) : '';
     const active = character.activeDungeonRun && typeof character.activeDungeonRun === 'object' ? character.activeDungeonRun as Record<string, unknown> : null;
-    const receipts = Array.isArray(character.redeemedDungeonRuns) ? (character.redeemedDungeonRuns as unknown[]).filter((id): id is string => typeof id === 'string').slice(-63) : [];
+    const receipts = Array.isArray(character.redeemedDungeonRuns) ? (character.redeemedDungeonRuns as unknown[]).filter((id): id is string => typeof id === 'string') : [];
     if (action === 'probe-free') {
         const requestId = cleanDungeonProbeRequestId(requestIdRaw);
         if (!requestId) return { ok: false as const, reason: 'dungeon-probe-request-required' as const };
@@ -223,7 +225,7 @@ export function mutateDungeonRun(
         };
         const withReceipt: Record<string, unknown> = {
             ...probed,
-            serverFreeDungeonProbeReceipts: [...probeReceipts(character), receipt],
+            serverFreeDungeonProbeReceipts: [...probeReceipts(character), receipt].slice(-180),
         };
         if (!found) {
             return { ok: true as const, alreadyApplied: false, found: false, token: '', requestId, character: withReceipt };
@@ -299,7 +301,7 @@ export function mutateDungeonRun(
     const stores = schematics.length ? grantItemIds({ inventory, itemStacks: character.itemStacks }, schematics) : { inventory };
     return { ok: true as const, alreadyApplied: false, token, ...(gearDropId ? { gearDropId } : {}),
         ...(medallionId ? { medallionId } : {}), ...(schematics.length ? { schematics } : {}), character: {
-        ...character, activeDungeonRun: null, redeemedDungeonRuns: [...receipts, token], ...stores,
+        ...character, activeDungeonRun: null, redeemedDungeonRuns: [...receipts, token].slice(-64), ...stores,
         serverFreeDungeonProbeReceipts: probeReceipts(character).map((entry) => entry.token === token ? { ...entry, resolvedAt: now } : entry),
         boneCharms: Math.max(0, Math.floor(Number(character.boneCharms) || 0)) + DUNGEON_CLEAR_REWARD.boneCharms,
         auraStones: Math.max(0, Math.floor(Number(character.auraStones) || 0)) + DUNGEON_CLEAR_REWARD.auraStones,

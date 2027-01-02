@@ -24,6 +24,7 @@ import {
     SECTOR_MARKER_H,
     SECTOR_MARKER_W,
     sectorMarkerBox,
+    sectorPeerMarkers,
     WORLD_FIGURE_SCALE,
 } from "./sector-marker";
 
@@ -141,4 +142,35 @@ test("peers no longer carry chrome that inflates their painted footprint", () =>
         assert.doesNotMatch(value, /other-player-map-avatar/u);
         assert.doesNotMatch(value, /tiny-map-avatar/u);
     }
+});
+
+const crowd = (name: string, count: number, sleeping = false) =>
+    Array.from({ length: count }, (_, tile) => ({ name: name + tile, tile, sleeping }));
+
+test("changing crowds never resurrect hidden markers or displace active players", () => {
+    for (const limit of [6, 12, 25, 48]) {
+        const current = crowd("Oak", 60);
+        const first = sectorPeerMarkers([], [...crowd("Rest", 60, true), ...current], limit, 10, false);
+        assert.deepEqual(first.map(p => p.name), current.slice(0, limit).map(p => p.name));
+        const reversed = sectorPeerMarkers(first, [...current].reverse(), limit, 20, false);
+        assert.deepEqual(reversed, first, "the same players keep their places after a poll");
+        const second = sectorPeerMarkers(first, crowd("Elm", 60), limit, 30, false);
+        assert.equal(second.length, limit);
+        const quiet = sectorPeerMarkers(second, crowd("Elm", 2), limit, 80, false);
+        assert.ok(quiet.every(p => p.name.startsWith("Elm")));
+        assert.equal(quiet.filter(p => p.fadeUntil).length, limit - 2);
+        const resized = sectorPeerMarkers(quiet, crowd("Elm", 2), 48, 760, false);
+        assert.deepEqual(resized, second.slice(0, 2));
+    }
+});
+
+test("polls preserve fade deadlines, returning players cancel them, reduced motion skips them", () => {
+    const first = sectorPeerMarkers([], crowd("Hill", 3), 6, 100, false);
+    const left = sectorPeerMarkers(first, crowd("Hill", 2), 6, 200, false);
+    const again = sectorPeerMarkers(left, crowd("Hill", 1), 6, 400, false);
+    assert.ok(again[2].fadeUntil > 400);
+    assert.equal(again[2].fadeUntil, left[2].fadeUntil);
+    assert.deepEqual(sectorPeerMarkers(again, crowd("Hill", 3), 6, 450, false), first);
+    assert.deepEqual(sectorPeerMarkers(again, [], 6, 451, true), []);
+    assert.deepEqual(sectorPeerMarkers(again, crowd("Hill", 1), 6, left[2].fadeUntil, false), again.slice(0, 2));
 });

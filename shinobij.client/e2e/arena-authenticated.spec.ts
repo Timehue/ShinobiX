@@ -306,7 +306,7 @@ async function installArenaApi(page: Page, options: {
         if (path === '/api/missions/report-ai-fight' && options.finishPracticeOutcome) {
             if (!allowPracticeSettle) return json(route, { error: 'Temporary practice result outage.' }, 503);
             activeSession = null;
-            return json(route, { ok: true, outcome: options.finishPracticeOutcome, ryo: 0, statPoints: 0,
+            return json(route, { ok: true, outcome: options.finishPracticeOutcome, xp: 0, ryo: 0, statPoints: 0,
                 character: save?.character, _saveVersion: saveVersion });
         }
 
@@ -1053,4 +1053,117 @@ test("mobile Battle Arena exposes the same sealed board, commands, and battle lo
     await expect.poll(() => api.actionPayloads().length).toBe(2);
     expect(api.actionPayloads()[1].expectedVersion).toBe(2);
     expect(api.practiceStartCount()).toBe(1);
+});
+
+
+test("a basic strike on the enemy companion spends stamina without hitting its owner", async ({ page }) => {
+    test.setTimeout(120_000);
+    const { applySoloPveAction } = await import("../../api/solo-pve/_engine");
+    const fight = practiceSession();
+    fight.player.stamina = 10;
+    fight.enemyCompanion = {
+        ...fight.enemy, name: "Bramble", petId: "starter-wind", pos: 53,
+        character: { companion: true, companionSpecies: "starter-wind" },
+        baseDamage: 20, happiness: 80, loyal: false, moves: [], cooldowns: {}, roundsLeft: 3, pveGearId: "",
+    };
+    const api = await installArenaApi(page, { practiceSnapshot: fight });
+    await createAccount(page);
+    await expect.poll(api.hasSave).toBe(true);
+    await expect(page.getByRole("button", { name: "Enter Battle Arena" })).toBeVisible({ timeout: 30_000 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await openBattleArena(page);
+    await chooseLevelAndStart(page);
+    const surface = combatSurface(page);
+    const attack = surface.locator('[data-academy-action="attack"]');
+    await expect(attack).toBeEnabled();
+    const actions: SoloActionPayload[] = [];
+    let resolved: SoloPveSession | undefined;
+    await page.route("**/api/solo-pve/action", route => {
+        const command = route.request().postDataJSON() as SoloActionPayload;
+        actions.push(command);
+        const result = applySoloPveAction(JSON.parse(JSON.stringify(fight)), JSON.parse(JSON.stringify(command)));
+        resolved = { ...JSON.parse(JSON.stringify(result.session)), version: fight.version + 1 };
+        return json(route, { applied: result.applied, session: resolved });
+    });
+    await attack.click();
+    const tile = surface.getByRole("button", { name: /Bramble, enemy companion, target/ });
+    await expect(tile).toBeVisible();
+    expect(actions).toHaveLength(0);
+    await tile.click();
+    await expect.poll(() => actions.length).toBe(1);
+    expect(actions[0]).toMatchObject({ type: "basicAttack", target: "enemyCompanion" });
+    expect(resolved?.player.stamina).toBe(0);
+    expect(resolved?.ap.player).toBe(60);
+    expect(resolved?.enemy.hp).toBe(fight.enemy.hp);
+    expect(resolved!.enemyCompanion!.hp).toBeLessThan(fight.enemyCompanion.hp);
+    await expect(attack).toBeDisabled();
+    await expect(surface.locator('[data-academy-action="move"]')).toBeEnabled();
+    expect(actions).toHaveLength(1);
+});
+
+test("live board ignores older lists, broken refreshes and a check completed after leaving", async ({ page }, info) => {
+    test.skip(!["chromium-desktop", "chromium-mobile"].includes(info.project.name), "Desktop and phone admission");
+    test.setTimeout(120_000);
+    await page.addInitScript(version => {
+        localStorage.setItem("dailyBriefing.seen.v1", new Date().toISOString().slice(0, 10));
+        localStorage.setItem("patchNotes.lastSeenVersion.v1", version);
+    }, LATEST_PATCH_NOTE?.version ?? "");
+    const api = await installArenaApi(page, { certifyRankedQueueLifecycle: true });
+    await createAccount(page);
+    await expect.poll(api.hasSave).toBe(true);
+    await openArenaDistrict(page, true);
+
+    const row = { id: "tracked", battleId: "tracked", startedAt: Date.now(), mode: "Ranked", title: "Reed vs Moss", fighters: ["Reed", "Moss"] };
+    let release!: () => void, complete!: () => void;
+    const list = new Promise<void>(resolve => { release = resolve; });
+    const check = new Promise<void>(resolve => { complete = resolve; });
+    let reads = 0, checks = 0, broken = false, returned = false;
+    await page.route("**/api/game-state?activeFights=1", async route => {
+        if (++reads === 1) {
+            await list;
+            await json(route, { arenaActiveFights: [{ ...row, title: "Stale listing" }] }).catch(() => {});
+            returned = true;
+            return;
+        }
+        await json(route, broken ? { error: "Pending" } : { arenaActiveFights: [row] });
+    });
+    const fighter = (name: string, pos: number) => ({
+        name, pos, hp: 100, maxHp: 100, chakra: 100, maxChakra: 100, stamina: 100, maxStamina: 100,
+        shield: 0, statuses: [], character: { name },
+    });
+    let finished = false;
+    await page.route("**/api/pvp/session?id=tracked", async route => {
+        checks++;
+        await check;
+        await json(route, {
+            battleId: "tracked", stateRevision: 1, status: "active", p1: fighter("Reed", 1), p2: fighter("Moss", 2),
+            round: 1, activePlayer: "p1", ap: { p1: 100, p2: 100 }, actionsThisTurn: 0,
+            cooldowns: { p1: {}, p2: {} }, log: [], winner: null,
+        }).catch(() => {});
+        finished = true;
+    });
+    const spectate = page.getByRole("button", { name: "Spectate", exact: true });
+    const board = page.locator("section").filter({ has: page.getByRole("heading", { name: "Spectator Board" }) }).last();
+    await spectate.click();
+    await expect.poll(() => reads).toBeGreaterThan(0);
+    const refresh = board.getByRole("button", { name: "Refresh fights" });
+    await refresh.click();
+    await expect(board).toContainText(row.title);
+    release();
+    await expect.poll(() => returned).toBe(true);
+    await expect(board).not.toContainText("Stale listing");
+    broken = true;
+    await refresh.click();
+    await expect(board).toContainText("could not refresh");
+    await expect(board).toContainText(row.title);
+    await board.getByRole("button", { name: "Spectate", exact: true }).click();
+    await expect(board.getByRole("button", { name: "Opening…" })).toBeDisabled();
+    await expect.poll(() => checks).toBe(1);
+    await page.getByRole("button", { name: "Ranked", exact: true }).click();
+    await expect(board).toHaveCount(0);
+    complete();
+    await expect.poll(() => finished).toBe(true);
+    await expect(page.getByRole("heading", { name: "Ranked 2v2" })).toBeVisible();
+    await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "arenaDistrict");
+    expect(checks).toBe(1);
 });

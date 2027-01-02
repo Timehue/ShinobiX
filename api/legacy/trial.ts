@@ -12,7 +12,7 @@ import { getLegacyStats, appendLegacyEvent, legacyEnabled } from '../_legacy-tra
 import { LEGACY_JUTSU_CATALOG } from '../pvp/_legacy-jutsu-catalog.js';
 import { LEGACY_BY_ID } from '../_legacy-defs.js';
 import {
-    legacyTrialKey, legacyAcceptedKey, trialObjectivesFor, trialProgress, nextTrialKind,
+    legacyTrialKey, legacyAcceptedKey, trialObjectivesFor, trialProgress, nextTrialKind, currentLegacyTrial,
     provenTitleFor, mythicTitleFor, trialIntroFor, trialCompletionFor, TRIAL_VARIANT_COUNT,
     legacyTrialReceiptId,
     type LegacyTrial, type CharacterLegacy, type LegacyTrialCompletionReceipt,
@@ -39,7 +39,7 @@ import { displayPlayerName } from '../../shared/player-name.js';
  *
  *   GET  ?playerName=        → { trial (with live progress), legacy, intro }
  *   POST { action:'start' }  → seal baselines for the next stage's trial
- *   POST { action:'reroll' } → swap to the alternate proof, FRESH baselines, attempt++
+ *   POST { action:'reroll', trialId } → swap to the alternate proof, FRESH baselines, attempt++
  *   POST { action:'complete' } → verify objectives; advance stage; grant title
  */
 
@@ -130,6 +130,23 @@ async function ensureHallEntry(
 ): Promise<boolean> {
     await addHallEntry(entry, { nxKey });
     return hallClaimDone(nxKey);
+}
+
+// Old saves can have blank slots between permanent trial receipts. Keep
+// their order for direct retries and sort only the copy used for delivery.
+function savedTrialReceipts(legacy: CharacterLegacy | null): LegacyTrialCompletionReceipt[] {
+    return Array.isArray(legacy?.trialCompletionReceipts)
+        ? legacy.trialCompletionReceipts.filter(item => item !== null && typeof item === 'object')
+        : [];
+}
+
+function matchesTrialReceipt(receipt: LegacyTrialCompletionReceipt, legacy: CharacterLegacy | null, trial?: LegacyTrial): boolean {
+    return typeof receipt.id === 'string' && !!receipt.id.trim()
+        && !!legacy && receipt.legacyId === legacy.legacyId
+        && Number.isInteger(receipt.stage) && receipt.stage >= 2 && receipt.stage <= legacy.stage
+        && nextTrialKind(receipt.stage - 1) === receipt.kind
+        && (!trial || (receipt.legacyId === trial.legacyId && receipt.kind === trial.kind
+            && receipt.trialStartedAt === trial.startedAt && receipt.attempt === trial.attempt));
 }
 
 function trialReceiptResponse(
@@ -317,9 +334,7 @@ export async function repairPendingTrialCompletionEffects(
         const rec = await kv.get<Record<string, unknown>>(`save:${playerName}`);
         const character = (rec?.character ?? null) as Record<string, unknown> | null;
         const legacy = (character?.legacy ?? null) as CharacterLegacy | null;
-        const receipts = Array.isArray(legacy?.trialCompletionReceipts)
-            ? [...legacy.trialCompletionReceipts]
-            : [];
+        const receipts = savedTrialReceipts(legacy);
         if (!character || !legacy || receipts.length === 0) {
             return { attempted: 0, repaired: 0, effectsPending: false };
         }
@@ -333,7 +348,7 @@ export async function repairPendingTrialCompletionEffects(
             const def = LEGACY_BY_ID.get(receipt?.legacyId);
             // The save is server-owned, but corrupt historical evidence must
             // fail closed instead of announcing a deed for the wrong Legacy.
-            if (!receiptId || receipt.legacyId !== legacy.legacyId || !def) {
+            if (!matchesTrialReceipt(receipt, legacy) || !def) {
                 effectsPending = true;
                 break;
             }
@@ -374,7 +389,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 kv.get<Record<string, unknown>>(`save:${playerName}`),
             ]);
             const legacy = ((rec?.character as Record<string, unknown> | undefined)?.legacy ?? null) as CharacterLegacy | null;
-            if (!trial) return res.status(200).json({
+            if (!currentLegacyTrial(trial, legacy)) return res.status(200).json({
                 trial: null,
                 legacy,
                 effectsPending: effectsRepair.effectsPending,
@@ -415,7 +430,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // post-completion delete bricks progression forever
                 // (verification finding).
                 const existing = await kv.get<LegacyTrial>(legacyTrialKey(playerName));
-                if (existing && existing.legacyId === legacy.legacyId && existing.kind === kind) {
+                if (currentLegacyTrial(existing, legacy)) {
                     return { status: 200, body: { ok: false, reason: 'busy' } };
                 }
 
@@ -449,6 +464,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const out = await withKvLock<{ status: number; body: unknown }>(legacyTrialKey(playerName), async () => {
                 const existing = await kv.get<LegacyTrial>(legacyTrialKey(playerName));
                 if (!existing) return { status: 200, body: { ok: false, reason: 'none' } };
+                // The confirmation targets one attempt. An old tab or a retried
+                // request must never reset the baselines of its replacement.
+                const record = await kv.get<{ character?: { legacy?: CharacterLegacy } }>(`save:${playerName}`);
+                if (!currentLegacyTrial(existing, record?.character?.legacy ?? null)
+                    || (body.trialId !== undefined && body.trialId !== legacyTrialReceiptId(existing))) {
+                    return { status: 409, body: { ok: false, reason: 'stale-trial' } };
+                }
                 const def = LEGACY_BY_ID.get(existing.legacyId);
                 if (!def) return { status: 200, body: { ok: false, reason: 'none' } };
 
@@ -487,11 +509,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     const rec = await kv.get<Record<string, unknown>>(`save:${playerName}`);
                     const character = (rec?.character ?? null) as Record<string, unknown> | null;
                     const legacy = (character?.legacy ?? null) as CharacterLegacy | null;
-                    const receipts = legacy?.trialCompletionReceipts ?? [];
+                    const receipts = savedTrialReceipts(legacy);
                     const receipt = requestedReceiptId
                         ? receipts.find((item) => item.id === requestedReceiptId) ?? null
                         : receipts[0] ?? null;
-                    if (!rec || !character || !receipt) {
+                    if (!rec || !character || !receipt || !matchesTrialReceipt(receipt, legacy)) {
                         return { status: 200, body: { ok: false, reason: 'none' } };
                     }
                     const def = LEGACY_BY_ID.get(receipt.legacyId);
@@ -519,8 +541,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const before = await kv.get<Record<string, unknown>>(`save:${playerName}`);
                 const beforeCharacter = (before?.character ?? null) as Record<string, unknown> | null;
                 const beforeLegacy = (beforeCharacter?.legacy ?? null) as CharacterLegacy | null;
-                const committed = beforeLegacy?.trialCompletionReceipts?.find((item) => item.id === receiptId) ?? null;
+                const committed = savedTrialReceipts(beforeLegacy).find(item => item.id === receiptId);
                 if (before && beforeCharacter && committed) {
+                    if (!matchesTrialReceipt(committed, beforeLegacy, trial)) {
+                        return { status: 409, body: { ok: false, reason: 'stale-trial' } };
+                    }
                     await kv.del(legacyTrialKey(playerName));
                     if (!(await deliverTrialCompletionEffects(playerName, def, committed, beforeCharacter))) {
                         return {
@@ -566,7 +591,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         const unwritten = (value: Decided) => ({ ok: true as const, write: false, character: char, value });
                         const legacy = (char.legacy ?? null) as CharacterLegacy | null;
                         if (!legacy || legacy.legacyId !== trial.legacyId) return unwritten({ status: 'missing' });
-                        const prior = legacy.trialCompletionReceipts?.find((item) => item.id === receiptId);
+                        const receipts = savedTrialReceipts(legacy);
+                        const prior = receipts.find(item => item.id === receiptId);
                         if (prior) return unwritten({ status: 'ok', receipt: prior });
 
                         const next: CharacterLegacy = { ...legacy };
@@ -624,7 +650,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             ...next,
                             trialCompletionReceipts: [
                                 receipt,
-                                ...(legacy.trialCompletionReceipts ?? []).filter((item) => item.id !== receipt.id),
+                                ...receipts,
                             ].slice(0, 4),
                         };
                         return { ok: true, character: { ...chronicle.character, legacy: withReceipt }, value: { status: 'ok', receipt } };
@@ -642,6 +668,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return { status: 200, body: { ok: false, reason: 'stale-cleared' } };
                 }
 
+                if (!matchesTrialReceipt(saveOut.receipt, saveOut.character.legacy as CharacterLegacy | null, trial)) {
+                    return { status: 409, body: { ok: false, reason: 'stale-trial' } };
+                }
                 // The active proof is consumed only after the save contains the
                 // exact response/outbox receipt. Any deletion error leaves it
                 // available for the committed-receipt replay branch above.

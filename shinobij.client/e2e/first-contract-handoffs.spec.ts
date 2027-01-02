@@ -13,7 +13,7 @@ async function setup(page: Page, patch: Record<string, unknown> = {}, screen = '
         const character = { ...save.character, firstContract: { ...save.character.firstContract as object, route: action, selectedAt: Date.now() } };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(character, version);
-        await route.fulfill({ json: { character, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, action, replayed: false, character, _saveVersion: version } });
     });
     await page.goto(`/#/${screen}`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', screen, { timeout: 30_000 });

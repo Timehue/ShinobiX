@@ -77,11 +77,11 @@ export function resetLapseReconciliationForTests(): void {
 }
 
 /** A projection naming a fight that is over (or gone) is stale: retire it. */
-async function retireStaleProjection(playerName: string | undefined, sessionId: string): Promise<boolean> {
+async function retireStaleProjection(playerName: string | undefined, battle: LapsedBattle): Promise<boolean> {
     if (!playerName) return false;
     const { retireBattlePresence } = await import('./_realtime/battle-projection.js');
     const { kv } = await import('./_storage.js');
-    return retireBattlePresence(kv, playerName, sessionId).catch(() => false);
+    return retireBattlePresence(kv, playerName, battle).catch(() => false);
 }
 
 export async function reconcileLapsedBattle(
@@ -119,7 +119,7 @@ async function reconcileSoloPve(sessionId: string, playerName?: string): Promise
     if (!session) {
         // Gone from storage (or a Hollow Gate fight voided so the dive's own
         // recovery restarts the encounter): nothing to prove, nothing to charge.
-        await retireStaleProjection(playerName, sessionId);
+        await retireStaleProjection(playerName, { kind: 'solo-pve', sessionId });
         return { transitioned: result.transitioned, settled: false };
     }
     if (session.status !== 'done') return { transitioned: false, settled: false };
@@ -146,7 +146,7 @@ async function reconcileTower(runId: string, playerName?: string): Promise<Outco
             const members = result.session ? towerBattleLeaseMembers(result.session) : playerName ? [playerName] : [];
             await settleClanFinaleForTowerRun(runId, members).catch(() => false);
         }
-        if (!result.transitioned) await retireStaleProjection(playerName, runId);
+        if (!result.transitioned) await retireStaleProjection(playerName, { kind: 'tower', sessionId: runId });
     }
     return { transitioned: result.transitioned, settled: result.settled };
 }
@@ -156,7 +156,7 @@ async function reconcilePvp(battleId: string, playerName?: string): Promise<Outc
     const result = await terminalizeLapsedPvpSession(battleId);
     if (!result.ok) return { transitioned: false, settled: false, error: result.error };
     if (!result.session || result.session.status === 'done') {
-        if (!result.transitioned) await retireStaleProjection(playerName, battleId);
+        if (!result.transitioned) await retireStaleProjection(playerName, { kind: 'pvp', sessionId: battleId });
     }
     return { transitioned: result.transitioned, settled: result.settled };
 }
@@ -167,7 +167,7 @@ async function reconcileHollowGate(token: string, playerName?: string): Promise<
     const { hollowGateRunKey } = await import('./hollow-gate/_run-token.js');
     const { kv } = await import('./_storage.js');
     const run = await kv.get<unknown>(hollowGateRunKey(safeName(playerName), token));
-    if (!run) await retireStaleProjection(playerName, token);
+    if (!run) await retireStaleProjection(playerName, { kind: 'hollow-gate', sessionId: token });
     return { transitioned: false, settled: false };
 }
 
@@ -177,7 +177,7 @@ async function reconcileCardDuel(sessionKey: string, playerName?: string): Promi
     const { cardDuelEngages } = await import('./card-clash/_presence.js');
     const { kv } = await import('./_storage.js');
     const session = await kv.get<{ p1Name?: string; p2Name?: string; status: string } | null>(sessionKey);
-    if (!cardDuelEngages(session, safeName(playerName))) await retireStaleProjection(playerName, sessionKey);
+    if (!cardDuelEngages(session, safeName(playerName))) await retireStaleProjection(playerName, { kind: 'card-clash', sessionId: sessionKey });
     return { transitioned: false, settled: false };
 }
 
@@ -187,6 +187,6 @@ async function reconcilePetShowdown(sessionId: string, playerName?: string): Pro
     const { petShowdownSessionKey } = await import('./_realtime/battle-authority.js');
     const { kv } = await import('./_storage.js');
     const session = await kv.get<{ finished?: boolean } | null>(petShowdownSessionKey(safeName(playerName), sessionId));
-    if (!session || session.finished) await retireStaleProjection(playerName, sessionId);
+    if (!session || session.finished) await retireStaleProjection(playerName, { kind: 'pet-showdown', sessionId });
     return { transitioned: false, settled: false };
 }

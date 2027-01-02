@@ -68,14 +68,17 @@ test('workshop ingredient batches, armor lining and edible campaign rations pers
     const recipe = (name: string) => crafter.locator('.cf-card').filter({ has: page.locator('.cf-card-head strong').getByText(name, { exact: true }) });
     // Plenty of old generic points cannot replace missing actual ingredients.
     await expect(recipe('Elemental Treats').getByRole('button', { name: 'Craft ×1', exact: true })).toBeDisabled();
+    await expect(recipe('Aura Dust').locator('.cf-points')).toContainText('Output ×50');
     await crafter.locator('.cf-batch').getByRole('button', { name: '×20', exact: true }).click();
+    await expect(recipe('Aura Dust').locator('.cf-points')).toContainText('Output ×1000');
     await expect(recipe('Shuriken ×3').getByRole('button')).toBeDisabled();
     await crafter.locator('.cf-batch').getByRole('button', { name: '×5', exact: true }).click();
+    await expect(recipe('Aura Dust').locator('.cf-points')).toContainText('Output ×250');
+    await expect(recipe('Shuriken ×3').locator('.cf-points')).toContainText('Output ×15');
     // Checklist rows cap the count at what the craft needs and show the rest as "+N".
     const ingredient = (card: ReturnType<typeof recipe>, label: string) => card.locator(`.cf-check-row[data-ingredient="${label}"] .cf-check-count`);
     await expect(ingredient(recipe('Shuriken ×3'), 'Iron Sand or better')).toContainText('45/45 +58');
-    // Fuel row: Heartwood Bark, Common Ember Ore or Ember Scale (2026-10 item-use pass).
-    await expect(ingredient(recipe('Shuriken ×3'), 'Heartwood Bark or Ember fuel')).toContainText('10/10 +9');
+    await expect(ingredient(recipe('Shuriken ×3'), 'Heartwood Bark / Ember Ore / Ember Scale / Pine Timber')).toContainText('10/10 +9');
     await expect(ingredient(recipe('Shuriken ×3'), 'Binding Fiber')).toContainText('15/15 +21');
     await recipe('Shuriken ×3').scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('shuriken-three-materials.png'), fullPage: true });

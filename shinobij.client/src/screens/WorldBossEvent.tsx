@@ -5,8 +5,10 @@ import type { Character, BattleHistoryEntry, VersionedCharacterCommit } from '..
 import type { TowerHostLoadout, TowerSession } from '../lib/towers-api';
 import { BattleTowerFight } from './BattleTowerFight';
 import {
-    fetchWorldBossEvent,
+    createWorldBossReader,
+    readyWorldBossFight,
     depositWorldBossHollowShards,
+    hasPendingShardDeposit,
     mutateWorldBossQueue,
     settleWorldBossEvent,
     type WorldBossEventClientState,
@@ -15,7 +17,7 @@ import {
 import { worldBossCrystalEffects, worldBossDefinition, WORLD_BOSS_ASHFALL_MS } from '../../../shared/world-boss-event';
 import { sectorName } from '../../../shared/sector-geo';
 import { visiblePoll } from '../lib/poll';
-import { worldBossRewardLine as rewardLine } from '../lib/world-boss-raid-result';
+import { worldBossReceiptDetails } from '../lib/world-boss-raid-result';
 import '../styles/world-boss-event.css';
 
 function renderStanding(row: NonNullable<WorldBossEventClientState['standings']>['villages'][number]) {
@@ -74,6 +76,7 @@ export function WorldBossEvent({
     const [fight, setFight] = useState<{ runId: string; session: TowerSession } | null>(null);
     const [dismissedRunId, setDismissedRunId] = useState('');
     const [busy, setBusy] = useState(false);
+    const [unavailable, setUnavailable] = useState(false);
     const [flash, setFlash] = useState('');
     const [receipt, setReceipt] = useState<WorldBossSettlement | null>(null);
     const [now, setNow] = useState(() => Date.now());
@@ -85,9 +88,11 @@ export function WorldBossEvent({
     const commitRef = useRef(onVersionedCharacter);
     useEffect(() => { commitRef.current = onVersionedCharacter; }, [onVersionedCharacter]);
 
+    const [reader] = useState(createWorldBossReader);
     const refresh = useCallback(async () => {
-        const next = await fetchWorldBossEvent(character.name);
+        const next = await reader.read(character.name, () => setUnavailable(true));
         if (next) {
+            setUnavailable(false);
             const receivedAt = Date.now();
             if (next.character && Number.isSafeInteger(next._saveVersion)
                 && Number(next._saveVersion) > appliedCacheSaveVersion.current) {
@@ -98,14 +103,22 @@ export function WorldBossEvent({
             setView(next);
             setNow(receivedAt);
             setServerOffset((next.serverNow || receivedAt) - receivedAt);
-            const match = next.queue?.match;
-            if (!fight && match?.status === 'active' && match.session && match.runId !== dismissedRunId) {
-                setFight({ runId: match.runId, session: match.session });
-            }
+            const ready = readyWorldBossFight(next, character.name);
+            if (!fight && ready && ready.runId !== dismissedRunId) setFight(ready);
         }
-    }, [character.name, dismissedRunId, fight]);
+    }, [character.name, dismissedRunId, fight, reader]);
 
-    useEffect(() => { void refresh(); }, [refresh]);
+    // A raid may finish saving after the player has left this character.
+    // Only the mounted hub may start a follow-up read or apply its cache save.
+    const mountedRefresh = useRef<typeof refresh | null>(null);
+    useEffect(() => {
+        mountedRefresh.current = refresh;
+        void refresh();
+        return () => {
+            mountedRefresh.current = null;
+            reader.invalidate();
+        };
+    }, [refresh, reader]);
     useEffect(() => visiblePoll(() => refresh(), fight ? 6_000 : 2_000, 0.08), [fight, refresh]);
     // The countdown clock only feeds the lobby. While <BattleTowerFight/> is up
     // nothing here reads it, so stop the 400ms re-render for the whole fight
@@ -137,9 +150,13 @@ export function WorldBossEvent({
     const hpPercent = event ? Math.max(0, Math.min(100, event.hp / Math.max(1, event.hpMax) * 100)) : 0;
     const crystalEffects = worldBossCrystalEffects(event?.hollowShardsDeposited ?? 0);
     const heldHollowShards = view?.personal?.hollowShardsHeld ?? 0;
-    const activeMatch = match?.status === 'active' && match.session ? match : null;
-    const ownReward = match?.reward ?? queue?.match?.reward;
-    const receiptText = receipt?.rewardSummary || rewardLine(ownReward);
+    const [pendingDeposit, setPendingDeposit] = useState(false);
+    useEffect(() => {
+        setPendingDeposit(!!event?.eventId && hasPendingShardDeposit(character.name, event.eventId));
+    }, [character.name, event?.eventId]);
+    const activeMatch = readyWorldBossFight(view, character.name);
+    const waitingForBoard = match?.status === 'active' && !activeMatch;
+    const receiptDetails = worldBossReceiptDetails(view, receipt);
     const phaseCopy = useMemo(() => {
         if (event?.status === 'final-stand') return 'The creature has stopped moving. Every team can still challenge it until the event clock ends.';
         if (event?.status === 'roaming') return 'Follow its signal across the wild sectors. The world map highlights the sector it stands in now.';
@@ -162,38 +179,45 @@ export function WorldBossEvent({
     ].filter(Boolean).join(' · ') : '';
 
     const mutateQueue = useCallback(async (action: 'join' | 'leave') => {
-        if (busy) return;
+        if (busy || !event?.eventId || (action === 'join' && unavailable)) return;
         setBusy(true);
         setFlash('');
-        const result = await mutateWorldBossQueue({ playerName: character.name, action, hostLoadout });
+        const result = await reader.change(() => mutateWorldBossQueue({ playerName: character.name, eventId: event.eventId, action, hostLoadout }));
+        if (!result) return;
         if (!result.ok) setFlash(result.error ?? 'The queue could not be changed.');
         if (result.serverNow != null) {
             const receivedAt = Date.now();
             setNow(receivedAt);
             setServerOffset(result.serverNow - receivedAt);
         }
-        if (result.queue) setView(current => current ? { ...current, queue: result.queue, serverNow: result.serverNow ?? current.serverNow } : current);
+        if (result.queue) setView(current => current?.event?.eventId === event?.eventId && current ? { ...current, queue: result.queue, serverNow: result.serverNow ?? current.serverNow } : current);
         await refresh();
         setBusy(false);
-    }, [busy, character.name, hostLoadout, refresh]);
+    }, [busy, character.name, event, hostLoadout, reader, refresh, unavailable]);
 
     async function depositCrystals() {
-        if (busy || !event?.eventId || heldHollowShards < 1) return;
+        if (busy || unavailable || !event?.eventId || (!pendingDeposit && heldHollowShards < 1)) return;
         setBusy(true);
         setFlash('');
-        const result = await depositWorldBossHollowShards({ eventId: event.eventId, playerName: character.name });
+        const result = await reader.change(() => depositWorldBossHollowShards({
+            eventId: event.eventId, playerName: character.name, expectedHeld: heldHollowShards,
+        }));
+        if (!result) return;
+        setPendingDeposit(hasPendingShardDeposit(character.name, event.eventId));
         if (!result.ok) setFlash(result.error ?? 'The Hollow Shards could not be turned in.');
-        else setFlash('Turned in ' + (result.deposited ?? 0) + ' Hollow Shards for ' + (result.points ?? 0).toLocaleString() + ' contribution points.');
+        else setFlash((result.replayed ? 'Confirmed earlier turn-in of ' : 'Turned in ') + (result.deposited ?? 0) + ' Hollow Shards for ' + (result.points ?? 0).toLocaleString() + ' contribution points.');
         await refresh();
         setBusy(false);
     }
 
-    const settle = useCallback(async (runId: string, playerName: string) => {
-        const result = await settleWorldBossEvent(runId, playerName);
-        setReceipt(result);
-        await refresh();
+    const settle = useCallback(async (runId: string, playerName: string, raid?: TowerSession['worldBossEvent']) => {
+        const result = await settleWorldBossEvent(runId, playerName, raid);
+        if (mountedRefresh.current) {
+            setReceipt(result);
+            await mountedRefresh.current();
+        }
         return result;
-    }, [refresh]);
+    }, []);
 
     if (fight) {
         return <BattleTowerFight
@@ -203,8 +227,8 @@ export function WorldBossEvent({
             hostLoadout={hostLoadout}
             runId={fight.runId}
             initialSession={fight.session}
-            onExit={() => { setDismissedRunId(fight.runId); setFight(null); void refresh(); }}
-            onLeaveActive={() => { setDismissedRunId(fight.runId); setFight(null); void refresh(); }}
+            onExit={() => { setDismissedRunId(fight.runId); setFight(null); }}
+            onLeaveActive={() => { setDismissedRunId(fight.runId); setFight(null); }}
             onRecordBattle={onRecordBattle}
             settleFn={settle}
             settleOnAnyDone
@@ -218,7 +242,7 @@ export function WorldBossEvent({
         <header className="world-boss-event-topbar">
             <button type="button" className="world-boss-back" onClick={onBack}>← {backLabel}</button>
             <div className="world-boss-topbar-mark"><span /> WORLD EVENT</div>
-            {event?.active && <div className="world-boss-live"><i /> LIVE</div>}
+            {event?.active && !unavailable && <div className="world-boss-live"><i /> LIVE</div>}
         </header>
         {worldBossTabs && <div className="world-boss-event-tabs">{worldBossTabs}</div>}
 
@@ -228,14 +252,18 @@ export function WorldBossEvent({
                 <h1 id="world-boss-title">{bossName}</h1>
                 <p className="world-boss-subtitle">One threat on the road. Three shinobi in the field. A world that answers together.</p>
                 {event && <p className="world-boss-trait"><strong>{boss.traitName}:</strong> {boss.traitDescription}</p>}
-                <div className="world-boss-status-line"><span className={`world-boss-status-dot status-${event?.status ?? 'idle'}`} />{eventStatusLabel(event?.status ?? '', bossName)}</div>
+                <div className="world-boss-status-line"><span className={`world-boss-status-dot status-${event?.status ?? 'idle'}`} />{unavailable ? 'Last update unavailable' : !view ? 'Checking the world signal…' : eventStatusLabel(event?.status ?? '', bossName)}</div>
             </div>
             <div className="world-boss-hero-fade" />
             <div className="world-boss-hero-tag"><strong>72</strong><span>HOUR<br />EVENT</span></div>
         </section>
 
         <div className="world-boss-event-content">
-            {!event && <section className="world-boss-empty"><span className="world-boss-empty-icon">✦</span><h2>No active World Boss event</h2><p>{phaseCopy}</p></section>}
+            {unavailable && <div className="world-boss-inline-message" role="status">
+                World Boss updates are unavailable. {event ? 'Showing the last confirmed report. ' : ''}Retrying automatically…
+            </div>}
+            {!view && !unavailable && <div className="world-boss-inline-message" role="status">Checking the current event…</div>}
+            {view && !event && !unavailable && <section className="world-boss-empty"><span className="world-boss-empty-icon">✦</span><h2>No active World Boss event</h2><p>{phaseCopy}</p></section>}
 
             {event && <>
                 <section className="world-boss-vitals" aria-label="Shared boss status">
@@ -296,8 +324,8 @@ export function WorldBossEvent({
                     </div>
                     <div className="world-boss-crystal-turnin">
                         <div><strong>You hold {heldHollowShards} Hollow Shards</strong><small>Turn them in here for leaderboard points.</small></div>
-                        <button type="button" className="world-boss-secondary world-boss-deposit" disabled={busy || heldHollowShards < 1 || !event.active} onClick={() => void depositCrystals()}>
-                            {event.active ? heldHollowShards > 0 ? 'Turn in ' + heldHollowShards + ' Hollow Shards' : 'No Hollow Shards to turn in' : 'Turn-ins closed'}
+                        <button type="button" className="world-boss-secondary world-boss-deposit" disabled={busy || unavailable || (!pendingDeposit && (heldHollowShards < 1 || !event.active))} onClick={() => void depositCrystals()}>
+                            {pendingDeposit ? 'Retry shard turn-in' : event.active ? heldHollowShards > 0 ? 'Turn in ' + heldHollowShards + ' Hollow Shards' : 'No Hollow Shards to turn in' : 'Turn-ins closed'}
                         </button>
                     </div>
                     {event.threatenedVillage && event.status === 'final-stand' && <p>If the boss survives the event clock, {event.threatenedVillage} receives Ashfall for 24 hours: 5% lower training gains and 5% longer jutsu lessons.</p>}
@@ -319,11 +347,12 @@ export function WorldBossEvent({
                         {match?.status === 'cancelled' && <div className="world-boss-inline-message">{match.error ?? 'That team could not be started. Queue again when ready.'}</div>}
                         {!atBoss && event.active && <div className="world-boss-travel-note">Travel to Sector {event.currentSector} to join the queue. The world map highlights the boss's sector, and you can click the boss there to join.</div>}
                         {flash && <div className="world-boss-inline-message" role="status">{flash}</div>}
-                        {activeMatch && activeMatch.runId === dismissedRunId && <button className="world-boss-primary" onClick={() => setFight({ runId: activeMatch.runId, session: activeMatch.session! })}>Resume team fight <span>→</span></button>}
-                        {(!queue?.queued && !activeMatch && event.active) && <button className="world-boss-primary" disabled={!atBoss || busy || rejoinRemaining > 0} onClick={() => void mutateQueue('join')}>{busy ? 'Joining…' : rejoinRemaining > 0 ? `Rejoin in ${formatClock(rejoinRemaining)}` : atBoss ? 'Join the team queue' : 'Find the boss on the map'} <span>→</span></button>}
+                        {activeMatch && activeMatch.runId === dismissedRunId && <button className="world-boss-primary" onClick={() => setFight(activeMatch)}>Resume team fight <span>→</span></button>}
+                        {waitingForBoard && <div className="world-boss-inline-message" role="status">Waiting for your raid…</div>}
+                        {(!queue?.queued && match?.status !== 'active' && match?.status !== 'preparing' && event.active) && <button className="world-boss-primary" disabled={!atBoss || busy || unavailable || rejoinRemaining > 0} onClick={() => void mutateQueue('join')}>{busy ? 'Joining…' : rejoinRemaining > 0 ? `Rejoin in ${formatClock(rejoinRemaining)}` : atBoss ? 'Join the team queue' : 'Find the boss on the map'} <span>→</span></button>}
                         {queue?.queued && <button className="world-boss-secondary" disabled={busy} onClick={() => void mutateQueue('leave')}>Leave queue</button>}
-                        {match?.status === 'active' && match.session && match.runId !== dismissedRunId && <button className="world-boss-primary" onClick={() => setFight({ runId: match.runId, session: match.session! })}>Enter your team fight <span>→</span></button>}
-                        {receiptText && <div className="world-boss-receipt" role="status"><span>✦</span><div><strong>Raid reward secured</strong><p>{receiptText}</p></div></div>}
+                        {activeMatch && activeMatch.runId !== dismissedRunId && <button className="world-boss-primary" onClick={() => setFight(activeMatch)}>Enter your team fight <span>→</span></button>}
+                        {receiptDetails && <div className="world-boss-receipt" role="status"><span>✦</span><div><strong>{receiptDetails.title}</strong><p>{receiptDetails.detail}</p></div></div>}
                     </article>
 
                     <article className="world-boss-contribution-card">

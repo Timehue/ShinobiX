@@ -175,12 +175,13 @@ test('Inventory preserves an interrupted sale with inline recovery and distingui
         await expect(page.getByRole('alertdialog', { name: 'Notice', exact: true })).toHaveCount(0);
         await capture(page, `inventory-sale-${response}`);
     }
-    expect(requests[1].requestId).toBe(requests[0].requestId);
+    expect(new Set(requests.map(request => request.requestId)).size).toBe(1);
     mode = 'accepted';
     await sellAllVests(vest);
     await expect(vest).toHaveCount(0);
     await expect(page.locator('.game-toast-stack')).toContainText('Sold 3 × Shinobi Vest for 90 ryo.');
     expect(requests).toHaveLength(6);
+    expect(requests[5].requestId).not.toBe(requests[0].requestId);
 });
 
 // A settled sale whose reply is refused as stale (a newer save was adopted

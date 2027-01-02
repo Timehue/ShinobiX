@@ -159,6 +159,8 @@ describe("parseQuestbookSeal", () => {
         assert.equal(parseQuestbookSeal({ id: "nope", stage: 0, baseline: 0 }), null);
         assert.equal(parseQuestbookSeal({ id: "__proto__", stage: 0, baseline: 0 }), null);
         assert.equal(parseQuestbookSeal({ id: "qb-bell", stage: -1, baseline: 0 }), null);
+        assert.equal(parseQuestbookSeal({ id: "qb-bell", stage: 1.5, baseline: 0 }), null);
+        assert.equal(parseQuestbookSeal({ id: "qb-gauntlet", stage: 2, baseline: 0 }), null);
         assert.equal(parseQuestbookSeal({ id: "qb-bell", stage: 0, baseline: NaN }), null);
     });
 });

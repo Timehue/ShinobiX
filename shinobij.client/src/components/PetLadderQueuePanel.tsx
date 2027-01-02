@@ -123,10 +123,10 @@ function LegacyPetLadderQueuePanel({ character, sharedImages = {}, onVersionedCh
         const timer = window.setTimeout(() => { void (async () => {
             setBusy(true); setError(null);
             try {
-                const watched = await fetchRankedPetDuel(token);
+                const watched = await fetchRankedPetDuel(token, character.name, opponent);
                 if (cancelled) return;
                 if (!watched) throw new Error("The ranked match could not be loaded. Retry to recover its recorded result.");
-                const outcome = watched.winnerName.toLowerCase() === character.name.toLowerCase() ? "win" : "loss";
+                const outcome = watched.outcome;
                 const snapshot = state.state === "active"
                     ? await settleRankedPetMatch({ playerName: character.name, matchToken: token, opponentName: opponent, outcome })
                     : await fetchRankedPetCharacter(character.name);

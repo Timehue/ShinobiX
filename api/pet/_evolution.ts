@@ -25,9 +25,10 @@
  */
 
 import { normalizePetGrowth, petGrowthBaseStats } from './_growth.js';
+import { currentStage, meetsEvolutionLevel } from '../../shared/pet-evolution-stage.js';
 
 export type EvolveStage = 1 | 2;
-export type PetStage = 0 | 1 | 2;
+export { currentStage, stageFromRarity, type PetStage } from '../../shared/pet-evolution-stage.js';
 export type EvolvedRarity = 'rare' | 'legendary';
 
 export interface StatDelta {
@@ -87,21 +88,7 @@ export const EVOLUTION_LINES: Record<string, EvolutionLine> = {
 
 /** Look up the evolution line for a pet by its persistent base id. */
 export function evolutionLineFor(petId: string): EvolutionLine | null {
-    return EVOLUTION_LINES[petId] ?? null;
-}
-
-/** Map a rarity string to the evolution stage it represents (starters only). */
-export function stageFromRarity(rarity: unknown): PetStage {
-    if (rarity === 'legendary') return 2;
-    if (rarity === 'rare') return 1;
-    return 0;
-}
-
-/** The pet's current evolution stage — explicit field wins, else inferred. */
-export function currentStage(pet: { evolutionStage?: unknown; rarity?: unknown }): PetStage {
-    const explicit = Number(pet.evolutionStage);
-    if (explicit === 0 || explicit === 1 || explicit === 2) return explicit;
-    return stageFromRarity(pet.rarity);
+    return Object.hasOwn(EVOLUTION_LINES, petId) ? EVOLUTION_LINES[petId] : null;
 }
 
 export interface PetLike {
@@ -143,8 +130,7 @@ export function checkEvolve(pet: PetLike, inventory: string[]): EvolveCheck {
     const nextStage = (stage + 1) as EvolveStage;
     const spec = evoLine.stages[nextStage];
 
-    const level = Math.floor(Number(pet.level ?? 1));
-    if (level < spec.requiredLevel) {
+    if (!meetsEvolutionLevel(pet.level, spec.requiredLevel)) {
         return { ok: false, code: 'level-too-low', message: `Requires level ${spec.requiredLevel}.`, nextStage, spec, line: evoLine };
     }
 

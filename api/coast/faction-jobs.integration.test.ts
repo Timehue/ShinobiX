@@ -91,6 +91,8 @@ test('a job counts only what is done after it is taken, each event once, and pay
 
     const claimed = await call(name, { action: 'claim-job', job: job.id });
     assert.equal(claimed.status, 200);
+    assert.deepEqual(claimed.body.character, await character(name));
+    assert.equal(claimed.body._saveVersion, (await kv.get<Json>('save:' + name))!._saveVersion);
     assert.deepEqual(claimed.body.paid, { tideCoins: board.COAST_JOB_TIDE_COINS, standing: board.COAST_JOB_STANDING, faction: job.faction });
     const after = await character(name);
     assert.equal(after.tideCoins, 10 + board.COAST_JOB_TIDE_COINS);
@@ -98,6 +100,9 @@ test('a job counts only what is done after it is taken, each event once, and pay
 
     const again = await call(name, { action: 'claim-job', job: job.id });
     assert.equal(again.body.errorCode, 'claimed');
+    assert.deepEqual(again.body.character, claimed.body.character);
+    assert.equal(again.body._saveVersion, claimed.body._saveVersion);
+    assert.equal(again.body.jobs.board.find((entry: Json) => entry.id === job.id)?.status, 'claimed');
     assert.equal((await character(name)).tideCoins, 10 + board.COAST_JOB_TIDE_COINS);
     if (job.faction === 'wild') assert.equal((await call(name, { action: 'state' })).body.view.factions.find((f: Json) => f.id === 'wild').rankName, 'Trusted');
 });
@@ -131,14 +136,21 @@ test('faction jobs open at the coast level', async () => {
     assert.equal(refused.body.errorCode, 'level');
 });
 
+function deliveryDay() {
+    for (let i = 1; i <= 30; i++) {
+        const at = Date.UTC(2026, 11, i, 12);
+        const posting = board.coastJobBoard(board.coastJobDay(at)).find(job => job.kind === 'deliver');
+        if (posting?.itemId) return { posting, at };
+    }
+    throw new Error('No deliveries were posted in 30 days.');
+}
+
 test('every kind is posted across a month, and a delivery job hands its materials in as it pays', async () => {
     const kinds = new Set<string>();
     for (let i = 0; i < 30; i++) for (const job of board.coastJobBoard(board.coastJobDay(Date.UTC(2026, 11, 1 + i)))) kinds.add(job.kind);
     assert.deepEqual([...kinds].sort(), ['deliver', 'explore', 'garrison', 'gather', 'patrol']);
 
-    let at = Date.UTC(2026, 11, 1, 12);
-    let posting = board.coastJobBoard(board.coastJobDay(at)).find((job) => job.kind === 'deliver');
-    while (!posting) { at += 24 * 60 * 60 * 1000; posting = board.coastJobBoard(board.coastJobDay(at)).find((job) => job.kind === 'deliver'); }
+    const { at, posting } = deliveryDay();
     const item = board.COAST_JOB_DELIVERY[posting.faction];
     assert.equal(posting.itemId, item);
     const name = await seed({ tideCoins: 0, inventory: Array.from({ length: posting.need - 1 }, () => item) });
@@ -159,4 +171,101 @@ test('every kind is posted across a month, and a delivery job hands its material
     const again = await jobs.claimCoastJob(name, posting.id, at);
     assert.equal(!again.ok && again.code, 'claimed');
     assert.equal((after.inventory as string[]).filter((id) => id === item).length, 2);
+});
+
+test('a refused delivery keeps the goods and the job ready until both can be saved', async () => {
+    const { at, posting } = deliveryDay();
+    const name = await seed({ inventory: Array(posting.need).fill(posting.itemId), tideCoins: 7 });
+    assert.ok((await jobs.takeCoastJob(name, posting.id, at)).ok);
+    const key = 'coast-jobs:' + name;
+    const before = await kv.get(key);
+    const initial = await kv.get('save:' + name);
+    const originalSet = kv.set;
+    const originalMany = kv.compareSetMany!;
+    let refused = 0;
+    kv.set = async (target, value, options) => {
+        if (target === key) { refused++; return null; }
+        return originalSet(target, value, options);
+    };
+    kv.compareSetMany = async ops => {
+        if (ops.some(op => op.key === key && op.op === 'cas')) { refused++; return false; }
+        return originalMany(ops);
+    };
+    try {
+        const result = await jobs.claimCoastJob(name, posting.id, at).catch(() => null);
+        assert.ok(refused > 0);
+        assert.deepEqual(await kv.get('save:' + name), initial);
+        assert.deepEqual(await kv.get(key), before);
+        assert.ok(!result?.ok);
+    } finally {
+        kv.set = originalSet;
+        kv.compareSetMany = originalMany;
+    }
+    const done = await jobs.claimCoastJob(name, posting.id, at);
+    assert.ok(done.ok);
+    assert.deepEqual((await character(name)).inventory, []);
+    assert.equal((await character(name)).tideCoins, 7 + board.COAST_JOB_TIDE_COINS);
+    // An older save may have the payout receipt but still show a ready job.
+    await kv.set(key, before);
+    const repaired = await jobs.claimCoastJob(name, posting.id, at);
+    assert.ok(repaired.ok);
+    assert.equal(repaired.view.board.find(job => job.id === posting.id)?.status, 'claimed');
+    assert.equal((await character(name)).tideCoins, 7 + board.COAST_JOB_TIDE_COINS);
+});
+
+test('a delayed take cannot roll the board back across midnight', async () => {
+    const today = Date.UTC(2026, 11, 2);
+    const name = await seed();
+    const first = board.coastJobBoard(board.coastJobDay(today))[0];
+    const old = board.coastJobBoard(board.coastJobDay(today - 1))[0];
+    assert.ok((await jobs.takeCoastJob(name, first.id, today)).ok);
+    const key = 'coast-jobs:' + name;
+    const before = await kv.get(key);
+    const stale = await jobs.takeCoastJob(name, old.id, today - 1);
+    assert.deepEqual(await kv.get(key), before);
+    assert.equal(stale.ok, false);
+});
+
+test('incomplete progress never pays and the posted rewards win over stale job fields', async () => {
+    const at = Date.UTC(2026, 11, 1, 12);
+    const posting = board.coastJobBoard(board.coastJobDay(at)).find(job => job.kind !== 'deliver');
+    assert.ok(posting);
+    const name = await seed({ tideCoins: 2 });
+    const key = 'coast-jobs:' + name;
+    assert.ok((await jobs.takeCoastJob(name, posting.id, at)).ok);
+    const row = (await kv.get<Json>(key))!;
+    delete row.jobs[0].progress;
+    await kv.set(key, row);
+    const attempt = await jobs.claimCoastJob(name, posting.id, at);
+    assert.equal(!attempt.ok && attempt.code, 'not-done');
+    Object.assign(row.jobs[0], { progress: posting.need, tideCoins: '900', standing: '250' });
+    await kv.set(key, row);
+    const done = await jobs.claimCoastJob(name, posting.id, at);
+    assert.ok(done.ok);
+    assert.equal((await character(name)).tideCoins, 2 + posting.tideCoins);
+    assert.equal((await character(name)).coastStanding[posting.faction], posting.standing);
+});
+
+test('actions from an old screen refresh the board without spending a slot or goods today', async () => {
+    const name = await seed();
+    const current = (await call(name, { action: 'jobs' })).body.jobs;
+    const job = current.board[0].id;
+    for (const action of ['take-job', 'claim-job']) {
+        const stale = await call(name, { action, job, day: '2000-01-01' });
+        assert.equal(stale.status, 409);
+        assert.equal(stale.body.errorCode, 'board-changed');
+        assert.deepEqual(stale.body.jobs, current);
+    }
+    assert.equal((await call(name, { action: 'take-job', job, day: current.day })).body.jobs.taken, 1);
+});
+
+test('a taken job stays visible through a board rotation change', async () => {
+    const at = Date.UTC(2026, 11, 1, 12);
+    const day = board.coastJobDay(at);
+    const posted = board.coastJobBoard(day);
+    const previous = board.coastJobBoard(board.coastJobDay(at - 86400000)).find(item => !posted.some(next => item.id === next.id));
+    assert.ok(previous);
+    const view = jobs.coastJobsView({ day, jobs: [{ ...previous, progress: previous.need, takenAt: at, claimedAt: null }], seen: [] }, at);
+    assert.equal(view.board.find(entry => entry.id === previous.id)?.status, 'ready');
+    assert.equal(view.taken, 1);
 });

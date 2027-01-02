@@ -176,18 +176,25 @@ test('a raider knocked out in combat goes to Hospital once its contribution save
     test.skip(!['chromium-desktop', 'chromium-mobile'].includes(info.project.name), 'Desktop and phone lifecycle coverage.');
     const runtime = await bootAtBossSector(page, false);
     let session = worldBossSession();
+    let ready = false;
     let settled = false;
     let allowSettle = false;
     await page.route('**/api/world-boss-event**', route => {
         if (new URL(route.request().url()).pathname.endsWith('/settle')) {
-            if (!allowSettle) return route.fulfill({ status: 503, json: { error: 'Temporary knockout receipt outage.' } });
-            settled = true;
+            expect(route.request().postDataJSON()).toMatchObject({ runId: RUN_ID });
             const character = { ...runtime.serverSave().character!, hp: 0, hospitalized: true, hospitalizedUntil: Date.now() + 600_000 };
             const version = runtime.currentVersion() + 1;
+            const { eventId, matchId } = session.worldBossEvent;
+            const receipt = { settled: true, runId: RUN_ID, eventId, matchId, bankedDamage: 15000, hpRemaining: 100000,
+                character, _saveVersion: version, contribution: null, reward: null, rewardSummary: 'Contribution recorded.' };
+            // A different team's result must leave the current fight retryable.
+            if (!allowSettle) return json(route, { ...receipt, matchId: 'earlier-match' });
+            settled = true;
             runtime.commitServerCharacter(character, version);
-            return json(route, { settled: true, bankedDamage: 15000, hpRemaining: 100000, character, _saveVersion: version });
+            return json(route, receipt);
         }
         const view = worldBossState(session);
+        if (!ready) view.queue.match.matchId = 'another-team';
         if (settled) view.queue.match.status = 'settled';
         return json(route, view);
     });
@@ -200,10 +207,16 @@ test('a raider knocked out in combat goes to Hospital once its contribution save
         return json(route, { session });
     });
     await enterRaid(page);
+    await expect(page.getByRole('button', { name: 'Waiting for your raid…', exact: true })).toBeDisabled();
+    await expect(page.locator('.screen-battleTowerFight')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Join the team queue', exact: true })).toHaveCount(0);
+    ready = true;
     await page.getByRole('button', { name: /^End turn/ }).click();
     const retry = page.getByRole('button', { name: 'Try again', exact: true });
     await expect(retry).toBeVisible();
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
+    await expect(page.locator('.screen-battleTowerFight')).toBeVisible();
+    expect(runtime.serverSave().character?.hospitalized).not.toBe(true);
     expect(settled).toBe(false);
     allowSettle = true;
     await retry.click();
@@ -234,8 +247,9 @@ async function enterRaid(page: Page) {
         await returnToWorldAtlas(page);
     }
     await page.getByRole("button", { name: /, world boss event$/ }).click();
-    await expect(combat.or(standee).first()).toBeVisible();
-    if (!await combat.isVisible()) await standee.click();
+    const waiting = page.getByRole('button', { name: 'Waiting for your raid…', exact: true });
+    await expect(combat.or(standee).or(waiting).first()).toBeVisible();
+    if (!await combat.isVisible() && !await waiting.isVisible()) await standee.click();
 }
 
 /** Is a visible tip box painted over this control's box? */

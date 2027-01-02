@@ -9,16 +9,28 @@ export const HOLLOW_GATE_ATTUNEMENT_NODES = {
 
 export type HollowGateAttunementId = keyof typeof HOLLOW_GATE_ATTUNEMENT_NODES;
 
-const whole = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
+function whole(value: unknown): number {
+    const amount = Number(value);
+    return Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+}
 
-export function buyHollowGateAttunement(character: Record<string, unknown>, idRaw: unknown) {
+export function buyHollowGateAttunement(character: Record<string, unknown>, idRaw: unknown, intendedRank?: unknown) {
     const id = String(idRaw ?? '') as HollowGateAttunementId;
+    if (!Object.hasOwn(HOLLOW_GATE_ATTUNEMENT_NODES, id)) return { ok: false as const, status: 400, error: 'Unknown Hollow Gate attunement.' };
     const node = HOLLOW_GATE_ATTUNEMENT_NODES[id];
-    if (!node) return { ok: false as const, status: 400, error: 'Unknown Hollow Gate attunement.' };
     const ranks = character.hollowGateAttunement && typeof character.hollowGateAttunement === 'object'
         ? character.hollowGateAttunement as Record<string, unknown>
         : {};
     const rank = Math.min(node.maxRank, whole(ranks[id]));
+    // A retry must never buy the following, more expensive rank. Older
+    // clients don't specify a target and still purchase the next rank.
+    if (intendedRank !== undefined) {
+        if (typeof intendedRank !== 'number' || !Number.isInteger(intendedRank) || intendedRank < 1 || intendedRank > node.maxRank) {
+            return { ok: false as const, status: 400, error: 'Invalid attunement rank.' };
+        }
+        if (intendedRank <= rank) return { ok: true as const, character, rank, cost: 0, replayed: true as const };
+        if (intendedRank !== rank + 1) return { ok: false as const, status: 409, error: 'Refresh your shrine to check the current rank.' };
+    }
     if (rank >= node.maxRank) return { ok: false as const, status: 409, error: 'Already at maximum rank.' };
     const cost = node.baseCost * (rank + 1);
     const shards = whole(character.hollowShards);

@@ -1,6 +1,7 @@
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
+import { readKvProjection } from '../_storage-projection.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
@@ -521,12 +522,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     const opponent = selectRankedOpponent(me, others, now);
                     // Refresh liveness without resetting joinedAt: the latter is
                     // the authoritative queue wait clock and Elo tie-breaker.
-                    const keepSearching = async () => {
-                        const refreshed = active.map(e => e.name === me.name ? { ...e, lastPolledAt: now } : e);
+                    const keepSearching = async (waiting = active) => {
+                        const refreshed = waiting.map(e => e.name === me.name ? { ...e, lastPolledAt: now } : e);
                         await kv.set(QUEUE_KEY, refreshed, { ex: KV_TTL_SECONDS });
-                        return { status: 200, body: { inQueue: true, queueSize: rankedQueuePopulation(active, gate), match: null } };
+                        const inQueue = refreshed.some(e => e.name === me.name);
+                        return { status: 200, body: { inQueue, queueSize: rankedQueuePopulation(refreshed, gate), match: null } };
                     };
                     if (!opponent) return keepSearching();
+
+                    // A waiting player can be knocked out before either side polls.
+                    // Read only the two candidates, before reserving an admission.
+                    const pair = [me, opponent];
+                    const profiles = await readKvProjection(kv, pair.map(e => `save:${e.name}`), {
+                        level: ['character', 'level'],
+                        hp: ['character', 'hp'],
+                        hospitalized: ['character', 'hospitalized'],
+                        hospitalizedUntil: ['character', 'hospitalizedUntil'],
+                    });
+                    const unavailable = pair.filter((_, i) =>
+                        !rankedLevelEligible(profiles[i]?.level) || isIncapacitated(profiles[i], now));
+                    if (unavailable.length) return keepSearching(active.filter(e => !unavailable.some(player => player.name === e.name)));
+
                     const remaining = active.filter(e => e.name !== me.name && e.name !== opponent.name);
                     // Deterministic initiator (lexicographically smaller slug) so
                     // exactly ONE side creates the authoritative ranked session;

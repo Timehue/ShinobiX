@@ -1,7 +1,8 @@
+import { COMBAT_MAX_ROUNDS } from '../../../shared/combat-limits';
 import { hollowGateShinobiRoundLimit } from '../../../shared/hollow-gate-round-limit';
 import {
     fetchSoloPveState,
-    submitSoloPveAction,
+    submitSoloPveActionWithRetry,
     type SoloPveActionInput,
     type SoloPveSession,
 } from "./solo-pve-api";
@@ -169,12 +170,18 @@ export function soloPveBeatStream(session: SoloPveSession): ServerArenaBeat[] {
 export function soloPveSessionForArena(session: SoloPveSession): ServerArenaSession {
     const companion=companionActor(session,'companion'),enemyCompanion=companionActor(session,'enemyCompanion');
     const roundLimit = hollowGateShinobiRoundLimit(session);
+    const soloRoundLimit = session.encounter.kind === 'weekly-boss' ? undefined : roundLimit ?? COMBAT_MAX_ROUNDS;
+    // The engine advances its counter before settling a timeout. Old logs
+    // also contain a heading for that unplayed round.
+    const timedOut = session.status === 'done' && session.terminalReason === 'round-limit'
+        && soloRoundLimit !== undefined && session.round > soloRoundLimit;
     const locationLabel = session.encounter.metadata?.locationLabel;
     return {
         sessionId: session.sessionId,
         ...(typeof locationLabel === "string" && locationLabel ? { locationLabel } : {}),
         hollowGateTelegraph: session.hollowGateTelegraph,
         hollowGateRoundLimit: roundLimit,
+        soloRoundLimit,
         ...(session.bossForms ? { bossForms: session.bossForms } : {}),
         ...(session.bossHold ? { bossHold: session.bossHold } : {}),
         ...(session.expedition ? { expedition: session.expedition } : {}),
@@ -184,12 +191,12 @@ export function soloPveSessionForArena(session: SoloPveSession): ServerArenaSess
         actors: [fighterActor("player", session), ...(companion?[companion]:[]), fighterActor("enemy", session), ...(enemyCompanion?[enemyCompanion]:[])],
         turnQueue: [session.activeSide],
         activeIndex: 0,
-        round: session.round,
+        round: timedOut ? soloRoundLimit : session.round,
         activeAp: session.ap[session.activeSide],
         actionsThisTurn: session.actionsThisTurn,
         status: session.status,
         winner: session.winner === "player" ? "squad" : session.winner,
-        log: session.log,
+        log: timedOut ? session.log.filter(line => line !== `--- Round ${session.round} ---`) : session.log,
         // The diagnostic runtime is loaded with the combat screen, not boot.
         debugSource: { sessionId: session.sessionId, eventSeq: session.eventSeq, events: session.events, status: session.status, outcome: session.outcome, terminalReason: session.terminalReason, hollowGateRoundLimit: roundLimit,
             player: { name: session.player.name }, enemy: { name: session.enemy.name, character: { level: session.enemy.character.level } } },
@@ -245,19 +252,13 @@ async function submitWithStableRetry(params: {
     action: SoloPveActionInput;
 }): Promise<ServerArenaActionResponse> {
     const moveToken = crypto.randomUUID();
-    const request = () => submitSoloPveAction({
+    const response = await submitSoloPveActionWithRetry({
         sessionId: params.sessionId,
         playerName: params.playerName,
         expectedVersion: Number(params.current.runtimeVersion ?? 0),
         moveToken,
         action: params.action,
     });
-    let response;
-    try {
-        response = await request();
-    } catch {
-        response = await request();
-    }
     if (!response.session) throw new Error(response.error ?? response.reason ?? "The combat server returned no session state.");
     return {
         applied: response.applied === true,

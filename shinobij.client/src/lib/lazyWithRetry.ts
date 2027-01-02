@@ -1,14 +1,19 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { Screen } from "../types/core";
 
-/** Share an optional module's warm-up with its real load, including rejection.
- * Vite skips an already-linked stylesheet on a second factory call even when
- * that stylesheet failed. Keeping the first promise lets retryDynamicImport
- * recognise that failure instead of accepting an unstyled feature. The page's
- * module map already retains failed JS imports until reload. */
+function failedStylesheet(error: unknown): boolean {
+    return /Unable to preload CSS for /i.test(error instanceof Error ? error.message : String(error));
+}
+
+/** Keep pending requests and stylesheet failures across warm-up, timeout and
+ * activation. Vite skips linked styles on a second call, including a link that
+ * is still loading or failed. Other rejected imports may be tried again. */
 export function cacheDynamicImport<T>(factory: () => Promise<T>): () => Promise<T> {
     let pending: Promise<T> | undefined;
-    return () => pending ??= factory();
+    return () => pending ??= factory().catch((error: unknown) => {
+        if (!failedStylesheet(error)) pending = undefined;
+        throw error;
+    });
 }
 
 /**
@@ -80,10 +85,7 @@ export function retryDynamicImport<T>(
             // Vite remembers a linked CSS URL even when its load fails. Retrying
             // the factory skips that dependency and can render an unstyled,
             // unusable screen. Only a fresh document can request its CSS again.
-            const cssPreloadFailed = /Unable to preload CSS for /i.test(
-                err instanceof Error ? err.message : String(err),
-            );
-            if (cssPreloadFailed || n >= retries) {
+            if (failedStylesheet(err) || n >= retries) {
                 // Surface a message the ErrorBoundary's chunk-error detector
                 // matches, so a persistent failure takes the benign auto-reload
                 // path rather than being reported as a render crash.
@@ -144,11 +146,11 @@ export function lazyWithRetry<T extends ComponentType<any>>(
 ): LazyExoticComponent<T> {
     let loaded: { default: T } | undefined;
     let pending: Promise<{ default: T }> | undefined;
-    const load = () => pending ??= retryDynamicImport(factory).then(
+    const dependencies = cacheDynamicImport(factory);
+    const load = () => pending ??= retryDynamicImport(dependencies).then(
         (module) => (loaded = module),
         (err: unknown) => {
-            // Forget the failure so a later render starts its own attempt,
-            // exactly as it did before warming existed.
+            // Another render can retry a module or rejoin a slow download.
             pending = undefined;
             throw err;
         },

@@ -10,7 +10,8 @@ import clanVaultHero from "../assets/clan-exchange/clan-vault-hero.webp";
 import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { ClanTreasury, EnhancedClanData } from "../types/clan";
 import type { GameItem } from "../types/combat";
-import { cleanClanTreasury, enhanceClanData } from "../lib/clan-math";
+import { serverNow } from "../lib/server-clock";
+import { clanWeekKey, cleanClanTreasury, enhanceClanData } from "../lib/clan-math";
 import { expectGearDropReveal } from "../lib/gear-drop-store";
 import { gearStepSummaryById } from "../lib/items";
 import { postClanExchangePurchase, type ClanExchangePurchaseResponse } from "../lib/player-api";
@@ -74,23 +75,10 @@ function num(value: unknown): number {
     return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
 }
 
-function isoWeekKey(date = new Date()): string {
-    const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-    const day = d.getUTCDay() || 7;
-    d.setUTCDate(d.getUTCDate() + 4 - day);
-    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    const week = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-    return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-
-function monthKey(date = new Date()): string {
-    return date.toISOString().slice(0, 7);
-}
-
-function purchaseCount(character: Character, item: ExchangeItem): number {
+function purchaseCount(character: Character, item: ExchangeItem, week: string, month: string): number {
     const purchases = character.clanExchangePurchases ?? {};
-    if (item.limit.kind === "weekly") return num(purchases.weekly?.[isoWeekKey()]?.[item.id]);
-    if (item.limit.kind === "monthly") return num(purchases.monthly?.[monthKey()]?.[item.id]);
+    if (item.limit.kind === "weekly") return num(purchases.weekly?.[week]?.[item.id]);
+    if (item.limit.kind === "monthly") return num(purchases.monthly?.[month]?.[item.id]);
     return purchases.oneTime?.[item.id] ? 1 : 0;
 }
 
@@ -155,8 +143,8 @@ function ExchangeProductArt({ item }: { item: ExchangeItem }) {
 
 // `eligibleCaches` is eligibleCacheCount(allItems, cache) for both caches,
 // counted once per catalog by the caller.
-function itemStatus(character: Character, clanData: EnhancedClanData, item: ExchangeItem, eligibleCaches: Record<"weapon" | "armor", number>) {
-    const count = purchaseCount(character, item);
+function itemStatus(character: Character, clanData: EnhancedClanData, item: ExchangeItem, eligibleCaches: Record<"weapon" | "armor", number>, week: string, month: string) {
+    const count = purchaseCount(character, item, week, month);
     const limit = limitCount(item);
     if (item.reward.kind === "locked") return { state: "coming-soon", disabled: true, label: "Coming soon", reason: item.reward.reason, count, limit } as const;
     if (clanData.level < item.requiredClanLevel) return { state: "level-locked", disabled: true, label: `Clan Level ${item.requiredClanLevel}`, reason: `Unlocks at Clan Level ${item.requiredClanLevel}.`, count, limit } as const;
@@ -169,6 +157,7 @@ function itemStatus(character: Character, clanData: EnhancedClanData, item: Exch
 
 function applyExchangeResponse(
     result: ClanExchangePurchaseResponse,
+    clanName: string,
     onVersionedCharacter: VersionedCharacterCommit,
     setClanData: Dispatch<SetStateAction<EnhancedClanData | null>>,
 ): void {
@@ -178,7 +167,7 @@ function applyExchangeResponse(
     // stored save back. Only its clan totals may be older than what is shown.
     if (!onVersionedCharacter(result.character, result._saveVersion) || !result.clan) return;
     setClanData((prev) => {
-        if (!prev) return prev;
+        if (!prev || prev.name !== clanName) return prev;
         return enhanceClanData({
             ...prev,
             xp: result.clan?.xp ?? prev.xp,
@@ -224,7 +213,7 @@ export function ClanExchange({
             for (const {itemId, requestId} of JSON.parse(paidRequests) as PaidClanExchangeRequest[]) {
                 if (!mounted) return;
                 const result = await recoverPaidClanExchangePurchase(character.name, clanData.name, itemId, requestId);
-                if (mounted && result) applyExchangeResponse(result, recoveryCommit.current.onVersionedCharacter, recoveryCommit.current.setClanData);
+                if (mounted && result) applyExchangeResponse(result, clanData.name, recoveryCommit.current.onVersionedCharacter, recoveryCommit.current.setClanData);
             }
         };
         void resume();
@@ -245,7 +234,9 @@ export function ClanExchange({
     // sort comparison, again for readyCount and again inside every card. Plain
     // render work rather than a memo: itemStatus reads the clock (the purchase
     // limits are keyed on the current week / month).
-    const statusByItem = new Map(liveItems.map((item) => [item, itemStatus(character, clanData, item, eligibleCaches)]));
+    const now = serverNow();
+    const week = clanWeekKey(now), month = new Date(now).toISOString().slice(0, 7);
+    const statusByItem = new Map(liveItems.map((item) => [item, itemStatus(character, clanData, item, eligibleCaches, week, month)]));
     const unlockedItems = liveItems
         .sort((a, b) => {
             const stateDifference = statusPriority[statusByItem.get(a)!.state] - statusPriority[statusByItem.get(b)!.state];
@@ -258,20 +249,8 @@ export function ClanExchange({
         .filter((entry) => entry.items.length > 0);
     // Locked ("coming soon") catalog entries are never shown to players: the live
     // list and the future shelves above both filter reward.kind "locked" out.
-    /*
-      * Not gated on purchaseBusyRef: closing this dialog is an escape hatch, and
-      * an escape hatch a busy flag can disable is no hatch at all. All four exits
-      * here (Escape via this callback, the CloseButton, Cancel, and the backdrop)
-      * used to go dead together while postClanExchangePurchase was in flight, and
-      * that call is a bare fetch with no timeout — one stalled connection
-      * trapped the player in the dialog with only a refresh out.
-      *
-      * Closing mid-purchase is safe. ClanExchange itself stays mounted, so the
-      * response still applies the character update and still opens the reveal;
-      * purchaseBusyRef independently blocks a second purchase, so reopening and
-      * confirming again is a no-op rather than a double-spend. The backdrop stays
-      * guarded because it is easy to hit by accident and is not the only way out.
-      */
+    // A player can dismiss the dialog while the purchase is still in flight.
+    // The busy ref blocks another order until this request settles.
     const closeConfirmation = useCallback(() => setConfirming(null), []);
     const closeReveal = useCallback(() => setReveal(null), []);
 
@@ -282,7 +261,7 @@ export function ClanExchange({
         try {
             const result = await postClanExchangePurchase(character.name, clanData.name, item.id);
             if (!result) return;
-            applyExchangeResponse(result, onVersionedCharacter, setClanData);
+            applyExchangeResponse(result, clanData.name, onVersionedCharacter, setClanData);
             if (result.reveal) setReveal(result.reveal);
             setConfirming(null);
         } finally {

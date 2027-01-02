@@ -73,6 +73,23 @@ test('upsert preserves pendingAttacker and connectedAt and rejects an unleased t
     assert.equal(second.sector, 1, 'presence cannot teleport an established session');
 });
 
+test('a stale cancellation preserves the next trip and a matching cancellation prevents arrival', () => {
+    const { store, advance, at } = makeStore();
+    store.upsert({ name: 'rill', sector: 1, character: null });
+    const deadline = at() + 3000;
+    assert.ok(store.startTravel('rill', 2, deadline, 1, 55));
+    store.cancelTravel('rill', deadline - 1);
+    assert.equal(store.listSector(1)[0]?.travelDestinationSector, 2);
+    store.cancelTravel('rill', deadline);
+    advance(3001);
+    const player = store.listSector(1)[0];
+    assert.equal(player?.sector, 1);
+    assert.equal(player.travelDestinationTile, undefined);
+    assert.equal(player.travelDestinationSector, undefined);
+    assert.equal(player.travelingUntil, undefined);
+    assert.equal(store.consumeSettledTravel('rill'), false);
+});
+
 test('server-issued travel changes sector only after its arrival deadline', () => {
     const { store, advance, at } = makeStore();
     store.upsert({ name: 'rill', sector: 1, character: null });

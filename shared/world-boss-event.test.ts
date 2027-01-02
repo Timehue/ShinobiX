@@ -9,6 +9,7 @@ import {
     WORLD_BOSS_WEAKENING_PER_TIER,
     worldBossCrystalEffects,
     worldBossEventRoute,
+    worldBossThreatenedVillage,
     worldBossEventPosition,
     worldBossRoute,
 } from './world-boss-event';
@@ -140,4 +141,25 @@ test('Hollow Shard tiers scale boss defense/offense in 5% steps and cap at 50%',
     assert.equal(worldBossCrystalEffects(10_000).depositedHollowShards, 60);
     assert.equal(worldBossCrystalEffects(60).bossDamageDealtMultiplier, 0.5);
     assert.equal(worldBossCrystalEffects(60).bossDamageReceivedMultiplier, 1.5);
+});
+
+test('earlier roaming events stop at the same final sector even after queue pauses', () => {
+    const hop = WORLD_BOSS_EVENT_HOP_MS;
+    for (let seed = 0; seed < 16; seed++) {
+        const startedAt = 2_000_000;
+        const event = { eventId: 'roam-' + seed, startedAt, roamEndsAt: startedAt + WORLD_BOSS_EVENT_ROAM_MS,
+            endsAt: startedAt + 72 * 3600_000, movementPausedTotalMs: hop * 3 };
+        for (const movementPausedAt of [undefined, event.roamEndsAt - hop * 2]) {
+            const route = { ...event, movementPausedAt };
+            const stand = worldBossEventPosition(route, event.roamEndsAt)!;
+            const last = worldBossEventPosition(route, event.endsAt)!;
+            const idle = worldBossEventPosition(route, event.roamEndsAt + hop)!;
+            assert.equal(idle.currentSector, stand.currentSector);
+            assert.equal(stand.nextSector, stand.currentSector);
+            assert.equal(last.hopIndex, stand.hopIndex);
+            assert.equal(last.currentSector, stand.currentSector);
+            assert.equal(last.nextHopInMs, 0);
+            assert.equal(worldBossThreatenedVillage(last.currentSector), worldBossThreatenedVillage(stand.currentSector));
+        }
+    }
 });

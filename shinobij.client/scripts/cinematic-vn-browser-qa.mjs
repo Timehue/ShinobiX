@@ -3,6 +3,9 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { chromium } from "playwright";
+import { tsImport } from "tsx/esm/api";
+
+const { CINEMATIC_ACTOR_ASSET_REVISION } = await tsImport("../src/lib/vn-presentation.ts", import.meta.url);
 
 const baseUrl = process.argv[2] ?? process.env.CINEMATIC_VN_BASE_URL ?? "https://vite.dev.localhost:4173";
 const outputDir = path.resolve("tmp", "imagegen", "vn-improvements", "browser-qa");
@@ -47,6 +50,7 @@ async function openPreview({
     village,
     state,
     reducedMotion = false,
+    textSize = "default",
     hollow = false,
     expectedActor,
     expectedBackground,
@@ -64,9 +68,11 @@ async function openPreview({
     page.on("console", (message) => {
         if (message.type() === "error") consoleErrors.push(message.text());
     });
-    await page.addInitScript(() => {
+    await page.addInitScript((size) => {
+        if (!localStorage.getItem("vnTextSize.v1")) localStorage.setItem("vnTextSize.v1", size);
         window.localStorage.setItem("vnTextSpeed.v1", "instant");
-        window.localStorage.setItem("vnReaderMode.v1", "cinematic");
+        if (!window.localStorage.getItem("vnReaderMode.v1")) window.localStorage.setItem("vnReaderMode.v1", "cinematic");
+        if (localStorage.getItem("audioMuted") === null) localStorage.setItem("audioMuted", "0");
         window.localStorage.setItem("vnAutoRead.v1", "0");
         const NativeAudio = window.Audio;
         window.__vnQaAudio = [];
@@ -76,7 +82,7 @@ async function openPreview({
             return element;
         };
         window.Audio.prototype = NativeAudio.prototype;
-    });
+    }, textSize);
     const url = new URL(baseUrl);
     url.searchParams.set("preview", "vn");
     url.searchParams.set("village", village);
@@ -138,6 +144,10 @@ async function openPreview({
             rootClass: document.querySelector(".cvn-root")?.className ?? "",
             background: document.querySelector(".cvn-root")?.style.getPropertyValue("--cvn-background") ?? "",
             dialogueText: document.querySelector(".cvn-dialogue-text")?.textContent?.trim() ?? "",
+            sceneLabel: document.querySelector(".cvn-root")?.getAttribute("aria-label"),
+            chapterTitle: document.querySelector(".cvn-chapter-mark strong")?.textContent?.trim(),
+            announcement: document.querySelector(".cvn-dialogue-shell [aria-live]")?.textContent?.trim(),
+            speaker: document.querySelector(".cvn-speaker")?.textContent?.trim(),
             topActionsBox: box(".cvn-top-actions"),
             titleBox: box(".cvn-title-card"),
             dialogueBox: box(".cvn-dialogue-shell"),
@@ -172,6 +182,7 @@ async function openPreview({
         };
     });
 
+    assert.ok(metrics.rootClass.includes(`text-${textSize}`), `${name}: saved text size was ignored`);
     assert.equal(metrics.overlay, false, `${name}: framework error overlay`);
     assert.ok(metrics.horizontalOverflow <= 1, `${name}: ${metrics.horizontalOverflow}px horizontal overflow`);
     assert.equal(metrics.actorImages.length, expectedActorCount, `${name}: unexpected actor count`);
@@ -205,7 +216,10 @@ async function openPreview({
     assert.match(metrics.dialogueText, new RegExp(expectedDialogueText ?? expectedDialogue[state]), `${name}: dialogue line was not rendered`);
     if (width <= 800 && height > width) {
         assert.equal(metrics.floatingSceneVisible, false, `${name}: floating scene caption still covers mobile artwork`);
-        assert.equal(metrics.dialogueSceneVisible, true, `${name}: mobile dialogue card lost the scene context`);
+        assert.equal(metrics.dialogueSceneVisible, false, `${name}: setting caption displaced mobile dialogue`);
+        assert.ok(metrics.chapterTitle && metrics.sceneLabel?.includes(metrics.chapterTitle), `${name}: scene title missing from dialog label`);
+        assert.ok(metrics.speaker && metrics.announcement?.includes(metrics.speaker) && metrics.announcement.includes(metrics.dialogueText),
+            `${name}: speaker or dialogue missing from the live announcement`);
         assert.ok(metrics.dialogueBox, `${name}: mobile dialogue card is missing`);
         assert.ok((metrics.dialogueBox?.left ?? -1) >= 0 && (metrics.dialogueBox?.right ?? width + 1) <= width, `${name}: dialogue card leaves the viewport`);
         assert.ok((metrics.dialogueBox?.bottom ?? height + 1) <= height, `${name}: dialogue card falls below the viewport`);
@@ -221,7 +235,7 @@ async function openPreview({
         );
     }
     for (const image of metrics.actorImages.filter((candidate) => candidate.src?.startsWith("/portraits/cinematic/"))) {
-        assert.match(image.src, /[?&]v=891202c8e(?:[&#]|$)/, `${name}: cinematic actor URL is not release-versioned`);
+        assert.equal(new URL(image.src, baseUrl).searchParams.get("v"), CINEMATIC_ACTOR_ASSET_REVISION, `${name}: cinematic actor URL is not release-versioned`);
     }
     if (playerAvatar) {
         assert.ok(metrics.playerBox, `${name}: player upload was not put on stage`);
@@ -229,7 +243,12 @@ async function openPreview({
             metrics.actorImages.some((image) => image.className.includes(`cvn-avatar-${playerAvatar}`)),
             `${name}: ${playerAvatar} upload did not receive aspect-aware framing`,
         );
-        assert.ok(metrics.playerBox.left < width && metrics.playerBox.right > 0, `${name}: player framing left the viewport`);
+        assert.ok(metrics.playerBox.left >= 0 && metrics.playerBox.right <= width, `${name}: player framing left the viewport`);
+        assert.ok(metrics.playerBox.bottom <= metrics.dialogueBox.top, `${name}: player nameplate hidden by dialogue`);
+        if (width >= 801 && metrics.titleBox) {
+            assert.ok(metrics.playerBox.right <= metrics.titleBox.left || metrics.titleBox.right <= metrics.playerBox.left ||
+                metrics.playerBox.top >= metrics.titleBox.bottom, `${name}: title overlaps the player portrait`);
+        }
         assert.ok(metrics.playerBox.width <= (width >= 801 ? 320 : 220), `${name}: player dossier dominates the stage`);
     }
     assert.deepEqual(consoleErrors, [], `${name}: console errors`);
@@ -254,13 +273,15 @@ try {
     const settings = mobile.getByRole("button", { name: "Visual novel settings" });
     assert.equal(await settings.isVisible(), true, "mobile: settings button missing");
     assert.equal(await mobile.getByRole("button", { name: "Classic" }).isVisible().catch(() => false), false, "mobile: desktop Classic control should be hidden");
-    await mobile.getByRole("button", { name: "Unmute game audio" }).click();
-    assert.equal(await mobile.getByRole("button", { name: "Mute game audio" }).isVisible(), true, "mobile: audio state did not unlock");
+    // Master audio and reader mode are saved in Settings. The first gesture
+    // lets an autoplay-restricted browser start its audio deck.
+    await mobile.keyboard.press("Tab");
     await mobile.waitForFunction(() => window.__vnQaAudio?.some((audio) => audio.src.includes("/music/vn/moonshadow-name-under-glass.ogg")));
     const scoreBeforeAdvance = await mobile.evaluate(() => {
         const audio = window.__vnQaAudio.find((candidate) => candidate.src.includes("/music/vn/moonshadow-name-under-glass.ogg"));
-        return audio ? { src: audio.src, currentTime: audio.currentTime, loop: audio.loop, volume: audio.volume } : null;
+        return audio ? { src: audio.src, currentTime: audio.currentTime, loop: audio.loop, volume: audio.volume, muted: audio.muted } : null;
     });
+    assert.equal(scoreBeforeAdvance?.muted, false, "mobile: saved sound preference was ignored");
     assert.ok(scoreBeforeAdvance?.loop, "mobile: VN score did not use a looping audio deck");
     assert.ok((scoreBeforeAdvance?.volume ?? 1) <= 0.18, "mobile: VN score exceeded its dialogue-safe base volume");
     await mobile.locator(".cvn-root").focus();
@@ -275,7 +296,7 @@ try {
     assert.match(await menu.innerText(), /Text size: Default/);
     assert.match(await menu.innerText(), /Contrast: Standard/);
     assert.match(await menu.innerText(), /Auto-read: Off/);
-    assert.match(await menu.innerText(), /Classic reader/);
+    assert.match(await menu.innerText(), /Page 2\/3.*Line 1\/3/);
     const menuBox = await menu.boundingBox();
     assert.ok(menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= 390, "mobile: settings menu leaves viewport");
     await mobile.screenshot({ path: path.join(outputDir, "moonshadow-settings-390x844.png") });
@@ -290,15 +311,26 @@ try {
     assert.match(await mobile.locator(".cvn-dialogue-text").innerText(), /Alarm bells answer a blackout/);
     await settings.click();
     await menu.waitFor({ state: "visible" });
-    await menu.getByRole("button", { name: "Classic reader" }).click();
+    await mobile.evaluate(() => localStorage.setItem("vnReaderMode.v1", "classic"));
+    await mobile.reload({ waitUntil: "domcontentloaded" });
     await mobile.locator(".visual-novel.admin-vn-play").waitFor({ state: "visible" });
     assert.equal(await mobile.locator(".cvn-root").count(), 0, "mobile: cinematic stage remained mounted in Classic mode");
     await mobile.screenshot({ path: path.join(outputDir, "moonshadow-classic-390x844.png") });
-    await mobile.getByRole("button", { name: "Cinematic" }).click();
+    await mobile.evaluate(() => {
+        localStorage.setItem("vnReaderMode.v1", "cinematic");
+        localStorage.setItem("audioMuted", "1");
+    });
+    await mobile.reload({ waitUntil: "domcontentloaded" });
     await mobile.locator(".cvn-root").waitFor({ state: "visible" });
+    await mobile.keyboard.press("Tab");
+    assert.equal(await mobile.locator(".cvn-root").evaluate(root => root.classList.contains("text-large")), true, "mobile: saved text size did not survive a reader change");
+    assert.ok(await mobile.evaluate(() => window.__vnQaAudio.every(audio => audio.muted || audio.paused)),
+        "mobile: a muted story started playing after a reader change");
     await mobile.close();
 
     const scenarios = [
+        { name: "ashen-large-1280x720", width: 1280, height: 720, village: "ashen", state: "crisis", textSize: "large" },
+        { name: "moonshadow-xlarge-1366x768", width: 1366, height: 768, village: "moonshadow", state: "standard", textSize: "xlarge", playerAvatar: "square" },
         { name: "moonshadow-crisis-320x568", width: 320, height: 568, village: "moonshadow", state: "crisis" },
         { name: "stormveil-standard-430x932", width: 430, height: 932, village: "stormveil", state: "standard" },
         { name: "stormveil-player-square-430x932", width: 430, height: 932, village: "stormveil", state: "standard", playerAvatar: "square" },
@@ -324,8 +356,8 @@ try {
             state: "standard",
             chapter: "elder-sova",
             playerAvatar: "square",
-            expectedActor: "elder-sova-canon.webp?v=891202c8e",
-            expectedBackground: "story-frostfang-village-50-4.webp",
+            expectedActor: "elder-sova-canon.webp",
+            expectedBackground: "frostfang-civic.webp",
             expectedDialogueText: "Read before you sign",
         },
         {
@@ -338,7 +370,7 @@ try {
             playerAvatar: "square",
             expectedActor: "pell-marrow.webp",
             expectedBackground: "story-road-border-smoke.webp",
-            expectedDialogueText: "Miller's Ford",
+            expectedDialogueText: "Pell Marrow, courier",
         },
         {
             name: "rift-legacy-echo-1366x768",
@@ -362,7 +394,7 @@ try {
             playerAvatar: "square",
             expectedActor: "scribe-ihara.webp",
             expectedBackground: "chronicle-scribe.webp",
-            expectedDialogueText: "Hold up, you",
+            expectedDialogueText: "I have your name on the academy list",
         },
         {
             name: "hidden-dungeon-1366x768",
@@ -374,7 +406,7 @@ try {
             playerAvatar: "square",
             expectedActor: "dungeon-warden.webp",
             expectedBackground: "builtin-hidden-dungeon.webp",
-            expectedDialogueText: "Field record",
+            expectedDialogueText: "You must be level 50 or higher",
         },
         {
             name: "pet-encounter-1366x768",
@@ -416,7 +448,7 @@ try {
     for (const scenario of scenarios) {
         const page = await openPreview(scenario);
         if (scenario.hollow) {
-            await page.getByRole("button", { name: "Unmute game audio" }).click();
+            await page.keyboard.press("Tab");
             await page.waitForFunction(() => window.__vnQaAudio?.some((audio) => audio.src.includes("/music/vn/hollow-gate-four-debts.ogg")));
             const scoreBefore = await page.evaluate(() => {
                 const audio = window.__vnQaAudio.find((candidate) => candidate.src.includes("/music/vn/hollow-gate-four-debts.ogg"));
@@ -464,7 +496,7 @@ try {
         }
         if (scenario.width >= 801) {
             assert.equal(await page.getByRole("button", { name: "Visual novel settings" }).isVisible().catch(() => false), false, `${scenario.name}: mobile settings should be hidden`);
-            assert.equal(await page.getByRole("button", { name: "Classic" }).isVisible(), true, `${scenario.name}: desktop Classic control missing`);
+            assert.equal(await page.getByRole("button", { name: "Classic" }).count(), 0, `${scenario.name}: reader selection belongs in Settings`);
             assert.equal(await page.getByRole("button", { name: "Text: Instant" }).isVisible(), true, `${scenario.name}: desktop text-speed control missing`);
         }
         await page.close();

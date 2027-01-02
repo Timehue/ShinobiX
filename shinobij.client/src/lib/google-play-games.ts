@@ -1,3 +1,5 @@
+import { playGamesRewardProduct, type PlayGamesRewardProduct } from '../../../shared/play-games-rewards';
+import { hasPlayerSave } from './save-version';
 import { isAppShell } from './surface';
 import { takeEarlyPlayRewardEvents } from './play-reward-event-inbox';
 
@@ -16,13 +18,6 @@ export type PlayRewardClaimResponse = {
     acknowledged: boolean;
     character?: unknown;
     saveVersion?: number;
-};
-
-const PLAY_REWARD_LABEL_BY_PRODUCT: Readonly<Record<string, string>> = {
-    sj_reward_title_dawn: 'Dawn-Sealed Shinobi',
-    sj_reward_title_ember: 'Emberbound Shinobi',
-    sj_reward_ryo_cache_small: '100 Ryo Cache',
-    sj_prereg_first_shinobi_box: '1st Shinobi Reward Box',
 };
 
 /** One readable line for what a reward box paid, e.g. after the server opens it. */
@@ -45,7 +40,7 @@ function receivePlayRewardPurchases(detail: unknown): void {
         if (!value || typeof value !== 'object') continue;
         const candidate = value as Partial<PlayRewardPurchase>;
         if (typeof candidate.productId !== 'string' || typeof candidate.purchaseToken !== 'string') continue;
-        if (!PLAY_REWARD_LABEL_BY_PRODUCT[candidate.productId] || candidate.purchaseToken.length < 16) continue;
+        if (!playGamesRewardProduct(candidate.productId) || candidate.purchaseToken.length < 16 || candidate.purchaseToken.length > 4096) continue;
         if (pendingRewardPurchases.some((item) => item.productId === candidate.productId && item.purchaseToken === candidate.purchaseToken)) continue;
         const purchase = { productId: candidate.productId, purchaseToken: candidate.purchaseToken };
         if (rewardPurchaseListeners.size === 0) {
@@ -74,7 +69,20 @@ export function onPlayRewardPurchases(listener: (purchase: PlayRewardPurchase) =
 }
 
 export function playRewardLabelForProduct(productId: string): string | null {
-    return PLAY_REWARD_LABEL_BY_PRODUCT[productId] ?? null;
+    return playGamesRewardProduct(productId)?.label ?? null;
+}
+
+/** An incomplete reply may follow a successful grant. Don't merge that save or
+ * describe a different reward. Reopening rechecks the same server receipt. */
+function confirmsPlayReward(data: Partial<PlayRewardClaimResponse>, product: PlayGamesRewardProduct): boolean {
+    if (data.rewardLabel !== product.label || typeof data.granted !== 'boolean'
+        || typeof data.alreadyOwned !== 'boolean' || typeof data.acknowledged !== 'boolean') return false;
+    if (product.kind === 'title') return data.title === product.title && data.ryo === undefined && data.bundle === undefined;
+    if (product.kind === 'ryo') return data.ryo === product.amount && data.title === undefined && data.bundle === undefined;
+    const bundle = data.bundle;
+    return !!bundle && data.ryo === undefined && data.title === undefined
+        && bundle.ryo === product.contents.ryo && bundle.fateShards === product.contents.fateShards
+        && bundle.boneCharms === product.contents.boneCharms && bundle.supporterDays === product.contents.supporterDays;
 }
 
 /** Send only the receipt to the server; the active game session supplies identity. */
@@ -82,6 +90,8 @@ export async function claimPlayRewardPurchase(
     playerName: string,
     purchase: PlayRewardPurchase,
 ): Promise<PlayRewardClaimResponse> {
+    const product = playGamesRewardProduct(purchase.productId);
+    if (!product) throw new Error('This Play reward is not supported.');
     const response = await fetch('/api/play/reward-claim', {
         method: 'POST',
         credentials: 'include',
@@ -89,7 +99,13 @@ export async function claimPlayRewardPurchase(
         body: JSON.stringify({ playerName, productId: purchase.productId, purchaseToken: purchase.purchaseToken }),
     });
     const data = await response.json().catch(() => ({})) as Partial<PlayRewardClaimResponse> & { error?: string };
-    if (!response.ok || data.ok !== true) throw new Error(data.error || 'Could not claim this Play reward. Please try again.');
+    if (!response.ok || data?.ok !== true) {
+        throw new Error(typeof data?.error === 'string' && data.error || 'Could not claim this Play reward. Please try again.');
+    }
+    if (!confirmsPlayReward(data, product)
+        || !hasPlayerSave({ character: data.character, _saveVersion: data.saveVersion }, playerName)) {
+        throw new Error('The game could not confirm this Play reward. Reopen the game to sync your save.');
+    }
     return data as PlayRewardClaimResponse;
 }
 

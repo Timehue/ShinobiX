@@ -15,9 +15,9 @@
  * probing. This form must not undo that by rendering different messages, so it
  * shows whatever the server said and never adds its own interpretation of it.
  */
-import { useState, type InputHTMLAttributes } from "react";
+import { useRef, useState, type InputHTMLAttributes } from "react";
 import { useGateError } from "../lib/use-gate-error";
-import { formatRecoveryCodeInput, looksLikeRecoveryCode, normalizeRecoveryCode } from "../lib/recovery-code";
+import { formatRecoveryCode, formatRecoveryCodeInput, looksLikeRecoveryCode, normalizeRecoveryCode } from "../lib/recovery-code";
 import { PLAYER_PASSWORD_MAX_LENGTH, playerPasswordPolicyError } from "../lib/player-auth-policy";
 
 export type AccountRecoveryFormProps = {
@@ -47,6 +47,7 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
     const [code, setCode] = useState("");
     const [next, setNext] = useState("");
     const [confirm, setConfirm] = useState("");
+    const sending = useRef(false);
     const [busy, setBusy] = useState(false);
     const { error, setError, alertProps, invalidField } = useGateError<RecoveryField>();
     const [replacement, setReplacement] = useState("");
@@ -60,6 +61,7 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
                 <input
                     id={id}
                     className="start-input"
+                    readOnly={busy}
                     {...input}
                     {...invalidField(key)}
                 />
@@ -69,7 +71,7 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
     }
 
     async function submit() {
-        if (busy) return;
+        if (sending.current) return;
         setError(undefined);
         if (name.trim().length < 2) return setError({ field: "name", message: "Enter your shinobi name." });
         if (!looksLikeRecoveryCode(code)) {
@@ -79,10 +81,12 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
         if (policyError) return setError({ field: "next", message: policyError });
         if (next !== confirm) return setError({ field: "confirm", message: "New passwords do not match." });
 
+        sending.current = true;
         setBusy(true);
         try {
             const r = await fetch("/api/player-auth", {
                 method: "POST",
+                signal: AbortSignal.timeout(20_000),
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     action: "recover",
@@ -92,10 +96,12 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
                 }),
             });
             const data = (await r.json().catch(() => ({}))) as RecoverResponse;
-            if (r.ok && data.ok) {
+            if (r.ok && data?.ok === true && !data.error) {
                 // A fresh code comes back with the new password, so nobody
                 // finishes recovery holding nothing. Show it before signing in.
-                setReplacement(data.recoveryCode ?? "");
+                setReplacement(formatRecoveryCode(normalizeRecoveryCode(data.recoveryCode)));
+                setCode("");
+                setConfirm("");
                 setDone(true);
                 return;
             }
@@ -106,10 +112,11 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
             // Echo the server verbatim. Anything cleverer risks distinguishing
             // "no such shinobi" from "wrong code", which is the whole point of
             // the single message on that side.
-            setError({ message: data.error || "Could not recover this account." });
+            setError({ message: typeof data?.error === "string" && data.error || "Could not recover this account." });
         } catch {
-            setError({ message: "Network error. Please retry." });
+            setError({ message: "Could not confirm the reset. Try signing in with the new password before using the code again." });
         } finally {
+            sending.current = false;
             setBusy(false);
         }
     }
@@ -143,7 +150,14 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
     }
 
     return (
-        <div className="gate-recovery-form" onChange={() => error && setError(undefined)}>
+        <div
+            className="gate-recovery-form"
+            onChange={() => error && setError(undefined)}
+            // Enter in the last field submits. It is handled here, not in the
+            // field's own props, because submit() reads the double-submit ref
+            // and field() runs during render.
+            onKeyDown={e => e.key === "Enter" && (e.target as HTMLElement).id === "recover-confirm" && void submit()}
+        >
             <h2 className="gate-section-label" ref={focusStep} tabIndex={-1}>Recover with a code</h2>
             {error && !error.field && <p {...alertProps}>{error.message}</p>}
 
@@ -177,13 +191,13 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
                 maxLength: PLAYER_PASSWORD_MAX_LENGTH,
                 placeholder: "Confirm new password",
                 autoComplete: "new-password",
-                onKeyDown: e => e.key === "Enter" && void submit(),
             })}
 
             <button className="start-primary-btn" onClick={() => void submit()} disabled={busy}>
                 {busy ? "Checking…" : "Reset password"}
             </button>
-            <button type="button" className="landing-auth-secondary" onClick={onCancel} disabled={busy}>
+            {busy && <p className="start-hint" role="status">The reset may still finish if you leave. Stay to see your new recovery code.</p>}
+            <button type="button" className="landing-auth-secondary" onClick={onCancel}>
                 Back to sign in
             </button>
 

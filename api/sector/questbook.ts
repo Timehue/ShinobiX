@@ -90,7 +90,14 @@ function replyFor(committed: PlayerSaveMutationResult<Reply>): { status: number;
     return {
         status: 200,
         body: {
+            ...(echo ? { activeQuestbook: committed.character.activeQuestbook ?? null } : {}),
             ...body,
+            ...(body.ok && body.totalRyo !== undefined ? {
+                totalRyo: num(committed.character.ryo),
+                totalFateShards: num(committed.character.fateShards),
+                questTitles: committed.character.questTitles ?? [],
+                questStandings: committed.character.questStandings ?? [],
+            } : {}),
             ...(withCharacter ? { character: committed.character } : {}),
             ...(echo ? { _saveVersion: committed._saveVersion } : {}),
         },
@@ -129,8 +136,48 @@ function exactBossProofExists(character: Record<string, unknown>, sealed: Sealed
     }) >= Math.max(1, Math.floor(Number(stage.count) || 1));
 }
 
+// Saves predating the durable seal may still depend on the cache. A deliberate
+// null on a newer save closes the quest even if an old cache delete was lost.
+async function currentSeal(player: string, record: Record<string, unknown>) {
+    if (record.activeQuestbookSeal === null) return null;
+    return parseQuestbookSeal(record.activeQuestbookSeal) ?? parseQuestbookSeal(await kv.get(questKeyFor(player)));
+}
+
+// Only a precondition. Never construct a stage, counter or reward from the client.
+function matchesQuest(expected: unknown, sealed: Sealed): boolean {
+    if (expected === undefined) return true; // previous clients
+    if (!expected || typeof expected !== 'object') return false;
+    const seen = expected as Record<string, unknown>;
+    return seen.id === sealed.id && seen.stage === sealed.stage && seen.baseline === sealed.baseline
+        && (seen.deadline ?? null) === (sealed.deadline ?? null);
+}
+
+function changedQuest(char: Record<string, unknown>, sealed: Sealed, reason = 'changed') {
+    return unwritten(char, { ok: false, reason, activeQuestbook: mirrorOf(sealed) }, true);
+}
+
+function replayDetails(char: Record<string, unknown>, prior: Record<string, unknown>, stamp: number) {
+    return {
+        ok: true, replayed: true, activeQuestbook: null, cooldownUntil: stamp + DONE_COOLDOWN_SECONDS * 1000,
+        ryo: num(prior.ryo), totalRyo: num(char.ryo), fateShards: num(prior.fateShards), title: prior.title,
+        standings: prior.standings, clearedRivalry: prior.clearedRivalry === true && !char.wandererNemesis,
+    };
+}
+
+// A claim can commit even when its response is lost. Match the requested
+// final stage, a retained receipt and the same quest's live cooldown.
+async function completedClaim(player: string, expected: unknown, char: Record<string, unknown>) {
+    const seen = parseQuestbookSeal(expected);
+    if (!seen || seen.stage !== finalStageIndex(QUEST_BOOK[seen.id]) || !Array.isArray(char.redeemedQuestbookRuns)) return;
+    const prior = [...char.redeemedQuestbookRuns].reverse().find(row => typeof row?.id === 'string' && row.id.startsWith(seen.id + ':'));
+    if (!prior) return;
+    const stamp = num(await kv.get(doneKeyFor(player, seen.id)));
+    if (!stamp || Date.now() >= stamp + DONE_COOLDOWN_SECONDS * 1000) return;
+    return unwritten(char, replayDetails(char, prior, stamp), true);
+}
+
 type LoadedSeal =
-    | { ok: true; sealed: Sealed; durable: boolean }
+    | { ok: true; sealed: Sealed }
     | { ok: false; decision: Decision };
 
 /**
@@ -140,12 +187,11 @@ type LoadedSeal =
  * mirror + durable seal and surface `none` + the cleared character, mirroring
  * wanderer-quest / rift-quest.
  */
-async function loadSealed(player: string, rec: Record<string, unknown>, char: Record<string, unknown>): Promise<LoadedSeal> {
-    const durableSeal = parseQuestbookSeal(rec.activeQuestbookSeal);
-    const sealed = durableSeal ?? parseQuestbookSeal(await kv.get(questKeyFor(player)));
+async function loadSealed(player: string, rec: Record<string, unknown>, char: Record<string, unknown>, expected: unknown): Promise<LoadedSeal> {
+    const sealed = await currentSeal(player, rec);
     if (!sealed) {
         await kv.del(questKeyFor(player)).catch(() => undefined);
-        if (char.activeQuestbook || rec.activeQuestbookSeal !== undefined) {
+        if (char.activeQuestbook || rec.activeQuestbookSeal != null) {
             return {
                 ok: false,
                 decision: {
@@ -156,9 +202,10 @@ async function loadSealed(player: string, rec: Record<string, unknown>, char: Re
                 },
             };
         }
-        return { ok: false, decision: unwritten(char, { ok: false, reason: 'none' }) };
+        return { ok: false, decision: unwritten(char, { ok: false, reason: 'none', activeQuestbook: null }, true) };
     }
-    return { ok: true, sealed, durable: !!durableSeal };
+    if (!matchesQuest(expected, sealed)) return { ok: false, decision: changedQuest(char, sealed) };
+    return { ok: true, sealed };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -190,9 +237,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
                 // Busy if a seal exists in EITHER store — the durable one still marks an
                 // active epic after the KV seal's 14d TTL lapses (or a migration).
-                if (parseQuestbookSeal(rec.activeQuestbookSeal) ?? parseQuestbookSeal(await kv.get(questKey))) {
-                    return unwritten(char, { ok: false, reason: 'busy' });
-                }
+                const active = await currentSeal(playerName, rec);
+                if (active) return changedQuest(char, active, 'busy');
                 const cooling = await kv.get(doneKeyFor(playerName, questId));
                 if (cooling) return unwritten(char, { ok: false, reason: 'cooldown', cooldownUntil: num(cooling) + DONE_COOLDOWN_SECONDS * 1000 });
                 if (!bandMatches(entry, num(char.level) || 1)) return unwritten(char, { ok: false, reason: 'band' });
@@ -218,7 +264,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // ── ADVANCE ──────────────────────────────────────────────────────────
         if (action === 'advance') {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
-                const loaded = await loadSealed(playerName, rec, char);
+                const loaded = await loadSealed(playerName, rec, char, body.expectedQuest);
                 if (!loaded.ok) return loaded.decision;
                 const { sealed } = loaded;
                 const entry = QUEST_BOOK[sealed.id];
@@ -271,7 +317,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (action === 'choose') {
             const optionKey = typeof body.optionKey === 'string' ? body.optionKey : '';
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
-                const loaded = await loadSealed(playerName, rec, char);
+                const loaded = await loadSealed(playerName, rec, char, body.expectedQuest);
                 if (!loaded.ok) return loaded.decision;
                 const { sealed } = loaded;
                 const entry = QUEST_BOOK[sealed.id];
@@ -297,7 +343,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // ── CLAIM ────────────────────────────────────────────────────────────
         if (action === 'claim') {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
-                const loaded = await loadSealed(playerName, rec, char);
+                if (rec.activeQuestbookSeal === null && !char.activeQuestbook) {
+                    const replay = await completedClaim(playerName, body.expectedQuest, char);
+                    if (replay) return replay;
+                }
+                const loaded = await loadSealed(playerName, rec, char, body.expectedQuest);
                 if (!loaded.ok) return loaded.decision;
                 const { sealed } = loaded;
                 const entry = QUEST_BOOK[sealed.id];
@@ -310,11 +360,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
                 const receiptId = `${sealed.id}:${Number(sealed.at ?? 0)}`;
                 const receipts = Array.isArray(char.redeemedQuestbookRuns) ? char.redeemedQuestbookRuns as Array<Record<string, unknown>> : [];
-                const prior = receipts.find((receiptEntry) => receiptEntry.id === receiptId);
+                const prior = receipts.find((receiptEntry) => receiptEntry?.id === receiptId);
                 if (prior) {
-                    await kv.set(doneKeyFor(playerName, sealed.id), Date.now(), { ex: DONE_COOLDOWN_SECONDS }).catch(() => undefined);
-                    await kv.del(questKey).catch(() => undefined);
-                    return unwritten(char, { ok: true, replayed: true, cooldownUntil: Date.now() + DONE_COOLDOWN_SECONDS * 1000, ryo: num(prior.ryo), totalRyo: num(char.ryo), fateShards: num(prior.fateShards), title: prior.title, standings: prior.standings, clearedRivalry: prior.clearedRivalry === true }, true);
+                    const doneKey = doneKeyFor(playerName, sealed.id);
+                    // A pre-transaction payment may still have an active seal.
+                    // Close it without granting anything or refreshing a live cooldown.
+                    const [existing, cached] = await Promise.all([kv.get(doneKey), kv.get(questKey)]);
+                    const stamp = num(existing) > 0 ? num(existing) : Date.now();
+                    return {
+                        ok: true,
+                        character: { ...char, activeQuestbook: null },
+                        recordPatch: { activeQuestbookSeal: null },
+                        value: { body: replayDetails(char, prior, stamp), echo: true },
+                        atomicProof: {
+                            key: doneKey, expected: existing,
+                            ...(num(existing) > 0
+                                ? { assertOnly: true as const }
+                                : { value: stamp, ex: DONE_COOLDOWN_SECONDS }),
+                            additionalOps: cached == null ? [] : [{ op: 'delete', key: questKey, expected: cached }],
+                        },
+                    };
                 }
 
                 const now = Date.now();
@@ -351,16 +416,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const updated: Record<string, unknown> = { ...char, ryo: totalRyo, fateShards, questTitles, questStandings, activeQuestbook: null, redeemedQuestbookRuns: [...receipts.slice(-49), receipt] };
                 // The capstone ends the rivalry for good (its whole point).
                 if (entry.clearsRivalry) updated.wandererNemesis = null;
+                const cached = await kv.get(questKey);
                 return {
                     ok: true,
                     character: updated,
                     recordPatch: { activeQuestbookSeal: null },
-                    value: { body: { ok: true, cooldownUntil: Date.now() + DONE_COOLDOWN_SECONDS * 1000, ryo, totalRyo, fateShards: fateAward, title: awardTitle, standings: fx.standings, clearedRivalry: !!entry.clearsRivalry }, echo: true },
-                    // The completion cooldown and the cache cleanup follow the
-                    // committed payout, still under the save lock.
-                    afterCommit: async () => {
-                        await kv.set(doneKeyFor(playerName, entry.id), Date.now(), { ex: DONE_COOLDOWN_SECONDS });
-                        await kv.del(questKey).catch(() => undefined);
+                    value: { body: { ok: true, cooldownUntil: now + DONE_COOLDOWN_SECONDS * 1000, ryo, totalRyo, fateShards: fateAward, title: awardTitle, standings: fx.standings, clearedRivalry: !!entry.clearsRivalry }, echo: true },
+                    // Keep the payout, cooldown and removal of the old cache in one write.
+                    atomicProof: {
+                        key: doneKeyFor(playerName, entry.id), value: now, ex: DONE_COOLDOWN_SECONDS,
+                        additionalOps: cached == null ? [] : [{ op: 'delete', key: questKey, expected: cached }],
                     },
                 };
             });
@@ -372,13 +437,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // ── ABANDON ──────────────────────────────────────────────────────────
         if (action === 'abandon') {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
-                await kv.del(questKey).catch(() => undefined);
-                if (!char.activeQuestbook && rec.activeQuestbookSeal == null) return unwritten(char, { ok: true }, true);
+                const active = await currentSeal(playerName, rec);
+                if (active && !matchesQuest(body.expectedQuest, active)) return changedQuest(char, active);
+                if (!active && !char.activeQuestbook && rec.activeQuestbookSeal == null) return unwritten(char, { ok: true }, true);
                 return {
                     ok: true,
                     character: { ...char, activeQuestbook: null },
                     recordPatch: { activeQuestbookSeal: null },
                     value: { body: { ok: true }, echo: true },
+                    // An older character may have only a cached seal. Keep it until the clear commits.
+                    afterCommit: () => kv.del(questKey).then(() => undefined, () => undefined),
                 };
             });
             // Abandoning with no save at all has nothing to clear.

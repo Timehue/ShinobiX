@@ -11,20 +11,16 @@ import { rollAmbushReward, ambushCleared, AMBUSH_REWARDS_PER_DAY } from './_wand
 import { bumpLegacyStats } from '../_legacy-track.js';
 import { bumpEraDiscoveryContribution } from '../_era.js';
 import { recordEconomyTxn } from '../_economy.js';
-import { cleanWorldAiPendingOutcome } from '../missions/_world-ai-fight.js';
+import { cleanWorldAiPendingOutcome, completedWorldChain } from '../missions/_world-ai-fight.js';
 
 /*
  * /api/sector/wanderer-ambush — POST { action: 'start' | 'claim', playerName }
  *
- * Boss reward for clearing a sector-wanderer ambush. Server-authoritative:
- *   start → seal baseline foe-kills in KV (1h TTL)
- *   claim → verify the player won AMBUSH_KILLS_REQUIRED more fights since (cleared
- *           the gauntlet), roll the reward server-side, grant under the save lock,
- *           consume the token. Daily-capped.
- * The reward is recomputed/rolled here, never trusted from the client.
+ * A sealed four-wave win earns one server-rolled, daily-capped reward.
+ * The saved receipt and reward commit together. Only a matching temporary
+ * start token can be retired after the commit.
  */
 
-const TOKEN_TTL_SECONDS = 60 * 60;
 const tokenKeyFor = (player: string) => `wanderer-ambush:${player}`;
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const utcDateKey = () => new Date().toISOString().slice(0, 10);
@@ -58,6 +54,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         // ── CLAIM: verify the gauntlet was cleared, then pay ──────────────────
         if (action === 'claim') {
+            const requested = body.claimId;
+            if (requested !== undefined && (typeof requested !== 'string' || !/^ambush:[A-Za-z0-9_-]{8,96}:[1-9]\d{0,5}$/.test(requested))) {
+                return res.status(200).json({ ok: false, reason: 'wrong-encounter' });
+            }
             const today = utcDateKey();
             let legacyReceiptId = '';
 
@@ -67,17 +67,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const receipts = Array.isArray(char.redeemedWandererAmbushes) ? char.redeemedWandererAmbushes as Array<Record<string, unknown>> : [];
                 const pending = cleanWorldAiPendingOutcome(char.worldAiPendingOutcome);
                 const fresh = await kv.get<{ baseline: number; at?: number; authority?: string; chainId?: string; kind?: string; sourceId?: string; sector?: number }>(tokenKey);
-                if (!pending && !fresh) {
-                    const priorWorld = [...receipts].reverse().find((entry) => entry.source === 'world-ai-chain');
-                    if (!priorWorld) return answer({ ok: false, reason: 'none' });
-                    legacyReceiptId = String(priorWorld.id ?? '');
-                    return answer({ ok: true, replayed: true, reward: priorWorld.reward, totals: { ryo: num(char.ryo), fateShards: num(char.fateShards), boneCharms: num(char.boneCharms) } });
+                // Both the handoff and the temporary start token describe the
+                // same four waves. A crash after payout may leave just the token.
+                const sealedToken = fresh?.authority === 'world-ai-chain'
+                    && fresh.kind === 'wanderer-ambush' && fresh.sourceId === 'wanderer-ambush'
+                    && typeof fresh.chainId === 'string' && typeof fresh.sector === 'number' && Number.isInteger(fresh.sector)
+                    ? { chainId: fresh.chainId, sector: fresh.sector } : null;
+                const chain = pending ?? sealedToken;
+                const claimId = chain ? `ambush:${chain.chainId}:${chain.sector}` : undefined;
+                // A slow tab can retry after a different four-wave win. Look up
+                // only its own payment, never touch the current handoff or token.
+                // Older clients without an id can still resume the last payment.
+                if ((!pending && !fresh) || (requested !== undefined && requested !== claimId)) {
+                    const prior = [...receipts].reverse().find(entry => entry?.source === 'world-ai-chain'
+                        && (requested === undefined || entry.id === `world:${requested}`));
+                    if (!prior) return answer({ ok: false, reason: requested === undefined ? 'none' : 'wrong-encounter' });
+                    legacyReceiptId = String(prior.id ?? '');
+                    return answer({ ok: true, replayed: true, claimId: requested ?? prior.claimId, reward: prior.reward,
+                        totals: { ryo: num(char.ryo), fateShards: num(char.fateShards), boneCharms: num(char.boneCharms) } });
                 }
-                const receiptId = pending ? `world:${pending.claimId}` : `${fresh!.baseline}:${Number(fresh!.at ?? 0)}`;
-                legacyReceiptId = receiptId;
-                const prior = receipts.find((entry) => entry.id === receiptId);
+                if (!chain && fresh?.authority === 'world-ai-chain') return answer({ ok: false, reason: 'incomplete' });
+                const matchingToken = !pending || (sealedToken?.chainId === pending.chainId && sealedToken.sector === pending.sector)
+                    ? fresh : null;
+                const clearToken = async () => {
+                    if (matchingToken) await kv.delIfEqual(tokenKey, matchingToken).catch(() => false);
+                };
+                const oldId = matchingToken ? `${matchingToken.baseline}:${Number(matchingToken.at ?? 0)}` : undefined;
+                const receiptId = claimId ? `world:${claimId}` : oldId;
+                if (!receiptId) return answer({ ok: false, reason: 'none' });
+                // A previously paid token-only claim may still use the old id.
+                // Keep the original id for the Legacy and discovery receipts too.
+                const prior = receipts.find(entry => entry?.id === receiptId
+                    || (oldId && entry?.id === oldId) || (pending && entry?.id === `world:${pending.claimId}`));
+                legacyReceiptId = String(prior?.id ?? receiptId);
                 if (prior) {
-                    await kv.del(tokenKey).catch(() => undefined);
+                    const replay = { ok: true, replayed: true, claimId, reward: prior.reward,
+                        totals: { ryo: num(char.ryo), fateShards: num(char.fateShards), boneCharms: num(char.boneCharms) } };
                     if (pending) {
                         // A save paid before the pending outcome was cleared on
                         // claim still carries it, so every resume probe offered the
@@ -85,29 +110,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         return {
                             ok: true,
                             character: { ...char, worldAiPendingOutcome: null },
-                            value: { ok: true, replayed: true, reward: prior.reward, totals: { ryo: num(char.ryo), fateShards: num(char.fateShards), boneCharms: num(char.boneCharms) } },
+                            value: replay,
+                            afterCommit: clearToken,
                         };
                     }
-                    return answer({ ok: true, replayed: true, reward: prior.reward, totals: { ryo: num(char.ryo), fateShards: num(char.fateShards), boneCharms: num(char.boneCharms) } });
+                    await clearToken();
+                    return answer(replay);
                 }
 
-                const chainWins = Array.isArray(char.worldAiChainWins) ? char.worldAiChainWins as Array<Record<string, unknown>> : [];
-                const authoritative = pending ?? fresh;
-                const hasSealedWorldChain = (pending != null || fresh?.authority === 'world-ai-chain')
-                    && typeof authoritative?.chainId === 'string'
-                    && (pending ? pending.sourceId : fresh?.kind) === 'wanderer-ambush'
-                    && (pending ? pending.sourceId : fresh?.sourceId) === 'wanderer-ambush'
-                    && Number.isInteger(authoritative?.sector)
-                    && [0, 1, 2, 3].every((stage) => chainWins.some((entry) => entry.chainId === authoritative?.chainId
-                        && entry.kind === 'wanderer-ambush'
-                        && entry.sourceId === 'wanderer-ambush'
-                        && Number(entry.sector) === authoritative?.sector
-                        && Number(entry.stage) === stage));
-                // New WorldMap encounters require the exact sealed four-wave
-                // chain. The baseline-only branch remains solely for an already
-                // issued pre-migration token during its one-hour rollout TTL.
-                const verified = pending || fresh?.authority === 'world-ai-chain'
-                    ? hasSealedWorldChain
+                // A baseline without a chain exists only on pre-migration tokens.
+                const verified = chain
+                    ? completedWorldChain(char, { kind: 'wanderer-ambush', sourceId: 'wanderer-ambush', sector: chain.sector }, chain.chainId)
                     : ambushCleared(num(fresh?.baseline), num(char.totalAiKills));
                 if (!verified) {
                     return answer({ ok: false, reason: 'incomplete' });
@@ -118,7 +131,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // is burned only after that commit, still under the save lock.
                 const claimedSoFar = char.wandererAmbushRewardDate === today ? Math.max(0, num(char.wandererAmbushRewardCount)) : 0;
                 if (claimedSoFar >= AMBUSH_REWARDS_PER_DAY) {
-                    return answer({ ok: false, reason: 'daily-cap' });
+                    const retryAfterMs = Math.max(1, Date.parse(today + 'T00:00:00Z') + 86_400_000 - Date.now());
+                    return answer({ ok: false, reason: 'daily-cap', retryAfterMs });
                 }
 
                 const reward = rollAmbushReward(num(char.level) || 1, Math.random);
@@ -133,17 +147,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     boneCharms: num(char.boneCharms) + reward.boneCharms,
                     wandererAmbushRewardDate: today,
                     wandererAmbushRewardCount: claimedSoFar + 1,
-                    redeemedWandererAmbushes: [...receipts.slice(-49), { id: receiptId, source: pending ? 'world-ai-chain' : 'legacy', claimId: pending?.claimId, reward }],
+                    redeemedWandererAmbushes: [...receipts.slice(-49), { id: receiptId, source: claimId ? 'world-ai-chain' : 'legacy', claimId, reward }],
                 };
                 return {
                     ok: true,
                     character: updated,
                     value: {
                         ok: true,
+                        claimId,
                         reward,
                         totals: { ryo: updated.ryo, fateShards: updated.fateShards, boneCharms: updated.boneCharms },
                     },
-                    afterCommit: () => kv.del(tokenKey).then(() => undefined, () => undefined),
+                    afterCommit: clearToken,
                 };
             });
             if (!committed.ok) {

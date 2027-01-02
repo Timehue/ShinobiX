@@ -48,7 +48,7 @@ import { sectorPresenceBlock } from '../_sector-presence-gate.js';
 import { VILLAGE_BIOME, isSectorWarVillage } from '../_war-map-sectors.js';
 import { shrineRoomLocation, touchShrineRoom, leaveShrineRoom, shrineRoomPlayers, renewShrineCombatPresence, confirmShrineRoomVillage } from '../_village-war-shrine-presence.js';
 import { applyShrineClosingControl, scheduleShrineClosing } from '../_village-war-shrine-closing.js';
-import { fieldOperationAction, fieldMissionFor, projectFieldMission, guardStrongholdAction } from '../_village-war-field-operations.js';
+import { fieldOperationAction, fieldMissionFor, projectFieldMission, guardStrongholdAction, inEspionageStronghold } from '../_village-war-field-operations.js';
 import { getSectorOwnerVillage } from '../_sector-war-store.js';
 import { isNpcAccount } from '../../shared/npc-village-roster.js';
 import { woundNpc } from '../_npc-wounds.js';
@@ -676,8 +676,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (body.fieldMissionId && body.objectiveId) refuse('Choose a field order or a war objective.');
                 if (spy) {
                     const block = sectorPresenceBlock(me, spy.sectors[0]); if (block) refuse(block.error);
-                    if (onlineStore.get(me)?.locationUnverified || !strongholdLocation(me, spy.sectors[0]) || strongholdLocation(me, spy.sectors[0])?.room
-                        || await getSectorOwnerVillage(spy.sectors[0]) !== spy.enemy) refuse('Enter your assigned enemy stronghold before fighting its sentry.');
+                    if (onlineStore.get(me)?.locationUnverified || await getSectorOwnerVillage(spy.sectors[0]) !== spy.enemy
+                        || !inEspionageStronghold(me, spy)) refuse('Enter your assigned enemy stronghold before fighting its sentry.');
                 } else if (field?.status === 'active' && !objective) refuse('Finish or abandon your field order first.');
                 if (body.objectiveId && body.operation) refuse('Choose an objective or a supporting operation, not both.');
                 if (!operation && !objective && !spy) refuse('Choose a war objective or operation.');

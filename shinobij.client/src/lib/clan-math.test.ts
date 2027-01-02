@@ -1,3 +1,4 @@
+import { noteServerTime, resetServerClock } from "./server-clock";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { CLAN_POINTS_WEEKLY_CAP as SERVER_CLAN_POINTS_WEEKLY_CAP, clanPointWeekKey } from "../../../api/_clan-points";
@@ -5,7 +6,7 @@ import { CLAN_DONATION_XP_WEEKLY_CAP as SERVER_DONATION_XP_WEEKLY_CAP } from "..
 import { clanMissionProgressServer } from "../../../api/clan/_mission-catalog";
 import {
     CLAN_DONATION_XP_WEEKLY_CAP, CLAN_POINTS_WEEKLY_CAP, clanDonationXpThisWeek, clanMissionProgress,
-    clanPointsThisWeek, clanWeekKey, enhanceClanData, memberMonthCounters,
+    clanContribTotal, clanMonthlyRoster, clanPointsThisWeek, clanWeekKey, enhanceClanData, memberMonthCounters,
 } from "./clan-math";
 import type { ClanMemberEntry } from "../types/clan";
 
@@ -19,6 +20,28 @@ function clan(members: ClanMemberEntry[], ryo = 0) {
 }
 
 describe("clan weekly limits shown in the Clan Hall", () => {
+    it("aligns weekly points, donation XP, and monthly missions to the server clock", t => {
+        t.after(resetServerClock);
+        const now = Date.parse("2032-01-01T12:00:00.000Z");
+        const week = clanPointWeekKey(new Date(now));
+        const player = { weeklyClanPoints: 970, weeklyClanPointsWeek: week, clanDonationXp: { week, weekUsed: 1100 } };
+        const roster = clan([member({ month: "2032-01", missionContrib: 9 }), member({ month: "2031-12", missionContrib: 17 })]);
+        noteServerTime(now);
+        assert.equal(clanWeekKey(), week);
+        assert.deepEqual(clanMonthlyRoster(roster.members).map(clanContribTotal), [18, 0]);
+        assert.equal(roster.members[1].missionContrib, 17);
+        assert.equal(clanPointsThisWeek(player), 970);
+        assert.equal(clanDonationXpThisWeek(player), 1100);
+        assert.equal(clanMissionProgress(roster, "mission"), 9);
+        noteServerTime(now + 7 * 86_400_000);
+        assert.equal(clanPointsThisWeek(player), 0);
+        assert.equal(clanDonationXpThisWeek(player), 0);
+        assert.equal(clanMissionProgress(roster, "mission"), 9);
+        noteServerTime(Date.parse("2032-02-01T12:00:00.000Z"));
+        assert.deepEqual(clanMonthlyRoster(roster.members).map(clanContribTotal), [0, 0]);
+        assert.equal(clanMissionProgress(roster, "mission"), 0);
+    });
+
     it("quote the server's caps", () => {
         assert.equal(CLAN_DONATION_XP_WEEKLY_CAP, SERVER_DONATION_XP_WEEKLY_CAP);
         assert.equal(CLAN_POINTS_WEEKLY_CAP, SERVER_CLAN_POINTS_WEEKLY_CAP);
@@ -62,4 +85,15 @@ describe("clan mission progress mirrors the server (I-15)", () => {
         assert.equal(clanMissionProgress(clan(rosters[0], 1_000_000), "donation", NOW), 25_000);
         assert.equal(clanMissionProgress(clan(rosters[2], 1_000_000), "guard", NOW), 0, "ten idle L5+ members no longer complete guard");
     });
+});
+
+it("uses only the steps earned since that goal was last claimed this month", () => {
+    const data = clan([member({ battleContrib: 40, missionContrib: 80, eventContrib: 40 })]);
+    const baseline = { battle: 34, mission: 75, event: 35 };
+    assert.equal(clanMissionProgress(data, "guard", NOW, 0), 0);
+    for (const key of ["battle", "mission", "donation", "hush", "training", "raid"] as const) {
+        const earned = clanMissionProgressServer(data as never, "Mist", [], key, NOW, baseline);
+        assert.equal(clanMissionProgress(data, key, NOW, earned), earned, key);
+        assert.equal(clanMissionProgress(data, key, NOW, 0), 0, key);
+    }
 });

@@ -74,6 +74,25 @@ describe('checkEvolve gating', () => {
         assert.equal(c.code, 'not-evolvable');
     });
 
+    it('infers missing stages for older rare saves and keeps explicit numbered stages', () => {
+        for (const evolutionStage of [null, '', false, ' ']) {
+            const legacy = fireStarter({ evolutionStage, rarity: 'rare', level: 90 });
+            const checked = checkEvolve(legacy, ['evo-stone-ascension']);
+            assert.equal(checked.ok, true);
+            assert.equal(checked.nextStage, 2);
+        }
+        assert.equal(currentStage({ evolutionStage: '0', rarity: 'rare' }), 0);
+        assert.equal(evolutionLineFor('toString'), null);
+    });
+
+    it('never spends a stone on an unreadable saved level', () => {
+        for (const level of ['unknown', 'Infinity', Infinity, NaN, [], {}, [80]]) {
+            const checked = checkEvolve(fireStarter({ level }), ['evo-stone-awakening']);
+            assert.equal(checked.code, 'level-too-low');
+        }
+        assert.equal(checkEvolve(fireStarter({ level: '50' }), ['evo-stone-awakening']).ok, true);
+    });
+
     it('rejects when under the level gate', () => {
         const c = checkEvolve(fireStarter({ level: 49 }), ['evo-stone-awakening']);
         assert.equal(c.ok, false);

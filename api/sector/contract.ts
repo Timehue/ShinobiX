@@ -36,8 +36,9 @@ import { recordEconomyTxn } from '../_economy.js';
  *
  * The check-then-pay runs through mutatePlayerSave, inside the player's own
  * `save:<name>` lock with failClosed, so two racing claims cannot both collect
- * one bounty: the first writes the claim key, the second reads it and is
- * refused. The same write settles the idle recovery earned since the player's
+ * one bounty. The receipt, currency ledger and save commit together, so
+ * a retry can see only an unpaid job or the completed payment.
+ * The same write settles the idle recovery earned since the player's
  * last save instead of discarding it.
  */
 
@@ -94,20 +95,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 kv.get<number>(claimKey),
             ]);
             const status = sectorContractStatus(contract, progress, claimedAt, now);
-            if (status.claimed) return refuse({ ok: false, reason: 'already-claimed', ...status });
+            if (status.claimed) return refuse({ ok: false, reason: 'already-claimed', ...status, totalRyo: char.ryo });
             if (!status.claimable) return refuse({ ok: false, reason: 'incomplete', ...status });
 
-            // Claim first: if the payout write fails after this, the player has
-            // lost a bounty. If it were the other way round, a failure here
-            // would leave a paid contract still claimable — and that is a
-            // faucet. Losing one is recoverable; minting is not. A payout that
-            // loses its compare-and-set paid nothing, so onConflict takes this
-            // claim back and the player's retry still collects.
-            await kv.set(claimKey, now, { ex: CONTRACT_TTL_SECONDS });
             const updated = { ...char, ryo: Number(char.ryo ?? 0) + contract.ryo };
             return {
                 ok: true,
                 character: updated,
+                atomicProof: { key: claimKey, expected: claimedAt, value: now, ex: CONTRACT_TTL_SECONDS },
                 value: {
                     ok: true,
                     contract,
@@ -116,9 +111,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     progress: status.progress,
                     claimed: true,
                     claimable: false,
-                },
-                onConflict: async () => {
-                    if (await kv.get<number>(claimKey) === now) await kv.del(claimKey);
                 },
                 afterCommit: () => {
                     void recordEconomyTxn({ txnId: `sector.contract:${playerName}:${sector}:${day}`, player: playerName, currency: 'ryo', delta: contract.ryo, source: 'sector.contract', balanceAfter: updated.ryo });
@@ -130,7 +122,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(committed.status).json({ error: committed.error });
         }
         const out = committed.value;
-        if (out.ok === true) out._saveVersion = committed._saveVersion;
+        if (out.ok === true || out.reason === 'already-claimed') out._saveVersion = committed._saveVersion;
         return res.status(200).json(out);
     } catch (err) {
         if (isPlayerSaveVersionConflict(err)) return res.status(503).json(SAVE_VERSION_CONFLICT_REPLY);

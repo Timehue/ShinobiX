@@ -144,3 +144,16 @@ test('buildWarTeam returns null only when there is no pet at all', () => {
     const one = buildWarTeam({ pets: [mkPet('solo')] } as unknown as Record<string, unknown>);
     assert.equal(one?.length, 1, 'a one-pet roster fields one pet rather than being refused');
 });
+
+test('an explicitly selected war champion is never replaced by a reserve', () => {
+    const character = {
+        activePetId: 'away',
+        pets: [mkPet('away', { expedition: { endsAt: Date.now() - 60_000 } }), mkPet('ready'), mkPet('parent')],
+        petBreeding: { state: 'breeding', parentIds: ['parent'], readyAt: Date.now() + 60_000 },
+    };
+    for (const requested of [['absent'], ['away'], ['parent'], ['ready', 'ready'], ['ready', 'away']]) {
+        assert.equal(buildWarTeam(character, requested), null);
+    }
+    assert.deepEqual(buildWarTeam(character)?.map(pet => pet.id), ['ready']);
+    assert.deepEqual(buildWarTeam(character, ['ready'])?.map(pet => pet.id), ['ready']);
+});

@@ -23,6 +23,11 @@ type ResponseOut = { statusCode: number; body: Record<string, unknown> | undefin
 
 let handler: Handler;
 let kv: typeof import('../_storage.js').kv;
+
+function assertAtomicStore(store: typeof kv): asserts store is typeof kv & Required<Pick<typeof kv, 'compareSetMany'>> {
+    assert.equal(typeof store.compareSetMany, 'function');
+}
+
 let contractProgressKey: typeof import('../_sector-contracts.js').contractProgressKey;
 let contractClaimKey: typeof import('../_sector-contracts.js').contractClaimKey;
 
@@ -156,7 +161,64 @@ describe('/api/sector/contract', () => {
         const second = await call('POST', { playerName: PLAYER, sector: POSTED });
         assert.equal(second.body?.ok, false);
         assert.equal(second.body?.reason, 'already-claimed');
+        assert.equal(second.body?.totalRyo, paid);
+        assert.ok(Number(second.body?._saveVersion) > 1);
         assert.equal(await ryoOnSave(), paid);
+    });
+
+    it('leaves a bounty collectible when a storage error prevents the payout', async () => {
+        const key = contractClaimKey(PLAYER, POSTED, DAY);
+        await kv.set(contractProgressKey(PLAYER, POSTED, DAY), CONTRACT.target);
+        assertAtomicStore(kv);
+        const write = kv.compareSetMany.bind(kv);
+        let interrupted = false;
+        const fault = mock.method(kv, 'compareSetMany', async (ops: Parameters<typeof write>[0]) => {
+            if (ops.some(op => op.key === SAVE_KEY)) {
+                interrupted = true;
+                throw new Error('Simulated unavailable store before sector settlement');
+            }
+            return write(ops);
+        });
+        try {
+            const result = await call('POST', { playerName: PLAYER, sector: POSTED });
+            assert.ok(interrupted);
+            assert.equal(result.statusCode, 500);
+            assert.equal(await ryoOnSave(), START_RYO);
+            assert.equal(await kv.get(key), null, 'the claim must not precede the payout');
+        } finally {
+            fault.mock.restore();
+        }
+        const retry = await call('POST', { playerName: PLAYER, sector: POSTED });
+        assert.equal(retry.body?.ok, true);
+        assert.equal(await ryoOnSave(), START_RYO + CONTRACT.ryo);
+    });
+
+    it('commits the timed sector receipt, wallet and currency ledger together even if the reply drops', async () => {
+        const key = contractClaimKey(PLAYER, POSTED, DAY);
+        await kv.set(contractProgressKey(PLAYER, POSTED, DAY), CONTRACT.target);
+        assertAtomicStore(kv);
+        const write = kv.compareSetMany.bind(kv);
+        let atomic = false;
+        const fault = mock.method(kv, 'compareSetMany', async (ops: Parameters<typeof write>[0]) => {
+            const done = await write(ops);
+            if (done && ops.some(op => op.key === SAVE_KEY)) {
+                atomic = ops.some(op => op.key === key && op.op === 'cas' && op.value === NOW && Number(op.ex) > 0)
+                    && ops.some(op => op.key === `ledger:currency:${PLAYER}`);
+                throw new Error('Simulated dropped reply after committing the bounty');
+            }
+            return done;
+        });
+        try {
+            await call('POST', { playerName: PLAYER, sector: POSTED });
+        } finally {
+            fault.mock.restore();
+        }
+        assert.equal(atomic, true);
+        assert.equal(await kv.get(key), NOW);
+        assert.equal(await ryoOnSave(), START_RYO + CONTRACT.ryo);
+        const retry = await call('POST', { playerName: PLAYER, sector: POSTED });
+        assert.equal(retry.body?.reason, 'already-claimed');
+        assert.equal(await ryoOnSave(), START_RYO + CONTRACT.ryo);
     });
 
     it('reads and pays a receipt-bearing progress row without changing its proof', async () => {

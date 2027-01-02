@@ -96,3 +96,100 @@ test('Learned jutsu keep their seal, level, text and quick equip target in both 
     await equip.click();
     await expect(grid.locator('.jutsu-equipped-badge')).toHaveCount(count + 1);
 });
+
+test('courier drafts stay with the intended recipient after a switch and damaged replies', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page);
+    const letters = ['Sena', 'Rill'].map(name => ({ with: name, lastText: 'Welcome home', unread: 0, lastTs: Date.now() }));
+    const sent: unknown[] = [];
+    await page.route('**/api/messages', route => {
+        if (route.request().method() === 'GET') return route.fulfill({ json: letters });
+        sent.push(route.request().postDataJSON());
+        return route.fulfill({ json: { ok: true } });
+    });
+    await page.route('**/api/messages?with=*', route => {
+        if (route.request().method() === 'DELETE') return route.fulfill({ json: {} });
+        const from = new URL(route.request().url()).searchParams.get('with');
+        return route.fulfill({ json: [{ from, text: 'Welcome home', ts: Date.now() }] });
+    });
+    await page.route('**/api/player/blocks', route => route.fulfill({
+        json: route.request().method() === 'GET' ? { blocked: [] } : { ok: true, blocked: ['sena'] },
+    }));
+    await expectUiAuditBoot(page, runtime, 'messages');
+    const desk = page.locator('.courier-desk');
+    const inbox = desk.getByRole('button', { name: '← Inbox' });
+    const letter = (name: string) => desk.locator('.courier-open').filter({ hasText: name });
+    const compose = desk.getByRole('textbox', { name: 'Message text' });
+    await compose.fill('An unsent letter');
+    await letter('Sena').click();
+    const reply = desk.getByRole('textbox', { name: 'Reply to Sena' });
+    await expect(reply).toHaveValue('');
+    await reply.fill('Private note for Sena');
+    await inbox.click();
+    await expect(compose).toHaveValue('An unsent letter');
+    await letter('Rill').click();
+    await expect(desk.getByRole('textbox', { name: 'Reply to Rill' })).toHaveValue('');
+    await inbox.click();
+    await letter('Sena').click();
+    await expect(reply).toHaveValue('Private note for Sena');
+    await desk.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(desk.getByRole('alert')).toContainText('Delivery is unconfirmed');
+    await expect(reply).toHaveValue('Private note for Sena');
+    expect(sent).toEqual([{ to: 'Sena', text: 'Private note for Sena', requestId: expect.any(String) }]);
+    await desk.getByRole('button', { name: 'Block', exact: true }).click();
+    await expect(reply).toBeDisabled();
+    await expect(desk.getByRole('button', { name: 'Unblock', exact: true })).toBeVisible();
+    await inbox.click();
+    await desk.getByRole('button', { name: 'Delete conversation with Rill' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(desk.getByRole('alert')).toContainText('Could not confirm deletion');
+    await expect(letter('Rill')).toBeVisible();
+    await expect(compose).toHaveValue('An unsent letter');
+});
+
+test('Courier retries reuse the same receipt and accept a reply arriving before confirmation', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page);
+    const now = Date.now();
+    const lines = [{ from: 'sena', text: 'Welcome home', ts: now, requestId: undefined as string | undefined }];
+    const receipts: string[] = [];
+    const note = 'I reached the west gate.';
+    await page.route('**/api/messages', async route => {
+        if (route.request().method() === 'GET') return route.fulfill({ json: [
+            { with: 'Sena', lastText: lines.at(-1)!.text, unread: 0, lastTs: lines.at(-1)!.ts },
+        ] });
+        const { text, requestId } = route.request().postDataJSON();
+        receipts.push(requestId);
+        if (receipts.length === 1) {
+            // Same author and wording from another send do not confirm this one.
+            return route.fulfill({ json: [...lines, { from: 'auditninja', text, ts: now + 1,
+                requestId: '046ab79d-4189-4da0-958b-376aa18e98de' }] });
+        }
+        lines.push({ from: 'auditninja', text, ts: now + lines.length, requestId });
+        if (receipts.length === 2) lines.push({ from: 'sena', text: 'I see you.', ts: now + lines.length, requestId: undefined });
+        return route.fulfill({ json: lines });
+    });
+    await page.route('**/api/messages?with=*', route => route.fulfill({ json: lines }));
+    await expectUiAuditBoot(page, runtime, 'messages');
+    const desk = page.locator('.courier-desk');
+    await desk.locator('.courier-open').click();
+    const draft = desk.getByRole('textbox', { name: 'Reply to Sena' });
+    await draft.fill(note);
+    await draft.press('Enter');
+    await expect.poll(() => receipts.length).toBe(1);
+    await expect(draft).toBeEnabled();
+    await expect(draft).toHaveValue(note, { timeout: 4000 });
+    await expect(desk.getByRole('alert')).toContainText('Delivery is unconfirmed');
+    await desk.getByRole('button', { name: '← Inbox' }).click();
+    await desk.locator('.courier-open').click();
+    await desk.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(draft).toHaveValue('');
+    expect(receipts[0]).toBeTruthy();
+    expect(receipts[1]).toBe(receipts[0]);
+    await expect(desk.locator('.courier-line.is-mine')).toHaveCount(1);
+    await expect(desk.locator('.courier-log')).toContainText('I see you.');
+    await draft.fill(note);
+    await draft.press('Enter');
+    await expect(draft).toHaveValue('');
+    await expect(desk.locator('.courier-line.is-mine')).toHaveCount(2);
+    expect(receipts).toHaveLength(3);
+    expect(receipts[2]).not.toBe(receipts[0]);
+});

@@ -8,7 +8,7 @@ import { REGISTRY_KEY, isPublicPlayerIndexKey, publicIndexKey, publicIndexToLead
 import { isNpcAccount } from '../../shared/npc-village-roster.js';
 import { readPublicPlayerIndex } from './_public-index-store.js';
 import { clearSleeperCamp, listSleeperCamps, setSleeperCamp, type SleeperCamp } from '../_realtime/sleeper-camps.js';
-import { parseTravelLease, settleTravelLeases, sleeperSectorForTravelLease, travelLeaseKey } from '../_realtime/travel-lease.js';
+import { parseTravelLease, settleTravelLeases, sleeperSectorForTravelLease, travelLeaseKey, type TravelLease } from '../_realtime/travel-lease.js';
 import { cachedFor, invalidateProcCache } from '../_proc-cache.js';
 import { noteRosterBuilt, setRosterRebuild } from '../_realtime/roster-hint.js';
 import { earnedStatPoints } from '../_xp-engine.js';
@@ -104,6 +104,16 @@ const ROSTER_STRIP_CHAR_FIELDS = new Set<string>([
     'wandererCooldowns', 'wandererMoves', 'wandererMemories',
 ]);
 
+// Presence is a lightweight status update. The leaderboard fields must come
+// from the same saved profile while a player is online and offline.
+const SAVED_STANDING_FIELDS = new Set<string>([
+    'accountName', 'clan', 'clanFounder', 'profession', 'professionRank', 'professionXp',
+    'rankedRating', 'rankedWins', 'rankedLosses', 'petRankedRating',
+    'totalPvpKills', 'totalPetWins', 'totalEndlessTowerWins', 'totalVillageRaids',
+    'totalTournamentsCompleted', 'warsWon', 'warMvpCount', 'lifetimeWarDamage',
+    'battleTowerBestFloor', 'battleTowerRating', 'loginStreak',
+]);
+
 // Owner ruling 2026-11-29 (audit P8): the roster sends ONLY these character
 // fields. It used to send everything except a strip list, so a new private
 // field leaked until someone remembered to list it. Each field here is read by
@@ -112,14 +122,10 @@ const ROSTER_STRIP_CHAR_FIELDS = new Set<string>([
 // other players will not see it. Gear, jutsu, stats and the bloodline's build
 // stay private; the bloodline shows as `publicBloodline` (name and lore only).
 const ROSTER_PUBLIC_CHAR_FIELDS = new Set<string>([
-    'name', 'accountName', 'level', 'village', 'specialty', 'rank', 'rankTitle',
+    'name', 'level', 'village', 'specialty', 'rank', 'rankTitle',
     'storyTitle',  // Worn title, icon, colour and banner come from publicFlair(fullChar).
     'avatarImage', 'starterWorldModel', 'playerModel',
-    'clan', 'clanFounder', 'profession', 'professionRank', 'professionXp',
-    'rankedRating', 'rankedWins', 'rankedLosses', 'petRankedRating',
-    'totalPvpKills', 'totalPetWins', 'totalEndlessTowerWins', 'totalVillageRaids',
-    'totalTournamentsCompleted', 'warsWon', 'warMvpCount', 'lifetimeWarDamage',
-    'battleTowerBestFloor', 'battleTowerRating', 'loginStreak',
+    ...SAVED_STANDING_FIELDS,
     'equippedDiscipline', 'bloodline', 'element', 'elements', 'legacy',
     'nindo', 'nindoBg', 'unlockedAchievements', 'achievementUnlockedAt',
     'hospitalized', 'hospitalizedAt', 'hospitalizedUntil', 'hp', 'maxHp',
@@ -172,12 +178,15 @@ export function projectEligibleRosterPets(character: unknown): unknown[] {
 // these, so this only ever removes things that should never be public.
 const ROSTER_SENSITIVE_NAME_RE = /\bryo\b|honorseal|fateshard|bonecharm|aurastone|mythicseal|auradust|password|secret|token|apikey|api_key|\bemail\b|\bphone\b|fingerprint|payment|stripe|patreon|\bssn\b/i;
 
-function rosterProjection(character: unknown): unknown {
+function rosterProjection(character: unknown, savedCharacter?: unknown): unknown {
     if (!character || typeof character !== 'object') return character;
     const src = character as Record<string, unknown>;
+    const saved = savedCharacter && typeof savedCharacter === 'object' ? savedCharacter as Record<string, unknown> : src;
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(src)) {
-        if (!ROSTER_PUBLIC_CHAR_FIELDS.has(k)) continue;
+    for (const k of ROSTER_PUBLIC_CHAR_FIELDS) {
+        const source = saved !== src && SAVED_STANDING_FIELDS.has(k) ? saved : src;
+        if (!Object.hasOwn(source, k)) continue;
+        const v = source[k];
         // Kept as a second fence: a field on the public list that ever becomes
         // private belongs in the strip list, and the strip list wins.
         if (ROSTER_STRIP_CHAR_FIELDS.has(k)) continue;
@@ -198,7 +207,7 @@ function rosterProjection(character: unknown): unknown {
     // leaderboard index computes (api/player/_public-index.ts) — so the two
     // boards agree. Computed from the FULL character before `stats` is
     // stripped, so it leaks no stat block.
-    out.xp = earnedStatPoints(src);
+    out.xp = earnedStatPoints(saved);
     return out;
 }
 
@@ -210,6 +219,7 @@ type RosterPlayer = {
     online: boolean;
     character?: unknown;
     eligiblePets: unknown[];
+    unrankedRoster?: boolean;
     currentSector?: number;
     lastSeenAt?: number;
     sleeping?: boolean;
@@ -268,9 +278,10 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
             : [[], new Map<string, boolean>(), []];
 
         const players: RosterPlayer[] = [];
-        const legacyCamps: SleeperCamp[] = [];
-        const settledTravelLeaseNames: string[] = [];
-        const campsToClear: string[] = [];
+        const arrivals = new Map<string, TravelLease>();
+        const pendingCamps = new Map<string, SleeperCamp>();
+        const campRows = new Map<string, RosterPlayer>();
+        const campsToClear = new Set<string>();
         const now = Date.now();
 
         for (let i = 0; i < registryKeys.length; i++) {
@@ -288,11 +299,8 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
                 const npcRow = isNpcAccount(slug);
                 let sleeperCamp = livePresence || npcRow ? undefined : sleeperCamps.get(slug);
                 const persistedTravel = parseTravelLease(rawTravelLeases[i]);
-                const travelSleeperSector = persistedTravel
-                    ? sleeperSectorForTravelLease(persistedTravel, now)
-                    : null;
                 const rawCharacter = livePresence?.character ?? save?.character;
-                const character = rosterProjection(rawCharacter);
+                const character = rosterProjection(rawCharacter, save?.character);
                 // The Nindo creed + its banner preset live only in the full save,
                 // not the slim presence character preferred above for online
                 // players — graft them back so they show regardless of online
@@ -325,31 +333,19 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
                 }
                 const savedSector = normalizeSector(save?.currentSector, 0);
                 const fullCharacter = save?.character as Record<string, unknown> | undefined;
-                if (!livePresence && persistedTravel && travelSleeperSector === null) {
-                    // A process restart must not let the legacy bridge remint an
-                    // origin-sector camp while the authoritative lease is active.
-                    if (sleeperCamp) campsToClear.push(slug);
-                    sleeperCamp = undefined;
-                }
-                if (
-                    !livePresence
-                    && !npcRow
-                    && persistedTravel
-                    && travelSleeperSector !== null
-                    && fullCharacter
-                    && fullCharacter.hospitalized !== true
-                    && battleLocks.get(key) !== true
-                ) {
-                    if (sleeperCamp?.sector !== travelSleeperSector) {
-                        sleeperCamp = {
-                            name: slug,
-                            displayName: String(entry.name ?? slug),
-                            sector: travelSleeperSector,
-                            createdAt: now,
-                        };
-                        legacyCamps.push(sleeperCamp);
+                let recovery: TravelLease | undefined;
+                if (!livePresence && !npcRow && persistedTravel) {
+                    const ready = now >= persistedTravel.arrivalAt && fullCharacter
+                        && fullCharacter.hospitalized !== true && battleLocks.get(key) !== true;
+                    // Town arrivals also have to commit, even though they never make a camp.
+                    if (ready) recovery = persistedTravel;
+                    const sector = ready ? sleeperSectorForTravelLease(persistedTravel, now) : null;
+                    if (sector === null) {
+                        if (sleeperCamp) campsToClear.add(slug);
+                        sleeperCamp = undefined;
+                    } else if (sleeperCamp?.sector !== sector) {
+                        sleeperCamp = { name: slug, displayName: String(entry.name ?? slug), sector, createdAt: now };
                     }
-                    settledTravelLeaseNames.push(slug);
                 }
                 // One-time compatibility bridge for players who were already
                 // sleeping before explicit camp records shipped.
@@ -360,9 +356,8 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
                         sector: savedSector,
                         createdAt: Number(entry.lastSeen ?? Date.now()),
                     };
-                    legacyCamps.push(sleeperCamp);
                 }
-                players.push({
+                const row: RosterPlayer = {
                     name: entry.name ?? '',
                     level: entry.level ?? 1,
                     village: entry.village ?? '',
@@ -371,27 +366,42 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
                     // Online rows carry the slim presence character, so the index supplies this.
                     character: entry.equippedDiscipline ? { ...(character as object), equippedDiscipline: entry.equippedDiscipline } : character,
                     eligiblePets: projectEligibleRosterPets(fullCharacter),
+                    unrankedRoster: !fullChar || npcRow || !isPublicPlayerIndexKey(key) || !isPublicPlayerIndexKey(slug),
                     currentSector: livePresence ? normalizeSector(livePresence.sector, 0) : (sleeperCamp?.sector ?? 0),
                     lastSeenAt: livePresence?.lastSeenAt ?? entry.lastSeen ?? 0,
                     sleeping: !livePresence && !!sleeperCamp,
-                });
+                };
+                if (recovery) arrivals.set(slug, recovery);
+                if (sleeperCamp && sleeperCamp !== sleeperCamps.get(slug)) pendingCamps.set(slug, sleeperCamp);
+                if (sleeperCamp || recovery) campRows.set(slug, row);
+                players.push(row);
             } catch { /* skip malformed */ }
         }
 
-        if (legacyCamps.length) {
-            await Promise.all(legacyCamps.map(setSleeperCamp));
-            // A reconnect that lands while the compatibility/recovery writes are
-            // in flight wins. Do not leave an attackable camp beside a live player.
-            await Promise.all(legacyCamps.map(async (camp) => {
-                if (onlineStore.get(camp.name)) await clearSleeperCamp(camp.name);
-            }));
+        // Never publish a camp for a failed or superseded arrival. The next
+        // roster build can retry the durable lease without moving a newer trip.
+        const committed = await settleTravelLeases(arrivals, now);
+        for (const name of arrivals.keys()) {
+            if (committed.has(name)) continue;
+            pendingCamps.delete(name);
+            if (sleeperCamps.has(name)) campsToClear.add(name);
+            const row = campRows.get(name)!;
+            row.sleeping = false;
+            row.currentSector = 0;
         }
-        if (settledTravelLeaseNames.length) {
-            await settleTravelLeases(...settledTravelLeaseNames);
+        await Promise.all([...pendingCamps.values()].map(setSleeperCamp));
+        // A reconnect during the writes wins in both the saved camps and the
+        // cached roster. Otherwise a live player appears attackable for a minute.
+        for (const [name, row] of campRows) {
+            const live = onlineStore.get(name);
+            if (!live) continue;
+            campsToClear.add(name);
+            row.sleeping = false;
+            row.online = true;
+            row.currentSector = normalizeSector(live.sector, 0);
+            row.lastSeenAt = live.lastSeenAt;
         }
-        if (campsToClear.length) {
-            await Promise.all(campsToClear.map(clearSleeperCamp));
-        }
+        await Promise.all([...campsToClear].map(clearSleeperCamp));
 
         // Supplement: online players missing from the registry. Each save:<name>
         // is written atomically with its registry entry (save/[name].ts uses one
@@ -424,6 +434,7 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
                 // Presence is client-originated and omits authoritative Patreon
                 // state. Fail closed until a persisted save exists.
                 eligiblePets: [],
+                unrankedRoster: true,
                 currentSector: normalizeSector(entry.sector, 40),
                 lastSeenAt: entry.lastSeenAt ?? 0,
             });

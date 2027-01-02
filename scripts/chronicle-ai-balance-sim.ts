@@ -26,6 +26,7 @@
  * records the 2026-10-14 runs and how to read them.
  */
 import { writeFileSync } from "node:fs";
+import { swapChronicleSeats } from "../api/card-clash/_keeper-seats.js";
 import {
   CHRONICLE_CARD_CATALOG,
   CHRONICLE_STARTER_GRANT_IDS,
@@ -62,36 +63,6 @@ function lcg(seed: number): () => number {
 // ---------------------------------------------------------------------------
 // AI-vs-AI driver
 // ---------------------------------------------------------------------------
-
-const flip = <T>(key: T): T =>
-  (key === "p1" ? "p2" : key === "p2" ? "p1" : key) as T;
-
-/** The same match with p1 and p2 relabeled. */
-function swapSides(state: ChronicleMatch): ChronicleMatch {
-  const next = structuredClone(state);
-  [next.p1, next.p2] = [next.p2, next.p1];
-  next.activePlayer = flip(next.activePlayer);
-  next.firstPlayer = flip(next.firstPlayer);
-  if (next.winner) next.winner = flip(next.winner);
-  if (next.responseWindow) {
-    next.responseWindow.responder = flip(next.responseWindow.responder);
-    next.responseWindow.pendingAction.actor = flip(
-      next.responseWindow.pendingAction.actor,
-    );
-    if (next.responseWindow.pendingAction.targetSide)
-      next.responseWindow.pendingAction.targetSide = flip(
-        next.responseWindow.pendingAction.targetSide,
-      );
-  }
-  if (next.activeField) next.activeField.owner = flip(next.activeField.owner);
-  for (const side of [next.p1, next.p2]) {
-    for (const monster of side.monsterZones) if (monster) monster.owner = flip(monster.owner);
-    for (const zone of side.magicTrapZones) if (zone) zone.owner = flip(zone.owner);
-  }
-  if (next.afkStrikes)
-    next.afkStrikes = { p1: next.afkStrikes.p2, p2: next.afkStrikes.p1 };
-  return next;
-}
 
 /** Log and replay events are presentation-only; trimming keeps cloning cheap. */
 function trim(state: ChronicleMatch): void {
@@ -159,7 +130,7 @@ function playAiVsAi(
       : state.activePlayer;
     const before = `${state.turnNumber}/${state.phase}/${state.activePlayer}/${state.responseWindow?.id ?? ""}/${state.iidCounter}`;
     swapped = needs === "p1";
-    session.state = swapped ? swapSides(state) : state;
+    session.state = swapped ? swapChronicleSeats(state) : state;
     session.status = "active";
     session.difficulty = swapped ? difficultyA : difficultyB;
     const logBefore = session.state.log.length;
@@ -169,7 +140,7 @@ function playAiVsAi(
       .filter((line) => / using \d Tributes?\./.test(line)).length;
     if (swapped) tributesA += tributeSummons;
     else tributesB += tributeSummons;
-    state = swapped ? swapSides(session.state) : session.state;
+    state = swapped ? swapChronicleSeats(session.state) : session.state;
     swapped = false;
     trim(state);
     const after = `${state.turnNumber}/${state.phase}/${state.activePlayer}/${state.responseWindow?.id ?? ""}/${state.iidCounter}`;

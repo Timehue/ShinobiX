@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
+import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
 import { returnToWorldAtlas } from "./helpers/sector-navigation";
 import { weeklyBossRoamState } from "../src/lib/weekly-boss-roam";
 
@@ -37,7 +37,7 @@ async function bootInSector(page: Page, clan: string | undefined, boss: BossCard
         for (const index of [0, 1, 2]) wandererCooldowns[`w-${SECTOR}-${bucket + offset}-${index}`] = SCENE_TIME + 30 * 86_400_000;
     }
     save.character = { ...save.character, wandererCooldowns, ...(clan ? { clan } : {}) };
-    await installUiAuditRuntime(page, save);
+    const runtime = await installUiAuditRuntime(page, save);
     if (company === "world") {
         await page.route("**/api/world-boss-event**", route => route.fulfill({ json: {
             serverNow: SCENE_TIME,
@@ -45,21 +45,20 @@ async function bootInSector(page: Page, clan: string | undefined, boss: BossCard
                 eventId: "shared-sector", bossId: "hollow-maze-minotaur", bossName: "Donkaku",
                 active: true, status: "roaming", currentSector: SECTOR, previousSector: 41, nextSector: 61,
                 startedAt: SCENE_TIME - 20_000, endsAt: SCENE_TIME + 6_000_000, nextHopInMs: 760_000,
-                hp: 900_000, hpMax: 1_000_000, movementPaused: false, minedCrystalNodeIds: [],
+                hp: 900_000, hpMax: 1_000_000, participantCount: 0, movementPaused: false, minedCrystalNodeIds: [],
             },
         } }));
     }
     if (company === "weekly") {
         const weekly = { aiId: "ashen-dragon", bossName: "Ashen Dragon", startedAt: SCENE_TIME - 1_000,
-            expiresAt: SCENE_TIME + 6_000_000, weekKey: "W61" };
+            expiresAt: SCENE_TIME + 6_000_000, weekKey: "W61", attemptsByPlayer: { auditninja: 2 } };
         expect(weeklyBossRoamState(weekly, SCENE_TIME)?.currentSector).toBe(SECTOR);
         await page.route("**/api/weekly-boss**", route => route.fulfill({ json: { boss: weekly } }));
     }
     await page.route("**/api/clan-boss/get**", route => route.fulfill({
         status: 200, contentType: "application/json", body: JSON.stringify(clanBossView(Boolean(clan), boss)),
     }));
-    await page.goto("/#/worldMap", { waitUntil: "domcontentloaded" });
-    await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "worldMap", { timeout: 45_000 });
+    await expectUiAuditBoot(page, runtime, "worldMap");
     await expect.poll(async () => await page.locator(".generated-world-map").count() > 0
         || await page.locator(".sector-hud").isVisible(), { timeout: 45_000 }).toBe(true);
     if (await page.locator(".generated-world-map").count() > 0) {
@@ -82,14 +81,22 @@ test("a clan member finds the Clan Boss in its sector and opens the clan's Boss 
 async function openClanLobby(page: Page, boss: Locator) {
     await expect(page.locator(".continuous-world-map")).toHaveAttribute("aria-busy", "false");
     const shortcut = page.getByRole("button", { name: /Clan lobby for Ancient Stone Golem/ });
-    await expect.poll(async () => await shortcut.isVisible() || await boss.evaluate(el => {
-        const rect = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-    })).toBe(true);
-    // A patrolling boss near the screen edge flips the off-screen beacon on and off as it crosses
-    // half visibility, so take whichever of the two is there at the moment of the tap.
+    // After an atlas jump the camera can retire the off-screen shortcut
+    // between the visibility check and the click. A patrolling boss near the
+    // screen edge also flips the off-screen beacon on and off as it crosses
+    // half visibility. Use whichever is the current hit target at the tap.
     await expect(async () => {
-        await (await shortcut.isVisible() ? shortcut : boss).click({ timeout: 3_000 });
+        if (await page.locator('.app-shell[data-screen="clan"]').isVisible()) return;
+        if (await shortcut.isVisible()) {
+            await shortcut.click({ timeout: 3_000 });
+            return;
+        }
+        await expect(boss).toBeAttached({ timeout: 3_000 });
+        expect(await boss.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        })).toBe(true);
+        await boss.click({ timeout: 3_000 });
     }).toPass({ timeout: 45_000 });
 }
 
@@ -120,6 +127,24 @@ test("the weekly boss hunts and challenges in the same painting", async ({ page 
     const portrait = dialog.getByAltText("Ashen Dragon");
     await expect(portrait).toHaveAttribute("src", src!);
     await expect.poll(() => portrait.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(dialog).toContainText("Attempts used: 2/3");
+    const charges: { fleeId: string; kind: string }[] = [];
+    await page.route("**/api/sector/road-flee", route => {
+        const charge = route.request().postDataJSON();
+        charges.push(charge);
+        return route.fulfill({ json: { ok: true, cost: { hp: 20, ryo: 15 }, fleeId: charge.fleeId,
+            totals: charges.length === 1 ? {} : { hp: 20, ryo: 135 }, _saveVersion: 2 } });
+    });
+    const flee = dialog.getByRole("button", { name: "Flee" });
+    await flee.click();
+    await expect(dialog.getByRole("alert")).toContainText("try to run again");
+    await flee.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(painting).toHaveCount(0);
+    expect(charges).toHaveLength(2);
+    expect(charges[0].kind).toBe("road");
+    expect(charges[0].fleeId).toBeTruthy();
+    expect(charges[0]).toEqual(charges[1]);
 });
 
 test("in a beast week the clan's tailed beast stands there in its painted walk sheet", async ({ page }) => {

@@ -208,6 +208,17 @@
 .cf-mat[data-tier="epic"]      { --tier: var(--purple-400); }
 .cf-mat[data-tier="legendary"] { --tier: var(--gold); }
 
+.cf-orders {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 12px;
+    border: 1px solid var(--gold);
+    background: rgba(20, 13, 6, .54);
+}
+.cf-orders strong { color: var(--gold-300); }
+.cf-orders button { min-height: 44px; white-space: normal; }
+
 .cf-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

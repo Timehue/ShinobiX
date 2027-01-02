@@ -64,7 +64,7 @@ export function shareParents(container) {
                 }
             }
             if (!best) {
-                // Keep an exact match in its own & rule at its original position.
+                // Later exact matches stay in their own & rule to preserve the cascade.
                 if (offset) rule.selector = lists[i].map(s => '&' + s.slice(offset)).join(',');
                 i++;
                 continue;
@@ -81,7 +81,11 @@ export function shareParents(container) {
             const [first, second] = wrapper.nodes;
             if (first.selector === '&' && second?.selector !== '&' &&
                 (first.nodes.length > 1 || first.first?.prop !== second?.first?.prop)) {
-                first.replaceWith(...first.nodes.slice());
+                // That authored rule already holds its declarations in order, so
+                // it takes the parent's place and only its later siblings nest.
+                first.selector = selector;
+                for (const node of wrapper.nodes.slice(1)) first.append(node);
+                wrapper.replaceWith(first);
             }
             i = end;
         }

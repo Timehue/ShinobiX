@@ -7,6 +7,7 @@ import { SHOWDOWN_ELEMENT_BEATS } from '../../../../shared/pet-showdown-contract
 import { JourneyExperienceBar, WildTrainingPreview } from './JourneyExperience';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
 import { journeyArea } from '../../../../shared/first-pact-journey-world';
+import { hasJourneyCompanions } from '../../lib/first-pact-api';
 import { healthNote, hurtPercent } from './journey-health';
 import { journeyPointsLeft, trainingTrail } from './journey-training-plan';
 import { PetModelBoundary } from '../../components/PetModelBoundary';
@@ -126,7 +127,13 @@ function TrainingTip({ journey, member, element, limit, train }: Pick<Props,'jou
     </details>;
 }
 
-export function JourneyCompanions({journey,choices,pets,art=pets,portrait,load,busy,swap,recruit,train,children,arrange,equip,favorite,rename}:Props) {
+export function JourneyCompanions(props:Props) {
+    if(!props.journey.party.length)return <p>Visit the bowls to choose companions for the road.</p>;
+    // Welcoming a newcomer keeps this sheet open on them, so the roster is not used as a key.
+    return <CompanionProfiles {...props}/>;
+}
+
+function CompanionProfiles({journey,choices,pets,art=pets,portrait,load,busy,swap,recruit,train,children,arrange,equip,favorite,rename}:Props) {
     const [placing, setPlacing] = useState(false);
     const [recruited, setRecruited] = useState('');
     const [key,select]=useState(journey.party[0]);
@@ -135,7 +142,12 @@ export function JourneyCompanions({journey,choices,pets,art=pets,portrait,load,b
     const [changing,setChanging]=useState(false),[receipt,setReceipt]=useState('');
     useEffect(()=>{
         let current=true;
-        load().then(rows=>{if(current)setRecords(rows);}).catch(()=>{
+        load().then(rows=>{
+            if(!current)return;
+            if(!hasJourneyCompanions(rows))throw new Error('Incomplete companion records.');
+            setRecords(rows);
+            setError('');
+        }).catch(()=>{
             if(current)setError('Couldn’t load your companions’ battle records.');
         });
         return ()=>{current=false;};

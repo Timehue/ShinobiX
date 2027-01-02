@@ -1,8 +1,7 @@
 import { GameLettering } from "../components/GameLettering";
 import { gainXp } from "../lib/character-level-projection";
 import { gameToast } from "../components/GameToast";
-import { gameConfirm } from "../components/GameAlert";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "../styles/hub-screens-skin.css";
 import type React from "react";
 import type { CSSProperties } from "react";
@@ -38,10 +37,10 @@ import { GrowthRewardGuide } from "../components/GrowthRewardGuide";
 import { boostAmount, getMissionRewardBonus } from "../lib/village-upgrades";
 import { dailyMissionsCompleted, hasDailyMissionSlot } from "../lib/character-progress";
 import { getActiveAuraSphereBonuses } from "../lib/aura-sphere";
-import { builtinFetchMissions, fieldMissionNextAction, fieldMissionNotice, fieldMissionSteps, mergeBuiltinMissions, missionRaidProgressKey, missionRaidRequirement, sortFieldMissions } from "../data/missions";
+import { fieldMissionNextAction, mergeBuiltinMissions, missionRaidProgressKey, missionRaidRequirement, sortFieldMissions } from "../data/missions";
 import { COMBAT_MISSIONS, type CombatMission } from "../data/combat-missions";
 
-import { postClaimMission, applyServerMissionReward, claimReasonMessage, claimHttpFailureMessage } from "../lib/claim-mission";
+import { postClaimMission, recoverMissionClaim, applyServerMissionReward, claimReasonMessage, claimHttpFailureMessage } from "../lib/claim-mission";
 import { missionClaimActionScope } from "../lib/action-deadline-store";
 import { useLiveActionDeadline } from "../lib/use-action-deadline";
 import { getSharedNow, subscribeSharedNow } from "../lib/shared-now-store";
@@ -52,19 +51,18 @@ import { epicPosts } from "../lib/world-posts";
 import { questbookEntry, questbookStage, questbookStageProgress, questbookStageText, metricLabel } from "../lib/questbook";
 import { WANDERER_QUEST_CATALOG, questMetricForId } from "../lib/wanderers";
 import { emissaryQuestById, emissaryByQuestId } from "../lib/legacy-emissaries";
-import { requireServerSettlement } from "../lib/server-settlement-gate";
 import { reportPveFightOutcome } from "../lib/pve-outcome-api";
 import { sectorPhrase } from "../lib/hollow-rifts";
 import { playableFieldObjectiveSector } from "../../../shared/sector-geo";
 import { COAST_MIN_LEVEL } from "../../../shared/world-maps";
 import { MissionArenaFight } from "./MissionArenaFight";
-import type { SoloPveSession } from "../lib/solo-pve-api";
+import { readableBattle, type SoloPveSession } from "../lib/solo-pve-api";
 import { soloPveArenaTransport, soloPveSessionForArena } from "../lib/solo-pve-arena-adapter";
 import type { GameItem, SavedBloodline, Jutsu } from "../types/combat";
 import { enqueueClaim, removeClaim } from "../lib/claim-outbox";
 import { queueCombatMissionClaim } from "../lib/mission-combat-claim";
-import { postFieldTrail, type FieldTrailResult } from "../lib/field-trail-api";
-import { useFieldTrailRefreshVersion } from "../lib/use-field-trail-refresh";
+import { useMissionBoardActions } from "../lib/use-mission-board-signal";
+import { useFieldContracts } from "../lib/use-field-contracts";
 import missionHallArt from "../assets/facilities/mission-hall.webp";
 import { sectorName, sectorRegionLabel } from "../../../shared/sector-geo";
 import { recoverBoardImage, sectorFloorImage, sectorFloorThumb } from "../lib/sector-floor-layout";
@@ -125,8 +123,6 @@ export function Missions({
     creatorJutsus?: Jutsu[];
 }) {
     useWorldPayouts(character.name, onVersionedCharacter);
-    const onVersionedCharacterRef = useRef(onVersionedCharacter);
-    useLayoutEffect(() => { onVersionedCharacterRef.current = onVersionedCharacter; }, [onVersionedCharacter]);
     // Live only while a claim cooldown runs. The hall's other render-time clock
     // reads (the UTC day behind the daily counter and the Begin/Accept gates,
     // the Weekly Board countdown) sit in SharedClockLeaf, so they still update
@@ -145,80 +141,44 @@ export function Missions({
     const onMissionBattleEndRef = useRef(onMissionBattleEnd);
     useEffect(() => { onMissionBattleEndRef.current = onMissionBattleEnd; }, [onMissionBattleEnd]);
     useEffect(() => () => { onMissionBattleEndRef.current?.(); }, []);
-    // The mission whose fight is being opened, so its button can say so.
-    const [startingCombat, setStartingCombat] = useState<string | null>(null);
-    const [fieldTrailPending, setFieldTrailPending] = useState<string | null>(null);
+    const [lastClaim, setLastClaim] = useState<{ title: string; reward: string } | null>(null);
+    const { board, runAction, runClaim, claimingKey } = useMissionBoardActions(character.name, claimCooldownMs);
     // Keep every hook above the authoritative-fight early return so hook order is
     // stable while entering and leaving the inline server-resolved battle.
     const [activeMissionTab, setActiveMissionTab] = useFirstContractMissionTab(character);
 
-    // One claim at a time, across every claim button on this screen.
-    //
-    // The buttons had no in-flight guard, and the eligibility checks inside each
-    // handler read state that only updates AFTER the await — so a double-tap (easy on
-    // a phone) fired two requests. Rewards are server-authoritative, so nothing was
-    // ever paid twice; what the player saw was worse than a dupe. The first reply
-    // alerted "mission complete, +240 XP" and the second alerted the already-claimed
-    // rejection, and because alerts are queued blocking modals they read in sequence
-    // as "your reward was taken back".
-    //
-    // The guard is a REF, not just state: React state updates are asynchronous, so two
-    // taps in the same tick would both see the old value. The ref flips synchronously;
-    // `claimingKey` exists only to drive the disabled state and label.
-    //
-    // It is also deliberately global rather than per-mission: every claim mutates the
-    // same character and the same daily-mission counter, so two different claims in
-    // flight together can both pass hasDailyMissionSlot.
-    const claimInFlightRef = useRef(false);
-    const [claimingKey, setClaimingKey] = useState<string | null>(null);
-    const [lastClaim, setLastClaim] = useState<{ title: string; reward: string } | null>(null);
-    const runClaim = useCallback(async (key: string, claim: () => Promise<void>) => {
-        if (claimInFlightRef.current || claimCooldownMs > 0) return;
-        claimInFlightRef.current = true;
-        setClaimingKey(key);
-        try {
-            await claim();
-        } finally {
-            // Always clear, including on throw — a stuck flag would disable every
-            // claim button for the rest of the session.
-            claimInFlightRef.current = false;
-            setClaimingKey(null);
-        }
-    }, [claimCooldownMs]);
-    const adoptFieldTrail = useCallback((result: FieldTrailResult): boolean => {
-        if (!result.character || !onVersionedCharacterRef.current(result.character, result._saveVersion)) return false;
-        if (result.acceptedMissionIds) setAcceptedMissionIds(result.acceptedMissionIds);
-        if (result.missionProgress) setMissionProgress(result.missionProgress);
-        return true;
-    }, [setAcceptedMissionIds, setMissionProgress]);
-    const acceptedFieldMissionKey = acceptedMissionIds
-        .filter((id) => builtinFetchMissions.some((mission) => mission.id === id))
-        .sort()
-        .join("|");
-    const acceptedFieldMissionIds = acceptedFieldMissionKey ? acceptedFieldMissionKey.split("|") : [];
-    const fieldTrailRefreshVersion = useFieldTrailRefreshVersion(character.name, acceptedFieldMissionIds);
-    const acceptedFieldRunKey = acceptedFieldMissionIds
-        .map((id) => `${id}:${character.serverFieldMissionRuns?.[id]?.runId ?? ""}`)
-        .join("|");
-    const fieldTrailScope = `${character.name.trim().toLowerCase()}|${acceptedFieldMissionKey}|${acceptedFieldRunKey}`;
-    const fieldTrailScopeRef = useRef(fieldTrailScope);
-    useLayoutEffect(() => { fieldTrailScopeRef.current = fieldTrailScope; }, [fieldTrailScope]);
+    // A paid claim still finishes when its save arrives after a newer version.
+    // The save coordinator reconciles that version with the stored character.
+    function applySuccessfulMissionClaim(result: Extract<NonNullable<Awaited<ReturnType<typeof postClaimMission>>>, { applied: true }>): void {
+        if (commitAuthoritativeMissionClaim(result, onVersionedCharacter) !== null) return;
+        if (onServerVersion?.(result._saveVersion) === false) return;
+        updateCharacter((prev) => (prev ? applyServerMissionReward(prev, result, gainXp) : prev));
+    }
 
-    async function startMissionBattle(mission: CombatMission) {
+    const { acceptFetchMission, abandonFetchMission, claimFetchMission } = useFieldContracts({
+        character, acceptedMissionIds, missionProgress, setAcceptedMissionIds, setMissionProgress,
+        onVersionedCharacter, applySuccessfulMissionClaim, onReward: setLastClaim,
+    });
+
+    async function startMissionBattle(mission: CombatMission, signal: AbortSignal) {
         if (character.level < mission.min) return alert(`Requires level ${mission.min}.`);
         if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
-        if (startingCombat) return;
         onMissionBattleStart?.();
-        setStartingCombat(mission.key);
         let fightMounted = false;
         try {
             const response = await fetch("/api/missions/combat-start", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ playerName: character.name, missionId: mission.key }),
+                signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
             });
             const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data?.runId || !data?.session) {
+            if (signal.aborted) return;
+            if (!response.ok || data?.ok !== true || typeof data.runId !== "string" || !data.runId
+                || !readableBattle(data.session, data.runId, character.name, false)
+                || data.session.encounter.kind !== "mission" || data.session.encounter.id !== mission.key
+                || data.session.encounter.bindingId !== data.runId || data.session.encounter.sourceId !== mission.aiProfileId
+                || (data.session.status === "done" && data.session.winner !== "player")) {
                 // The eligibility refusal's `error` is a machine code; its `reason` has the player copy.
                 alert(data?.error === "mission_not_eligible" ? claimReasonMessage(data.reason ?? "not-yet-unlocked", data) : data?.error ?? "The mission fight could not be started.");
                 return;
@@ -228,14 +188,17 @@ export function Missions({
         } catch {
             // A dropped connection used to reject silently: the button reset and
             // nothing told the player why no fight opened.
-            alert("The mission fight could not be started. Check your connection and try again.");
+            if (!signal.aborted) alert("The mission fight could not be started. Check your connection and try again.");
         } finally {
-            setStartingCombat(null);
-            if (!fightMounted) onMissionBattleEnd?.();
+            // Unmount already ended this visit. A late reply must not resume
+            // regeneration or autosave over a subsequent battle.
+            if (!signal.aborted) {
+                if (!fightMounted) onMissionBattleEnd?.();
+            }
         }
     }
 
-    async function settleAuthoritativeMission(runId: string, playerName: string): Promise<unknown> {
+    async function settleAuthoritativeMission(runId: string, playerName: string, signal?: AbortSignal): Promise<unknown> {
         if (!authoritativeFight) return null;
         const missionId = authoritativeFight.mission.key;
         enqueueClaim(playerName, missionId, runId);
@@ -247,6 +210,7 @@ export function Missions({
         if (data.disposition !== "accepted" || data.queued !== true || !data.character || typeof data.saveVersion !== "number") {
             throw new Error(data.reason ?? "Mission settlement failed.");
         }
+        if (signal?.aborted) return data;
         if (!onVersionedCharacter(data.character, data.saveVersion)) {
             throw new Error("A newer save was already loaded. The mission result will reconcile from the server.");
         }
@@ -256,39 +220,15 @@ export function Missions({
     /** The mission fight's physical cost — surviving HP, or the hospital stay on
      *  a defeat or a forfeit. Pays nothing; the reward stays on the claim step. */
     async function reportMissionFightOutcome(runId: string, playerName: string) {
+        const signal = board.current;
+        if (!signal || signal.aborted) return;
         const applied = await reportPveFightOutcome(runId, playerName);
+        if (signal.aborted) return;
         if (applied?.character) {
             if (!onVersionedCharacter(applied.character, applied._saveVersion)) return;
         }
         return applied;
     }
-
-    // App passes a fresh onVersionedCharacter every render, so adoptFieldTrail
-    // changes identity every render too. Read it through a ref: with it in the
-    // deps, every App re-render re-synced every accepted contract, which spent
-    // the field-trail rate limit and made the next Abandon/Accept a 429.
-    const adoptFieldTrailRef = useRef(adoptFieldTrail);
-    useEffect(() => { adoptFieldTrailRef.current = adoptFieldTrail; }, [adoptFieldTrail]);
-    useEffect(() => {
-        const owner = character.name;
-        const ids = acceptedFieldMissionKey ? acceptedFieldMissionKey.split("|") : [];
-        if (ids.length === 0) return;
-        let cancelled = false;
-        const controller = new AbortController();
-        const requestScope = fieldTrailScope;
-        void (async () => {
-            for (const missionId of ids) {
-                if (cancelled || fieldTrailScopeRef.current !== requestScope) return;
-                let result: FieldTrailResult;
-                try { result = await postFieldTrail({ playerName: owner, missionId, action: "state" }, controller.signal); }
-                catch { if (controller.signal.aborted) return; else continue; }
-                if (cancelled || fieldTrailScopeRef.current !== requestScope) return;
-                if (!adoptFieldTrailRef.current(result)) continue;
-                if (result.migrated) gameToast("An older field contract was updated to the current rules.", { kind: "info" });
-            }
-        })();
-        return () => { cancelled = true; controller.abort(); };
-    }, [acceptedFieldMissionKey, acceptedFieldRunKey, character.name, fieldTrailRefreshVersion, fieldTrailScope]);
 
     if (authoritativeFight) {
         return (
@@ -317,28 +257,15 @@ export function Missions({
             />
         );
     }
-    // Combat missions are won in the Arena (which only queues the claim on the
-    // character) and paid out HERE. Mirrors the field-mission / hunt claim
-    // pattern: per-rank XP + ryo (matching the card), and
-    // the kill-counter / daily-mission bookkeeping that used to run on the win.
-    // No stamina — stamina is not part of any mission reward.
-    // Server-authoritative: the win only queued the claim (pendingCombatMissionClaims);
-    // the SERVER recomputes + pays the reward (so the client can't inflate it), then
-    // we mirror the returned amounts onto the local character. The claim is paid
-    // even when a newer save was adopted first and this commit is refused as
-    // stale (the coordinator then reads the stored save back), so every caller
-    // finishes its step whatever the commit returns.
-    function applySuccessfulMissionClaim(result: Extract<NonNullable<Awaited<ReturnType<typeof postClaimMission>>>, { applied: true }>): void {
-        if (commitAuthoritativeMissionClaim(result, onVersionedCharacter) !== null) return;
-        if (onServerVersion?.(result._saveVersion) === false) return;
-        updateCharacter((prev) => (prev ? applyServerMissionReward(prev, result, gainXp) : prev));
-    }
 
-    async function claimCombatMission(mission: CombatMission) {
+    // An arena win queues the claim. Claiming grants XP, ryo and daily credit.
+    async function claimCombatMission(mission: CombatMission, signal: AbortSignal) {
         if (!(character.pendingCombatMissionClaims ?? []).includes(mission.key)) return;
         if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
         const result = await postClaimMission(character.name, "combat", mission.key);
+        if (signal.aborted) return;
         if (result === null) return alert("Could not reach the server. Try again.");
+        recoverMissionClaim(result, onVersionedCharacter);
         if (result.ok === false) return alert(claimHttpFailureMessage(result));
         if (result.applied === false) {
             // Stale-flag trap: the server self-heals by clearing its durable pending
@@ -346,7 +273,7 @@ export function Missions({
             // the token gate). Mirror the clear so the card flips back to "Begin
             // Mission" now, instead of waiting for a save refetch — then re-fighting
             // re-mints the token and pays out.
-            if (result.reason === "server_authoritative_combat_required") {
+            if (result.reason === "server_authoritative_combat_required" && !result.character) {
                 updateCharacter((prev) => (prev
                     ? { ...prev, pendingCombatMissionClaims: (prev.pendingCombatMissionClaims ?? []).filter((k) => k !== mission.key) }
                     : prev));
@@ -359,10 +286,12 @@ export function Missions({
     // Onboarding "Academy Trial" — a one-time, server-authoritative, off-the-daily-cap
     // reward that teaches the do→return→claim loop. Sets academyTrialClaimed, which
     // advances the OnboardingCoach firstMission → logbook beat.
-    async function claimAcademyTrial() {
+    async function claimAcademyTrial(signal: AbortSignal) {
         if (claimCooldownMs > 0) return;
         const result = await postClaimMission(character.name, "academy-trial", "academy-trial");
+        if (signal.aborted) return;
         if (result === null) return alert("Could not reach the server. Try again.");
+        recoverMissionClaim(result, onVersionedCharacter);
         if (result.ok === false) return alert(claimHttpFailureMessage(result));
         if (result.applied === false) return alert(claimReasonMessage(result.reason));
         applySuccessfulMissionClaim(result);
@@ -375,100 +304,6 @@ export function Missions({
         // leaving the field card locally claimable, so fail closed until publish
         // produces the same run-bound contract as built-in Combat Missions.
         alert("This creator mission battle is awaiting a sealed Mission Hall contract. No attempt or reward was consumed.");
-    }
-    async function acceptFetchMission(mission: CreatorMission) {
-        if (!requireServerSettlement("fieldHuntMissions")) return;
-        if (!builtinFetchMissions.some((entry) => entry.id === mission.id)) {
-            return alert("This creator field mission is awaiting a published server contract. Nothing was accepted.");
-        }
-        if (character.level < mission.levelReq) return alert(`Requires level ${mission.levelReq}.`);
-        if (fieldTrailPending || acceptedMissionIds.includes(mission.id)) return;
-        if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
-        setFieldTrailPending(mission.id);
-        try {
-            const result = await postFieldTrail({ playerName: character.name, missionId: mission.id, action: "accept" });
-            const adopted = adoptFieldTrail(result);
-            if (!result.ok) return alert(result.error === "mission_not_eligible"
-                ? claimReasonMessage(result.reason ?? "not-yet-unlocked", result as Parameters<typeof claimReasonMessage>[1])
-                : result.error ?? "The Mission Hall could not accept this contract.");
-            if (!adopted) return alert("The Mission Hall accepted this contract, but your updated progress could not be loaded. Reopen the board to load it.");
-            if (result.reason === "already-claimed-today") {
-                return alert("That contract was already claimed today. The Mission Hall refreshed your ledger instead of accepting it again.");
-            }
-            if (!result.state) return alert("The Mission Hall did not issue an active run. Reopen the board before attempting this contract.");
-            alert(fieldMissionNotice(mission));
-        } finally {
-            setFieldTrailPending(null);
-        }
-    }
-    async function abandonFetchMission(mission: CreatorMission) {
-        if (fieldTrailPending) return;
-        if (!builtinFetchMissions.some((entry) => entry.id === mission.id)) {
-            return alert("This assignment is not on the mission board any more, so it can't be abandoned.");
-        }
-        // Same danger confirm as the Hunter Board: the server zeroes this run's explore and raid progress.
-        if (!await gameConfirm(`Abandon "${mission.name}"? You'll lose your progress on this contract.`, { title: "Abandon contract", confirmLabel: "Abandon", danger: true })) return;
-        setFieldTrailPending(mission.id);
-        try {
-            const result = await postFieldTrail({ playerName: character.name, missionId: mission.id, action: "abandon" });
-            const adopted = adoptFieldTrail(result);
-            if (!result.ok) return alert(result.error ?? "The Mission Hall could not abandon this contract.");
-            if (!adopted) return alert("The Mission Hall is still syncing this contract. Reopen the board to recover it.");
-        } finally {
-            setFieldTrailPending(null);
-        }
-    }
-
-    // Server-authoritative field claims. Unknown/creator-authored mission ids are
-    // rejected by the server instead of paid locally.
-    async function claimFetchMission(mission: CreatorMission) {
-        if (!requireServerSettlement("fieldHuntMissions")) return;
-        const progress = missionProgress[mission.id] ?? 0;
-        const raidReq = missionRaidRequirement(mission);
-        const raidProgress = missionProgress[missionRaidProgressKey(mission.id)] ?? 0;
-        if (progress < mission.exploreCount || raidProgress < raidReq) return alert(fieldMissionSteps(mission, progress, raidProgress));
-        if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
-        const result = await postClaimMission(character.name, "field", mission.id);
-        if (result === null) return alert("Could not reach the server. Try again.");
-        if (result.ok === false) return alert(claimHttpFailureMessage(result));
-        if (result.applied === true) {
-            applySuccessfulMissionClaim(result);
-            setAcceptedMissionIds((prev) => prev.filter((id) => id !== mission.id));
-            setMissionProgress((prev) => ({ ...prev, [mission.id]: 0, [missionRaidProgressKey(mission.id)]: 0 }));
-            setLastClaim({ title: mission.name, reward: `${statPointNote(result.reward.statPoints)}${rewardSummary(result.reward.ryo, result.reward.stamina,result.reward.currency, character)}${result.statBudget ? ` · Stat points today: ${result.statBudget.spent} / ${result.statBudget.cap}` : ""}` });
-            return;
-        }
-        if (result.applied === false) {
-            if (result.reason === "already-claimed-today"
-                || result.reason === "already-claimed"
-                || result.reason === "not-accepted") {
-                // A dropped claim ACK can replay after the server already paid
-                // and cleared this exact run. Re-read the durable field ledger
-                // so the paid character/version and cleared card arrive together;
-                // never manufacture that reconciliation from local counters.
-                const state = await postFieldTrail({ playerName: character.name, missionId: mission.id, action: "state" });
-                if (!adoptFieldTrail(state)) {
-                    return alert("The reward status is still syncing with the Mission Hall. Try Claim again to reconcile it safely.");
-                }
-                return alert(claimReasonMessage(result.reason, result));
-            }
-            if (result.serverProgress) {
-                // Self-heal the stale-claim trap, mirroring HunterBoard's hunt fix.
-                // Local explore/raid counters are optimistic; the server receipt is
-                // the truth. When they disagree the card renders "Claim Reward"
-                // forever — full bar, permanent rejection, nothing the player can
-                // do. Snap local progress back to what the server actually witnessed
-                // so the objectives relight and the work can be redone.
-                const { exploreCount, raidCount } = result.serverProgress;
-                setMissionProgress((prev) => ({
-                    ...prev,
-                    [mission.id]: Math.min(mission.exploreCount, Math.max(0, exploreCount)),
-                    [missionRaidProgressKey(mission.id)]: Math.min(raidReq, Math.max(0, raidCount)),
-                }));
-                return alert(fieldMissionNotice(mission, result.serverProgress));
-            }
-            return alert(claimReasonMessage(result.reason, result));
-        }
     }
     const sortedFieldMissions = sortFieldMissions(mergeBuiltinMissions(creatorMissions));
     const rankColor: Record<string, string> = { "E Rank": "var(--sj-gold-bright)", "D Rank": "var(--success)", "C Rank": "var(--sj-gold-bright)", "B Rank": "var(--purple-500)", "A Rank": "var(--sj-gold-bright)", "S Rank": "var(--danger)", "Daily": "var(--gold)" };
@@ -623,7 +458,7 @@ export function Missions({
             {/* -- Weekly Board tab -- */}
             {activeMissionTab === "weekly" && <WeeklyOperationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />}
             {activeMissionTab === "weekly" && (
-                <WeeklyBoard character={character} updateCharacter={updateCharacter} />
+                <WeeklyBoard key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} />
             )}
 
             {/* -- Combat Missions tab -- */}
@@ -674,7 +509,7 @@ export function Missions({
                                     ? <button
                                         className="mh-combat-btn mh-claim-btn"
                                         disabled={claimingKey !== null || claimCooldownMs > 0}
-                                        onClick={() => { void runClaim(`combat:${mission.key}`, () => claimCombatMission(mission)); }}
+                                        onClick={() => { void runClaim(`combat:${mission.key}`, signal => claimCombatMission(mission, signal)); }}
                                     >
                                         <span className="mh-combat-btn-label">{claimingKey === `combat:${mission.key}` ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : <><GameArtIcon kind="ryo" size={16} /> Claim reward</>}</span>
                                         {/* The label is sr-only under 700px, where the button collapses to a
@@ -684,10 +519,10 @@ export function Missions({
                                     </button>
                                     : <button
                                         className="mh-combat-btn"
-                                        disabled={locked || dailyMissionsCompleted(character) >= DAILY_MISSION_LIMIT || startingCombat !== null}
-                                        onClick={() => startMissionBattle(mission)}
+                                        disabled={locked || dailyMissionsCompleted(character) >= DAILY_MISSION_LIMIT || claimingKey !== null}
+                                        onClick={() => { void runAction(`start:${mission.key}`, signal => startMissionBattle(mission, signal)); }}
                                     >
-                                        <span className="mh-combat-btn-label">{locked ? `Lv ${mission.min} required` : startingCombat === mission.key ? "Starting…" : "Begin mission"}</span>
+                                        <span className="mh-combat-btn-label">{locked ? `Lv ${mission.min} required` : claimingKey === `start:${mission.key}` ? "Starting…" : "Begin mission"}</span>
                                         <span className="mh-combat-btn-arrow" aria-hidden="true">{locked ? <GiPadlock size={23} /> : "›"}</span>
                                     </button>}</SharedClockLeaf>
                             </div>
@@ -784,7 +619,7 @@ export function Missions({
                                         {accepted && <p className="mh-field-next-step mh-field-next-step-desktop"><strong>Next:</strong> {nextAction.instruction}</p>}
                                         <div className="mh-fetch-actions">
                                             <SharedClockLeaf>{() => !accepted
-                                                ? <button className="mh-field-primary-action" disabled={fieldTrailPending !== null || locked || !hasDailyMissionSlot(character)} onClick={() => { void acceptFetchMission(mission); }}>
+                                                ? <button className="mh-field-primary-action" disabled={claimingKey !== null || locked || !hasDailyMissionSlot(character)} onClick={() => { void runAction(`accept:${mission.id}`, signal => acceptFetchMission(mission, signal)); }}>
                                                     <span className="mh-field-primary-label">{locked ? `Level ${mission.levelReq} required` : !hasDailyMissionSlot(character) ? "Daily limit reached" : "Accept mission"}</span>
                                                     <span className="mh-field-primary-arrow" aria-hidden="true">{locked ? <GiPadlock size={23} /> : "›"}</span>
                                                 </button>
@@ -792,7 +627,7 @@ export function Missions({
                                                     ? <button
                                                         className="mh-claim-btn mh-field-primary-action"
                                                         disabled={claimingKey !== null || claimCooldownMs > 0}
-                                                        onClick={() => { void runClaim(`field:${mission.id}`, () => claimFetchMission(mission)); }}
+                                                        onClick={() => { void runClaim(`field:${mission.id}`, signal => claimFetchMission(mission, signal)); }}
                                                     >
                                                         <span className="mh-field-primary-label">{claimingKey === `field:${mission.id}` ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim reward"}</span>
                                                         {/* Same 48px mobile collapse as the combat card: the label and
@@ -808,7 +643,7 @@ export function Missions({
                                                         <span className="mh-field-primary-label">{nextAction.label}</span>
                                                         <span className="mh-field-primary-arrow" aria-hidden="true">›</span>
                                                     </button>}</SharedClockLeaf>
-                                            {accepted && <button className="danger-button mh-field-secondary-action" disabled={fieldTrailPending !== null} onClick={() => { void abandonFetchMission(mission); }}>Abandon</button>}
+                                            {accepted && <button className="danger-button mh-field-secondary-action" disabled={claimingKey !== null} onClick={() => { void runAction(`abandon:${mission.id}`, signal => abandonFetchMission(mission, signal)); }}>Abandon</button>}
                                             {mission.aiProfileId && (
                                                 <button className="mh-field-secondary-action" onClick={() => startCreatorMissionBattle(mission)}>Battle AI</button>
                                             )}

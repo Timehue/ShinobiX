@@ -55,6 +55,8 @@ import {
 import {
     APEX_RECEIPT_TTL_SECONDS,
     apexKillReceiptKey,
+    apexClaimableWeeks,
+    apexClaimedThisWeek,
     canTakeApex,
     isApexBeastForWeek,
     isoWeekKey,
@@ -75,7 +77,7 @@ import {
     applyWorldAiFightSettlement,
     cleanWorldAiActivePointer,
     settleWorldAiChainStage,
-    WORLD_AI_BOUNTY_COOLDOWN_SECONDS,
+    worldAiBountyWindow,
     worldAiActiveKey,
     worldAiBountyCooldownKey,
     worldHuntKillEvidenceId,
@@ -309,7 +311,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             });
             if (!authority.ok) return authority;
             if (authority.replayed) {
-                return { ok: true as const, character, value: { ...authority.redemption, replayed: true }, write: false as const };
+                return { ok: true as const, character, value: { ...authority.redemption, replayed: true, settledAt: authority.settledAt }, write: false as const };
             }
             if (prior) {
                 const migrated: AiFightRedemption = {
@@ -321,7 +323,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     statPoints: Math.max(0, Math.floor(Number(prior.statPoints) || 0)),
                 };
                 const migratedWorld = sealedWorldContext
-                    ? applyWorldAiFightSettlement(character, sealedWorldContext, outcome, aiFightToken)
+                    ? applyWorldAiFightSettlement(character, sealedWorldContext, outcome, aiFightToken, now)
                     : character;
                 const migratedProgression = sealedWorldContext
                     ? applyWorldAiDurableProgression(record, migratedWorld, sealedWorldContext, outcome)
@@ -330,7 +332,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ok: true as const,
                     character: commitAiFightRedemptionAuthority(migratedProgression.character, authority, migrated, { counterAlreadyCommitted: true }),
                     ...(migratedProgression.recordPatch ? { recordPatch: migratedProgression.recordPatch } : {}),
-                    value: { ...migrated, replayed: true },
+                    value: { ...migrated, replayed: true, settledAt: now },
                 };
             }
             // The per-token redemption below is the exactly-once receipt. Item
@@ -403,7 +405,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 bodyWritten = physical.bodyWritten;
                 const settled = physical.character;
                 const worldSettled = sealedWorldContext
-                    ? applyWorldAiFightSettlement(settled, sealedWorldContext, outcome, aiFightToken)
+                    ? applyWorldAiFightSettlement(settled, sealedWorldContext, outcome, aiFightToken, now)
                     : settled;
                 const worldProgression = sealedWorldContext
                     ? applyWorldAiDurableProgression(record, worldSettled, sealedWorldContext, outcome)
@@ -414,7 +416,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ok: true as const,
                     character: commitAiFightRedemptionAuthority(withLegacyReceipt, authority, redemption),
                     ...(worldProgression.recordPatch ? { recordPatch: worldProgression.recordPatch } : {}),
-                    value: { ...redemption, replayed: false },
+                    value: { ...redemption, replayed: false, settledAt: now },
                 };
             }
 
@@ -469,6 +471,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 dailyCount <= AI_FIGHT_HARD_CAP_PER_DAY,
                 randomInt(100) < 15,
                 gearDropId,
+                dailyDate,
             );
             const rewarded = grantedSchematics.length ? grantItemIds(secondary, grantedSchematics) : secondary;
             // The surviving HP rides in the SAME mutation as the payout, so a win
@@ -482,7 +485,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             bodyWritten = physical.bodyWritten;
             const physicallySettled = physical.character;
             const nextCharacter = sealedWorldContext
-                ? applyWorldAiFightSettlement(physicallySettled, sealedWorldContext, outcome, aiFightToken)
+                ? applyWorldAiFightSettlement(physicallySettled, sealedWorldContext, outcome, aiFightToken, now)
                 : physicallySettled;
             const worldProgression = sealedWorldContext
                 ? applyWorldAiDurableProgression(record, nextCharacter, sealedWorldContext, outcome)
@@ -511,7 +514,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         ...(worldHunt ? { missionProgress: { ...missionProgress, [worldHunt.id]: Math.max(1, Math.floor(Number(worldHunt.exploreCount) || 1)) } } : {}),
                     },
                 } : {}),
-                value: { ...redemption, replayed: false },
+                value: { ...redemption, replayed: false, settledAt: now },
             };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
@@ -692,18 +695,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
         }
         // ── Apex-kill producer ───────────────────────────────────────────────
-        // Same shape as the hunt-kill producer above, but keyed on the ISO week
-        // rather than an accepted contract: an Apex is always "accepted" for a
-        // max-rank hunter. Only THIS week's rostered beast counts, so a stale
-        // client cannot re-report an older Apex to farm the purse. The claim
-        // still gates on rank/level and stamps apexWeekClaimed, so this receipt
-        // alone can never pay twice. Best-effort — never fails a paid reward.
+        // A Sunday victory can reach this handler on Monday. The server's
+        // terminal evidence and sealed opponent determine which roster counts.
         if (paysReward && !sealedWorldContext && sealedOpponentId.startsWith('apex-ai-')) {
             try {
                 const rc = result.character as Record<string, unknown> | undefined;
-                const weekKey = isoWeekKey(new Date());
-                if (canTakeApex(rc) && isApexBeastForWeek(sealedOpponentId, weekKey)) {
-                    await kv.set(apexKillReceiptKey(playerName, weekKey), { playerName, weekKey, apexAiId: sealedOpponentId, at: Date.now() }, { ex: APEX_RECEIPT_TTL_SECONDS });
+                const finishedAt = settledUsageSession.terminalEvidence?.finishedAt;
+                const weekKey = finishedAt ? isoWeekKey(new Date(finishedAt)) : '';
+                if (canTakeApex(rc) && apexClaimableWeeks(new Date()).includes(weekKey)
+                    && !apexClaimedThisWeek(rc, weekKey) && isApexBeastForWeek(sealedOpponentId, weekKey)) {
+                    await kv.set(apexKillReceiptKey(playerName, weekKey), { playerName, weekKey, apexAiId: sealedOpponentId, at: finishedAt }, { ex: APEX_RECEIPT_TTL_SECONDS });
                 }
             } catch (e) {
                 durableSideEffectError = durableSideEffectError ?? e;
@@ -711,7 +712,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         if (sealedWorldContext) {
             try {
-                await settleWorldAiChainStage(playerName, sealedWorldContext, outcome, aiFightToken);
+                await settleWorldAiChainStage(playerName, sealedWorldContext, outcome, aiFightToken, kv, reward.replayed);
                 if (sealedWorldContext.kind === 'world-crisis' && sealedWorldContext.crisisVillage && outcome === 'win') {
                     await recordWorldCrisisDefense({
                         playerName,
@@ -785,10 +786,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     await noteCoastJobActivity(playerName, 'patrol', `coast-patrol:${aiFightToken}`);
                 }
                 if (sealedWorldContext.kind === 'bounty-hunter') {
-                    await kv.set(worldAiBountyCooldownKey(playerName, sealedWorldContext.sourceId), {
-                        until: Date.now() + WORLD_AI_BOUNTY_COOLDOWN_SECONDS * 1_000,
-                        proofId: aiFightToken,
-                    }, { ex: WORLD_AI_BOUNTY_COOLDOWN_SECONDS });
+                    const cooldownKey = worldAiBountyCooldownKey(playerName, sealedWorldContext.sourceId);
+                    await withKvLock(cooldownKey, async () => {
+                        const window = worldAiBountyWindow(reward.settledAt);
+                        if (!window) return;
+                        const prior = await kv.get<{ until: number; proofId: string }>(cooldownKey);
+                        if (prior?.proofId === aiFightToken || Number(prior?.until) >= window.until) return;
+                        await kv.set(cooldownKey, { until: window.until, proofId: aiFightToken }, { ex: window.ex });
+                    }, { failClosed: true });
                 }
             } catch (error) {
                 durableSideEffectError = durableSideEffectError ?? error;
@@ -842,6 +847,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             statPoints: reward.statPoints,
             ...(outcome === 'win' ? await dailyStatBudgetReply(kv, playerName) : {}),
             capped: reward.capped,
+            replayed: reward.replayed,
             dailyCount,
             fetchMissionsCredited,
             ...(grantedGearDropId ? { gearDrop: { itemId: grantedGearDropId } } : {}),

@@ -194,3 +194,21 @@ test('the view names every member by their display name', async () => {
     const view = await store.clanObjectiveView('akaito', NOW);
     assert.deepEqual(view.names, { akaito: 'Aka Ito', rintheswift: 'RinTheSwift' });
 });
+
+test('a combined clan reward counts each bar once and leaves the settled credits intact', async () => {
+    const { mergeClanObjectiveCredits: merge } = await import('./_objective-credit.js');
+    assert.equal(merge(), null);
+    assert.equal(merge(null, undefined), null);
+    const objective = { objectiveId: 'avenge-the-clan', objectiveName: 'Avenge the Clan' };
+    const sabotage = { key: 'sabotage', label: 'Sabotage', added: 8 };
+    const storm = { key: 'storm', label: 'Storm their ground', added: 4 };
+    const win = { ...objective, bars: [sabotage] };
+    const raid = { ...objective, bars: [storm] };
+    const extra = { ...objective, bars: [{ ...sabotage, added: 2 }] };
+    const original = structuredClone([win, raid, extra]);
+    assert.deepEqual(merge(undefined, win), win);
+    assert.deepEqual(merge(win, null, raid, extra), {
+        ...objective, bars: [{ ...sabotage, added: 10 }, storm],
+    });
+    assert.deepEqual([win, raid, extra], original);
+});

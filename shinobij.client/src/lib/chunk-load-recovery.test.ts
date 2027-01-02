@@ -6,6 +6,7 @@ import {
     isChunkLoadError,
     reloadClearingChunkFlag,
     reloadOnceForChunkLoadError,
+    trackChunkNavigation,
 } from './chunk-load-recovery.js';
 
 const FLAG = '__sj_chunk_reloaded';
@@ -69,6 +70,28 @@ describe('isChunkLoadError', () => {
 });
 
 describe('reloadOnceForChunkLoadError', () => {
+    it('a screen download aborted by a manual refresh does not spend the automatic reload', () => {
+        const page = new EventTarget();
+        trackChunkNavigation(page);
+        const error = new Error('dynamically imported module timed out');
+        page.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+        assert.equal(reloadOnceForChunkLoadError(error, T0), false);
+        assert.equal(storage.getItem(FLAG), null);
+        assert.equal(reloads, 0);
+        page.dispatchEvent(new Event('pageshow'));
+        assert.equal(reloadOnceForChunkLoadError(error, T0 + 1), true);
+        assert.equal(reloads, 1);
+    });
+
+    it('a canceled battle exit still allows a failed screen to recover', () => {
+        const page = new EventTarget();
+        trackChunkNavigation(page);
+        page.addEventListener('beforeunload', event => event.preventDefault());
+        page.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+        assert.equal(reloadOnceForChunkLoadError(new Error('ChunkLoadError'), T0), true);
+        assert.equal(reloads, 1);
+    });
+
     it('reloads on the first chunk error and stamps the time before reloading', () => {
         let stampAtReload: string | null = null;
         (globalThis as unknown as { window: { location: { reload: () => void } } }).window.location.reload = () => {

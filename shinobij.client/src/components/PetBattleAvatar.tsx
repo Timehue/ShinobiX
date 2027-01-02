@@ -22,9 +22,14 @@ const JUTSU_KIND_ART: Record<string, GameArtIconKind> = {
 };
 
 export function PetBattleAvatar({ pet, side, active, hit, status, sharedImages = {}, visualState = "idle" }: { pet: Pet; side: "player" | "enemy"; active: boolean; hit?: boolean; status?: { poisoned?: number; atkBuff?: boolean; defBuff?: boolean }; sharedImages?: Record<string, string>; visualState?: PetVisualState }) {
-    // Animated sheets and layered art take priority over the static battle pose.
-    const sheet = petBattleSheet(pet, sharedImages);
-    const layers = sheet ? null : petBattleLayers(pet, sharedImages);
+    // A partial depth stack has missing body parts. Discard it as a unit.
+    // Track failed URLs so a new upload or another pet can use its own art.
+    const [failedSheet, setFailedSheet] = useState<string>();
+    const [failedLayer, setFailedLayer] = useState<string>();
+    const strip = petBattleSheet(pet, sharedImages);
+    const sheet = strip?.src === failedSheet ? null : strip;
+    const stack = sheet ? null : petBattleLayers(pet, sharedImages);
+    const layers = stack && failedLayer && Object.values(stack).includes(failedLayer) ? null : stack;
     const art = petBattlefieldArt(pet, pet.id, sharedImages);
     const [failedSprite, setFailedSprite] = useState<string>();
     const src = failedSprite === art.sprite ? art.fallback : art.sprite;
@@ -44,18 +49,18 @@ export function PetBattleAvatar({ pet, side, active, hit, status, sharedImages =
                 // across by CSS. The window carries the enemy mirror so the frame
                 // animation composes inside it. --frames drives the step count.
                 <span className="pet-sprite-sheet-window" aria-hidden="false">
-                    <img className="pet-sprite-sheet-strip" src={sheet.src} alt={pet.name} style={{ ["--frames" as string]: sheet.frames }} />
+                    <img className="pet-sprite-sheet-strip" src={sheet.src} alt={petDisplayName(pet)} onError={() => setFailedSheet(sheet.src)} style={{ ["--frames" as string]: sheet.frames }} />
                 </span>
             ) : layers ? (
                 // Inner wrapper carries the enemy mirror so the per-layer
                 // parallax transforms compose cleanly inside it. near layer is
                 // last (front-most) and carries the alt text + drop shadow.
                 <span className="pet-sprite-layers" aria-hidden="false">
-                    <img className="pet-sprite-layer far" src={layers.far} alt="" />
-                    <img className="pet-sprite-layer mid" src={layers.mid} alt="" />
-                    <img className="pet-sprite-layer near" src={layers.near} alt={pet.name} />
+                    <img className="pet-sprite-layer far" src={layers.far} alt="" onError={() => setFailedLayer(layers.far)} />
+                    <img className="pet-sprite-layer mid" src={layers.mid} alt="" onError={() => setFailedLayer(layers.mid)} />
+                    <img className="pet-sprite-layer near" src={layers.near} alt={petDisplayName(pet)} onError={() => setFailedLayer(layers.near)} />
                 </span>
-            ) : <img src={src} alt={pet.name} onError={() => { if (src !== art.fallback) setFailedSprite(src); }} />}
+            ) : <img src={src} alt={petDisplayName(pet)} onError={() => { if (src !== art.fallback) setFailedSprite(src); }} />}
             {collarVisual?.prismatic && <span className="pet-collar-sparkles" aria-hidden="true" />}
         </div>
     );
@@ -87,11 +92,11 @@ export function PetArenaCard({ owner, pet, sharedImages = {} }: { owner: string;
                 <p>HP {pet.hp} | ATK {pet.attack} | DEF {pet.defense} | SPD {pet.speed}</p>
                 {pet.trait && <p><strong>Trait:</strong> {pet.trait}. {petTraitDescriptions[pet.trait]}</p>}
                 <div className="pet-arena-jutsu-list">
-                    {pet.jutsus?.length ? pet.jutsus.map((jutsu) => {
+                    {pet.jutsus?.length ? pet.jutsus.map((jutsu, index) => {
                         const kindColors: Record<string, string> = { damage: "var(--red-300)", buff: "var(--green-300)", heal: "var(--green-400)", debuff: "#f97316", dot: "var(--purple-400)", move: "var(--blue-300)", barrier: "#7dd3fc", movelock: "#fbbf24" };
                         const col  = kindColors[jutsu.kind] ?? "#aaa";
                         return (
-                            <span key={jutsu.name} className="pet-arena-jutsu-chip" style={{ borderColor: col, color: col }}>
+                            <span key={`${jutsu.name}-${index}`} className="pet-arena-jutsu-chip" style={{ borderColor: col, color: col }}>
                                 <GameArtIcon kind={JUTSU_KIND_ART[jutsu.kind] ?? "attack"} size={15} /> {jutsu.name}{jutsu.power > 0 ? ` · P${jutsu.power}` : ""} · CD{jutsu.cooldown}
                             </span>
                         );

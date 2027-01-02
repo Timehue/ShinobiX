@@ -38,7 +38,12 @@ export async function drainPendingWorldRewardOperations(
     let retired = false;
     let discoveryFailure: string | undefined;
     for (const operation of pending) {
-        if (!readPendingWorldRewards(playerName).some((current) => current.id === operation.id)) continue;
+        const remaining = readPendingWorldRewards(playerName);
+        if (!remaining.some((current) => current.id === operation.id)) continue;
+        // The tile owns its chest until save adoption and mission credit succeed.
+        // A separate chest row only takes over once that tile has left the queue.
+        if (operation.kind === "chest" && remaining.some(current =>
+            current.kind === "explore" && current.id === operation.worldExploreRequestId)) continue;
         if (operation.kind === "explore") {
             if (operation.discoveryStage) {
                 const discovery = await continueWorldDiscovery(operation, false, (message) => { discoveryFailure = message; });
@@ -107,11 +112,10 @@ export async function drainPendingWorldRewardOperations(
                     settleWorldRewardOperation(playerName, operation.id);
                     recovered = true;
                     break;
-                } else if (result.outcome?.kind === "external" && result.outcome.source === "pet") {
-                    // Never surface a cached token directly. The request receipt
-                    // can reconstruct an expired active pointer, or report that
-                    // the choice already resolved on another device.
-                    if (await recoverPendingExternalDiscovery(operation, "pet", (message) => { discoveryFailure = message; })) recovered = true;
+                } else if (result.outcome?.kind === "external") {
+                    // An account replay may have no local token. Recover the
+                    // choice or confirm that it was resolved on another device.
+                    if (await recoverPendingExternalDiscovery(operation, result.outcome.source, (message) => { discoveryFailure = message; })) recovered = true;
                     else blocked = true;
                     break;
                 } else {

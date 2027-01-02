@@ -241,3 +241,29 @@ test("pairing fails closed under a held storage lock and leaves the whole handof
   assert.equal(recovered.statusCode, 200);
   assert.ok((recovered.body as { match?: { matchId?: string } }).match?.matchId);
 });
+
+test("a late search cancellation preserves a random match that already has a seated player", async () => {
+  store.clear();
+  await call({ name: "alpha", action: "join" });
+  await call({ name: "bravo", action: "join" });
+  const paired = await call({ name: "alpha", action: "poll" });
+  const matchId = (paired.body as { match: { matchId: string } }).match.matchId;
+  store.set(`cc-freeplay:${matchId}`, { matchId, p1Name: "alpha", p2Name: "bravo", status: "awaiting-opponent" });
+  const left = await call({ name: "bravo", action: "leave" });
+  assert.equal((left.body as { canceledMatchId?: string }).canceledMatchId, undefined);
+  const retry = await call({ name: "bravo", action: "join" });
+  assert.equal((retry.body as { match: { matchId: string } }).match.matchId, matchId);
+});
+
+test("automatic queue cleanup still retires an unclaimed random pairing", async () => {
+  store.clear();
+  await call({ name: "alpha", action: "join" });
+  await call({ name: "bravo", action: "join" });
+  const paired = await call({ name: "alpha", action: "poll" });
+  const matchId = (paired.body as { match: { matchId: string } }).match.matchId;
+  const canceled = await call({ name: "bravo", action: "leave", searchOnly: true });
+  assert.equal((canceled.body as { canceledMatchId?: string }).canceledMatchId, matchId);
+  assert.equal(store.has(`cc-pair:${matchId}`), false);
+  assert.equal(store.has("card-clash:queue:match:alpha"), false);
+  assert.equal(store.has("card-clash:queue:match:bravo"), false);
+});

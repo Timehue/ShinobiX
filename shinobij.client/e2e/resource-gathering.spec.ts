@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { visiblePageSize } from './helpers/visible-page-size';
 import AxeBuilder from '@axe-core/playwright';
 import { createRequire } from 'node:module';
 import { uiAuditSave } from './helpers/ui-audit-runtime';
-import { kunaiFish, kunaiFlightMs, kunaiSeed } from '../../shared/kunai-fishing';
+import { KUNAI_HAUL_MS, kunaiFish, kunaiFlightMs, kunaiSeed } from '../../shared/kunai-fishing';
 import { HARVEST_NODES, resourceNode, RESOURCE_NODES, TIMBER_NODES } from '../../shared/resource-nodes';
 import { readResourceGathering } from '../../shared/resource-gathering';
 import { SKYSPLIT_BILLET_GEN, SKYSPLIT_LAUNCH_ARM_MS, SKYSPLIT_READY_MS, SKYSPLIT_SWIPE_GAP_MS, scoreSkysplit, skysplitLevel, skysplitLaunchError, skysplitOffLevel, skysplitSeed, type SkysplitEvent } from '../../shared/skysplit';
@@ -13,7 +13,8 @@ import type { ResourceSeal } from '../../api/world/_resource-gathering';
 import { expectVisibleTouchTarget } from './helpers/visible-target';
 const { mintResourceSeal, admitResourceAttempt, resolveResourceAttempt, equipGatheringTool } = createRequire(import.meta.url)('../../dist/api/world/_resource-gathering.js') as typeof import('../../api/world/_resource-gathering');
 
-async function install(page: Page, nodeId = 'resource-13', uses = 0, miningXp = 3200, fishingXp = 3200, fixture: { template?: number; successDraw?: number; kama?: boolean; axe?: boolean } = {}) {
+async function install(page: Page, nodeId = 'resource-13', uses = 0, miningXp = 3200, fishingXp = 3200, fixture: { template?: number; successDraw?: number; kama?: boolean; axe?: boolean; now?: () => number; holdStart?: Promise<void> } = {}) {
+    const now = fixture.now ?? Date.now;
     const node = resourceNode(nodeId)!;
     let character: Record<string, unknown> = { ...uiAuditSave().character, name: 'GatherQA',
         inventory: ['tool-basic-pickaxe', 'tool-basic-fishing-pole'],
@@ -45,24 +46,29 @@ async function install(page: Page, nodeId = 'resource-13', uses = 0, miningXp = 
             // reload must recover the same attempt without spending again.
             const active = readResourceGathering(character.resourceGathering).active;
             if (active?.id === body.requestId) return route.fulfill({ json: { ok: true, character, _saveVersion: version, attempt: active, replayed: true } });
-            const seal = mintResourceSeal(character, node, body.requestId, body.mode, player, Date.now());
+            const seal = mintResourceSeal(character, node, body.requestId, body.mode, player, now());
             seal.template = fixture.template ?? (node.difficulty === 1 ? 0 : 2); seal.successDraw = fixture.successDraw ?? 0; seal.qualityDraw = .99;
             if (node.activity === 'fishing') seal.hookAt = 2718;
             seals.set(seal.id, seal);
-            character = admitResourceAttempt(character, seal, Date.now())!;
+            character = admitResourceAttempt(character, seal, now())!;
         }
         if (body.action === 'resolve' || body.action === 'cancel') {
-            const result = resolveResourceAttempt(character, body.requestId, { ...body, cancel: body.action === 'cancel' }, player, Date.now(), seals.get(body.requestId));
+            const result = resolveResourceAttempt(character, body.requestId, { ...body, cancel: body.action === 'cancel' }, player, now(), seals.get(body.requestId));
             if (!result.ok) return route.fulfill({ status: 409, json: { error: result.error } });
             character = result.character; receipt = result.receipt; if (!result.replayed) settlements++;
         }
         if (body.action !== 'status') version++;
+        if (body.action === 'start' && fixture.holdStart) {
+            const reply = { ok: true, character, _saveVersion: version };
+            await fixture.holdStart;
+            return route.fulfill({ json: reply });
+        }
         if (body.action === 'resolve' && loseAck) { loseAck = false; return route.fulfill({ status: 503, json: { ok: false, error: 'Settlement acknowledgement lost.' } }); }
-        if (body.action === 'resolve' && staleAck) { staleAck = false; return route.fulfill({ json: { ok: true, character, receipt, _saveVersion: 0 } }); }
+        if (body.action === 'resolve' && staleAck) { staleAck = false; return route.fulfill({ json: { ok: true, character, receipt, _saveVersion: 1 } }); }
         if (body.action === 'status') receipt = readResourceGathering(character.resourceGathering).receipts.find(receipt => receipt.id === body.requestId);
         return route.fulfill({ json: { ok: true, character, _saveVersion: version, receipt, nodeId: receipt ? body.nodeId : undefined } });
     });
-    return { node, character: () => character, settlements: () => settlements, loseAckOnce: () => { loseAck = true; }, staleAckOnce: () => { staleAck = true; },
+    return { node, now, leadMs: fixture.now ? 0 : 25, character: () => character, settlements: () => settlements, loseAckOnce: () => { loseAck = true; }, staleAckOnce: () => { staleAck = true; },
         publishSave: () => { character = { ...character, ryo: Number(character.ryo) + 1 }; return ++version; } };
 }
 async function noOverflow(page: Page) {
@@ -172,22 +178,62 @@ test('a refused start clears when the open node rotates to another level', async
 });
 
 test('a level rotation keeps the recovery prompt of an overtaken start', async ({ page }) => {
-    const runtime = await install(page);
+    let release!: () => void;
+    const holdStart = new Promise<void>(resolve => { release = resolve; });
+    const runtime = await install(page, 'resource-13', 0, 3200, 3200, { holdStart });
     let difficulty = 1;
     await page.route('**/api/world/resource', async route => {
-        const { action } = route.request().postDataJSON();
-        if (action === 'start') return route.fulfill({ json: { ok: true, character: runtime.character(), _saveVersion: 0 } });
-        if (action !== 'nodes') return route.fallback();
+        if (route.request().postDataJSON().action !== 'nodes') return route.fallback();
         return route.fulfill({ json: { ok: true, sector: 2, nodes: { 'resource-13': { remaining: 3, refillAt: 0, difficulty } } } });
     });
-    await page.goto('/e2e/fixtures/resource-gathering.html?node=resource-13');
+    await page.goto('/e2e/fixtures/resource-gathering.html?node=resource-13&lifecycle=1');
     await page.getByRole('button', { name: /^Harbor iron seam, mining/ }).click();
     await page.getByRole('button', { name: 'Begin mining · 1 attempt' }).click();
+    try {
+        await expect.poll(() => readResourceGathering(runtime.character().resourceGathering).attemptsToday).toBe(1);
+        // Keep the real version 2 admission pending while the open dialog
+        // receives two unrelated save notifications from the fixture.
+        for (const version of [2, 3]) {
+            runtime.publishSave();
+            await page.getByTestId('gathering-publish-save').dispatchEvent('click');
+            await expect.poll(async () => JSON.parse((await page.getByTestId('resource-state').textContent())!).version).toBe(version);
+        }
+    } finally {
+        release();
+    }
+    const id = readResourceGathering(runtime.character().resourceGathering).active!.id;
     await expect(page.locator('.resource-warning')).toHaveText(/A newer save arrived/);
     difficulty = 7;
     // The open dialog hides the map from role queries, so read the marker directly.
     await expect(page.locator('.resource-world-node[aria-label^="Harbor iron seam, mining"]')).toHaveAttribute('aria-label', /skill 7/);
     await expect(page.locator('.resource-warning')).toHaveText(/A newer save arrived/);
+    await page.getByRole('button', { name: 'Check gathering again', exact: true }).click();
+    await expect(page.locator('.resource-attempt-strip')).toBeVisible();
+    const state = JSON.parse((await page.getByTestId('resource-state').textContent())!);
+    const gathering = readResourceGathering(state.character.resourceGathering);
+    expect(state.version).toBe(4);
+    expect(state.character.ryo).toBe(runtime.character().ryo);
+    expect(gathering.active?.id).toBe(id);
+    expect(gathering.attemptsToday).toBe(1);
+    expect(runtime.settlements()).toBe(0);
+});
+
+test('a missing admission and invalid version request recovery without spending', async ({ page }) => {
+    const runtime = await install(page);
+    await page.route('**/api/world/resource', async route => {
+        if (route.request().postDataJSON().action !== 'start') return route.fallback();
+        return route.fulfill({ json: { ok: true, character: runtime.character(), _saveVersion: 0 } });
+    });
+    await page.goto('/e2e/fixtures/resource-gathering.html?node=resource-13');
+    await page.getByRole('button', { name: /^Harbor iron seam, mining/ }).click();
+    const start = page.getByRole('button', { name: 'Begin mining · 1 attempt' });
+    await start.click();
+    await expect(page.getByRole('alert')).toContainText('The attempt could not be confirmed.');
+    await expect(start).toHaveCount(0);
+    await page.getByRole('button', { name: 'Check gathering again', exact: true }).click();
+    await expect(start).toBeEnabled();
+    expect(readResourceGathering(runtime.character().resourceGathering).attemptsToday).toBe(0);
+    expect(runtime.settlements()).toBe(0);
 });
 
 test('map resource nodes stay anchored when hovered and open on the first click', async ({ page }, info) => {
@@ -292,8 +338,31 @@ test('a blooming meadow shows its painted patch, plays Kama Reaping and settles 
     await page.screenshot({ path: info.outputPath('meadow-harvest-result.png') });
 });
 
+// Advance the browser and the fixture's authoritative resolver together.
+async function gatheringClock(page: Page) {
+    let time = Date.now();
+    await page.clock.install({ time: new Date(time - 60_000) });
+    await page.clock.pauseAt(new Date(time));
+    return { now: () => time, advance: async (ms: number) => { time += ms; await page.clock.fastForward(ms); } };
+}
+
+// These games load on demand. A paused browser clock must also release
+// the short Suspense delay before the first frame, including after reload.
+async function waitForTimedGame(surface: Locator, advance: (ms: number) => Promise<void>) {
+    await expect.poll(async () => {
+        if (!await surface.isVisible()) await advance(100);
+        return surface.isVisible();
+    }, { intervals: [100, 150, 250], timeout: 20_000 }).toBe(true);
+}
+
 test('a marked tree plays Skysplit: one throw, cuts while the grain is level, one server settlement', async ({ page }, info) => {
-    const runtime = await install(page, 'timber-1', 0, 3200, 3200, { axe: true });
+    // Advance the browser and the fixture's real resolver together. Waiting on
+    // screenshots or a slow device must not spend the player's airborne time.
+    const start = Date.now();
+    let elapsed = 0;
+    await page.clock.install({ time: new Date(start - 60_000) });
+    await page.clock.pauseAt(new Date(start));
+    const runtime = await install(page, 'timber-1', 0, 3200, 3200, { axe: true, now: () => start + elapsed });
     await page.goto('/e2e/fixtures/resource-gathering.html?node=timber-1');
     const marker = page.getByRole('button', { name: /^Gatewatch Maple, woodcutting/ });
     await expect(marker).toBeVisible();
@@ -305,40 +374,40 @@ test('a marked tree plays Skysplit: one throw, cuts while the grain is level, on
     await expect(dialog.getByText('Timber stand · Skysplit')).toBeVisible();
     await dialog.getByRole('button', { name: 'Ready axe · 1 attempt' }).click();
     const field = dialog.getByRole('application', { name: /^Skysplit/ });
-    await expect(field).toBeVisible();
+    const tick = async (ms: number) => { elapsed += ms; await page.clock.fastForward(ms); };
+    await waitForTimedGame(field, tick);
     const box = (await field.boundingBox())!;
     expect(Math.abs(box.width / box.height - 1.5)).toBeLessThan(.03);
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath('skysplit-ring.png') });
     await expect(dialog.getByRole('button', { name: 'Throw the log' })).toBeVisible();
-    // The keyboard path, timed from the shared scorer: Space throws on the
-    // mark, then cuts each time the chosen piece's grain comes level. The key
-    // is fired inside the page at the planned moment, so machine load cannot
-    // push a cut out of its window.
     const active = readResourceGathering(runtime.character().resourceGathering).active!;
     const seed = skysplitSeed(active), level = skysplitLevel(active.wood?.level);
-    const press = (at: number) => page.evaluate(({ at, startedAt }) => new Promise<void>(done => {
-        const canvas = document.querySelector('.skysplit-field canvas')!;
-        const tick = () => { if (Date.now() - startedAt < at) { setTimeout(tick, 4); return; } canvas.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); done(); };
-        tick();
-    }), { at, startedAt: active.startedAt });
+    const advance = (at: number) => tick(at - elapsed);
+    const press = async (at: number, label: string) => {
+        await advance(at);
+        await expect(dialog.getByRole('button', { name: label })).toBeEnabled();
+        await field.press('Space');
+    };
     const committed = () => page.evaluate(id => JSON.parse(sessionStorage.getItem(`outpost-skysplit:${id}`) || '[]') as SkysplitEvent[], active.id);
-    let mark = Math.max(Date.now() - active.startedAt + 200, SKYSPLIT_READY_MS + SKYSPLIT_LAUNCH_ARM_MS + 20);
+    let mark = Math.max(elapsed, SKYSPLIT_READY_MS + SKYSPLIT_LAUNCH_ARM_MS) + 20;
     while (skysplitLaunchError(seed, mark) > 30) mark += 4;
-    await press(mark);
+    await press(mark, 'Throw the log');
     await expect.poll(async () => (await committed()).length).toBe(1);
     for (let cut = 0; cut < 7; cut++) {
         const events = await committed(), state = scoreSkysplit(seed, level, events, Number.POSITIVE_INFINITY, true)!;
-        const from = Math.max(Date.now() - active.startedAt + 150, events.at(-1)!.at + SKYSPLIT_SWIPE_GAP_MS + 20);
+        const from = Math.max(elapsed + 150, events.at(-1)!.at + SKYSPLIT_SWIPE_GAP_MS + 20);
         const piece = state.pieces.find(candidate => candidate.state === 'whole' && candidate.gen < SKYSPLIT_BILLET_GEN);
         if (!piece) break;
         let at = from;
         while (at < state.launch!.landAt - 100 && skysplitOffLevel(piece, state.launch!, at) > 2) at += 4;
         if (at >= state.launch!.landAt - 100) break;
-        await press(at);
+        await press(at, 'Cut while level');
         await expect.poll(async () => (await committed()).length).toBe(events.length + 1);
         if (cut === 0) await page.screenshot({ path: info.outputPath('skysplit-first-cut.png') });
     }
+    const thrown = scoreSkysplit(seed, level, await committed(), Number.POSITIVE_INFINITY, true)!;
+    await advance(thrown.launch!.landAt + 100);
     const report = dialog.getByRole('region', { name: 'Woodcutting result' });
     await expect(report).toBeVisible({ timeout: 15_000 });
     await expect(report.getByRole('heading', { name: 'Cedar Timber', exact: true })).toBeVisible();
@@ -473,11 +542,19 @@ test('Veinbreaking exposes the core and consumes the final basic tool use once',
     await page.screenshot({ path: info.outputPath('mining-result.png'), fullPage: true });
 });
 
-async function startKunai(page: Page, fishingXp = 3200) {
-    const runtime = await install(page, 'resource-1', 0, 3200, fishingXp);
+async function startKunai(page: Page, fishingXp = 3200, clock?: { now: () => number; advance: (ms: number) => Promise<void> }) {
+    const runtime = await install(page, 'resource-1', 0, 3200, fishingXp, { now: clock?.now });
     await page.goto('/e2e/fixtures/resource-gathering.html?node=resource-1');
     await page.getByRole('button', { name: /^Dockside shoal, fishing/ }).click();
     await page.getByRole('button', { name: 'Ready kunai · 1 attempt' }).click();
+    if (clock) {
+        const pool = page.getByRole('application', { name: 'Kunai fishing pool' });
+        await waitForTimedGame(pool, clock.advance);
+        // The canvas becomes visible before its effects can install the game
+        // timer. Its focus marks that setup, even when WebKit paints first.
+        await expect(pool).toBeFocused();
+        await clock.advance(900);
+    }
     await expect(page.getByRole('button', { name: 'Throw kunai', exact: true })).toBeEnabled();
     return runtime;
 }
@@ -486,13 +563,14 @@ async function leadFish(page: Page, runtime: Awaited<ReturnType<typeof install>>
     const shots = await page.evaluate(id => JSON.parse(sessionStorage.getItem(`outpost-kunai:${id}`) || '[]'), active.id);
     // Resolve layout before predicting the moving target, especially on Firefox.
     const box = (await page.getByRole('application', { name: 'Kunai fishing pool' }).boundingBox())!;
-    const shot = { kind: 'throw' as const, at: Date.now() - active.startedAt + 25, x: 50, y: 45 };
+    const shot = { kind: 'throw' as const, at: runtime.now() - active.startedAt + runtime.leadMs, x: 50, y: 45 };
     for (let n = 0; n < 15; n++) {
         const point = kunaiFish(kunaiSeed(active), index, shot.at + kunaiFlightMs(shot), shots);
         shot.x = point.x; shot.y = point.y;
     }
     const x = box.x + shot.x / 100 * box.width, y = box.y + shot.y / 100 * box.height;
     if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+    return Math.ceil(kunaiFlightMs(shot));
 }
 
 test('kunai aiming, swimming fish and tether retrieval produce one server-replayed catch', async ({ page }, info) => {
@@ -575,14 +653,23 @@ test('kunai pointer cancellation and lost window focus cannot throw; keyboard ai
 });
 
 test('kunai reload preserves committed throws and a lost acknowledgement is recovered once', async ({ page }, info) => {
-    const runtime = await startKunai(page);
+    // A slow browser restart must not run down the 18-second fishing clock.
+    // The fixture's server and the player must still see the same elapsed time.
+    const clock = await gatheringClock(page);
+    const runtime = await startKunai(page, 3200, clock);
     const pool = page.getByRole('application', { name: 'Kunai fishing pool' }), box = (await pool.boundingBox())!;
     await page.mouse.click(box.x + box.width * .06, box.y + box.height * .12);
+    await expect(page.locator('.kunai-shots')).toHaveAttribute('aria-label', '2 of 3 kunai throws remaining');
     await page.addInitScript(seed => { (window as unknown as { resourceSeed: unknown }).resourceSeed = seed; }, runtime.character());
     await page.reload();
+    await waitForTimedGame(pool, clock.advance);
+    await expect(pool).toBeFocused();
     await expect(page.locator('.kunai-shots')).toHaveAttribute('aria-label', '2 of 3 kunai throws remaining');
+    await clock.advance(2000);
     await expect(page.getByRole('button', { name: 'Throw kunai', exact: true })).toBeEnabled();
     runtime.loseAckOnce(); await leadFish(page, runtime);
+    await expect(page.locator('.kunai-shots')).toHaveAttribute('aria-label', '1 of 3 kunai throws remaining');
+    await clock.advance(2000);
     await expect(page.getByRole('alert')).toContainText('Settlement acknowledgement lost.');
     const recover = page.getByRole('button', { name: 'Recover result', exact: true });
     await expectVisibleTouchTarget(recover);
@@ -600,7 +687,7 @@ test('kunai stale settlement replies offer direct recovery without abandoning or
     const recover = page.getByRole('button', { name: 'Check gathering again', exact: true });
     await expect(recover).toBeVisible();
     await expectVisibleTouchTarget(recover);
-    await expect(page.getByRole('alert')).toContainText('Check gathering again');
+    await expect(page.getByRole('alert')).toContainText('A newer save arrived. Check gathering again');
     await expect(page.getByRole('button', { name: 'Abandon attempt (attempt stays spent)', exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('stale-settlement-recovery.png'), fullPage: true });
     await recover.click();
@@ -661,13 +748,18 @@ for (const challenge of [
     { xp: 3200, level: 10, index: 2, species: 'River Sturgeon', required: 10, blocked: false },
 ]) {
     test(`kunai ranked fish: Lv${challenge.level} versus ${challenge.species} Lv${challenge.required}`, async ({ page }, info) => {
-        const runtime = await startKunai(page, challenge.xp);
+        const clock = await gatheringClock(page);
+        const runtime = await startKunai(page, challenge.xp, clock);
         await expect(page.locator('#kunai-help')).toContainText(`Fishing Lv.${challenge.level}`);
         await expect(page.locator('#kunai-species')).toContainText(`${challenge.species}, requires Fishing level ${challenge.required}, ${challenge.blocked ? 'too strong' : 'catchable'}`);
         await page.screenshot({ path: info.outputPath('ranked-shoal.png'), fullPage: true });
-        await leadFish(page, runtime, Boolean(info.project.use.hasTouch), challenge.index);
+        const flight = await leadFish(page, runtime, Boolean(info.project.use.hasTouch), challenge.index);
+        await clock.advance(flight + 100);
         await expect(page.locator('.kunai-game')).toHaveAttribute('data-phase', challenge.blocked ? 'resisting' : 'hauling');
         await page.screenshot({ path: info.outputPath(challenge.blocked ? 'fish-breaking-free.png' : 'ranked-catch.png'), fullPage: true });
+        await clock.advance(KUNAI_HAUL_MS);
+        // The throw is complete. Let the accessibility scanner run its timers.
+        await page.clock.resume();
         await expect(page.getByRole('heading', { name: challenge.blocked ? 'Outmatched by the fish.' : 'Fine River Fish', exact: true })).toBeVisible();
         const state = readResourceGathering(runtime.character().resourceGathering), receipt = state.receipts.at(-1)!;
         expect(receipt).toMatchObject({ outcome: challenge.blocked ? 'failed' : 'success', xp: challenge.blocked ? 1 : 5,

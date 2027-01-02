@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { isPlayerModel } from '../../shared/player-model-ref';
+import { WORLD_DAY_MS, WORLD_HOUR_MS } from '../../shared/world-clock';
 import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { quietRoadCooldowns } from '../e2e-live/helpers/quiet-road';
 
@@ -203,14 +204,14 @@ test('optional map notices reopen for new content, sector changes and visible re
     await expect(page.getByRole('button', { name: 'Study lesson 2 in sector 14' })).toBeVisible();
 });
 
-async function boot(page: Page, count = 8, configure?: () => Promise<void>, sector = 22) {
+async function boot(page: Page, count = 8, configure?: () => Promise<void>, sector = 22, now = Date.now()) {
     const save = uiAuditSave();
     save.currentSector = sector;
     // Wanderers are shared world state rolled per 6h window. When the window puts a
     // hunter in this sector, its Fight/Flee encounter covers the HUD under test
     // (2026-10-08 12:00-18:00 UTC rolled one into sector 22). Its own anti-farm
     // cooldown is the supported way to keep it off the road.
-    save.character = { ...save.character, wandererCooldowns: quietRoadCooldowns([sector]) };
+    save.character = { ...save.character, wandererCooldowns: quietRoadCooldowns([sector], now) };
     await installUiAuditRuntime(page, save);
     await page.route('**/api/img?**', route => {
         const id = new URL(route.request().url()).searchParams.get('id');
@@ -602,6 +603,16 @@ test('empty and unknown presence are distinct', async ({page}) => {
     await page.unroute('**/api/player/heartbeat', holdRoster);
     await expect(heading).toContainText('0 in sector');
     await expect(page.getByText('No other players are here.', {exact:false})).toBeVisible();
+
+    // The sidebar carries the exits when the map has no room for a list below it.
+    const exits = page.getByRole('region', { name: 'Sector exits', exact: true });
+    for (const width of [1366, 390, 1366]) {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
+        const expected = width === 390 ? '.sector-nearby-conditions .sector-routes' : '.sector-stage-routes';
+        await expect(page.locator(expected)).toBeVisible();
+        await expect(exits).toHaveCount(1);
+        await expect(exits).toContainText('Moonstone Rise');
+    }
 });
 
 test('stable rows, scrolling, status updates and target departure', async ({page}) => {
@@ -797,11 +808,19 @@ test('HUD accessibility',async({page})=>{
     expect(results.violations).toEqual([]);
 });
 
+// Use the same world time in source fixtures and built previews. The
+// development-only hour override is intentionally absent in a release build.
+async function setWorldHour(page: Page, hour: number) {
+    const stamp = Math.floor(Date.now() / WORLD_DAY_MS) * WORLD_DAY_MS + hour * WORLD_HOUR_MS;
+    await page.clock.setFixedTime(new Date(stamp));
+    return stamp;
+}
+
 test('the existing day and night vista leaves HUD text unchanged',async({page})=>{
     await page.setViewportSize({width:1366,height:768});
     const colors=[];
     for(const hour of [12,21]) {
-        await page.addInitScript(value=>{localStorage.setItem('dayCycle.hour',String(value));},hour);
+        await setWorldHour(page, hour);
         await page.goto('/e2e/fixtures/sector-hud.html');
         await expect(page.locator('.sector-hud')).toBeVisible();
         await page.evaluate(()=>window.sectorFixture.configure({vista:true,contest:false,hunt:false}));
@@ -820,8 +839,8 @@ test('the existing day and night vista leaves HUD text unchanged',async({page})=
 // every hour of the world's day.
 for(const [hour,opacity] of [[12,'0'],[21,'0.44']] as const) {
     test(`the painted sector floor carries the world's ${hour===12?'noon':'night'} sky under the tiles`,async({page})=>{
-        await page.addInitScript(value=>{localStorage.setItem('dayCycle.hour',String(value));},hour);
-        await boot(page);
+        const now = await setWorldHour(page, hour);
+        await boot(page, 8, undefined, 22, now);
         await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy','false');
         await expect(page.locator('.continuous-world-map > canvas')).toHaveCount(1);
         await expect(page.locator('.sector-image-map .day-night-tint')).toHaveCSS('opacity',opacity);
@@ -837,12 +856,19 @@ for(const [hour,opacity] of [[12,'0'],[21,'0.44']] as const) {
 
 test('ten sector and menu cycles release listeners and renderers',async({page,browserName})=>{
     test.skip(browserName!=='chromium');
+    // Pending image loads keep their detached panel and its listeners alive.
+    // Compare settled measurements while still exercising rapid open/close cycles.
+    const pendingImages = new Set<import('@playwright/test').Request>();
+    page.on('request', request => { if (request.resourceType() === 'image') pendingImages.add(request); });
+    page.on('requestfinished', request => { pendingImages.delete(request); });
+    page.on('requestfailed', request => { pendingImages.delete(request); });
     await page.goto('/e2e/fixtures/sector-hud.html');
     const cdp=await page.context().newCDPSession(page);
     const samples=[];
     for(let i=0;i<11;i++) {
         await page.getByRole('button',{name:'Sector info · Claim ready'}).click();
         await page.getByRole('button',{name:'Close Sector Info'}).click();
+        if (i === 1 || i === 10) await expect.poll(() => pendingImages.size).toBe(0);
         // Let frame-scheduled appends, observer callbacks and passive cleanup
         // finish before counting retained resources, rather than pending work.
         await page.evaluate(async()=>{await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});
@@ -911,15 +937,60 @@ test('mobile inline information stays expanded when the player returns to the ma
 });
 
 
-for (const width of [390,1366]) test(`Spectate opens live fight and chat and returns to sector at ${width}`,async({page})=>{
-    await page.setViewportSize({width,height:width===390?844:768});
+function spectatorBattle() {
     const battleId='sector-spectator-fixture';
     const fighter=(name:string,pos:number)=>({name,pos,hp:500,maxHp:500,chakra:500,maxChakra:500,stamina:500,maxStamina:500,shield:0,statuses:[],character:{name,level:40,village:'Ashen Leaf Village'}});
     const session={battleId,stateRevision:1,p1:fighter('Shinobi002',10),p2:fighter('RivalNinja',30),round:1,activePlayer:'p1',ap:{p1:100,p2:100},actionsThisTurn:0,cooldowns:{p1:{},p2:{}},log:[],status:'active',winner:null,joined:{p1:true,p2:true},createdAt:Date.now()};
+    return {battleId,session};
+}
+
+test('a spectator recovers the verdict when the stream ends without a final board',async({page})=>{
+    const {battleId,session}=spectatorBattle();
+    const verdict={...session,stateRevision:2,status:'done',winner:'p2'};
+    let finished=false, reads=0, connections=0;
+    let settle!:()=>void;
+    const finish=new Promise<void>(resolve=>{settle=resolve;});
+    await boot(page,8,async()=>{
+        await page.route('**/api/game-state*',route=>route.fulfill({json:{
+            villageStates:{},arenaActiveFights:[{id:'fixture',battleId,title:'Shinobi002 vs RivalNinja',
+                fighters:['Shinobi002','RivalNinja'],mode:'Ranked',startedAt:session.createdAt}],
+        }}));
+        await page.route('**/api/pvp/session?**',route=>{
+            reads++;
+            return route.fulfill({json:finished?verdict:session});
+        });
+        await page.route('**/api/pvp/spectate?**',route=>route.fulfill({json:[]}));
+        await page.route('**/api/pvp/chat?**',route=>route.fulfill({json:[]}));
+        await page.route('**/api/pvp/stream?**',async route=>{
+            connections++;
+            await finish;
+            // The final position never arrived. The stream only announces the result.
+            await route.fulfill({contentType:'text/event-stream',body:'event: end\ndata: {"reason":"session-done"}\n\n'});
+        });
+    });
+    try {
+        await page.getByRole('button',{name:'Spectate Shinobi002'}).click();
+        await expect(page.getByText("Watching Shinobi002's turn · Round 1",{exact:true})).toBeVisible();
+        await expect.poll(()=>connections).toBeGreaterThan(0);
+        await expect.poll(()=>reads).toBeGreaterThanOrEqual(2);
+    } finally {
+        finished=true;
+        settle();
+    }
+    await expect(page.getByText('Spectators receive no rewards.',{exact:true})).toBeVisible({timeout:15_000});
+    expect(reads).toBeGreaterThan(2);
+});
+
+for (const width of [390,1366]) test(`Spectate opens live fight and chat and returns to sector at ${width}`,async({page})=>{
+    await page.setViewportSize({width,height:width===390?844:768});
+    const {battleId,session}=spectatorBattle();
     const mutations:string[]=[];
     const chatPosts:{author:string;text:string;role:string}[]=[];
     const chatMessages=[{author:'RivalNinja',text:'Fixture battle chat is live.',ts:Date.now(),role:'fighter'}];
-    let rejectChat=true;
+    let rejectChat=true, sessionReads=0, joins=0;
+    let parkRead=false, blocked=false;
+    let releaseRead!:()=>void;
+    const release=new Promise<void>(resolve=>{releaseRead=resolve;});
     await boot(page,25,async()=>{
         // Exercise the existing live-poll fallback deterministically.
         await page.addInitScript(()=>Object.defineProperty(window,'EventSource',{value:undefined,configurable:true}));
@@ -927,15 +998,31 @@ for (const width of [390,1366]) test(`Spectate opens live fight and chat and ret
             if(route.request().method()==='POST') mutations.push('game-state');
             return route.fulfill({json:{villageStates:{},arenaActiveFights:[{id:'fixture',battleId,title:'Shinobi002 vs RivalNinja',fighters:['Shinobi002','RivalNinja'],mode:'Ranked',startedAt:Date.now()}]}});
         });
-        await page.route('**/api/pvp/session?**',route=>route.fulfill({json:session}));
-        await page.route('**/api/pvp/spectate?**',route=>route.fulfill({json:[{name:'AuditNinja',joinedAt:Date.now()}]}));
+        await page.route('**/api/pvp/session?**',route=>{
+            // Spectating checks the fight once before navigation. The next
+            // two reads simulate the battle still reaching this replica.
+            sessionReads++;
+            if(sessionReads===2 || sessionReads===3) return route.fulfill({status:404,json:{}});
+            return route.fulfill({json:session});
+        });
+        await page.route('**/api/pvp/spectate?**',route=>{
+            if(route.request().method()==='POST' && route.request().postDataJSON().action==='join') joins++;
+            return route.fulfill({json:[{name:'AuditNinja',joinedAt:Date.now()}]});
+        });
         await page.route('**/api/player/account-status',route=>route.fulfill({json:{ok:true,account:{name:'AuditNinja',guest:false,google:false,hasPassword:true,socialLocked:false}}}));
-        await page.route('**/api/pvp/chat?**',route=>{
+        await page.route('**/api/pvp/chat?**',async route=>{
             if(route.request().method()==='POST') {
                 const body=route.request().postDataJSON() as {author:string;text:string;role:string};
                 chatPosts.push(body);
                 if(rejectChat) return route.fulfill({status:403,json:{error:'Fixture: message refused.'}});
+                if(chatPosts.length===2) return route.fulfill({json:[]});
                 chatMessages.push({...body,ts:Date.now()});
+            } else if(parkRead) {
+                parkRead=false;
+                blocked=true;
+                const oldFeed=[...chatMessages];
+                await release;
+                return route.fulfill({json:oldFeed,headers:{'X-Fixture-Read':'earlier'}});
             }
             return route.fulfill({json:chatMessages});
         });
@@ -959,9 +1046,25 @@ for (const width of [390,1366]) test(`Spectate opens live fight and chat and ret
     await expect(page.getByText('Local spectator test message',{exact:true})).toHaveCount(0);
     rejectChat=false;
     await page.getByRole('button',{name:'Send',exact:true}).click();
-    await expect(page.getByText('Local spectator test message',{exact:true})).toBeVisible();
+    await expect(page.getByText('Message could not be sent. Try again.',{exact:true})).toBeVisible();
+    await expect(compose).toHaveValue('Local spectator test message');
+    await expect(liveChat).toBeVisible();
+    await expect.poll(()=>joins).toBeGreaterThan(0);
+    const previousJoins=joins;
+    parkRead=true;
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(()=>blocked).toBe(true);
+    await expect.poll(()=>joins).toBeGreaterThan(previousJoins);
+    const earlier=page.waitForResponse(r=>r.url().includes('/api/pvp/chat?') && r.headers()['x-fixture-read']==='earlier');
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    const posted=page.getByText('Local spectator test message',{exact:true});
+    await expect(posted).toBeVisible();
     await expect(compose).toHaveValue('');
-    expect(chatPosts).toEqual(Array(2).fill({author:'AuditNinja',text:'Local spectator test message',role:'spectator'}));
+    releaseRead();
+    await (await earlier).finished();
+    await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    expect(await posted.isVisible()).toBe(true);
+    expect(chatPosts).toEqual(Array(3).fill({author:'AuditNinja',text:'Local spectator test message',role:'spectator'}));
     session.stateRevision=2; session.round=2; session.activePlayer='p2';
     await expect(page.getByText("Watching RivalNinja's turn · Round 2",{exact:true})).toBeVisible();
     expect(mutations).toEqual([]);
@@ -1195,4 +1298,137 @@ test('Explore clearly uses the shared fishing and mining allowance at the daily 
     await expect(explore).toHaveAttribute('aria-description', /Explores: 100\/100 daily explores/);
     await page.getByRole('button', { name: 'Sector info · Claim ready', exact: true }).click();
     await expect(page.getByText(/Explores: 100\/100 daily explores/)).toBeVisible();
+});
+
+const traceFixture = '/e2e/fixtures/sector-hud.html?traces';
+const shrine = (total: number, sector = 15) => ({
+    id: sector === 15 ? 'heartwood' : 'tide', name: 'Field shrine', region: 'Grove', theme: 'village', tier: 0,
+    blessing: 'Quiet', lore: 'Rest here', total, weekTotal: total, topWeek: [], lastWeek: null,
+});
+const traces = (total: number, sector = 15) => ({ ok: true, sector, footfallToday: 2, signs: [], mySparked: [], shrine: shrine(total, sector) });
+const paid = { ok: true, ryo: 0, _saveVersion: 2, shrine: shrine(1000) };
+
+test('a late shrine response cannot replace the new visit, even after returning', async ({ page }) => {
+    let pending!: Route;
+    let reads = 0;
+    await page.route('**/api/sector/traces**', route => {
+        const url = new URL(route.request().url());
+        const sector = Number(url.searchParams.get('sector'));
+        return route.fulfill({ json: traces(++reads * 10, sector) });
+    });
+    await page.route('**/api/sector/shrine-offer', route => { pending = route; });
+    await page.goto(traceFixture);
+    const total = page.getByTestId('shrine-total');
+    await expect(total).toHaveText('10');
+    await page.getByRole('button', { name: 'Open shrine' }).click();
+    await page.getByRole('button', { name: 'Offer 1,000', exact: true }).click();
+    await expect.poll(() => Boolean(pending)).toBe(true);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    const travel = page.getByRole('button', { name: 'Travel' });
+    await travel.click();
+    await expect(total).toHaveText('20');
+    await travel.click();
+    await expect(total).toHaveText('30');
+    await pending.fulfill({ json: paid });
+    await expect(page.getByTestId('balance')).toHaveText('0');
+    await expect(total).toHaveText('30');
+});
+
+test('opening the shrine while loading keeps the confirmed offering when the old read finishes', async ({ page }) => {
+    let initial: Route | undefined;
+    await page.route('**/api/sector/traces**', route => {
+        if (!initial) { initial = route; return; }
+        return route.fulfill({ json: traces(0) });
+    });
+    await page.route('**/api/sector/shrine-offer', route => route.fulfill({ json: paid }));
+    await page.goto(traceFixture);
+    await expect.poll(() => Boolean(initial)).toBe(true);
+    await page.getByRole('button', { name: 'Open shrine' }).click();
+    await page.getByRole('button', { name: 'Offer 1,000', exact: true }).click();
+    const total = page.getByTestId('shrine-total');
+    await expect(total).toHaveText('1000');
+    const read = page.waitForResponse(response => response.url().includes('/api/sector/traces'));
+    await initial!.fulfill({ json: traces(0) });
+    await (await read).finished();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(total).toHaveText('1000');
+    await page.getByRole('button', { name: 'Open shrine' }).click();
+    await expect(page.getByRole('dialog')).toContainText('1,000 ryo offered');
+});
+
+test('a shrine preset can retry its original offering with no ryo after reload', async ({ page }) => {
+    const orders: unknown[] = [];
+    await page.route('**/api/sector/traces**', route => route.fulfill({ json: traces(orders.length ? 1000 : 0) }));
+    await page.route('**/api/sector/shrine-offer', route => {
+        orders.push(route.request().postDataJSON());
+        return orders.length === 1 ? route.fulfill({ status: 200, body: '{' }) : route.fulfill({ json: paid });
+    });
+    await page.goto(traceFixture);
+    const open = page.getByRole('button', { name: 'Open shrine' });
+    await expect(page.getByTestId('shrine-total')).toHaveText('0');
+    await open.click();
+    const button = page.getByRole('button', { name: /^(Offer|Retry) 1,000$/ });
+    await button.click();
+    await expect.poll(() => orders.length).toBe(1);
+    await expect(button).toBeEnabled();
+    await page.goto(traceFixture + '&spent');
+    await expect(page.getByTestId('shrine-total')).toHaveText('1000');
+    await open.click();
+    const sheet = page.getByRole('dialog', { name: 'Field shrine' });
+    await expect(sheet).toBeInViewport();
+    expect(await sheet.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return box.left >= -1 && box.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1;
+    })).toBe(true);
+    await expect(page.getByRole('button', { name: 'Offer 100', exact: true })).toBeDisabled();
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect.poll(() => orders.length).toBe(2);
+    expect(orders[1]).toEqual(orders[0]);
+    await expect(page.getByRole('button', { name: 'Offer 1,000', exact: true })).toBeDisabled();
+});
+
+test('per-player sign data and the open shrine stay with the original visitor', async ({ page }) => {
+    let next!: Route;
+    await page.route('**/api/sector/traces**', route => {
+        if (new URL(route.request().url()).searchParams.get('player') === 'Briar') { next = route; return; }
+        return route.fulfill({ json: { ...traces(20), mySparked: ['own'] } });
+    });
+    await page.goto(traceFixture);
+    const total = page.getByTestId('shrine-total');
+    const sparks = page.getByTestId('sparks');
+    await expect(total).toHaveText('20');
+    await expect(sparks).toHaveText('own');
+    await page.getByRole('button', { name: 'Open shrine' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    // Account switches can be initiated by a different part of the app while the panel is open.
+    await page.getByRole('button', { name: 'Switch player' }).evaluate(button => (button as HTMLButtonElement).click());
+    await expect.poll(() => Boolean(next)).toBe(true);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(sparks).toBeEmpty();
+    await expect(total).toHaveText('loading');
+    await next.fulfill({ json: traces(30) });
+    await expect(total).toHaveText('30');
+    await expect(sparks).toBeEmpty();
+});
+
+test('a late shrine response leaves a spark made in the reopened panel intact', async ({ page }) => {
+    let pending!: Route;
+    const sign = { id: 'east', name: 'Reed', text: 'Turn east', tile: 25, at: Date.now(), sparks: 4 };
+    await page.route('**/api/sector/traces**', route => route.fulfill({ json: { ...traces(0), signs: [sign] } }));
+    await page.route('**/api/sector/shrine-offer', route => { pending = route; });
+    await page.route('**/api/sector/trail-sign', route => route.fulfill({ json: { ok: true, sparks: 5 } }));
+    await page.goto(traceFixture);
+    await expect(page.getByTestId('shrine-total')).toHaveText('0');
+    await page.getByRole('button', { name: 'Open shrine' }).click();
+    await page.getByRole('button', { name: 'Offer 1,000', exact: true }).click();
+    await expect.poll(() => Boolean(pending)).toBe(true);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('button', { name: 'Trail signs' }).click();
+    await page.getByTitle('Appreciate this sign').click();
+    await expect(page.getByTitle('You appreciated this')).toHaveText('5');
+    await pending.fulfill({ json: paid });
+    await expect(page.getByTestId('shrine-total')).toHaveText('1000');
+    await expect(page.getByTestId('sparks')).toHaveText('east');
+    await expect(page.getByTitle('You appreciated this')).toBeDisabled();
 });

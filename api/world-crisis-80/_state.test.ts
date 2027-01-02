@@ -81,17 +81,17 @@ describe('The Hollow Gate Reckoning authority', () => {
         const shinobi = await stateApi.recordWorldCrisis80Defense({
             playerName: 'reckoning-defender', village: 'Stormveil Village',
             sourceId: 'hollow-gate-reckoning-v1:stormveil:triad', proofId: 'tower_run_proof_0001',
-            path: 'shinobi', outcome: 'win', now: 2_000,
+            path: 'shinobi', startedAt: 1_500, outcome: 'win', now: 2_000,
         });
         const replay = await stateApi.recordWorldCrisis80Defense({
             playerName: 'reckoning-defender', village: 'Stormveil Village',
             sourceId: 'hollow-gate-reckoning-v1:stormveil:triad', proofId: 'tower_run_proof_0001',
-            path: 'shinobi', outcome: 'win', now: 2_001,
+            path: 'shinobi', startedAt: 1_500, outcome: 'win', now: 2_001,
         });
         const companion = await stateApi.recordWorldCrisis80Defense({
             playerName: 'reckoning-defender', village: 'Stormveil Village',
             sourceId: 'hollow-gate-reckoning-v1:stormveil:pets', proofId: 'showdown_proof_0002',
-            path: 'companion', outcome: 'win', now: 2_002,
+            path: 'companion', startedAt: 1_500, outcome: 'win', now: 2_002,
         });
         assert.equal(shinobi.villages['Stormveil Village'].shinobiDefenses, 1);
         assert.equal(replay.villages['Stormveil Village'].defenses, 1);
@@ -104,3 +104,128 @@ describe('The Hollow Gate Reckoning authority', () => {
         }, { wins: 2, shinobiWins: 1, companionWins: 1 });
     });
 });
+
+it('rejects stale overrides and records the revision actually changed', { concurrency: false }, async () => {
+    const before = await stateApi.readWorldCrisis80Projection();
+    const expected = { expectedRevision: before.revision, expectedRunId: before.runId };
+    const updated = await stateApi.applyWorldCrisis80AdminAction({
+        action: 'set-target', targetPerVillage: 80, ...expected,
+    });
+    assert.equal(updated.targetPerVillage, 80);
+    for (const stale of [expected, { expectedRevision: updated.revision, expectedRunId: 'other-run' }]) {
+        await assert.rejects(stateApi.applyWorldCrisis80AdminAction({
+            action: 'awaken-now', ...stale,
+        }), /changed/i);
+    }
+    const current = await stateApi.readWorldCrisis80Projection();
+    assert.equal(current.status, 'armed');
+    assert.equal(current.revision, updated.revision);
+    const audit = await kv.get<{ before: { revision: number }; after: { revision: number } }[]>('audit:legacy');
+    assert.ok(audit);
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].before.revision, before.revision);
+    assert.equal(audit[0].after.revision, updated.revision);
+});
+
+it('applies only one of two simultaneous edits to the same crisis view', { concurrency: false }, async () => {
+    const before = await stateApi.readWorldCrisis80Projection();
+    const results = await Promise.allSettled([85, 95].map(targetPerVillage =>
+        stateApi.applyWorldCrisis80AdminAction({
+            action: 'set-target', targetPerVillage, expectedRunId: before.runId, expectedRevision: before.revision,
+        })));
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+    const current = await stateApi.readWorldCrisis80Projection();
+    assert.equal(current.revision, before.revision + 1);
+    assert.ok([85, 95].includes(current.targetPerVillage));
+});
+
+it('can retry a refused village write without losing or repeating its defense', { concurrency: false }, async context => {
+    const fight = {
+        playerName: 'reckoning-halcyon', village: 'Stormveil Village', path: 'companion',
+        sourceId: 'hollow-gate-reckoning-v1:stormveil:pets', proofId: 'showdown:proof_abort_99',
+        outcome: 'win', startedAt: 3_500, now: 4_000,
+    } as const;
+    await stateApi.applyWorldCrisis80AdminAction({ action: 'awaken-now', now: 3_000 });
+    const key = stateApi.WORLD_CRISIS_80_STATE_KEY;
+    let refused = false;
+    function failOnce(k: string) {
+        if (k === key && !refused) {
+            refused = true;
+            throw new Error('defense interrupted');
+        }
+    }
+    const set = kv.set.bind(kv);
+    const cas = kv.compareSet.bind(kv);
+    context.mock.method(kv, 'set', async (...args: Parameters<typeof set>) => {
+        failOnce(args[0]);
+        return set(...args);
+    });
+    context.mock.method(kv, 'compareSet', async (...args: Parameters<typeof cas>) => {
+        failOnce(args[0]);
+        return cas(...args);
+    });
+    await assert.rejects(stateApi.recordWorldCrisis80Defense(fight), /defense interrupted/);
+    assert.equal((await stateApi.readWorldCrisis80Projection()).totalDefenses, 0);
+    const recovered = await stateApi.recordWorldCrisis80Defense(fight);
+    assert.equal(recovered.totalCompanionDefenses, 1);
+    assert.equal(recovered.topDefenders[0].wins, 1);
+    const replay = await stateApi.recordWorldCrisis80Defense(fight);
+    assert.equal(replay.totalCompanionDefenses, 1);
+    assert.equal(replay.revision, recovered.revision);
+    assert.equal((await kv.get<{ runId: string }>(`${key}:proof:${fight.proofId}`))?.runId, recovered.runId);
+});
+
+it('projects only the twelve public leaders and keeps defense receipts out of the response', () => {
+    const state = stateApi.newWorldCrisis80State(1_000);
+    state.appliedProofIds = ['internal_receipt'];
+    for (let index = 0; index < 15; index++) {
+        state.contributors['witness' + index] = {
+            player: 'witness' + index, village: 'Stormveil Village', wins: index + 1, lastAt: 1_200, shinobiWins: index + 1, companionWins: 0,
+        };
+    }
+    const result = stateApi.projectWorldCrisis80State(state);
+    assert.equal(result.topDefenders.length, 12);
+    assert.equal(result.topDefenders[0].player, 'witness14');
+    assert.equal(Object.hasOwn(result, 'contributors'), false);
+    assert.equal(Object.hasOwn(result, 'appliedProofIds'), false);
+    assert.doesNotMatch(JSON.stringify(result), /internal_receipt|"witness0"/);
+    assert.equal(Object.keys(state.contributors).length, 15);
+    assert.deepEqual(state.appliedProofIds, ['internal_receipt']);
+});
+
+for (const atomic of [true, false]) {
+    it(`losing a defense write acknowledgement preserves one credited win (batch support ${atomic})`, { concurrency: false }, async context => {
+        const fight = {
+            playerName: 'reckoning-cedar', village: 'Stormveil Village', path: 'shinobi',
+            sourceId: 'hollow-gate-reckoning-v1:stormveil:triad', proofId: 'tower:proof_no_reply_100',
+            outcome: 'win', startedAt: 5_200, now: 6_000,
+        } as const;
+        await stateApi.applyWorldCrisis80AdminAction({ action: 'awaken-now', now: 5_000 });
+        const key = stateApi.WORLD_CRISIS_80_STATE_KEY;
+        const descriptor = Object.getOwnPropertyDescriptor(kv, 'compareSetMany');
+        assert.ok(descriptor);
+        if (!atomic) kv.compareSetMany = undefined;
+        const cas = kv.compareSet.bind(kv);
+        let lost = false;
+        context.mock.method(kv, 'compareSet', async (...args: Parameters<typeof cas>) => {
+            const written = await cas(...args);
+            if (written && args[0] === key && !lost) {
+                lost = true;
+                throw new Error('defense acknowledgement lost');
+            }
+            return written;
+        });
+        try {
+            await stateApi.readWorldCrisis80ProjectionCached();
+            await assert.rejects(stateApi.recordWorldCrisis80Defense(fight), /defense acknowledgement lost/);
+            const updated = await stateApi.readWorldCrisis80ProjectionCached();
+            assert.equal(updated.totalShinobiDefenses, 1);
+            const replay = await stateApi.recordWorldCrisis80Defense(fight);
+            assert.equal(replay.totalShinobiDefenses, 1);
+            assert.equal(replay.revision, updated.revision);
+            assert.deepEqual(replay.topDefenders.map(d => d.wins), [1]);
+        } finally {
+            Object.defineProperty(kv, 'compareSetMany', descriptor);
+        }
+    });
+}

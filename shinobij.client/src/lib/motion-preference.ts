@@ -88,11 +88,41 @@ function apply(): void {
     if (enabled) document.documentElement.classList.add('lite-fx');
 }
 
+const motionListeners = new Set<() => void>();
+let deviceMotion: MediaQueryList | undefined;
+
+function notifyMotion(): void {
+    for (const notify of motionListeners) notify();
+}
+
+function watchDeviceMotion(): void {
+    deviceMotion?.removeEventListener?.('change', notifyMotion);
+    deviceMotion = undefined;
+    if (enabled || !motionListeners.size || typeof window === 'undefined') return;
+    deviceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    deviceMotion?.addEventListener?.('change', notifyMotion);
+}
+
+/** Long-lived map actors share one device listener. The game setting takes precedence. */
+export function subscribeMotionPreference(notify: () => void): () => void {
+    motionListeners.add(notify);
+    if (motionListeners.size === 1) watchDeviceMotion();
+    return () => {
+        motionListeners.delete(notify);
+        if (!motionListeners.size) watchDeviceMotion();
+    };
+}
+
 /** Save the setting and apply it now. Effects already on screen may finish; the next screen follows it. */
 export function setReduceMotion(on: boolean): void {
+    const changed = enabled !== on;
     enabled = on;
     try { localStorage.setItem(STORAGE_KEY, on ? '1' : '0'); } catch { /* private mode */ }
     apply();
+    if (changed) {
+        watchDeviceMotion();
+        notifyMotion();
+    }
 }
 
 // At import, before any other module can read the device setting.

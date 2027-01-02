@@ -200,7 +200,7 @@ export async function claimTideContract(slug: string, contractId: unknown, now =
         const fingerprint = `coast-tide-contract:${week}:${def.id}:${TIDE_CONTRACT_TIDE_COINS}:${TIDE_CONTRACT_STANDING}`;
         const saved = await mutatePlayerSave(slug, ({ character }) => {
             const seen = inspectSettlementReceipt(character, requestId, fingerprint);
-            if (seen.status === 'replay') return { ok: true as const, character, value: { balance: null as number | null, faction: null as CoastFaction | null } };
+            if (seen.status === 'replay') return { ok: true as const, write: false, character, value: { balance: null as number | null, faction: null as CoastFaction | null } };
             if (seen.status !== 'fresh') return { ok: false as const, status: 409, error: 'The contract payout receipt could not be read.' };
             const faction = cleanCoastPledge(character.coastPledge)?.faction;
             if (!faction) return { ok: false as const, status: 403, error: 'Only pledged players are paid for contracts.' };

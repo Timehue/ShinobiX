@@ -104,6 +104,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return {
                     ok: true as const,
                     character,
+                    write: false,
                     value: action === 'settle'
                         ? { outcome: replay.outcome, reward: replay.reward, milestone: replay.milestone, run: replayRun, replayed: true }
                         : { creditedXp: replay.creditedXp, creditedRyo: replay.creditedRyo, abandoned: action === 'abandon', replayed: true },

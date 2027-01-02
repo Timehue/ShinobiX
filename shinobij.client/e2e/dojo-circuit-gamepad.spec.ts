@@ -86,3 +86,51 @@ test('controller can enter Card Clash from the live Dojo Circuit without touch i
     await expect(tutorial).toHaveCount(0);
     await expect(page.getByRole('heading', { name: /Shinobi Chronicle Showdown/ })).toBeVisible();
 });
+
+test('the Circuit protects a waiting win and offers a refresh for automatic combat seals', async ({ page }) => {
+    test.setTimeout(120_000);
+    const now = Date.now();
+    const save = uiAuditSave();
+    save.character = { ...save.character, starterCardsClaimed: true };
+    const runtime = await installUiAuditRuntime(page, save);
+    const entrant = { id: 'audit', name: save.character.name, village: save.character.village, joinedAt: now - 30_000, seals: [] };
+    const event = {
+        id: 'qa-trial-recovery', name: 'Lantern Trials', startsAt: now - 60_000, endsAt: now + 3_600_000,
+        createdAt: now - 3_600_000, featured: 'cards', entrants: [entrant],
+    };
+    const openedAt = now - 25_000;
+    const proof = { matchId: 'card-result-001', startedAt: now - 20_000, finishedAt: now - 1000 };
+    const card = { discipline: 'cards', openedAt, verifiedVictory: proof };
+    const combat = { discipline: 'combat', openedAt: now };
+    const commands: Record<string, unknown>[] = [];
+    let reads = 0;
+    await page.route('**/api/dojo-circuit/event*', route => {
+        if (route.request().method() === 'POST') commands.push(route.request().postDataJSON());
+        else reads++;
+        return route.fulfill({ json: {
+            enabled: true, event, history: [], serverNow: now, attempt: commands.length ? combat : card,
+        } });
+    });
+    await expectUiAuditBoot(page, runtime, 'dojoCircuit');
+    const passport = page.locator('.dc-check-in');
+    await expect(passport).toContainText('victory verified');
+    const leave = passport.getByRole('button', { name: 'Leave trial' });
+    await leave.click();
+    const dialog = page.getByRole('alertdialog', { name: 'Leave trial' });
+    await expect(dialog).toContainText('lose Circuit credit');
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeFocused();
+    await cancel.click();
+    expect(commands).toHaveLength(0);
+    await leave.click();
+    await dialog.getByRole('button', { name: 'Leave trial' }).click();
+    await expect(passport).toContainText('automatically');
+    expect(commands).toEqual([{
+        action: 'leaveTrial', eventId: event.id, discipline: 'cards', expectedOpenedAt: openedAt, expectedVictoryId: proof.matchId,
+    }]);
+    await expect(passport.getByRole('button', { name: 'Record my victory' })).toHaveCount(0);
+    const before = reads;
+    await passport.getByRole('button', { name: 'Refresh passport' }).click();
+    await expect.poll(() => reads).toBeGreaterThan(before);
+    expect(commands).toHaveLength(1);
+});

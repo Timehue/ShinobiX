@@ -47,7 +47,7 @@ export const SPIRE_BOSS_META: Record<SpireBossKey, SpireBossMeta> = {
     },
     ravager: {
         key: "ravager", name: "Pit Ravager", mechanic: "summon", mechanicLabel: "Summoner",
-        blurb: "Summons more enemies at every phase. Control the adds or be overwhelmed.",
+        blurb: "Each phase brings reinforcements. Use area jutsu to hit the Ravager and nearby guards together.",
         accent: "#fb7185", glow: "rgba(251,113,133,0.45)", emoji: "",
         targetMode: "lowest-hp", strike: { kind: "nova", pct: 7, radius: 1, everyRounds: 4, firstRound: 4 },
     },
@@ -59,19 +59,19 @@ export const SPIRE_BOSS_META: Record<SpireBossKey, SpireBossMeta> = {
     },
     stormcaller: {
         key: "stormcaller", name: "Stormglass Matriarch", mechanic: "summon", mechanicLabel: "Tempest Conclave",
-        blurb: "Calls ranged storm shades and blankets clustered supports with a wide lightning volley.",
+        blurb: "Ranged shades join the fight. Spread out around your support fighters before the lightning volley.",
         accent: "#67e8f9", glow: "rgba(34,211,238,0.48)", emoji: "elementLightning",
         targetMode: "support", strike: { kind: "volley", pct: 6, radius: 2, everyRounds: 4, firstRound: 4 },
     },
     "mirror-shogun": {
         key: "mirror-shogun", name: "Mirror Shogun", mechanic: "bulwark", mechanicLabel: "Hall of Reflections",
-        blurb: "Mirror guards sustain its bulwark while phase aegis and glass pillars reshape the arena.",
+        blurb: "The Shogun takes half damage while a mirror guard lives. Clear the guards first, then watch for new shields and pillars.",
         accent: "#e5e7eb", glow: "rgba(248,113,113,0.38)", emoji: "",
         targetMode: "squishiest", strike: { kind: "slam", pct: 7, radius: 2, everyRounds: 4, firstRound: 4 },
     },
     "void-emperor": {
         key: "void-emperor", name: "Emperor of the Last Eclipse", mechanic: "enrage", mechanicLabel: "Final Eclipse",
-        blurb: "Controller heralds, phase shields, a wide recurring nova, and a late closing ring define the apex fight.",
+        blurb: "Focus the heralds early. Dodge the marked nova, break the Emperor’s shields and stay inside the closing ring.",
         accent: "#c084fc", glow: "rgba(192,132,252,0.5)", emoji: "biomeShadow",
         targetMode: "support", strike: { kind: "nova", pct: 8, radius: 2, everyRounds: 3, firstRound: 3 },
     },

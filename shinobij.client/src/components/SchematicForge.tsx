@@ -4,19 +4,18 @@ import type { GameItem } from '../types/combat';
 import { SchematicChoice, SchematicOdds } from './SchematicParts';
 import { CraftIngredientChecklist } from './CraftIngredientChecklist';
 import { craftChecklistRows } from '../lib/craft-ingredient-checklist';
-import { buildSchematicServer } from '../lib/craft-api';
-import { equipmentSlotLabel } from '../lib/equipment';
+import { buildSchematicServer, pendingSchematicOrder } from '../lib/craft-api';
+import { consolidateItemBonuses, equipmentSlotLabel } from '../lib/equipment';
+import { formatItemBonus } from '../lib/item-presentation';
 import { planSchematicMaterials, SCHEMATIC_BUILD_FEE, schematicIngredients } from '../../../shared/schematic-recipes';
 import {
     allSchematicItems, SCHEMATIC_KINDS, SCHEMATIC_LEVEL, SCHEMATIC_TIERS, SCHEMATIC_WEAPON_STATS, STAT_SEAL_ID,
-    schematicArmorSlots, schematicItemId,
+    schematicArmorSlots, schematicItemId, schematicStatLabel,
     type SchematicArmorSlot, type SchematicKind, type SchematicTier, type SchematicWeaponStat,
 } from '../../../shared/schematic-roll';
 
 const title = (value: string) => value[0].toUpperCase() + value.slice(1);
-const statLabel = (stat: string) => title(stat.replace(/Offense$|Defense$/, ''));
 const effectLabel = (effect: string) => effect === 'Lifesteal' ? 'Life Steal' : effect;
-const bonusLabel = (key: string) => title(key.replace(/([A-Z])/g, ' $1').toLowerCase());
 
 /** The rolled numbers of a finished piece, one per row. */
 function builtRows(item: GameItem): [string, string][] {
@@ -26,7 +25,7 @@ function builtRows(item: GameItem): [string, string][] {
             ['Damage EP', String(item.weaponEp)], ['Range', String(item.weaponRange)]);
     }
     if (item.armorReduction != null) rows.push(['Protection', `${Math.round(item.armorReduction * 1000) / 10}%`]);
-    for (const [key, value] of Object.entries(item.bonuses ?? {})) rows.push([bonusLabel(key), `+${value}`]);
+    for (const { stat, value } of consolidateItemBonuses(item.bonuses)) rows.push([stat, formatItemBonus(stat, value)]);
     return rows;
 }
 
@@ -45,6 +44,21 @@ type Props = {
 
 /** Armor worn on the hands is a pair of gloves; the slot's own label is about weapons. */
 const pieceLabel = (slot: Parameters<typeof equipmentSlotLabel>[0]) => slot === 'hand' ? 'Gloves' : equipmentSlotLabel(slot);
+
+// Search legal choices, including any just consumed by the build. A refreshed
+// save may have no schematic, Stat Seal, or materials left to select.
+function pendingBuild(player: string, tier: SchematicTier, kind: SchematicKind) {
+    for (const entry of allSchematicItems()) {
+        if (entry.tier !== tier || entry.kind !== kind) continue;
+        const id = schematicItemId(tier, kind, entry.effect);
+        const slots = kind === 'armor' ? schematicArmorSlots(tier, entry.effect) : [null];
+        const stats = kind === 'weapon' ? ['', ...SCHEMATIC_WEAPON_STATS] as const : [''] as const;
+        for (const slot of slots) for (const stat of stats) {
+            const requestId = pendingSchematicOrder(player, id, { slot: slot ?? undefined, stat });
+            if (requestId) return { id, slot, stat, requestId };
+        }
+    }
+}
 
 /**
  * The Crafter's schematic builds (owner rulings 2026-12-23). Rare, epic,
@@ -66,12 +80,12 @@ export function SchematicForge({ kind, character, ownedCount, itemImage, itemNam
     const seals = ownedCount(STAT_SEAL_ID);
     const level = Math.max(1, Math.floor(Number(character.level) || 1));
 
-    async function build(schematicId: string, slot: SchematicArmorSlot | null, stat: SchematicWeaponStat | '') {
+    async function build(schematicId: string, slot: SchematicArmorSlot | null, stat: SchematicWeaponStat | '', retryId?: string) {
         if (!begin()) return;
         setError('');
         setBuilt(null);
         try {
-            const result = await buildSchematicServer(character.name, schematicId, { ...(slot ? { slot } : {}), ...(stat ? { stat } : {}) });
+            const result = await buildSchematicServer(character.name, schematicId, { ...(slot ? { slot } : {}), ...(stat ? { stat } : {}) }, retryId);
             if (!result.character) { setError(result.error || 'The build failed.'); return; }
             onBuilt(result.character, result._saveVersion, result.item ?? null);
             setReplayed(Boolean(result.replayed));
@@ -105,6 +119,20 @@ export function SchematicForge({ kind, character, ownedCount, itemImage, itemNam
             </p>
             <div className="cf-grid">
                 {tiers.map((tier) => {
+                    const pending = pendingBuild(character.name, tier, kind);
+                    if (pending) return (
+                        <div key={tier} className="cf-card" data-rarity={tier} data-testid={`schematic-card-${tier}`}>
+                            <strong className="sf-name">{itemName(pending.id)}</strong>
+                            <p>{pending.slot ? pieceLabel(pending.slot) : pending.stat ? schematicStatLabel(pending.stat) + ' · Stat Seal' : 'Random stat'}</p>
+                            <p>The forge hasn’t confirmed this build. Retrying uses the original order. A finished piece costs nothing more.</p>
+                            <div className="sf-build">
+                                <p className="sf-fee"><span>Original fee</span><b>{SCHEMATIC_BUILD_FEE[tier].toLocaleString()} ryo</b></p>
+                                <button disabled={busy} onClick={() => build(pending.id, pending.slot, pending.stat, pending.requestId)}>
+                                    {busy ? 'Building…' : 'Retry build'}
+                                </button>
+                            </div>
+                        </div>
+                    );
                     const owned = allSchematicItems()
                         .filter(entry => entry.tier === tier && entry.kind === kind)
                         .map(entry => ({ ...entry, id: schematicItemId(tier, kind, entry.effect) }))
@@ -143,12 +171,12 @@ export function SchematicForge({ kind, character, ownedCount, itemImage, itemNam
                             {chosen && kind === 'weapon' && seals > 0 && (
                                 <SchematicChoice legend="Stat" hint={`Choosing one spends a Stat Seal. You hold ${seals}.`} value={stat}
                                     onChange={value => setStats({ ...stats, [tier]: value as SchematicWeaponStat | '' })}
-                                    options={[{ value: '', label: 'Random' }, ...SCHEMATIC_WEAPON_STATS.map(option => ({ value: option, label: statLabel(option) }))]} />
+                                    options={[{ value: '', label: 'Random' }, ...SCHEMATIC_WEAPON_STATS.map(option => ({ value: option, label: schematicStatLabel(option) }))]} />
                             )}
                             <CraftIngredientChecklist rows={rows} art={itemImage} />
                             <details className="sf-odds">
                                 <summary>Roll odds</summary>
-                                <SchematicOdds tier={tier} kind={kind} />
+                                <SchematicOdds tier={tier} kind={kind} effect={chosen?.effect} slot={slot} stat={stat || null} />
                             </details>
                             <div className="sf-build">
                                 <p className="sf-fee"><span>Build fee</span><b>{fee.toLocaleString()} ryo</b></p>

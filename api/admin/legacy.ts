@@ -1,19 +1,21 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
+import { isDeepStrictEqual } from 'node:util';
 import { kv } from '../_storage.js';
+import { storyKeyFor, type StoryRecord } from '../_story-record.js';
 import { cors, safeName } from '../_utils.js';
 import { isFullAdmin } from '../_auth.js';
 import { withKvLock, LockContendedError } from '../_lock.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import { getLegacyStats, legacyStatsKey, legacyEventsKey, appendLegacyEvent, legacyEnabled, LEGACY_SUSPECTS_KEY, type LegacyEvent, type LegacyStats } from '../_legacy-track.js';
-import { evaluateAllLegacies, getLegacyOverlay, LEGACY_OVERLAY_KEY, type LegacyOverlay } from '../_legacy-score.js';
+import { evaluateAllLegacies, LEGACY_OVERLAY_KEY, type LegacyOverlay } from '../_legacy-score.js';
 import { LEGACY_BY_ID, LEGACY_DEFS } from '../_legacy-defs.js';
 import { legacyAcceptedKey, legacyTrialKey, type CharacterLegacy } from '../_legacy-core.js';
 import { currentEraNumber } from '../_era.js';
 import { recordAudit } from '../_audit.js';
 import { updateHallEntry, readHallEntries, announce } from '../_announce.js';
 import { isKnownEarnedTitle } from '../_titles-registry.js';
-import { getEraViews, getEraState, checkEraUnlocks, unlockEra, ERA_STATE_KEY, ERA_BY_ID } from '../_era.js';
+import { EraStatusChanged, effectiveRequired, effectiveStatus, getEraViews, getEraState, checkEraUnlocks, unlockEra, ERA_STATE_KEY, ERA_BY_ID } from '../_era.js';
 import type { EraMetric, EraStatus } from '../_era-defs.js';
 import { CUSTOM_TITLE_LOG_KEY, type CustomTitleLogEntry } from '../_titles-registry.js';
 import { sageMetricKey } from '../legacy/sage.js';
@@ -36,6 +38,55 @@ import { recordEconomySaveDeltas } from '../_economy.js';
  */
 
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+class SelectionChanged extends Error {
+    constructor() {
+        super('The selected record has changed. Refresh and review it again.');
+    }
+}
+
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+function validOverlay(value: unknown): value is LegacyOverlay {
+    if (!object(value) || Object.keys(value).some(k => !['disabled', 'thresholds', 'sage'].includes(k))) return false;
+    if (value.disabled !== undefined && (!Array.isArray(value.disabled)
+        || value.disabled.some(id => typeof id !== 'string' || !LEGACY_BY_ID.has(id)))) return false;
+    if (value.thresholds !== undefined) {
+        if (!object(value.thresholds)) return false;
+        for (const [id, floors] of Object.entries(value.thresholds)) {
+            const def = LEGACY_BY_ID.get(id);
+            if (!def || !object(floors)) return false;
+            const stats = new Set<string>(def.reqs.flatMap(r => 'stat' in r ? [r.stat] : r.anyOf.map(f => f.stat)));
+            for (const [key, n] of Object.entries(floors)) {
+                if (!stats.has(key) || typeof n !== 'number' || !Number.isFinite(n) || n < 0) return false;
+            }
+        }
+    }
+    if (value.sage !== undefined) {
+        if (!object(value.sage)) return false;
+        for (const [key, n] of Object.entries(value.sage)) {
+            if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return false;
+            if (key === 'baseChance' || key === 'pityPerDay') {
+                if (n > 1) return false;
+            } else if (['guaranteeDays', 'dailyRollCap', 'declineCooldownDays'].includes(key)) {
+                if (!Number.isSafeInteger(n)) return false;
+            } else return false;
+        }
+    }
+    return true;
+}
+
+// An editor must distinguish a missing overlay from a failed read. The
+// gameplay fallback would let a temporary read failure erase live settings.
+async function readTuning() {
+    const saved = await kv.get<LegacyOverlay>(LEGACY_OVERLAY_KEY);
+    if (saved != null && !object(saved)) throw new Error('Unreadable Legacy overlay.');
+    return saved ?? {};
+}
+
+function wholeNumber(value: unknown) {
+    if (typeof value === 'string' && /^[0-9]+$/.test(value.trim())) value = Number(value);
+    return typeof value === 'number' && Number.isSafeInteger(value) ? value : NaN;
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -61,7 +112,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // codex intentionally omits both; authenticated admins receive the
         // complete roster here for correction and tuning tools.
         if (action === 'definitions') {
-            return res.status(200).json({ definitions: LEGACY_DEFS });
+            return res.status(200).json({ definitions: LEGACY_DEFS, enabled: legacyEnabled() });
         }
 
         if (action === 'view' || action === 'recalc') {
@@ -70,10 +121,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const rec = await kv.get<Record<string, unknown>>(`save:${player}`);
             const char = (rec?.character ?? null) as Record<string, unknown> | null;
             if (!char) return res.status(404).json({ error: 'Save not found.' });
-            const stats = await getLegacyStats(player, char);
-            const overlay = await getLegacyOverlay();
+            const [stats, overlay, story] = await Promise.all([
+                getLegacyStats(player, char), readTuning(), kv.get<StoryRecord>(storyKeyFor(player)),
+            ]);
             const evals = evaluateAllLegacies(stats, {
-                level: num(char.level), village: typeof char.village === 'string' ? char.village : null, overlay,
+                level: num(char.level), village: typeof char.village === 'string' ? char.village : null, overlay, storyLanes: story?.lanes ?? null,
             });
             const [offer, trial, sealed, events] = await Promise.all([
                 kv.get(`legacy:sage-offer:${player}`),
@@ -106,12 +158,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             const out = await withKvLock<{ status: number; body: unknown }>(`legacy:accept:${player}`, async () => {
                 const prev = await kv.get<{ legacyId: string }>(legacyAcceptedKey(player));
+                if (body.expectedSeal !== undefined && body.expectedSeal !== (prev?.legacyId ?? null)) throw new SelectionChanged();
                 // Stamp the world era, matching the player-accept path (sage.ts) so an
                 // admin-corrected legacy isn't left with a blank era-of-origin.
                 const eraBorn = legacyId === null ? undefined : await currentEraNumber();
                 // The correction sets a value rather than adding to one, so
                 // re-running it after a lost compare-and-set lands it once.
                 const saved = await retryOnSaveVersionConflict(() => mutatePlayerSave<null>(player, ({ character: char }) => {
+                    if (body.expectedLegacy !== undefined && !isDeepStrictEqual(body.expectedLegacy, char.legacy ?? null)) {
+                        throw new SelectionChanged();
+                    }
                     const now = Date.now();
                     const legacy: CharacterLegacy | null = legacyId === null ? null : {
                         legacyId, stage: 1, acceptedAt: now, eraBorn, titles: [],
@@ -144,16 +200,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         if (action === 'get-overlay') {
-            return res.status(200).json({ overlay: await getLegacyOverlay() });
+            return res.status(200).json({ overlay: await readTuning() });
         }
 
         if (action === 'set-overlay') {
-            const overlay = (body.overlay ?? {}) as LegacyOverlay;
-            if (typeof overlay !== 'object' || Array.isArray(overlay)) {
-                return res.status(400).json({ error: 'Overlay must be an object.' });
+            const overlay = body.overlay;
+            if (!validOverlay(overlay)) {
+                return res.status(400).json({ error: 'Check the Legacy IDs, requirement names, nonnegative thresholds, odds and whole-number limits.' });
             }
-            const before = await getLegacyOverlay();
-            await kv.set(LEGACY_OVERLAY_KEY, overlay);
+            const before = await withKvLock(LEGACY_OVERLAY_KEY, async () => {
+                const previous = await readTuning();
+                if (body.expectedOverlay !== undefined && !isDeepStrictEqual(body.expectedOverlay, previous)) throw new SelectionChanged();
+                if (await kv.set(LEGACY_OVERLAY_KEY, overlay) !== 'OK') throw new Error('Legacy overlay was not committed.');
+                return previous;
+            }, { failClosed: true });
             await recordAudit({
                 actor: 'admin', domain: 'legacy', action: 'legacy.overlay-set',
                 before, after: overlay,
@@ -183,16 +243,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
             if (!player) return res.status(400).json({ error: 'Missing player.' });
             if (!reason) return res.status(400).json({ error: 'A reason is required.' });
-            const cleared = await withKvLock(legacyStatsKey(player), async () => {
+            // Match the tracker lock order. A new flag cannot arrive between
+            // clearing this player's counters and retiring the reviewed row.
+            const cleared = await withKvLock(legacyStatsKey(player), () => withKvLock(LEGACY_SUSPECTS_KEY, async () => {
+                const suspects = (await kv.get<Array<{ player: string; ts: number }>>(LEGACY_SUSPECTS_KEY)) ?? [];
+                if (!Array.isArray(suspects)) throw new Error('Unreadable Legacy review queue.');
+                if (body.expectedAt !== undefined && suspects.find(s => s.player === player)?.ts !== body.expectedAt) {
+                    throw new SelectionChanged();
+                }
                 const stats = await kv.get<LegacyStats>(legacyStatsKey(player));
-                if (!stats) return true;
-                return kv.compareSet(legacyStatsKey(player), stats, { ...stats, suspicionFlags: 0, ringFlagAt: 0, recentWinTargets: [] });
-            }, { failClosed: true });
-            if (!cleared) return res.status(503).json({ error: 'Legacy activity changed during this correction. Please retry.' });
-            await withKvLock(LEGACY_SUSPECTS_KEY, async () => {
-                const suspects = (await kv.get<Array<{ player: string }>>(LEGACY_SUSPECTS_KEY)) ?? [];
-                await kv.set(LEGACY_SUSPECTS_KEY, (Array.isArray(suspects) ? suspects : []).filter((s) => s.player !== player));
-            }, { ttlSec: 5 });
+                if (stats && !await kv.compareSet(legacyStatsKey(player), stats,
+                    { ...stats, suspicionFlags: 0, ringFlagAt: 0, recentWinTargets: [] })) return false;
+                return await kv.set(LEGACY_SUSPECTS_KEY, suspects.filter(s => s.player !== player)) === 'OK';
+            }, { ttlSec: 5, failClosed: true }), { failClosed: true });
+            if (!cleared) return res.status(503).json({ error: 'Could not confirm the review. Refresh and retry.' });
             await recordAudit({ actor: 'admin', domain: 'legacy', action: 'legacy.clear-suspicion', entityType: 'player', entityId: player, reason });
             return res.status(200).json({ ok: true });
         }
@@ -208,7 +272,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // endpoint, which returns [] while ENABLE_LEGACY is off — corrections
         // must survive a rollback (final-gate finding).
         if (action === 'hall-list') {
-            const entries = await readHallEntries({ includeHidden: true, limit: 200 });
+            const entries = await readHallEntries({ includeHidden: true, limit: 200, strict: true });
             return res.status(200).json({ entries });
         }
 
@@ -237,6 +301,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const revoked = await retryOnSaveVersionConflict(() => mutatePlayerSave<{ status: number; body: unknown }>(player, ({ character: char }) => {
                 const previous = String(char.customTitle ?? '');
                 if (!previous) return { ok: true, write: false, character: char, value: { status: 200, body: { ok: false, reason: 'no-title' } } };
+                if (body.expectedTitle !== undefined && body.expectedTitle !== previous) throw new SelectionChanged();
                 const updated = {
                     ...char,
                     customTitle: '',
@@ -333,6 +398,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             await withKvLock(ERA_STATE_KEY, async () => {
                 const state = await getEraState();
+                if (body.expectedStatus !== undefined && body.expectedStatus !== effectiveStatus(def, state.overrides[eraId])) throw new SelectionChanged();
                 state.overrides[eraId] = { ...state.overrides[eraId], status: status as EraStatus };
                 if (await kv.set(ERA_STATE_KEY, state) !== 'OK') throw new Error('Era status was not committed.');
             }, { failClosed: true });
@@ -343,7 +409,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (action === 'era-set-milestone') {
             const eraId = String(body.eraId ?? '');
             const metric = String(body.metric ?? '') as EraMetric;
-            const required = Math.floor(num(body.required));
+            const required = wholeNumber(body.required);
             const def = ERA_BY_ID.get(eraId);
             if (!def) return res.status(400).json({ error: 'Unknown era.' });
             if (!def.milestones.some((m) => m.metric === metric)) return res.status(400).json({ error: 'Unknown metric for this era.' });
@@ -351,6 +417,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             await withKvLock(ERA_STATE_KEY, async () => {
                 const state = await getEraState();
                 const prev = state.overrides[eraId] ?? {};
+                if (body.expectedStatus !== undefined && body.expectedStatus !== effectiveStatus(def, prev)) throw new SelectionChanged();
+                if (body.expectedRequired !== undefined && body.expectedRequired !== effectiveRequired(def, metric, prev)) throw new SelectionChanged();
                 state.overrides[eraId] = {
                     ...prev,
                     milestoneOverrides: { ...prev.milestoneOverrides, [metric]: required },
@@ -370,15 +438,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!def) return res.status(400).json({ error: 'Unknown era.' });
             if (!reason) return res.status(400).json({ error: 'A reason is required to force an era unlock.' });
             const player = body.player ? safeName(String(body.player)) : '';
-            const did = await unlockEra(def, player ? { player, village: typeof body.village === 'string' ? body.village : undefined, ts: Date.now() } : null, 'admin');
+            const did = await unlockEra(def, player ? { player, village: typeof body.village === 'string' ? body.village : undefined, ts: Date.now() } : null, 'admin', body.expectedStatus);
             await recordAudit({ actor: 'admin', domain: 'legacy', action: 'era.force-unlock', entityType: 'era', entityId: eraId, reason, meta: { credited: player || null, applied: did } });
             return res.status(200).json({ ok: true, applied: did });
         }
 
         if (action === 'hall-correct') {
-            const entryId = Math.floor(num(body.entryId));
+            const entryId = wholeNumber(body.entryId);
             const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-            if (!entryId) return res.status(400).json({ error: 'Missing entryId.' });
+            if (!(entryId > 0)) return res.status(400).json({ error: 'Missing entryId.' });
             if (!reason) return res.status(400).json({ error: 'A reason is required for hall corrections.' });
             const status = typeof body.status === 'string' ? body.status : undefined;
             if (status && !['active', 'corrected', 'revoked', 'hidden'].includes(status)) {
@@ -387,7 +455,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const patch: Record<string, unknown> = {};
             if (status) patch.status = status;
             if (typeof body.correctionNote === 'string') patch.correctionNote = body.correctionNote.slice(0, 300);
-            const updated = await updateHallEntry(entryId, patch);
+            if (!Object.keys(patch).length) return res.status(400).json({ error: 'No Hall correction was supplied.' });
+            const updated = await updateHallEntry(entryId, patch, body.expectedStatus);
+            if (!updated && body.expectedStatus !== undefined) throw new SelectionChanged();
             if (!updated) return res.status(404).json({ error: 'Entry not found.' });
             await recordAudit({
                 actor: 'admin', domain: 'legacy', action: 'hall.correct',
@@ -398,6 +468,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         return res.status(400).json({ error: 'Unknown action.' });
     } catch (err) {
+        if (err instanceof SelectionChanged || err instanceof EraStatusChanged) return res.status(409).json({ error: err.message });
         if (err instanceof LockContendedError || isPlayerSaveVersionConflict(err)) {
             return res.status(503).json({ error: 'Contended — please retry.' });
         }

@@ -90,7 +90,17 @@ def build_release(client, content, expected_count=BUNDLED_MODEL_COUNT, cinderhol
         folder = (content / slug).resolve()
         if not portrait.is_relative_to(client) or not folder.is_relative_to(content):
             raise ValueError("Model input leaves its source directory")
-        if digest(portrait.read_bytes()) != pin["portraitSha256"]:
+        # A repainted dialogue portrait can retain the original model fit.
+        fit = portrait
+        if "fitSource" in pin:
+            if pin["fitSource"] != f"src/assets/sector-model-sources/{slug}.webp":
+                raise ValueError("Invalid fitting source: " + slug)
+            if digest(portrait.read_bytes()) != pin.get("displaySha256"):
+                raise ValueError("Display portrait changed: " + slug)
+            fit = (client / pin["fitSource"]).resolve()
+            if not fit.is_relative_to(client):
+                raise ValueError("Fitting source leaves its source directory")
+        if digest(fit.read_bytes()) != pin["portraitSha256"]:
             raise ValueError("Bundled portrait changed: " + slug)
         version = pin["manifestSha256"]
         payload = browser_motion_objects(folder, version, pin["portraitSha256"])

@@ -35,9 +35,35 @@ const MAX_APPLIED_PROOFS = WORLD_CRISIS_80_MAX_TARGET * WORLD_CRISIS_80_VILLAGES
 export const WORLD_CRISIS_80_PROJECTION_CACHE_KEY = 'world-crisis-80:projection';
 const WORLD_CRISIS_80_PROJECTION_CACHE_TTL_MS = 3_000;
 
-async function writeWorldCrisis80State(state: WorldCrisis80State): Promise<void> {
-    await kv.set(WORLD_CRISIS_80_STATE_KEY, state);
-    invalidateProcCache(WORLD_CRISIS_80_PROJECTION_CACHE_KEY);
+type DefenseProof = {
+    playerName: string; village: WorldCrisis80Village; sourceId: string;
+    path: WorldCrisis80DefensePath; runId: string; at: number;
+};
+
+async function writeWorldCrisis80State(state: WorldCrisis80State, defense?: {
+    priorState: unknown; key: string; proof: DefenseProof;
+}): Promise<void> {
+    try {
+        if (defense && kv.compareSetMany) {
+            // A receipt without the village update would permanently suppress a retry.
+            const committed = await kv.compareSetMany([
+                { op: 'cas', key: WORLD_CRISIS_80_STATE_KEY, expected: defense.priorState, value: state },
+                { op: 'cas', key: defense.key, expected: null, value: defense.proof, ex: 60 * 60 * 24 * 45 },
+            ]);
+            if (!committed) throw new Error('Crisis defense not committed. Retry the result.');
+        } else if (defense) {
+            // This store has only single-key writes. Save progress and its applied
+            // proof ID together first. Either one can be read again after a lost reply.
+            if (!await kv.compareSet(WORLD_CRISIS_80_STATE_KEY, defense.priorState, state)) {
+                throw new Error('Crisis defense not committed. Retry the result.');
+            }
+            await kv.set(defense.key, defense.proof, { nx: true, ex: 60 * 60 * 24 * 45 });
+        } else if (await kv.set(WORLD_CRISIS_80_STATE_KEY, state) === null) {
+            throw new Error('Crisis state not saved.');
+        }
+    } finally {
+        invalidateProcCache(WORLD_CRISIS_80_PROJECTION_CACHE_KEY);
+    }
 }
 
 function cleanTarget(value: unknown): number {
@@ -174,15 +200,17 @@ export function projectWorldCrisis80State(state: WorldCrisis80State): WorldCrisi
     const totalShinobiDefenses = WORLD_CRISIS_80_VILLAGES.reduce((sum, village) => sum + villages[village].shinobiDefenses, 0);
     const totalCompanionDefenses = WORLD_CRISIS_80_VILLAGES.reduce((sum, village) => sum + villages[village].companionDefenses, 0);
     const totalTarget = WORLD_CRISIS_80_VILLAGES.reduce((sum, village) => sum + villages[village].target, 0);
+    // Keep proof IDs and the full standings in storage only.
+    const { appliedProofIds: _proofs, contributors, ...visible } = state;
     return {
-        ...state,
+        ...visible,
         villages,
         totalDefenses,
         totalShinobiDefenses,
         totalCompanionDefenses,
         totalTarget,
         globalProgressPercent: Math.min(100, Math.round(totalDefenses / Math.max(1, totalTarget) * 100)),
-        topDefenders: Object.values(state.contributors)
+        topDefenders: Object.values(contributors)
             .sort((left, right) => right.wins - left.wins || left.lastAt - right.lastAt || left.player.localeCompare(right.player))
             .slice(0, 12),
     };
@@ -344,7 +372,9 @@ export async function activeWorldCrisis80Encounter(input: {
     return encounter;
 }
 
-export async function recordWorldCrisis80Defense(input: {
+type DefenseInput = {
+    /** Server clock on the sealed fight. A prior deployment can settle after a new awakening. */
+    startedAt: number;
     playerName: string;
     village: WorldCrisis80Village;
     sourceId: string;
@@ -352,8 +382,14 @@ export async function recordWorldCrisis80Defense(input: {
     path: WorldCrisis80DefensePath;
     outcome: 'win' | 'loss' | 'draw';
     now?: number;
-}): Promise<WorldCrisis80Projection> {
-    if (input.outcome !== 'win') return await readWorldCrisis80Projection();
+};
+
+export async function recordWorldCrisis80Defense(input: DefenseInput): Promise<WorldCrisis80Projection> {
+    return (await settleWorldCrisis80Defense(input)).crisis;
+}
+
+export async function settleWorldCrisis80Defense(input: DefenseInput) {
+    if (input.outcome !== 'win') return { crisis: await readWorldCrisis80Projection(), contributed: false };
     if (!isWorldCrisis80Village(input.village)) throw new Error('world-crisis-80-village-invalid');
     if (input.path !== 'shinobi' && input.path !== 'companion') throw new Error('world-crisis-80-path-invalid');
     const encounter = worldCrisis80EncounterForVillage(input.village);
@@ -363,21 +399,22 @@ export async function recordWorldCrisis80Defense(input: {
     if (!playerName || !/^[A-Za-z0-9:_-]{8,180}$/.test(input.proofId)) throw new Error('world-crisis-80-proof-invalid');
     const now = input.now ?? Date.now();
     const proofKey = `${WORLD_CRISIS_80_PROOF_PREFIX}${input.proofId}`;
-    let state = await withKvLock(WORLD_CRISIS_80_STATE_KEY, async () => {
-        const current = normalizeWorldCrisis80State(await kv.get(WORLD_CRISIS_80_STATE_KEY), now);
-        if (current.status !== 'active') return current;
+    const state = await withKvLock(WORLD_CRISIS_80_STATE_KEY, async () => {
+        const priorState = await kv.get(WORLD_CRISIS_80_STATE_KEY);
+        const current = normalizeWorldCrisis80State(priorState, now);
+        if (current.status !== 'active' || !Number.isSafeInteger(input.startedAt)
+            || current.awakenedAt === null || input.startedAt < current.awakenedAt) return current;
         const villageState = current.villages[input.village];
         if (villageState.defenses >= villageState.target) return current;
         if (current.appliedProofIds.includes(input.proofId) || await kv.get(proofKey)) return current;
-        const proofWritten = await kv.set(proofKey, {
+        const proof = {
             playerName,
             village: input.village,
             sourceId: input.sourceId,
             path: input.path,
             runId: current.runId,
             at: now,
-        }, { nx: true, ex: 60 * 60 * 24 * 45 });
-        if (proofWritten === null) return current;
+        };
 
         const defenses = Math.min(villageState.target, villageState.defenses + 1);
         const nextVillage: WorldCrisis80VillageState = {
@@ -412,27 +449,35 @@ export async function recordWorldCrisis80Defense(input: {
             revision: current.revision + 1,
             updatedAt: now,
         };
-        await writeWorldCrisis80State(next);
+        await writeWorldCrisis80State(next, { priorState, key: proofKey, proof });
         return next;
     }, { failClosed: true });
     await ensureWorldCrisis80Outbox(state);
-    state = await loadWorldCrisis80State();
-    return projectWorldCrisis80State(state);
+    const latest = await loadWorldCrisis80State();
+    return {
+        crisis: projectWorldCrisis80State(latest),
+        contributed: latest.runId === state.runId && state.appliedProofIds.includes(input.proofId),
+    };
 }
 
 export type WorldCrisis80AdminAction = 'arm' | 'stand-down' | 'awaken-now' | 'resolve' | 'set-target';
 
 export async function applyWorldCrisis80AdminAction(input: {
     action: WorldCrisis80AdminAction;
+    expectedRunId?: unknown;
+    expectedRevision?: unknown;
     targetPerVillage?: unknown;
     actor?: string;
     creditPlayerName?: string;
     now?: number;
 }): Promise<WorldCrisis80Projection> {
     const now = input.now ?? Date.now();
-    const before = await loadWorldCrisis80State();
-    let state = await withKvLock(WORLD_CRISIS_80_STATE_KEY, async () => {
+    const { before, state } = await withKvLock(WORLD_CRISIS_80_STATE_KEY, async () => {
         const current = normalizeWorldCrisis80State(await kv.get(WORLD_CRISIS_80_STATE_KEY), now);
+        if ((input.expectedRunId !== undefined && input.expectedRunId !== current.runId)
+            || (input.expectedRevision !== undefined && input.expectedRevision !== current.revision)) {
+            throw new Error('The crisis changed. Refresh before applying an override.');
+        }
         let next: WorldCrisis80State;
         if (input.action === 'stand-down') {
             if (current.status !== 'armed') throw new Error('Only an unawakened crisis can stand down.');
@@ -480,7 +525,7 @@ export async function applyWorldCrisis80AdminAction(input: {
             next.revision = current.revision + 1;
         }
         await writeWorldCrisis80State(next);
-        return next;
+        return { before: current, state: next };
     }, { failClosed: true });
     await recordAudit({
         actor: input.actor ?? 'admin',
@@ -488,10 +533,9 @@ export async function applyWorldCrisis80AdminAction(input: {
         action: `world-crisis-80.${input.action}`,
         entityType: 'world-crisis',
         entityId: WORLD_CRISIS_80_ID,
-        before: { status: before.status, runId: before.runId, targetPerVillage: before.targetPerVillage },
-        after: { status: state.status, runId: state.runId, targetPerVillage: state.targetPerVillage },
+        before: { status: before.status, runId: before.runId, targetPerVillage: before.targetPerVillage, revision: before.revision },
+        after: { status: state.status, runId: state.runId, targetPerVillage: state.targetPerVillage, revision: state.revision },
     });
     await ensureWorldCrisis80Outbox(state);
-    state = await loadWorldCrisis80State();
-    return projectWorldCrisis80State(state);
+    return projectWorldCrisis80State(await loadWorldCrisis80State());
 }

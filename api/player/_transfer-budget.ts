@@ -1,6 +1,6 @@
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
-import { ACCOUNT_AGE_MIN_MS } from '../pvp/_vanguard-rewards.js';
+import { ACCOUNT_AGE_MIN_MS } from '../pvp/_pvp-anti-alt.js';
 import { ATTACKABLE_MIN_LEVEL } from '../_realtime/presence-gating.js';
 import { isUnclaimedGuest } from '../_guest-gate.js';
 import type { TradeCurrency } from './_trade-core.js';

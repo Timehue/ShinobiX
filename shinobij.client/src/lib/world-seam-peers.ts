@@ -47,7 +47,7 @@ export function setSeamSocketLive(live: boolean): void {
 export function seamSocketLive(): boolean { return socketLive; }
 export function onSeamSocketLive(fn: (live: boolean) => void): () => void { liveHandlers.add(fn); return () => { liveHandlers.delete(fn); }; }
 /** The local player's last server-confirmed world position. */
-export function setLocalWorldPosition(position: WorldPosition | null | undefined): void { if (position) localPosition = position; }
+export function setLocalWorldPosition(position: WorldPosition | null | undefined): void { localPosition = position ?? null; }
 export function getLocalWorldPosition(): WorldPosition | null { return localPosition; }
 
 /**
@@ -57,15 +57,17 @@ export function getLocalWorldPosition(): WorldPosition | null { return localPosi
  * avatar instead of waiting for a poll.
  */
 export function applySeamMove(players: readonly PlayerRecord[], move: SeamMove,
-    known: ReadonlyMap<string, PlayerRecord>): { players: readonly PlayerRecord[]; unknown: boolean } {
+    known: ReadonlyMap<string, PlayerRecord>, visible = true): { players: readonly PlayerRecord[]; unknown: boolean; record?: PlayerRecord } {
     const key = playerSlug(move.name);
     const index = players.findIndex(p => playerSlug(p.name) === key);
     const base = index >= 0 ? players[index] : known.get(key);
-    if (!base) return { players, unknown: true };
-    if (index >= 0 && move.sequence <= (base.movementSequence ?? -1)) return { players, unknown: false };
+    if (!base) return { players, unknown: visible };
+    if (move.sequence <= (base.movementSequence ?? -1)) return { players, unknown: false };
     const next: PlayerRecord = { ...base, currentSector: move.sector, worldPosition: move.worldPosition, movementSequence: move.sequence,
         gaitPresentation: move.gaitPresentation, ...(move.tile !== undefined ? { tile: move.tile } : {}) };
-    return { players: index >= 0 ? players.map((p, i) => i === index ? next : p) : [...players, next], unknown: false };
+    const shown = !visible ? dropSeamPeer(players, move.name)
+        : index >= 0 ? players.map((p, i) => i === index ? next : p) : [...players, next];
+    return { players: shown, unknown: false, record: next };
 }
 
 /** Remove a border player who walked out of view; the same list when they were not shown. */
@@ -89,20 +91,32 @@ export function startSeamPoller({ request, onPlayers, onExpire, hidden = () => d
     clearTimer?: (timer: unknown) => void;
 }) {
     const abort = new AbortController();
+    const moves = new Map<string, { sequence: number; record: PlayerRecord | null }>();
     let timer: unknown, acceptedAt = 0, inFlight = false, again = false, startedAt = -Infinity;
     const schedule = (ms: number) => { clearTimer(timer); timer = setTimer(() => void run(), ms); };
     const soonDelay = () => Math.max(0, SEAM_POLL_MIN_GAP_MS - (now() - startedAt));
     async function run(): Promise<void> {
         if (abort.signal.aborted) return;
         if (inFlight) { again = true; return; }
-        inFlight = true; startedAt = now();
+        inFlight = true; startedAt = now(); moves.clear();
         try {
             if (!hidden()) {
-                const reply = await request(abort.signal);
-                if (!abort.signal.aborted && reply.ok) {
+                const before = localPosition;
+                const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(8_000)]);
+                const reply = await request(signal);
+                if (!signal.aborted && reply.ok === true && Array.isArray(reply.players)
+                    && reply.players.every(p => typeof p?.name === 'string' && playerSlug(p.name))) {
+                    // A poll started before a step may include an earlier position,
+                    // or may omit a new arrival. Only merge pushes for this poll.
+                    const peers = new Map(reply.players.map(p => [playerSlug(p.name), p]));
+                    for (const [key, move] of moves) {
+                        if ((peers.get(key)?.movementSequence ?? -1) > move.sequence) continue;
+                        if (move.record) peers.set(key, move.record);
+                        else peers.delete(key);
+                    }
+                    if (before === localPosition && reply.worldPosition !== undefined) setLocalWorldPosition(reply.worldPosition);
+                    onPlayers([...peers.values()]);
                     acceptedAt = now();
-                    setLocalWorldPosition(reply.worldPosition);
-                    onPlayers(reply.players ?? []);
                 }
             }
         } catch { /* Reconcile below, including expiry after a lost connection. */ }
@@ -115,6 +129,10 @@ export function startSeamPoller({ request, onPlayers, onExpire, hidden = () => d
     }
     void run();
     return {
+        noteMove(move: SeamMove, record: PlayerRecord | null) {
+            const key = playerSlug(move.name);
+            if (inFlight && move.sequence > (moves.get(key)?.sequence ?? -1)) moves.set(key, { sequence: move.sequence, record });
+        },
         /** Poll as soon as the minimum gap allows (a new peer came into view). */
         soon(): void { if (inFlight) again = true; else schedule(soonDelay()); },
         stop(): void { abort.abort(); clearTimer(timer); },

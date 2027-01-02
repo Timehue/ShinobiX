@@ -156,7 +156,7 @@ export function clanWarPetDeclineMessage(reason: ClanWarPetDecline): string {
         case 'side-already-full': return 'Your side has already fielded its pets.';
         case 'already-submitted': return 'You have already sent a pet into this battle.';
         case 'duel-already-resolved': return 'This pet battle has already been decided.';
-        case 'no-pet': return 'You have no pet available to send into battle.';
+        case 'no-pet': return 'That companion is unavailable. Choose a carried pet with no expedition or Hatchery commitment.';
         default: return 'That pet battle could not be joined.';
     }
 }

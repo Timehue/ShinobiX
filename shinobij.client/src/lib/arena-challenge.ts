@@ -35,8 +35,7 @@ export type ArenaMatchPayload = {
     plans: WarfrontChallengePlans;
 };
 
-/** Hollow Warfront is permanently 4v4. Legacy 2v2 invitations are surfaced as
- * needing four pets and will be rejected by the authoritative challenge API. */
+/** Both owners field four companions in a Warfront exhibition. */
 export const arenaSizeOf = (_challenge: { arenaSize?: 2 | 4 }): 4 => 4;
 
 export function parseWarfrontChallengePlan(value: unknown): WarfrontChallengePlan | null {
@@ -64,20 +63,21 @@ export function stripInlinePetImages(pets: Pet[]): Pet[] {
 
 // The challenger's roster, resolved by id (in pick order) against the challenger
 // snapshot — the same source on both clients, so the match stays in sync.
-export const resolveChallengerTeam = (c: ArenaChallengeLike): Pet[] =>
-    (c.challengerTeamIds ?? [])
-        .map((id) => c.challenger.pets.find((p) => p.id === id))
-        .filter((p): p is Pet => !!p);
+export function resolveChallengerTeam(c: ArenaChallengeLike): Pet[] {
+    const ids = c.challengerTeamIds;
+    const pets = c.challenger?.pets;
+    if (!Array.isArray(pets) || !Array.isArray(ids) || ids.length !== 4 || new Set(ids).size !== 4
+        || ids.some(id => typeof id !== "string" || !id.trim())) return [];
+    return ids.map(id => pets.find(p => p?.id === id)).filter((p): p is Pet => !!p);
+}
 
 // Challenger side: resolve my roster + the responder's echoed roster from the
 // accepted notice. Null when either roster is missing.
 export function buildAcceptedArenaMatch(c: ArenaChallengeLike): ArenaMatchPayload | null {
-    const blue = resolveChallengerTeam(c);
-    const red = c.responderTeam ?? [];
-    const bluePlan = parseWarfrontChallengePlan(c.challengerWarfrontPlan);
-    const redPlan = parseWarfrontChallengePlan(c.responderWarfrontPlan);
-    if (!blue.length || !red.length || !bluePlan || !redPlan) return null;
-    return { blue, red, size: arenaSizeOf(c), seed: c.petBattleSeed ?? 1, plans: { blue: bluePlan, red: redPlan } };
+    return parseAcceptedWarfrontMatch({
+        size: c.arenaSize, blue: resolveChallengerTeam(c), red: c.responderTeam, seed: c.petBattleSeed,
+        plans: { blue: c.challengerWarfrontPlan, red: c.responderWarfrontPlan },
+    });
 }
 
 /** Verify the bounded acceptance response before replacing either local team.

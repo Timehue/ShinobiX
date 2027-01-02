@@ -9,7 +9,7 @@ function fakeServer(pages: SlimBatch[]) {
         post: async (_pw: string, body: Record<string, unknown>) => {
             calls.push(body);
             const page = pages[Math.floor(Number(body.cursor) / 25)];
-            return { ok: true, ...page };
+            return { ok: true, dryRun: body.dryRun === true, skippedBusy: 0, parityFailures: [], ...page };
         },
     };
 }
@@ -36,7 +36,7 @@ test('writes every page after confirmation and reports the result', async () => 
     let dry = true;
     const post = async (pw: string, body: Record<string, unknown>) => {
         if (body.dryRun === false && dry) dry = false;
-        return body.dryRun === false ? { ok: true, ...written[Math.floor(Number(body.cursor) / 25)] } : server.post(pw, body);
+        return body.dryRun === false ? { ok: true, dryRun: false, skippedBusy: 0, parityFailures: [], ...written[Math.floor(Number(body.cursor) / 25)] } : server.post(pw, body);
     };
     const messages: string[] = [];
     await runSlimSaves({ adminPw: 'pw', setMessage: (m) => messages.push(m), confirm: async () => true, post });
@@ -80,4 +80,48 @@ test('a failed check writes nothing', async () => {
     });
     assert.equal(calls.length, 1);
     assert.match(messages.at(-1)!, /Check failed: Full admin access required/);
+});
+
+test('check stops before confirmation on missing pages, repeated cursors, wrong phase or impossible counts', async () => {
+    for (const patch of [
+        { nextCursor: 0 }, { nextCursor: 26 }, { nextCursor: null }, { nextCursor: undefined },
+        { scanned: 26 }, { totalSaves: -1 }, { written: 2 }, { slimmable: '4' }, { bytesAfter: -1 },
+        { parityFailures: [{}] }, { dryRun: false }, { ok: 1 },
+    ]) {
+        let calls = 0;
+        let asked = false;
+        let final = '';
+        await runSlimSaves({ adminPw: 'pw', setMessage: s => { final = s; },
+            post: async () => {
+                calls++;
+                if (calls > 1) throw new Error('Unexpected extra page');
+                return { ok: true, dryRun: true, skippedBusy: 0, ...pages[0], ...patch } as SlimBatch;
+            }, confirm: async () => { asked = true; return true; },
+        });
+        assert.equal(calls, 1, JSON.stringify(patch));
+        assert.equal(asked, false);
+        assert.match(final, /check failed/i);
+    }
+});
+
+test('closing the staff screen stops the page walk, delayed retry or outstanding confirmation', async () => {
+    for (const stage of ['initial', 'preview', 'delay', 'confirmation', 'write']) {
+        const ac = new AbortController();
+        if (stage === 'initial') ac.abort();
+        const calls: unknown[] = [];
+        const deps = { adminPw: 'pw', signal: ac.signal, setMessage: () => {},
+            confirm: async () => { if (stage === 'confirmation') ac.abort(); return true; },
+            sleep: async () => { ac.abort(); },
+            post: async (_pw: string, body: Record<string, unknown>) => {
+                calls.push([body.dryRun, body.cursor]);
+                if (stage === 'delay' && calls.length === 1) return { ok: false, rateLimited: true };
+                if (stage === 'preview' || (stage === 'write' && !body.dryRun)) ac.abort();
+                return { ok: true, dryRun: body.dryRun === true, parityFailures: [], skippedBusy: 0, ...pages[body.cursor === 0 ? 0 : 1] };
+            } };
+        await runSlimSaves(deps);
+        const expected = stage === 'initial' ? [] : stage === 'confirmation' || stage === 'write'
+            ? [[true, 0], [true, 25]] : [[true, 0]];
+        if (stage === 'write') expected.push([false, 0]);
+        assert.deepEqual(calls, expected, stage);
+    }
 });

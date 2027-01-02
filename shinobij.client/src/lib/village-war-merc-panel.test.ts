@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 
+import { pendingEconomyIntent, readPendingEconomyIntent } from './economy-request-intent';
 import { WarMapRequestError, hireMerc, newMercRequestId, type MercContextView, type MercLeaseView } from './village-war-map';
 import {
+    confirmClosedHires,
     groupMercBands,
     isRetryableMercError,
     mercAllowanceLine,
@@ -94,6 +96,13 @@ describe('the treasury share of a hire (2026-10 rebalance)', () => {
 describe('groupMercBands', () => {
     const lease = (over: Partial<MercLeaseView>): MercLeaseView => ({ id: 'mh_x', tierId: 'merc-ronin', player: 'k', expiresAt: 9e12, count: 3, ...over });
 
+    it('ends the hiring window and removes a spent or expired contract on the exact tick', () => {
+        assert.equal(mercContextTime(SIEGE, SIEGE.endsAt), 'War ended');
+        const active = lease({ contextKey: SIEGE.key, expiresAt: SIEGE.endsAt, live: true, deployable: true });
+        assert.equal(groupMercBands([active], [SIEGE], SIEGE.endsAt - 1)[0].bands[0].id, active.id);
+        assert.deepEqual(groupMercBands([active], [SIEGE], SIEGE.endsAt), []);
+    });
+
     it('groups bands under their war, then over wars, then legacy bands; spent bands are hidden', () => {
         const groups = groupMercBands([
             lease({ id: 'a', contextKey: SIEGE.key }),
@@ -129,7 +138,7 @@ describe('a hire click retries with its own request id only', () => {
             bodies.push(JSON.parse(String(init?.body ?? '{}')));
             calls += 1;
             if (calls === 1) throw new TypeError('network dropped');
-            return new Response(JSON.stringify({ ok: true, replayed: true, hireId: 'mh_x', cost: 15 }), { status: 200 });
+            return new Response(JSON.stringify({ ok: true, replayed: true, hireId: `mh_${requestId}`, tierId: 'merc-ronin', cost: 15, treasuryRyo: 3750 }), { status: 200 });
         }) as typeof fetch;
         const requestId = newMercRequestId();
         const out = await withMercRetry(() => hireMerc('kage', 'Frostfang Village', 'merc-ronin', { kind: 'sector', contestId: '23:a-vs-b' }, requestId), 3, 0, async () => undefined);
@@ -158,4 +167,19 @@ describe('a hire click retries with its own request id only', () => {
         assert.notEqual(a, b);
         assert.match(a, /^[A-Za-z0-9_-]{8,64}$/, 'the shape the server accepts');
     });
+});
+
+it('closed hires confirm only the pending order for that war, tier, village and player', () => {
+    const key = ['fenn', 'Stone Village', 'sector:42:g1', 'merc-ronin'];
+    const order = pendingEconomyIntent('merc-hire', key);
+    const proof = { hireId: 'mh_' + order.requestId, tierId: key[3], context: key[2] };
+    for (const bad of [{ ...proof, context: 'sector:42:g2' }, { ...proof, tierId: 'merc-warlord' }, { ...proof, hireId: 'mh_old' }]) {
+        assert.equal(confirmClosedHires([bad], 'Fenn', key[1]), 0);
+    }
+    assert.equal(confirmClosedHires([proof], 'Vale', key[1]), 0);
+    assert.equal(confirmClosedHires([proof], 'Fenn', 'Lake Village'), 0);
+    assert.equal(readPendingEconomyIntent('merc-hire', key)?.requestId, order.requestId);
+    assert.equal(confirmClosedHires([proof], 'Fenn', key[1]), 1);
+    assert.equal(confirmClosedHires([proof], 'Fenn', key[1]), 0);
+    assert.equal(readPendingEconomyIntent('merc-hire', key), null);
 });

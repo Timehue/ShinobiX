@@ -59,6 +59,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const event = await readActiveWorldBossEvent();
         if (!event) return res.status(404).json({ error: 'No world boss event is active.' });
+        if (body.eventId !== undefined && body.eventId !== event.eventId) {
+            return res.status(409).json({ error: 'The world boss event changed. Review the new event before changing queues.' });
+        }
         const now = Date.now();
         const status = worldBossEventStatus(event, now);
         if (action === 'leave') {

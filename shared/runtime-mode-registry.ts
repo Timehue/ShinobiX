@@ -192,23 +192,6 @@ function mountedRoute(path: `/${string}`, handler: string, roles: readonly Runti
     return Object.freeze({ path, handler, roles: Object.freeze([...roles]) });
 }
 
-function socketTransport(
-    channel: `${string}:*`,
-    serverHandler: string,
-    clientAdapter: string,
-    roles: readonly RuntimeRouteRole[],
-    persistence: RuntimeTransport['persistence'],
-): RuntimeTransport {
-    return Object.freeze({
-        kind: 'socket.io',
-        channel,
-        serverHandler,
-        clientAdapter,
-        roles: Object.freeze([...roles]),
-        persistence,
-    });
-}
-
 function deepFreeze<T>(value: T): T {
     if (value == null || typeof value !== 'object' || Object.isFrozen(value)) return value;
     for (const nested of Object.values(value as Record<string, unknown>)) deepFreeze(nested);
@@ -292,7 +275,7 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
     }),
     defineMode({
         id: 'village-guard-pvp-human', label: 'Village Guard human challenge', category: 'shinobi-pvp', authorityEngine: E.PVP,
-        clientEntries: ['screens/WorldMap.tsx', ...PVP_CLIENT],
+        clientEntries: ['screens/WorldMap.tsx', 'lib/village-guard-api.ts', ...PVP_CLIENT],
         routes: [
             mountedRoute('/village-guard/challenge', 'village-guard/challenge', ['lifecycle']),
             ...pvpRuntimeRoutes(),
@@ -825,7 +808,7 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
     }),
     defineMode({
         id: 'pet-tactics-prototype', label: 'Pet Arena player-controlled sparring', category: 'pet-tactical', authorityEngine: E.PET_SHOWDOWN,
-        clientEntries: ['screens/PetArena.tsx', 'components/PetTacticsArena.tsx', 'lib/pet-tactics-api.ts'],
+        clientEntries: ['screens/Arena.tsx', 'lib/arena-handoff.ts', 'screens/PetArena.tsx', 'components/PetTacticsArena.tsx', 'lib/pet-tactics-api.ts'],
         routes: [mountedRoute('/pet/tactics', 'pet/tactics', ['start', 'action', 'state', 'recovery', 'record', 'lifecycle'])],
         participantModel: 'two-player', rewardPolicy: 'none', replayKind: 'sealed-human-round-transcript', status: 'match',
         statusDetail: 'Each player names four of their own carried companions, sealed from their save on the Coliseum (Showdown) engine with real level, rarity, gear, consumable charges and trait; two fight and two wait on the bench. Both authenticated seats submit private immutable Coliseum commands; persisted rounds resolve under a distributed lock, and a mutual wipe is a draw. Consumables fire but are not spent, and results have no economy or rating effect. Rooms opened before 2026-10-26 finish on the Pet Tactics resolver. Direct challenges also enter this room.',
@@ -848,10 +831,11 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
     }),
     defineMode({
         id: 'pet-ranked-legacy-compat', label: 'Pet ranked legacy compatibility challenge', category: 'pet-legacy', authorityEngine: E.PET_SHOWDOWN,
-        clientEntries: ['screens/Arena.tsx', 'screens/PetArena.tsx'],
+        clientEntries: ['screens/PetArena.tsx', 'lib/pet-ranked-watch-api.ts', 'lib/pet-battle-receipt.ts'],
         routes: [
             mountedRoute('/player/challenge', 'player/challenge', ['lifecycle']),
-            mountedRoute('/pet/ranked-start', 'pet/ranked-start', ['start', 'state']),
+            // Only older clients can finish admission on a retained reciprocal pairing.
+            Object.freeze({ ...mountedRoute('/pet/ranked-start', 'pet/ranked-start', ['start', 'state']), clientCallerRequired: false }),
             mountedRoute('/pet/ranked-watch', 'pet/ranked-watch', ['state', 'observation']),
             mountedRoute('/pet/battle-result', 'pet/battle-result', ['settlement']),
         ],
@@ -926,7 +910,7 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
     }),
     defineMode({
         id: 'keeper-path', label: "Keeper's Path card run", category: 'card', authorityEngine: E.CHRONICLE,
-        clientEntries: ['components/KeeperPath.tsx', 'screens/CardClashDuel.tsx', 'lib/chronicle-duel.ts'],
+        clientEntries: ['components/KeeperPath.tsx', 'lib/keeper-run-request.ts', 'screens/CardClashDuel.tsx', 'lib/chronicle-duel.ts'],
         routes: [
             mountedRoute('/card-clash/keeper-run', 'card-clash/keeper-run', ['start', 'state', 'lifecycle']),
             mountedRoute('/card-clash/ai-start', 'card-clash/ai-start', ['start']),

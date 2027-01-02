@@ -6,7 +6,7 @@ import type { Character, VersionedCharacterCommit } from "../../types/character"
 
 export function CoastWorkDialog({ job, index, character, sector, tile, close, walk, update, commit, speech }: {
     job: CoastJob; index: number; character: Character; sector: number; tile: number;
-    close: () => void; walk: (tile: number) => void; update: (progress: Record<string, number>) => void;
+    close: () => void; walk: (tile: number) => void; update: (next?: number) => void;
     commit: VersionedCharacterCommit; speech?: string;
 }) {
     const [message, setMessage] = useState("");
@@ -18,12 +18,18 @@ export function CoastWorkDialog({ job, index, character, sector, tile, close, wa
         pending.current = true;
         setBusy(true);
         try {
-            const response = await doCoastWork(character.name, job.id, index, choice);
-            if (response.character) commit(response.character, response._saveVersion);
-            if (response.ok && response.coastWork) {
-                update(response.coastWork);
-                setMessage("");
-            } else setMessage(response.error ?? "Check the work point and try again.");
+            const response = await doCoastWork(character.name, job.id, index, choice, job.steps.length);
+            if (!response.ok) {
+                setMessage(response.error ?? "Check the work point and try again.");
+                return;
+            }
+            if (response.character && !commit(response.character, response._saveVersion)) {
+                update();
+                setMessage("A newer save arrived. Checking the work point again.");
+                return;
+            }
+            update(response.coastWork?.[job.id]);
+            setMessage("");
         } finally { pending.current = false; setBusy(false); }
     }
     return <Modal open title={job.title} onClose={close}>

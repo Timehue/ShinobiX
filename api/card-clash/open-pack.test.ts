@@ -108,6 +108,11 @@ for (const [packType, currency, cost, count] of [
         assert.equal((lost.committedResponse.cards as string[]).length, count);
         assert.equal(committed.character[currency], Number(initial.character[currency]) - cost + refundOf(currency, lost.committedResponse));
         assert.equal((committed.character.tileCards as string[]).length, keptCount(lost.committedResponse));
+        // A refresh can learn the latest version before it paints the collection.
+        const { sanitizeCharacterSave } = await import('../save/[name].js');
+        const draft = { ...committed.character, tileCards: initial.character.tileCards };
+        const sanitized = sanitizeCharacterSave({ character: draft }, committed.record);
+        assert.deepEqual((sanitized.character as Json).tileCards, committed.character.tileCards);
         const retry = await post({ packType, requestId: REQUEST_ID });
         assert.equal(retry.status, 200, JSON.stringify(retry.body));
         const recovered = await stored();

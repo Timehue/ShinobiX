@@ -97,7 +97,8 @@ export async function runAchievementSyncPass(input: AchievementSyncPassInput): P
         eligibleIds,
         unlocked: character.unlockedAchievements,
         earnedTitles: character.earnedTitles,
-        titlesForUnlocked: titlesForAchievementIds(eligibleIds),
+        // Earned titles survive a change in balance, equipment or roster.
+        titlesForUnlocked: titlesForAchievementIds([...(character.unlockedAchievements ?? []), ...eligibleIds]),
     });
     // First-ever sync for this save: the server seeds its claim ledger
     // so existing progress pays no retroactive windfall.
@@ -111,6 +112,7 @@ export async function runAchievementSyncPass(input: AchievementSyncPassInput): P
         });
         if (!res.ok) return;
         const data = await res.json() as AchievementSyncResponse;
+        if (typeof data.character?.name !== 'string' || data.character.name.toLowerCase() !== playerName.toLowerCase()) return;
         const mutation = versionedAchievementMutationFromSync(characterRef.current, data);
         if (!mutation || mutation.character.name.toLowerCase() !== playerName.toLowerCase()) return;
         if (!commitVersionedCharacter(mutation.character, mutation._saveVersion)) return;

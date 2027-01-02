@@ -12,7 +12,7 @@ import {
     RUMOR_MILESTONE_LEVELS, RUMOR_CATEGORIES, rumorArc, rumorForCategory,
     tavernGossipLine, TAVERN_GOSSIP, TAVERN_GOSSIP_COUNT,
     nextUnseenRumorMilestone, markLevelRumorSeen, recordRumorHeard, rumorLog,
-    rememberedRumorCategory,
+    rememberedRumorCategory, takeLegacyRumor,
 } from "./legacy-rumors";
 
 // Must match the legacy categories in api/_legacy-defs.ts (LegacyCategory).
@@ -107,6 +107,15 @@ describe("tavern gossip", () => {
 });
 
 describe("character-scoped rumor memory", () => {
+    it("keeps missed hints before the first Legacy offer, including a new device", () => {
+        assert.equal(nextUnseenRumorMilestone(9, "Toma"), null);
+        assert.equal(nextUnseenRumorMilestone(49, "Toma"), 45);
+        assert.equal(nextUnseenRumorMilestone(50, "Toma"), null);
+        assert.equal(nextUnseenRumorMilestone(85, "Toma"), null);
+    });
+
+
+
     it("does not migrate device-global memories and skips stale popup backlogs", () => {
         const values = new Map<string, string>([
             ["legacyRumors.seen.v1", JSON.stringify([10, 20, 30, 40, 45])],
@@ -125,6 +134,17 @@ describe("character-scoped rumor memory", () => {
             markLevelRumorSeen("Aki", 45);
             assert.equal(nextUnseenRumorMilestone(45, "Aki"), null, "one current beat retires missed lower beats");
             assert.equal(nextUnseenRumorMilestone(45, "Ren"), 45, "second character remains independent");
+            const status = { level: 49, minLevelReached: false, legacy: null, strongest: [] };
+            assert.equal(takeLegacyRumor("Mei", 49, 45, { ...status, minLevelReached: true }), null);
+            assert.equal(takeLegacyRumor("Mei", 49, 45, { ...status, level: 44 }), null);
+            assert.equal(nextUnseenRumorMilestone(49, "Mei"), 45, "stale status does not use up a rumor");
+            const line = takeLegacyRumor("Mei", 49, 45, status);
+            assert.ok(line);
+            assert.equal(takeLegacyRumor("Mei", 49, 45, status), null, "the second surface skips an overlapping reply");
+            assert.equal(nextUnseenRumorMilestone(50, "Mei"), null);
+            assert.deepEqual(rumorLog("Mei").map(entry => entry.text), [line], "the log remains readable after level 50");
+
+
             recordRumorHeard("Aki", 45, "Aki's road talk");
             assert.deepEqual(rumorLog("Aki").map((entry) => entry.text), ["Aki's road talk"]);
             assert.deepEqual(rumorLog("Ren"), []);

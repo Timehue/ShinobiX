@@ -1,6 +1,8 @@
 import type { ExploreCredit, ExternalExploreProof } from "./world-reward-api";
 import { playerSlug } from "./utils";
 import type { Pet } from "../types/pet";
+import { isWildSector } from "../../../shared/sector-geo";
+import { isCoastSector } from "../../../shared/world-maps";
 
 /** Gathering claims live on the authoritative character, independently of this
  * short-lived discovery outbox. A replay adopts that save; never auto-claim or
@@ -48,6 +50,31 @@ export function defaultStorage(): WorldRewardRecoveryStorage | null {
     }
 }
 
+// A full store can remain readable. Its old value must not supersede a
+// newer in-memory stage, receipt or removal that failed to persist.
+const unsaved = new WeakMap<WorldRewardRecoveryStorage, Map<string, string | null>>();
+
+function readRewardCache(storage: WorldRewardRecoveryStorage, key: string): string | null {
+    const latest = unsaved.get(storage)?.get(key);
+    return latest === undefined ? storage.getItem(key) : latest;
+}
+
+export function writeRewardCache(storage: WorldRewardRecoveryStorage | null, key: string, value: string | null): void {
+    if (!storage) return;
+    try {
+        if (value === null) storage.removeItem(key);
+        else storage.setItem(key, value);
+        unsaved.get(storage)?.delete(key);
+    } catch {
+        const latest = unsaved.get(storage) ?? new Map<string, string | null>();
+        latest.set(key, value);
+        unsaved.set(storage, latest);
+    }
+}
+
+const recoverySector = (sector: unknown): sector is number =>
+    typeof sector === "number" && (isWildSector(sector) || isCoastSector(sector));
+
 export function readPendingWorldRewards(
     playerName: string,
     storage: WorldRewardRecoveryStorage | null = defaultStorage(),
@@ -56,7 +83,7 @@ export function readPendingWorldRewards(
     const key = playerKey(playerName);
     if (!storage) return [...(volatileOperations.get(key) ?? [])];
     try {
-        const raw = storage.getItem(storageKey(playerName));
+        const raw = readRewardCache(storage, storageKey(playerName));
         const parsed = raw ? JSON.parse(raw) as unknown : [];
         if (!Array.isArray(parsed)) return [];
         const now = Date.now();
@@ -66,18 +93,16 @@ export function readPendingWorldRewards(
             .filter((entry): entry is PendingWorldRewardOperation => !!entry && typeof entry === "object"
                 && typeof (entry as PendingWorldRewardOperation).id === "string"
                 && /^[A-Za-z0-9_-]{8,96}$/.test((entry as PendingWorldRewardOperation).id)
+                && typeof (entry as PendingWorldRewardOperation).playerName === "string"
                 && playerKey((entry as PendingWorldRewardOperation).playerName) === expectedPlayer
                 && ((entry as PendingWorldRewardOperation).kind === "explore" || (entry as PendingWorldRewardOperation).kind === "chest")
-                && Number.isSafeInteger((entry as PendingWorldRewardOperation).sector)
-                && (entry as PendingWorldRewardOperation).sector >= 1
+                && recoverySector((entry as PendingWorldRewardOperation).sector)
                 && ((entry as PendingWorldRewardOperation).discoveryStage === undefined
                     || (entry as PendingWorldRewardOperation).discoveryStage === "dungeon"
                     || (entry as PendingWorldRewardOperation).discoveryStage === "pet")
                 && Number.isFinite((entry as PendingWorldRewardOperation).createdAt)
                 && now - (entry as PendingWorldRewardOperation).createdAt <= WORLD_REWARD_RECOVERY_MAX_AGE_MS)
             .filter((entry) => {
-                if (seen.has(entry.id)) return false;
-                seen.add(entry.id);
                 if (entry.kind === "chest") {
                     return typeof entry.worldExploreRequestId === "string"
                         && /^[A-Za-z0-9_-]{8,96}$/.test(entry.worldExploreRequestId);
@@ -85,7 +110,12 @@ export function readPendingWorldRewards(
                 if (entry.credit !== "full" && entry.credit !== "tile") return false;
                 const proof = entry.externalOutcomeProof;
                 return !proof || ((proof.kind === "dungeon" || proof.kind === "pet")
-                    && /^[A-Za-z0-9]{8,96}$/.test(proof.token));
+                    && typeof proof.token === "string" && /^[A-Za-z0-9]{8,96}$/.test(proof.token));
+            })
+            .filter(entry => {
+                if (seen.has(entry.id)) return false;
+                seen.add(entry.id);
+                return true;
             })
             .slice(-8);
         if (JSON.stringify(valid) !== JSON.stringify(parsed)) writePendingWorldRewards(playerName, valid, storage);
@@ -104,11 +134,7 @@ export function writePendingWorldRewards(
     const key = playerKey(playerName);
     if (operations.length === 0) volatileOperations.delete(key);
     else volatileOperations.set(key, operations.slice(-8));
-    if (!storage) return;
-    try {
-        if (operations.length === 0) storage.removeItem(storageKey(playerName));
-        else storage.setItem(storageKey(playerName), JSON.stringify(operations.slice(-8)));
-    } catch { /* private mode retains server idempotency for the live request */ }
+    writeRewardCache(storage, storageKey(playerName), operations.length ? JSON.stringify(operations.slice(-8)) : null);
 }
 
 export function completeWorldRewardOperation(
@@ -129,7 +155,8 @@ export function readSettledWorldDiscoveries(
 ): SettledWorldDiscovery[] {
     const volatile = volatileSettled.get(playerKey(playerName)) ?? [];
     try {
-        const parsed = JSON.parse(storage?.getItem(settledStorageKey(playerName)) ?? "0") as SettledWorldDiscovery[];
+        if (!storage) return volatile;
+        const parsed = JSON.parse(readRewardCache(storage, settledStorageKey(playerName)) ?? "0") as SettledWorldDiscovery[];
         // A malformed entry has no numeric `at`, so the age test drops it too.
         return Array.isArray(parsed)
             ? parsed.filter((entry) => Date.now() - entry?.at <= WORLD_REWARD_RECOVERY_MAX_AGE_MS)
@@ -164,6 +191,9 @@ export function mergeServerPendingWorldRewards(
     const local = readPendingWorldRewards(playerName, storage);
     const known = new Set([
         ...local.map((entry) => entry.id),
+        // A local chest already carries its tile receipt. A late mirror
+        // must not recreate a second operation for the same discovery.
+        ...local.filter(entry => entry.kind === "chest").map(entry => entry.worldExploreRequestId),
         ...readSettledWorldDiscoveries(playerName, storage).map((entry) => entry.id),
     ]);
     const now = Date.now();
@@ -172,9 +202,9 @@ export function mergeServerPendingWorldRewards(
         if (!raw || typeof raw !== "object") continue;
         const entry = raw as Partial<ServerPendingWorldReward>;
         const requestId = typeof entry.requestId === "string" ? entry.requestId : "";
-        const sector = Math.floor(Number(entry.sector));
+        const sector = entry.sector;
         if (!/^[A-Za-z0-9_-]{8,96}$/.test(requestId) || known.has(requestId)) continue;
-        if ((entry.kind !== "explore" && entry.kind !== "chest") || !Number.isSafeInteger(sector) || sector < 1) continue;
+        if ((entry.kind !== "explore" && entry.kind !== "chest") || !recoverySector(sector)) continue;
         const createdAt = Number.isFinite(entry.createdAt) && Number(entry.createdAt) > 0
             ? Math.min(Number(entry.createdAt), now)
             : now;

@@ -1,6 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_update/in_app_update.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shinobi_app/src/app_update.dart';
+import 'package:shinobi_app/src/play_experience.dart';
 
 UpdatePlan plan({
   UpdateAvailability availability = UpdateAvailability.updateAvailable,
@@ -20,6 +23,7 @@ UpdatePlan plan({
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('an ordinary update downloads in the background', () {
     expect(plan(), UpdatePlan.flexible);
   });
@@ -47,5 +51,77 @@ void main() {
     expect(plan(priority: 4, promptDue: false), UpdatePlan.none);
     expect(plan(availability: UpdateAvailability.developerTriggeredUpdateInProgress, promptDue: false),
         UpdatePlan.immediate);
+  });
+
+  group('Play update handoff', () {
+    const channel = MethodChannel('de.ffuf.in_app_update/methods');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late PlayExperienceStore store;
+    late List<String> calls;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      store = await PlayExperienceStore.open();
+      calls = [];
+    });
+
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    Future<void> check({
+      UpdateAvailability availability = UpdateAvailability.updateAvailable,
+      InstallStatus status = InstallStatus.unknown,
+      int priority = 0,
+      String? decline,
+      bool restart = true,
+    }) {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (decline == call.method) throw PlatformException(code: 'USER_DENIED_UPDATE');
+        if (call.method != 'checkForUpdate') return null;
+        return {
+          'updateAvailability': availability.value,
+          'installStatus': status.value,
+          'immediateAllowed': true,
+          'flexibleAllowed': true,
+          'availableVersionCode': 10,
+          'packageName': 'local.test',
+          'updatePriority': priority,
+        };
+      });
+      return checkForPlayUpdate(store: store, confirmRestart: () async {
+        calls.add('confirmRestart');
+        return restart;
+      });
+    }
+
+    test('a flexible download restarts only with consent', () async {
+      await check(restart: false);
+      expect(calls, ['checkForUpdate', 'startFlexibleUpdate', 'confirmRestart']);
+      calls.clear();
+      await check(status: InstallStatus.downloaded);
+      expect(calls, ['checkForUpdate', 'confirmRestart', 'completeFlexibleUpdate']);
+    });
+
+    test('a cancelled download leaves the game available and respects the prompt delay', () async {
+      await check(decline: 'startFlexibleUpdate');
+      await check();
+      expect(calls, ['checkForUpdate', 'startFlexibleUpdate', 'checkForUpdate']);
+    });
+
+    test('an accepted immediate update resumes even during the prompt delay', () async {
+      await check(priority: 4);
+      await check(availability: UpdateAvailability.developerTriggeredUpdateInProgress);
+      expect(calls, ['checkForUpdate', 'performImmediateUpdate', 'checkForUpdate', 'performImmediateUpdate']);
+    });
+
+    test('a missing Play service does not spend the prompt or block the next download', () async {
+      await checkForPlayUpdate(store: store, confirmRestart: () async {
+        calls.add('unexpected restart');
+        return false;
+      });
+      expect(store.updateDue(DateTime.now().millisecondsSinceEpoch), isTrue);
+      await check();
+      expect(calls, ['checkForUpdate', 'startFlexibleUpdate', 'confirmRestart', 'completeFlexibleUpdate']);
+    });
   });
 }

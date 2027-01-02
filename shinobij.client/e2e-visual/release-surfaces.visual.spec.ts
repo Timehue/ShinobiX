@@ -8,6 +8,10 @@ function json(route: Route, body: unknown, status = 200) {
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
+async function pauseRegistration(page: Page) {
+    await page.route('**/api/player/capabilities', route => json(route, { ok: true, capabilities: Object.fromEntries(PUBLIC_CAPABILITY_IDS.map(id => [id, id === 'registrations' ? { state: 'temporarily-unavailable', reason: 'temporarily-disabled' } : { state: 'available', reason: 'available' }])) }));
+}
+
 async function installDeterministicRuntime(page: Page) {
     await page.addInitScript((fixedNow) => {
         const NativeDate = Date;
@@ -94,7 +98,7 @@ async function loadSectionImages(section: Locator) {
     return images.evaluateAll(nodes => Promise.all(nodes.map(async node => {
         const image = node as HTMLImageElement;
         await image.decode();
-        return image.currentSrc;
+        return image.currentSrc || image.src;
     })));
 }
 
@@ -129,7 +133,10 @@ test('landing uses desktop and portrait paintings with decorative mist that resp
     expect(await page.locator('.landing-hero').evaluate(element => getComputedStyle(element).backgroundImage)).toContain('hero-ink.webp');
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(() => page.locator('.landing-hero').evaluate(element => getComputedStyle(element, '::before').backgroundImage)).toContain('hero-ink-mobile.webp');
+    await expect.poll(() => page.locator('.landing-hero').evaluate(element => {
+        const scene = getComputedStyle(element, '::before');
+        return scene.content !== 'none' && parseFloat(scene.height) > 0 ? scene.backgroundImage : '';
+    })).toContain('hero-ink-mobile.webp');
     await expectNoHorizontalOverflow(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(mist.locator('span').first()).toHaveCSS('animation-name', 'none');
@@ -193,30 +200,56 @@ test('landing hero - mobile', async ({ page }) => {
     await screenshot(page, 'landing-mobile.png');
 });
 
-test('landing hero keeps both entry actions and the free play description in narrow landscape', async ({ page }, testInfo) => {
+// Open registration shows the free play description alone. A registration
+// pause adds a notice under the two actions, and that has to fit as well.
+for (const paused of [false, true]) test(`landing hero keeps both entry actions and the ${paused ? 'signup note' : 'free play description'} in narrow landscape`, async ({ page }, testInfo) => {
+    if (paused) await pauseRegistration(page);
     await page.goto('/', { waitUntil: 'networkidle' });
     for (const viewport of [
         { width: 480, height: 320 },
         { width: 540, height: 360 },
+        { width: 568, height: 320 },
     ]) {
         await page.setViewportSize(viewport);
         await expect(page.getByTestId('start-create')).toBeInViewport();
         await expect(page.getByRole('button', { name: /See gameplay/ })).toBeInViewport();
         await expect(page.locator('.landing-tagline')).toContainText(/free/i);
         await expect(page.locator('.landing-tagline')).toBeInViewport();
+        // The hero carries a notice only while registration is paused.
+        await expect(page.locator('.landing-hero .landing-cta-note')).toHaveCount(paused ? 1 : 0);
+        if (paused) await expect(page.locator('.landing-hero .landing-cta-note')).toBeInViewport();
         await expect(page.locator('.landing-logo--hero')).toBeInViewport();
         await expect(page.locator('.landing-menu-toggle')).toBeVisible();
         await expectNoHorizontalOverflow(page);
 
+        if (paused) {
+            // Measure the entrance as well as the final frame. Sampling on load
+            // alone depends on how fast the preview and the browser started.
+            const arrival = await page.locator('.landing-hero .landing-cta-note').evaluate(note => {
+                const animations = note.getAnimations().filter(animation =>
+                    animation instanceof CSSAnimation && animation.animationName === 'landing-hero-arrive');
+                for (const animation of animations) {
+                    animation.pause();
+                    animation.currentTime = 0;
+                }
+                const start = note.getBoundingClientRect().bottom;
+                for (const animation of animations) animation.finish();
+                return [start, note.getBoundingClientRect().bottom];
+            });
+            for (const bottom of arrival) expect(bottom, `notice during arrival at ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(viewport.height + 1);
+        }
+
         const geometry = await page.evaluate(() => {
-            const selectors = ['.landing-menu-toggle', '.landing-nav-play', '.landing-desktop-login', '.landing-logo--hero', '.landing-hero-actions .landing-cta', '.landing-tagline'];
+            const selectors = ['.landing-menu-toggle', '.landing-nav-play', '.landing-desktop-login', '.landing-logo--hero', '.landing-hero-actions .landing-cta', '.landing-hero .landing-cta-note', '.landing-tagline'];
             const elements = selectors.flatMap(selector => Array.from(document.querySelectorAll<HTMLElement>(selector)));
             return elements.map(element => {
                 const rect = element.getBoundingClientRect();
                 const style = getComputedStyle(element);
                 return {
                     selector: element.className,
+                    heroAction: element.matches('.landing-hero-actions .landing-cta'),
                     action: element instanceof HTMLButtonElement,
+                    fontSize: parseFloat(style.fontSize),
                     left: rect.left,
                     right: rect.right,
                     width: rect.width,
@@ -227,7 +260,7 @@ test('landing hero keeps both entry actions and the free play description in nar
                 };
             });
         });
-        expect(geometry).toHaveLength(7);
+        expect(geometry).toHaveLength(paused ? 8 : 7);
         for (const element of geometry) {
             expect(element.left, `${element.selector} left edge at ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(-1);
             expect(element.right, `${element.selector} right edge at ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(viewport.width + 1);
@@ -238,6 +271,11 @@ test('landing hero keeps both entry actions and the free play description in nar
         expect(menuToggle.width).toBeGreaterThanOrEqual(44);
         expect(menuToggle.height).toBeGreaterThanOrEqual(44);
         expect(menuToggle.minHeight).toBeGreaterThanOrEqual(44);
+        expect(geometry.filter(element => element.heroAction)).toHaveLength(2);
+        for (const text of geometry.filter(element => !element.selector.includes('landing-logo') && !element.selector.includes('landing-menu-toggle'))) {
+            expect(text.fontSize, text.selector).toBeGreaterThanOrEqual(12);
+        }
+        // Every button measured here, the two hero actions included.
         for (const action of geometry.filter(element => element.action)) {
             expect(action.height, `${action.selector} touch height at ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(44);
         }
@@ -270,13 +308,14 @@ test('landing wide monitors preserve the shinobi and fox artwork', async ({ page
             const top = (height - image.naturalHeight * scale) * parseFloat(position[1]) / 100;
             const left = (width - image.naturalWidth * scale) * parseFloat(position[0]) / 100;
             // Bounds of the sword, sash, runner and fox in the 2172 × 724 panorama.
+            // Each edge is the wider of the two measurements taken of it.
             return {
-                path: new URL(painting).pathname,
+                path: new URL(image.src).pathname,
                 fit: scene.backgroundSize.split(',').at(-1)!.trim(),
                 dimensions: [image.naturalWidth, image.naturalHeight],
                 headTop: top + 105 * scale,
                 tailBottom: top + 515 * scale,
-                subjectLeft: left + 1344 * scale,
+                subjectLeft: left + 1340 * scale,
                 subjectRight: left + 1736 * scale,
                 width, height,
             };
@@ -296,7 +335,11 @@ test('landing wide monitors preserve the shinobi and fox artwork', async ({ page
 test('landing discovery and Discord links stay still on hover', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     await settleVisualState(page);
-    for (const control of [page.getByRole('button', { name: 'The World', exact: true }), page.getByRole('link', { name: /Join the Discord/ })]) {
+    for (const control of [
+        page.getByRole('button', { name: 'The World', exact: true }),
+        page.getByRole('button', { name: 'See gameplay', exact: true }),
+        page.getByRole('link', { name: /Join the Discord/ }),
+    ]) {
         await control.scrollIntoViewIfNeeded();
         await page.mouse.move(0, 0);
         const before = await control.boundingBox();
@@ -312,6 +355,7 @@ test('landing mobile gallery shows four playable modes and enlarges each capture
     await page.getByRole('tab', { name: 'On mobile', exact: true }).click();
     const gallery = page.locator('.landing-mobile-gallery');
     await expect(gallery.getByRole('button')).toHaveCount(4);
+    expect(await loadSectionImages(gallery)).toHaveLength(4);
     await expectNoHorizontalOverflow(page);
     await page.addStyleTag({ content: '.landing-topbar { visibility: hidden !important; }' });
     await sectionScreenshot(page, page.locator('.landing-gallery-panel'), 'landing-mobile-gallery.png');
@@ -474,7 +518,7 @@ test('landing navigation, gallery keyboard controls, and reduced motion work tog
     await expect(page.getByRole('tab', { name: 'On mobile', exact: true })).toBeFocused();
     await page.getByRole('tab', { name: 'On mobile', exact: true }).press('Home');
     await expect(page.getByRole('tab', { name: 'Jutsu combat', exact: true })).toBeFocused();
-    for (const selector of ['.landing-brand', '.landing-topnav button:first-child', '.landing-gallery-tabs button:first-child', '.landing-gallery-image', '.landing-footer-links button:first-child']) {
+    for (const selector of ['.landing-brand', '.landing-desktop-login', '.landing-topnav button:first-child', '.landing-gallery-tabs button:first-child', '.landing-gallery-image', '.landing-footer-links button:first-child']) {
         const control = page.locator(selector);
         await control.scrollIntoViewIfNeeded();
         await page.mouse.move(0, 0);
@@ -523,7 +567,7 @@ test('landing assets and social previews load without page errors', async ({ pag
 });
 
 test('landing play buttons respect an explicit registration pause', async ({ page }) => {
-    await page.route('**/api/player/capabilities', route => json(route, { ok: true, capabilities: Object.fromEntries(PUBLIC_CAPABILITY_IDS.map(id => [id, id === 'registrations' ? { state: 'temporarily-unavailable', reason: 'temporarily-disabled' } : { state: 'available', reason: 'available' }])) }));
+    await pauseRegistration(page);
     await page.goto('/', { waitUntil: 'networkidle' });
     for (const selector of ['.landing-nav-play', '[data-testid="start-create"]', '.landing-begin button', '.landing-footer-links button:first-child']) {
         await expect(page.locator(selector)).toBeDisabled();

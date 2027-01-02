@@ -13,7 +13,8 @@ export function banditTollMutation(
     const hp = Number(character.hp) || 0;
     const ryo = Number(character.ryo) || 0;
     const answer = (value: Reply): PlayerSaveMutation<Reply> => ({ ok: true, write: false, character, value });
-    const receipts = (Array.isArray(record.banditTollReceipts) ? record.banditTollReceipts : []) as Receipt[];
+    const receipts: Receipt[] = Array.isArray(record.banditTollReceipts)
+        ? record.banditTollReceipts.filter(receipt => typeof receipt?.id === 'string') : [];
     const prior = receipts.find(receipt => receipt.id === id);
     if (prior) {
         if (prior.wandererId !== wandererId) return answer({ ok: false, error: 'That payment belongs to a different bandit.' });

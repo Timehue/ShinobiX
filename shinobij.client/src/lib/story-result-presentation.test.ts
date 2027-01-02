@@ -28,6 +28,7 @@ test('partial API response carries the committed reward while preserving retry f
         await assert.rejects(settleStoryBossCombat({ playerName: 'Fixture', runId: 'fixture-run' }), error => {
             assert.ok(error instanceof StorySettlementDeliveryError);
             assert.equal(error.settlement.ryo, 7500);
+            assert.equal(error.settlement.character, undefined, "an unversioned grant is display-only");
             return true;
         });
         globalThis.fetch = async () => new Response(JSON.stringify({ error: 'Unavailable' }), { status: 503 });

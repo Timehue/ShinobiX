@@ -373,6 +373,28 @@ describe('weekly board claim', { concurrency: false }, () => {
         assert.equal((await call({ playerName: NAME, missionId })).body!.alreadyClaimed, true);
     });
 
+    it('refuses a prior week even when that same mission is complete on the new board', async () => {
+        const { weekKey } = await import('./_weekly-board.js');
+        await kv.del(recordKey);
+        const key = `save:${NAME}`;
+        await kv.set(key, { _saveVersion: 3, character: { name: NAME, level: 20, ryo: 50,
+            resourceGathering: { miningXp: 0, fishingXp: 0 } } });
+        const board = await call({ playerName: NAME }, 'GET');
+        const mission = (board.body!.missions as Json[]).find(m => m.counter === 'miningXp')!;
+        const saved = (await kv.get<Json>(key))!;
+        const progress = { ...saved, character: { ...(saved.character as Json), resourceGathering: { miningXp: mission.target, fishingXp: 0 } } };
+        await kv.set(key, progress);
+        const oldWeek = weekKey(Date.now() - 7 * 86_400_000);
+        const stale = await call({ playerName: NAME, missionId: mission.id, weekKey: oldWeek });
+        assert.equal(stale.statusCode, 409);
+        assert.equal(stale.body!.reason, 'week-changed');
+        assert.deepEqual(await kv.get(key), progress);
+        assert.deepEqual((await kv.get<Json>(recordKey))!.claimed, []);
+        const next = await call({ playerName: NAME, missionId: mission.id, weekKey: board.body!.weekKey });
+        assert.equal(next.statusCode, 200);
+        assert.equal((next.body!.character as Json).ryo, 50 + Number((mission.reward as Json).ryo));
+    });
+
     it('a lost payout acknowledgement commits the claim with its money and never pays a second time', async () => {
         await kv.del(recordKey);
         await kv.set(`save:${NAME}`, { _saveVersion: 1, character: { name: NAME, level: 20, ryo: 100,
@@ -388,13 +410,54 @@ describe('weekly board claim', { concurrency: false }, () => {
             return committed;
         };
         let paid;
-        try { paid = await call({ playerName: NAME, missionId: mission.id }); }
+        try { paid = await call({ playerName: NAME, missionId: mission.id, weekKey: board.body!.weekKey }); }
         finally { kv.compareSet = original; }
         assert.equal(paid.statusCode, 200);
         assert.deepEqual((await kv.get<Json>(recordKey))!.claimed, [mission.id]);
         const after = await kv.get<Json>(`save:${NAME}`);
         assert.equal((after!.character as Json).ryo, 100 + Number((mission.reward as Json).ryo));
-        assert.equal((await call({ playerName: NAME, missionId: mission.id })).body!.alreadyClaimed, true);
+        assert.equal(paid.body!.weekKey, board.body!.weekKey);
+        assert.equal(paid.body!._saveVersion, after!._saveVersion);
+        assert.deepEqual(paid.body!.character, after!.character);
+        const replay = await call({ playerName: NAME, missionId: mission.id, weekKey: board.body!.weekKey });
+        assert.equal(replay.body!.alreadyClaimed, true);
+        assert.equal(replay.body!.missionId, mission.id);
+        assert.equal(replay.body!.weekKey, board.body!.weekKey);
+        assert.deepEqual(replay.body!.character, after!.character);
+        assert.equal(replay.body!._saveVersion, after!._saveVersion);
         assert.deepEqual(await kv.get<Json>(`save:${NAME}`), after);
+    });
+    it('a claim delayed into Monday never settles current counters against the previous board', async () => {
+        const { weekEndsAt } = await import('./_weekly-board.js');
+        const originalTime = Date.now();
+        const end = weekEndsAt(originalTime);
+        const saveKey = `save:${NAME}`;
+        const get = kv.get;
+        try {
+            mock.timers.setTime(end - 1);
+            await kv.del(recordKey);
+            await kv.set(saveKey, { _saveVersion: 3, character: { name: NAME, level: 20, ryo: 50,
+                resourceGathering: { miningXp: 0, fishingXp: 0 } } });
+            const board = await call({ playerName: NAME }, 'GET');
+            const mission = (board.body!.missions as Json[]).find(m => m.counter === 'miningXp')!;
+            const save = (await kv.get<Json>(saveKey))!;
+            const completed = { ...save, character: { ...(save.character as Json),
+                resourceGathering: { miningXp: mission.target, fishingXp: 0 } } };
+            await kv.set(saveKey, completed);
+            kv.get = async <T = unknown>(key: string) => {
+                const data = await get<T>(key);
+                if (key === recordKey) mock.timers.setTime(end);
+                return data;
+            };
+            const stale = await call({ playerName: NAME, missionId: mission.id, weekKey: board.body!.weekKey });
+            assert.equal(Date.now(), end);
+            assert.equal(stale.statusCode, 409);
+            assert.equal(stale.body!.reason, 'week-changed');
+            assert.deepEqual(await kv.get(saveKey), completed);
+            assert.deepEqual((await kv.get<Json>(recordKey))!.claimed, []);
+        } finally {
+            kv.get = get;
+            mock.timers.setTime(originalTime);
+        }
     });
 });

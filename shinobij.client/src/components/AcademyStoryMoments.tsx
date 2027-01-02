@@ -5,7 +5,7 @@ import type { Pet } from "../types/pet";
 import type { Screen } from "../types/core";
 import { academyCeremony, academyVowDefinition } from "../lib/academy-narrative";
 import type { AcademyNarrativeAction } from "../lib/academy-narrative-api";
-import type { FirstContractRoute } from '../../../shared/first-contract';
+import { FIRST_CONTRACT_LEVEL_LIMIT, type FirstContractRoute } from '../../../shared/first-contract';
 import { FIRST_CONTRACT_COPY } from '../lib/first-contract';
 import { openFirstContractActivity } from '../lib/first-contract-navigation';
 import { buildAcademyHandoff } from '../lib/academy-handoff';
@@ -33,15 +33,19 @@ function StoryMoment({ art, alt, variant, beats, doneLabel, onDone, onSkip, pet 
 }) {
     const [index, setIndex] = useState(0);
     const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
+    const [error, setError] = useState("");
     const beat = beats[index];
     const last = index === beats.length - 1;
     const advance = async () => {
-        if (!last) { setIndex((current) => current + 1); return; }
-        if (saving) return;
+        if (!last) { setIndex(index + 1); return; }
+        if (savingRef.current) return;
+        savingRef.current = true;
+        setError("");
         setSaving(true);
         try { await onDone(); }
-        catch (error) { alert(error instanceof Error ? error.message : "The Academy milestone could not be saved."); }
-        finally { setSaving(false); }
+        catch (reason) { setError(reason instanceof Error ? reason.message : "The Academy milestone could not be saved. Try again."); }
+        finally { savingRef.current = false; setSaving(false); }
     };
     return createPortal(
         <section className={`asm-root is-${variant}`} role="dialog" aria-modal="true" aria-labelledby="asm-title">
@@ -56,9 +60,10 @@ function StoryMoment({ art, alt, variant, beats, doneLabel, onDone, onSkip, pet 
                 <h2 id="asm-title">{beat.title}</h2>
                 {beat.speaker && <strong className="asm-speaker">{beat.speaker}</strong>}
                 <p className="asm-body">{beat.body}</p>
+                {error && <p className="asm-body" role="alert">{error}</p>}
                 <div className="asm-actions">
                     <button type="button" className="asm-primary" autoFocus disabled={saving} onClick={() => { void advance(); }}>{saving ? "Saving…" : last ? doneLabel : "Continue"}</button>
-                    <button type="button" className="asm-skip" onClick={onSkip}>Skip Academy</button>
+                    <button type="button" className="asm-skip" disabled={saving} onClick={onSkip}>Skip Academy</button>
                 </div>
             </article>
         </section>, document.body,
@@ -106,6 +111,7 @@ export function AcademyReturnCeremony(props: SharedProps & {
     const rite = academyCeremony(props.character.village);
     const vow = academyVowDefinition(props.character.academyVow);
     const handoff = buildAcademyHandoff({ ...props.character, onboardingStep: "done" });
+    const offerAssignments = props.character.level < FIRST_CONTRACT_LEVEL_LIMIT && !props.character.firstContract;
     const awakenFirst = handoff?.primary.intent === 'openAwakening';
     const saveAction = async (action: "seal" | "complete", route?: FirstContractRoute): Promise<boolean> => {
         if (saveLock.current) return false;
@@ -148,13 +154,15 @@ export function AcademyReturnCeremony(props: SharedProps & {
                         <p className="asm-seal-line">{vow.keepsakeLine}</p>
                         <small>It's a keepsake and gives no combat bonus.</small>
                         <button type="button" className="asm-primary" autoFocus disabled={saving} onClick={() => { void acceptSeal(); }}>{saving ? "Saving…" : "Accept the Field Seal"}</button>
-                        <button type="button" className="asm-skip" onClick={props.onSkip}>Skip Academy</button>
+                        <button type="button" className="asm-skip" disabled={saving} onClick={props.onSkip}>Skip Academy</button>
                     </> : <>
-                        {awakenFirst ? <>
-                            <p className="asm-body">Your first element is free. Visit the Awakening Stone now, or start with Combat and come back later.</p>
-                            <button type="button" className="asm-primary" disabled={saving} onClick={() => { void finish('centralHub', undefined, 'openAwakening'); }}>Visit the Awakening Stone</button>
-                        </> : <p className="asm-body">Start with Combat to unlock the next field assignment. Your Logbook tracks your progress.</p>}
-                        <FirstContractRoutes onChoose={(route) => { void finish(FIRST_CONTRACT_COPY[route].screen, route); }} busy={saving} hasCompanion={props.character.pets.length > 0} />
+                        {offerAssignments ? <>
+                            {awakenFirst ? <>
+                                <p className="asm-body">Your first element is free. Visit the Awakening Stone now, or start with Combat and come back later.</p>
+                                <button type="button" className="asm-primary" disabled={saving} onClick={() => { void finish('centralHub', undefined, 'openAwakening'); }}>Visit the Awakening Stone</button>
+                            </> : <p className="asm-body">Start with Combat to unlock the next field assignment. Your Logbook tracks your progress.</p>}
+                            <FirstContractRoutes onChoose={(route) => { void finish(FIRST_CONTRACT_COPY[route].screen, route); }} busy={saving} hasCompanion={props.character.pets.length > 0} />
+                        </> : <button type="button" className="asm-primary" disabled={saving} onClick={() => { void finish("logbook"); }}>Open Logbook</button>}
                         <button type="button" className="asm-skip" disabled={saving} onClick={() => { void finish("village"); }}>Stay in the village for now</button>
                     </>}
                 </div>

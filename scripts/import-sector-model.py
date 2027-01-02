@@ -27,9 +27,18 @@ def bundled_portrait(slug, portrait):
 
 
 def pin_revision(slug, portrait, portrait_hash, revision):
-    install(CLIENT / "src/data/sector-models" / (slug + ".json"),
-            json.dumps(dict(portrait=portrait.relative_to(CLIENT).as_posix(), portraitSha256=portrait_hash,
-                            manifestSha256=revision), separators=(",", ":")).encode())
+    target = CLIENT / "src/data/sector-models" / (slug + ".json")
+    source = portrait.relative_to(CLIENT).as_posix()
+    pin = dict(portrait=source, portraitSha256=portrait_hash, manifestSha256=revision)
+    # A new animation fitted to the same source must keep the reviewed dialogue portrait.
+    if source == f"src/assets/sector-model-sources/{slug}.webp" and target.is_file():
+        previous = json.loads(target.read_bytes())
+        if previous.get("fitSource") == source:
+            display = bundled_portrait(slug, CLIENT / previous["portrait"])
+            if sha256(display.read_bytes()).hexdigest() != previous.get("displaySha256"):
+                raise ValueError("Display portrait changed: " + slug)
+            pin.update(fitSource=source, portrait=previous["portrait"], displaySha256=previous["displaySha256"])
+    install(target, json.dumps(pin, separators=(",", ":")).encode())
 
 
 def stage_checked_objects(source, destination, revision, portrait):

@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
-import { fieldMissionById } from './_mission-catalog.js';
-import { serverFieldMissionRun } from './_field-trail.js';
+import { fieldMissionById, HUNT_MISSION_IDS } from './_mission-catalog.js';
+import { isCurrentFieldMissionRun, serverFieldMissionRun } from './_field-trail.js';
 import {
     applyMissionProgressEvent,
-    cleanMissionProgressReceipt,
+    fieldProgressForRun,
     missionProgressReceiptKey,
     savedAcceptedMissionIds,
 } from './_mission-progress-receipt.js';
@@ -32,7 +32,8 @@ export async function creditFieldExploreProgress(params: {
     const character = record?.character as Record<string, unknown> | undefined;
     if (!record || !character) return [];
     const results: Array<{ missionId: string; runId: string; exploreCount: number; replayed: boolean }> = [];
-    for (const missionId of savedAcceptedMissionIds(record)) {
+    for (const missionId of new Set(savedAcceptedMissionIds(record))) {
+        if (HUNT_MISSION_IDS.has(missionId)) continue;
         const mission = fieldMissionById(missionId);
         const run = serverFieldMissionRun(character, missionId);
         if (!mission || !run || Math.floor(Number(mission.targetSector)) !== params.sector
@@ -40,7 +41,9 @@ export async function creditFieldExploreProgress(params: {
         const key = missionProgressReceiptKey(params.playerName, missionId);
         const evidenceId = fieldExploreEvidenceId(params.requestId);
         const result = await withKvLock(key, async () => {
-            const existing = cleanMissionProgressReceipt(await kv.get(key));
+            const live = await kv.get<Record<string, unknown>>(`save:${params.playerName}`);
+            if (!isCurrentFieldMissionRun(live, run)) return null;
+            const existing = fieldProgressForRun(await kv.get(key), params.playerName, missionId, run.runId);
             const replayed = existing?.runId === run.runId && existing.evidenceIds.includes(evidenceId);
             const next = replayed ? existing! : applyMissionProgressEvent(existing, {
                 playerName: params.playerName,
@@ -56,6 +59,7 @@ export async function creditFieldExploreProgress(params: {
             if (!replayed) await kv.set(key, next, { ex: PROGRESS_RECEIPT_TTL_SECONDS });
             return { next, replayed };
         }, { failClosed: true });
+        if (!result) continue;
         results.push({ missionId, runId: run.runId, exploreCount: result.next.exploreCount, replayed: result.replayed });
     }
     return results;

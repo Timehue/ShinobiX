@@ -14,10 +14,9 @@ import type { Character } from '../../types/character';
 import type { CompactSupport } from '../../../../shared/compact-world';
 import { compactFreightBeamOpen, compactUsesFreight, compactUsesSiteRules } from '../../../../shared/compact-hideout-flow';
 import { CompactScenery } from './CompactScenery';
+import { MOVEMENT_KEYS } from '../../lib/held-movement-keys';
 
 const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-const keys: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], a: [-1, 0],
-    ArrowUp: [0, -1], w: [0, -1], ArrowRight: [1, 0], d: [1, 0], ArrowDown: [0, 1], s: [0, 1] };
 
 export function CompactCompound({ run, busy, act, confront, active, survey, influence, sessionNow, character, patrolFight, practice, message }: {
     character: Character; patrolFight: (kind: 'patrol' | 'pursuit') => void; practice: boolean; message?: string;
@@ -107,7 +106,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
     return <div className="compact-compound" data-state={run.alert} data-pos={run.pos} data-run={run.id}
         onKeyDown={event => {
             if (event.altKey || event.metaKey || event.ctrlKey) return;
-            const dir = keys[event.key];
+            const dir = MOVEMENT_KEYS[event.key.toLowerCase()];
             if (dir && active) { event.preventDefault(); event.stopPropagation(); move(...dir); }
         }}>
         {updated ? <div className="compact-heading compact-operation-heading"><h4>{hold.title}</h4>{withdraw}{status}</div>

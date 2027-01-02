@@ -1,13 +1,15 @@
-import type { Character } from '../types/character';
+import { hasPendingForge, postForge } from './forge-request';
 
 export type HollowGateKeyForgeSource = 'hollowShards' | 'dungeonKeys' | 'fateShards';
 
-export async function forgeHollowGateKeyServer(playerName: string, source: HollowGateKeyForgeSource): Promise<{ character?: Character; _saveVersion?: number; error?: string }> {
-    const response = await fetch('/api/hollow-gate/forge-key', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerName, source }),
-    });
-    const data = await response.json().catch(() => null) as { character?: Character; _saveVersion?: number; error?: string } | null;
-    if (!response.ok) return { error: data?.error || 'The key forge failed.' };
-    return data ?? { error: 'The key forge returned no result.' };
+export function hasPendingGateForge(playerName: string, recipe: HollowGateKeyForgeSource | 'elementalCore'): boolean {
+    return hasPendingForge(playerName, [recipe]);
+}
+
+export function forgeHollowGateKeyServer(playerName: string, source: HollowGateKeyForgeSource) {
+    return postForge('/api/hollow-gate/forge-key', playerName, [source], { source });
+}
+
+export function forgeElementalCoreServer(playerName: string) {
+    return postForge('/api/weapon/forge-elemental-core', playerName, ['elementalCore'], {});
 }

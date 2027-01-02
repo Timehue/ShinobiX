@@ -1,3 +1,7 @@
+import { capturePlayerSession } from '../authFetch';
+import { isTowerBoard, TOWER_BOARD_PENDING } from './tower-board';
+import { hasPlayerSave } from './save-version';
+import { validTowerRoom, validTowerRoomReply } from './tower-party-state';
 import type { ClanBossGuardState } from '../../../shared/clan-boss-guard.js';
 import type { TowerTacticsState, TowerClearComparison } from "../../../shared/tower-progression";
 /*
@@ -627,7 +631,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
 async function towerPartyFetch<T>(url: string, init?: RequestInit): Promise<T> {
     return withTowerFetch(url, init, async res => {
         if (!res.ok) {
-            const errorBody = await res.json().catch(() => ({})) as {
+            const errorBody = (await res.json().catch(() => null) ?? {}) as {
                 error?: string;
                 errorCode?: string;
                 party?: TowerPartyView | null;
@@ -638,15 +642,15 @@ async function towerPartyFetch<T>(url: string, init?: RequestInit): Promise<T> {
                 memberRequirements?: TowerPartyMemberRequirement[];
             };
             throw new TowerPartyApiError(
-                errorBody.error || TOWER_REQUEST_REFUSED,
+                typeof errorBody.error === "string" && errorBody.error || TOWER_REQUEST_REFUSED,
                 res.status,
                 errorBody.errorCode,
                 errorBody.party,
-                errorBody.members,
+                Array.isArray(errorBody.members) ? errorBody.members : undefined,
                 errorBody.requiredTier,
                 errorBody.requiredFloor,
                 errorBody.requiredLevel,
-                errorBody.memberRequirements,
+                Array.isArray(errorBody.memberRequirements) ? errorBody.memberRequirements.filter(r => typeof r?.member === "string") : undefined,
             );
         }
         try {
@@ -660,39 +664,59 @@ async function towerPartyFetch<T>(url: string, init?: RequestInit): Promise<T> {
 export type TowerPartyMutationTransport = (request: TowerPartyMutationRequest) => Promise<TowerPartyEnvelope>;
 export type TowerPartyLaunchTransport = (request: TowerPartyLaunchRequest) => Promise<TowerPartyStartResponse>;
 
+const ROOM_UNCONFIRMED = 'The Ready Room response was incomplete. Check your squad before making another change.';
+
 async function postTowerPartyMutation(request: TowerPartyMutationRequest): Promise<TowerPartyEnvelope> {
-    return towerPartyFetch('/api/towers/party', {
+    const result = await towerPartyFetch<TowerPartyEnvelope>('/api/towers/party', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request),
     });
+    if (!validTowerRoomReply(result)) throw new TowerTransportError(ROOM_UNCONFIRMED);
+    if (request.action !== "leave" && request.action !== "decline"
+        && !result.party?.members?.some(m => m.slug === towerPlayerSlug(request.playerName))) {
+        throw new TowerTransportError(ROOM_UNCONFIRMED);
+    }
+    return result;
 }
 
 async function postTowerPartyLaunch(request: TowerPartyLaunchRequest): Promise<TowerPartyStartResponse> {
-    return towerPartyFetch('/api/towers/start', {
+    const result = await towerPartyFetch<TowerPartyStartResponse>('/api/towers/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request),
     });
+    if (!result || result.partyId !== request.partyId || !isTowerBoard(result.session, result.runId, request.hostName)
+        || (result.party != null && (!validTowerRoom(result.party) || result.party.id !== request.partyId))) {
+        throw new TowerTransportError(ROOM_UNCONFIRMED);
+    }
+    return result;
 }
 
-async function retryLostTowerResponseOnce<TRequest, TResponse>(
-    request: TRequest,
-    transport: (request: TRequest) => Promise<TResponse>,
-): Promise<TResponse> {
+/** Reuse an interrupted command exactly once. Switches, including logout and
+ * re-entry on the same account, retire both the command and its reply. */
+export async function replayTowerTransportOnce<T>(request: () => Promise<T>): Promise<T> {
+    const current = capturePlayerSession();
+    let result: T;
     try {
-        return await transport(request);
+        result = await request();
     } catch (error) {
-        if (!(error instanceof TowerTransportError)) throw error;
-        return transport(request);
+        if (!(error instanceof TowerTransportError) || !current()) throw error;
+        result = await request();
     }
+    if (!current()) throw new Error("The player changed. Reopen the battle.");
+    return result;
 }
 
 /** Private authenticated ready-room status; the server only returns member/invited rooms. */
-export function fetchTowerParty(playerName: string, partyId?: string, signal?: AbortSignal): Promise<TowerPartyEnvelope> {
+export async function fetchTowerParty(playerName: string, partyId?: string, signal?: AbortSignal): Promise<TowerPartyEnvelope> {
     const query = new URLSearchParams({ playerName });
     if (partyId) query.set('partyId', partyId);
-    return towerPartyFetch(`/api/towers/party?${query.toString()}`, { signal });
+    const result = await towerPartyFetch<TowerPartyEnvelope>(`/api/towers/party?${query.toString()}`, { signal });
+    if (!validTowerRoomReply(result) || (result.party && partyId && result.party.id !== partyId)) {
+        throw new TowerTransportError(ROOM_UNCONFIRMED);
+    }
+    return result;
 }
 
 export function mutateTowerPartyWithLostResponseRetry(
@@ -701,7 +725,7 @@ export function mutateTowerPartyWithLostResponseRetry(
     transport: TowerPartyMutationTransport = postTowerPartyMutation,
 ): Promise<TowerPartyEnvelope> {
     const request = { playerName, requestId: createTowerPartyRequestId(), ...mutation } as TowerPartyMutationRequest;
-    return retryLostTowerResponseOnce(request, transport);
+    return replayTowerTransportOnce(() => transport(request));
 }
 
 export function launchTowerPartyWithLostResponseRetry(
@@ -718,7 +742,7 @@ export function launchTowerPartyWithLostResponseRetry(
         ...party.binding,
         ...(hostLoadout ? { hostLoadout } : {}),
     } as TowerPartyLaunchRequest;
-    return retryLostTowerResponseOnce(request, transport);
+    return replayTowerTransportOnce(() => transport(request));
 }
 
 /** Start a host-only Story run. AI teammates are added only through the Story Ready Room. */
@@ -737,7 +761,7 @@ export function startSpireRun(hostName: string, ascensionTier: number, hostLoado
 export async function joinTowerRun(runId: string, playerName: string, loadout: TowerHostLoadout): Promise<TowerSession | null> {
     try {
         const data = await postJson<{ session?: TowerSession }>('/api/towers/join', { runId, playerName, loadout });
-        return data.session ?? null;
+        return isTowerBoard(data.session, runId, playerName) ? data.session : null;
     } catch {
         return null;
     }
@@ -750,25 +774,28 @@ export function submitTowerAction(runId: string, playerName: string, action: Tow
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ runId, playerName, ...action, ...metadata }),
     }, async res => {
-        if (res.ok) return towerJson<TowerActionResponse>(res);
-        const errorBody = await res.json().catch(() => ({})) as {
+        const body = await res.json().catch(() => null) as (TowerActionResponse & {
             error?: string;
             errorCode?: string;
-            reason?: string;
-            session?: TowerSession;
-            currentVersion?: number;
-        };
-        // Conflicts can carry the authoritative session (for example, another member
-        // caused this client's idle turn to auto-pass). Adopt it like a rejected action.
-        if (errorBody.session) {
-            return {
-                applied: false,
-                reason: errorBody.reason ?? errorBody.errorCode ?? (res.status === 409 ? 'stale-version' : undefined),
-                session: errorBody.session,
-                currentVersion: errorBody.currentVersion ?? errorBody.session.actionVersion ?? 0,
-            };
+        }) | null;
+        const session = body?.session;
+        // A stale turn may advance the board. A failed sign-in, another run
+        // or a partial session must never replace the player's current fight.
+        if (body && res.status !== 401 && res.status !== 403 && isTowerBoard(session, runId, playerName)) {
+            const revision = session.actionVersion ?? 0;
+            const currentVersion = body.currentVersion ?? body.actionVersion ?? revision;
+            if (Number.isSafeInteger(revision) && revision >= 0 && currentVersion === revision) {
+                if (res.ok && typeof body.applied === 'boolean') return { ...body, currentVersion };
+                if (!res.ok) return {
+                    applied: false,
+                    reason: body.reason ?? body.errorCode ?? (res.status === 409 ? 'stale-version' : undefined),
+                    session,
+                    currentVersion,
+                };
+            }
         }
-        throw new Error(errorBody.error || TOWER_REQUEST_REFUSED);
+        if (res.ok) throw new TowerTransportError(TOWER_BOARD_PENDING);
+        throw new Error(typeof body?.error === 'string' && body.error || TOWER_REQUEST_REFUSED);
     });
 }
 
@@ -802,12 +829,7 @@ export async function submitTowerActionWithLostResponseRetry(
         moveToken: createTowerMoveToken(),
         ...(Number.isSafeInteger(expectedVersion) ? { expectedVersion } : {}),
     };
-    try {
-        return await request(runId, playerName, action, metadata);
-    } catch (error) {
-        if (!(error instanceof TowerTransportError)) throw error;
-        return request(runId, playerName, action, metadata);
-    }
+    return replayTowerTransportOnce(() => request(runId, playerName, action, metadata));
 }
 
 /** Reconnect / poll the live session (gated to run members). */
@@ -817,31 +839,53 @@ export async function fetchTowerState(runId: string, playerName: string, signal?
             const err = await res.json().catch(() => ({})) as { error?: string; errorCode?: string; leaseReleased?: boolean };
             throw new TowerStateApiError(err.error || TOWER_REQUEST_REFUSED, res.status, err.errorCode, err.leaseReleased);
         }
-        const data = await towerJson<{ session: TowerSession }>(res);
+        const data = await towerJson<{ session: TowerSession } | null>(res);
+        if (!data || !isTowerBoard(data.session, runId, playerName)) throw new TowerTransportError(TOWER_BOARD_PENDING);
         return data.session;
     });
 }
 
 /** Settle a completed run. Rewards pay only on squad clears; recorded consumables
  *  and throwables are finalized for any completed run. Idempotent. */
-export function settleTowerRun(runId: string, playerName: string): Promise<TowerSettleResponse> {
-    return postJson('/api/towers/settle', { runId, playerName });
+export async function settleTowerRun(runId: string, playerName: string): Promise<TowerSettleResponse> {
+    const reply = await postJson<TowerSettleResponse>('/api/towers/settle', { runId, playerName });
+    const slug = towerPlayerSlug(playerName);
+    if (reply?.runId !== runId || typeof reply.settled !== 'boolean'
+        || !['squad', 'enemy', 'draw', 'npc'].includes(reply.winner ?? '')
+        || !reply.results || Array.isArray(reply.results) || !Object.hasOwn(reply.results, slug)
+        || !Object.values(reply.results).every(result => typeof result?.paid === 'boolean')
+        || (reply.consumables !== undefined && (!reply.consumables || typeof reply.consumables !== 'object'
+            || Array.isArray(reply.consumables) || !Object.values(reply.consumables).every(result => typeof result?.consumed === 'boolean')))
+        || (reply.character != null && !hasPlayerSave(reply, playerName))) {
+        throw new TowerTransportError('Could not confirm your Tower result. Retry settlement.');
+    }
+    return reply;
 }
 
 /** Full lease-recovery projection, including a run that is still being republished. */
 export async function fetchMyRunStatus(playerName: string): Promise<TowerMyRunStatus | null> {
     return withTowerFetch(`/api/towers/my-run?playerName=${encodeURIComponent(playerName)}`, undefined, async res => {
-        if (!res.ok) return null;
-        const data = await res.json().catch(() => ({})) as TowerMyRunStatus;
-        if (data.runId || data.pvpMatchId || data.recoveryPending || data.leaseReleased) return data;
-        return null;
+        // Pollers keep the last confirmed run on transport errors. Only an
+        // explicit empty lease can clear it while a paid entry is publishing.
+        if (!res.ok) throw new TowerTransportError(TOWER_BOARD_PENDING);
+        const data = await res.json().catch(() => null) as TowerMyRunStatus | null;
+        if (!data || (data.runId !== null && (typeof data.runId !== 'string' || !data.runId.trim()))
+            || (data.leaseReleased !== undefined && typeof data.leaseReleased !== 'boolean')
+            || (data.recoveryPending !== undefined && typeof data.recoveryPending !== 'boolean')
+            || (data.pvpMatchId !== undefined && (typeof data.pvpMatchId !== 'string' || !data.pvpMatchId.trim()))
+            || (data.runId === null ? data.recoveryPending || data.session != null : data.leaseReleased || data.pvpMatchId)) {
+            throw new TowerTransportError(TOWER_BOARD_PENDING);
+        }
+        return data.runId || data.pvpMatchId || data.leaseReleased ? data : null;
     });
 }
 
 /** Backward-compatible active run helper for consumers that require a published session. */
 export async function fetchMyRun(playerName: string): Promise<{ runId: string; session: TowerSession } | null> {
     const status = await fetchMyRunStatus(playerName);
-    return status?.runId && status.session ? { runId: status.runId, session: status.session } : null;
+    if (!status?.runId || status.session == null) return null;
+    if (!isTowerBoard(status.session, status.runId, playerName)) throw new TowerTransportError(TOWER_BOARD_PENDING);
+    return { runId: status.runId, session: status.session };
 }
 
 // ─── Endless Spire — weekly leaderboard (best tier cleared this week) ─────────
@@ -858,8 +902,11 @@ export async function fetchSpireLeaderboard(top = 25): Promise<SpireLeaderboard>
             return {
                 weekKey: data.weekKey ?? '', total: data.total ?? 0,
                 weekEndsAt: typeof data.weekEndsAt === 'number' ? data.weekEndsAt : undefined,
-                affix: data.affix && typeof data.affix === 'object' ? data.affix : undefined,
-                leaderboard: Array.isArray(data.leaderboard) ? data.leaderboard : [],
+                affix: data.affix && typeof data.affix.id === 'string' && typeof data.affix.name === 'string'
+                    && typeof data.affix.blurb === 'string' ? data.affix : undefined,
+                leaderboard: Array.isArray(data.leaderboard) ? data.leaderboard.filter(row =>
+                    typeof row?.name === 'string' && row.name.trim() && Number.isSafeInteger(row.rank) && row.rank > 0
+                    && Number.isSafeInteger(row.tier) && row.tier > 0) : [],
             };
         });
     } catch {

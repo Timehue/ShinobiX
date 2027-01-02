@@ -104,6 +104,12 @@ export interface Wanderer {
     patrolStance?: "home" | "rival" | "rivalWar";
 }
 
+/** After five road victories, the next bandit opens a four-fight ambush. */
+export function banditAmbushReady(robberStreak: unknown): boolean {
+    const wins = Number(robberStreak);
+    return Number.isFinite(wins) && wins >= 5;
+}
+
 /** Per-player combat preview of an already rolled road NPC. Identity and
  * appearance remain the shared roster's; only the ordinary combat band is
  * relative to this player's progression. Rivals, rift quests and patrols have

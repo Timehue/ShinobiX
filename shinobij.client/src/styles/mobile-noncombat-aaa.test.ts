@@ -105,7 +105,10 @@ test("mobile jutsu cards open readable details with the training action inside",
     assert.ok(!training.includes('window.matchMedia("(max-width: 800px)").matches'), "a card tap must not open the dialog");
     assert.match(jutsuCss, /@media \(max-width: 800px\) \{\s*\/\*[^*]*\*\/\s*\.jutsu-training-screen \.technique-info-btn \{[^}]*width: 44px;[^}]*height: 44px;/);
     assert.ok(training.includes('className="jutsu-mobile-info-modal"'));
-    assert.ok(training.includes("void startPaidJutsuTraining()"));
+    for (const useRyo of ["false", "true"]) {
+        assert.ok(training.includes(`void startPaidJutsuTraining(${useRyo}, mobileInfoJutsu.id)`),
+            "Both mobile payment buttons must train the displayed jutsu.");
+    }
     assert.match(jutsuCss, /\.jutsu-training-screen \.technique-selected-panel \{ display: none; \}/);
     assert.match(jutsuCss, /\.jutsu-training-screen \.technique-grid \{ grid-template-columns: minmax\(0, 1fr\); max-height: none;/);
 });

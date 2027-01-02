@@ -69,7 +69,7 @@ async function fixture(mode: Mode, role: 'Officer' | 'Leader' | 'Founder' = 'Off
     }
     const token = issuePlayerToken(actor);
     assert.ok(token);
-    const post = async (options: { target?: string; admin?: boolean } = {}) => {
+    const post = async (options: { target?: string; admin?: boolean; asFounder?: boolean; expectedLevel?: unknown } = {}) => {
         const out: { statusCode: number; body?: Record<string, unknown> } = { statusCode: 200 };
         const response = {
             setHeader: () => response,
@@ -79,9 +79,10 @@ async function fixture(mode: Mode, role: 'Officer' | 'Leader' | 'Founder' = 'Off
         };
         await handlers[mode]({
             method: 'POST', query: {},
-            headers: options.admin ? { 'x-admin-password': process.env.ADMIN_PASSWORD! } : { 'x-player-token': token },
+            headers: options.admin ? { 'x-admin-password': process.env.ADMIN_PASSWORD! } : { 'x-player-token': options.asFounder ? issuePlayerToken(founder) : token },
             socket: { remoteAddress: '127.0.0.1' },
-            body: { playerName: actor, clan: name, targetName: options.target ?? target, upgradeKey: 'trainingGrounds' },
+            body: { playerName: options.asFounder ? founder : actor, clan: name, targetName: options.target ?? target,
+                upgradeKey: 'trainingGrounds', ...(options.expectedLevel !== undefined ? { expectedLevel: options.expectedLevel } : {}) },
         } as never, response as never);
         return out;
     };
@@ -221,6 +222,38 @@ describe('clan leadership is checked after acquiring shared mutation authority',
             assert.deepEqual(await f.records(), before);
         });
     }
+
+    it('a founder and officer accepting the same tier pay once, even if both requests arrive together', async () => {
+        const f = await fixture('upgrade');
+        // Both levels would be affordable, so an insufficient balance cannot mask a second debit.
+        await kv.set(f.clanKey, { ...f.clan, treasury: { ryo: 20_000, warSupply: 40 } });
+        const [a, b] = await Promise.all([
+            f.post({ expectedLevel: 0 }),
+            f.post({ expectedLevel: 0, asFounder: true }),
+        ]);
+        assert.deepEqual([a.statusCode, b.statusCode].sort(), [200, 409]);
+        const current = (await f.records()).clan!;
+        assert.equal(current.upgrades.trainingGrounds, 1);
+        assert.deepEqual(current.treasury, { ryo: 17_500, warSupply: 35 });
+        const stale = await f.post({ expectedLevel: 0 });
+        assert.equal(stale.statusCode, 409);
+        assert.match(String(stale.body?.error), /level/i);
+        assert.deepEqual((await f.records()).clan, current);
+        const next = await f.post({ expectedLevel: 1 });
+        assert.equal(next.statusCode, 200);
+        assert.equal(next.body?.level, 2);
+        assert.deepEqual(next.body?.treasury, { ryo: 12_500, warSupply: 25 });
+    });
+
+    it('invalid offered building levels do not default to an unquoted purchase', async () => {
+        const f = await fixture('upgrade');
+        const before = await f.records();
+        for (const expectedLevel of [-1, 0.5, null, '0', true, {}, 50]) {
+            const out = await f.post({ expectedLevel });
+            assert.equal(out.statusCode, 400, JSON.stringify(expectedLevel));
+            assert.deepEqual(await f.records(), before);
+        }
+    });
 
     it('self-kick still requires the separate Leave action', async () => {
         const f = await fixture('kick');

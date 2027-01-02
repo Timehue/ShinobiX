@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { warfrontMatchFromNotice } from './_warfront-response.js';
 import { randomInt } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { kv } from '../_storage.js';
 import { cors, parseJsonBody, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
@@ -27,6 +28,8 @@ import {
 } from '../pvp/_player-ranked-rollout.js';
 import {
     cancelChallengeRecord,
+    CHALLENGE_TTL,
+    expiredPendingChallenge,
     isCurrentKageInvitation,
     isChallengeId,
     isPlayerChallengeMode,
@@ -39,8 +42,6 @@ import { NPC_TARGET_REFUSAL, isNpcTarget } from '../_npc-guard.js';
 
 export const PET_RANKED_LEGACY_CHALLENGE_RETIRED_REASON =
     'New legacy ranked pet challenges are unavailable; retained notices and already-minted proofs remain recoverable.';
-
-const CHALLENGE_TTL = 180; // seconds (3 min) — challenge auto-cancels if unanswered
 
 const MAX_CHALLENGE_INBOX = 20;
 
@@ -206,8 +207,10 @@ export async function enqueueChallenge(owner: string, challenge: Record<string, 
 
 async function clearExactOutgoing(sender: string, id: string): Promise<void> {
     const key = outgoingKey(sender);
-    const outgoing = await kv.get<{ challengeId?: string }>(key);
-    if (String(outgoing?.challengeId ?? '') === id) await kv.del(key);
+    await withKvLock(key, async () => {
+        const outgoing = await kv.get<{ challengeId?: string }>(key);
+        if (outgoing?.challengeId === id) await kv.del(key);
+    }, { failClosed: true });
 }
 
 async function releaseRankedChallengeAdmission(record: AuthoritativeChallengeRecord): Promise<void> {
@@ -390,7 +393,7 @@ async function buildNewChallenge(
     if (raw.arenaMatch === true) safe.arenaMatch = true;
     if (raw.arenaSize === 2 || raw.arenaSize === 4) safe.arenaSize = raw.arenaSize;
     if (raw.arenaMatch === true) {
-        if (raw.arenaSize !== 4) {
+        if (mode !== 'clanWarPet' || raw.arenaSize !== 4) {
             return { ok: false, status: 400, error: 'Beastbound Warfront challenges require exactly four pets per side.' };
         }
         const challengerWarfrontPlan = safeWarfrontChallengePlan(raw.challengerWarfrontPlan);
@@ -410,6 +413,9 @@ async function buildNewChallenge(
     const petIds = boundedIdList(raw.challengerPetIds, 2).filter((id) => !!petById(senderCharacter, id));
     if (petIds.length === 2) safe.challengerPetIds = petIds;
     const teamIds = boundedIdList(raw.challengerTeamIds, 4).filter((id) => !!petById(senderCharacter, id));
+    if (raw.arenaMatch === true && (!Array.isArray(raw.challengerTeamIds) || raw.challengerTeamIds.length !== 4 || teamIds.length !== 4)) {
+        return { ok: false, status: 400, error: 'Choose exactly four different, available carried pets for Beastbound Warfront.' };
+    }
     if (teamIds.length) safe.challengerTeamIds = teamIds;
     if (raw.arenaMatch === true) safe.petBattleSeed = randomInt(1, 2 ** 31);
     else if (Number.isSafeInteger(raw.petBattleSeed) && Number(raw.petBattleSeed) >= 0) safe.petBattleSeed = Number(raw.petBattleSeed);
@@ -438,11 +444,14 @@ async function buildResolutionNotice(
     raw: Record<string, unknown>,
     resolution: 'accepted' | 'declined',
 ): Promise<Record<string, unknown>> {
-    const responder = await loadCharacter(record.to);
     const base = record.challenge;
+    // Warfront has already captured its complete public rosters under the
+    // challenge lock. A second save read could change one side after acceptance.
+    const frozen = resolution === 'accepted' && base.arenaMatch === true;
+    const responder = frozen ? null : await loadCharacter(record.to);
     const notice: Record<string, unknown> = {
         ...base,
-        fromName: boundedString(responder?.name, 64) || record.to,
+        fromName: boundedString(frozen ? base.toName : responder?.name, 64) || record.to,
         toName: boundedString((base.challenger as Record<string, unknown> | undefined)?.name, 64) || record.from,
         accepted: resolution === 'accepted',
         declined: resolution === 'declined',
@@ -467,13 +476,59 @@ async function buildResolutionNotice(
             : [];
         const responseTeam = responseTeamIds.map((id) => petById(responder, id)).filter(Boolean) as Record<string, unknown>[];
         if (responseTeam.length) notice.responderTeam = stripPetInlineImages(responseTeam);
-        if (base.arenaMatch === true) {
-            const responderWarfrontPlan = safeWarfrontChallengePlan(raw.responderWarfrontPlan);
-            if (responderWarfrontPlan) notice.responderWarfrontPlan = responderWarfrontPlan;
-        }
         if (record.mode === 'rankedPet') notice.responderPetRating = Number(responder.petRankedRating ?? 1000);
     }
     return notice;
+}
+
+// Only compare the intent. The player snapshot, send time and arena seed
+// can differ on a retry. The first server record stays authoritative.
+function sameInvitation(saved: AuthoritativeChallengeRecord, next: AuthoritativeChallengeRecord): boolean {
+    return saved.from === next.from && saved.to === next.to && saved.mode === next.mode
+        && ['battleId', 'kageChallengeId', 'villageWarObjective', 'rankedMatchId', 'sectorAttack',
+            'arenaMatch', 'arenaSize', 'petParty', 'challengerPetId', 'challengerPetIds',
+            'challengerTeamIds', 'challengerWarfrontPlan', 'petRankedToken',
+        ].every(field => isDeepStrictEqual(saved.challenge[field], next.challenge[field]));
+}
+
+async function publishChallenge(next: AuthoritativeChallengeRecord) {
+    const senderKey = outgoingKey(next.from);
+    return withKvLock(senderKey, async () => {
+        // Claim the new id before touching the previous invitation. A late
+        // packet with a retired id must never cancel a newer spar.
+        const replay = !await saveChallengeRecord(next);
+        const current = replay ? await loadChallengeRecord(next.id) : next;
+        if (!current || current.status !== 'pending' || expiredPendingChallenge(current)
+            || (replay && !sameInvitation(current, next))) return null;
+
+        if (!current.challenge.battleId) {
+            const prior = await kv.get<{ targetName?: string; challengeId?: string }>(senderKey);
+            if (prior?.challengeId && prior.challengeId !== current.id && prior.targetName) {
+                // If publication stopped just after cancellation, finish cleaning
+                // up that id. A retry may never retire another live invitation.
+                const previous = replay
+                    ? await loadChallengeRecord(prior.challengeId)
+                    : await cancelChallengeRecord(prior.challengeId, current.from);
+                if (replay && previous?.status !== 'cancelled') return null;
+                if (!previous || previous.status === 'cancelled') {
+                    const samePairing = current.mode === 'ranked'
+                        && current.challenge.rankedMatchId === previous?.challenge.rankedMatchId;
+                    if (previous && !samePairing) await releaseRankedChallengeAdmission(previous);
+                    await removeFromInbox(prior.targetName, prior.challengeId);
+                }
+            }
+
+            const remaining = CHALLENGE_TTL - Math.floor((Date.now() - current.createdAt) / 1000);
+            if (remaining <= 0) return null;
+            await kv.set(senderKey, {
+                targetName: current.to,
+                challengeId: current.id,
+                createdAt: current.createdAt,
+            }, { ex: remaining });
+        }
+        await enqueueChallenge(current.to, projectChallenge(clampClanWarPoints(current.challenge)) as Record<string, unknown>);
+        return { ok: true, challengeId: current.id, createdAt: current.createdAt, ...(replay ? { replay: true } : {}) };
+    }, { failClosed: true });
 }
 
 async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
@@ -512,14 +567,17 @@ async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
                 return res.status(409).json({ error: 'That accepted battle has already started.' });
             }
 
-            await removeFromInbox(expectedTarget, id);
             if (record.status === 'pending' && (identity.admin || identity.name === record.from)) {
                 const cancelled = await cancelChallengeRecord(id, record.from);
-                if (cancelled) await releaseRankedChallengeAdmission(cancelled);
+                if (cancelled?.status !== 'cancelled') {
+                    return res.status(409).json({ error: 'That challenge has already been answered.' });
+                }
+                await releaseRankedChallengeAdmission(cancelled);
                 await clearExactOutgoing(record.from, id);
-            } else if (resolved) {
+            } else if (resolved || record.status === 'cancelled') {
                 await clearExactOutgoing(record.from, id);
             }
+            await removeFromInbox(expectedTarget, id);
             return res.status(200).json({ ok: true });
         }
 
@@ -557,6 +615,7 @@ async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
             if (safeName(targetName) !== record.from || safeName(boundedString(rawChallenge.fromName, 64)) !== record.to) {
                 return res.status(409).json({ error: 'Challenge response does not match the outstanding challenge.' });
             }
+            if (expiredPendingChallenge(record)) return res.status(409).json({ error: 'That challenge has expired.' });
             if (accepted) {
                 for (const participant of [record.from, record.to]) {
                     const worldBossBlock = await worldBossPvpProtectionBlock(participant);
@@ -583,7 +642,12 @@ async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
                 challengerPetIds: string[];
                 responderPetIds: string[];
             } | null = null;
-            if (accepted && petProtocol) {
+            let warfront: Parameters<typeof resolveChallengeRecord>[0]['warfront'];
+            const recoveringWarfront = accepted && record.status === 'accepted' && record.challenge.arenaMatch === true;
+            if (recoveringWarfront && !warfrontMatchFromNotice({ ...record.challenge, accepted: true })) {
+                return res.status(409).json({ error: 'That Warfront match cannot be restored. Send a fresh 4v4 challenge.' });
+            }
+            if (accepted && petProtocol && !recoveringWarfront) {
                 const stored = record.challenge;
                 const arenaSize = stored.arenaMatch === true && stored.arenaSize === 4
                     ? 4
@@ -591,9 +655,12 @@ async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
                 if (stored.arenaMatch === true && arenaSize === null) {
                     return res.status(409).json({ error: 'This legacy invitation is no longer compatible with Beastbound Warfront. Send a fresh 4v4 challenge.' });
                 }
-                if (arenaSize && (!safeWarfrontChallengePlan(stored.challengerWarfrontPlan)
-                    || !safeWarfrontChallengePlan(rawChallenge.responderWarfrontPlan))) {
+                const responderPlan = safeWarfrontChallengePlan(rawChallenge.responderWarfrontPlan);
+                if (arenaSize && (!safeWarfrontChallengePlan(stored.challengerWarfrontPlan) || !responderPlan)) {
                     return res.status(409).json({ error: 'Both Warfront battle plans must be sealed before acceptance.' });
+                }
+                if (arenaSize && (!Array.isArray(rawChallenge.responderTeam) || rawChallenge.responderTeam.length !== arenaSize)) {
+                    return res.status(409).json({ error: 'Choose exactly four available pets to accept this Warfront invitation.' });
                 }
                 const challengerIds = arenaSize
                     ? boundedIdList(stored.challengerTeamIds, arenaSize)
@@ -626,7 +693,15 @@ async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
                 if (!challengerReady || !responderReady) {
                     return res.status(409).json({ error: 'Both sides must reselect eligible, combat-ready carried pets.' });
                 }
-                refreshedChallenger = projectChallengerCharacter(challengerCharacter);
+                if (arenaSize) {
+                    warfront = {
+                        challenger: projectChallengerCharacter(challengerCharacter),
+                        responderTeam: stripPetInlineImages(responderIds.map(id => petById(responderCharacter, id)!)),
+                        responderWarfrontPlan: responderPlan,
+                    };
+                } else {
+                    refreshedChallenger = projectChallengerCharacter(challengerCharacter);
+                }
                 // A plain pet challenge (not a Warfront arena match, not the
                 // ranked queue — both of which seal their own fights elsewhere)
                 // resolves as ONE server-decided duel for both participants. The
@@ -659,6 +734,7 @@ async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
                 responder: record.to,
                 target: record.from,
                 resolution,
+                warfront,
                 ...(battleId ? { battleId } : {}),
             });
             if (!resolutionResult) {
@@ -692,14 +768,13 @@ async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
                 }
                 : resolutionResult.record;
             const notice = await buildResolutionNotice(noticeRecord, rawChallenge, resolution);
-            await Promise.all([
-                removeFromInbox(record.to, id),
-                clearExactOutgoing(record.from, id),
-            ]);
+            // Wait for any in-flight sender retry before clearing the delivered copy.
+            await clearExactOutgoing(record.from, id);
+            await removeFromInbox(record.to, id);
             await enqueueChallenge(record.from, notice);
             kickPlayer(record.from, 'challenge');
             const warfrontMatch = warfrontMatchFromNotice(notice);
-            return res.status(200).json({ ok: true, replay: resolutionResult.replay, ...(warfrontMatch ? { warfrontMatch } : {}) });
+            return res.status(200).json({ ok: true, challengeId: id, replay: resolutionResult.replay, ...(warfrontMatch ? { warfrontMatch } : {}) });
         }
 
         if (rawChallenge.accepted !== undefined || rawChallenge.declined !== undefined) {
@@ -735,43 +810,12 @@ async function secureChallengeHandler(req: VercelRequest, res: VercelResponse) {
             if (creatorWorldBossBlock) return res.status(creatorWorldBossBlock.status).json({ error: creatorWorldBossBlock.error });
         }
 
-        const senderKey = outgoingKey(built.record.from);
-        if (!built.challenge.battleId) {
-            const prior = await kv.get<{ targetName?: string; challengeId?: string }>(senderKey);
-            if (prior?.challengeId && prior.targetName) {
-                await removeFromInbox(String(prior.targetName), String(prior.challengeId));
-                const cancelled = await cancelChallengeRecord(String(prior.challengeId), built.record.from);
-                if (cancelled) await releaseRankedChallengeAdmission(cancelled);
-            }
+        const result = await publishChallenge(built.record);
+        if (!result) {
+            return res.status(409).json({ error: 'That challenge id is already in use or expired. Create a fresh challenge and retry.' });
         }
-
-        if (!(await saveChallengeRecord(built.record))) {
-            const existing = await loadChallengeRecord(built.record.id);
-            if (existing?.from === built.record.from && existing.to === built.record.to && existing.mode === built.record.mode) {
-                await enqueueChallenge(existing.to, existing.challenge);
-                if (!existing.challenge.battleId) {
-                    await kv.set(outgoingKey(existing.from), {
-                        targetName: existing.to,
-                        challengeId: existing.id,
-                        createdAt: existing.createdAt,
-                    }, { ex: CHALLENGE_TTL });
-                }
-                kickPlayer(existing.to, 'challenge');
-                return res.status(200).json({ ok: true, replay: true, challengeId: built.record.id });
-            }
-            return res.status(409).json({ error: 'That challenge id is already in use. Create a fresh challenge and retry.' });
-        }
-        await enqueueChallenge(built.record.to, projectChallenge(clampClanWarPoints(built.challenge)) as Record<string, unknown>);
-        if (!built.challenge.battleId) {
-            await kv.set(senderKey, {
-                targetName: built.record.to,
-                challengeId: built.record.id,
-                createdAt: built.record.createdAt,
-            }, { ex: CHALLENGE_TTL });
-        }
-
         kickPlayer(built.record.to, 'challenge');
-        return res.status(200).json({ ok: true, challengeId: built.record.id });
+        return res.status(200).json(result);
     } catch (err) {
         console.error('[challenge]', err);
         return res.status(500).json({ error: 'Internal server error.' });

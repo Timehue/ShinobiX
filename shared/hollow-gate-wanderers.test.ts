@@ -5,6 +5,17 @@ import { advanceHollowGateWanderers, createHollowGateWanderers, type HollowGateW
 const board = { floor: 1, width: 7, height: 5, spawn: { x: 1, y: 1 }, walkable: [
     '0000000', '0111110', '0100010', '0111110', '0000000',
 ].join(''), nodes: {} as Record<string, string> };
+test('stalkers sprint down clear corridors and lose sight behind stone or around corners', () => {
+    const chase = (tile: number, x: number, y: number) => advanceHollowGateWanderers(board, [
+        { role: 'patrol', nodeId: 'scout', origin: tile, tile, pursuit: 'stalker' },
+    ], { x, y }, 1)[0];
+    assert.equal(chase(12, 1, 1).tile, 11);
+    assert.equal(chase(8, 1, 3).tile, 15);
+    assert.equal(chase(9, 2, 3).hunting, false);
+    assert.equal(chase(12, 1, 3).hunting, false);
+    assert.equal(chase(8, 1, 1).tile, 8);
+});
+
 test('hunter shortest path goes around solid stone; travelers cannot cover event nodes', () => {
     const hunter: HollowGateWanderer = { role: 'night-ninja', nodeId: 'floor:1:tile:12', origin: 12, tile: 12 };
     let npcs = [hunter];

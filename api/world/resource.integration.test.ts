@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { before, beforeEach, test } from 'node:test';
 import { resourceNode, RETIRED_RESOURCE_NODE_IDS } from '../../shared/resource-nodes.js';
 import { readResourceGathering, resourceActionsToday, resourceAttemptsToday, exploreActionsToday } from '../../shared/resource-gathering.js';
+import { GATHERING_TOOLS } from '../../shared/gathering-tool-items.js';
 import { kunaiFish, kunaiFlightMs, kunaiSeed } from '../../shared/kunai-fishing.js';
 import { countOwned } from '../craft/_forge.js';
 import { sectorPoolKey, cleanSectorPoolRow } from './_sector-pool.js';
@@ -363,6 +364,73 @@ test('the new coast seams offer ordinary iron without advancing the linked quest
         const cancelled = await post(playerName, { action: 'cancel', nodeId: node.id, requestId: `${node.id}-audit` });
         assert.equal(cancelled.status, 200);
     }
+});
+
+test('a saved attempt at a removed site closes once without granting loot or consuming another use', async () => {
+    const name = 'oldgrove', requestId = 'removed-grove-attempt';
+    const now = Date.now(), nodeId = 'old-grove-no-longer-on-map';
+    await seed(name, { equipment: { axe: 'tool-basic-felling-axe' }, gatheringToolUses: { 'tool-basic-felling-axe': 1 },
+        resourceGathering: { date: new Date(now).toISOString().slice(0, 10), woodcuttingAttemptsToday: 1, woodcuttingXp: 25,
+            active: { id: requestId, nodeId, activity: 'woodcutting', mode: 'relaxed', startedAt: now - 1000, expiresAt: now + 89_000 } } });
+    const status = await post(name, { action: 'status', requestId, nodeId });
+    assert.equal(status.status, 200, JSON.stringify(status.body));
+    const character = status.body.character as Json;
+    const state = readResourceGathering(character.resourceGathering);
+    assert.equal(state.active, undefined);
+    assert.equal(state.receipts.length, 1);
+    assert.equal(state.receipts[0].outcome, 'cancelled');
+    assert.equal(state.receipts[0].itemId, undefined);
+    assert.equal(state.woodcuttingAttemptsToday, 1);
+    assert.equal(state.woodcuttingXp, 25);
+    assert.deepEqual(character.gatheringToolUses, { 'tool-basic-felling-axe': 1 });
+    const retry = await post(name, { action: 'cancel', requestId, nodeId });
+    assert.equal(retry.status, 200);
+    assert.deepEqual(retry.body.character, character);
+});
+
+test('coast gathering credit follows the admitted site through resolution and retries', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 26, 12) });
+    const { takeCoastJob, readCoastJobs } = await import('../coast/_faction-jobs.js');
+    const coast = 'coast-resource-wind-register-iron', inland = 'resource-17';
+    for (const [name, origin, expected] of [['coastminer', coast, 1], ['inlandminer', inland, 0]] as const) {
+        const node = resourceNode(origin)!;
+        await seed(name);
+        online.remove(name);
+        online.upsert({ name, sector: node.sector, tile: node.approach, character: { level: 100 } });
+        const job = (await readCoastJobs(name)).board.find(entry => entry.kind === 'gather')!;
+        assert.ok(job);
+        assert.ok((await takeCoastJob(name, job.id)).ok);
+        const originalJob = await kv.get('coast-jobs:' + name);
+        const requestId = 'supply-work-at-' + name;
+        const started = await post(name, { action: 'start', nodeId: origin, mode: 'relaxed', requestId });
+        assert.equal(started.status, 200, JSON.stringify(started.body));
+        const key = 'economy-tx:resource-gathering:' + createHash('sha256').update(name + ':' + requestId).digest('hex');
+        const journal = (await kv.get<{ meta: Json }>(key))!;
+        await kv.set(key, { ...journal, meta: { ...journal.meta, seal: { ...(journal.meta.seal as Json), successDraw: 0 } } });
+        t.mock.timers.tick(4000);
+        for (const nodeId of [undefined, inland, coast]) {
+            const result = await post(name, { action: 'resolve', requestId, nodeId });
+            assert.equal(result.status, 200, JSON.stringify(result.body));
+            assert.equal((result.body.receipt as Json).outcome, 'success');
+            const progress = (await readCoastJobs(name)).board.find(entry => entry.id === job.id)?.progress;
+            assert.equal(progress, expected, origin);
+        }
+        // Simulate losing the job write after the save committed. Reconnecting
+        // asks for status with the original ID, without choosing a site again.
+        await kv.set('coast-jobs:' + name, originalJob);
+        const restored = await post(name, { action: 'status', requestId, nodeId: origin === coast ? inland : coast });
+        assert.equal(restored.body.nodeId, origin);
+        assert.equal((await readCoastJobs(name)).board.find(entry => entry.id === job.id)?.progress, expected);
+    }
+
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
+    const tomorrow = (await readCoastJobs('coastminer')).board.find(entry => entry.kind === 'gather')!;
+    assert.ok(tomorrow);
+    assert.ok((await takeCoastJob('coastminer', tomorrow.id)).ok);
+    const replay = await post('coastminer', { action: 'resolve', requestId: 'supply-work-at-coastminer', nodeId: coast });
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.replayed, true);
+    assert.equal((await readCoastJobs('coastminer')).board.find(entry => entry.id === tomorrow.id)?.progress, 0);
 });
 
 test('Whitecrown training sites grant skill XP from level 1', async (t) => {
@@ -759,20 +827,28 @@ for (const challenge of [
 }
 
 test('both shop tool kinds persist their price, lifetime and independent equipment slots', async () => {
-    const name = 'resourcealltools'; await seed(name, { equipment: {}, ryo: 100_000, fateShards: 150 });
-    for (const [index, id] of ['tool-basic-pickaxe', 'tool-basic-fishing-pole', 'tool-golden-pickaxe', 'tool-golden-fishing-pole'].entries()) {
+    const name = 'resourcealltools';
+    await seed(name, { equipment: {}, ryo: 100_000, fateShards: 250 });
+    for (const [index, { id }] of GATHERING_TOOLS.entries()) {
         const body = { playerName: name, itemId: id, qty: 99, requestId: `resource-shop-tools-00${index}` };
         const purchase = await post(name, body, true, purchaseHandler); assert.equal(purchase.status, 200);
         const premium = id.includes('golden');
         assert.deepEqual(purchase.body.purchase, { id, qty: 1, currency: premium ? 'fateShards' : 'ryo', unitCost: premium ? 50 : 11_250, totalCost: premium ? 50 : 11_250 });
         const replay = await post(name, body, true, purchaseHandler); assert.equal(replay.status, 200); assert.equal(replay.body.replayed, true);
-        assert.equal((await post(name, { action: 'equip', itemId: id })).status, 200);
+        const equipped = await post(name, { action: 'equip', itemId: id });
+        assert.equal(equipped.status, 200);
+        const retry = await post(name, { action: 'equip', itemId: id });
+        assert.equal(retry.status, 200);
+        assert.equal(retry.body._saveVersion, equipped.body._saveVersion, id);
     }
     const saved = (await kv.get<Json>(`save:${name}`))!.character as Json;
-    assert.equal(saved.ryo, 100_000 - 2 * 11_250); assert.equal(saved.fateShards, 50);
-    assert.deepEqual(saved.equipment, { pickaxe: 'tool-golden-pickaxe', fishingPole: 'tool-golden-fishing-pole' });
-    assert.equal((saved.gatheringToolUses as Json)['tool-basic-pickaxe'], 0);
-    assert.equal((saved.gatheringToolUses as Json)['tool-basic-fishing-pole'], 0);
+    assert.equal(saved.ryo, 100_000 - 4 * 11_250);
+    assert.equal(saved.fateShards, 50);
+    assert.deepEqual(saved.equipment, Object.fromEntries(GATHERING_TOOLS.filter(tool => tool.durability === null).map(tool => [tool.slot, tool.id])));
+    for (const tool of GATHERING_TOOLS.filter(tool => tool.durability !== null)) {
+        assert.equal((saved.gatheringToolUses as Json)[tool.id], 0, tool.id);
+        assert.equal(countOwned(saved, tool.id), 1, tool.id);
+    }
 });
 
 test('a retry after an uncommitted admission expires does not charge a daily action or tool use', async () => {

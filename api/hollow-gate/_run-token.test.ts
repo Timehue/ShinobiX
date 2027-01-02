@@ -133,6 +133,19 @@ test('exact ledger ignores duplicate reward sources and records currencies plus 
     assert.equal(duplicate.alreadyCredited, true);
     assert.equal(duplicate.ledger.currencies.ryo, 20);
 });
+test('the oldest retained reward source is checked before a new source can evict it', () => {
+    const sourceIds = Array.from({ length: 512 }, (_, i) => `encounter-${i}`);
+    const rewardLedger = { currencies: { ryo: 512 }, items: {}, sourceIds };
+    const run = { rewardLedger, serverCreditedCurrencies: {} } as never;
+    const replay = creditHollowGateLedger(run, sourceIds[0], { currencies: { ryo: 1 } });
+    assert.equal(replay.alreadyCredited, true);
+    assert.deepEqual(replay.ledger, rewardLedger);
+    const next = creditHollowGateLedger(run, 'next-encounter', { currencies: { ryo: 1 } });
+    assert.equal(next.alreadyCredited, false);
+    assert.equal(next.ledger.currencies.ryo, 513);
+    assert.deepEqual(next.ledger.sourceIds, [...sourceIds.slice(1), 'next-encounter']);
+});
+
 test('ledger reconciliation preserves spending and rejects unrecorded gain', () => {
     assert.equal(reconcileLedgerAmount(1_000_000, 100, 20, 1), 120);
     assert.equal(reconcileLedgerAmount(110, 100, 20, 1), 110);
@@ -180,6 +193,7 @@ test('itemStackCount sums the counted-stack total for an item id', () => {
     const stacks = [{ itemId: 'dungeon-legendary-fragment', count: 3 }, { itemId: 'other', count: 9 }];
     assert.equal(itemStackCount(stacks, 'dungeon-legendary-fragment'), 3);
     assert.equal(itemStackCount(stacks, 'missing'), 0);
+    assert.equal(itemStackCount([{ itemId: 'x', count: 'Infinity' }, { itemId: 'x', count: true }, { itemId: 'x', count: 3 }], 'x'), 3);
     assert.equal(itemStackCount(null, 'x'), 0);                          // no stacks → 0
     assert.equal(itemStackCount([{ itemId: 'x', count: -5 }], 'x'), 0);  // junk count floored
 });

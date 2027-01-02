@@ -9,7 +9,8 @@
  * Auth headers are attached by the global authFetch interceptor; the server
  * cross-validates playerName against them.
  */
-import type { SoloPveSession } from './solo-pve-api';
+import { readableBattle, type SoloPveSession } from './solo-pve-api';
+import { hasPlayerSave } from './save-version';
 import type { Character } from '../types/character';
 import type { CapabilityAvailability } from './live-capabilities';
 import { capabilityPreferenceAllowsAdmission } from './live-capability-admission';
@@ -102,7 +103,7 @@ export type InfilReportResponse =
     };
 
 export type InfilTurnInResponse =
-    | { ok: false; reason: 'nothing-to-turn-in' | 'cap-reached' }
+    | { ok: false; reason: 'nothing-to-turn-in' | 'cap-reached' | 'balance-changed' }
     | { ok: true; dest: 'clan' | 'village'; points: number; consumed: number; remaining: number; character: Character; _saveVersion: number };
 
 const ROUTE = '/api/village/hush-infiltration';
@@ -126,37 +127,74 @@ async function post<T>(body: Record<string, unknown>, signal?: AbortSignal): Pro
     return res.json() as Promise<T>;
 }
 
-/** Begin an infiltration of an enemy-held war sector. The server picks + seals the
- *  defending Anbu, builds the vault fight, and returns the live session. */
-export function startInfiltration(
-    playerName: string,
-    sector: number,
+async function readRaid(
+    request: { playerName: string } & ({ action: 'start' | 'recover'; sector: number } | { action: 'state'; runId: string }),
+    signal?: AbortSignal,
 ): Promise<InfilStartResponse> {
-    return post({ action: 'start', playerName, sector });
+    const data = await post<InfilStartResponse>(request, signal);
+    const fight = data?.session;
+    if (data?.ok !== true || typeof data.runId !== 'string' || !data.runId.trim()
+        || (request.action === 'state' ? data.runId !== request.runId : data.sector !== request.sector)
+        || !Number.isSafeInteger(data.sector) || data.sector <= 0
+        || typeof data.targetVillage !== 'string' || !data.targetVillage.trim()
+        || typeof data.hush?.name !== 'string' || !data.hush.name.trim()
+        || !readableBattle(fight, data.runId, request.playerName, false)
+        || fight.encounter.kind !== 'hush-infiltration' || fight.encounter.bindingId !== data.runId
+        || fight.encounter.metadata?.sector !== data.sector || fight.encounter.metadata.targetVillage !== data.targetVillage) {
+        throw new Error('Could not confirm the vault fight. Reconnect to recover your raid.');
+    }
+    return data;
 }
 
-/** Reconnect / poll the live run (refresh-restore). */
-export async function fetchInfiltrationState(runId: string, playerName: string, signal?: AbortSignal): Promise<{ runId: string; session: SoloPveSession; sector: number; targetVillage: string; hush: { name: string } }> {
-    return post({ action: 'state', runId, playerName }, signal);
+export function startInfiltration(playerName: string, sector: number) {
+    return readRaid({ action: 'start', playerName, sector });
+}
+
+export function fetchInfiltrationState(runId: string, playerName: string, signal?: AbortSignal) {
+    return readRaid({ action: 'state', runId, playerName }, signal);
 }
 
 /** Recover the server-owned active run after a start response was lost. */
-export function recoverActiveInfiltration(playerName: string, sector: number, signal?: AbortSignal): ReturnType<typeof fetchInfiltrationState> {
-    return post({ action: 'recover', playerName, sector }, signal);
+export function recoverActiveInfiltration(playerName: string, sector: number, signal?: AbortSignal) {
+    return readRaid({ action: 'recover', playerName, sector }, signal);
 }
 
-/** Settle a FINISHED run. Win → the server rolls the skim and mints caches + ryo;
- *  loss → { won:false }. Fresh outcomes include the server-settled character. */
-export function reportInfiltration(runId: string, playerName: string, signal?: AbortSignal): Promise<InfilReportResponse> {
-    return post({ action: 'report', runId, playerName }, signal);
+export async function reportInfiltration(runId: string, playerName: string, signal?: AbortSignal): Promise<InfilReportResponse> {
+    const r = await post<InfilReportResponse & { runId: string }>({ action: 'report', runId, playerName }, signal);
+    const problem = 'Could not confirm this raid result. Retry the report.';
+    if (r?.ok !== true || r.runId !== runId || typeof r.won !== 'boolean'
+        || (r.alreadySettled !== undefined && typeof r.alreadySettled !== 'boolean')
+        || ('character' in r ? !hasPlayerSave(r, playerName) : r.alreadySettled !== true)) {
+        throw new Error(problem);
+    }
+    if (r.won && !r.alreadySettled && (typeof r.rolled?.supply !== 'boolean' || typeof r.rolled.wr !== 'boolean'
+        || ![r.supplySkim, r.wrSkim, r.supplyCaches, r.wrCaches, r.ryo, r.overflowLost].every(n => Number.isSafeInteger(n) && n >= 0)
+        || r.overflowLost > r.supplyCaches + r.wrCaches)) throw new Error(problem);
+    return r;
 }
 
 /** Convert held caches into standing points — type-locked (War Supply → clan 2:1,
  *  War Resource → village merit 1:1). Omit count to turn in everything held. */
-export function turnInInfilCaches(
+export async function turnInInfilCaches(
     playerName: string,
     cache: InfilCachePool,
     count?: number,
+    expectedHeld?: number,
 ): Promise<InfilTurnInResponse> {
-    return post({ action: 'turn-in', playerName, cache, ...(count && count > 0 ? { count } : {}) });
+    for (const n of [count, expectedHeld]) {
+        if (n !== undefined && (!Number.isSafeInteger(n) || n < 1)) throw new Error('Invalid cache quantity.');
+    }
+    const out = await post<InfilTurnInResponse>({ action: 'turn-in', playerName, cache, count, expectedHeld });
+    if (out?.ok === false) return out;
+    const clan = cache === 'warSupply';
+    if (out?.ok !== true || !out.character?.name || out.character.name !== playerName
+        || !Number.isSafeInteger(out._saveVersion) || out._saveVersion < 1
+        || out.dest !== (clan ? 'clan' : 'village')
+        || !Number.isSafeInteger(out.points) || out.points < 1 || out.points > 250
+        || out.consumed !== out.points * (clan ? 2 : 1) || (count !== undefined && out.consumed > count)
+        || !Number.isSafeInteger(out.remaining) || out.remaining < 0
+        || (expectedHeld !== undefined && out.consumed + out.remaining !== expectedHeld)) {
+        throw new Error('Exchange unconfirmed. Reload to check your caches.');
+    }
+    return out;
 }

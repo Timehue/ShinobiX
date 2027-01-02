@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { kv } from '../_storage.js';
+import { invalidateClanDirectory } from '../clans/_clan-public-view.js';
 import { withKvLock } from '../_lock.js';
 import { clanBareSlug, safeName } from '../_utils.js';
 import { mutatePlayerSaveLocked } from '../save/_mutate-player-save.js';
@@ -202,6 +203,7 @@ export async function dissolveClanUnderLock(
     if (currentClan) {
         if (!sameClanGeneration(currentClan, receipt)) throw new Error('clan-recreated-during-dissolution');
         if (!(await kv.delIfEqual(clanKey, currentClan))) throw new Error('clan-dissolution-delete-conflict');
+        invalidateClanDirectory();
     }
 
     // The Honor Seal pool is keyed by clan NAME only (seal-pool/_storage.ts), and

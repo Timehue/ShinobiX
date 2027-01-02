@@ -32,6 +32,7 @@ type Props = {
     risk: PetExpeditionRisk;
     provision: PetExpeditionProvision;
     now: number;
+    blockedReason?: string;
     launchBusy: boolean;
     claimBusy: boolean;
     error: string;
@@ -60,6 +61,7 @@ export function PetExpeditionBoard({
     risk,
     provision,
     now,
+    blockedReason,
     launchBusy,
     claimBusy,
     error,
@@ -102,12 +104,12 @@ export function PetExpeditionBoard({
     const lacksBoldHappiness = risk === "bold" && Boolean(selectedPet && petCurrentHappiness(selectedPet) < PET_EXPEDITION_RISK_RULES.bold.happinessCost);
     const selectedProvisionCount = provision === "none" ? 0 : countItem(character, provision);
     const lacksProvision = provision !== "none" && selectedProvisionCount <= 0;
-    const startDisabled = !selectedPet || selectedLocked || selectedTraining || Boolean(selectedPet.expedition)
+    const startDisabled = !selectedPet || !!blockedReason || selectedLocked || selectedTraining || Boolean(selectedPet.expedition)
         || starts >= dailyCap || lacksBoldHappiness || lacksProvision || launchBusy;
     const log = (character.petExpeditionLog ?? []).slice(-5).reverse();
 
     const badges = [
-        character.petEscortBonusReady ? "Pet Escort · +20% Tamer XP" : null,
+        isTamer && character.petEscortBonusReady ? "Pet Escort · +20% Tamer XP" : null,
         selectedPet?.trait === "Boonbringer" ? "Boonbringer · 2× pet XP & ryo" : null,
         isTamer ? `Pet Tamer · ${PET_EXPEDITION_TAMER_MULTIPLIER}× expedition rewards` : null,
         masteryBonus(character, "expRewardPct") > 0 ? `Trailblazer +${masteryBonus(character, "expRewardPct")}%` : null,
@@ -205,7 +207,7 @@ export function PetExpeditionBoard({
                 ) : (
                     <div>
                         <strong>{selectedPet ? `Send ${petDisplayName(selectedPet)} on ${PET_EXPEDITION_ROUTES[expeditionType].label}` : "Select a carried companion"}</strong>
-                        <span>{selectedLocked ? `${PET_EXPEDITION_ROUTES[expeditionType].label} requires pet level ${PET_EXPEDITION_ROUTES[expeditionType].requiredLevel}.` : selectedTraining ? "Collect training before departing." : starts >= dailyCap ? "Daily start cap reached. New routes open at the UTC reset." : lacksBoldHappiness ? "This companion needs at least 5 happiness for a bold route." : lacksProvision ? "That provision is no longer in inventory." : isTamer ? "Your 1.5× profession bonus and purchased expedition perks are included. Rewards are locked in at departure." : "All eligible pets earn ryo, materials, and pet XP. Rewards are locked in at departure."}</span>
+                        <span>{blockedReason || (selectedLocked ? `${PET_EXPEDITION_ROUTES[expeditionType].label} requires pet level ${PET_EXPEDITION_ROUTES[expeditionType].requiredLevel}.` : selectedTraining ? "Collect training before departing." : starts >= dailyCap ? "Daily start cap reached. New routes open at the UTC reset." : lacksBoldHappiness ? "This companion needs at least 5 happiness for a bold route." : lacksProvision ? "That provision is no longer in inventory." : isTamer ? "Your 1.5× profession bonus and purchased expedition perks are included. Rewards are locked in at departure." : "All eligible pets earn ryo, materials, and pet XP. Rewards are locked in at departure.")}</span>
                     </div>
                 )}
                 {!selectedPet?.expedition && <button type="button" className="pet-home-primary" disabled={startDisabled} aria-busy={launchBusy} onClick={onStart}>{launchBusy ? "Sending…" : "Launch expedition"}</button>}

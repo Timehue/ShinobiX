@@ -160,8 +160,11 @@ function completedFight(boss: string): SoloPveSession {
     };
 }
 
-test('Ashen Leaf finale continues through personal consequence, epilogue and immutable archive', async ({ page }, info) => {
+for (const interrupted of [false, true]) test(interrupted
+    ? 'a village outage after the finale keeps one reward and restores the epilogue on retry'
+    : 'Ashen Leaf finale continues through personal consequence, epilogue and immutable archive', async ({ page }, info) => {
     test.skip(before || !['chromium-mobile', 'chromium-compact', 'chromium-desktop'].includes(info.project.name));
+    test.skip(interrupted && info.project.name !== 'chromium-desktop', 'One mounted check of interrupted delivery.');
     const content = contents[0];
     const chapter = content.chapters[8];
     const initial = uiAuditSave();
@@ -170,23 +173,38 @@ test('Ashen Leaf finale continues through personal consequence, epilogue and imm
     initial.triggeredEvents = [...initial.triggeredEvents as string[], ...content.interludes.map(scene => scene.id)];
     const runtime = await installUiAuditRuntime(page, initial);
     await readerPrefs(page);
-    let starts = 0, settlements = 0, unlocks = 0;
+    let starts = 0, settlements = 0, unlocks = 0, paid = 0;
+    let resume!: () => void;
+    const retryGate = new Promise<void>(resolve => { resume = resolve; });
     const session = completedFight(chapter.bossName);
     await page.route('**/api/story/boss-start', route => { starts++; return route.fulfill({ json: { ok: true, runId: session.sessionId, session } }); });
     await page.route('**/api/solo-pve/state?*', route => route.fulfill({ json: { session } }));
     await page.route('**/api/village/kage', route => {
-        if (route.request().postDataJSON()?.action === 'unlock') unlocks++;
-        return route.fulfill({ json: { ok: true, unlocked: true, seatedKage: 'ExistingChampion', firstLiberator: 'EarlierLiberator' } });
+        const body = route.request().postDataJSON();
+        expect(body.action).toBe('unlock');
+        expect(body.village).toBe(content.village);
+        unlocks++;
+        if (interrupted && unlocks === 1) return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
+        const character = { ...runtime.serverSave().character, serverTitles: ['Root Liberator'] };
+        const version = runtime.currentVersion() + 1;
+        runtime.commitServerCharacter(character, version);
+        return route.fulfill({ json: { kageSystemUnlocked: true, seatedKage: 'ExistingChampion', firstLiberator: 'EarlierLiberator',
+            character, _saveVersion: version } });
     });
-    await page.route('**/api/story/settle', route => {
+    await page.route('**/api/story/settle', async route => {
         settlements++;
         const saved = runtime.lastCommit() ? JSON.parse(runtime.lastCommit()!.postedState).character : initial.character;
         // As applyStoryBossSettlement does: HP is what survived the fight + 25,
         // so vitals regenerate afterwards and the regen tick runs every second.
-        const character = { ...saved, hp: session.player.hp + 25, storyProgress: 9, titles: ['Root Liberator'], inventory: [...saved.inventory, 'hollow-gate-key'] };
-        const version = runtime.currentVersion() + 1;
-        runtime.commitServerCharacter(character, version);
-        return route.fulfill({ json: { ok: true, replayed: false, progress: 9, statPoints: 250, ryo: 7500, auraDust: 50,
+        const replayed = settlements > 1;
+        if (replayed && interrupted) await retryGate;
+        if (!replayed) {
+            paid++;
+            runtime.commitServerCharacter({ ...saved, hp: session.player.hp + 25, storyProgress: 9, storyTitle: 'Root Liberator',
+                inventory: [...saved.inventory, 'hollow-gate-key'] }, runtime.currentVersion() + 1);
+        }
+        const character = runtime.serverSave().character, version = runtime.currentVersion();
+        return route.fulfill({ json: { ok: true, replayed, progress: 9, statPoints: 250, ryo: 7500, auraDust: 50,
             finale: true, title: 'Root Liberator', chronicleCards: ['fixture-witness-card'], character, _saveVersion: version,
             delivery: { battle: 'confirmed', personalReward: 'committed', combatRecord: 'confirmed', legacyRecord: 'confirmed' } } });
     });
@@ -221,7 +239,15 @@ test('Ashen Leaf finale continues through personal consequence, epilogue and imm
     expect(proofRead).toBe(true);
     await expect.poll(() => starts).toBe(1);
     const result = page.locator('.story-fight-complete-card');
-    await expect(result).toContainText('Title earned: Root Liberator');
+    if (interrupted) {
+        await expect(result).toContainText('Waiting for village confirmation');
+        await expect(result.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled();
+        await expect.poll(() => settlements).toBe(2);
+        expect(paid).toBe(1);
+        resume();
+    }
+    await expect(result).toContainText(interrupted ? 'Title recorded: Root Liberator' : 'Title earned: Root Liberator');
+    await expect(result).not.toContainText('Waiting for village confirmation');
     await expect(result).toContainText('+7,500 ryo');
     await expect(result).toContainText('Hollow Gate Key confirmed');
     await expect(result).not.toContainText(/seat stands open|first liberator|new Kage/i);
@@ -247,7 +273,9 @@ test('Ashen Leaf finale continues through personal consequence, epilogue and imm
     await expect(page.locator('.vn-choice-btn')).toHaveCount(0);
     for (let i = 0; i < 150 && await reader.count(); i++) await step(page);
     expect({ starts, settlements, unlocks }).toEqual(calls);
-    expect(calls).toEqual({ starts: 1, settlements: 1, unlocks: 1 });
+    expect(calls).toEqual({ starts: 1, settlements: interrupted ? 2 : 1, unlocks: interrupted ? 2 : 1 });
+    expect(paid).toBe(1);
+    expect(runtime.serverSave().character.serverTitles).toContain('Root Liberator');
 });
 
 for (const [index, content] of contents.entries()) {
@@ -364,4 +392,99 @@ test('pending choices stay outside the completed archive and current membership 
     }
     await page.getByText(before ? '42 sectors explored' : '42 exploration actions completed', { exact: false }).scrollIntoViewIfNeeded();
     await screenshot(page, info, 'chronicle-totals');
+});
+
+test('an incomplete interlude acknowledgement leaves that choice queued while a later road report is saved', async ({ page }) => {
+    const story = contents[1];
+    const scene = story.interludes.find(item => item.levelReq === 30)!;
+    const trait = scene.pages.at(-1)!.choices![0].trait!;
+    const road = { version: 1, kind: 'road', eventId: 'story-road-border-smoke', trait: 'rd22-showed-the-token' };
+    const first = { version: 1, kind: 'interlude', eventId: scene.id, trait };
+    const start = uiAuditSave();
+    start.triggeredEvents = [...start.triggeredEvents as string[], ...story.interludes.map(item => item.id)];
+    start.character = { ...start.character, village: story.village, storyVillage: story.village, storyProgress: 8,
+        storyTraits: [trait, road.trait], pendingStoryReports: [first, road] };
+    const runtime = await installUiAuditRuntime(page, start);
+    let interludes = 0, roads = 0;
+    let release!: () => void;
+    const resume = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/story/interlude', async route => {
+        if (++interludes === 1) return route.fulfill({ json: { ok: true } });
+        await resume;
+        await route.fulfill({ json: { ok: true, trait, replayed: true } });
+    });
+    await page.route('**/api/story/road-event', route => {
+        roads++;
+        return route.fulfill({ json: { ok: true, trait: road.trait } });
+    });
+    const queued = () => {
+        const commit = runtime.lastCommit();
+        return commit && (JSON.parse(commit.postedState).character.pendingStoryReports ?? []);
+    };
+    try {
+        await page.goto('/#/storyHall', { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('.story-archive')).toBeVisible();
+        await expect.poll(queued, { timeout: 30_000 }).toEqual([first]);
+        expect(roads).toBe(1);
+    } finally { release(); }
+    await expect.poll(queued, { timeout: 30_000 }).toEqual([]);
+    expect(interludes).toBeGreaterThanOrEqual(2);
+    expect(roads).toBe(1);
+});
+
+test('Keyboard reading controls close without dismissing or advancing the scene', async ({ page }) => {
+    const content = contents[0];
+    const initial = uiAuditSave();
+    initial.character = {
+        ...initial.character, village: content.village, storyVillage: content.village, storyProgress: 0,
+        storyTraits: [], storyChoices: [], storyEpilogues: [], seenHints: ['storyHall', 'village'],
+    };
+    initial.triggeredEvents = [...initial.triggeredEvents as string[], ...content.interludes.map(i => i.id)];
+    await installUiAuditRuntime(page, initial);
+    await readerPrefs(page);
+    await page.goto('/#/village', { waitUntil: 'domcontentloaded' });
+    const stage = page.locator('.cvn-root');
+    const reading = stage.getByRole('group', { name: 'Reading settings' });
+    const toggle = stage.getByRole('button', { name: 'Visual novel settings' });
+    await expect(stage).toBeVisible();
+    const original = page.viewportSize();
+    const line = stage.locator('.cvn-progress');
+    const beforeLine = await line.getAttribute('aria-label');
+    expect(beforeLine).toBeTruthy();
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(reading).toBeVisible();
+    const bounds = await reading.boundingBox();
+    const viewport = await page.evaluate(() => ({
+        width: window.visualViewport?.width ?? window.innerWidth,
+        height: window.visualViewport?.height ?? window.innerHeight,
+    }));
+    expect(bounds && bounds.x >= 0 && bounds.y >= 0
+        && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height).toBeTruthy();
+    await page.keyboard.press('Tab');
+    await expect(reading.getByRole('button').first()).toBeFocused();
+    await page.setViewportSize({ width: 568, height: 264 });
+    await expect(reading).toBeInViewport({ ratio: 0.99 });
+    const controls = reading.getByRole('button');
+    for (let i = 1; i < await controls.count(); i++) await page.keyboard.press('Tab');
+    await expect(controls.last()).toBeFocused();
+    await expect(controls.last()).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('Escape');
+    if (original) await page.setViewportSize(original);
+    await expect(reading).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await expect(line).toHaveAttribute('aria-label', beforeLine!);
+    await page.keyboard.press('Enter');
+    await expect(reading).toBeVisible();
+    await stage.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(line).toHaveAttribute('aria-label', beforeLine!);
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await stage.focus();
+    await page.keyboard.press('Control+ArrowRight');
+    await expect(line).toHaveAttribute('aria-label', beforeLine!);
+    await page.keyboard.press('ArrowRight');
+    await expect(line).not.toHaveAttribute('aria-label', beforeLine!);
+    await expect(stage).toBeVisible();
 });

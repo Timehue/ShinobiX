@@ -92,12 +92,9 @@ export type PetExpedition = {
     choiceVersion?: number;
 };
 
-// Pet loadout — four equip slots surfaced in the Pet Yard. The Collar slot is
-// functional (holds a Glow Collar item id that wraps the pet in a glowing aura
-// during pet battles and when it's summoned in a PvE fight). The remaining
-// slots are visual scaffolds for now — they hold an item id but nothing
-// populates them yet, and the `consumable` (intended to be spent when the pet
-// enters PvP or PvE) has no consumption logic wired in. Effects layered later.
+// Collars and arena gear stay in the bag. Summon gear moves onto the pet
+// with limited durability. An unused battle consumable returns to the bag
+// when removed, replaced or released with the companion.
 export type PetLoadout = {
     collar?: string;        // cosmetic collar — equips a glowing battle aura
     pvp?: string;           // PvP arena gear (unlock-style; no durability)
@@ -197,7 +194,7 @@ export type Pet = {
     // which stamps rather than retro-decays.
     happinessDay?: number;
     happinessPets?: number;
-    training?: { type: PetTrainingType; endsAt: number; durationMs?: number };
+    training?: { type: PetTrainingType; endsAt: number; durationMs?: number; sealedXp?: number };
     expedition?: PetExpedition;
     moveRange?: number; // tiles moved per turn (2–5); defaults to 2
     nickname?: string;

@@ -368,8 +368,9 @@ export class MemoryOnlineStateStore implements OnlineStateStore {
         for (const row of rows) {
             const key = canon(String(row?.name ?? ''));
             if (!key || this.players.has(key)) continue;
-            const lastSeenAt = Number(row.lastSeenAt) || 0;
-            if (now - lastSeenAt > this.offlineAfterMs) continue;
+            // A corrupt or future heartbeat can otherwise survive every sweep and be checkpointed again.
+            const lastSeenAt = Number(row.lastSeenAt);
+            if (!Number.isFinite(lastSeenAt) || lastSeenAt > now || now - lastSeenAt > this.offlineAfterMs) continue;
             const sector = Number.isFinite(Number(row.sector)) ? Math.max(0, Math.floor(Number(row.sector))) : 0;
             this.players.set(key, {
                 name: key,

@@ -96,6 +96,7 @@ export async function queueCombatMissionClaim(
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ playerName, missionId, runId }),
+                signal: AbortSignal.timeout(20_000),
             });
             if (res.ok) {
                 const data = await res.json().catch(() => null) as {
@@ -130,6 +131,3 @@ export async function queueCombatMissionClaim(
     }
     return latestFailure;
 }
-
-// Compatibility exports for existing callers. Account controls load with Settings.
-export { deleteServerAccount, DELETE_ACCOUNT_ERRORS, type AccountDeletionResult } from "./account-deletion-client";

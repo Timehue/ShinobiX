@@ -24,3 +24,13 @@ test("the stronghold explorer steps at the sector run speed", () => {
     const source = readFileSync(new URL("../hushInfiltration/StrongholdExplore.tsx", import.meta.url), "utf8");
     assert.match(source, /const STEP_MS = Math\.round\(1000 \/ playerGaitTilesPerSecond\.run\);/);
 });
+
+test("a landed tile clears its rejection timer before paint and rearms one normal step", () => {
+    const source = readFileSync(new URL("./use-hollow-gate-walk.ts", import.meta.url), "utf8");
+    const position = source.slice(source.indexOf("const posKey ="), source.indexOf("function walkTo("));
+    assert.match(position, /useLayoutEffect\(\(\) => \{[\s\S]*clearTimeout\(watchdogRef\.current\);/);
+    assert.match(position, /stepTimerRef\.current = setTimeout\(\(\) => issueRef\.current\(\), HOLLOW_GATE_STEP_MS\);/);
+    assert.match(position, /\[posKey, run\?\.floor, run\?\.runToken\]/);
+    assert.match(source, /const timer = setTimeout\(\(\) => setExpired\(timer\), WALK_WATCHDOG_MS\);/);
+    assert.match(position, /watchdogRef\.current = undefined;[\s\S]*?expired === watchdogRef\.current\) stopRef\.current\(\);/);
+});

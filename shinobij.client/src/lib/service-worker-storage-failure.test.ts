@@ -37,7 +37,7 @@ function harness(failure: StorageFailure, networkFailure?: Error) {
         },
         fetch: async () => { fetches += 1; if (networkFailure) throw networkFailure; return fresh; },
         URL, Set, Promise,
-    });
+    }, { filename: new URL("../../public/sw.js", import.meta.url).href });
     return {
         fresh, fetches: () => fetches, claimed: () => claimed,
         async request(path: string, destination: string, mode?: string) {

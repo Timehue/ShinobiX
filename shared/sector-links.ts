@@ -3,6 +3,8 @@ import { lifeStandingTiles } from './sector-life-standing';
 import { worldCanvasHiddenTile, worldCanvasShadedTile } from './world-canvas-hidden';
 import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts';
 import { sectorArtKey } from './sector-geo';
+import { SECTOR_GRID_WIDTH as GRID_WIDTH } from './sector-grid.js';
+export { SECTOR_TILE_COUNT } from './sector-grid.js';
 /** Shared, reciprocal overworld road topology used by client and server. */
 export type SectorPoint = { id: number; x: number; y: number };
 export type SectorDirection = 'north' | 'east' | 'south' | 'west';
@@ -156,17 +158,6 @@ export const SECTOR_ROAD_PAIRS: readonly SectorRoadPair[] = [
  * screen from the map pin; Death's Gate (99) remains a map-travel PvP arena.
  */
 export const NON_WALKABLE_SECTORS: readonly number[] = [54, 99];
-
-const GRID_WIDTH = 12;
-
-/**
- * Tiles on one sector board. Every tile id is `0 .. SECTOR_TILE_COUNT - 1`.
- *
- * Exported so validators bound tile ids against the board itself rather than
- * re-deriving `143` by hand — the same hardcode-drift that let `<= 60` outlive
- * the 61-66 sector expansion and silently broke travel into the new ground.
- */
-export const SECTOR_TILE_COUNT = GRID_WIDTH * GRID_WIDTH;
 
 const POINT_BY_ID = new Map(SECTOR_POINTS.map((point) => [point.id, point]));
 

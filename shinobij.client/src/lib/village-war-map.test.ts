@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { WAR_MAP_MEMO_MS, clearWarMapCache, contestGarrisonFeed, contestUnfedToday, contestVillageUnfed, declareSectorWar, engageOpenSectorBattle, engageRefusedSectorAttack, fetchWarMap, storesUtcDay, type SectorWarContest } from './village-war-map';
+import { garrisonAssaultable, GARRISON_UNLOCK_IDLE_MS, WAR_MAP_MEMO_MS, clearWarMapCache, contestGarrisonFeed, contestUnfedToday, contestVillageUnfed, declareSectorWar, engageOpenSectorBattle, engageRefusedSectorAttack, fetchWarMap, storesUtcDay, type SectorWarContest } from './village-war-map';
 
 // MUST mirror api/_sector-war.ts sectorWarVillageUnfed: the stores verdict is
 // scoped to the UTC day it was stamped for. Without that, the "marches hungry"
@@ -135,6 +135,26 @@ describe('fetchWarMap — the aggregator is not re-scanned per tab flick', () =>
         } finally { restore(); }
     });
 
+    it('a change in village stores gets fresh counts even inside the tab cache window', async () => {
+        clearWarMapCache();
+        let calls = 0;
+        globalThis.fetch = async () => Response.json({
+            villages: [{ village: 'East Ridge', sectors: [], materialPoints: ++calls === 1 ? 20 : 35 }],
+            contests: [],
+        });
+        try {
+            assert.equal((await fetchWarMap()).villages[0].materialPoints, 20);
+            const [updated, parallel, tab] = await Promise.all([
+                fetchWarMap({ fresh: true }), fetchWarMap({ fresh: true }), fetchWarMap(),
+            ]);
+            assert.equal(updated.villages[0].materialPoints, 35);
+            assert.equal(updated, parallel);
+            assert.equal(updated, tab);
+            assert.equal(await fetchWarMap(), updated);
+            assert.equal(calls, 2, 'tab changes must reuse the new read');
+        } finally { restore(); }
+    });
+
     it('retains a village summary with an empty sector list for the shared map view', async () => {
         clearWarMapCache();
         try {
@@ -197,7 +217,7 @@ describe('fetchWarMap — the aggregator is not re-scanned per tab flick', () =>
                 return { ok: true, json: async () => ({ villages: [], contests: [] }) } as unknown as Response;
             }
             assert.equal(init?.method, 'POST');
-            return { ok: true, json: async () => ({ ok: true }) } as unknown as Response;
+            return { ok: true, json: async () => ({ ok: true, alreadyOpen: false, cost: 250, intelBaseCost: 250 }) } as unknown as Response;
         }) as typeof globalThis.fetch;
         try {
             await fetchWarMap();
@@ -280,4 +300,158 @@ describe('engageOpenSectorBattle — an attack in a Pet or Card war is that war\
             await assert.rejects(engageOpenSectorBattle('card', 'Raider', '10:storm-vs-leaf', 'Warden'), { name: 'WarMapRequestError' });
         } finally { globalThis.fetch = realFetch; clearWarMapCache(); }
     });
+});
+
+describe('war orders need an acknowledgement before the map can report success', () => {
+    it('distinguishes an automatic garrison attack from a specific companion pick', async t => {
+        const { garrisonSectorPet } = await import('./village-war-map');
+        const orders: unknown[] = [];
+        t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+            orders.push(JSON.parse(String(init.body)));
+            return Response.json({ session: { sectorWarId: 'pass', garrison: true, status: 'done',
+                seed: 1, winner: 'p1', p1: { name: 'River' }, p2: { name: 'Guard' } } });
+        });
+        await garrisonSectorPet('River', 'pass');
+        await garrisonSectorPet('River', 'pass', 'owl');
+        const base = { action: 'garrison-duel', playerName: 'River', sectorWarId: 'pass' };
+        assert.deepEqual(orders, [base, { ...base, petId: 'owl' }]);
+    });
+
+    it('keeps declarations, stores, setting changes and paid orders tied to their replies', async t => {
+        const war = await import('./village-war-map');
+        let reply: unknown;
+        t.mock.method(globalThis, 'fetch', async () => Response.json(reply));
+        const player = 'River';
+        const village = 'Frostfang Village';
+        const id = 'ice-pass';
+        const ok = { ok: true };
+        const jobs: Array<[() => Promise<unknown>, Record<string, unknown>]> = [
+            [() => war.declareSectorWar(player, village, 22), { ...ok, cost: 250, alreadyOpen: false, intelBaseCost: 250 }],
+            [() => war.abandonSectorWar(player, 22), { ...ok, sector: 22 }],
+            [() => war.setGarrisonFeed(player, id, true), { ...ok, village, garrisonFed: true }],
+            [() => war.setSectorTerrain(player, village, 22, 'ridge'), { ...ok, sector: 22, terrain: 'ridge' }],
+            [() => war.setSectorWinCondition(player, village, 22, 'pet'), { ...ok, sector: 22, winCondition: 'pet' }],
+            [() => war.upgradeWarStructure(player, village, 'barracks', 2), { ...ok, structure: 'barracks', newLevel: 2 }],
+            [() => war.registerSectorBattle(player, 22, id), { ...ok, registered: true, battleId: id }],
+            [() => war.registerSectorBattle(player, 22, id), { ...ok, registered: false, battleId: id, noContest: true }],
+            [() => war.resolveSectorBattle(player, id), { ...ok, outcome: 'win', attackerWon: true, points: 1 }],
+            [() => war.joinSectorPet(player, id, 'companion'), { session: { sectorWarId: id, status: 'awaiting-defender', p1: { name: player } } }],
+            [() => war.withdrawSectorPet(player, id, 12), { cancelled: true }],
+            [() => war.garrisonSectorPet(player, id, 'companion'), { session: { sectorWarId: id, garrison: true, status: 'done',
+                seed: 1, winner: 'p1', p1: { name: player }, p2: { name: 'Guard' } } }],
+            [() => war.hireMerc(player, village, 'merc-ronin', { kind: 'village' }, 'order-001'),
+                { ...ok, hireId: 'mh_order-001', tierId: 'merc-ronin', cost: 15, treasuryRyo: 3750, replayed: false }],
+            [() => war.listMercs(player, village), { ...ok, contexts: [], leases: [], tiers: [] }],
+            [() => war.deployMerc(player, village, id, 'target'),
+                { ...ok, winner: 'merc', attackerPoints: 2, defenderPoints: 3, mercsRemaining: 1 }],
+        ];
+        for (const [send, valid] of jobs) {
+            reply = valid;
+            assert.deepEqual(await send(), reply);
+            for (reply of [{}, null, [], { ok: false }, { error: 'Pending' }]) {
+                await assert.rejects(send(), { name: 'WarMapRequestError' }, String(send));
+            }
+        }
+        for (const [i, partial] of [
+            [0, { ...ok, cost: -1 }], [2, { ...ok, garrisonFed: false }], [5, ok],
+            [6, { ...ok, registered: true, battleId: 'wrong' }], [10, { cancelled: false }],
+            [12, { ...ok, hireId: 'mh_other', cost: 0 }], [13, { ...ok, contexts: {}, tiers: [], leases: [] }],
+            [14, { ...ok, winner: 'pending' }],
+        ] as const) {
+            reply = partial;
+            await assert.rejects(jobs[i][0](), { name: 'WarMapRequestError' });
+        }
+    });
+
+    it('a lost response after payment invalidates the previous map even before an order is retried', async t => {
+        clearWarMapCache();
+        let reads = 0;
+        t.mock.method(globalThis, 'fetch', async (url: string) => {
+            if (url.endsWith('sector-war')) throw new TypeError('Reply lost');
+            reads++;
+            return Response.json({ villages: [], contests: [] });
+        });
+        await fetchWarMap();
+        await assert.rejects(declareSectorWar('River', 'Frostfang Village', 22), /Reply lost/);
+        await fetchWarMap();
+        assert.equal(reads, 2);
+        clearWarMapCache();
+    });
+});
+
+describe('combat garrison availability', () => {
+    it('waits for two hours from the later of declaration and live battle, then closes at the whistle', () => {
+        const startedAt = 10_000, lastLiveBattleAt = startedAt + 15_000;
+        const unlock = lastLiveBattleAt + GARRISON_UNLOCK_IDLE_MS;
+        const current = contest({ startedAt, lastLiveBattleAt, endsAt: unlock + 3000 });
+        assert.equal(garrisonAssaultable(current, unlock - 1), false);
+        assert.equal(garrisonAssaultable(current, unlock), true);
+        assert.equal(garrisonAssaultable(current, current.endsAt), false);
+        assert.equal(garrisonAssaultable({ ...current, flipped: true }, unlock), false);
+        for (const winCondition of ['card', 'pet'] as const) {
+            assert.equal(garrisonAssaultable({ ...current, winCondition }, unlock), false);
+        }
+    });
+
+    it('opens the siege shortcut only inside the contest and infiltration windows', () => {
+        const current = contest({ startedAt: 1000, endsAt: 5000, siege: { until: 3000, count: 0, target: 4 } });
+        assert.equal(garrisonAssaultable(current, 999), false);
+        assert.equal(garrisonAssaultable(current, 1000), true);
+        assert.equal(garrisonAssaultable(current, 3000), false);
+        assert.equal(garrisonAssaultable({ ...current, endsAt: 2000 }, 2000), false);
+    });
+});
+
+
+it('leaving during the registration delay cancels the retry immediately', async t => {
+    const war = await import('./village-war-map');
+    const controller = new AbortController();
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let calls = 0;
+    t.mock.method(globalThis, 'fetch', async () => {
+        calls++;
+        return Response.json({ error: 'Retry' }, { status: 503 });
+    });
+    const pending = war.confirmSectorBattleRegistration('Wren', 41, 'ridge', {
+        signal: controller.signal, isCurrent: () => true,
+    });
+    const cancelled = assert.rejects(pending, { name: 'AbortError' });
+    await new Promise<void>(resolve => setImmediate(resolve));
+    controller.abort();
+    await cancelled;
+    t.mock.timers.tick(6000);
+    assert.equal(calls, 1);
+});
+
+it('a registration cannot retry from the prior account after a backoff', async t => {
+    const war = await import('./village-war-map');
+    let calls = 0;
+    let current = true;
+    const signal = new AbortController().signal;
+    t.mock.method(globalThis, 'fetch', async () => {
+        calls++;
+        if (calls === 1) {
+            setImmediate(() => { current = false; });
+            return Response.json({ error: 'Retry' }, { status: 503 });
+        }
+        return Response.json({ ok: true, registered: true, battleId: 'ridge' });
+    });
+    await assert.rejects(war.confirmSectorBattleRegistration('Wren', 41, 'ridge', { signal, isCurrent: () => current }),
+        { name: 'AbortError' });
+    assert.equal(calls, 1);
+});
+
+it('a failed map read cannot hold every subsequent refresh open', async t => {
+    clearWarMapCache();
+    const signals: Array<AbortSignal | undefined> = [];
+    t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+        signals.push(init?.signal ?? undefined);
+        if (signals.length === 1) throw new DOMException('Timed out', 'TimeoutError');
+        return Response.json({ villages: [], contests: [] });
+    });
+    await assert.rejects(fetchWarMap(), { name: 'TimeoutError' });
+    assert.deepEqual((await fetchWarMap()).villages, []);
+    await declareSectorWar('Wren', 'Frostfang Village', 41).catch(() => {});
+    assert.equal(signals.length, 3);
+    assert.ok(signals.every(signal => signal instanceof AbortSignal));
 });

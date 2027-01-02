@@ -145,6 +145,7 @@
         max-height: 180px; overflow: auto; box-sizing: border-box;
     }
     .sector-stage-routes ul { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .sector-stage-panel[data-sector-routes="true"] .sector-nearby-conditions > .sector-routes { display: none; }
     .sector-hud-identity { display: block; padding: 0; }
     .sector-hud-heading { padding: 18px 18px 16px; gap: 8px; }
     .sector-hud-heading > strong { font-size: 25px; line-height: 1.25; }

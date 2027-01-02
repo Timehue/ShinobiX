@@ -24,11 +24,11 @@ import { WORLD_CRISIS_TRIGGER_LEVEL } from '../../shared/world-crisis.js';
 import { WORLD_CRISIS_80_TRIGGER_LEVEL } from '../../shared/world-crisis-80.js';
 import { beastBoostOf } from '../../shared/beast-seal.js';
 import { safeName, mergePreservingImages, cors, parseJsonBody, clanBareSlug } from '../_utils.js';
-import { clanPublicView, playerClanSlug } from '../clans/_clan-public-view.js';
+import { clanPublicView, invalidateClanDirectory, playerClanSlug } from '../clans/_clan-public-view.js';
 import { adminAuditIdentity, authedPlayerOrAdmin, isAdmin, isFullAdmin, verifyPlayerPasswordBudgeted } from '../_auth.js';
 import { recordAdminSaveOverwrite } from '../_admin-audit.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
-import { validateClanSaveWrite } from '../_clan-save-validate.js';
+import { clanSyncReceipt, prepareClanEdit, validateClanSaveWrite } from '../_clan-save-validate.js';
 import { isKnownEarnedTitle, appendCustomTitleLog } from '../_titles-registry.js';
 import { withoutKvLeaseContext } from '../_kv-lock-context.js';
 import { legacyEnabled } from '../_legacy-track.js';
@@ -161,6 +161,67 @@ export function buildPublicSaveDTO(data: Record<string, unknown>, opts: { combat
 export function adminSaveTargetAllowed(targetName: string, fullAdmin: boolean, anyAdmin: boolean): boolean {
     if (fullAdmin) return true;
     return anyAdmin && (targetName === 'admin1' || targetName === 'admin2');
+}
+
+/**
+ * One registry row for `hset`, keyed by the save's name. Built from an entry
+ * list so the name is never written as a property of an existing object.
+ */
+function registryRow(name: string, entry: unknown): Record<string, unknown> {
+    return Object.fromEntries([[name, entry]]);
+}
+
+/**
+ * Who is writing or acknowledging this save: the signed-in player, or an admin.
+ * The ack path and the normal save path share this one call so they cannot drift.
+ */
+function saveWriterIdentity(req: VercelRequest, name: string) {
+    return authedPlayerOrAdmin(req, name, { allowContentAdmin: true });
+}
+
+/**
+ * True only when the request carries a player password and it matches `name`.
+ * A missing header is refused before any password check runs, so it costs no
+ * attempt budget, exactly as the two delete checks did when this was inline.
+ */
+async function playerPasswordHeaderMatches(req: VercelRequest, name: string): Promise<boolean> {
+    const playerPw = req.headers['x-player-password'] as string | undefined;
+    if (!playerPw) return false;
+    return verifyPlayerPasswordBudgeted(req, name, playerPw);
+}
+
+/**
+ * `?ack=1`: clear this save's two short-lived notice keys. Only the player the
+ * save belongs to, a member of the clan the record belongs to, or an admin
+ * allowed on this target may do it. Returns the status and body to send.
+ */
+async function acknowledgeSaveSignals(
+    req: VercelRequest,
+    name: string,
+    isClanSave: boolean,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+    const ackIdentity = await saveWriterIdentity(req, name);
+    if (!ackIdentity) return { status: 401, body: { error: 'Authentication required.' } };
+    if (ackIdentity.admin && !adminSaveTargetAllowed(name, isFullAdmin(req), isAdmin(req))) {
+        return { status: 403, body: { error: 'Full admin authentication required for that save.' } };
+    }
+    if (!ackIdentity.admin && !isClanSave && ackIdentity.name !== name) {
+        return { status: 403, body: { error: 'Cannot ack another player.' } };
+    }
+    if (!ackIdentity.admin && isClanSave) {
+        // A clan record's notice keys hold back member saves during an admin
+        // edit, so only that clan's own members may clear them: the same rule
+        // as the full clan read (the player's save names this clan).
+        const targetClanSlug = clanBareSlug(name.slice('clan-'.length));
+        if (!targetClanSlug || (await playerClanSlug(ackIdentity.name)) !== targetClanSlug) {
+            return { status: 403, body: { error: 'Cannot ack another clan.' } };
+        }
+    }
+    await Promise.all([
+        kv.del(`reset-signal:${name.toLowerCase()}`),
+        kv.del(`admin-lock:${name.toLowerCase()}`),
+    ]);
+    return { status: 200, body: { ok: true } };
 }
 
 /**
@@ -859,19 +920,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const adminLockKey = `admin-lock:${name.toLowerCase()}`;
             if (req.query.ack === '1') {
                 // Ack just clears two short-lived keys for this player.
-                const ackIdentity = await authedPlayerOrAdmin(req, name, { allowContentAdmin: true });
-                if (!ackIdentity) return reply(401, { error: 'Authentication required.' });
-                if (ackIdentity.admin && !adminSaveTargetAllowed(name, isFullAdmin(req), isAdmin(req))) {
-                    return reply(403, { error: 'Full admin authentication required for that save.' });
-                }
-                if (!ackIdentity.admin && !isClanSave && ackIdentity.name !== name) {
-                    return reply(403, { error: 'Cannot ack another player.' });
-                }
-                await Promise.all([
-                    kv.del(resetSignalKey),
-                    kv.del(adminLockKey),
-                ]);
-                return reply(200, { ok: true });
+                const ack = await acknowledgeSaveSignals(req, name, isClanSave);
+                return reply(ack.status, ack.body);
             }
 
             const isAdminSave = req.query.signal === '1';
@@ -901,7 +951,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Non-admin saves: player can save their own; clan saves are
                 // gated by clan membership (the actor's character.clan must
                 // match the clan-<slug> being written).
-                const identity = await authedPlayerOrAdmin(req, name, { allowContentAdmin: true });
+                const identity = await saveWriterIdentity(req, name);
                 if (!identity) return reply(401, { error: 'Authentication required.' });
                 if (identity.admin && !adminSaveTargetAllowed(name, isFullAdmin(req), isAdmin(req))) {
                     return reply(403, { error: 'Full admin authentication required for that save.' });
@@ -1162,19 +1212,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         if (identityName && isNpcAccount(identityName)) {
                             return reply(403, { error: 'Cinderhold shinobi cannot join or run a player clan.' });
                         }
-                        const clanIncoming = withoutNewNpcMembers(
-                            (existing as Record<string, unknown> | null) ?? null,
-                            incoming as Record<string, unknown>,
-                        );
-                        const { next, suppressed } = validateClanSaveWrite(
-                            (existing as Record<string, unknown> | null) ?? null,
-                            clanIncoming,
-                            {
-                                callerName: identityName ?? '',
-                                isAdmin: identityName === null,
-                                callerCharacter: clanActorCharacter,
-                            },
-                        );
+                        const currentClan = existing as Record<string, unknown> | null;
+                        const actor = { callerName: identityName ?? '', isAdmin: identityName === null, callerCharacter: clanActorCharacter };
+                        const prepared = prepareClanEdit(currentClan, incoming as Record<string, unknown>, actor);
+                        if ('error' in prepared) return reply(409, { error: prepared.error });
+                        const clanIncoming = withoutNewNpcMembers(currentClan, prepared.update);
+                        const { next, suppressed, blocked } = validateClanSaveWrite(currentClan, clanIncoming, actor);
+                        if (prepared.checked && (blocked || clanIncoming !== prepared.update)) {
+                            return reply(409, { error: 'The clan change could not be applied. Check your role and the latest roster.' });
+                        }
                         safeIncoming = next;
                         if (suppressed.length > 0) {
                             console.warn('[save POST clan] suppressed:', identityName ?? 'admin', name, suppressed.join('; '));
@@ -1472,7 +1518,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             currentVersion: Number(current?._saveVersion ?? 0),
                         });
                     }
-                    if (writeRegistry) await kv.hset(REGISTRY_KEY, { [name]: registryEntry });
+                    // A browse refresh after applying or accepting a request must see the
+                    // committed roster. Routine contribution syncs need no new list scan.
+                    if (isClanSave && (!existing || !Object.hasOwn(incoming as object, '_syncMember'))) invalidateClanDirectory();
+                    if (writeRegistry) await kv.hset(REGISTRY_KEY, registryRow(name, registryEntry));
                     if (!existing && identityName && !isClanSave) {
                         captureServerProductEvent('character_created', { source: 'save' });
                     }
@@ -1553,7 +1602,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     const persistedFateShards = Number(((payload as Record<string, unknown>).character as Record<string, unknown> | undefined)?.fateShards);
                     const persistedBloodlines = (payload as Record<string, unknown>).savedBloodlines;
                     return reply(200, isClanSave
-                        ? { ok: true }
+                        ? (Object.hasOwn(incoming as object, '_syncMember') ? clanSyncReceipt(committedRecord, identityName) : { ok: true })
                         : { ok: true, _saveVersion: nextVersion,
                             ...(typeof req.headers['x-bloodline-equip-intent'] === 'string' && req.headers['x-bloodline-equip-intent']
                                 ? { savedBloodlineIds: Array.isArray(persistedBloodlines)
@@ -1699,7 +1748,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             baseVersion: Number.isFinite(incomingVersion) ? incomingVersion : null,
                         });
                     }
-                    await kv.hset(REGISTRY_KEY, { [name]: registryEntry });
+                    await kv.hset(REGISTRY_KEY, registryRow(name, registryEntry));
                     // Economy telemetry: an admin edit that moved the wallet.
                     // Logging only, after the commit.
                     if (!isClanSave && !isAdminContentSlot(name)) {
@@ -1786,9 +1835,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // Budgeted like authedPlayer: scrypt blocks the event loop, and an
                     // unthrottled verify here was both a CPU stall and an unlimited
                     // password oracle for any account with an auth record.
-                    const playerPw = req.headers['x-player-password'] as string | undefined;
                     const authRecord = await kv.get(`auth:${name.toLowerCase()}`);
-                    if (!authRecord || !playerPw || !(await verifyPlayerPasswordBudgeted(req, name, playerPw))) {
+                    if (!authRecord || !(await playerPasswordHeaderMatches(req, name))) {
                         return reply(403, { error: 'Cannot delete another player\'s save.' });
                     }
                 } else if (!identity.admin) {
@@ -1800,8 +1848,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // alone. Google-only and guest accounts have none to give.
                     const authRecord = await kv.get<Record<string, unknown>>(`auth:${name.toLowerCase()}`);
                     if (authRecord && !isPasswordlessRecord(authRecord as never)) {
-                        const playerPw = req.headers['x-player-password'] as string | undefined;
-                        if (!playerPw || !(await verifyPlayerPasswordBudgeted(req, name, playerPw))) {
+                        if (!(await playerPasswordHeaderMatches(req, name))) {
                             return reply(401, { error: 'Enter your password to delete this account.' });
                         }
                     }

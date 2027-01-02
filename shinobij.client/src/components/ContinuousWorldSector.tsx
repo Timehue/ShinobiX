@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { WorldSectorCanvasProps } from './WorldSectorCanvas';
+import { setLocalWorldPosition } from '../lib/world-seam-peers';
 import { mountContinuousWorld, STALE_WORLD_STATUS } from '../lib/continuous-world-controller';
 import { WorldStandingFigure } from './WorldStandingFigure';
 import { terrainStarter } from '../lib/terrain-starter';
@@ -142,7 +143,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             },
         }).then(value => { if (!alive) { value.dispose(); return; } engine.current = value; value.externalSector(latest.current.sector); setStatus(''); setReady(true); })
             .catch(error => { if (alive && !abort.signal.aborted) setStatus(error instanceof Error ? error.message : 'World connection unavailable.'); });
-        return () => { alive = false; abort.abort(); engine.current?.dispose(); engine.current = null; };
+        return () => { alive = false; abort.abort(); engine.current?.dispose(); engine.current = null; setLocalWorldPosition(null); };
     }, [name, retry, onRunWindow, space, runningUntilRef, lastRunResponseRef]);
     useEffect(() => { void engine.current?.externalSector(props.sector); }, [props.sector, props.suspended]);
     // Issue the last leg only after the controller has adopted the destination.

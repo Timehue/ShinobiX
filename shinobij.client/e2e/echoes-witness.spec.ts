@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { CHRONICLE_FIXED_FALLBACK_DECK, createMatch, projectMatchForViewer } from "../../shared/chronicle-duel";
 import { expectViewportSafe } from "./helpers/adaptive-assertions";
 import {
   expectUiAuditBoot,
@@ -331,4 +332,103 @@ test("Replay Memory recovers a missing first-clear conclusion with its sealed ba
   await page.locator(".echoes-witness-shell .back-btn").click();
   await expect(page.getByRole("button", { name: "Replay conclusion", exact: true })).toBeVisible();
   expect(authority.showdownStarts()).toBe(0);
+});
+
+async function openInterruptedFloor(page: Page) {
+    const initial = ageOneSave({ ayaPostSeen: true });
+    const deck = CHRONICLE_FIXED_FALLBACK_DECK;
+    initial.character = { ...initial.character, tileCards: [...deck], cardClashDeck: [...deck] };
+    const runtime = await installUiAuditRuntime(page, initial);
+    const starts: string[] = [];
+    const reads: string[] = [];
+    const table = (matchId: string) => {
+        const opponent = matchId === "echoes-1-tovin" ? "Tovin" : "Vetta";
+        const match = createMatch("AuditNinja", deck, opponent, deck, () => 0);
+        const session = { ...projectMatchForViewer(match, "p1"), matchId, aiDifficulty: "easy" };
+        return { ok: true, matchId, session };
+    };
+    await page.route("**/api/card-clash/ai-start", route => {
+        const { encounterId } = route.request().postDataJSON().echoes;
+        if (starts.includes(encounterId)) return json(route, { error: "New table unavailable." }, 503);
+        starts.push(encounterId);
+        return json(route, table(encounterId));
+    });
+    await page.route("**/api/card-clash/ai-move", route => {
+        const { matchId } = route.request().postDataJSON();
+        reads.push(matchId);
+        return json(route, table(matchId));
+    });
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    const floor = (name: string) => page.locator(".echoes-node").filter({ hasText: name })
+        .getByRole("button", { name: "Rematch / story" }).click();
+    const start = async (label: string) => {
+        await click(label);
+        await finishVisualNovel(page);
+    };
+    const playAndLeave = async (opponent: string) => {
+        await floor(opponent);
+        await start("Replay memory");
+        await expect(page.locator(".chronicle-shell--duel-active")).toBeVisible();
+        await click("Leave encounter");
+        await expect(page.getByRole("button", { name: "Resume interrupted Showdown" })).toBeVisible();
+    };
+    await expectUiAuditBoot(page, runtime, "echoesOfWar");
+    await openAgeOne(page);
+    await playAndLeave("Tovin");
+    return { starts, reads, click, floor, start, playAndLeave };
+}
+
+test("An interrupted Echoes floor survives an unsuccessful Start over", async ({ page }) => {
+    const { start, click, starts, reads } = await openInterruptedFloor(page);
+    await start("Start over");
+    await expect(page.getByRole("alert")).toContainText("New table unavailable.");
+    await click("Leave encounter");
+    await expect(page.getByRole("button", { name: "Resume interrupted Showdown" })).toBeVisible();
+    await click("Resume interrupted Showdown");
+    await expect(page.locator(".chronicle-shell--duel-active")).toBeVisible();
+    expect(reads).toEqual(["echoes-1-tovin"]);
+    expect(starts).toEqual(["echoes-1-tovin"]);
+});
+
+test("Two interrupted Echoes floors can each be resumed after reload", async ({ page }) => {
+    const { playAndLeave, click, floor, reads, starts } = await openInterruptedFloor(page);
+    await click("← All floors");
+    await playAndLeave("Vetta");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const pending = page.getByRole("region", { name: "Interrupted Showdowns" });
+    await expect(pending.getByRole("button")).toHaveCount(2);
+    await expect(pending.getByRole("button", { name: /Floor 2 · Vetta/ })).toBeVisible();
+    await openAgeOne(page);
+    await expect(pending.getByRole("button")).toHaveCount(2);
+    for (const name of ["Tovin", "Vetta"]) {
+        if (name === "Tovin") await pending.getByRole("button", { name: /Floor 1 · Tovin/ }).click();
+        else await floor(name);
+        await expect(page.getByRole("button", { name: "Resume interrupted Showdown" })).toBeVisible();
+        await click("Resume interrupted Showdown");
+        await expect(page.locator(".chronicle-shell--duel-active")).toContainText(name);
+        await click("Leave encounter");
+        await click("← All floors");
+    }
+    expect(reads).toEqual(["echoes-1-tovin", "echoes-2-vetta"]);
+    expect(starts).toEqual(reads);
+});
+
+test("Repeat points reset across the open Echoes campaign at UTC midnight", async ({ page }) => {
+    const initial = ageOneSave({ ayaPostSeen: true });
+    const progress = initial.character!.echoesOfWar as Record<string, unknown>;
+    progress._daily = { day: "2027-02-03", paid: 10 };
+    progress["echoes-3-aya"] = { firstClearAt: 103 };
+    await page.clock.install({ time: new Date("2027-02-03T23:57:00Z") });
+    const runtime = await installUiAuditRuntime(page, initial);
+    await expectUiAuditBoot(page, runtime, "echoesOfWar");
+    await openAgeOne(page);
+    const reward = (name: string) => page.locator(".echoes-node").filter({ hasText: name }).locator(".echoes-node-reward");
+    await expect(reward("Tovin")).toContainText("no Chronicle Points left today");
+    await expect(reward("Aya")).toContainText("no Chronicle Points left today");
+    await page.clock.fastForward(181_000);
+    await expect(reward("Tovin")).toContainText("50 Chronicle Points");
+    await expect(reward("Vetta")).toContainText("10 left today");
+    await expect(reward("Aya")).toContainText("50 Chronicle Points");
+    await page.locator(".echoes-node").filter({ hasText: "Vetta" }).getByRole("button").click();
+    await expect(page.locator(".echoes-facts")).toContainText("00:00 UTC");
 });

@@ -5,6 +5,7 @@ import { cors, safeName } from "../_utils.js";
 import { authedPlayerOrAdmin } from "../_auth.js";
 import { enforceRateLimitKv } from "../_ratelimit.js";
 import { withKvLock, LockContendedError } from "../_lock.js";
+import { activeFreePlay, freePlayHandoff } from "./_freeplay-handoff.js";
 import { resolvePlayerReference } from "../_account-name.js";
 import { chronicleUnlocked, CHRONICLE_LOCKED_ERROR } from "./_starter-cards.js";
 import { NPC_TARGET_REFUSAL, isNpcTarget } from '../_npc-guard.js';
@@ -28,7 +29,6 @@ const QUEUE_TTL_SECONDS = 2 * 60 * 60;
 const MATCH_TTL_SECONDS = 5 * 60;
 const PAIR_TTL_SECONDS = 5 * 60;
 const CHALLENGE_TTL_SECONDS = 10 * 60;
-const STALE_MS = 60 * 1000;
 const challengeKey = (id: string) => `cc-challenge:${id}`;
 const inboxKey = (slug: string) => `cc-challenge-inbox:${slug}`;
 const inboxLockKey = (slug: string) => `cc-challenge-inbox-lock:${slug}`;
@@ -48,6 +48,16 @@ async function playerSave(slug: string) {
 
 function publicChallenge(record: SparChallenge) {
   return { id: record.id, fromName: record.fromName, createdAt: record.createdAt, expiresAt: record.expiresAt };
+}
+
+async function openDuel(matchId: unknown, first: string, second: string): Promise<boolean> {
+  return (await freePlayHandoff(matchId, first, second)) !== null;
+}
+
+async function currentDuel(player: string): Promise<string | undefined> {
+  const handoff = await kv.get<{ matchId: string; opponent: string }>(matchKey(player));
+  if (handoff && await openDuel(handoff.matchId, player, handoff.opponent)) return handoff.matchId;
+  return (await activeFreePlay(player))?.matchId;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -102,7 +112,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const old = await kv.get<SparChallenge>(challengeKey(id));
           if (!old || old.status !== "pending" || old.expiresAt <= now) continue;
           liveIds.push(id);
-          if (old.fromSlug === actor) return { status: 409, body: { error: "You already have a pending challenge with that player." } };
+          if (old.fromSlug === actor && old.toSlug === targetSlug) {
+            return { status: 200, body: { challenge: { id: old.id, toName: old.toName, status: old.status } } };
+          }
         }
         await Promise.all([
           kv.set(challengeKey(record.id), record, { ex: CHALLENGE_TTL_SECONDS }),
@@ -122,17 +134,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         for (const id of ids) {
           const record = await kv.get<SparChallenge>(challengeKey(id));
           if (!record || record.toSlug !== actor || record.status !== "pending") continue;
-          if (record.expiresAt <= now) {
-            await kv.set(challengeKey(id), { ...record, status: "expired" }, { ex: 60 });
-            continue;
-          }
+          // A read racing an acceptance must not overwrite its final decision.
+          if (record.expiresAt <= now) continue;
           keep.push(id);
           pending.push(record);
         }
         await kv.set(inboxKey(actor), keep, { ex: CHALLENGE_TTL_SECONDS });
         return { challenges: pending.sort((a, b) => a.createdAt - b.createdAt).map(publicChallenge) };
       }, { failClosed: true });
-      return res.status(200).json(result);
+      const matchId = body.includeMatch === true ? await currentDuel(actor) : undefined;
+      return res.status(200).json(matchId ? { ...result, matchId } : result);
     }
 
     const id = typeof body.challengeId === "string" ? body.challengeId.trim() : "";
@@ -141,8 +152,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const record = await kv.get<SparChallenge>(challengeKey(id));
       if (!record) return res.status(200).json({ status: "expired" });
       if (record.fromSlug !== actor) return res.status(404).json({ error: "Spar challenge not found." });
-      if (record.status === "pending" && record.expiresAt <= Date.now()) {
-        await kv.set(challengeKey(id), { ...record, status: "expired" }, { ex: 60 });
+      if ((record.status === "pending" && record.expiresAt <= Date.now())
+        || (record.status === "accepted" && !(await openDuel(record.matchId, actor, record.toSlug)))) {
         return res.status(200).json({ status: "expired" });
       }
       return res.status(200).json({ status: record.status, ...(record.matchId ? { matchId: record.matchId } : {}) });
@@ -153,6 +164,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const result = await withKvLock<{ status: number; body: Record<string, unknown> }>(QUEUE_KEY, async () => {
       const record = await kv.get<SparChallenge>(challengeKey(id));
       if (!record || record.toSlug !== actor) return { status: 404, body: { error: "Spar challenge not found." } };
+      if (decision === "accept" && record.status === "accepted") {
+        if (!await openDuel(record.matchId, actor, record.fromSlug)) {
+          return { status: 410, body: { error: "This showdown has ended." } };
+        }
+        return { status: 200, body: { status: "accepted", matchId: record.matchId } };
+      }
+      if (decision === "decline" && record.status === "declined") {
+        return { status: 200, body: { status: "declined" } };
+      }
       if (record.status !== "pending") return { status: 409, body: { error: `This challenge is already ${record.status}.` } };
       const now = Date.now();
       if (record.expiresAt <= now) {
@@ -171,19 +191,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return { status: 409, body: { error: "Both players need the Traveler’s Codex to spar." } };
       }
       const [fromMatch, toMatch] = await Promise.all([
-        kv.get<Record<string, unknown>>(matchKey(record.fromSlug)),
-        kv.get<Record<string, unknown>>(matchKey(record.toSlug)),
+        currentDuel(record.fromSlug),
+        currentDuel(record.toSlug),
       ]);
       if (fromMatch || toMatch) return { status: 409, body: { error: "One of these players is already entering a card duel." } };
 
-      const matchId = randomUUID();
+      // A private invitation can produce exactly one table. Reusing its
+      // server-issued UUID lets an old search cancellation recognize the
+      // accepted invitation without creating a second index.
+      const matchId = record.id;
       const p1Name = record.fromSlug < record.toSlug ? record.fromSlug : record.toSlug;
       const p2Name = record.fromSlug < record.toSlug ? record.toSlug : record.fromSlug;
       const pair = { matchId, p1Name, p2Name, createdAt: now };
       const fromMatchRecord = { matchId, opponent: record.toSlug, p1: record.fromSlug === p1Name, createdAt: now };
       const toMatchRecord = { matchId, opponent: record.fromSlug, p1: record.toSlug === p1Name, createdAt: now };
       const queue = await kv.get<QueueEntry[]>(QUEUE_KEY) ?? [];
-      const filtered = queue.filter(entry => entry.name !== record.fromSlug && entry.name !== record.toSlug && now - (entry.lastSeen ?? entry.joinedAt) < STALE_MS);
+      // The public queue owns expiry. A private invitation removes only its two participants.
+      const filtered = queue.filter(entry => entry.name !== record.fromSlug && entry.name !== record.toSlug);
       const accepted = { ...record, status: "accepted" as const, matchId };
       await Promise.all([
         kv.set(QUEUE_KEY, filtered, { ex: QUEUE_TTL_SECONDS }),

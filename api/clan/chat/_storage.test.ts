@@ -43,3 +43,15 @@ describe('clan chat storage', () => {
         assert.ok(out && out.length <= 500, `expected <=500 chars, got ${out?.length}`);
     });
 });
+
+it('keeps new clan messages reachable by cursor across equal clocks and queued writes', () => {
+    const equal = msg(20);
+    const queued = msg(19);
+    const once = appendChatMessage([msg(20)], equal);
+    const twice = appendChatMessage(once, queued);
+    assert.deepEqual(messagesSince(twice, 20).map(m => m.ts), [21, 22]);
+    assert.deepEqual(messagesSince(twice, 21).map(m => m.ts), [22]);
+    assert.equal(equal.ts, 20);
+    assert.equal(queued.ts, 19);
+    assert.deepEqual(appendChatMessage([msg(41), msg(28)], msg(39)).map(m => m.ts), [41, 28, 42]);
+});

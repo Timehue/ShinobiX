@@ -2,13 +2,12 @@ import { open, readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import sharp from "sharp";
+import { tsImport } from "tsx/esm/api";
 
 const publicRoot = path.resolve("public");
 const environmentDir = path.join(publicRoot, "scenes", "story", "cinematic");
 const actorDir = path.join(publicRoot, "portraits", "cinematic");
 const scoreDir = path.join(publicRoot, "music", "vn");
-const directionSourcePath = path.resolve("src", "lib", "vn-storywide-direction.ts");
-const presentationSourcePath = path.resolve("src", "lib", "vn-presentation.ts");
 const storySourcePaths = [
     path.resolve("src", "data", "storylines.ts"),
     path.resolve("src", "data", "story-interludes.ts"),
@@ -18,26 +17,24 @@ const storySourcePaths = [
     path.resolve("src", "data", "default-vn-events.ts"),
 ];
 
-const directionSource = await readFile(directionSourcePath, "utf8");
-const presentationSource = await readFile(presentationSourcePath, "utf8");
-const actorRevision = presentationSource.match(/export const CINEMATIC_ACTOR_ASSET_REVISION = "([^"]+)";/)?.[1];
-const actorMapBlock = directionSource.match(/export const STORYWIDE_ACTORS[^=]*=\s*\{([\s\S]*?)\n\};/)?.[1] ?? "";
-const storywideActorMap = new Map(
-    [...actorMapBlock.matchAll(/^\s*(?:"([^"]+)"|([a-z][a-z0-9_-]*)):\s*"([^"]+)",/gm)]
-        .map((match) => [match[1] ?? match[2], match[3]]),
+// Load the actual routes, including leadership portraits and expression variants.
+const { STORYWIDE_ACTORS, STORYWIDE_ACTOR_VARIANTS, SIDE_STORY_ENVIRONMENTS } =
+    await tsImport("../src/lib/vn-storywide-direction.ts", import.meta.url);
+const { CINEMATIC_ACTOR_ASSET_REVISION: actorRevision, resolveCinematicActorImage } =
+    await tsImport("../src/lib/vn-presentation.ts", import.meta.url);
+const storywideActorMap = new Map(Object.entries(STORYWIDE_ACTORS));
+const sideEnvironments = Object.values(SIDE_STORY_ENVIRONMENTS).map((asset) =>
+    asset.replace(/^\/scenes\/story\/cinematic\//, ""),
 );
-const sideEnvironmentMapBlock = directionSource.match(/export const SIDE_STORY_ENVIRONMENTS[^=]*=\s*\{([\s\S]*?)\n\};/)?.[1] ?? "";
-const sideEnvironments = [...sideEnvironmentMapBlock.matchAll(
-    /^\s*"[^"]+":\s*"\/scenes\/story\/cinematic\/([^"]+)",/gm,
-)].map((match) => match[1]);
-const mappedActors = [...new Set([...storywideActorMap.values()].map((asset) =>
-    asset.replace(/^\/portraits\/cinematic\//, ""),
-))];
+const mappedActors = [...new Set([
+    ...storywideActorMap.values(),
+    ...Object.values(STORYWIDE_ACTOR_VARIANTS).flatMap(poses => Object.values(poses)),
+].map((asset) => asset.replace(/^\/portraits\/cinematic\//, "")))];
 
 const environments = [
     "ashen-register-hall-wide.webp",
     "ashen-register-wall.webp",
-    "ashen-black-flower-reveal.webp",
+    "ashen-black-flower-reveal-v2.webp",
     "ashen-old-grove-trial.webp",
     "ashen-register-annex.webp",
     "ashen-annex-charts.webp",
@@ -105,8 +102,21 @@ const failures = [];
 let totalBytes = 0;
 
 if (!actorRevision) failures.push("cinematic actor delivery has no cache-busting release revision");
-if (!/return versionCinematicActorAsset\(resolved\);/.test(presentationSource)) {
-    failures.push("cinematic actor resolver does not apply its cache-busting release revision");
+// Test the URL delivered by the reader, including authored overrides with an older revision.
+function checkActorUrl(name, url) {
+    const resolved = new URL(url, "https://local.invalid/");
+    if (!url.startsWith("/portraits/cinematic/") || resolved.searchParams.get("v") !== actorRevision) {
+        failures.push(`${name}: reader returned an unversioned cinematic portrait (${url})`);
+    } else if (!allActorAssets.includes(resolved.pathname.slice("/portraits/cinematic/".length))) {
+        failures.push(`${name}: reader portrait is missing (${resolved.pathname})`);
+    }
+}
+const allActorAssets = await listWebpFiles(actorDir);
+for (const asset of authoredActors) {
+    const source = `/portraits/cinematic/${asset}`;
+    const url = resolveCinematicActorImage("story-preview", "Player", "", "neutral", source + "?v=old");
+    checkActorUrl(asset, url);
+    if (url.split("?")[0] !== source) failures.push(`${asset}: reader replaced an authored portrait`);
 }
 
 async function listWebpFiles(root, current = root) {
@@ -132,11 +142,13 @@ namedSpeakers.add("Scribe Ihara");
 namedSpeakers.add("Wandering Sage");
 for (const speaker of namedSpeakers) {
     const asset = storywideActorMap.get(speaker.trim().toLowerCase());
+    checkActorUrl(speaker, resolveCinematicActorImage("story-preview", speaker, ""));
     if (!asset) failures.push(`${speaker}: named main-story speaker has no cinematic actor route`);
     else if (!asset.startsWith("/portraits/cinematic/")) failures.push(`${speaker}: actor route still uses legacy boxed art (${asset})`);
 }
 
 async function inspectAsset(root, relativePath, kind) {
+    const before = failures.length;
     const file = path.join(root, relativePath);
     try {
         const [info, fileStat] = await Promise.all([sharp(file).metadata(), stat(file)]);
@@ -189,13 +201,14 @@ async function inspectAsset(root, relativePath, kind) {
                 }
             }
         }
-        console.log(`PASS ${kind.padEnd(11)} ${String(info.width).padStart(4)}x${String(info.height).padEnd(4)} ${String(fileStat.size).padStart(7)} B  ${relativePath}`);
+        console.log(`${failures.length === before ? "PASS" : "FAIL"} ${kind.padEnd(11)} ${String(info.width).padStart(4)}x${String(info.height).padEnd(4)} ${String(fileStat.size).padStart(7)} B  ${relativePath}`);
     } catch (error) {
         failures.push(`${relativePath}: ${error instanceof Error ? error.message : String(error)}`);
     }
 }
 
 async function inspectScore(relativePath) {
+    const before = failures.length;
     const file = path.join(scoreDir, relativePath);
     let handle;
     try {
@@ -207,7 +220,7 @@ async function inspectScore(relativePath) {
         if (signature.toString("ascii") !== "OggS") failures.push(`${relativePath}: missing OggS container signature`);
         if (fileStat.size < 500_000) failures.push(`${relativePath}: ${fileStat.size} bytes is unexpectedly small`);
         if (fileStat.size > 4_000_000) failures.push(`${relativePath}: ${fileStat.size} bytes exceeds the 4 MB delivery budget`);
-        console.log(`PASS score                    ${String(fileStat.size).padStart(7)} B  ${relativePath}`);
+        console.log(`${failures.length === before ? "PASS" : "FAIL"} score                    ${String(fileStat.size).padStart(7)} B  ${relativePath}`);
     } catch (error) {
         failures.push(`${relativePath}: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
@@ -215,13 +228,11 @@ async function inspectScore(relativePath) {
     }
 }
 
-const allActorAssets = await listWebpFiles(actorDir);
 const routedActorAssets = new Set([...actors, ...authoredActors]);
 const additionalActorAssets = allActorAssets.filter((actor) => !routedActorAssets.has(actor));
 
 for (const environment of environments) await inspectAsset(environmentDir, environment, "environment");
-for (const actor of actors) await inspectAsset(actorDir, actor, "actor");
-for (const actor of authoredActors) await inspectAsset(actorDir, actor, "actor");
+for (const actor of routedActorAssets) await inspectAsset(actorDir, actor, "actor");
 for (const actor of additionalActorAssets) await inspectAsset(actorDir, actor, "actor");
 for (const score of scores) await inspectScore(score);
 

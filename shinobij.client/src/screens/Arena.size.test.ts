@@ -61,20 +61,20 @@ test("Arena lobby leaves stay hook-free and authority-free", () => {
 test("Arena keeps controller ordering for pet acceptance, spectating, and ladder navigation", () => {
     const petAcceptance = sliceBetween(arenaSource, "const acceptDistrictChallenge", "const spectateFight");
     assertOrdered(petAcceptance, [
-        "if (!challengerPet || !responderPet)",
-        "savePendingClanPetBattle({",
-        // b907ef933 moved this to a functional updater so the accept path cannot
-        // drop a challenge that arrived after render. Same ordering contract.
-        "setDuelChallenges((current) => current.filter",
-        "method: \"DELETE\"",
-        "method: \"POST\"",
-        "setPendingPetBattleOpponent?.(",
-        "setScreen(\"petArena\")",
-    ], "clan-pet acceptance order");
+        'if (challenge.mode !== "clanWarPet")',
+        "onAcceptChallenge(challenge)",
+        "return;",
+        "onAcceptPetChallenge(challenge)",
+    ], "route Warfront through the shared team picker");
+    assert.doesNotMatch(petAcceptance, /fetch\(|setDuelChallenges|setScreen\(|savePendingClanPetBattle/);
+    assert.doesNotMatch(arenaSource, /\/api\/pet\/ranked-start|savePendingClanPetBattle|petBattleSeed/);
+    assert.match(arenaSource, /openPetSpar\(character.name, name, setScreen\)/);
 
     const spectate = sliceBetween(arenaSource, "const spectateFight", "<ArenaDistrictLobby");
     assertOrdered(spectate, [
-        "await verifyPvpSpectatorBattle(fight.battleId, character.name)",
+        "await verifyPvpSpectatorBattle(fight.battleId, character.name, fight.fighters, fetch,",
+        "AbortSignal.any([visit.signal, AbortSignal.timeout(",
+        "if (visit.signal.aborted) return;",
         "setPvpBattleContext?.({ spectatingFromScreen: lobbyMode })",
         "setPvpBattleId(fight.battleId)",
         "setPvpRole(\"p1\")",
@@ -86,7 +86,7 @@ test("Arena keeps controller ordering for pet acceptance, spectating, and ladder
     const ladderStart = arenaSource.indexOf("onOpenPetLadder={(mode) => {");
     assert.ok(ladderStart >= 0, "Arena must wire pet-ladder navigation");
     assertOrdered(arenaSource.slice(ladderStart, ladderStart + 240), [
-        "sessionStorage.setItem(\"petLadder.mode\", mode)",
+        "rememberPetLadderMode(mode)",
         "setScreen(\"petLadder\")",
     ], "pet-ladder navigation order");
 });

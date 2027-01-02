@@ -25,11 +25,12 @@
 
 import type { Character } from "../types/character";
 import { stackableItemIds } from "../data/pet-config";
+import { ITEM_STACK_KEY_CAP, ITEM_STACK_MAX, wholeStackCount } from "../../../shared/stacked-materials";
 
 export type ItemStack = { itemId: string; count: number };
 
 /** Hard ceiling on a single stack's count — tamper / overflow backstop. */
-export const MAX_ITEM_STACK = 9999;
+export const MAX_ITEM_STACK = ITEM_STACK_MAX;
 
 export function isStackableId(id: string): boolean {
     return stackableItemIds.has(id);
@@ -38,9 +39,10 @@ export function isStackableId(id: string): boolean {
 /** Dedupe, floor, drop non-positive, and clamp counts. */
 export function cleanItemStacks(stacks?: ItemStack[]): ItemStack[] {
     const counts = new Map<string, number>();
-    for (const s of stacks ?? []) {
-        if (!s?.itemId) continue;
-        const n = Math.max(0, Math.floor(Number(s.count ?? 0)));
+    if (!Array.isArray(stacks)) return [];
+    for (const s of stacks) {
+        if (typeof s?.itemId !== "string" || !s.itemId) continue;
+        const n = wholeStackCount(s.count);
         counts.set(s.itemId, (counts.get(s.itemId) ?? 0) + n);
     }
     return [...counts.entries()]
@@ -87,7 +89,7 @@ export function totalItemCount(character: Character): number {
 
 /** Add `n` of `id`, routed to the correct store. Returns a new Character. */
 export function addItem(character: Character, id: string, n = 1): Character {
-    const add = Math.floor(n);
+    const add = wholeStackCount(n);
     if (!id || add <= 0) return character;
     if (isStackableId(id)) {
         return { ...character, itemStacks: cleanItemStacks([...(character.itemStacks ?? []), { itemId: id, count: add }]) };
@@ -108,7 +110,7 @@ export function addItems(character: Character, ids: string[]): Character {
  * Returns a new Character; removing more than owned simply removes all owned.
  */
 export function removeItem(character: Character, id: string, n = 1): Character {
-    let remaining = Math.max(0, Math.floor(n));
+    let remaining = wholeStackCount(n);
     if (!id || remaining <= 0) return character;
 
     let stacks = stacksOf(character);
@@ -147,7 +149,7 @@ export function unifiedItemStacks(character: Character): ItemStack[] {
  * which had stackable ids inline as duplicate strings — into uniques left in
  * `inventory[]` plus counted `itemStacks`. Run on save load (client) so the
  * rest of the app sees the normalized shape. Running twice is a no-op.
- * A copy that would push its stack past MAX_ITEM_STACK stays in `inventory[]`
+ * A copy that would exceed either the stack or key limit stays in `inventory[]`
  * rather than being clamped away, so the fold never loses a unit (the server's
  * fold, shared/stacked-materials.ts, keeps the same rule).
  */
@@ -157,7 +159,9 @@ export function normalizeInventory(character: Character): Character {
     const counts = new Map<string, number>();
     for (const s of stacksOf(character)) counts.set(s.itemId, s.count);
     for (const entry of inv) {
-        if (typeof entry === "string" && isStackableId(entry) && (counts.get(entry) ?? 0) < MAX_ITEM_STACK) {
+        if (typeof entry === "string" && isStackableId(entry)
+            && (counts.has(entry) || counts.size < ITEM_STACK_KEY_CAP)
+            && (counts.get(entry) ?? 0) < MAX_ITEM_STACK) {
             counts.set(entry, (counts.get(entry) ?? 0) + 1);
         } else {
             uniques.push(entry);

@@ -28,13 +28,14 @@ import { vaultTrials } from '../../../shared/stone-vault';
 import { shrineRounds } from '../../../shared/bell-shrine';
 import { forgePhases } from '../../../shared/fox-furnace';
 import { UndergroundJournal } from '../components/UndergroundJournal';
+import { floorSpot, readFloorReply, type DungeonSpot as Spot } from '../lib/expedition-replies';
 import { SealRelay } from '../components/SealRelay';
 import { trailMembers } from '../components/underground/party-formation';
 import { TrailFigures } from '../components/TrailFigures';
 import type { RelayView } from '../../../shared/seal-relay';
 import { playGameSfx } from '../lib/game-audio';
 import { ELEMENTAL_DUNGEONS, isDungeonElement } from '../../../shared/elemental-dungeons';
-type Spot = { position: number; visited: string; sanctumOpen: boolean; ward?: boolean; floorVersion?: number; shortcut?: boolean; pattern?: number; kilnPhase?: number; tidePhase?: number; galePhase?: number; vaultPhase?: number; stormPhase?: number };
+
 
 const discoveries = {
     Lightning: { Trial: StormTemple, phaseKey: 'stormPhase', room: 'temple', action: 'storm', rounds: stormTrials.length,
@@ -60,12 +61,14 @@ const HALLS = { gate: 'Gate Hall', card: 'Card Chamber', beast: 'Beast Chamber',
 const SEALS = [['card', 'Card'], ['beast', 'Beast'], ['sanctum', 'Warden']] as const;
 const MARKER: Partial<Record<ElementalRoom, string>> = { card: "card", beast: "beast", side: "ward", sanctum: "sanctum" };
 const markerPainting = (element = "Fire", marker: string) => `/underground/relic-${element.toLowerCase()}-marker-${marker}-v1.webp`;
-const spotOf = (data: Partial<Spot>): Spot => ({ ...data, position: data.position!, visited: data.visited ?? "", sanctumOpen: !!data.sanctumOpen, ward: !!data.ward });
 
 async function postStep(body: Record<string, unknown>): Promise<Partial<Spot> & { error?: string }> {
     try {
-        const response = await fetch("/api/dungeon/step", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        return await response.json().catch(() => ({ error: "The dungeon did not answer." }));
+        const response = await fetch("/api/dungeon/step", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
+        });
+        return readFloorReply(await response.json().catch(() => null), response.ok);
     } catch {
         return { error: "The dungeon could not be reached." };
     }
@@ -76,7 +79,7 @@ async function postStep(body: Record<string, unknown>): Promise<Partial<Spot> & 
  * from the Gate hall to the room whose fight comes next. Every step is checked
  * by the server; a refused one snaps back to where the server says you stand.
  */
-export default function DungeonMap({ character, runToken, element, target, actionLabel, onArrive, onLeave }: {
+type DungeonMapProps = {
     character: Character;
     runToken: string;
     element?: string;
@@ -85,8 +88,16 @@ export default function DungeonMap({ character, runToken, element, target, actio
     actionLabel: string;
     onArrive: () => void;
     onLeave: () => void;
-}) {
+};
+
+export default function DungeonMap(props: DungeonMapProps) {
+    // Remount the walk, fog and party together before showing a different run.
+    return <DungeonRun key={JSON.stringify([props.character.name, props.runToken])} {...props} />;
+}
+
+function DungeonRun({ character, runToken, element, target, actionLabel, onArrive, onLeave }: DungeonMapProps) {
     const [spot, setSpot] = useState<Spot | null>(null);
+    const [loadAttempt, setLoadAttempt] = useState(0);
     const [inspect, setInspect] = useState(false);
     const [party, setParty] = useState<RelayView | null>(null);
     const water = element === 'Water';
@@ -129,10 +140,10 @@ export default function DungeonMap({ character, runToken, element, target, actio
         void postStep({ playerName: character.name, runToken, action: "resume" }).then((data) => {
             if (!live) return;
             if (data.error || data.position == null) setNote(data.error || "The dungeon floor could not be loaded.");
-            else setSpot(spotOf(data));
+            else setSpot(floorSpot(data));
         });
         return () => { live = false; generation.current = currentRun + 1; walking.current = false; };
-    }, [character.name, runToken]);
+    }, [character.name, runToken, loadAttempt]);
 
     useEffect(() => {
         const release = () => { held.current = null; };
@@ -208,11 +219,15 @@ export default function DungeonMap({ character, runToken, element, target, actio
             if (generation.current !== started) return;
             if (data.error || data.position == null) {
                 setNote(data.error || "That step was not allowed.");
-                if (data.position != null) setSpot(spotOf(data));
+                if (data.position != null) setSpot(s => floorSpot(data, s));
                 else setSpot((s) => s && { ...s, position: from });
                 break;
             }
-            setSpot(spotOf(data));
+            setSpot(s => floorSpot(data, s));
+            if (data.position !== to) {
+                setNote("Your position changed. Choose the next step from here.");
+                break;
+            }
             from = data.position;
             if (!stop.current && !document.hidden && elementalFloorRoomAt(floor, data.position) === target
                 && (!sanctum || (challenge && !pending.length && data.position === to))) {
@@ -241,10 +256,13 @@ export default function DungeonMap({ character, runToken, element, target, actio
     async function takeWard() {
         if (!spot || walking.current) return;
         walking.current = true;
+        const started = generation.current;
         const data = await postStep({ playerName: character.name, runToken, action: "ward" });
+        if (started !== generation.current) return;
         walking.current = false;
         if (data.error || data.position == null) { setNote(data.error || "The ward did not answer."); return; }
-        setSpot(spotOf(data));
+        setNote("");
+        setSpot(s => floorSpot(data, s));
     }
 
     function onKey(event: React.KeyboardEvent) {
@@ -333,6 +351,7 @@ export default function DungeonMap({ character, runToken, element, target, actio
                     const started = generation.current;
                     const data = await postStep({ playerName: character.name, runToken, action: secret.action, phase, turns });
                     if (generation.current !== started) return;
+                    if (!data.error && data[phaseKey] !== phase + 1) return "The next round could not be confirmed. Try again.";
                     // A player can leave mid-request. Preserve any later steps.
                     if (data.position != null) setSpot(current => current && {
                         ...current, [phaseKey]: Math.max(current[phaseKey] ?? 0, data[phaseKey] ?? 0),
@@ -419,6 +438,7 @@ export default function DungeonMap({ character, runToken, element, target, actio
                         {sanctum.bossName} · Weak to {sanctum.weakTo}. Tap the Warden to approach or choose {actionLabel}.
                     </p>}
                     {note && <p role="status">{note}</p>}
+                    {inGate && !moving && spot?.shortcut && !phase && <p role="status">Guardian passage open.</p>}
                     {!note && !moving && inGate && spot?.floorVersion === 2 && hasDiscovery && !phase && <p>{clue}</p>}
                     {!moving && inSecret && <p>Optional · {secret.guardian}</p>}
                     {!moving && !inTarget && !inSecret && !inSide && <p className="dungeon-goal">Next · {actionLabel}</p>}
@@ -429,6 +449,7 @@ export default function DungeonMap({ character, runToken, element, target, actio
                 <div className="expedition-actions">
                     {moving ? <button onClick={() => { stop.current = true; setRoute([]); }}>Stop walking</button>
                         : <button className="danger-button" onClick={() => { stop.current = true; onLeave(); }}>Leave</button>}
+                    {!spot && note && <button onClick={() => { setNote(""); setLoadAttempt(n => n + 1); }}>Retry dungeon floor</button>}
                     {spot?.floorVersion === 2 && hasDiscovery && !phase && inGate && !moving &&
                         <button onClick={() => { if (!walking.current) setInspect(true); }}>Inspect {element} seals</button>}
                     {hiddenRoom && (inGate || onStair) && !moving && <button onClick={() => void walkTo(hiddenRoom.anchor)}>{secret.route}</button>}

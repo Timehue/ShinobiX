@@ -1,3 +1,4 @@
+import { clearArenaArrival } from "./arena-handoff";
 import type { Screen } from "../types/core";
 
 export type PetArenaView = "battle" | "tactical" | "gauntlet";
@@ -44,6 +45,7 @@ export function readPetColosseumPetHint(): string | null {
 }
 
 export function clearPetArenaNavigationHint(): void {
+    clearArenaArrival("petArena");
     if (typeof window === "undefined") return;
     try {
         window.sessionStorage.removeItem(PET_ARENA_VIEW_HINT);
@@ -59,6 +61,7 @@ export function clearPetColosseumPetHint(): void {
 /** Open Pet Arena on a specific activity instead of making the player re-route there. */
 export function openPetArenaView(view: PetArenaView, setScreen: (screen: Screen) => void, petId?: string): void {
     try {
+        clearArenaArrival("petArena");
         window.sessionStorage.setItem(PET_ARENA_VIEW_HINT, view);
         if (petId) window.sessionStorage.setItem(PET_ARENA_PET_HINT, petId);
         else window.sessionStorage.removeItem(PET_ARENA_PET_HINT);

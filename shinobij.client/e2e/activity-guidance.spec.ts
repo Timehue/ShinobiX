@@ -245,3 +245,19 @@ test('mobile cards remain within the viewport and the briefing scrolls to its ac
         })).toEqual({ order: true, fit: true });
     }
 });
+
+
+test('the briefing still shares the last pre-offer hint at level 49', async ({ page }) => {
+    await briefing(page, 'clan-war', { level: 49, rankTitle: 'Chunin' });
+    const dialog = page.getByRole('dialog', { name: 'Daily Briefing' });
+    await expect(dialog.getByRole('heading', { name: 'A whisper on the wind' })).toBeVisible();
+    await expect(dialog).toContainText('Reach level 50');
+});
+
+test('the level-85 briefing separates rank from prestige and retires pre-offer hints', async ({ page }) => {
+    await briefing(page, 'clan-war');
+    const dialog = page.getByRole('dialog', { name: 'Daily Briefing' });
+    await expect(dialog).toContainText('Your rank advances automatically at level 80');
+    await expect(dialog.getByRole('heading', { name: 'A whisper on the wind' })).toHaveCount(0);
+    await expect(dialog).not.toContainText('Reach level 50');
+});

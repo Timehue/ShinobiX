@@ -74,14 +74,19 @@ export class ExhibitionError extends Error {
 
 export function exhibitionView(run: ExhibitionRun | null): ExhibitionView | null {
     if (!run) return null;
+    // A partial rental list must still reach the registrar for withdrawal.
+    const rentals = (value: Pet[]) => Array.isArray(value)
+        ? value.filter((pet) => typeof pet?.id === "string" && !!pet.id) : [];
+    const pool = rentals(run.pool);
+    const team = Array.isArray(run.team) ? [...new Set(run.team)] : [];
     return {
         runId: run.runId,
         status: run.status,
         round: run.round,
         length: FIRST_PACT_EXHIBITION_LENGTH,
-        pool: run.status === "drafting" ? run.pool : [],
-        team: run.team.map((id) => run.pool.find((pet) => pet.id === id)).filter((pet): pet is Pet => !!pet),
-        offered: run.status === "active" ? run.offered : null,
+        pool: run.status === "drafting" ? pool : [],
+        team: team.map((id) => pool.find((pet) => pet.id === id)).filter((pet): pet is Pet => !!pet),
+        offered: run.status === "active" && run.offered ? rentals(run.offered) : null,
         nextRoundId: run.status === "active" ? FIRST_PACT_EXHIBITION_ROUNDS[run.round]?.id ?? null : null,
     };
 }
@@ -131,15 +136,26 @@ export function startExhibition(playerName: string, progress: FirstPactProgress,
     });
 }
 
+function checkRun(run: ExhibitionRun | null, expected: unknown): void {
+    // Older clients did not send an ID. Check newer requests inside the run
+    // lock so a delayed trade or withdrawal cannot touch a replacement team.
+    if (expected !== undefined && (typeof expected !== "string" || run?.runId !== expected)) {
+        throw new ExhibitionError("The Exhibition has changed. Review your current rentals and try again.");
+    }
+}
+
 function distinctIds(value: unknown): string[] {
-    return Array.isArray(value) ? [...new Set(value.map((entry) => String(entry ?? "").slice(0, 96)).filter(Boolean))] : [];
+    if (!Array.isArray(value) || value.length !== FIRST_PACT_TEAM_SIZE
+        || value.some((id) => typeof id !== "string" || !id || id.length > 96)) return [];
+    return [...new Set<string>(value)];
 }
 
 /** Choose four of the six, in play order. */
-export function draftExhibition(playerName: string, petIds: unknown, now = Date.now()): Promise<ExhibitionRun> {
+export function draftExhibition(playerName: string, petIds: unknown, now = Date.now(), expectedRunId?: unknown): Promise<ExhibitionRun> {
     const ids = distinctIds(petIds);
     if (ids.length !== FIRST_PACT_TEAM_SIZE) throw new ExhibitionError("Choose four different rentals: two to lead and two on the bench.", 400);
     return mutateExhibition(playerName, (current) => {
+        checkRun(current, expectedRunId);
         if (!current || current.status !== "drafting") throw new ExhibitionError("There is no Exhibition draft open.");
         const chosen = ids.map((id) => current.pool.find((pet) => pet.id === id));
         if (chosen.some((pet) => !pet)) throw new ExhibitionError("Every rental must come from the registrar's stalls.");
@@ -149,11 +165,12 @@ export function draftExhibition(playerName: string, petIds: unknown, now = Date.
 }
 
 /** Re-order the four rentals (the first two lead). */
-export function orderExhibition(playerName: string, petIds: unknown, now = Date.now()): Promise<ExhibitionRun> {
+export function orderExhibition(playerName: string, petIds: unknown, now = Date.now(), expectedRunId?: unknown): Promise<ExhibitionRun> {
     const ids = distinctIds(petIds);
     return mutateExhibition(playerName, (current) => {
+        checkRun(current, expectedRunId);
         if (!current || current.status !== "active") throw new ExhibitionError("There is no Exhibition run in progress.");
-        if (ids.length !== current.team.length || ids.some((id) => !current.team.includes(id))) {
+        if (ids.length !== FIRST_PACT_TEAM_SIZE || ids.length !== current.team.length || ids.some((id) => !current.team.includes(id))) {
             throw new ExhibitionError("List each of your four rentals once.", 400);
         }
         const run: ExhibitionRun = { ...current, team: ids, updatedAt: now };
@@ -162,10 +179,11 @@ export function orderExhibition(playerName: string, petIds: unknown, now = Date.
 }
 
 /** Trade one rental for one companion of the stable just beaten. One trade per win. */
-export function swapExhibition(playerName: string, outPetId: unknown, inPetId: unknown, now = Date.now()): Promise<ExhibitionRun> {
+export function swapExhibition(playerName: string, outPetId: unknown, inPetId: unknown, now = Date.now(), expectedRunId?: unknown): Promise<ExhibitionRun> {
     const outId = String(outPetId ?? "").slice(0, 96);
     const inId = String(inPetId ?? "").slice(0, 96);
     return mutateExhibition(playerName, (current) => {
+        checkRun(current, expectedRunId);
         if (!current || current.status !== "active" || !current.offered?.length) {
             throw new ExhibitionError("There is no trade on offer. Win a round to earn one.");
         }
@@ -180,12 +198,27 @@ export function swapExhibition(playerName: string, outPetId: unknown, inPetId: u
     });
 }
 
-export function abandonExhibition(playerName: string, now = Date.now()): Promise<ExhibitionRun | null> {
+export function abandonExhibition(playerName: string, now = Date.now(), expectedRunId?: unknown): Promise<ExhibitionRun | null> {
     return mutateExhibition(playerName, (current) => {
+        checkRun(current, expectedRunId);
         if (!current || (current.status !== "drafting" && current.status !== "active")) return { run: current, value: current };
         const run: ExhibitionRun = { ...current, status: "lost", offered: null, updatedAt: now };
         return { run, value: run };
     });
+}
+
+type ExhibitionSelection = { runId: unknown; rentalOrder?: unknown };
+
+/** Check the current offer before settling any prior fight, and again while
+ * holding the Exhibition lock before consuming the offer. */
+export function checkExhibitionRound(current: ExhibitionRun | null, roundId: string, selection?: ExhibitionSelection): asserts current is ExhibitionRun {
+    checkRun(current, selection?.runId);
+    if (!current || current.status !== "active") throw new ExhibitionError("Draft your rentals at the registrar before the Exhibition bell.");
+    if (FIRST_PACT_EXHIBITION_ROUNDS[current.round]?.id !== roundId) throw new ExhibitionError("That Exhibition round is not next.");
+    const order = selection?.rentalOrder;
+    if (order !== undefined && (!Array.isArray(order) || order.length !== current.team.length || current.team.some((id, index) => id !== order[index]))) {
+        throw new ExhibitionError("Your rentals have changed. Review the team before starting this round.");
+    }
 }
 
 /**
@@ -194,10 +227,9 @@ export function abandonExhibition(playerName: string, now = Date.now()): Promise
  * for. The stable the round faces is sealed with the battle, not here, so a
  * second start of the same round cannot change what an earlier fight offers.
  */
-export function beginExhibitionRound(playerName: string, roundId: string, now = Date.now()): Promise<{ runId: string; team: Pet[] }> {
+export function beginExhibitionRound(playerName: string, roundId: string, now = Date.now(), selection?: ExhibitionSelection): Promise<{ runId: string; team: Pet[] }> {
     return mutateExhibition(playerName, (current) => {
-        if (!current || current.status !== "active") throw new ExhibitionError("Draft your rentals at the registrar before the Exhibition bell.");
-        if (FIRST_PACT_EXHIBITION_ROUNDS[current.round]?.id !== roundId) throw new ExhibitionError("That Exhibition round is not next.");
+        checkExhibitionRound(current, roundId, selection);
         const team = current.team.map((id) => current.pool.find((pet) => pet.id === id)).filter((pet): pet is Pet => !!pet);
         if (team.length !== FIRST_PACT_TEAM_SIZE) throw new ExhibitionError("The Exhibition run is missing a rental. Abandon it and start again.");
         const run = current.offered ? { ...current, offered: null, updatedAt: now } : current;

@@ -71,17 +71,27 @@ test('world moves arrive batched (current) or per move (older tab)', { timeout: 
         pushWorldMovement(21, walker, 5, 10 + i, position);
         pushWorldMovement(21, walker, 5, 20 + i, position);
     }
-    await delay(WORLD_MOVE_BATCH_MS * 4);
+    // A busy event loop can run both the 100 ms flush and a later timer
+    // before the client sockets get any I/O. Observe delivery, then keep
+    // watching for a duplicate frame across the next batch boundary.
+    const frames = (name: string) => events[name].filter(([event]) => event === 'presence:worlds' || event === 'presence:world');
+    const deadline = Date.now() + 5_000;
+    while ((frames(WATCHER).length < 1 || frames(LEGACY).length < 6) && Date.now() < deadline) await delay(10);
+    await delay(WORLD_MOVE_BATCH_MS * 2);
 
-    const batched = events[WATCHER].filter(([event]) => event === 'presence:worlds' || event === 'presence:world');
+    const batched = frames(WATCHER);
     assert.deepEqual(batched.map(([event]) => event), ['presence:worlds'], 'six steps from three walkers: one frame');
     const moves = batched[0][1].moves as Json[];
     assert.deepEqual(moves.map((m) => [m.name, m.sequence, m.sector]).sort(), [['walkera', 20, 21], ['walkerb', 21, 21], ['walkerc', 22, 21]],
         'only each walker\'s newest step, naming the mover\'s sector');
 
-    const legacy = events[LEGACY].filter(([event]) => event === 'presence:worlds' || event === 'presence:world');
+    const legacy = frames(LEGACY);
     assert.equal(legacy.length, 6, 'an older tab still gets every step, one frame each');
     assert.ok(legacy.every(([event]) => event === 'presence:world'));
+    assert.deepEqual(legacy.map(([, move]) => [move.name, move.sequence, move.sector]), [
+        ['walkera', 10, 21], ['walkera', 20, 21], ['walkerb', 11, 21],
+        ['walkerb', 21, 21], ['walkerc', 12, 21], ['walkerc', 22, 21],
+    ]);
 });
 
 test('the client opts in and unpacks a batch through the same world-move handlers', async () => {

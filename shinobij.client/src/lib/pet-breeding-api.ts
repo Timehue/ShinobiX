@@ -1,5 +1,8 @@
+import { capturePlayerSession } from "../authFetch";
 import type { Character } from "../types/character";
 import type { Pet, PetBreedingSession } from "../types/pet";
+
+import { confirmedEconomySave, economyCharacterMatches, economyIntentSettled, pendingEconomyIntent, type EconomyIntent } from "./economy-request-intent";
 
 type ApiErrorBody = { error?: string; message?: string };
 
@@ -11,6 +14,7 @@ const BREEDING_ERROR_COPY: Readonly<Record<string, string>> = {
     "invalid-breeding-request": "That breeding request was incomplete. Choose two parents and try again.",
     "player-save-not-found": "Your save could not be found. Log in again, then reopen the Shinobi Hatchery.",
     "breeding-request-already-completed": "This pairing request was already used. Refresh the Shinobi Hatchery to see its current state.",
+    "breeding-uses-changed": "Breeding uses have changed. Check the remaining uses and confirm the pairing again.",
     "breeding-starts-disabled": "The Shinobi Hatchery is not accepting new pairings right now. Try again later.",
     "parents-must-be-distinct": "Choose two different companions as parents.",
     "parent-not-owned": "One of those parents is no longer in your roster. Refresh the Shinobi Hatchery and choose again.",
@@ -35,16 +39,21 @@ function requestSignal(signal?: AbortSignal): AbortSignal {
     return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
-async function parse<T>(response: Response): Promise<T> {
-    const body = await response.json().catch(() => ({})) as T & ApiErrorBody;
+const UNCONFIRMED = "Your Hatchery request could not be confirmed. Retry the same pairing or check your egg in Sanctuary.";
+
+async function parse<T extends { ok: true }>(current: () => boolean, response: Response, intent?: EconomyIntent): Promise<T> {
+    const body = await response.json().catch(() => null) as (T & ApiErrorBody) | null;
+    if (!current()) throw new Error("The player changed. Reopen the Shinobi Hatchery.");
     if (!response.ok) {
-        const reported = body.message || body.error;
-        const copy = !reported ? ""
+        if (intent && economyIntentSettled(response.status, body)) intent.complete();
+        const reported = body && (body.message || body.error);
+        const copy = typeof reported !== "string" ? ""
             : Object.hasOwn(BREEDING_ERROR_COPY, reported) ? BREEDING_ERROR_COPY[reported]
             : /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(reported) ? UNKNOWN_BREEDING_ERROR
             : reported;
-        throw new Error(copy || `Your Hatchery request could not be confirmed. Reopen the Hatchery to check the pairing or egg.`);
+        throw new Error(copy || UNCONFIRMED);
     }
+    if (body?.ok !== true || body.error) throw new Error(UNCONFIRMED);
     return body;
 }
 
@@ -52,40 +61,96 @@ export type BreedingStatusResponse = {
     ok: true;
     session: PetBreedingSession | null;
     serverTime: number;
-    character?: Character;
+    character: Character;
     _saveVersion: number;
 };
 
-export async function fetchBreedingStatus(playerName: string, signal?: AbortSignal): Promise<BreedingStatusResponse> {
-    return parse(await fetch(`/api/pet/breeding/status?playerName=${encodeURIComponent(playerName)}`, { signal: requestSignal(signal), cache: "no-store" }));
+function validSession(session: PetBreedingSession | null | undefined): boolean {
+    return session === null || (!!session && typeof session.sessionId === "string" && !!session.sessionId
+        && (session.state === "egg" || session.state === "breeding")
+        && Array.isArray(session.parentNames) && session.parentNames.length === 2 && session.parentNames.every(name => typeof name === "string")
+        && Array.isArray(session.parentIds) && session.parentIds.length === 2 && session.parentIds.every(id => typeof id === "string" && id.trim())
+        && session.parentIds[0] !== session.parentIds[1]
+        && (session.requirements == null || (Array.isArray(session.requirements)
+            && session.requirements.every(r => Number.isFinite(r?.progress) && Number.isFinite(r?.target))))
+        && Number.isSafeInteger(session.readyAt) && session.readyAt >= 0 && session.readyAt <= 8.64e15);
 }
+
+function checkedStatus<T extends BreedingStatusResponse>(data: T, player: string): T {
+    const saved = data.character?.petBreeding;
+    const shown = data.session;
+    if (!economyCharacterMatches(data.character, player) || !Number.isSafeInteger(data._saveVersion) || data._saveVersion < 0
+        || !Number.isSafeInteger(data.serverTime) || data.serverTime <= 0 || !validSession(data.session)
+        || !validSession(saved ?? null) || shown?.sessionId !== saved?.sessionId
+        || shown?.state !== saved?.state || shown?.readyAt !== saved?.readyAt
+        || shown?.parentElement !== saved?.parentElement || shown?.incubationRemainingMs !== saved?.incubationRemainingMs
+        || shown?.parentIds.some((id, index) => id !== saved?.parentIds[index])) {
+        throw new Error(UNCONFIRMED);
+    }
+    return data;
+}
+
+export async function fetchBreedingStatus(playerName: string, signal?: AbortSignal): Promise<BreedingStatusResponse> {
+    const current = capturePlayerSession();
+    const response = await fetch(`/api/pet/breeding/status?playerName=${encodeURIComponent(playerName)}`, { signal: requestSignal(signal), cache: "no-store" });
+    return checkedStatus(await parse<BreedingStatusResponse>(current, response), playerName);
+}
+
+type PairingResult = BreedingStatusResponse & { eggProduced: boolean; replayed: boolean };
 
 export async function startPetBreeding(args: {
     playerName: string;
     parent1Id: string;
     parent2Id: string;
-    requestId: string;
+    requestId?: string;
+    expectedUses?: [number, number];
     /** A coast Trait Cord: the egg takes this parent's ordinary trait. */
     traitCord?: "parent1" | "parent2";
-}): Promise<{ ok: true; session: PetBreedingSession | null; eggProduced: boolean; character: Character; serverTime: number; _saveVersion: number; replayed: boolean }> {
-    return parse(await fetch("/api/pet/breeding/start", {
+}): Promise<PairingResult> {
+    // A retry after a reload may already see the deducted uses. Keep its
+    // identity tied to the parents and the cord, independent of their counters.
+    const intent = args.requestId ? undefined : pendingEconomyIntent("pet-progress",
+        ["breeding", args.playerName.trim().toLowerCase(), args.parent1Id, args.parent2Id, args.traitCord ?? ""]);
+    const requestId = intent?.requestId ?? args.requestId;
+    const current = capturePlayerSession();
+    const response = await fetch("/api/pet/breeding/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(args),
+        body: JSON.stringify({ ...args, requestId }),
         signal: requestSignal(),
-    }));
+    });
+    const data = checkedStatus(await parse<PairingResult>(current, response, intent), args.playerName);
+    const { session, character } = data;
+    // A previous failed pairing may be recovered while a different egg is incubating.
+    if (!confirmedEconomySave(data, args.playerName) || typeof data.replayed !== "boolean" || typeof data.eggProduced !== "boolean"
+        || !Array.isArray(character.petBreedingReceipts) || !character.petBreedingReceipts.includes(`start:${requestId}`)
+        || (data.eggProduced ? session?.parentIds[0] !== args.parent1Id || session.parentIds[1] !== args.parent2Id
+            : !data.replayed && session !== null)) throw new Error(UNCONFIRMED);
+    intent?.complete();
+    return data;
 }
 
 export async function advancePetIncubation(playerName: string, activity: { id: string; active: boolean; elapsedMs: number }, signal?: AbortSignal): Promise<BreedingStatusResponse> {
-    return parse(await fetch('/api/pet/breeding/status', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerName, activity }), signal: requestSignal(signal) }));
+    const current = capturePlayerSession();
+    const response = await fetch('/api/pet/breeding/status', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerName, activity }), signal: requestSignal(signal) });
+    return checkedStatus(await parse<BreedingStatusResponse>(current, response), playerName);
 }
 
-export async function hatchPetBreeding(args: { playerName: string; sessionId: string; acknowledgeReveal?: boolean }): Promise<{ ok: true; pet: Pet; destination: "roster" | "sanctuary"; character: Character; replayed: boolean; _saveVersion: number }> {
-    return parse(await fetch("/api/pet/breeding/hatch", {
+type HatchResult = { ok: true; pet: Pet; destination: "roster" | "sanctuary"; character: Character; replayed: boolean; _saveVersion: number };
+
+export async function hatchPetBreeding(args: { playerName: string; sessionId: string; acknowledgeReveal?: boolean }): Promise<HatchResult> {
+    const data = await parse<HatchResult>(capturePlayerSession(), await fetch("/api/pet/breeding/hatch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(args),
         signal: requestSignal(),
     }));
+    const receipts = data.character?.petBreedingHatchReceipts;
+    if (!confirmedEconomySave(data, args.playerName) || typeof data.replayed !== "boolean" || !data.pet?.id
+        || (data.destination !== "roster" && data.destination !== "sanctuary")
+        || !Array.isArray(receipts) || !receipts.some(entry => entry?.sessionId === args.sessionId && entry.petId === data.pet.id)) {
+        throw new Error(UNCONFIRMED);
+    }
+    return data;
 }

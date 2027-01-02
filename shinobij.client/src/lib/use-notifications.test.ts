@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import type { Screen } from "../types/core";
 import { activateGameNotification } from "./use-notifications";
 import { buildNotifications } from "./notifications-core";
+import { computeNotifications } from "./notifications";
+import { hydrateSharedGameState } from "./world-state";
 
 function withSessionStorage<T>(run: (store: Map<string, string>) => T): T {
     const store = new Map<string, string>();
@@ -37,5 +39,33 @@ test("a World Crisis chip opens the Level 80 tab that resumes the fight", () => 
         assert.deepEqual(visited, ["worldCrisis"]);
         // WorldCrisis.tsx reads this once on mount to pick the "80" chronicle.
         assert.equal(store.get("worldCrisis.focus"), "80");
+    });
+});
+
+test("the live tournament reminder targets the right account's bracket and retires on close", () => {
+    withSessionStorage(store => {
+        const schedule = { status: "signup" as const, signupEndsAt: 2000, endsAt: 5000 };
+        const notices = (now: number) => computeNotifications({ screen: "centralHub", now })
+            .filter(n => n.id === "tournament");
+        const visited: Screen[] = [];
+        try {
+            hydrateSharedGameState({ tournamentSchedule: schedule });
+            const [note] = notices(1000);
+            assert.equal(note?.label, "Tournament signup");
+            store.set("arenaTab.v1:brook:district", "clanWar");
+            store.set("arenaTab.v1:rill:district", "ranked");
+            activateGameNotification(note, screen => visited.push(screen), "Rill");
+            assert.deepEqual(visited, ["arenaDistrict"]);
+            assert.equal(store.get("arenaTab.v1:rill:district"), "tournaments");
+            assert.equal(store.get("arenaTab.v1:brook:district"), "clanWar");
+            assert.equal(notices(2000)[0]?.label, "Tournament live");
+            assert.deepEqual(notices(5000), []);
+            for (const status of ["complete", "cancelled"] as const) {
+                hydrateSharedGameState({ tournamentSchedule: { ...schedule, status } });
+                assert.deepEqual(notices(1500), []);
+            }
+        } finally {
+            hydrateSharedGameState({});
+        }
     });
 });

@@ -15,32 +15,31 @@ import { readFileSync } from "node:fs";
  */
 
 const missionsSource = readFileSync(new URL("./Missions.tsx", import.meta.url), "utf8");
+const boardSource = readFileSync(new URL("../lib/use-mission-board-signal.ts", import.meta.url), "utf8");
+const logbookSource = readFileSync(new URL("./Logbook.tsx", import.meta.url), "utf8");
 const towerLobbySource = readFileSync(new URL("./EndlessTowerLobby.tsx", import.meta.url), "utf8");
 
 describe("Mission Hall claim guard", () => {
     it("guards with a ref, not only React state", () => {
         // State updates are asynchronous: two taps in the same tick would both read the
         // stale value and both proceed. Only a ref flips synchronously.
-        assert.match(missionsSource, /const claimInFlightRef = useRef\(false\);/);
-        assert.match(
-            missionsSource,
-            /if \(claimInFlightRef\.current \|\| claimCooldownMs > 0\) return;\s*claimInFlightRef\.current = true;/,
-        );
+        for (const source of [missionsSource, logbookSource]) {
+            assert.match(source, /useMissionBoardActions\(character\.name, claimCooldownMs\)/);
+        }
+        assert.match(boardSource, /const inFlight = useRef<AbortSignal \| null>\(null\);/);
+        assert.match(boardSource, /if \(!signal \|\| signal\.aborted \|\| inFlight.current === signal\) return;\s*inFlight.current = signal;/);
+        assert.match(boardSource, /if \(claimCooldownMs > 0\) return;\s*return runAction\(key, action\);/);
     });
 
-    it("always releases the guard, including when a claim throws", () => {
-        // A stuck flag would disable every claim button for the rest of the session.
-        assert.match(
-            missionsSource,
-            /finally \{[^}]*claimInFlightRef\.current = false;[^}]*setClaimingKey\(null\);[^}]*\}/s,
-            "runClaim must clear the in-flight ref in a finally block",
-        );
+    it("always releases its own guard, including when a claim throws", () => {
+        assert.match(boardSource, /try \{\s*await action\(signal\);\s*\} finally \{\s*if \(inFlight\.current === signal\) \{\s*inFlight\.current = null;\s*setPending\(null\);/);
+        assert.match(boardSource, /return \(\) => owner.abort\(\);\s*\}, \[playerName\]/);
     });
 
     it("routes all three claim buttons through the guard", () => {
         for (const call of [
-            /runClaim\(`combat:\$\{mission\.key\}`, \(\) => claimCombatMission\(mission\)\)/,
-            /runClaim\(`field:\$\{mission\.id\}`, \(\) => claimFetchMission\(mission\)\)/,
+            /runClaim\(`combat:\$\{mission\.key\}`, signal => claimCombatMission\(mission, signal\)\)/,
+            /runClaim\(`field:\$\{mission\.id\}`, signal => claimFetchMission\(mission, signal\)\)/,
             /runClaim\("academy-trial", claimAcademyTrial\)/,
         ]) {
             assert.match(missionsSource, call, `claim button must go through runClaim: ${call}`);
@@ -54,6 +53,24 @@ describe("Mission Hall claim guard", () => {
         ]) {
             assert.doesNotMatch(missionsSource, bare, `claim button must not bypass runClaim: ${bare}`);
         }
+    });
+
+    it("shares the guard with field changes, combat starts and the Logbook checklist", () => {
+        for (const source of [missionsSource, logbookSource]) {
+            assert.equal(source.match(/void runAction\(`(?:accept|abandon):/g)?.length, 2);
+            assert.match(source, /signal => acceptFetchMission\(mission, signal\)/);
+            assert.match(source, /signal => abandonFetchMission\(mission, signal\)/);
+        }
+        const field = readFileSync(new URL("../lib/use-field-contracts.ts", import.meta.url), "utf8");
+        assert.match(field, /danger: true, signal \}\) \|\| signal\.aborted\) return;/);
+        for (const source of [missionsSource, logbookSource, field]) {
+            assert.match(source, /const result = await postClaimMission\(/);
+            assert.equal(source.match(/const result = await postClaimMission\([^;]+;\s*if \(signal\.aborted\) return;/g)?.length,
+                source.match(/const result = await postClaimMission\(/g)?.length);
+        }
+        assert.match(missionsSource, /void runAction\(`start:[^,]+, signal => startMissionBattle\(mission, signal\)\)/);
+        assert.match(logbookSource, /runClaim\("academy-checklist", claimAcademyReward\)/);
+        assert.equal(logbookSource.match(/runClaim\(mission.id, signal => claimFetchMission\(mission, signal\)\)/g)?.length, 2);
     });
 
     it("disables every claim button while any claim is in flight", () => {

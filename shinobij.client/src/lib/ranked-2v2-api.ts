@@ -5,7 +5,7 @@
  * surfaces (tower-pvp-api.ts), so this file owns only the duo handshake, the
  * queue, and the ladder settle. Nothing here decides an outcome or a rating.
  */
-import type { TowerPvpMatch } from "./tower-pvp-api";
+import { isArenaMatchView, type TowerPvpMatch } from "./tower-pvp-api";
 import type { Character } from "../types/character";
 
 export type Ranked2v2Member = {
@@ -52,43 +52,43 @@ export type Ranked2v2Settlement = {
     _saveVersion?: number;
 };
 
-async function post(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+const unconfirmed = "Could not confirm the Ranked 2v2 response. Check the queue and retry.";
+
+async function post(body: Record<string, unknown>, poll?: AbortSignal): Promise<Record<string, unknown>> {
+    const deadline = AbortSignal.timeout(12_000);
     const response = await fetch("/api/pvp/ranked-2v2", {
+        signal: poll && typeof AbortSignal.any === "function" ? AbortSignal.any([poll, deadline]) : deadline,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
-    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-    if (!response.ok) throw new Error(String(data.error ?? "Ranked 2v2 request failed."));
+    const data = await response.json().catch(() => null) as Record<string, unknown> | null;
+    if (!response.ok) throw new Error(String(data?.error ?? "Ranked 2v2 request failed."));
+    if (!data || typeof data !== "object") throw new Error(unconfirmed);
     return data;
 }
 
 export type Ranked2v2Action = "status" | "invite" | "accept" | "leave" | "queue" | "unqueue" | "ready";
 
-/**
- * Coerce a response into a state we can render.
- *
- * NEVER trust the body's shape. A proxy, an error page, or a preview build with
- * no API mounted all answer 200 with HTML, which parses to `{}` — adopting that
- * blanks `queue` and every later render throws. Falling back to a valid idle
- * state keeps the panel usable and lets the next poll recover.
- */
+// A damaged status reply must leave the last confirmed duo and queue in place.
 function normalize(raw: Record<string, unknown>): Ranked2v2State {
-    const queue = raw.queue as Ranked2v2Queue | undefined;
-    const validQueue = queue && typeof queue === "object" && typeof (queue as { state?: unknown }).state === "string";
-    return {
-        duo: (raw.duo as Ranked2v2Duo | null) ?? null,
-        queue: validQueue ? queue : { state: "idle" },
-        match: (raw.match as TowerPvpMatch | null) ?? null,
-    };
+    const { queue, duo, match } = raw as Partial<Ranked2v2State>;
+    if (!queue || !["idle", "queued", "matched"].includes(queue.state)
+        || (duo != null && (!Array.isArray(duo.members) || duo.members.some(member => typeof member?.slug !== "string")))
+        || (match != null && !isArenaMatchView(match))
+        || (queue.state === "matched" && (!match || match.matchId !== queue.matchId))) {
+        throw new Error(unconfirmed);
+    }
+    return { queue, duo: duo ?? null, match: match ?? null };
 }
 
 export async function ranked2v2(
     action: Ranked2v2Action,
     playerName: string,
     extra: Record<string, unknown> = {},
+    poll?: AbortSignal,
 ): Promise<Ranked2v2State> {
-    return normalize(await post({ action, playerName, ...extra }));
+    return normalize(await post({ action, playerName, ...extra }, poll));
 }
 
 /**
@@ -99,6 +99,12 @@ export async function ranked2v2(
  * match id — so the fight screen needs no ranked-specific branch.
  */
 export function settleRanked2v2(playerName: string) {
-    return async (matchId: string, _caller: string): Promise<Ranked2v2Settlement> =>
-        await post({ action: "settle", playerName, matchId }) as unknown as Ranked2v2Settlement;
+    return async (matchId: string, _caller: string): Promise<Ranked2v2Settlement> => {
+        const receipt = await post({ action: "settle", playerName, matchId }) as unknown as Ranked2v2Settlement;
+        if (receipt.settled !== true || !Array.isArray(receipt.rating)
+            || (receipt.match !== null && receipt.match?.matchId !== matchId)) {
+            throw new Error("Could not confirm this ranked result. Retry settlement.");
+        }
+        return receipt;
+    };
 }

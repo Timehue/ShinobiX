@@ -233,3 +233,26 @@ for(const resolution of ['capture','forfeit'] as const)it(`a world tracking even
         const stable=await kv.get(key);await getLife();assert.deepEqual(await kv.get(key),stable,'re-reading cannot replay or extend the result');
     } finally {tracker=previous;}
 });
+
+it('an old step or abandonment keeps the newer tracker and its route', async () => {
+    const player = 'trailplayerchanged';
+    await seedPlayer(player, tracker.sector);
+    const trail = await startTrail(player);
+    standIn(player, trail.sectors[0]);
+    for (const action of ['tracker-trail-step', 'tracker-trail-abandon']) {
+        const stale = await post(service, player, { action, trailId: 'trail-previous-00001', sector: trail.sectors[0] });
+        assert.equal(stale.body?.ok, false);
+        assert.equal(stale.body?.reason, 'changed');
+        const saved = await kv.get<{ character: { activeTrackerTrail: unknown } }>(`save:${player}`);
+        assert.deepEqual(saved?.character.activeTrackerTrail, trail);
+        assert.deepEqual(await kv.get(`tracker-trail:${player}`), trail);
+    }
+    const step = { action: 'tracker-trail-step', trailId: trail.id, sector: trail.sectors[0] };
+    const first = await post(service, player, step);
+    const replay = await post(service, player, step);
+    assert.equal(first.body?.ok, true);
+    assert.equal(first.body?.trail.step, 1);
+    assert.deepEqual(replay.body?.trail, first.body?.trail);
+    assert.equal(replay.body?._saveVersion, first.body?._saveVersion);
+    assert.deepEqual(replay.body?.character.activeTrackerTrail, first.body?.trail);
+});

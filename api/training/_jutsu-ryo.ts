@@ -1,3 +1,4 @@
+import { jutsuHighRyoTrainingCost, jutsuRyoFinishCost, jutsuRyoTrainingCost, jutsuRyoTrainingDuration } from '../../shared/jutsu-lesson.js';
 import { jutsuLevelCapForLevel } from '../combat-core/formulas.js';
 import { masteryBonus } from '../_profession-mastery.js';
 
@@ -79,8 +80,7 @@ function lessonCap(character: Record<string, unknown>, lesson: { currency?: unkn
     return isPastRyoCapLesson(lesson) ? jutsuSealTrainingCap(character.level) : jutsuRyoTrainingCap(character.level);
 }
 
-/** Ryo price of the 30-40 lesson that trains FROM `fromLevel`: 45,000 at 30, +6,000 a level (about 720k for 30 to 40). */
-export const jutsuHighRyoTrainingCost = (fromLevel: number): number => 45_000 + Math.max(0, whole(fromLevel) - SEAL_LESSON_MIN_LEVEL) * 6_000;
+export { jutsuHighRyoTrainingCost };
 
 /** Price a 30-40 ryo lesson from `fromLevel`, or say why it can't be bought. Same gates as a Seal lesson. */
 function priceHighRyoLesson(character: Record<string, unknown>, fromLevel: number) {
@@ -127,24 +127,7 @@ export function jutsuTrainingBonusPct(character: Record<string, unknown>): numbe
     const aura = auraEquipped ? (whole(character.auraSphereLevel) >= 250 ? 10 : whole(character.auraSphereLevel) >= 150 ? 5 : 0) : 0;
     return village + aura + (character.elderFocus === 'training' ? 10 : 0);
 }
-export const jutsuRyoTrainingCost = (levelRaw: unknown): number => {
-    const level = whole(levelRaw);
-    return level < 10 ? 2500 + level * 500 : 8000 + Math.max(0, level - 10) * 1200;
-};
-/**
- * `bonusPct` is the player's training bonus derived from the authoritative save.
- * `moraleTimeMult` is the village's war MORALE, resolved SERVER-SIDE — a separate
- * multiplier on purpose: folding morale into `bonusPct` made the server-owned window
- * could only ever shave an existing bonus, so a player without one felt the
- * advertised "+20% training time" not at all. As its own factor it always bites,
- * in both directions, and the client cannot touch it.
- */
-export const jutsuRyoTrainingDuration = (levelRaw: unknown, bonusPctRaw: unknown, moraleTimeMult: unknown = 1): number => {
-    const base = whole(levelRaw) < 10 ? 10 * 60_000 : 30 * 60_000;
-    const bonus = Math.max(0, Math.min(60, Number(bonusPctRaw) || 0));
-    const morale = Math.max(0.5, Math.min(2, Number(moraleTimeMult) || 1));
-    return Math.max(60_000, Math.floor(base * (1 - bonus / 100) * morale));
-};
+export { jutsuRyoTrainingCost, jutsuRyoTrainingDuration };
 export const jutsuRyoTrainingCap = (characterLevel: unknown): number => Math.min(30, jutsuLevelCapForLevel(Math.max(1, whole(characterLevel))));
 
 type Mastery = { jutsuId: string; level: number; xp?: number };
@@ -281,7 +264,7 @@ export function settleJutsuRyoTraining(character: Record<string, unknown>, activ
     }
     // Finish-now is always paid in ryo (500 per remaining minute), whichever
     // currency bought the lesson — the same rule the ryo lessons use.
-    const finishCost = Math.max(0, Math.ceil(Math.max(0, active.endsAt - now) / 60_000)) * 500;
+    const finishCost = jutsuRyoFinishCost(active.endsAt - now);
     if (whole(character.ryo) < finishCost) return { ok: false as const, reason: 'not-enough-ryo' as const };
     const debited = { ...character, ryo: whole(character.ryo) - finishCost };
     return { ok: true as const, character: applyLesson(debited, active), active: null, cost: finishCost, refund: 0 };

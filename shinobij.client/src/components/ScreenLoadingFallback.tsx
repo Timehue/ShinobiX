@@ -89,12 +89,16 @@ export function ScreenLoadingFallback({ screen, travelingUntil = 0 }: { screen: 
     // generic card and never show "Traveling" at all. Show the mask here too.
     if (screen === "worldMap" && travelingUntil > 0) return <TravelingOverlay arrivalAt={travelingUntil} />;
 
+    return <ScreenStatus message={SCREEN_MESSAGES[screen] ?? "Loading…"} atlas={screen === "worldMap" && isWorldMapZoomEnabled()} />;
+}
+
+export function ScreenStatus({ message, atlas = false }: { message: string; atlas?: boolean }) {
     return (
-        <div className={screen === "worldMap" && isWorldMapZoomEnabled() ? "lazy-screen-fallback atlas-pending" : "lazy-screen-fallback"}
+        <div className={atlas ? "lazy-screen-fallback atlas-pending" : "lazy-screen-fallback"}
             role="status" aria-live="polite" aria-busy="true">
             <div className="screen-status">
                 <JourneySeal />
-                <strong>{SCREEN_MESSAGES[screen] ?? "Loading…"}</strong>
+                <strong>{message}</strong>
                 <span className="screen-loading-rule" aria-hidden="true" />
             </div>
         </div>

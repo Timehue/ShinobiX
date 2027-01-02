@@ -53,15 +53,19 @@ export function sealPetToCeiling(raw: Record<string, unknown>): Pet {
  * Seal a war team from a player's save.
  *
  * `leadPetIds` are the pets the player explicitly sent, in order; the roster
- * fills the rest. Pets that are busy (expedition, another battle) are skipped
- * entirely — including as leads, matching the old single-pet behaviour, which
- * refused a busy champion rather than fielding it.
- *
- * Returns null only when the player has NO eligible pet at all.
+ * fills the rest. Refuse a missing or busy lead rather than fielding a
+ * different champion. With no explicit choice, use the first eligible pet.
  */
 export async function sealWarTeam(playerName: string, leadPetIds: readonly string[] = []): Promise<Pet[] | null> {
     const save = await kv.get<{ character?: { pets?: unknown[]; activePetId?: string } }>(`save:${playerName.toLowerCase()}`);
     return buildWarTeam((save?.character ?? {}) as Record<string, unknown>, leadPetIds);
+}
+
+/** A duel may omit its lead. A supplied ID must name a carried, eligible pet. */
+export async function sealDuelTeam(playerName: string, leadId: unknown): Promise<Pet[] | null> {
+    if (leadId === undefined) return sealWarTeam(playerName);
+    if (typeof leadId !== 'string' || !leadId.trim()) return null;
+    return sealWarTeam(playerName, [leadId]);
 }
 
 /**
@@ -88,11 +92,12 @@ export function buildWarTeam(character: Record<string, unknown>, leadPetIds: rea
     };
 
     // 1. The pets the player actually sent, in the order they sent them.
-    for (const id of leadPetIds) take(eligible.find((p) => String(p.id) === String(id)));
+    for (const id of leadPetIds) take(eligible.find((p) => String(p.id) === id));
+    if (chosen.length !== leadPetIds.length) return null;
     // 2. Their active companion, if it is not already in.
     take(eligible.find((p) => String(p.id) === String(character.activePetId ?? '')));
     // 3. Fill from the roster in its own order — the player's arrangement.
     for (const p of eligible) take(p);
 
-    return chosen.map(sealPetToCeiling);
+    return chosen.length ? chosen.map(sealPetToCeiling) : null;
 }

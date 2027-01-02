@@ -28,6 +28,7 @@ import { withKvLock } from './_lock.js';
 import { isNpcPossessed } from './_npc-possession.js';
 import { NPC_VILLAGE_ROSTER } from '../shared/npc-village-roster.js';
 import { chooseAiIntents } from './card-clash/_ai-engine.js';
+import { swapChronicleSeats, swapChronicleTarget } from './card-clash/_keeper-seats.js';
 import { advanceExpiredChronicleTurn, applyAction, type ChronicleActionIntent, type ChronicleMatch } from '../shared/chronicle-duel.js';
 
 export const NPC_CAMPAIGN_CARD_RUNS_KEY = 'npc-village:campaign-card-runs';
@@ -112,28 +113,15 @@ export function npcCampaignCardReadyAt(runId: string, state: ChronicleMatch): nu
 }
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Swaps every seat key and seat value, so the board reads from the other side. */
-function swapSeats<T>(value: T): T {
-    if (value === 'p1') return 'p2' as T;
-    if (value === 'p2') return 'p1' as T;
-    if (Array.isArray(value)) return value.map(swapSeats) as T;
-    if (value && typeof value === 'object') {
-        const out: Record<string, unknown> = {};
-        for (const [key, inner] of Object.entries(value)) out[key === 'p1' ? 'p2' : key === 'p2' ? 'p1' : key] = swapSeats(inner);
-        return out as T;
-    }
-    return value;
-}
-
 /**
  * The hard Chronicle AI's choices for seat p1, then the fallbacks; null when it
  * is not p1's move. The chooser only knows seat p2, so it is shown the board
  * with the seats swapped and its answers are swapped back.
  */
 export function chooseP1Intents(state: ChronicleMatch): ChronicleActionIntent[] | null {
-    const mirrored = swapSeats({ ...state, log: [] });
+    const mirrored = swapChronicleSeats({ ...state, log: [] });
     const choices = chooseAiIntents(mirrored, 'hard');
-    return choices ? choices.map((intent) => swapSeats(intent)) : null;
+    return choices ? choices.map(swapChronicleTarget) : null;
 }
 
 /** An empty registry is re-read every 10 s, not every second (a run started in this process wakes the sweep at once). */

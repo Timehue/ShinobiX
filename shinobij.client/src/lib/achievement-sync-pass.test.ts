@@ -178,6 +178,37 @@ describe("runAchievementSyncPass: once the catalog has loaded", () => {
         assert.equal(gate.inFlight, false);
     });
 
+    it("repairs an earned title even after its original balance was spent", async () => {
+        const subject = character({ ryo: 50, bankRyo: 0, unlockedAchievements: ["ryo-5m"], earnedTitles: [] });
+        const catalog = await loadAchievementCatalog();
+        const wealth = catalog.ACHIEVEMENTS.find(a => a.id === "ryo-5m")!;
+        assert.equal(wealth.check(subject), false);
+        const { input, committed, toasted } = pass({
+            character: subject,
+            loadCatalog: async () => ({ ...catalog, ACHIEVEMENTS: [wealth] }),
+        });
+        nextReply = () => new Response(JSON.stringify({
+            _saveVersion: 8, character: { ...subject, earnedTitles: ["Ryo Tycoon"] }, newlyUnlocked: [],
+        }));
+        await runAchievementSyncPass(input);
+        assert.equal(fetchCalls.length, 1);
+        assert.deepEqual(committed[0].character.earnedTitles, ["Ryo Tycoon"]);
+        assert.equal(committed[0].character.ryo, 50);
+        assert.deepEqual(toasted, []);
+    });
+
+    it("does not put another player's balance or unlocks on the current character", async () => {
+        nextReply = () => new Response(JSON.stringify({
+            _saveVersion: 9, character: character({ name: "Other", ryo: 2000, unlockedAchievements: ["first-blood"] }),
+            newlyUnlocked: ["first-blood"],
+        }));
+        const { input, committed, toasted } = pass();
+        await runAchievementSyncPass(input);
+        assert.equal(fetchCalls.length, 1);
+        assert.deepEqual(committed, []);
+        assert.deepEqual(toasted, []);
+    });
+
     it("rejects a reply for a different player", async () => {
         nextReply = () => syncReply(["first-blood"]);
         const { input, committed, toasted } = pass({ characterRef: { current: character({ name: "SomeoneElse" }) } });

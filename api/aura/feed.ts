@@ -25,6 +25,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return {
                 ok: true as const,
                 character: fed.character,
+                write: !fed.alreadyApplied,
                 value: { alreadyApplied: fed.alreadyApplied, cost: fed.cost },
                 // Aura Dust the feed spent (a replay spends nothing, so logs nothing).
                 afterCommit: (committed) => {

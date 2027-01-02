@@ -61,6 +61,36 @@ class RosterReleaseTest(unittest.TestCase):
             release.export_release(plan, root / "export")
             self.assertEqual((root / "export/release.json").read_bytes(), plan["reportBytes"])
 
+    def test_separate_display_and_fit_portraits_must_both_match_their_pins(self):
+        with TemporaryDirectory() as root:
+            client, content, _, _ = self.package(Path(root))
+            pin_file = client / "src/data/sector-models/patrol.json"
+            pin = json.loads(pin_file.read_bytes())
+            display = client / pin["portrait"]
+            fit = client / "src/assets/sector-model-sources/patrol.webp"
+            fit.parent.mkdir(parents=True)
+            fit.write_bytes(display.read_bytes())
+            display.write_bytes(b"display portrait")
+            pin.update(fitSource=fit.relative_to(client).as_posix(),
+                       displaySha256=sha256(display.read_bytes()).hexdigest())
+            pin_file.write_text(json.dumps(pin))
+            plan = release.build_release(client, content, 1)
+            self.assertEqual(len(plan["objects"]), 3)
+            for file in (display, fit):
+                original = file.read_bytes()
+                file.write_bytes(b"different artwork")
+                with self.assertRaises(ValueError):
+                    release.build_release(client, content, 1)
+                file.write_bytes(original)
+            for wrong in ("public/portrait.webp", "src/assets/sector-model-sources/other.webp", "../patrol.webp", None):
+                pin_file.write_text(json.dumps({**pin, "fitSource": wrong}))
+                with self.assertRaises(ValueError):
+                    release.build_release(client, content, 1)
+            del pin["displaySha256"]
+            pin_file.write_text(json.dumps(pin))
+            with self.assertRaises(ValueError):
+                release.build_release(client, content, 1)
+
     def test_missing_or_changed_dependencies_and_portraits_fail_before_export(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp); client, content, folder, page = self.package(root)

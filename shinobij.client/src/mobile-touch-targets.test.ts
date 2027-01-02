@@ -105,6 +105,6 @@ test('narrow landscape landing keeps both entry actions inside a compact hero', 
         'the hero should use the remaining short viewport instead of phone-portrait height');
     assert.match(compactLandscape, /\.landing-hero-actions \.landing-cta\s*\{[^}]*flex:\s*1 1 0;[^}]*width:\s*auto;[^}]*min-height:\s*44px;/s,
         'both entry actions should share the compact row and keep 44px tap height');
-    assert.match(compactLandscape, /\.landing-cta-note\s*\{[^}]*font-size:\s*8px;/s,
-        'the free-to-play note remains visible in the compact composition');
+    assert.match(compactLandscape, /\.landing-cta-note\s*\{[^}]*font-size:\s*12px;/s,
+        'the free-to-play note stays legible on short screens');
 });

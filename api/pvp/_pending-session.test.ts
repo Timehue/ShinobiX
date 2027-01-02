@@ -21,6 +21,58 @@ const older = {
 };
 
 describe('PvP pending-session pointer', () => {
+    it('individual creator and joiner activations both leave their duel discoverable after logout', async (t) => {
+        const store = _makeMemoryKv();
+        const { battleStateKey, resetRecentBattleStartsForTests } = await import('../_realtime/battle-projection.js');
+        const { pvpSessionLapsesAt } = await import('./_lapse-rules.js');
+        const { runBattleLapseSweep } = await import('../cron/_battle-lapse-sweep.js');
+        t.after(resetRecentBattleStartsForTests);
+        const now = Date.now();
+        const session = {
+            battleId: 'individual-duel', createdAt: now - 2_000, lastMoveAt: now - 1_000, turnStartedAt: now,
+            p1: { name: 'creator' }, p2: { name: 'joiner' }, status: 'active', rewardAuthority: 'world',
+            realFighters: { p1: true, p2: true }, joined: { p1: true, p2: true },
+        } as import('./session.js').PvpSession;
+        await store.set('pvp:' + session.battleId, session);
+        const expiresAt = pvpSessionLapsesAt(session);
+        for (const pointer of pendingPointersForSession(session, 'reserving')) {
+            const { playerName, battleId, createdAt } = pointer;
+            await publishPvpPendingSessionPointer(store, pointer);
+            await activatePvpPendingSessionPointer(store, playerName, battleId, createdAt);
+            await activatePvpPendingSessionPointer(store, playerName, battleId, createdAt);
+            assert.deepEqual(await store.get(battleStateKey(playerName)), {
+                version: 1, kind: 'pvp', sessionId: battleId, startedAt: createdAt, expiresAt,
+            });
+        }
+        const seen: string[] = [];
+        const pass = (time: number) => runBattleLapseSweep({
+            kv: store, now: () => time,
+            reconcile: async (battle, player) => {
+                seen.push(player);
+                return { ...battle, transitioned: false, settled: false };
+            },
+        });
+        assert.equal((await pass(expiresAt - 1)).lapsed, 0);
+        assert.equal((await pass(expiresAt)).lapsed, 2);
+        assert.deepEqual(seen.sort(), ['creator', 'joiner']);
+    });
+
+    it('an activation retry preserves a later activity that took over the same player', async (t) => {
+        const store = _makeMemoryKv();
+        const { battleStateKey, resetRecentBattleStartsForTests } = await import('../_realtime/battle-projection.js');
+        t.after(resetRecentBattleStartsForTests);
+        const key = battleStateKey('alice');
+        const newer = { version: 1, kind: 'solo-pve', sessionId: 'newer', startedAt: 200, expiresAt: Date.now() + 1000 };
+        await store.set(key, newer);
+        await store.set('pvp:' + older.battleId, {
+            battleId: older.battleId, createdAt: older.createdAt, status: 'active', rewardAuthority: 'world',
+            p1: { name: 'Alice' }, realFighters: { p1: true }, joined: { p1: true },
+        });
+        await publishPvpPendingSessionPointer(store, older);
+        await activatePvpPendingSessionPointer(store, 'alice', older.battleId, older.createdAt);
+        assert.deepEqual(await store.get(key), newer);
+    });
+
     it('is owner scoped and permits exact same-battle refresh', async () => {
         const store = _makeMemoryKv();
         assert.deepEqual(await publishPvpPendingSessionPointer(store, older), { pointer: older, created: true });

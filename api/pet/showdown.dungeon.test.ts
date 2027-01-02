@@ -196,3 +196,117 @@ test('a retained Dungeon session preserves its legacy terminal charge owner exac
     assert.equal(retry.status, 200, JSON.stringify(retry.body));
     assert.equal(retry.body.character.pets[0].loadout.consumable, 'consum-smoke-pellet');
 });
+
+test('a resume without a roster can only recover the exact dungeon fight and cannot spend a kickoff', async () => {
+    const f = await fixture('savedlead');
+    const resume = (sessionId: string, petIds: string[] = []) => call(f.name, {
+        action: 'encounter', petIds, encounter: { kind: 'dungeon-seal', runToken: f.runToken, resumeSessionId: sessionId },
+    });
+    const missing = '00000000000000000000000000000000';
+    const saved = () => kv.get<Json>(`save:${f.name}`);
+    const initial = await saved();
+    assert.equal((await resume(missing, ['hero'])).status, 409, 'a stale resume cannot open a new fight');
+    assert.deepEqual(await saved(), initial);
+    const opened = await f.start();
+    assert.equal(opened.status, 200);
+    const id = opened.body.state.sessionId;
+    const current = (await saved())!;
+    const rested = { ...current, character: { ...current.character, pets: [] } };
+    await kv.set(`save:${f.name}`, rested);
+    assert.equal((await resume(missing)).status, 409);
+    const rejoined = await resume(id);
+    assert.equal(rejoined.status, 200);
+    assert.equal(rejoined.body.state.sessionId, id);
+    assert.equal(rejoined.body.state.player[0].id, 'hero');
+    assert.deepEqual(await saved(), rested, 'the old team stays sealed and the save is unchanged');
+});
+
+test('new dungeon challenges require collection and a released Hatchery parent, while training stays available', async () => {
+    for (const assignment of ['breeding', 'exploring', 'unclaimed', 'training', 'released']) {
+        const f = await fixture(assignment);
+        const lead = f.character.pets[0];
+        const future = Date.now() + 3_600_000;
+        if (assignment === 'breeding' || assignment === 'released') {
+            f.character.petBreeding = { state: 'breeding', parentIds: ['hero', 'other'], readyAt: assignment === 'breeding' ? future : 1 };
+        } else if (assignment === 'training') lead.training = { endsAt: future };
+        else lead.expedition = { endsAt: assignment === 'exploring' ? future : 1 };
+        const save = { _saveVersion: 2, character: f.character };
+        await kv.set(`save:${f.name}`, save);
+        const entry = await f.start();
+        if (assignment === 'training' || assignment === 'released') assert.equal(entry.status, 200, assignment);
+        else {
+            assert.equal(entry.status, 409, assignment);
+            assert.match(entry.body.error, /expedition|Hatchery/i);
+            assert.deepEqual(await kv.get(`save:${f.name}`), save);
+        }
+    }
+});
+
+test('a story choice uses the published companion, respects the roster and leaves the dungeon untouched', async () => {
+    const f = await fixture('story');
+    const { contentKey, __resetContentCache } = await import('../_content-store.js');
+    const eventId = 'river-shrine';
+    const petId = 'standard-0';
+    const row = (bossName: string) => ({ id: eventId, vnPages: [{ choices: [{
+        battle: { encounterType: 'pet', difficulty: 'hard', bossName, petId },
+    }] }] });
+    await kv.set('save:admin1', { creatorEvents: [row('Old Rivermouth')] });
+    await kv.set(contentKey('creatorEvents'), { field: 'creatorEvents', value: [row('River Watcher')] });
+    __resetContentCache();
+    const enter = (id: string, selected = 'hero') => call(f.name, {
+        action: 'encounter', petIds: [selected], encounter: { kind: 'story-event', eventId, petId: id, difficulty: 'hard' },
+    });
+    assert.equal((await enter(petId, 'unknown')).status, 409);
+    assert.equal((await enter('standard-1')).status, 409);
+    const opened = await enter(petId);
+    assert.equal(opened.status, 200, JSON.stringify(opened.body));
+    const { sessionId, enemy } = opened.body.state;
+    assert.equal(enemy[0].name, 'River Watcher');
+    assert.equal(enemy[0].templateId, petId);
+    const stored = await kv.get<Json>(`pet:showdown:${f.name}:${sessionId}`);
+    assert.equal(stored!.rewardEligible, false);
+    assert.equal(stored!.dungeonRun, undefined);
+    const restored = await call(f.name, { action: 'state', sessionId });
+    assert.equal(restored.body.state.sessionId, sessionId);
+    const closed = await call(f.name, { action: 'forfeit', sessionId });
+    assert.equal(closed.status, 200);
+    assert.equal(closed.body.conceded, true);
+    assert.equal((await call(f.name, { action: 'state', sessionId })).status, 404, 'a conceded story fight is retired');
+    let fight = await enter(petId);
+    for (let round = 0; round < 30 && !fight.body.state.finished; round++) {
+        const state = fight.body.state;
+        fight = await call(f.name, { action: 'turn', sessionId: state.sessionId, expectedRound: state.round,
+            commands: [{ kind: 'move', petId: 'hero', moveIndex: 0, targetId: state.enemy[0].id }] });
+        assert.equal(fight.status, 200, JSON.stringify(fight.body));
+    }
+    assert.equal(fight.body.state.outcome, 'win');
+    assert.equal(fight.body.reward, 0);
+    const saved = await kv.get<Json>(`save:${f.name}`);
+    assert.deepEqual(saved!.character.activeDungeonRun, f.character.activeDungeonRun);
+    assert.equal(saved!.character.ryo, f.character.ryo);
+    assert.equal(saved!.character.totalPetWins, f.character.totalPetWins);
+});
+
+test('an already won duel returns its locked proof without reading a replacement save', async t => {
+    const f = await fixture('replay');
+    const id = 'beastvictory001';
+    const run = {
+        ...f.character.activeDungeonRun, petAuthorityVersion: 1, petDefeated: true,
+        petLastOutcome: 'win', petSettledAt: 4, petDefeatedAt: 4, petLastPetIds: ['hero'],
+        petArenaSessionId: id, petProofId: id, petLastProofId: id,
+    };
+    const key = `save:${f.name}`;
+    await kv.set(key, { _saveVersion: 5, character: { ...f.character, activeDungeonRun: run } });
+    const { startDungeonShowdown } = await import('./_dungeon-showdown.js');
+    const get = kv.get.bind(kv);
+    let snapshots = 0;
+    t.mock.method(kv, 'get', async (k: string) => {
+        if (k === key && ++snapshots > 1) return { _saveVersion: 6, character: { ...f.character, activeDungeonRun: null } };
+        return get(k);
+    });
+    const result = await startDungeonShowdown(f.name, f.runToken, '', 'guardian', id);
+    assert.ok(result.ok && 'completed' in result && result.completed);
+    assert.equal(result._saveVersion, 5);
+    assert.deepEqual(result.character.activeDungeonRun, run);
+    assert.equal(snapshots, 1);
+});

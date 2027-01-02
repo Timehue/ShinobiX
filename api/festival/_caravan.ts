@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { appendBattleHistory, buildActionsFromTowerLog, makeBattleEntry } from '../../shared/battle-history.js';
+import type { TowerSession } from '../towers/_tower-session.js';
 import { brokerCertificateCount, caravanBrokerCertificates } from '../../shared/sunscar/broker-certificates.js';
 import { dailyLoginRyo } from '../player/_daily-login.js';
 import { isIncapacitated } from '../_elapsed-state.js';
@@ -139,4 +141,24 @@ export function settleCaravanCombat(character: Obj, sessionId: string, won: bool
     run.available = [...currentCaravanNode(run)!.next];
     run.log.push({ nodeId: run.currentNodeId!, title: 'The road is open', text: 'The crew checks the wagons while you recover your equipment. Your remaining combat condition carries into the journey.', cargo: run.cargo, supplies: run.supplies, morale: run.morale, changes: caravanChanges(before, run, character, character) });
     return { ...character, sunscarCaravan: progress };
+}
+
+/** Write the ambush result and its journal entry in the same character save, including unattended losses. */
+export function settleCaravanAmbush(character: Obj, session: TowerSession, self: string, now: number): Obj {
+    const won = !session.lapsedAt && session.winner === 'squad';
+    const next = settleCaravanCombat(character, session.runId, won, now);
+    const id = `arena-${session.runId}`;
+    const history = Array.isArray(next.battleHistory) ? next.battleHistory as Parameters<typeof appendBattleHistory>[0] : undefined;
+    if (history?.some(entry => entry?.id === id)) return next;
+
+    const enemies = session.actors.filter(actor => actor.side === 'enemy');
+    const log = won || session.log.at(-1)?.endsWith('The escort has ended.')
+        ? session.log : [...session.log, 'The escort has ended.'];
+    const entry = makeBattleEntry({
+        id, ts: session.lapsedAt ?? session.lastActionAt, mode: 'Caravan ambush', self,
+        opponent: `${enemies.length} raiders`, rounds: session.round,
+        outcome: won ? 'win' : session.winner === 'draw' && !session.lapsedAt ? 'draw' : 'loss',
+        actions: buildActionsFromTowerLog(log, [self], enemies.map(actor => actor.name)),
+    });
+    return { ...next, battleHistory: appendBattleHistory(history, entry) };
 }

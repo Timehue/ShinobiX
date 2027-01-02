@@ -152,3 +152,14 @@ describe('public player index', () => {
         assert.deepEqual(health.orphanRegistryKeys, ['broken']);
     });
 });
+
+it('uses season tie order for equal player and pet ratings even across a display rename', () => {
+    const row = (name: string, level: number, lastSeen: number, accountName: string) => buildPublicPlayerIndexEntry({
+        name, accountName, level, rankedRating: 1180, petRankedRating: 1040, totalPvpKills: 3,
+    }, name.toLowerCase(), lastSeen, lastSeen);
+    const boards = buildPublicLeaderboards([row('Tor', 40, 900, 'Aspen'), row('Bay', 12, 400, 'Zinnia')]);
+    const names = (id: string) => boards.find(board => board.id === id)?.rows.map(r => r.name);
+    assert.deepEqual(names('ranked'), ['Zinnia', 'Aspen']);
+    assert.deepEqual(names('petRanked'), ['Zinnia', 'Aspen']);
+    assert.deepEqual(names('kills'), ['Aspen', 'Zinnia']);
+});

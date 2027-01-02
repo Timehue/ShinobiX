@@ -1,3 +1,4 @@
+import { rememberPetLadderMode } from "../lib/pet-ladder-mode";
 import { GameLettering } from "../components/GameLettering";
 import { isAcademyOnboardingActive } from "../lib/onboarding-step";
 import { setSectorTravelIntent } from "../lib/sector-return";
@@ -11,7 +12,8 @@ import { petBattleChannels, petBattleStamina } from "../../../shared/pet-battle-
 import { petCareReactionKind, type PetCareAction, type PetCareCue } from '../lib/pet-yard-interactions';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense, useTransition } from "react";
 import { cacheDynamicImport, lazyWithRetry, retryDynamicImport } from "../lib/lazyWithRetry";
-import { masteryHasCapstone } from "../lib/profession-mastery";
+import { masteryBonus, masteryHasCapstone } from "../lib/profession-mastery";
+import { useVillageWarMorale } from "../lib/war-debuff";
 import { visiblePoll } from "../lib/poll";
 import { serverNow } from "../lib/server-clock";
 import { activeCarriedPetIds, activeCarriedPets, activeTrainingPetIds, maxPets } from "../lib/entitlements";
@@ -24,7 +26,10 @@ import { derivePetGrowthStats, emptyPetGrowthAllocation, petGrowthAttributeCap, 
 import { nextEvolution, EVOLUTION_STONE_NAMES, petVisualId } from "../data/pet-evolutions";
 import { petEvolveCutsceneEnabled } from "../lib/pet-coliseum-flag";
 import { gameConfirm } from "../components/GameAlert";
-import { formatPetTimer, makeId } from "../lib/utils";
+import { formatPetTimer } from "../lib/utils";
+import { petReleasePrompt } from "../lib/pet-release";
+import { capturePlayerSession } from "../authFetch";
+import { pendingPetCare, requestPetEvolution, requestPetProgress } from "../lib/pet-progress-request";
 import { petFoodAllowance, PET_FOOD_DAILY_XP } from "../../../shared/pet-food";
 import { isPetOnExpedition, petCurrentHappiness, petDisplayName, petFreePettingLeft } from "../lib/pet";
 import {
@@ -46,10 +51,15 @@ import { CompanionIdentity } from "../components/CompanionIdentity";
 import { PetArtwork } from "../components/PetArtwork";
 import { Modal } from "../components/ui/Modal";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
-import { activeClientBreedingParentIds } from "../lib/pet-breeding";
-import { authoritativePetExpeditionGains } from "../lib/pet-expedition-result";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
+import { useDailyPetWins } from "../lib/use-daily-pet-wins";
+import { authoritativePetExpeditionGains, matchesPetHaul, savedDeparture, type DepartureReply, type HaulReply } from "../lib/pet-expedition-result";
+import { confirmedEconomySave, economyIntentSettled, pendingEconomyIntent, readPendingEconomyIntent } from "../lib/economy-request-intent";
 import { craftMaterialName } from "../../../shared/crafting-recipes";
 import type { PetExpeditionMaterialReward } from "../../../shared/pet-expedition-materials";
+import { meetsEvolutionLevel } from "../../../shared/pet-evolution-stage";
+import { homeTrainingBusy } from "../../../shared/residence";
+import { festivalAssignedPetIds } from "../../../shared/pet-assignments";
 import { PET_EXPEDITION_ROUTES } from "../../../shared/pet-expedition-contract";
 import "../styles/pet-home.css";
 import "../styles/pet-yard-refined.css";
@@ -63,7 +73,7 @@ function warmEvolutionCutscene() {
     if (petEvolveCutsceneEnabled()) void loadEvolutionCutscene().catch(() => undefined);
 }
 
-export function PetYard({ character, updateCharacter, onVersionedCharacter, onServerVersion, setScreen, onBack, backLabel = "Village", onImmediateSave: _onImmediateSave, sharedImages = {} }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; onVersionedCharacter: VersionedCharacterCommit; onServerVersion: (version: unknown) => boolean; setScreen: (s: Screen) => void; onBack: () => void; backLabel?: string; onImmediateSave?: (c: Character) => void; sharedImages?: Record<string, string> }) {
+export function PetYard({ character, onVersionedCharacter, setScreen, onBack, backLabel = "Village", onImmediateSave: _onImmediateSave, sharedImages = {} }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; onVersionedCharacter: VersionedCharacterCommit; onServerVersion: (version: unknown) => boolean; setScreen: (s: Screen) => void; onBack: () => void; backLabel?: string; onImmediateSave?: (c: Character) => void; sharedImages?: Record<string, string> }) {
     const combatEligiblePets = activeCarriedPets<Pet>(character);
     const combatEligiblePetIds = new Set(activeCarriedPetIds(character));
     const preservedOverflowCount = Math.max(0, character.pets.length - combatEligiblePets.length);
@@ -113,7 +123,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     const expeditionBusyRef = useRef(false);
     const [expeditionLaunchBusy, setExpeditionLaunchBusy] = useState(false);
     const expeditionLaunchBusyRef = useRef(false);
-    const expeditionLaunchRef = useRef<{ accountKey: string; petId: string; launchId: string } | null>(null);
+    const expeditionClaimRequestRef = useRef(0);
     const expeditionLaunchRequestRef = useRef(0);
     const mountedRef = useRef(false);
     const activeAccountRef = useRef(character.name.trim().toLowerCase());
@@ -127,7 +137,21 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     const [escortOffered, setEscortOffered] = useState<boolean | null>(null);
     const [escortBusy, setEscortBusy] = useState(false);
     const [escortMsg, setEscortMsg] = useState("");
+    const [escortRetry, setEscortRetry] = useState(0);
+    const escortRevision = useRef(0);
+    const escortPosting = useRef(false);
     const selectedPet = character.pets.find((p) => p.id === selectedPetId) ?? character.pets[0] ?? null;
+    const carePetId = String(selectedPet?.id ?? "");
+    const selection = useRef(0);
+    useLayoutEffect(() => () => { selection.current++; }, [character.name, carePetId]);
+
+    function captureSelection() {
+        const session = capturePlayerSession();
+        const id = selection.current;
+        return () => mountedRef.current && id === selection.current && session();
+    }
+    const pendingCare = useMemo(() => carePetId && !progressBusy
+        ? pendingPetCare(character.name, carePetId) : [], [character.name, carePetId, progressBusy]);
     // Owned counts for the feed grid and loadout pickers, rebuilt only when
     // the two item stores change rather than on every one-second tick.
     // bagCounts.get(id) ?? 0 equals countItem(character, id).
@@ -150,12 +174,29 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     const growthUnspent = Math.max(0, growthEarned - growthSpent);
     const growthCap = petGrowthAttributeCap(selectedPet?.level ?? 1);
     const foodAllowance = petFoodAllowance(selectedPet ?? {}, now);
+    // Both daily care limits refresh even when no expedition or training timer is running.
+    useEffect(() => {
+        const refresh = () => setTick(t => t + 1);
+        const id = window.setTimeout(refresh, Math.max(1, foodAllowance.resetsAt - serverNow() + 25));
+        const resume = () => { if (!document.hidden) refresh(); };
+        document.addEventListener("visibilitychange", resume);
+        return () => {
+            window.clearTimeout(id);
+            document.removeEventListener("visibilitychange", resume);
+        };
+    }, [foodAllowance.resetsAt]);
     const hasGrowthDraft = Object.entries(growthDraft).some(([key, value]) => value !== committedGrowth[key as keyof PetGrowthAllocation]);
     const growthPreview = selectedPet && hasGrowthDraft ? derivePetGrowthStats({ ...selectedPet, growthAllocation: growthDraft }) : null;
     const battleChannels = selectedPet ? petBattleChannels(selectedPet) : null;
     const previewChannels = selectedPet && growthPreview ? petBattleChannels({ ...selectedPet, ...growthPreview }) : null;
-    const breedingPetIds = activeClientBreedingParentIds(character);
+    const breedingPetIds = useBreedingParentIds(character);
+    const dailyPetWins = useDailyPetWins(character);
     const selectedPetBreedingLocked = Boolean(selectedPet && breedingPetIds.has(selectedPet.id));
+    const homePractice = selectedPet && homeTrainingBusy(character, "pet", selectedPet.id, now)
+        ? "Finish this companion’s practice at Home first." : "";
+    const expeditionBlock = selectedPetBreedingLocked ? "This companion is in the Shinobi Hatchery."
+        : homePractice || (selectedPet && festivalAssignedPetIds(character).has(selectedPet.id)
+            ? "Finish this companion’s Sunscar race or caravan first." : "");
     // Bond upkeep (shared/pet-happiness.ts). petCurrentHappiness projects the
     // decay that has come due since the server last settled this pet, so the
     // meter stays honest if the player is sitting on the screen past midnight.
@@ -169,17 +210,37 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         `${selectedPet ? petDisplayName(selectedPet) : "This companion"} is ${PET_HAPPINESS_TIER_LABEL[petHappinessTier(selectedPetHappiness)].toLowerCase()}. Happiness drops ${PET_HAPPINESS_DAILY_DECAY}% at every daily reset.`,
         petHappinessPenaltyNote(selectedPetHappiness),
     ].filter(Boolean).join(" ");
-    const releaseBlocker = selectedPetBreedingLocked
+    const releaseBlocker = pendingCare.length ? "Check the pending receipt before releasing your companion."
+        : selectedPetBreedingLocked
         ? "This companion is committed to the Shinobi Hatchery until its timer completes."
         : selectedPet?.training
             ? "Collect or finish this companion's training before releasing it."
             : selectedPet?.expedition
                 ? "Collect this companion's expedition before releasing it."
                 : "";
-    const petXpBonus = getPetXpBonus(character);
+    const petXpBonus = getPetXpBonus(character) + (character.profession === "petTamer" ? masteryBonus(character, "petTrainXpPct") : 0);
+    const morale = useVillageWarMorale(yardSection === "growth" && !selectedPet?.training ? character.village : undefined);
+    const session = selectedPet?.training;
+    const sessionLabel = petTrainingOptions.find(o => o.type === session?.type)?.label ?? "Companion Training";
+    const sessionXp = Number.isFinite(session?.sealedXp) ? ` · ${session?.sealedXp} XP` : "";
     const canOfferEscort = character.profession === "petTamer" && !!character.clan;
+    const escortOwner = canOfferEscort ? JSON.stringify([character.name, character.clan]) : "";
+    const [shownEscortOwner, setShownEscortOwner] = useState(escortOwner);
+    if (shownEscortOwner !== escortOwner) {
+        setShownEscortOwner(escortOwner);
+        setEscortOffered(null);
+        setEscortMsg("");
+        setEscortBusy(false);
+    }
     const lesson = !isAcademyOnboardingActive(character.onboardingStep) && fieldLessonFor(character);
     const showStarterPetNote = character.level < 20 && character.pets.length > 0 && !(character.examsPassed ?? []).includes("genin");
+
+    function retireExpeditionRequests() {
+        expeditionLaunchRequestRef.current += 1;
+        expeditionClaimRequestRef.current += 1;
+        expeditionLaunchBusyRef.current = false;
+        expeditionBusyRef.current = false;
+    }
 
     // Navigation can show its new shell before a lazy destination commits.
     // Cancel the preflight on intent, and on committed unmount/account change,
@@ -190,12 +251,15 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         return () => {
             mountedRef.current = false;
             evolutionRequestRef.current += 1;
-            expeditionLaunchRequestRef.current += 1;
-            expeditionLaunchBusyRef.current = false;
+            retireExpeditionRequests();
         };
     }, [character.name]);
 
     function leaveYard(navigate: () => void) {
+        selection.current++;
+        retireExpeditionRequests();
+        setExpeditionLaunchBusy(false);
+        setExpeditionBusy(false);
         evolutionRequestRef.current += 1;
         evolveBusyRef.current = false;
         setEvolveBusy(false);
@@ -230,26 +294,34 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     }, [character.pets]);
 
     useEffect(() => {
+        escortPosting.current = false;
         if (!canOfferEscort) return;
-        let cancelled = false;
+        const generation = escortRevision;
         async function fetchOffer() {
+            if (escortPosting.current) return;
+            const revision = ++escortRevision.current;
             try {
                 const res = await fetch(`/api/clan/pet-escort/list?clanName=${encodeURIComponent(character.clan ?? "")}`);
-                if (!res.ok || cancelled) return;
+                if (!res.ok) throw new Error();
                 const data = await res.json();
-                if (Array.isArray(data.escorters)) {
-                    setEscortOffered(data.escorters.some((n: string) => n.toLowerCase() === character.name.toLowerCase()));
-                }
-            } catch { /* ignore */ }
+                if (revision !== escortRevision.current) return;
+                if (!Array.isArray(data?.escorters) || !data.escorters.every((name: unknown) => typeof name === "string")) throw new Error();
+                setEscortOffered(data.escorters.some((name: string) => name.toLowerCase() === character.name.toLowerCase()));
+                setEscortMsg("");
+            } catch {
+                if (revision !== escortRevision.current) return;
+                setEscortOffered(null);
+                setEscortMsg("Could not check the clan escort list. Try again.");
+            }
         }
-        void fetchOffer();
-        const stop = visiblePoll(fetchOffer, 60_000);
-        return () => { cancelled = true; stop(); };
-
-    }, [canOfferEscort, character.clan, character.name]);
+        const stop = visiblePoll(fetchOffer, 60_000, 0.1, { immediate: true });
+        return () => { generation.current++; stop(); };
+    }, [canOfferEscort, character.clan, character.name, escortRetry]);
 
     async function toggleEscort() {
-        if (!canOfferEscort || escortBusy) return;
+        if (!canOfferEscort || escortOffered === null || escortPosting.current) return;
+        const revision = ++escortRevision.current;
+        escortPosting.current = true;
         setEscortBusy(true);
         setEscortMsg("");
         try {
@@ -259,13 +331,21 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ playerName: character.name }),
             });
-            // Same reporting as the Clan Seal Pool's escort button: say why the
-            // server refused instead of leaving the button looking like it did nothing.
-            const data = await res.json().catch(() => ({}));
-            if (res.ok) setEscortOffered(!escortOffered);
+            const data = await res.json().catch(() => null);
+            if (revision !== escortRevision.current) return;
+            if (res.ok && data?.ok === true) setEscortOffered(!escortOffered);
+            else if (res.ok || res.status >= 500) throw new Error();
             else setEscortMsg(String(data?.error ?? 'The escort offer could not be updated.'));
-        } catch { setEscortMsg('The escort offer could not reach the server. Try again.'); }
-        setEscortBusy(false);
+        } catch {
+            if (revision !== escortRevision.current) return;
+            setEscortOffered(null);
+            setEscortMsg("The escort change could not be confirmed. Check its status before trying again.");
+        } finally {
+            if (revision === escortRevision.current) {
+                escortPosting.current = false;
+                setEscortBusy(false);
+            }
+        }
     }
 
     useEffect(() => {
@@ -302,24 +382,31 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         };
     }, [expeditionResult]);
 
-    async function runPetProgress(action: string, extra: Record<string, unknown> = {}) {
+    async function runPetProgress(action: string, extra: Record<string, unknown> = {}, checkId?: string) {
         if (!selectedPet) throw new Error('Pet not found.');
+        const account = character.name.trim().toLowerCase();
+        if (!mountedRef.current || activeAccountRef.current !== account) return null;
         if (progressBusyRef.current) throw new Error('Your companion is being updated. Please wait.');
+        const sessionCurrent = capturePlayerSession();
+        const current = captureSelection();
+        const samePlayer = () => sessionCurrent() && activeAccountRef.current === account;
         progressBusyRef.current = true;
         setProgressBusy(true);
         try {
-            // makeId's non-UUID fallback contains a decimal point. Keep food
-            // receipts valid on that path too, including its shortest output.
-            const foodRequestId = `pet-${makeId().replace(/[^A-Za-z0-9_-]/g, '')}`;
-            const res = await fetch('/api/pet/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerName: character.name, petId: selectedPet.id, action, ...(action === 'feed' || action === 'care-feed' ? { requestId: foodRequestId } : {}), ...extra }) });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok || !data?.character) throw new Error(String(data?.error ?? 'Pet update failed.'));
+            const data = await requestPetProgress(character.name, selectedPet.id, action, extra, checkId);
+            if (!samePlayer()) return null;
             // Applied even if a newer save was adopted first and this commit is
             // refused as stale (the coordinator then reads the stored save back).
             // Throwing here reported a paid action as failed: a renamed pet showed
             // an error, and renaming again charged another 10 Fate Shards.
-            onVersionedCharacter(data.character as Character, data._saveVersion);
-            const careKind = petCareReactionKind(action, data.settledTraining);
+            const adopted = onVersionedCharacter(data.character, data._saveVersion);
+            // Keep a paid update on same-account navigation without posting its
+            // celebrations, mission notices or errors on the next screen.
+            if (!current()) return null;
+            if (!adopted && action === 'start-training' && !data.settledTraining && !extra.prodigy) {
+                gameToast("Training saved. Check the current session before starting another.");
+            }
+            const careKind = data.replayed ? null : petCareReactionKind(action, data.settledTraining);
             if (careKind) setPetCareCue(current => ({ serial: (current?.serial ?? 0) + 1, petId: selectedPet.id, kind: careKind }));
             if (action === 'pet') setPetHeartBurst(burst => burst + 1);
             for (const mission of data.missionsCompleted ?? []) {
@@ -327,7 +414,10 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                     detail: { name: mission.name, xp: mission.xpReward, profession: 'petTamer' },
                 }));
             }
-            return data as { character: Character; pet?: Pet; settledTraining?: string | null; missionsCompleted?: Array<{ id: string; name: string; xpReward: number }>; _saveVersion?: number };
+            return data;
+        } catch (error) {
+            if (!current() || !samePlayer()) return null;
+            throw error;
         } finally {
             progressBusyRef.current = false;
             setProgressBusy(false);
@@ -339,6 +429,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         if (!selectedPet) throw new Error('Pet not found.');
         if (action === 'feed' && selectedPet.level >= selectedPet.maxLevel) throw new Error('This companion is fully trained.');
         const data = await runPetProgress(action, action === 'feed' ? { itemId } : {});
+        if (!data) return "";
         const name = petDisplayName(data.pet ?? selectedPet);
         return action === 'pet' ? `${name} enjoyed your company.` : action === 'feed' ? `${name} enjoyed the treat.` : `${name} finished training.`;
     }
@@ -381,7 +472,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         if (!selectedPet || growthBusy || growthUnspent === growthEarned - Object.values(committedGrowth).reduce((sum, value) => sum + value, 0)) return;
         setGrowthBusy(true);
         try {
-            await runPetProgress('allocate-growth', { allocation: growthDraft });
+            if (!await runPetProgress('allocate-growth', { allocation: growthDraft })) return;
             gameToast(`${petDisplayName(selectedPet)}'s Growth Points were committed.`);
         } catch (error) {
             alert(error instanceof Error ? error.message : 'Growth Points could not be committed.');
@@ -392,10 +483,11 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         if (!selectedPet || growthBusy) return;
         const committedSpent = Object.values(committedGrowth).reduce((sum, value) => sum + value, 0);
         if (committedSpent <= 0) return;
-        if (!(await gameConfirm(`Respec ${petDisplayName(selectedPet)}? All committed Growth Points will be returned.`, { confirmLabel: "Respec" }))) return;
+        const current = captureSelection();
+        if (!(await gameConfirm(`Respec ${petDisplayName(selectedPet)}? All committed Growth Points will be returned.`, { confirmLabel: "Respec" })) || !current()) return;
         setGrowthBusy(true);
         try {
-            await runPetProgress('reset-growth');
+            if (!await runPetProgress('reset-growth')) return;
             gameToast(`${petDisplayName(selectedPet)}'s Growth Points were returned.`);
         } catch (error) {
             alert(error instanceof Error ? error.message : 'This build could not be reset.');
@@ -419,15 +511,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
             })
             .catch(() => undefined);
         return () => { cancelled = true; };
-    }, [ownsProdigy, character.name, prodigyCheck]);
-    // Come back at midnight UTC without needing to leave the screen.
-    useEffect(() => {
-        if (!ownsProdigy || !prodigyStatus?.resetsAt || prodigyStatus.available) return;
-        const wait = prodigyStatus.resetsAt - Date.now() + 1_000;
-        if (wait > 24 * 60 * 60 * 1000) return;
-        const id = window.setTimeout(() => setProdigyCheck((n) => n + 1), Math.max(1_000, wait));
-        return () => window.clearTimeout(id);
-    }, [ownsProdigy, prodigyStatus]);
+    }, [ownsProdigy, character.name, prodigyCheck, foodAllowance.day]);
     const prodigyAvailable = ownsProdigy && prodigyStatus?.available === true;
 
     // "dust": spend 200 Aura Dust for a 25% shorter run (server: api/pet/_dust-boost.ts).
@@ -441,6 +525,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         if (!selectedPetCanTrain) return alert(selectedPetIsOverflow
             ? `${petDisplayName(selectedPet)} is preserved overflow. Move it into your carried roster through the Sanctuary before starting training.`
             : `${petDisplayName(selectedPet)} is carried but outside your active five. Set it as Active or as your 2v2 Partner, or rest another companion in the Sanctuary, before starting training.`);
+        if (homePractice) return alert(homePractice);
         if (isPetOnExpedition(selectedPet)) return alert(`${selectedPet.name} is away on an expedition.`);
         if (selectedPet.expedition) return alert(`${petDisplayName(selectedPet)} has an unclaimed expedition. Collect it first!`);
         if (selectedPet.training && serverNow() < selectedPet.training.endsAt) return alert(`${selectedPet.name} is already training.`);
@@ -454,6 +539,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         setPetTrainingBusy(true);
         try {
             const data = await runPetProgress('start-training', { focus: trainingType, durationMs: trainingDuration, ...(prodigy === "dust" ? { dustBoost: true } : prodigy ? { prodigy: true } : {}) });
+            if (!data) return;
             // Only claim success when the server actually sealed a Prodigy session
             // (collecting a previous session can max the pet so none starts).
             if (prodigy === true && (data.pet?.training as { prodigy?: boolean } | undefined)?.prodigy === true) {
@@ -495,6 +581,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         setPetTrainingBusy(true);
         try {
             const data = await runPetProgress('complete-training');
+            if (!data) return;
             gameToast(`Collected ${petDisplayName(selectedPet)}'s finished training.${data.pet && data.pet.level > selectedPet.level ? ` Now Level ${data.pet.level}.` : ""}`);
         } catch (error) {
             const msg = error instanceof Error ? error.message : '';
@@ -508,6 +595,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     async function startExpedition() {
         if (expeditionLaunchBusyRef.current) return;
         if (!selectedPet) return;
+        if (expeditionBlock) return alert(expeditionBlock);
         if (selectedPetIsOverflow) return alert(`${petDisplayName(selectedPet)} is preserved overflow. Move it into the carried roster through the Sanctuary before starting an expedition.`);
         const route = PET_EXPEDITION_ROUTES[expeditionType];
         if (selectedPet.level < route.requiredLevel) return alert(`${petDisplayName(selectedPet)} must reach Level ${route.requiredLevel} for ${route.label}.`);
@@ -516,64 +604,52 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         if (selectedPet.expedition) return alert(`${petDisplayName(selectedPet)} has an unclaimed expedition. Collect it first!`);
         const option = petExpeditionOptions.find(entry => entry.type === expeditionType) ?? petExpeditionOptions[0];
         const originAccount = character.name.trim().toLowerCase();
-        const launch = expeditionLaunchRef.current?.accountKey === originAccount
-            && expeditionLaunchRef.current.petId === selectedPet.id
-            ? expeditionLaunchRef.current
-            : {
-                accountKey: originAccount,
-                petId: selectedPet.id,
-                launchId: typeof globalThis.crypto?.randomUUID === "function"
-                    ? globalThis.crypto.randomUUID()
-                    : `expedition-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-            };
-        expeditionLaunchRef.current = launch;
+        const sameSession = capturePlayerSession();
+        const launch = pendingEconomyIntent('pet-expedition', [originAccount, selectedPet.id]);
         const request = ++expeditionLaunchRequestRef.current;
         expeditionLaunchBusyRef.current = true;
         setExpeditionLaunchBusy(true);
-        const requestIsCurrent = () => mountedRef.current && activeAccountRef.current === originAccount;
+        setExpeditionError("");
+        const requestIsCurrent = () => mountedRef.current && activeAccountRef.current === originAccount
+            && expeditionLaunchRequestRef.current === request;
 
-        // Every expedition starts as a server-owned lease with a single-use token.
-        // All level-eligible pets earn rewards; profession perks are sealed at
-        // departure. Refuse an
-        // ambiguous or capped response so the UI never invents a local lease that
-        // the server cannot later settle.
         try {
-            let data: { token?: string; reason?: string; dailyStarts?: number; dailyCap?: number; resetAt?: number; character?: Character; _saveVersion?: number } | null;
-            try {
-                const r = await fetch('/api/missions/expedition-start', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ playerName: character.name, petId: selectedPet.id, expType: option.type, risk: expeditionRisk, provision: expeditionProvision, launchId: launch.launchId }),
-                });
-                if (!r.ok) {
-                    if (r.status < 500 && expeditionLaunchRef.current === launch) expeditionLaunchRef.current = null;
-                    if (requestIsCurrent()) alert("The expedition could not begin. Please try again.");
-                    return;
-                }
-                data = await r.json();
-            } catch {
-                if (requestIsCurrent()) alert("Couldn't reach the expedition desk. Retry to safely check the same launch.");
+            const requested = { type: option.type, risk: expeditionRisk, provision: expeditionProvision };
+            const response = await fetch('/api/missions/expedition-start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.timeout(30_000),
+                body: JSON.stringify({ playerName: character.name, petId: selectedPet.id, expType: option.type, risk: expeditionRisk, provision: expeditionProvision, launchId: launch.requestId }),
+            });
+            const data: DepartureReply | null = await response.json().catch(() => null);
+            if (!requestIsCurrent() || !sameSession()) return;
+            if (!response.ok && typeof data?.error === "string" && data.error.trim()) {
+                if (economyIntentSettled(response.status, data)) launch.complete();
+                setExpeditionError(data.error);
                 return;
             }
-            if (!requestIsCurrent()) return;
-            if (data?.reason === "daily-mint-cap") {
-                if (expeditionLaunchRef.current === launch) expeditionLaunchRef.current = null;
+            if (response.ok && data?.ok === true && data.reason === "daily-mint-cap" && data.token === null
+                && confirmedEconomySave(data, originAccount)) {
+                launch.complete();
                 const reset = Number(data.resetAt ?? 0);
                 const resetCopy = reset > now ? ` Resets in ${formatPetTimer(reset - serverNow())}.` : " Resets at 00:00 UTC.";
-                return alert(`Daily expedition start cap reached (${Number(data.dailyStarts ?? data.dailyCap ?? 12)}/${Number(data.dailyCap ?? 12)}).${resetCopy}`);
+                setExpeditionError(`Daily expedition start cap reached (${Number(data.dailyStarts ?? data.dailyCap ?? 12)}/${Number(data.dailyCap ?? 12)}).${resetCopy}`);
+                return;
             }
-            const token = typeof data?.token === "string" ? data.token : undefined;
-            // Every profession needs the server token and committed character.
-            if (!token || !data?.character) {
-                if (expeditionLaunchRef.current === launch) expeditionLaunchRef.current = null;
-                return alert("Couldn't start the expedition. Please try again.");
+            const trip = response.ok && savedDeparture(data, originAccount, selectedPet.id, launch.requestId, requested);
+            if (!trip || !data?.character) {
+                setExpeditionError("Departure unconfirmed. Retry to check the same expedition.");
+                return;
             }
-            // Started even if refused as stale (see runPetProgress).
-            onVersionedCharacter(data.character, data._saveVersion);
-            if (expeditionLaunchRef.current === launch) expeditionLaunchRef.current = null;
-            // The authoritative character above already contains the sealed lease;
-            // there is deliberately no local expedition fallback to save here.
-            gameToast(`${petDisplayName(selectedPet)} started ${option.label}. It stays out of battles and PvE until it returns.`);
+            launch.complete();
+            // A newer save may already include the confirmed departure.
+            if (!onVersionedCharacter(data.character, data._saveVersion)) {
+                gameToast("Departure confirmed. Your current save is newer.");
+                return;
+            }
+            gameToast(`${petDisplayName(selectedPet)} ${data.replayed ? "recovered" : "started"} ${PET_EXPEDITION_ROUTES[trip.type].label}. It stays out of battles and PvE until it returns.`);
+        } catch {
+            if (requestIsCurrent() && sameSession()) setExpeditionError("Couldn't reach the expedition desk. Retry to check the same launch.");
         } finally {
             if (expeditionLaunchRequestRef.current === request) {
                 expeditionLaunchBusyRef.current = false;
@@ -592,6 +668,14 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         const expedition = expeditionPet.expedition;
         if (!expedition) return;
         const expType = expedition.type;
+        const originAccount = character.name.trim().toLowerCase();
+        const sameSession = capturePlayerSession();
+        const request = ++expeditionClaimRequestRef.current;
+        const requestIsCurrent = () => mountedRef.current && activeAccountRef.current === originAccount
+            && expeditionClaimRequestRef.current === request;
+        // A reload can restore the trip before the original launch reply arrives.
+        const pending = readPendingEconomyIntent('pet-expedition', [originAccount, expeditionPet.id]);
+        if (pending && pending.requestId.replaceAll("-", "") === expedition.token) pending.complete();
         expeditionReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         expeditionBusyRef.current = true;
         setExpeditionBusy(true);
@@ -600,6 +684,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         try {
             const response = await fetch('/api/missions/report-pet-event', {
                 method: 'POST',
+                signal: AbortSignal.timeout(30_000),
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     playerName: character.name,
@@ -609,65 +694,57 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                     returnChoice,
                 }),
             });
-            const data = await response.json().catch(() => ({})) as {
-                error?: string;
-                reason?: string;
-                character?: Character;
-                expeditionXp?: number;
-                ryoEarned?: number;
-                foundBone?: number;
-                foundAura?: number;
-                foundFate?: number;
-                materialRewards?: PetExpeditionMaterialReward[];
-                petXpEarned?: number;
-                story?: string;
-                returnOutcome?: string;
-                outcomeLabel?: string;
-                happinessCost?: number;
-                resetAt?: number;
-                dailyClaims?: number;
-                dailyCap?: number;
-                missionsCompleted?: Array<{ id: string; name: string; xpReward: number }>;
-                _saveVersion?: number;
-            };
-            if (!response.ok) throw new Error(data.error || 'The expedition record was rejected.');
-
+            const data: HaulReply | null = await response.json().catch(() => null);
+            if (!requestIsCurrent() || !sameSession()) return;
+            if (!response.ok || data?.ok !== true) {
+                throw new Error(typeof data?.error === 'string' && data.error || 'The expedition record was not confirmed.');
+            }
+            if (data.reason === 'expedition-not-complete') {
+                throw new Error('The expedition is not marked complete yet. Wait a moment and retry.');
+            }
+            if (!data.character) throw new Error("The expedition response did not include your pet's recorded state. Retry the claim.");
+            if (!confirmedEconomySave(data, originAccount) || !Array.isArray(data.character.pets)) {
+                throw new Error('The expedition record did not match this player.');
+            }
+            const settledPet = data.character.pets.find(pet => pet?.id === expeditionPet.id);
             if (data.reason === 'daily-expedition-cap') {
                 const reset = Number(data.resetAt ?? 0);
                 const resetCopy = reset > serverNow() ? ` Resets in ${formatPetTimer(reset - serverNow())}.` : " Resets at 00:00 UTC.";
                 setExpeditionError(`Daily expedition claim cap reached (${Number(data.dailyClaims ?? data.dailyCap ?? 12)}/${Number(data.dailyCap ?? 12)}). This journey remains ready.${resetCopy}`);
                 return;
             }
-            // A settled collection refused as stale is still collected: show its
-            // receipt. Returning left Collect live, and a retry then reported the
-            // spent token as "No reward was applied" after the reward was paid.
-            if (data.character) onVersionedCharacter(data.character, data._saveVersion);
-            if (data.reason === 'invalid-or-spent-expedition-token' || data.reason === 'missing-expedition-token') {
-                setExpeditionResult(null);
-                setExpeditionError("");
-                alert('The expedition record was refreshed. No reward was applied without a completed record.');
-                return;
+            const repaired = data.reason === 'invalid-or-spent-expedition-token' || data.reason === 'missing-expedition-token';
+            if (!repaired && !matchesPetHaul(data, expeditionPet.id, expedition.token, returnChoice)) {
+                throw new Error('The expedition receipt did not match this journey.');
             }
-            if (data.reason === 'expedition-not-complete') {
-                throw new Error('The expedition is not marked complete yet. Wait a moment and retry.');
-            }
-            if (!data.character) throw new Error("The expedition response did not include your pet's recorded state. Retry the claim.");
-
-            const settledPet = data.character.pets.find((pet) => pet.id === expeditionPet.id);
             if (!settledPet || settledPet.expedition) {
+                // Another device may already have sent this companion out again.
+                if (data.replayed && !repaired && settledPet?.expedition?.token && settledPet.expedition.token !== expedition.token) {
+                    onVersionedCharacter(data.character, data._saveVersion);
+                    gameToast("Earlier haul already collected. Your next expedition is intact.");
+                    return;
+                }
                 throw new Error('The expedition log did not confirm this collection. Retry the claim.');
             }
+            // The receipt still belongs to this action when a newer wallet
+            // prevents the versioned coordinator from adopting this snapshot.
+            onVersionedCharacter(data.character, data._saveVersion);
+            if (repaired) {
+                setExpeditionResult(null);
+                alert('The expedition record was refreshed. No new reward was applied.');
+                return;
+            }
             const gains = authoritativePetExpeditionGains(expeditionPet, settledPet);
-            const summary = String(data.story || "completed the route and secured the field report.");
+            const summary = (data.replayed ? "Previously collected. " : "") + (data.story || "Completed the route and secured the field report.");
 
             for (const mission of Array.isArray(data.missionsCompleted) ? data.missionsCompleted : []) {
                 window.dispatchEvent(new CustomEvent('profession-mission-complete', {
                     detail: { name: mission.name, xp: mission.xpReward, profession: 'petTamer' },
                 }));
             }
-            if (character.petEscortBonusReady && Number(data.expeditionXp ?? 0) > 0 && !data.character.petEscortBonusReady) {
+            if (!data.replayed && data.escortXp && data.escortXp > 0) {
                 window.dispatchEvent(new CustomEvent('profession-mission-complete', {
-                    detail: { name: 'Pet Escort Bonus', xp: Math.floor(Number(data.expeditionXp ?? 0) * (1 - 1 / 1.2)), profession: 'petTamer' },
+                    detail: { name: 'Pet Escort Bonus', xp: data.escortXp, profession: 'petTamer' },
                 }));
             }
 
@@ -680,12 +757,12 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                 expType,
                 ryo: Math.max(0, Number(data.ryoEarned ?? 0)),
                 xp: Math.max(0, Number(data.petXpEarned ?? gains.xp)),
-                statSummary: gains.statSummary,
+                statSummary: data.replayed ? "" : gains.statSummary,
                 foundBone: Math.max(0, Number(data.foundBone ?? 0)),
                 foundAura: Math.max(0, Number(data.foundAura ?? 0)),
                 foundFate: Math.max(0, Number(data.foundFate ?? 0)),
                 materialRewards: Array.isArray(data.materialRewards) ? data.materialRewards : [],
-                leveledUp: gains.leveledUp,
+                leveledUp: !data.replayed && gains.leveledUp,
                 tamerXp: Math.max(0, Number(data.expeditionXp ?? 0)),
                 outcomeLabel: String(data.outcomeLabel ?? "Haul secured"),
                 returnOutcome: String(data.returnOutcome ?? "secured"),
@@ -696,12 +773,15 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
             });
             setExpeditionError("");
         } catch (error) {
+            if (!requestIsCurrent() || !sameSession()) return;
             setExpeditionResult(null);
             const message = error instanceof Error ? error.message : 'The expedition could not be collected.';
             setExpeditionError(`${message} Your expedition remains ready; retry when the connection is stable.`);
         } finally {
-            expeditionBusyRef.current = false;
-            setExpeditionBusy(false);
+            if (requestIsCurrent()) {
+                expeditionBusyRef.current = false;
+                setExpeditionBusy(false);
+            }
         }
     }
 
@@ -712,15 +792,14 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         if (serverNow() < selectedPet.training.endsAt) {
             return alert(`${selectedPet.name} needs ${formatPetTimer(selectedPet.training.endsAt - serverNow())} more.`);
         }
-        // NOTE: pet training completion is SERVER-SETTLED (runPetProgress), so the
-        // village war-morale XP multiplier is not applied on this path — see
-        // lib/war-debuff.ts. Only the jutsu-time half of morale is live today.
+        // Collection uses the XP sealed at the start, even if morale has since changed.
         const focus = selectedPet.training.type;
         petTrainingBusyRef.current = true;
         setPetTrainingBusy(true);
         let data: Awaited<ReturnType<typeof runPetProgress>>;
         try {
             data = await runPetProgress('complete-training');
+            if (!data) return;
             gameToast(`${selectedPet.name} completed ${focus} training.${data.pet && data.pet.level > selectedPet.level ? ` Now Level ${data.pet.level}.` : ""}`);
         } catch (error) {
             alert(error instanceof Error ? error.message : 'Training could not be collected.');
@@ -742,7 +821,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     async function equipCollar(collarId?: string) {
         if (!selectedPet) return;
         if (collarId && !ownsItem(character, collarId)) return;
-        try { await runPetProgress('equip', { slot: 'collar', itemId: collarId }); } catch (error) { alert(error instanceof Error ? error.message : 'Equip failed.'); }
+        try { await runPetProgress('equip', { slot: 'collar', itemId: collarId, previous: selectedPet.loadout?.collar ?? null }); } catch (error) { alert(error instanceof Error ? error.message : 'Equip failed.'); }
     }
 
     // The Active pick and 2v2 Partner decide which five companions may train, so
@@ -760,7 +839,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     async function equipPvpGear(gearId?: string) {
         if (!selectedPet) return;
         if (gearId && !ownsItem(character, gearId)) return;
-        try { await runPetProgress('equip', { slot: 'pvp', itemId: gearId }); } catch (error) { alert(error instanceof Error ? error.message : 'Equip failed.'); }
+        try { await runPetProgress('equip', { slot: 'pvp', itemId: gearId, previous: selectedPet.loadout?.pvp ?? null }); } catch (error) { alert(error instanceof Error ? error.message : 'Equip failed.'); }
     }
 
     // Equip a battle consumable (or clear with id = undefined). It's installed
@@ -771,7 +850,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         const current = selectedPet.loadout?.consumable;
         if (consumableId === current) return;
         if (consumableId && !ownsItem(character, consumableId)) return;
-        try { await runPetProgress('equip', { slot: 'consumable', itemId: consumableId }); } catch (error) { alert(error instanceof Error ? error.message : 'Equip failed.'); }
+        try { await runPetProgress('equip', { slot: 'consumable', itemId: consumableId, previous: current ?? null }); } catch (error) { alert(error instanceof Error ? error.message : 'Equip failed.'); }
     }
 
     // Equip PVE companion gear (or clear with id = undefined). Consumable model:
@@ -792,9 +871,10 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
             const message = gearId
                 ? `Replace ${currentName} with ${petPveGearById(gearId)?.name ?? "the new gear"}? ${lost}`
                 : `Unequip ${currentName}? ${lost}`;
-            if (!(await gameConfirm(message, { danger: true, confirmLabel: gearId ? "Replace" : "Discard" }))) return;
+            const samePet = captureSelection();
+            if (!(await gameConfirm(message, { danger: true, confirmLabel: gearId ? "Replace" : "Discard" })) || !samePet()) return;
         }
-        try { await runPetProgress('equip', { slot: 'pve', itemId: gearId }); } catch (error) { alert(error instanceof Error ? error.message : 'Equip failed.'); }
+        try { await runPetProgress('equip', { slot: 'pve', itemId: gearId, previous: current ?? null, remaining }); } catch (error) { alert(error instanceof Error ? error.message : 'Equip failed.'); }
     }
 
     async function petSelectedPet() {
@@ -804,6 +884,21 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         // swallowing it, or the button looks broken.
         try { await runPetProgress('pet'); }
         catch (error) { setPetMsg(error instanceof Error ? error.message : "Petting failed."); }
+    }
+
+    async function checkCareReceipt(order: ReturnType<typeof pendingPetCare>[number]) {
+        const { action, value, requestId } = order;
+        try {
+            if (!await runPetProgress(action, action === 'nickname' ? { nickname: value } : { itemId: value }, requestId)) return;
+            if (action === 'nickname') {
+                setNicknameInput("");
+                setNicknameMsg("");
+            }
+            gameToast(action === 'nickname' ? 'Rename confirmed. No additional fee.' : 'Treat confirmed. No additional item used.');
+        } catch (error) {
+            if (action === 'nickname') setNicknameMsg("");
+            alert(error instanceof Error ? error.message : 'Receipt check unavailable.');
+        }
     }
 
     async function feedPet(treat: typeof petFeedItems[number]) {
@@ -820,7 +915,8 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
 
         try {
             const data = await runPetProgress('feed', { itemId: treat.id });
-            gameToast(`${selectedPet.name} ate ${treat.name} and gained ${treat.xp} XP. Happiness +10%.${data.pet && data.pet.level > selectedPet.level ? ` Now Level ${data.pet.level}.` : ""}`);
+            if (!data) return;
+            gameToast(`${petDisplayName(selectedPet)} ate ${treat.name}.${data.pet ? ` Happiness ${petCurrentHappiness(data.pet)}%.` : ""}${data.pet && data.pet.level > selectedPet.level ? ` Now Level ${data.pet.level}.` : ""}`);
         } catch (error) { alert(error instanceof Error ? error.message : 'Feeding failed.'); }
     }
 
@@ -829,8 +925,9 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         const nick = nicknameInput.trim();
         if (!nick) { setNicknameMsg("Enter a nickname first."); return; }
         if (nick.length > 24) { setNicknameMsg("Max 24 characters."); return; }
+        if (nick === selectedPet.nickname) { setNicknameMsg("This companion already has that nickname."); return; }
         if (character.fateShards < 10) { setNicknameMsg("Error: Need 10 Fate Shards."); return; }
-        try { await runPetProgress('nickname', { nickname: nick }); }
+        try { if (!await runPetProgress('nickname', { nickname: nick })) return; }
         catch (error) { setNicknameMsg(error instanceof Error ? error.message : 'Nickname update failed.'); return; }
         setNicknameInput("");
         setNicknameMsg(`Success: The nickname is now "${nick}".`);
@@ -838,110 +935,69 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
 
     async function releasePet() {
         if (!selectedPet) return;
-        if (!(await gameConfirm(`Release ${petDisplayName(selectedPet)}? This cannot be undone.`, { danger: true, confirmLabel: "Release" }))) return;
+        const samePet = captureSelection();
+        if (!(await gameConfirm(petReleasePrompt(selectedPet), { danger: true, confirmLabel: "Release" })) || !samePet()) return;
         try {
-            const data = await runPetProgress('release');
+            const data = await runPetProgress('release', {
+                previous: selectedPet.loadout?.pve ?? null, remaining: selectedPet.loadout?.pveDurability ?? 0,
+            });
+            if (!data) return;
             setSelectedPetId(data.character.pets[0]?.id ?? "");
         } catch (error) { alert(error instanceof Error ? error.message : 'Pet could not be released.'); }
     }
 
-    // Server-authoritative starter evolution. The endpoint validates the level
-    // gate + consumes one stone + computes the evolved stats; we only mirror the
-    // result (replace the pet, drop one consumed stone) into the local save.
     async function evolveSelectedPet() {
-        if (!selectedPet || evolveBusyRef.current || evolvePresentationPending || evolveCutscene) return;
+        if (!selectedPet || selectedPetBreedingLocked || evolveBusyRef.current || evolvePresentationPending || evolveCutscene) return;
         const next = nextEvolution(selectedPet);
         if (!next) return;
         const stoneName = EVOLUTION_STONE_NAMES[next.requiredItem] ?? "evolution stone";
-        if (selectedPet.level < next.requiredLevel) { setEvolveMsg(`Error: Reach level ${next.requiredLevel} first.`); return; }
+        if (!meetsEvolutionLevel(selectedPet.level, next.requiredLevel)) { setEvolveMsg(`Error: Reach level ${next.requiredLevel} first.`); return; }
         if (!character.inventory.includes(next.requiredItem)) { setEvolveMsg(`Error: Need ${stoneName} (Grand Marketplace).`); return; }
-        const evolutionRequest = ++evolutionRequestRef.current;
-        const isCurrentEvolution = () => evolutionRequest === evolutionRequestRef.current
-            && mountedRef.current
-            && activeAccountRef.current === character.name.trim().toLowerCase()
-            // Global navigation can also retain this lazy screen temporarily.
+
+        const request = ++evolutionRequestRef.current;
+        const sessionCurrent = capturePlayerSession();
+        const samePlayer = () => sessionCurrent() && activeAccountRef.current === character.name.trim().toLowerCase();
+        const inYard = () => request === evolutionRequestRef.current && mountedRef.current && samePlayer()
             && (yardRef.current?.closest(".app-shell")?.getAttribute("data-screen") ?? "pets") === "pets";
+        const oldName = petDisplayName(selectedPet);
         evolveBusyRef.current = true;
         setEvolveBusy(true);
-        warmEvolutionCutscene();
-        if (!(await gameConfirm(`Evolve ${petDisplayName(selectedPet)} into ${next.name}? This consumes 1 ${stoneName}.`))) {
-            if (!isCurrentEvolution()) return;
-            evolveBusyRef.current = false;
-            setEvolveBusy(false);
-            return;
-        }
-        // Load the optional presentation before consuming the stone. The
-        // confirmation and growth controls normally give this a head start;
-        // a slow/failed chunk must not shorten the reveal or strand a mutation.
-        if (petEvolveCutsceneEnabled()) {
-            try { await retryDynamicImport(loadEvolutionCutscene); }
-            catch {
-                if (!isCurrentEvolution()) return;
-                setEvolveMsg("Error: Evolution presentation could not load. Reload before trying again; no stone was consumed.");
-                evolveBusyRef.current = false;
-                setEvolveBusy(false);
-                return;
-            }
-        }
-        if (!isCurrentEvolution()) return;
-        const oldName = petDisplayName(selectedPet);
-        // POSE-first (transparent cutout) — NOT selectedPet.image, which can be a
-        // published portrait with an opaque background that the cutscene would
-        // render/silhouette as a hard black box. petPoseImage resolves the clean
-        // idle pose for the pet's current stage (-r/-l) and only falls back to a
-        // portrait when no pose exists. See lib/pet-battle-anim.petPoseImage.
-        const oldVisualId = petVisualId(selectedPet);
-        const oldImage = petPoseImage(selectedPet);
         setEvolveMsg("");
         try {
-            const res = await fetch("/api/pet/evolve", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ playerName: character.name, petId: selectedPet.id }),
-            });
-            const data = await res.json().catch(() => ({})) as { pet?: Pet; error?: string; _saveVersion?: number };
-            if (!res.ok || !data.pet) {
-                if (isCurrentEvolution()) setEvolveMsg(`Error: ${data.error ?? "Evolution failed."}`);
-                return;
+            warmEvolutionCutscene();
+            if (!(await gameConfirm(`Evolve ${oldName} into ${next.name}? This consumes 1 ${stoneName}.`)) || !inYard()) return;
+            const showCutscene = petEvolveCutsceneEnabled();
+            if (showCutscene) {
+                try { await retryDynamicImport(loadEvolutionCutscene); }
+                catch {
+                    if (inYard()) setEvolveMsg("Error: Evolution presentation could not load. No stone was consumed. Reload before trying again.");
+                    return;
+                }
             }
-            if (!onServerVersion(data._saveVersion)) return;
-            // Stage art (public/pet-evos/<visualId>.webp) is stamped SERVER-side by
-            // evolvePet, so prefer what /api/pet/evolve returned and only derive it
-            // locally as a fallback for a server that predates that. image/bodyImage
-            // are the universal portrait/sprite source, so this lights up the
-            // cutscene reveal, the Pet Yard portrait, and the arena sprite at once.
-            const evoArt = versionPetArtUrl(data.pet.image ?? `/pet-evos/${petVisualId(data.pet)}.webp`);
-            const evolved: Pet = { ...data.pet, image: evoArt, bodyImage: versionPetArtUrl(data.pet.bodyImage ?? evoArt) };
-            // This write lands AFTER the /api/pet/evolve await, so a concurrent
-            // regen/heartbeat/image-hydration setState could clobber it (reverting
-            // currency or other live state). Rebuild from the LATEST `prev`: drop
-            // exactly one consumed stone and swap in the evolved pet, both read off
-            // prev's inventory/pets rather than the stale render capture.
-            updateCharacter(prev => {
-                if (!prev || prev.name.trim().toLowerCase() !== character.name.trim().toLowerCase()) return prev;
-                const invIdx = prev.inventory.indexOf(next.requiredItem);
-                const nextInventory = invIdx >= 0
-                    ? [...prev.inventory.slice(0, invIdx), ...prev.inventory.slice(invIdx + 1)]
-                    : prev.inventory;
-                return {
-                    ...prev,
-                    inventory: nextInventory,
-                    pets: prev.pets.map((p) => (p.id === selectedPet.id ? evolved : p)),
-                };
-            });
-            // A request already sent still settles authoritatively, but must
-            // not reopen presentation on a screen/account the player left.
-            if (!isCurrentEvolution()) return;
-            if (petEvolveCutsceneEnabled()) {
-                startEvolutionPresentation(() => setEvolveCutscene({ pet: evolved, oldName, oldVisualId, oldImage }));
-                setEvolveMsg("");
+            if (!inYard()) return;
+            const data = await requestPetEvolution(character.name, selectedPet.id, next);
+            if (!samePlayer()) return;
+            // Keep a same-session save after navigation. A reveal belongs only
+            // to the yard where the player confirmed this particular stage.
+            const adopted = onVersionedCharacter(data.character, data._saveVersion);
+            if (!inYard()) return;
+            if (!adopted) {
+                setEvolveMsg("Success: Evolution confirmed. Your current save is newer.");
+            } else if (data.replayed) {
+                setEvolveMsg(`Success: ${data.pet.name} was already evolved. No additional stone was used.`);
+            } else if (showCutscene) {
+                const image = versionPetArtUrl(data.pet.image ?? `/pet-evos/${petVisualId(data.pet)}.webp`);
+                const pet = { ...data.pet, image, bodyImage: versionPetArtUrl(data.pet.bodyImage ?? image) };
+                startEvolutionPresentation(() => setEvolveCutscene({
+                    pet, oldName, oldVisualId: petVisualId(selectedPet), oldImage: petPoseImage(selectedPet),
+                }));
             } else {
-                setEvolveMsg(`Success: ${oldName} evolved into ${evolved.name}.`);
+                setEvolveMsg(`Success: ${oldName} evolved into ${data.pet.name}.`);
             }
-        } catch {
-            if (isCurrentEvolution()) setEvolveMsg("Error: Evolution unconfirmed - refresh before retrying.");
+        } catch (error) {
+            if (inYard()) setEvolveMsg(`Error: ${error instanceof Error ? error.message : "Evolution unconfirmed. Refresh before retrying."}`);
         } finally {
-            if (isCurrentEvolution()) {
+            if (mountedRef.current && request === evolutionRequestRef.current) {
                 evolveBusyRef.current = false;
                 setEvolveBusy(false);
             }
@@ -1126,6 +1182,14 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                     {(Object.keys(YARD_SECTION_LABELS) as Array<keyof typeof YARD_SECTION_LABELS>).map((section) => <button type="button" key={section} aria-current={yardSection === section ? "page" : undefined} aria-controls="pet-yard-section" onClick={() => openYardSection(section)}>{YARD_SECTION_LABELS[section]}{section === "growth" && growthUnspent > 0 && <span className="pet-yard-section-count">{growthUnspent}</span>}{section === "expeditions" && character.pets.some(pet => pet.expedition && now >= pet.expedition.endsAt) && <span className="pet-yard-section-count">Ready</span>}</button>)}
                 </nav>}
                 {progressBusy && <p className="hint" role="status">Saving companion…</p>}
+                {pendingCare.map(order => <div className="pet-yard-disclosure" key={order.requestId}>
+                    <p role="status">Awaiting confirmation for {order.action === 'nickname'
+                        ? `rename to “${order.value}” (10 Fate Shards)`
+                        : order.action === 'care-feed' ? '1 Treat for happiness'
+                            : `1 × ${petFeedItems.find(food => food.id === order.value)?.name} for XP`}.
+                        {' '}Checking the receipt costs nothing.</p>
+                    <button type="button" onClick={() => void checkCareReceipt(order)}>Check receipt</button>
+                </div>)}
                 {yardSection === "expeditions" && selectedPet ? <div id="pet-yard-section" role="region" tabIndex={-1} aria-label="Expeditions">                <div ref={expeditionBoardRef}>
                     <PetExpeditionBoard
                         character={character}
@@ -1134,6 +1198,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                         risk={expeditionRisk}
                         provision={expeditionProvision}
                         now={now}
+                        blockedReason={expeditionBlock}
                         launchBusy={expeditionLaunchBusy}
                         claimBusy={expeditionBusy}
                         error={expeditionError}
@@ -1167,11 +1232,11 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                 {petHeartBurst > 0 && <span key={petHeartBurst} className="pet-heart-pop">♥</span>}
                             </div>
                             <PetYardModelPreview key={selectedPet.id} pet={selectedPet} sharedImages={sharedImages}
-                                character={character} busy={progressBusy || petTrainingBusy}
+                                character={character} busy={progressBusy || petTrainingBusy} awaitingReceipt={pendingCare.length > 0}
                                 lockedReason={selectedPetBreedingLocked ? 'This companion is reserved for breeding.' : undefined}
                                 careCue={petCareCue?.petId === selectedPet.id ? petCareCue : undefined} onCare={inspectCompanionCare}
                                 onSaveLoadout={async build => { await runPetProgress('ranked-build', { build }); }}
-                                onEquipCollar={async collarId => { await runPetProgress('equip', { slot: 'collar', itemId: collarId }); }} />
+                                onEquipCollar={async collarId => { await runPetProgress('equip', { slot: 'collar', itemId: collarId, previous: selectedPet.loadout?.collar ?? null }); }} />
                             <h3>{petDisplayName(selectedPet)}</h3>
                             {selectedPet.nickname && <p className="hint" style={{ fontSize: "0.72rem", marginTop: -4 }}>({selectedPet.name})</p>}
                             <p>Level {selectedPet.level} | {selectedPet.rarity}</p>
@@ -1217,7 +1282,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                 >
                                     {character.activePetId2v2 === selectedPet.id ? " 2v2 partner" : "Set as 2v2 partner"}
                                 </button>
-                                <details className="pet-yard-disclosure pet-yard-manage"><summary>Manage companion</summary><button className="danger-button" disabled={Boolean(releaseBlocker)} aria-describedby={releaseBlocker ? "pet-yard-roster-lock" : undefined} onClick={releasePet}>Release companion</button></details>
+                                <details className="pet-yard-disclosure pet-yard-manage"><summary>Manage companion</summary><button className="danger-button" disabled={progressBusy || evolveBusy || expeditionBusy || expeditionLaunchBusy || Boolean(releaseBlocker)} aria-describedby={releaseBlocker ? "pet-yard-roster-lock" : undefined} onClick={releasePet}>Release companion</button></details>
                             </div>
                             <p className="hint">The 2v2 partner pre-fills your reserve slot in the Pet Arena. It is never summoned into PvE.</p>
                             {(releaseBlocker || selectedPetIsOverflow) && <p id="pet-yard-roster-lock" className="hint" role="status">{releaseBlocker || "This companion is preserved overflow. Move it through the Sanctuary before assigning active roles."}</p>}
@@ -1226,9 +1291,10 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                         <fieldset key={selectedPet.id} className="pet-yard-workbench" id="pet-yard-section" role="region" tabIndex={-1} disabled={progressBusy} aria-busy={progressBusy} aria-label={`${YARD_SECTION_LABELS[yardSection]} for ${petDisplayName(selectedPet)}`}>
                             {yardSection === "care" && <><div className="pet-yard-section-heading"><span className="pet-yard-kicker">A bond worth tending</span><h3>Care & companionship</h3><p>A moment together. A little stronger for the road ahead.</p></div>
                                 <div className="pet-care-actions">
-                                    <button onClick={petSelectedPet} disabled={selectedPetFreePetting <= 0} title={selectedPetHappinessSummary}>
+                                    <button onClick={petSelectedPet} disabled={selectedPetFreePetting <= 0 || selectedPetBreedingLocked} title={selectedPetHappinessSummary}>
                                         {selectedPetFreePetting > 0
-                                            ? `Pet +${PET_HAPPINESS_PET_GAIN}% happiness`
+                                            ? selectedPetHappiness >= 100 ? "Pet at full happiness (uses daily attention)"
+                                                : `Pet +${Math.min(PET_HAPPINESS_PET_GAIN, 100 - selectedPetHappiness)}% happiness`
                                             : "Petted out for today"}
                                     </button>
                                 </div>
@@ -1236,9 +1302,14 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                 {petMsg && <p className="hint" role="alert" style={{ margin: "0 0 8px", fontSize: "0.72rem", color: "var(--red-300)" }}>{petMsg}</p>}
                                 <section className="pet-feed-panel">
                                     <h4>Feed</h4>
-                                    <p className="hint" role="status">{foodAllowance.remaining.toLocaleString()} / {PET_FOOD_DAILY_XP.toLocaleString()} food XP remaining for this pet today. All food shares this allowance; resets at midnight UTC. Training, expeditions and battles are separate.</p>
+                                    <p className="hint" role="status">{foodAllowance.remaining.toLocaleString()} / {PET_FOOD_DAILY_XP.toLocaleString()} food XP remaining for this pet today. All food shares this allowance. It resets at midnight UTC. Training, expeditions and battles are separate.</p>
                                     <p className="hint">Petting is happiness care only (+0 XP); its daily attention limit is separate. Ordinary Treats can also provide happiness-only care, even at max level or after the XP allowance is spent. Premium food is reserved for XP feeding.</p>
-                                    <button type="button" disabled={progressBusy || inventoryCount('pet-treat') <= 0 || selectedPetHappiness >= 100} onClick={() => void runPetProgress('care-feed', { itemId: 'pet-treat' }).then(() => gameToast('Used 1 ordinary Treat for +10 happiness. No XP gained.')).catch(error => alert(error instanceof Error ? error.message : 'Care failed.'))}>Care with 1 Treat (+10 happiness, no XP)</button>
+                                    <button type="button" disabled={progressBusy || selectedPetBreedingLocked || pendingCare.length > 0 || inventoryCount('pet-treat') <= 0 || selectedPetHappiness >= 100}
+                                        onClick={() => void runPetProgress('care-feed', { itemId: 'pet-treat' })
+                                            .then(data => data && gameToast(`Used 1 ordinary Treat.${data.pet ? ` Happiness ${petCurrentHappiness(data.pet)}%.` : ""} No XP gained.`))
+                                            .catch(error => alert(error instanceof Error ? error.message : 'Care failed.'))}>
+                                        {selectedPetHappiness >= 100 ? 'Happiness full' : `Care with 1 Treat (+${Math.min(10, 100 - selectedPetHappiness)} happiness, no XP)`}
+                                    </button>
                                     {selectedPet.level >= selectedPet.maxLevel && (
                                         <p className="hint" style={{ margin: "0 0 6px", color: "var(--sj-text-secondary)" }}>
                                             {petDisplayName(selectedPet)} is max level, so treats no longer give XP.
@@ -1248,7 +1319,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                         {petFeedItems.map((treat) => {
                                             const count = inventoryCount(treat.id);
                                             return (
-                                                <button key={treat.id} onClick={() => feedPet(treat)} disabled={progressBusy || count <= 0 || selectedPet.level >= selectedPet.maxLevel || treat.xp > foodAllowance.remaining}>
+                                                <button key={treat.id} onClick={() => feedPet(treat)} disabled={progressBusy || selectedPetBreedingLocked || pendingCare.length > 0 || count <= 0 || selectedPet.level >= selectedPet.maxLevel || treat.xp > foodAllowance.remaining}>
                                                     <img className="pet-treat-art" src={PET_TREAT_ART[treat.id]} alt="" />
                                                     <span className="pet-treat-copy"><strong>{treat.name}</strong><span>+{treat.xp.toLocaleString()} XP</span></span>
                                                     <span className="pet-treat-stock">{count}<small>owned</small></span>
@@ -1268,14 +1339,14 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                             maxLength={24}
                                             style={{ flex: 1, fontSize: "0.8rem", padding: "3px 6px" }}
                                         />
-                                        <button onClick={setNickname} style={{ fontSize: "0.75rem", padding: "3px 8px", whiteSpace: "nowrap" }}>
+                                        <button onClick={setNickname} disabled={pendingCare.length > 0 || selectedPetBreedingLocked} style={{ fontSize: "0.75rem", padding: "3px 8px", whiteSpace: "nowrap" }}>
                                             Rename
                                         </button>
                                     </div>
                                     {nicknameMsg && <p className="hint" role="status" style={{ fontSize: "0.72rem", color: nicknameMsg.startsWith("Success:") ? "var(--green-300)" : "var(--red-300)" }}>{nicknameMsg.replace(/^(Success|Error):\s*/, "")}</p>}
                                 </div>
                                 </details></>}
-                            {yardSection === "growth" && <><div className="pet-yard-section-heading"><span className="pet-yard-kicker">Shape their potential</span><h3>Growth & training</h3><p>Town Hall bonus · +{petXpBonus.toFixed(2)}% pet XP</p></div>                            <section className="pet-evolve-panel" style={{ marginTop: 8, width: "100%", border: "1px solid rgba(56,189,248,.55)", borderRadius: 8, padding: 10, background: "rgba(14,116,144,.10)" }}>
+                            {yardSection === "growth" && <><div className="pet-yard-section-heading"><span className="pet-yard-kicker">Shape their potential</span><h3>Growth & training</h3><p>Upgrades and mastery · +{petXpBonus.toFixed(2)}% training XP</p></div>                            <section className="pet-evolve-panel" style={{ marginTop: 8, width: "100%", border: "1px solid rgba(56,189,248,.55)", borderRadius: 8, padding: 10, background: "rgba(14,116,144,.10)" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
                                     <h4 style={{ margin: 0 }}>Growth Build</h4>
                                     <strong style={{ color: growthUnspent > 0 ? "var(--sj-spirit-bright)" : "var(--sj-text-secondary)" }}>{growthUnspent} unspent / {growthEarned} earned points</strong>
@@ -1322,6 +1393,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                                 {escortBusy ? (escortOffered ? "Cancelling…" : "Offering…") : escortOffered ? "Cancel escort offer" : "Offer escort (1h)"}
                                             </button>
                                             {escortMsg && <p className="hint" role="alert" style={{ margin: "6px 0 0", fontSize: "0.72rem", color: "var(--red-300)" }}>{escortMsg}</p>}
+                                            {escortMsg && escortOffered === null && <button type="button" onClick={() => setEscortRetry(n => n + 1)}>Check escort status</button>}
                                             {character.petEscortBonusReady && (
                                                 <p className="hint" style={{ margin: "6px 0 0", color: "var(--green-300)", fontSize: "0.78rem" }}>
                                                     +20% Tamer XP ready for your next expedition!
@@ -1331,12 +1403,12 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                     )}
                                     {selectedPet.training && serverNow() < selectedPet.training.endsAt ? (
                                         <div className="training-in-progress">
-                                            <p>{petTrainingOptions.find((o) => o.type === selectedPet.training?.type)?.label}</p>
+                                            <p>{sessionLabel}{sessionXp}</p>
                                             <p className="training-timer">{formatPetTimer(selectedPet.training.endsAt - now)} remaining</p>
                                         </div>
                                     ) : selectedPet.training ? (
                                         <div className="training-complete">
-                                            <p> {petTrainingOptions.find((o) => o.type === selectedPet.training?.type)?.label} complete!</p>
+                                            <p>{sessionLabel} complete!{sessionXp}</p>
                                             <button className="admin-button" onClick={collectTraining} disabled={petTrainingBusy}>{petTrainingBusy ? "Collecting…" : "Collect results"}</button>
                                         </div>
                                     ) : (
@@ -1349,7 +1421,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                                     <option key={d.ms} value={d.ms}>{d.label}</option>
                                                 ))}
                                             </select>
-                                            <p className="hint">Expected gains: {petTrainingPreview(selectedPet, trainingType, trainingDuration)}</p>
+                                            <p className="hint">Estimated {petTrainingPreview(selectedPet, trainingType, trainingDuration, petXpBonus, morale.xpMult)}</p>
                                             {selectedPet.level >= selectedPet.maxLevel ? (
                                                 // A maxed pet can't start new training (Start is disabled), so this
                                                 // slot becomes the recovery hatch: if a session was still pending
@@ -1361,11 +1433,11 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                                 </>
                                             ) : (
                                                 <>
-                                                    <button className="admin-button" onClick={startTraining} disabled={petTrainingBusy || !selectedPetCanTrain || !!selectedPet.expedition || selectedPetBreedingLocked}>{petTrainingBusy ? "Starting…" : !selectedPetCanTrain ? (selectedPetIsOverflow ? "Move into carried roster" : "Move into active five") : "Start training"}</button>
-                                                    {selectedPetCanTrain && Number(character.auraDust) >= 200 && <button className="admin-button" onClick={() => void startTraining(undefined, "dust")} disabled={petTrainingBusy || !!selectedPet.expedition || selectedPetBreedingLocked}>25% faster · 200 Aura Dust</button>}
+                                                    <button className="admin-button" onClick={startTraining} disabled={petTrainingBusy || !selectedPetCanTrain || !!selectedPet.expedition || selectedPetBreedingLocked || !!homePractice}>{petTrainingBusy ? "Starting…" : !selectedPetCanTrain ? (selectedPetIsOverflow ? "Move into carried roster" : "Move into active five") : "Start training"}</button>
+                                                    {selectedPetCanTrain && Number(character.auraDust) >= 200 && <button className="admin-button" onClick={() => void startTraining(undefined, "dust")} disabled={petTrainingBusy || !!selectedPet.expedition || selectedPetBreedingLocked || !!homePractice}>25% faster · 200 Aura Dust</button>}
                                                     {prodigyAvailable && selectedPetCanTrain && (
                                                         <>
-                                                            <button className="admin-button" onClick={() => void startTraining(undefined, true)} disabled={petTrainingBusy || !!selectedPet.expedition || selectedPetBreedingLocked}
+                                                            <button className="admin-button" onClick={() => void startTraining(undefined, true)} disabled={petTrainingBusy || !!selectedPet.expedition || selectedPetBreedingLocked || !!homePractice}
                                                                 title="Pet Tamer mastery: once per day, this session finishes instantly with doubled XP.">
                                                                 {petTrainingBusy ? "Starting…" : "Train instantly · 2× XP (Prodigy, daily)"}
                                                             </button>
@@ -1375,7 +1447,8 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                                 </>
                                             )}
                                             {selectedPet.expedition && <p className="hint">Collect this companion’s expedition in Expeditions before starting training.</p>}
-                                            {selectedPetBreedingLocked && <p className="hint">This companion is in the Shinobi Hatchery until its timer completes.</p>}
+                                            {homePractice && <p className="hint">{homePractice}</p>}
+                                        {selectedPetBreedingLocked && <p className="hint">This companion is in the Shinobi Hatchery until its timer completes.</p>}
                                         </>
                                     )}
                                 </div>
@@ -1384,25 +1457,25 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                     const next = nextEvolution(selectedPet);
                                     if (!next) return null;
                                     const stoneName = EVOLUTION_STONE_NAMES[next.requiredItem] ?? "Evolution Stone";
-                                    const hasLevel = selectedPet.level >= next.requiredLevel;
+                                    const hasLevel = meetsEvolutionLevel(selectedPet.level, next.requiredLevel);
                                     const hasStone = character.inventory.includes(next.requiredItem);
-                                    const ready = hasLevel && hasStone;
+                                    const ready = hasLevel && hasStone && !selectedPetBreedingLocked;
                                     return (
                                         <section className="pet-evolve-panel" style={{ marginTop: 8, width: "100%", border: "1px solid var(--sj-gold)", borderRadius: 8, padding: 8, background: "var(--sj-surface-low)" }}>
                                             <h4 style={{ margin: "0 0 4px" }}> Evolution</h4>
                                             <p className="hint" style={{ margin: "0 0 4px" }}>{petDisplayName(selectedPet)} → <strong>{next.name}</strong> <span style={{ textTransform: "capitalize" }}>({next.rarity})</span></p>
                                             <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.72rem" }}>{next.description}</p>
                                             <ul style={{ margin: "0 0 6px", paddingLeft: 16, fontSize: "0.72rem", listStyle: "none" }}>
-                                                <li style={{ color: hasLevel ? "var(--green-300)" : "var(--red-300)" }}>{hasLevel ? "" : ""} Level {next.requiredLevel} (now {selectedPet.level})</li>
-                                                <li style={{ color: hasStone ? "var(--green-300)" : "var(--red-300)" }}>{hasStone ? "" : ""} {stoneName}</li>
+                                                <li style={{ color: hasLevel ? "var(--green-300)" : "var(--red-300)" }}>{hasLevel ? "Met" : "Required"} · Level {next.requiredLevel} (now {selectedPet.level})</li>
+                                                <li style={{ color: hasStone ? "var(--green-300)" : "var(--red-300)" }}>{hasStone ? "Owned" : "Needed"} · {stoneName}</li>
                                             </ul>
                                             <button onPointerDown={warmEvolutionCutscene} onFocus={warmEvolutionCutscene} onClick={evolveSelectedPet} disabled={!ready || evolveBusy || evolvePresentationPending || Boolean(evolveCutscene)} style={{ width: "100%" }}>
-                                                {evolveBusy ? "Evolving…" : ready ? ` Evolve into ${next.name}` : !hasLevel ? `Reach Lv ${next.requiredLevel}` : `Need ${stoneName}`}
+                                                {evolveBusy ? "Evolving…" : selectedPetBreedingLocked ? "In the Hatchery" : ready ? ` Evolve into ${next.name}` : !hasLevel ? `Reach Lv ${next.requiredLevel}` : `Need ${stoneName}`}
                                             </button>
-                                            {evolveMsg && <p className="hint" style={{ fontSize: "0.72rem", marginTop: 4, color: evolveMsg.startsWith("Success:") ? "var(--green-300)" : "var(--red-300)" }}>{evolveMsg.replace(/^(Success|Error):\s*/, "")}</p>}
                                         </section>
                                     );
                                 })()}
+                                {evolveMsg && <p className="hint" role="status" style={{ fontSize: "0.72rem", marginTop: 4, color: evolveMsg.startsWith("Success:") ? "var(--green-300)" : "var(--red-300)" }}>{evolveMsg.replace(/^(Success|Error):\s*/, "")}</p>}
                             </>}
                             {yardSection === "loadout" && <>                        <div className="pet-loadout-panel">
                                 <h4>Loadout</h4>
@@ -1457,7 +1530,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                                     <span className="pet-loadout-icon"><GameIcon name={slot.icon} size={22} /></span>
                                                     <span className="pet-loadout-label">{slot.label}</span>
                                                     <span className="pet-loadout-value">{gear?.name ?? "Empty"}</span>
-                                                    <span className="pet-loadout-hint">{gear ? `${dur}/${PET_PVE_DURABILITY} summons left` : slot.hint}</span>
+                                                    <span className="pet-loadout-hint">{gear ? dur > 0 ? `${dur}/${PET_PVE_DURABILITY} summons left` : "Spent · no bonus" : slot.hint}</span>
                                                 </div>
                                             );
                                         }
@@ -1546,11 +1619,12 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                                     const isEquipped = id === equippedPveId;
                                                     const ownCount = inventoryCount(id);
                                                     const label = isEquipped
-                                                        ? `${g.name} — equipped (${pveDur}/${PET_PVE_DURABILITY})`
+                                                        ? pveDur > 0 ? `${g.name} — equipped (${pveDur}/${PET_PVE_DURABILITY})` : `${g.name} — spent`
                                                         : `${g.name} — ${g.desc}${ownCount > 1 ? ` ×${ownCount}` : ""}`;
                                                     return <option key={id} value={id}>{label}</option>;
                                                 })}
                                             </select>
+                                            {equippedPveId && pveDur <= 0 && <p className="hint">Choose None to clear spent gear before equipping another copy.</p>}
                                         </div>
                                     );
                                 })()}
@@ -1604,7 +1678,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                 <PetBattleReadiness
                                     pet={selectedPet}
                                     combatEligiblePets={combatEligiblePets}
-                                    dailyPetWins={character.dailyPetWins ?? 0}
+                                    dailyPetWins={dailyPetWins}
                                     totalPetWins={character.totalPetWins ?? 0}
                                     breedingPetIds={breedingPetIds}
                                     isOverflow={selectedPetIsOverflow}
@@ -1613,7 +1687,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
 
                                 <PetRankedTechniques key={selectedPet.id} pet={selectedPet}
                                     onSave={async build => { await runPetProgress('ranked-build', { build }); }}
-                                    onOpenRanked={() => { sessionStorage.setItem('petLadder.mode', 'coliseum'); navigateFromYard('petLadder'); }}
+                                    onOpenRanked={() => { rememberPetLadderMode('coliseum'); navigateFromYard('petLadder'); }}
                                     disabled={selectedPetBreedingLocked}
                                     lockedReason={selectedPetBreedingLocked ? "This pet is in the hatchery. Change its techniques when it returns." : undefined} />
 

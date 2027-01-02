@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { capturePlayerSession } from "../authFetch";
+import { petReleasePrompt } from "../lib/pet-release";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import sanctuaryArt from "../assets/pet-home/companion-sanctuary.webp";
 import { ultraPetTraits } from "../data/pet-config";
 import { activeCarriedPetIds, activeCarriedPets, maxPets } from "../lib/entitlements";
@@ -11,6 +13,7 @@ import { gameConfirm } from "./GameAlert";
 import { CompanionIdentity } from "./CompanionIdentity";
 import { PetEggCard } from './PetEggCard';
 
+const newerRoster = "Companion change confirmed. Your current roster is newer.";
 const ELEMENTS = ["all", "Fire", "Water", "Wind", "Lightning", "Earth"] as const;
 const RARITIES = ["all", "standard", "rare", "legendary", "mythic"] as const;
 const ORIGINS = ["all", "starter", "wild", "bred", "event", "admin"] as const;
@@ -49,6 +52,16 @@ export function PetSanctuary({ character, updateCharacter, onVersionedCharacter,
     const [busyPetId, setBusyPetId] = useState("");
     const [message, setMessage] = useState("");
     const requestRef = useRef(0);
+    const changing = useRef(false);
+    const mounted = useRef(false);
+    const [reload, setReload] = useState(0);
+    const [more, setMore] = useState(false);
+    const [failure, setFailure] = useState("");
+    const invalidateRequests = useCallback(() => { requestRef.current++; }, []);
+    useLayoutEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; invalidateRequests(); };
+    }, [invalidateRequests]);
     const newestHatchId = character.petBreedingHatchReceipts?.at(-1)?.petId;
 
     const filters = useMemo<PetSanctuaryFilters>(() => ({ search, element, rarity, origin }), [search, element, rarity, origin]);
@@ -66,7 +79,8 @@ export function PetSanctuary({ character, updateCharacter, onVersionedCharacter,
 
     const load = useCallback(async (mode: "replace" | "append", cursor?: string | null, signal?: AbortSignal) => {
         const request = ++requestRef.current;
-        if (mode === "replace") setLoading(true);
+        if (mode === "replace") setLoading(true); else setMore(true);
+        setFailure("");
         try {
             const result = await fetchPetSanctuary(character.name, filters, cursor, signal);
             if (signal?.aborted || request !== requestRef.current) return;
@@ -75,59 +89,73 @@ export function PetSanctuary({ character, updateCharacter, onVersionedCharacter,
                 : result.items);
             setTotal(result.total);
             setNextCursor(result.nextCursor);
-            setMessage("");
         } catch (error) {
-            if ((error as Error).name !== "AbortError" && request === requestRef.current) setMessage((error as Error).message);
+            if (!signal?.aborted && request === requestRef.current) setFailure((error as Error).message || "Cannot load the Sanctuary.");
         } finally {
-            if (request === requestRef.current) setLoading(false);
+            if (request === requestRef.current) { setLoading(false); setMore(false); }
         }
     }, [character.name, filters]);
 
     useEffect(() => {
+        invalidateRequests();
         const controller = new AbortController();
         const timer = window.setTimeout(() => void load("replace", null, controller.signal), search ? 240 : 0);
         return () => { controller.abort(); window.clearTimeout(timer); };
-    }, [load, search, newestHatchId]);
+    }, [load, search, newestHatchId, reload, invalidateRequests]);
 
-    async function moveToSanctuary() {
-        const pet = character.pets.find((entry) => entry.id === selectedDepositPetId);
-        if (!pet || busyPetId) return;
-        setBusyPetId(pet.id); setMessage("");
+    // Read a fresh page after a transfer. Its removal changes the offsets of
+    // following pages, and an older read must not put the companion back.
+    async function changeCompanion(petId: string, run: (current: () => boolean) => Promise<string | undefined>) {
+        if (changing.current) return;
+        changing.current = true;
+        const current = capturePlayerSession();
+        setBusyPetId(petId);
+        setMessage("");
         try {
+            const feedback = await run(current);
+            if (!feedback || !current() || !mounted.current) return;
+            invalidateRequests();
+            setLoading(true);
+            setReload(n => n + 1);
+            setMessage(feedback);
+        } catch (error) {
+            if (current() && mounted.current) setFailure(error instanceof Error ? error.message : "Sanctuary change unconfirmed.");
+        } finally {
+            changing.current = false;
+            if (mounted.current) setBusyPetId("");
+        }
+    }
+
+    function moveToSanctuary() {
+        const pet = character.pets.find(entry => entry.id === selectedDepositPetId);
+        if (!pet) return;
+        return changeCompanion(pet.id, async current => {
             const result = await transferPetSanctuary({ playerName: character.name, petId: pet.id, action: "to-sanctuary" });
-            if (!commitServerCharacter(result.character, result._saveVersion)) return;
-            await load("replace");
-            setMessage(`${petDisplayName(result.pet)} is resting safely in the Sanctuary.`);
-        } catch (error) { setMessage((error as Error).message); }
-        finally { setBusyPetId(""); }
+            if (!current()) return;
+            const adopted = commitServerCharacter(result.character, result._saveVersion);
+            return adopted ? `${petDisplayName(result.pet)} is resting safely in the Sanctuary.` : newerRoster;
+        });
     }
 
-    async function moveToRoster(item: PetSanctuaryItem) {
-        if (busyPetId || eligibleCarried.length >= carriedCapacity) return;
-        setBusyPetId(item.pet.id); setMessage("");
-        try {
-            const result = await transferPetSanctuary({ playerName: character.name, petId: item.pet.id, action: "to-roster" });
-            if (!commitServerCharacter(result.character, result._saveVersion)) return;
-            setItems((current) => current.filter((entry) => entry.pet.id !== item.pet.id));
-            setTotal((current) => Math.max(0, current - 1));
-            setMessage(`${petDisplayName(result.pet)} joined your carried roster.`);
-        } catch (error) { setMessage((error as Error).message); }
-        finally { setBusyPetId(""); }
+    function moveToRoster(item: PetSanctuaryItem) {
+        if (eligibleCarried.length >= carriedCapacity) return;
+        return changeCompanion(item.pet.id, async current => {
+            const result = await transferPetSanctuary({ playerName: character.name, petId: item.pet.id, action: "to-roster", storedAt: item.storedAt });
+            if (!current()) return;
+            const adopted = commitServerCharacter(result.character, result._saveVersion);
+            return adopted ? `${petDisplayName(result.pet)} joined your carried roster.` : newerRoster;
+        });
     }
 
-    async function release(item: PetSanctuaryItem) {
-        if (busyPetId) return;
-        const name = petDisplayName(item.pet);
-        if (!(await gameConfirm(`Release ${name} from your Sanctuary? This bond cannot be restored.`, { danger: true, confirmLabel: "Release" }))) return;
-        setBusyPetId(item.pet.id); setMessage("");
-        try {
-            const result = await transferPetSanctuary({ playerName: character.name, petId: item.pet.id, action: "release" });
-            if (!commitServerCharacter(result.character, result._saveVersion)) return;
-            setItems((current) => current.filter((entry) => entry.pet.id !== item.pet.id));
-            setTotal((current) => Math.max(0, current - 1));
-            setMessage(`${name} was released.`);
-        } catch (error) { setMessage((error as Error).message); }
-        finally { setBusyPetId(""); }
+    function release(item: PetSanctuaryItem) {
+        return changeCompanion(item.pet.id, async current => {
+            if (!await gameConfirm(petReleasePrompt(item.pet, true), { danger: true, confirmLabel: "Release" })) return;
+            if (!current() || !mounted.current) return;
+            const result = await transferPetSanctuary({ playerName: character.name, petId: item.pet.id, action: "release", storedAt: item.storedAt });
+            if (!current()) return;
+            const adopted = commitServerCharacter(result.character, result._saveVersion);
+            return adopted ? `${petDisplayName(result.pet)} was released.` : newerRoster;
+        });
     }
 
     return <section className="pet-sanctuary" aria-labelledby="pet-sanctuary-title">
@@ -149,7 +177,8 @@ export function PetSanctuary({ character, updateCharacter, onVersionedCharacter,
             <label><span>Rarity</span><select value={rarity} onChange={(event) => setRarity(event.target.value)}>{RARITIES.map((value) => <option key={value} value={value}>{title(value)}</option>)}</select></label>
             <label><span>Origin</span><select value={origin} onChange={(event) => setOrigin(event.target.value)}>{ORIGINS.map((value) => <option key={value} value={value}>{title(value)}</option>)}</select></label>
         </div>
-        {loading ? <div className="pet-sanctuary-loading" role="status"><span /><p>Opening the habitats…</p></div> : items.length ? <div className="pet-sanctuary-grid">{items.map((item) => {
+        {!loading && failure && <div className="pet-sanctuary-message" role="alert">{failure} <button type="button" disabled={Boolean(busyPetId)} onClick={() => setReload(n => n + 1)}>Refresh Sanctuary</button></div>}
+        {loading ? <div className="pet-sanctuary-loading" role="status"><span /><p>Opening the habitats…</p></div> : failure && !items.length ? null : items.length ? <div className="pet-sanctuary-grid">{items.map((item) => {
             const pet = item.pet;
             const apex = pet.trait && ultraPetTraits.includes(pet.trait) ? pet.trait : null;
             const isBusy = busyPetId === pet.id;
@@ -159,9 +188,9 @@ export function PetSanctuary({ character, updateCharacter, onVersionedCharacter,
                 {pet.paletteVariantId && <strong className="chromatic-ribbon">Chromatic</strong>}{apex && <strong className="apex-trait-ribbon">Apex · {apex}</strong>}
                 <div className="pet-sanctuary-copy"><p>{pet.trait ?? "Unrevealed trait"} · {title(item.source)} arrival</p><small>{storedLabel(item.storedAt, arrivalDateFormat)}</small></div>
                 <dl><div><dt>HP</dt><dd>{pet.hp}</dd></div><div><dt>ATK</dt><dd>{pet.attack}</dd></div><div><dt>DEF</dt><dd>{pet.defense}</dd></div><div><dt>SPD</dt><dd>{pet.speed}</dd></div></dl>
-                <div className="pet-sanctuary-actions"><button type="button" className="pet-home-primary" disabled={rosterFull || Boolean(busyPetId)} title={rosterFull ? `Carried roster full (${eligibleCarried.length}/${carriedCapacity})` : undefined} onClick={() => void moveToRoster(item)}>{isBusy ? "Moving…" : rosterFull ? "Roster full" : "Add to carried"}</button><button type="button" className="pet-sanctuary-release" disabled={Boolean(busyPetId)} onClick={() => void release(item)}>Release</button></div>
+                <div className="pet-sanctuary-actions"><button type="button" className="pet-home-primary" disabled={rosterFull || Boolean(busyPetId) || !!failure} title={rosterFull ? `Carried roster full (${eligibleCarried.length}/${carriedCapacity})` : undefined} onClick={() => void moveToRoster(item)}>{isBusy ? "Moving…" : rosterFull ? "Roster full" : "Add to carried"}</button><button type="button" className="pet-sanctuary-release" disabled={Boolean(busyPetId) || !!failure} onClick={() => void release(item)}>Release</button></div>
             </article>;
         })}</div> : <div className="pet-sanctuary-empty"><span>静</span><h3>{total ? "No companions match these filters" : "Every habitat is ready"}</h3><p>{total ? "Try widening your search." : "Overflow captures, hatched companions, and pets you move from your roster will appear here."}</p></div>}
-        {nextCursor && !loading && <button type="button" className="pet-sanctuary-more" disabled={Boolean(busyPetId)} onClick={() => void load("append", nextCursor)}>Load more habitats</button>}
+        {nextCursor && !loading && !failure && <button type="button" className="pet-sanctuary-more" disabled={Boolean(busyPetId) || more} onClick={() => void load("append", nextCursor)}>Load more habitats</button>}
     </section>;
 }

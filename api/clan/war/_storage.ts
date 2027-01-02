@@ -57,10 +57,7 @@ export type ClanChallenge = {
      */
     pvpSettlementVersion?: 1;
     petBattleSeed?: number;     // pet modes use a deterministic seed
-    // Two-phase reporting (anti-cheat). First reporter stores a
-    // tentative; the OTHER side must confirm or dispute. If the other
-    // side does not respond within REPORT_AUTO_CONFIRM_MS, lazy
-    // finalization auto-confirms the tentative on next read.
+    // Retain old reports on read, then clear them when the battle settles.
     tentativeResult?: ChallengeResult;
     tentativeBy?: string;
     tentativeAt?: number;
@@ -114,21 +111,12 @@ export const CLAN_WAR_MAX_DURATION_MS = 14 * 24 * 60 * 60 * 1000;
 export const CLAN_WAR_REMATCH_COOLDOWN_SEC = 7 * 24 * 60 * 60;
 export const MAX_PENDING_CHALLENGES = 30;
 export const MAX_COMPLETED_HISTORY = 200;
-// Anti-abuse: each player can have at most 2 in-flight challenges at
-// any given time, counted across BOTH the fromPlayer/fromPlayer2 slots
-// AND queuing vs pending status. Stops a single player from carpet-
-// bombing the defender with 10+ challenges and clogging the queue.
-export const MAX_PENDING_PER_PLAYER = 2;
+export { MAX_PENDING_PER_PLAYER } from '../../../shared/clan-challenge-slots.js';
 // Damage applied to the defending clan when a *pending* challenge
 // expires unaccepted. 'queuing' expiries do not apply this penalty —
 // the defender never saw the challenge so they can't be punished for
 // ignoring it.
 export const EXPIRY_PENALTY_HP = 5;
-// Two-phase report: first side stamps a tentative result; the OTHER
-// side has 15 min to confirm or dispute before the tentative
-// auto-confirms on next read. Stops a loser from front-running the
-// winner with a fake result.
-export const REPORT_AUTO_CONFIRM_MS = 15 * 60 * 1000;
 
 export const CLAN_WAR_KEY_PREFIX = 'clan-war:';
 
@@ -233,7 +221,7 @@ export function computeMvpByClan(war: ClanWar): Record<string, string> {
     }
     for (const clan of war.clans) {
         const tallies = new Map<string, { wins: number; damage: number }>();
-        for (const past of war.completedChallenges) {
+        for (const past of war.completedChallenges ?? []) {
             if (past.status !== 'completed' || !past.result || past.result === 'draw') continue;
             const won = (past.result === 'from-wins' && past.fromClan === clan)
                 || (past.result === 'to-wins' && past.fromClan !== clan);
@@ -255,6 +243,19 @@ export function computeMvpByClan(war: ClanWar): Record<string, string> {
     return mvp;
 }
 
+// Some early declarations have only a clan pair and a start time. Missing
+// challenge lists represent no challenges, not a free slot for a new war.
+// Preserve the original row for compare-and-set when a deadline closes it.
+export function withChallengeLists(war: ClanWar): ClanWar {
+    if (war.pendingChallenges != null && war.completedChallenges != null && war.updatedAt != null) return war;
+    return {
+        ...war,
+        pendingChallenges: war.pendingChallenges ?? [],
+        completedChallenges: war.completedChallenges ?? [],
+        updatedAt: war.updatedAt ?? war.startedAt,
+    };
+}
+
 // ─── Finalize war end ────────────────────────────────────────────────
 // Sets endedAt + winnerClan (if a side is below 0 HP), computes MVP,
 // and sweeps any pending/queuing/accepted challenges to history as
@@ -265,6 +266,7 @@ export function finalizeClanWarEnd(
     war: ClanWar,
     opts: { endedAt: number; winnerClan?: string; reason: 'hp-zero' | 'timeout' | 'dissolution' }
 ): ClanWar {
+    war = withChallengeLists(war);
     const { endedAt, winnerClan, reason } = opts;
     if (war.campaign && war.campaign.closedAt === undefined) {
         const surrenderingClan = reason === 'dissolution' ? war.clans.find(clan => clan !== winnerClan) : undefined;
@@ -287,8 +289,9 @@ export function finalizeClanWarEnd(
         completedChallenges: history,
         updatedAt: Math.max(war.updatedAt, endedAt),
     };
-    // MVP from the full completed-challenge history.
-    finalWar.mvpByClan = computeMvpByClan(finalWar);
+    // Use every result still available at close, before cancellations take
+    // slots in the bounded log. Campaign MVPs use the closed contributions.
+    finalWar.mvpByClan = computeMvpByClan(war);
     void reason; // reserved for future telemetry / reward variants
     return finalWar;
 }
@@ -299,14 +302,12 @@ export function finalizeClanWarEnd(
 // Returns:
 //   • war:                    projected war state
 //   • changed:                set when anything moved (caller may persist)
-//   • needsCooldownStamp:     set when we just auto-finalized via 14d
-//                             timeout — caller must kv.set the
-//                             clanWarCooldownKey to keep parity with
-//                             HP-driven war-end in report.ts
+//   • needsCooldownStamp:     a timeout or an unanswered challenge ended the war
 export function applyLazyClanWarExpiry(
     war: ClanWar,
     now: number = Date.now()
 ): { war: ClanWar; changed: boolean; needsCooldownStamp: boolean } {
+    war = withChallengeLists(war);
     if (war.campaign) {
         // The campaign service reconciles authoritative terminal battles before
         // closing. A pure read projection must never freeze a partially settled
@@ -317,111 +318,86 @@ export function applyLazyClanWarExpiry(
             || JSON.stringify(campaign.matches) !== JSON.stringify(war.campaign.matches);
         return { war: changed ? { ...war, campaign } : war, changed, needsCooldownStamp: false };
     }
-    let changed = false;
-    let needsCooldownStamp = false;
+    if (war.endedAt) return { war, changed: false, needsCooldownStamp: false };
+
+    // A late read must agree with checking at each deadline. A queued pair was
+    // never shown to the defender. An accepted match still needs a report.
+    const timeout = war.startedAt + CLAN_WAR_MAX_DURATION_MS;
+    const due = war.pendingChallenges
+        .filter(ch => (ch.status === 'pending' || ch.status === 'queuing') && ch.expiresAt < Math.min(now, timeout))
+        .sort((a, b) => a.expiresAt - b.expiresAt);
+    const hp = { ...war.hp };
+    const expired: ClanChallenge[] = [];
+    let knockout: number | undefined;
+    for (const ch of due) {
+        // Apply every penalty at the same instant before deciding the winner.
+        if (knockout !== undefined && ch.expiresAt > knockout) break;
+        expired.push({ ...ch, status: 'expired', completedAt: ch.expiresAt });
+        if (ch.status === 'pending') {
+            const defender = war.clans.find(clan => clan !== ch.fromClan);
+            if (!defender) continue;
+            const remaining = Math.max(0, (hp[defender] ?? 0) - EXPIRY_PENALTY_HP);
+            setSafeRecordValue(hp, defender, remaining);
+            if (remaining === 0) knockout = ch.expiresAt;
+        }
+    }
+
     let next = war;
-
-    // Stale-war auto-finalize (14d max). Routes through the shared
-    // finalize helper so MVP + challenge sweep + bookkeeping match the
-    // HP-driven path exactly.
-    if (!next.endedAt && (now - next.startedAt) > CLAN_WAR_MAX_DURATION_MS) {
-        next = finalizeClanWarEnd(next, {
-            endedAt: next.startedAt + CLAN_WAR_MAX_DURATION_MS,
-            reason: 'timeout',
-        });
-        changed = true;
-        needsCooldownStamp = true;
+    if (expired.length) {
+        const ids = new Set(expired.map(ch => ch.id));
+        next = {
+            ...war, hp,
+            updatedAt: Math.max(war.updatedAt, expired[expired.length - 1].expiresAt),
+            pendingChallenges: war.pendingChallenges.filter(ch => !ids.has(ch.id)),
+            completedChallenges: [...expired.reverse(), ...war.completedChallenges],
+        };
     }
-
-    // Stale-challenge expiry: pending+queuing challenges past their
-    // TTL flip to 'expired' and move into completedChallenges.
-    //   • 'queuing' expiries:  no damage — the defender never saw it.
-    //   • 'pending' expiries:  defender clan eats EXPIRY_PENALTY_HP per
-    //     ghosted challenge. Ghosting an opponent now costs HP, so
-    //     defenders are incentivized to accept or decline — not stall.
-    //   • 'accepted' challenges do not expire — they wait for a report.
-    if (next.pendingChallenges.length > 0) {
-        const stillPending: ClanChallenge[] = [];
-        const newlyExpired: ClanChallenge[] = [];
-        const updatedHp = { ...next.hp };
-        let appliedExpiryDamage = false;
-        for (const ch of next.pendingChallenges) {
-            const inQueue = ch.status === 'pending' || ch.status === 'queuing';
-            if (inQueue && ch.expiresAt < now) {
-                newlyExpired.push({ ...ch, status: 'expired' as const, completedAt: now });
-                if (ch.status === 'pending') {
-                    const defender = next.clans.find(c => c !== ch.fromClan);
-                    if (defender) {
-                        setSafeRecordValue(updatedHp, defender, Math.max(0, (updatedHp[defender] ?? 0) - EXPIRY_PENALTY_HP));
-                        appliedExpiryDamage = true;
-                    }
-                }
-            } else {
-                stillPending.push(ch);
-            }
-        }
-        if (newlyExpired.length > 0) {
-            const history = [...newlyExpired, ...next.completedChallenges].slice(0, MAX_COMPLETED_HISTORY);
-            next = {
-                ...next,
-                pendingChallenges: stillPending,
-                completedChallenges: history,
-                hp: appliedExpiryDamage ? updatedHp : next.hp,
-                updatedAt: now,
-            };
-            changed = true;
-
-            // If expiry damage drove a clan to 0 HP, finalize the war.
-            // Caller stamps the cooldown via needsCooldownStamp parity
-            // with the 14-day timeout path.
-            if (appliedExpiryDamage && !next.endedAt) {
-                const dead = next.clans.find(c => (updatedHp[c] ?? 0) <= 0);
-                if (dead) {
-                    const winner = next.clans.find(c => c !== dead)!;
-                    next = finalizeClanWarEnd(next, { endedAt: now, winnerClan: winner, reason: 'hp-zero' });
-                    needsCooldownStamp = true;
-                }
-            }
-        }
+    if (knockout !== undefined) {
+        const winnerClan = war.clans.find(clan => hp[clan] > 0);
+        next = finalizeClanWarEnd(next, { endedAt: knockout, winnerClan, reason: 'hp-zero' });
+    } else if (now > timeout) {
+        next = finalizeClanWarEnd(next, { endedAt: timeout, reason: 'timeout' });
+    } else if (expired.length) {
+        next.completedChallenges = next.completedChallenges.slice(0, MAX_COMPLETED_HISTORY);
     }
-
-    // Auto-confirm stale tentative reports (15 min). If the opposing
-    // side has not confirmed/disputed by the deadline, the first
-    // reporter's tentative becomes final. We can't apply HP damage
-    // from a pure helper, so we mutate the challenge to a
-    // 'pseudo-completed' shape that the report endpoint's lazy-pass
-    // would handle on the next write. To keep this side-effect-free,
-    // we instead promote tentatives by directly applying the result
-    // here — but applying damage means we must include the same HP
-    // bookkeeping as report.ts. To avoid forking that logic, we just
-    // mark stale tentatives so the next caller can finalize them
-    // via a follow-up POST. Practically: stale tentatives sit until
-    // the next read-write cycle by a participant, then they
-    // auto-confirm. Good enough for the audit fix.
-    //
-    // Implementation: leave the tentative fields alone — the report
-    // endpoint will treat any tentativeAt < now - REPORT_AUTO_CONFIRM_MS
-    // as eligible for auto-confirm. See applyAutoConfirmIfStale below.
-
-    return { war: next, changed, needsCooldownStamp };
+    // Tentative reports still require the report handler's participant checks.
+    return { war: next, changed: next !== war, needsCooldownStamp: !!next.endedAt };
 }
 
-// True if a challenge has a tentative result that's older than the
-// auto-confirm window and is therefore safe to promote to final on
-// the next report path.
-export function isTentativeAutoConfirmable(ch: ClanChallenge, now: number = Date.now()): boolean {
-    return ch.status === 'accepted'
-        && !!ch.tentativeResult
-        && !!ch.tentativeAt
-        && (now - ch.tentativeAt) >= REPORT_AUTO_CONFIRM_MS;
+/** Call under the war lock. Only an actual ending needs a separate write.
+ * The caller distributes clan XP after releasing the lock. */
+export async function settleElapsedClanWar(rowKey: string, current: ClanWar, now = Date.now()) {
+    const { war, needsCooldownStamp } = applyLazyClanWarExpiry(current, now);
+    if (!needsCooldownStamp || !war.endedAt) return { war, closed: undefined };
+    const cooldownKey = clanWarCooldownKey(...current.clans);
+    const cooldown = await kv.get<number>(cooldownKey);
+    const remaining = Math.ceil((war.endedAt + CLAN_WAR_REMATCH_COOLDOWN_SEC * 1000 - now) / 1000);
+    if (!kv.compareSetMany || !await kv.compareSetMany([
+        { op: 'cas', key: rowKey, expected: current, value: war },
+        ...(remaining > 0 && Number(cooldown ?? 0) < war.endedAt
+            ? [{ op: 'cas' as const, key: cooldownKey, expected: cooldown, value: war.endedAt, ex: remaining }] : []),
+    ])) throw new Error('Clan war closure changed. Retry the same action.');
+    return { war, closed: war };
+}
+
+/** Reconstruct the original warJustEnded flag for a settlement retry.
+ * Shrine matches never award campaign end credit. In an HP war a final
+ * sweep puts cancelled challenges ahead of the last hit in history. */
+export function challengeEndedClanWar(war: ClanWar, challenge: ClanChallenge): boolean {
+    if (war.campaign || !war.endedAt || !war.winnerClan || challenge.status !== 'completed'
+        || !challenge.result || challenge.result === 'draw' || challenge.completedAt !== war.endedAt) return false;
+    const last = war.completedChallenges.find(entry => entry.status !== 'cancelled');
+    const loser = war.clans.find(name => name !== war.winnerClan);
+    return last?.id === challenge.id && !!loser && war.hp[loser] === 0;
 }
 
 // Apply a confirmed result: HP damage based on the challenge's mode
 // tier, move the challenge to completed history, check for war end.
-// Shared between report.ts (player-driven path) and tilecards.ts
+// Shared between report.ts (dispute resolution) and tilecards.ts
 // (server-driven game outcome). Caller is responsible for kv.set'ing
 // the result and stamping the rematch cooldown when warJustEnded.
 export function applyFinalResult(war: ClanWar, ch: ClanChallenge, result: ChallengeResult, now: number): { war: ClanWar; completed: ClanChallenge; warJustEnded: boolean } {
+    war = withChallengeLists(war);
     if (war.campaign) {
         if (!ch.campaignMatchId) throw new Error('Campaign result requires a server-admitted match.');
         const settled = completeClanWarMatch(war.campaign, ch.campaignMatchId, result, now);
@@ -458,7 +434,7 @@ export function applyFinalResult(war: ClanWar, ch: ClanChallenge, result: Challe
         ...war,
         hp: updatedHp,
         pendingChallenges: war.pendingChallenges.filter(c => c.id !== ch.id),
-        completedChallenges: [completed, ...war.completedChallenges].slice(0, MAX_COMPLETED_HISTORY),
+        completedChallenges: [completed, ...war.completedChallenges],
         updatedAt: now,
     };
 
@@ -474,6 +450,8 @@ export function applyFinalResult(war: ClanWar, ch: ClanChallenge, result: Challe
     if (warJustEnded && losingClan) {
         const wc = next.clans.find(c => c !== losingClan)!;
         next = finalizeClanWarEnd(next, { endedAt: now, winnerClan: wc, reason: 'hp-zero' });
+    } else {
+        next.completedChallenges = next.completedChallenges.slice(0, MAX_COMPLETED_HISTORY);
     }
     return { war: next, completed, warJustEnded };
 }
@@ -484,6 +462,7 @@ export function applyFinalResult(war: ClanWar, ch: ClanChallenge, result: Challe
 // mode for pending/queuing challenges — the names appear once status
 // flips to 'accepted' (battle is committed and anonymity ends).
 export function redactClanWarForViewer(war: ClanWar, viewerClan: string, viewerName = '', now = Date.now(), scoutLevel = 0): ClanWar & { campaignView?: ClanWarCampaignView } {
+    war = withChallengeLists(war);
     const redactedPending = war.pendingChallenges.map(ch => {
         if (ch.status !== 'pending' && ch.status !== 'queuing') return ch;
         // Caller is on the sending side → see everything.

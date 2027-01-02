@@ -85,7 +85,7 @@ describe("legacy account recovery classification", () => {
         // requiring a token here rejects correct passwords.
         assert.match(
             loginSource,
-            /data\.ok === true\s*\?\s*\{ status: "ok", token: data\.token \?\? undefined, \.\.\.\(data\.name \? \{ name: data\.name \} : \{\}\) \}/,
+            /if \(data\.ok !== true \|\| data\.error \|\|[\s\S]*?return \{ status: "rejected",[\s\S]*?result = \{ status: "ok", token: data\.token \?\? undefined, \.\.\.\(data\.name \? \{ name: data\.name \} : \{\}\) \}/,
             "login must not require a session token to accept a verified password",
         );
         assert.doesNotMatch(
@@ -98,7 +98,7 @@ describe("legacy account recovery classification", () => {
         // either, so it must be named rather than reported as a bad credential.
         assert.match(
             loginSource,
-            /if \(body\.passwordless\) \{[\s\S]*?status: "passwordless"/,
+            /if \(body\.passwordless === true\) \{[\s\S]*?status: "passwordless"/,
             "an account that signs in another way must not be told its password is incorrect",
         );
 

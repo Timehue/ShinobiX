@@ -19,9 +19,9 @@ export function rankedBattlePresentationPets(character: Character | undefined,
 /** Pet Arena fights with the player's real companions (owner ruling
  *  2026-10-26). The picker lists every carried pet; the reasons mirror the
  *  server's chooseArenaPets, which has the final word. */
-export function arenaCarriedRoster(character?: Character): { pet: Pet; unavailable: string | null }[] {
+export function arenaCarriedRoster(character?: Character, parents?: ReadonlySet<string>): { pet: Pet; unavailable: string | null }[] {
     if (!character) return [];
-    const breeding = activeClientBreedingParentIds(character);
+    const breeding = parents ?? activeClientBreedingParentIds(character);
     return activeCarriedPets(character).map(pet => ({ pet,
         unavailable: pet.expedition ? 'On expedition' : breeding.has(pet.id) ? 'In the hatchery' : null }));
 }

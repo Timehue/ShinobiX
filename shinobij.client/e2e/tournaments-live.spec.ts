@@ -37,13 +37,34 @@ test('production app boot resumes a tournament into Arena District and keeps its
     }, { player, patch: LATEST_PATCH_NOTE?.version ?? '' });
     await page.goto('http://127.0.0.1:5198/#/worldMap', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.app-shell[data-screen="arenaDistrict"]')).toBeVisible({ timeout: 60_000 });
-    await page.getByRole('button', { name: 'Enter tournament match' }).click();
+    let opens = 0, results = 0;
+    await page.route('**/api/tournaments/event', async route => {
+        const action = route.request().method() === 'POST' ? route.request().postDataJSON().action : '';
+        if (action !== 'battle' && action !== 'settle') return route.continue();
+        const response = await route.fetch();
+        const json = await response.json();
+        // Interrupt the browser handoff only. The saved round and the
+        // player's acknowledgment on the real local server remain intact.
+        if (action === 'battle' && ++opens === 1) json.match.binding.bracketMatchId = 'earlier-round';
+        if (action === 'settle' && ++results === 1) json.match.settlement.acknowledgements = [];
+        return route.fulfill({ response, json });
+    });
+    const enter = page.getByRole('button', { name: 'Enter tournament match' });
+    await enter.click();
+    await expect(page.getByText(/Could not confirm a battle for this tournament round/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /1v1 Tournament/ })).toHaveCount(0);
+    await enter.click();
     await expect(page.getByRole('heading', { name: /1v1 Tournament/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ranked', exact: true, includeHidden: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Forfeit', exact: true }).click();
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Return to Tournament' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Return to Tournament' }).click();
+    const leave = page.getByRole('button', { name: 'Return to Tournament' });
+    await expect(page.getByText(/Could not confirm your tournament result/)).toBeVisible();
+    await expect(leave).toBeDisabled();
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(leave).toBeEnabled();
+    expect([opens, results]).toEqual([2, 2]);
+    await leave.click();
     await expect(page.getByRole('heading', { name: /1v1 Tournament/ })).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('shinobix:towerRunId'))).toBeNull();
 });
@@ -187,7 +208,8 @@ for (const won of [true, false]) {
         await page.getByRole('button', { name: 'Ranked', exact: true }).click();
         await expect(page.getByTestId('ranked-2v2-ready')).toBeVisible();
         await page.getByRole('button', { name: 'Ready up', exact: true }).click();
-        await expect(page.getByRole('heading', { name: '2v2 Ranked 2v2', exact: true })).toBeVisible();
+        const battleHeading = page.getByRole('heading', { level: 1, name: 'Ranked 2v2', exact: true });
+        await expect(battleHeading).toBeVisible();
         for (const name of won ? ['sora', 'yuki'] : ['akira', 'ren']) {
             const response = await request.get(`/api/towers/pvp-state?playerName=${name}&matchId=${match.matchId}`, { headers: headers[name] });
             const current = (await response.json()).match;
@@ -206,7 +228,7 @@ for (const won of [true, false]) {
         await leave.click();
         const queue = page.getByTestId('ranked-2v2-panel');
         await expect(queue.getByRole('button', { name: 'Find ranked match' })).toBeEnabled();
-        await expect(page.getByRole('heading', { name: '2v2 Ranked 2v2', exact: true })).toHaveCount(0);
+        await expect(battleHeading).toHaveCount(0);
         await expect.poll(() => page.evaluate(() => localStorage.getItem('shinobix:towerRunId'))).toBeNull();
         await queue.getByRole('button', { name: 'Find ranked match' }).click();
         await expect(queue).toContainText('Searching for a pair');

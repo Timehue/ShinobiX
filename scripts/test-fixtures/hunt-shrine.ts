@@ -4,7 +4,9 @@ import { relevelAiProfile, type RelevelableProfile } from '../../api/_ai-level-c
 import { STAT_KEYS, maxHpForLevel, maxChakraForLevel, maxStaminaForLevel } from '../../api/_xp-engine.js';
 import { jutsuLevelCapForLevel } from '../../api/combat-core/formulas.js';
 import { hexDistance, hexNeighbors } from '../../api/combat-core/grid.js';
-import { isCombatStatusActive } from '../../api/combat-core/statuses.js';
+import { hasCombatStatus, isCombatStatusActive } from '../../api/combat-core/statuses.js';
+import { elementalSealBlocks } from '../../api/combat-core/resolve-jutsu-action.js';
+import { adjustedApCost } from '../../api/combat-core/resources.js';
 import { buildHollowGateSoloPveEncounter } from '../../api/hollow-gate/_encounter.js';
 import { createHollowGateCombatBinding, type HollowGateCombatKind } from '../../api/hollow-gate/_combat-session.js';
 import type { HollowGateRunToken } from '../../api/hollow-gate/_run-token.js';
@@ -76,13 +78,19 @@ export function simulateBalance(source:SoloPveSession,sustain:boolean,choices:{o
             .sort((a,c)=>hexDistance(player.pos,a.pos,width)-hexDistance(player.pos,c.pos,width) || a.id.localeCompare(c.id))[0] ?? s.enemy;
         const cds=b ? ('cooldowns' in player ? player.cooldowns as Record<string,number> : {}) : s.cooldowns.player;
         const ap=b?.activeAp ?? s.ap.player;
+        const round=b?.round ?? s.round;
+        const cost=(base:number)=>adjustedApCost(base, {
+            lagged:hasCombatStatus(player.statuses,'Lag',round),
+            overclocked:hasCombatStatus(player.statuses,'Overclock',round),
+        });
+        const kit=(player.character.jutsu as SoloPveJutsu[]).filter(j=>!elementalSealBlocks(j.element,player.statuses,round));
         if(b&&choices.useCounters) {
             const active=(t:Parameters<typeof isCombatStatusActive>[0])=>isCombatStatusActive(t,b.round);
             // Finish an obviously wounded opponent before spending a turn on
             // recovery. The same resolver decides whether the hit is lethal.
             if(foe.hp<=foe.maxHp*.4) {
                 const finishers:SoloPveAction[]=[{type:'huntAction',action:{type:'attack',targetId:'id' in foe?String(foe.id):''}},
-                    ...(player.character.jutsu as SoloPveJutsu[]).filter(j=>Number(j.effectPower)>1&&Number(j.ap)<=ap
+                    ...kit.filter(j=>Number(j.effectPower)>1&&cost(Number(j.ap))<=ap
                         &&hexDistance(player.pos,foe.pos,width)<=Number(j.range??1)).map(j=>({type:'huntAction' as const,
                         action:{type:'jutsu' as const,jutsuId:j.id,targetId:'id' in foe?String(foe.id):''}}))];
                 let finish:ReturnType<typeof applySoloPveAction>|undefined;
@@ -95,11 +103,11 @@ export function simulateBalance(source:SoloPveSession,sustain:boolean,choices:{o
                     if(!result.applied||!next||next.round!==b.round||next.turnQueue[next.activeIndex]!==('id' in player?String(player.id):'')) continue;
                     for(const followup of finishers) {
                         if(followup.type!=='huntAction')continue;
-                        if(followup.action.type==='attack'&&next.activeAp<40)continue;
+                        if(followup.action.type==='attack'&&next.activeAp<cost(40))continue;
                         if(followup.action.type==='jutsu') {
                             const jutsuId=followup.action.jutsuId;
                             const move=(player.character.jutsu as SoloPveJutsu[]).find(j=>j.id===jutsuId);
-                            if(!move||Number(move.ap)>next.activeAp)continue;
+                            if(!move||cost(Number(move.ap))>next.activeAp)continue;
                         }
                         const final=applySoloPveAction(result.session,followup);
                         if(final.applied&&final.session.outcome==='win'){finish=result;break;}
@@ -127,14 +135,13 @@ export function simulateBalance(source:SoloPveSession,sustain:boolean,choices:{o
                 s=accepted.result.session;minHp=Math.min(minHp,s.player.hp);continue;
             }
         }
-        const kit=player.character.jutsu as SoloPveJutsu[];
-        const casts=kit.filter(j=>(cds[j.id] ?? 0)<=0 && Number(j.ap ?? 40)<=ap
+        const casts=kit.filter(j=>(cds[j.id] ?? 0)<=0 && cost(Number(j.ap ?? 40))<=ap
             && player.chakra>=Number(j.chakraCost ?? 0) && player.stamina>=Number(j.staminaCost ?? 0)
             && hexDistance(player.pos,foe.pos,width)<=Number(j.range ?? 1));
         const attacks=casts.filter(j=>Number(j.effectPower)>0 && Number(j.ap)>=60);
         const attack=choices.reverseDamage ? attacks.at(-1) : attacks[0];
         const debuff=choices.openingDebuff ? casts.find(j=>j.target==='OPPONENT' && !Number(j.effectPower)
-            && (!attack||Number(j.ap??40)+Number(attack.ap??60)<=ap)
+            && (!attack||cost(Number(j.ap??40))+cost(Number(attack.ap??60))<=ap)
             && j.tags?.some(t=>['Increase Damage Taken','Ignition','Poison','Decrease Damage Given'].includes(t.name)
                 && !foe.statuses.some(s=>s.name===t.name && s.rounds>0))) : undefined;
         const support=sustain
@@ -144,7 +151,7 @@ export function simulateBalance(source:SoloPveSession,sustain:boolean,choices:{o
         let action:SoloPveAction;
         if(jutsu) action=b ? {type:'huntAction',action:{type:'jutsu',jutsuId:jutsu.id,targetId:foe===s.enemy?'':('id' in foe?String(foe.id):'')}}
             : {type:'jutsu',jutsuId:jutsu.id};
-        else if(hexDistance(player.pos,foe.pos,width)<=1 && ap>=40) action=b?{type:'huntAction',action:{type:'attack',targetId:'id' in foe?String(foe.id):''}}:{type:'basicAttack'};
+        else if(hexDistance(player.pos,foe.pos,width)<=1 && ap>=cost(40)) action=b?{type:'huntAction',action:{type:'attack',targetId:'id' in foe?String(foe.id):''}}:{type:'basicAttack'};
         else {
             // Use the learned, affordable mobility before spending an entire
             // opening on basic steps. Keep enough AP for the ranged follow-up.
@@ -152,7 +159,7 @@ export function simulateBalance(source:SoloPveSession,sustain:boolean,choices:{o
                 && player.chakra>=Number(j.chakraCost??0)&&player.stamina>=Number(j.staminaCost??0));
             const attacksInKit=kit.filter(j=>Number(j.effectPower)>0&&Number(j.ap)>=60);
             const desiredRange=Math.max(1,...attacksInKit.map(j=>Number(j.range??1)));
-            const landing=flicker&&ap>=Number(flicker.ap??20)+Math.min(...attacksInKit.map(j=>Number(j.ap)))
+            const landing=flicker&&ap>=cost(Number(flicker.ap??20))+Math.min(...attacksInKit.map(j=>cost(Number(j.ap))))
                 ? Array.from({length:width*(b?.map.height??10)},(_,tile)=>tile)
                     .filter(tile=>tile!==player.pos&&tile!==foe.pos&&!(b?.map.blockedTiles??s.environment.blockedTiles).includes(tile)
                         &&!b?.actors.some(a=>a.hp>0&&a.pos===tile)
@@ -166,7 +173,7 @@ export function simulateBalance(source:SoloPveSession,sustain:boolean,choices:{o
             const tile=hexNeighbors(player.pos,width,b?.map.height ?? 10).filter(t=>t!==foe.pos && !(b?.map.blockedTiles ?? s.environment.blockedTiles).includes(t)
                 && !b?.actors.some(a=>a.hp>0 && a.pos===t))
                 .sort((a,c)=>hexDistance(a,foe.pos,width)-hexDistance(c,foe.pos,width) || a-c)[0];
-            if(ap>=30 && tile!==undefined && hexDistance(tile,foe.pos,width)<hexDistance(player.pos,foe.pos,width))
+            if(ap>=cost(30) && tile!==undefined && hexDistance(tile,foe.pos,width)<hexDistance(player.pos,foe.pos,width))
                 action=b?{type:'huntAction',action:{type:'move',tile}}:{type:'move',tile};
             else action=b?{type:'huntAction',action:{type:'wait'}}:{type:'wait'};
         }

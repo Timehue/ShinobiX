@@ -83,7 +83,7 @@ export type LadderEntry = {
     updatedAt: number;
 };
 
-/** The sealed, heavy defense doc (stored per player per mode, read only on a fight). */
+/** The sealed defense, stored per player and mode. Keep it out of the public ladder. */
 /** The tactical storage key is retained so the Warfront migration preserves
  * rankings and sealed rosters. Old lane stances/doctrines are no longer scored. */
 export type DefenseDoc = {
@@ -292,22 +292,29 @@ export const aiIndexOf = (id: string): number => { const n = Number(id.slice(3))
 export type OfferOpponent = { kind: "player" | "ai"; id: string; name: string; village?: string; rank: number | null; summary: PetLite[] };
 const rankOf = (order: LadderEntry[], slug: string): number => order.findIndex((e) => e.slug === slug); // 0-based, -1 = unranked
 
-/**
- * Build the 3-opponent offer for `challenger`: up to OFFER_SIZE humans ranked CLOSE
- * ABOVE within CLIMB_BAND (nearest first), then top up with AI seeds. `aiSummary`
- * maps an AI index → its light summary. `aiPick` chooses the AI fill order (handler
- * passes a rotating/random start so rerolls vary; not result-authoritative).
- */
-export function buildOffer(order: LadderEntry[], challenger: string, aiSummary: (i: number) => OfferOpponent, aiStart: number, excludeId?: string): OfferOpponent[] {
+/** Keep real ranks when a player can no longer field the sealed team. */
+export function rankedOfferCandidates(order: LadderEntry[], challenger: string, excludeId?: string): OfferOpponent[] {
     const my = rankOf(order, challenger);
     const effIdx = my < 0 ? order.length : my;                  // unranked sits just below the lowest human
     const offer: OfferOpponent[] = [];
-    for (let i = effIdx - 1; i >= 0 && offer.length < OFFER_SIZE; i--) {
+    for (let i = effIdx - 1; i >= 0; i--) {
         if (effIdx - i > CLIMB_BAND) break;                     // outside the climb band
         const e = order[i];
         if (e.slug === challenger || e.slug === excludeId) continue;   // skip self + the just-fought opponent (no back-to-back rematch)
         offer.push({ kind: "player", id: e.slug, name: e.name, village: e.village, rank: i + 1, summary: e.summary });
     }
+    return offer;
+}
+
+/**
+ * Build the 3-opponent offer for `challenger`: up to OFFER_SIZE humans ranked CLOSE
+ * ABOVE within CLIMB_BAND (nearest first), then top up with AI seeds. `aiSummary`
+ * maps an AI index → its light summary. `aiStart` chooses the AI fill order (handler
+ * passes a rotating/random start so rerolls vary; not result-authoritative).
+ */
+export function buildOffer(order: LadderEntry[], challenger: string, aiSummary: (i: number) => OfferOpponent, aiStart: number, excludeId?: string, eligible?: ReadonlySet<string>): OfferOpponent[] {
+    const offer = rankedOfferCandidates(order, challenger, excludeId)
+        .filter(player => !eligible || eligible.has(player.id)).slice(0, OFFER_SIZE);
     for (let k = 0; offer.length < OFFER_SIZE && k < AI_SEED_COUNT; k++) {
         const idx = (aiStart + k) % AI_SEED_COUNT;
         if (`ai:${idx}` === excludeId) continue;                       // don't immediately re-offer the just-fought AI either
@@ -420,7 +427,7 @@ export function coliseumScript(attacker: LadderPet, defender: LadderPet, seed: n
 export function resolveLadderWarfront(attacker: DefenseDoc, defender: DefenseDoc, seed: number) {
     type Band = Parameters<typeof runWarfrontRite>[0];
     const band = (defense: DefenseDoc): Band => defense.pets.map((pet, slot) => ({
-        ...toPet(pet), role: pet.role ?? defense.roles[slot] ?? "tracker",
+        ...toPet(pet), role: pet.role ?? defense.roles?.[slot] ?? "tracker",
     })) as unknown as Band;
     return runWarfrontRite(band(attacker), band(defender), seed, ladderWarfrontPlan(attacker), ladderWarfrontPlan(defender));
 }

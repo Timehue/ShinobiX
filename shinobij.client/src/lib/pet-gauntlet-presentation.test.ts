@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveCombatBodyYaw } from "./pet-combat-performance";
-import { gauntletPetPresentationKey, gauntletTeamFacing, resolveGauntletBoardQuality } from "./pet-gauntlet-presentation";
+import { buyOffer, rerollShop, startGauntletRun } from "./pet-gauntlet";
+import { gauntletRecruitReserve, gauntletGoodsLimit, gauntletResultTitle, gauntletPetPresentationKey, gauntletTeamFacing, resolveGauntletBoardQuality } from "./pet-gauntlet-presentation";
 import { PET_VISUAL_QUALITY_PRESETS } from "./pet-visual-quality";
 
 test("both Gauntlet teams face through the centre line", () => {
@@ -30,4 +31,32 @@ test("model-heavy mobile Gauntlet rounds use the crash-resistant preset", () => 
     assert.equal(resolveGauntletBoardQuality(PET_VISUAL_QUALITY_PRESETS.medium, 8, 1280, 4).id, "low");
     assert.equal(resolveGauntletBoardQuality(PET_VISUAL_QUALITY_PRESETS.high, 5, 430, 4).id, "high");
     assert.equal(resolveGauntletBoardQuality(PET_VISUAL_QUALITY_PRESETS.medium, 8, 1280, 8).id, "medium");
+});
+
+test("Rare Goods follow account claims independently of the daily Ryo limit", () => {
+    const character = { petGauntletPremiumDate: "2026-12-26", petGauntletFateClaimed: true };
+    const endOfDay = new Date("2026-12-26T23:59:59.999Z");
+    assert.equal(gauntletGoodsLimit(character, "fateShard", true, endOfDay), "Claimed today");
+    assert.equal(gauntletGoodsLimit(character, "boneCharm", true, endOfDay), null);
+    assert.equal(gauntletGoodsLimit({ ...character, petGauntletBoneClaimed: true }, "boneCharm", true, endOfDay), "Claimed today");
+    assert.equal(gauntletGoodsLimit(character, "fateShard", true, new Date("2026-12-27T00:00:00Z")), null);
+    assert.equal(gauntletGoodsLimit({}, "fateShard", false, endOfDay), "Practice");
+    assert.equal(gauntletGoodsLimit(character, "boneCharm", false, endOfDay), "Practice");
+});
+
+test("surviving the final opponent without the last win does not advertise a full clear", () => {
+    const final = { status: "won", roundsCleared: 9, maxRounds: 10 } as const;
+    assert.equal(gauntletResultTitle(final), "Gauntlet Survived");
+    assert.equal(gauntletResultTitle({ ...final, roundsCleared: 10 }), "Gauntlet Cleared!");
+    assert.equal(gauntletResultTitle({ ...final, status: "lost" }), "Run Over");
+});
+test("a first draft always has an affordable recruit after spending optional Valor", () => {
+    for (let seed = 0; seed < 25; seed++) {
+        let run = startGauntletRun(seed);
+        while (run.valor > gauntletRecruitReserve(run)) run = rerollShop(run);
+        const recruit = run.shop.findIndex(offer => offer.cost <= run.valor);
+        assert.ok(recruit >= 0);
+        assert.equal(gauntletRecruitReserve(run), run.valor);
+        assert.equal(gauntletRecruitReserve(buyOffer(run, recruit)), 0);
+    }
 });

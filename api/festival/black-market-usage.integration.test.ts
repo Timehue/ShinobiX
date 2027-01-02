@@ -82,6 +82,13 @@ test('concurrent retries recover one crate, one certificate debit and one counte
     assert.equal(replay.body.character.brokerCertificates, 0);
     assert.equal(replay.body._saveVersion, stored!._saveVersion);
     assert.equal((await call('POST', { ...options, payment: 'ryo' })).status, 409);
+    stored!.character.brokerCrateLedger.receipts.unshift(null);
+    await kv.set(`save:${player}`, stored!);
+    const recovered = await call('POST', options);
+    assert.equal(recovered.status, 200);
+    assert.equal(recovered.body.replayed, true);
+    assert.deepEqual(recovered.body.reward, replay.body.reward);
+    assert.deepEqual(await kv.get(`save:${player}`), stored);
 });
 
 test('distinct simultaneous requests cannot spend the same last certificate', async () => {

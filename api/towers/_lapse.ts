@@ -12,7 +12,7 @@ import { withTowerSessionMutation, type TowerSessionLock } from './_session-muta
 import { isPublicTowerRun, isSpireRun, isTowerRunLapsed, needsTowerLapseReconciliation, readSession, towerRunExpiresAt, writeSession } from './_tower-store.js';
 import type { TowerSession } from './_tower-session.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
-import { settleCaravanCombat, requireCaravan } from '../festival/_caravan.js';
+import { settleCaravanAmbush, requireCaravan } from '../festival/_caravan.js';
 import { settleConsumedItemsForMember } from './_tower-store.js';
 import { applyCompanionUsageCost } from '../solo-pve/_settlement.js';
 
@@ -35,7 +35,7 @@ async function settleCaravanAmbushLapse(session: TowerSession, playerName: strin
             character, session, playerName, now, outcome: 'forfeit', continuousVitals: true, markedSettled,
         });
         bodyWritten = physical.bodyWritten;
-        const next = settleCaravanCombat(applyCompanionUsageCost(physical.character, session.companionUsage), session.runId, false, now);
+        const next = settleCaravanAmbush(applyCompanionUsageCost(physical.character, session.companionUsage), session, actor.name, now);
         return { ok: true as const, character: next, value: true, write: true };
     });
     if (!result.ok) return { ok: false, error: result.error };

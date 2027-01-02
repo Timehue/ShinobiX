@@ -100,6 +100,7 @@ if (process.env.COAST_FULL_WALK === '1') test('walk every coast trail in both di
 for (const [from, entryTile, to, title] of [
     [102, 49, COAST_DOCK.sector, 'follow the painted return trail from the west entrance to the landing'],
     [136, 123, 139, 'walk the painted road past the Cinder Assay patrols'],
+    [148, 49, 146, 'choose Windfast Shelf between the two adjacent west trails'],
 ] as const) test(title, async ({ page, request, context }, info) => {
     test.setTimeout(240_000);
     const trail = coastExits(from).find(exit => exit.destinationSector === to)!;

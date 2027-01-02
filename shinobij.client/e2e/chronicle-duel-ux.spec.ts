@@ -68,7 +68,7 @@ test("duel figures load on both sides and a missing back view uses the matching 
   const matchId = "chronicle-figure-check";
   const session = () => ({ ...projectMatchForViewer(duel, "p1"), matchId, aiDifficulty: "medium" });
   await page.route("**/api/card-clash/sync-progression", route =>
-    json(route, { granted: [], character: save.character, _saveVersion: runtime.currentVersion() }));
+    json(route, { ok: true, granted: [], character: save.character, _saveVersion: runtime.currentVersion() }));
   await page.route("**/api/card-clash/ai-start", route =>
     json(route, { ok: true, matchId, session: session() }));
   await page.route("**/api/card-clash/ai-move", route => {
@@ -176,7 +176,7 @@ test("Reanimation and Guardian's Reversal resolve from their duel controls", asy
   await page.route("**/api/card-clash/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/card-clash/sync-progression") {
-      return json(route, { granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
+      return json(route, { ok: true, granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
     }
     if (path === "/api/card-clash/ai-start") return json(route, { ok: true, matchId, session: session() });
     if (path === "/api/card-clash/ai-move") {
@@ -409,6 +409,7 @@ test("Card Hall AI showdown stays wired and comfortably sized across the device 
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/card-clash/sync-progression") {
       return json(route, {
+        ok: true,
         granted: [],
         character: save.character,
         _saveVersion: runtime.currentVersion(),
@@ -598,7 +599,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
     await page.route("**/api/card-clash/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/api/card-clash/sync-progression") {
-        return json(route, { granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
+        return json(route, { ok: false, error: "Progression offline." }, 503);
       }
       const session = () => ({ ...projection, matchId, aiDifficulty: "medium", aiDeckName: "Veiled Keeper Founding Deck" });
       if (path === "/api/card-clash/ai-start") return json(route, { ok: true, matchId, session: session() });
@@ -629,11 +630,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
     });
 
     await expectUiAuditBoot(page, runtime, "shinobiTiles");
+    await expect(page.getByRole("alert").filter({ hasText: "Progression offline." })).toBeVisible();
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await page.getByRole("button", { name: "Start Showdown vs AI" }).click();
 
     const dock = page.getByRole("group", { name: "Snare response" });
     await expect(dock).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Progression offline/)).toHaveCount(0);
     await expect(dock.getByRole("button", { name: "Activate Smoke Bomb" })).toBeVisible();
     await expect(async () => {
       await expectViewportSafe(page, { horizontalScrollers: [".chronicle-hand"], overlays: [".chronicle-card-detail-panel"] });
@@ -686,7 +689,7 @@ test.describe("Card Clash motion", () => {
     const session = () => ({ ...projectMatchForViewer(duel, "p1"), matchId: "motion-table", aiDifficulty: "medium" });
     await page.route("**/api/card-clash/**", async route => {
       const path = new URL(route.request().url()).pathname;
-      if (path.endsWith("/sync-progression")) return json(route, { granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
+      if (path.endsWith("/sync-progression")) return json(route, { ok: true, granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
       if (path.endsWith("/ai-start")) return json(route, { ok: true, session: session(), matchId: "motion-table" });
       if (path.endsWith("/ai-move")) {
         const result = applyAction(duel, "p1", route.request().postDataJSON() as ChronicleActionIntent);
@@ -776,4 +779,244 @@ test.describe("Card Clash motion", () => {
     await expect(page.locator(".chronicle-zone.fx-awaiting")).toHaveCount(0);
     await expect(page.locator(".chronicle-table[data-cinema], .chronicle-cinema:not([hidden])")).toHaveCount(0);
   });
+});
+
+test("Card Hall recovers a spar after both acceptance replies are lost", async ({ page }) => {
+  const save = uiAuditSave();
+  save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
+  const runtime = await installUiAuditRuntime(page, save);
+  const challengeId = "f88118e1-7f0d-46c8-b9f0-45f7cae2dd73";
+  const matchId = "19149864-b4d5-4267-b8e4-84d2a94908c4";
+  const answers: unknown[] = [], joins: string[] = [];
+  const invite = { id: challengeId, fromName: "Rain Watch", createdAt: Date.now(), expiresAt: Date.now() + 600000 };
+  await page.route("**/api/card-clash/challenge", route => {
+    const body = route.request().postDataJSON();
+    if (body.action === "inbox") {
+      if (!answers.length) return json(route, { challenges: [invite] });
+      return json(route, { challenges: [], ...(body.includeMatch ? { matchId } : {}) });
+    }
+    answers.push(body);
+    return json(route, {});
+  });
+  await page.route("**/api/card-clash/match", route => {
+    const body = route.request().postDataJSON();
+    if (body.action === "join") joins.push(body.matchId);
+    return json(route, { session: { matchId, viewerSide: "p2", status: "awaiting-opponent", joinBy: Date.now() + 90000 } });
+  });
+  await expectUiAuditBoot(page, runtime, "shinobiTiles");
+  await page.getByRole("button", { name: "Free-play PvP", exact: true }).click();
+  await expect(page.getByText("Both players can earn Chronicle Points.")).toBeVisible();
+  await expect(page.getByText("Forfeits and timeouts earn no credit.")).toBeVisible();
+  const inbox = page.locator(".chronicle-spar-invite");
+  await expect(inbox).toContainText("Rain Watch wants to spar.");
+  await inbox.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect(page.locator(".chronicle-spar-challenge [role=alert]")).toContainText("could not confirm");
+  const resume = page.getByRole("button", { name: "Resume showdown", exact: true });
+  await expect(resume).toBeEnabled({ timeout: 30000 });
+  expect(answers).toEqual(Array(2).fill({ name: "AuditNinja", action: "respond", challengeId, decision: "accept" }));
+  expect(joins).toHaveLength(0);
+  await expectViewportSafe(page);
+  await resume.click();
+  await expect(page.getByRole("heading", { name: "Preparing the table" })).toBeVisible();
+  await expect.poll(() => joins).toEqual([matchId]);
+  await expectViewportSafe(page);
+});
+
+test("leaving a live card duel waits for a confirmed forfeit and lets the player retry", async ({ page }) => {
+  const save = uiAuditSave();
+  save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
+  const runtime = await installUiAuditRuntime(page, save);
+  const matchId = "1583da96-cea6-4e53-bbf5-edadca80814f";
+  await page.addInitScript(id => {
+    localStorage.setItem("lastScreen.v1", "cardClashFreePlay");
+    sessionStorage.setItem("cardClashFreePlay.v1", JSON.stringify({ matchId: id }));
+  }, matchId);
+  const deck = CHRONICLE_FIXED_FALLBACK_DECK;
+  const session = projectMatchForViewer(createMatch("AuditNinja", deck, "Rain Watch", deck, () => 0), "p1");
+  const forfeits: string[] = [];
+  await page.route("**/api/card-clash/match", route => {
+    const request = route.request().postDataJSON();
+    if (request.action !== "forfeit") return json(route, { session });
+    forfeits.push(request.matchId);
+    if (forfeits.length === 1) return json(route, { error: "No confirmation" }, 503);
+    if (forfeits.length === 2) return json(route, { session });
+    return json(route, { session: { ...session, status: "complete", winner: "p2" } });
+  });
+  await expectUiAuditBoot(page, runtime, "cardClashFreePlay");
+  const table = page.locator(".chronicle-table");
+  await expect(table).toBeVisible();
+  const leave = async () => {
+    await page.getByRole("button", { name: "Back to Card Hall", exact: true }).filter({ visible: true }).first().click();
+    const confirm = page.getByRole("alertdialog", { name: "Confirm", exact: true });
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await confirm.getByRole("button", { name: "Confirm" }).click();
+  };
+  const warning = page.getByRole("alertdialog", { name: "Forfeit unconfirmed" });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await leave();
+    await expect(warning).toContainText("may still be live");
+    await expect(warning.getByRole("button", { name: "Stay" })).toBeFocused();
+    await expect(warning.getByRole("button", { name: "Leave anyway" })).toBeEnabled();
+    await warning.getByRole("button", { name: "Stay" }).click();
+    await expect(warning).toHaveCount(0);
+    await expect(table).toBeVisible();
+    expect(forfeits).toHaveLength(attempt);
+  }
+  await leave();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "shinobiTiles");
+  await expect(warning).toHaveCount(0);
+  expect(forfeits).toEqual([matchId, matchId, matchId]);
+});
+
+test("An unconfirmed Card Hall forfeit keeps the table available after leaving and reloading", async ({ page }) => {
+    const save = uiAuditSave();
+    save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
+    const runtime = await installUiAuditRuntime(page, save);
+    const deck = CHRONICLE_FIXED_FALLBACK_DECK;
+    const matchId = "cedar-table";
+    const session = { ...projectMatchForViewer(createMatch("AuditNinja", deck, "Rain Watch", deck, () => 0), "p1"), matchId };
+    const moves: string[] = [];
+    let reads = 0;
+    await page.route("**/api/card-clash/sync-progression", route =>
+        json(route, { ok: true, granted: [], character: save.character, _saveVersion: runtime.currentVersion() }));
+    await page.route("**/api/card-clash/ai-start", route => json(route, { ok: true, matchId, session }));
+    await page.route("**/api/card-clash/ai-move", route => {
+        const body = route.request().postDataJSON();
+        moves.push(body.matchId + "/" + body.action);
+        if (body.action === "forfeit") return json(route, { error: "No confirmation" }, 503);
+        if (++reads === 1) return json(route, { ok: true, session: { ...session, p1: { ...session.p1, hand: undefined } } });
+        return json(route, { ok: true, session });
+    });
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const resume = button("Resume interrupted Showdown");
+    await expectUiAuditBoot(page, runtime, "shinobiTiles");
+    await button("Play").click();
+    await button("Start Showdown vs AI").click();
+    await button("Return to Hall").filter({ visible: true }).first().click();
+    await page.getByRole("alertdialog", { name: "Confirm", exact: true }).getByRole("button", { name: "Confirm" }).click();
+    await page.getByRole("alertdialog", { name: "Forfeit unconfirmed" }).getByRole("button", { name: "Leave anyway" }).click();
+    await expect(resume).toBeEnabled();
+    const link = await page.evaluate(() => [
+        sessionStorage.getItem("chronicleAiMatch.v1:auditninja"),
+        sessionStorage.getItem("chronicleAiMatch.v1"),
+    ]);
+    expect(link).toEqual([matchId, null]);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await button("Play").click();
+    await resume.click();
+    await expect(page.getByRole("alert")).toContainText("incomplete");
+    await expect(resume).toBeEnabled();
+    await resume.click();
+    await expect(page.locator(".chronicle-table")).toBeVisible();
+    expect(moves).toEqual(["cedar-table/forfeit", "cedar-table/state", "cedar-table/state"]);
+});
+
+test("random search cleanup protects private spars and a late queue join opens its table once", async ({ page }) => {
+  const save = uiAuditSave();
+  save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
+  const runtime = await installUiAuditRuntime(page, save);
+  const matchId = "47df14a6-e9e0-411a-9201-45c746894368";
+  const leaves: { searchOnly?: boolean }[] = [], joins: string[] = [];
+  let searches = 0;
+  await page.route("**/api/card-clash/challenge", route => json(route, { challenges: [] }));
+  await page.route("**/api/card-clash/queue", route => {
+    const body = route.request().postDataJSON();
+    if (body.action === "leave") {
+      leaves.push(body);
+      return json(route, { inQueue: false, match: null });
+    }
+    if (body.action === "join" && ++searches === 2) {
+      return json(route, { inQueue: false, match: { matchId, opponent: "Rain Watch", p1: false } });
+    }
+    return json(route, { inQueue: true, match: null });
+  });
+  await page.route("**/api/card-clash/match", route => {
+    const body = route.request().postDataJSON();
+    if (body.action === "join") joins.push(body.matchId);
+    return json(route, { session: { matchId, viewerSide: "p2", status: "awaiting-opponent", joinBy: Date.now() + 90000 } });
+  });
+  await expectUiAuditBoot(page, runtime, "shinobiTiles");
+  await page.getByRole("button", { name: "Free-play PvP", exact: true }).click();
+  const find = page.getByRole("button", { name: "Find a Showdown", exact: true });
+  await find.click();
+  await page.getByRole("button", { name: "Cancel search", exact: true }).click();
+  await expect(find).toBeEnabled();
+  await find.click();
+  await expect(page.getByRole("heading", { name: "Preparing the table" })).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => joins).toEqual([matchId]);
+  expect(leaves).toEqual([expect.objectContaining({ searchOnly: true })]);
+  await expectViewportSafe(page);
+});
+
+test("spar inbox recovers after a temporary outage and discards a refresh overtaken by a decline", async ({ page }) => {
+  const save = uiAuditSave();
+  save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
+  const runtime = await installUiAuditRuntime(page, save);
+  const invite = { id: "7eb49504-50f4-4272-9ed7-898923288ea0", fromName: "Rain Watch", createdAt: Date.now(), expiresAt: Date.now() + 600000 };
+  let refreshes = 0, declined = false;
+  let release!: () => void;
+  const held = new Promise<void>(done => { release = done; });
+  await page.route("**/api/card-clash/challenge", async route => {
+    const body = route.request().postDataJSON();
+    if (body.action === "respond") {
+      declined = body.challengeId === invite.id && body.decision === "decline";
+      return json(route, { status: "declined" });
+    }
+    if (++refreshes === 1) return json(route, { error: "Inbox offline" }, 503);
+    const challenges = declined ? [] : [invite];
+    if (refreshes === 3) await held;
+    return json(route, { challenges });
+  });
+  await expectUiAuditBoot(page, runtime, "shinobiTiles");
+  await page.getByRole("button", { name: "Free-play PvP", exact: true }).click();
+  const alerts = page.locator(".chronicle-spar-challenge [role=alert]");
+  const inbox = page.locator(".chronicle-spar-invite");
+  await expect(alerts).toContainText("Inbox offline");
+  await expect(inbox).toContainText("Rain Watch wants to spar.", { timeout: 15000 });
+  await expect(alerts).toHaveCount(0, { timeout: 2000 });
+  try {
+    await expect.poll(() => refreshes, { timeout: 15000 }).toBe(3);
+    await inbox.getByRole("button", { name: "Decline", exact: true }).click();
+    await expect(inbox).toHaveCount(0);
+    expect(declined).toBe(true);
+    await expect.poll(() => refreshes, { timeout: 15000 }).toBeGreaterThan(3);
+  } finally {
+    release();
+  }
+  await expectViewportSafe(page);
+  await expect(inbox).toHaveCount(0);
+});
+
+test("a full storage quota keeps a new free-play table separate from a previous seat", async ({ page }) => {
+  const save = uiAuditSave();
+  save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
+  const runtime = await installUiAuditRuntime(page, save);
+  const matchId = "20841214-e431-4934-bc51-f02ca7960dd6";
+  const oldId = "db3458d2-8be3-409c-897e-3b204b817db1";
+  const seats: string[] = [];
+  await page.addInitScript(previous => {
+    const key = "cardClashFreePlay.v1";
+    sessionStorage.setItem(key, JSON.stringify({ matchId: previous }));
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === sessionStorage && name === key) throw new DOMException("Storage full", "QuotaExceededError");
+      return setItem.call(this, name, value);
+    };
+  }, oldId);
+  await page.route("**/api/card-clash/challenge", route => json(route, { challenges: [], matchId }));
+  await page.route("**/api/card-clash/match", route => {
+    const body = route.request().postDataJSON();
+    if (body.action === "join") seats.push(body.matchId);
+    const table = seats.length === 1 ? oldId : matchId;
+    return json(route, { session: { matchId: table, viewerSide: "p1", status: "awaiting-opponent", joinBy: Date.now() + 90000 } });
+  });
+  await expectUiAuditBoot(page, runtime, "shinobiTiles");
+  await page.getByRole("button", { name: "Free-play PvP", exact: true }).click();
+  await page.getByRole("button", { name: "Resume showdown", exact: true }).click();
+  await expect.poll(() => seats.length).toBe(1);
+  expect(seats).toEqual([matchId]);
+  await page.getByRole("button", { name: "Retry joining battle", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Preparing the table" })).toBeVisible();
+  await expect.poll(() => seats).toEqual([matchId, matchId]);
+  await expect(page.getByRole("button", { name: "Retry joining battle" })).toHaveCount(0);
 });

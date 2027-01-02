@@ -336,3 +336,54 @@ for (const viewport of [{ width: 286, height: 821 }, { width: 360, height: 640 }
         await page.screenshot({ path: test.info().outputPath('login-password.png') });
     });
 }
+
+test('Play receipt prompts can be deferred and retry incomplete replies without claiming twice', async ({ page }) => {
+    // The native callback can precede the lazy host. Use an app user agent
+    // and an offline receipt so the actual queue and confirm dialog handle it.
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'userAgent', { value: navigator.userAgent + ' ShinobiJourneyApp/offline' });
+    });
+    const runtime = await installUiAuditRuntime(page);
+    const purchase = { productId: 'sj_reward_ryo_cache_small', purchaseToken: 'offline-test-receipt-01' };
+    const send = () => page.evaluate(receipt => {
+        window.dispatchEvent(new CustomEvent('shinobiPlayRewardPurchases', { detail: [receipt, receipt] }));
+    }, purchase);
+    const claims: unknown[] = [];
+    const character = runtime.serverSave().character!;
+    await page.route('**/api/play/reward-claim', async route => {
+        claims.push(route.request().postDataJSON());
+        const receipt = {
+            ok: true, rewardLabel: '100 Ryo Cache', granted: true, alreadyOwned: false, acknowledged: true,
+            character: { ...character, ryo: Number(character.ryo) + 100 }, saveVersion: runtime.currentVersion() + 1,
+        };
+        if (claims.length === 1) {
+            // Without the amount, this could be mistaken for a title.
+            await route.fulfill({ json: receipt });
+            return;
+        }
+        runtime.commitServerCharacter(receipt.character, receipt.saveVersion);
+        await route.fulfill({ json: { ...receipt, ryo: 100 } });
+    });
+    await expectUiAuditBoot(page, runtime, 'profile');
+    const prompt = page.getByRole('alertdialog', { name: 'Play Games Reward' });
+    await send();
+    await expect(prompt).toContainText('100 Ryo Cache');
+    await expect(prompt).toContainText(String(character.name));
+    await prompt.getByRole('button', { name: 'Later' }).click();
+    await expect(prompt).toHaveCount(0);
+    expect(claims).toHaveLength(0);
+
+    await send();
+    await prompt.getByRole('button', { name: 'Claim reward' }).click();
+    const retry = page.getByRole('alertdialog').filter({ hasText: 'could not confirm' });
+    await expect(retry).toBeVisible();
+    await expect(page.locator('.game-toast-success')).toHaveCount(0);
+    await retry.getByRole('button', { name: 'OK' }).click();
+    await send();
+    await prompt.getByRole('button', { name: 'Claim reward' }).click();
+    await expect(page.locator('.game-toast-success')).toContainText('100 Ryo added to your wallet');
+    await expect(prompt).toHaveCount(0);
+    const order = { ...purchase, playerName: character.name };
+    expect(claims).toEqual([order, order]);
+    expect(runtime.saveConflictCount()).toBe(0);
+});

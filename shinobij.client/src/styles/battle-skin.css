@@ -5356,6 +5356,70 @@ html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .battle-tab-badge {
             "board panel" !important;
     }
 
+    /* Keep a full row for effects on both short layouts. Only 52px is
+       available inside the smaller fighter card. Use two rows of resources
+       so the values fit even with a shield and a long opponent name. */
+    #combat .combat-layout > .combat-side-hud {
+        grid-template-rows: 13px 12px 12px minmax(0, 1fr) !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        row-gap: 0 !important;
+        padding-block: 1px !important;
+    }
+
+    #combat .combat-side-hud > .combat-hud-header {
+        grid-area: 1 / 1 / 2 / -1 !important;
+    }
+
+    #combat .combat-side-hud > .combat-avatar {
+        display: none !important;
+    }
+
+    #combat .combat-side-hud > .resource-line {
+        display: grid !important;
+        grid-area: auto !important;
+        row-gap: 0 !important;
+        align-content: start !important;
+    }
+
+    #combat .combat-side-hud .hud-bar {
+        height: 3px !important;
+    }
+
+    #combat .combat-side-hud > :is(.combat-mobile-effects, .combat-pending-effects) {
+        grid-area: 4 / 1 / 5 / -1 !important;
+        align-items: center;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0;
+        max-height: none !important;
+        overflow: auto hidden !important;
+        scrollbar-width: none;
+        white-space: nowrap;
+        flex-wrap: nowrap;
+    }
+
+    #combat .combat-side-hud:has(.combat-mobile-effects + .combat-pending-effects) {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) !important;
+        column-gap: 4px !important;
+    }
+    #combat .combat-mobile-effects:has(+ .combat-pending-effects) { grid-column: 1 !important; }
+    #combat .combat-mobile-effects + .combat-pending-effects { grid-column: 2 !important; }
+    #combat .combat-pending-effects > div { flex-wrap: nowrap; }
+    #combat .combat-pending-effects > strong { text-transform: none; letter-spacing: 0; }
+    #combat .combat-pending-effects > strong span { display: none; }
+
+    #combat .combat-side-hud :is(.cme-chip, .pending-effect-pill) {
+        font-size: 9px;
+        line-height: 1.1;
+        padding: 1px 3px;
+        flex-shrink: 0;
+    }
+
+    #combat .combat-mobile-effects:has(+ .combat-pending-effects) :is(.cme-chip, small) {
+        font-size: 8px;
+        gap: 2px;
+    }
+
     /* Retire legacy mobile explicit row pins, including the Solo mission
        `has-action-notice` variant, before assigning the short-layout areas. */
     html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .combat-layout > .combat-main-area > .dual-ap-panel {

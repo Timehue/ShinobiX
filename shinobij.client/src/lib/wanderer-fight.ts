@@ -17,6 +17,10 @@ export type WandererFightSettlement = {
     terminalReason?: import("../../../shared/solo-pve-terminal").SoloPveTerminalReason;
     worldContext: WorldAiFightContext;
     character?: Character | null;
+    /** Provided on live events even when the reply has no character snapshot. */
+    playerName?: string;
+    /** In-memory reference to the existing local marker for this attempt. */
+    presentationAt?: number;
     _saveVersion?: number;
 };
 export const WANDERER_FIGHT_SETTLED_EVENT = "shinobi:world-ai-fight-settled";
@@ -60,6 +64,7 @@ export type WandererFightPresentation = {
     bountyAmount?: number;
     storyReckoningId?: string;
     missionId?: string;
+    chainId?: string;
     /** Bundled/display-only combat portrait. Never used to rebuild identity,
      * stats, rewards, or chain authority; it only survives a tab refresh so a
      * resumed road encounter does not fall back to initials. */
@@ -79,6 +84,7 @@ export function wandererFightPresentationFromContext(
         stage: context.stage,
         sector: context.sector,
         name: context.displayName,
+        ...(context.chainId ? { chainId: context.chainId } : {}),
         nemesis: context.kind === "wanderer" && context.sourceId === "nemesis",
         hunterName: context.kind === "bounty-hunter" ? context.displayName : undefined,
         storyReckoningId: context.kind === "story-reckoning" ? context.sourceId : undefined,
@@ -93,17 +99,71 @@ export function ensureWandererFightPending(
     playerName: string,
     context: WorldAiFightContext,
     enemyAvatar?: string,
-): void {
+): number | undefined {
     try {
         const existing = recoverWandererFightAvatar(playerName, context);
-        localStorage.setItem(
-            WANDERER_PENDING_KEY,
-            JSON.stringify({
-                ...wandererFightPresentationFromContext(playerName, context),
-                ...((enemyAvatar || existing) ? { enemyAvatar: enemyAvatar || existing } : {}),
-            }),
-        );
-    } catch { /* private mode: live settlement still resolves */ }
+        const pending = wandererFightPresentationFromContext(playerName, context);
+        if (enemyAvatar || existing) pending.enemyAvatar = enemyAvatar || existing;
+        localStorage.setItem(WANDERER_PENDING_KEY, JSON.stringify(pending));
+        return pending.at;
+    } catch { return undefined; }
+}
+
+/** A second tab can replace the shared presentation marker before an earlier
+ * fight settles or its turn-in finishes. Match the owner and the encounter at
+ * every handoff, including the callback that removes the marker. */
+export function matchesWandererFightPending(
+    record: Partial<WandererFightPresentation> | null,
+    playerName: string,
+    context: WorldAiFightContext,
+): boolean {
+    return typeof record?.playerName === "string"
+        && !!playerName.trim()
+        && record.playerName.trim().toLowerCase() === playerName.trim().toLowerCase()
+        && record.mode === pendingMode(context)
+        && record.sourceId === context.sourceId
+        && record.stage === context.stage
+        && record.sector === context.sector
+        && (record.chainId === undefined || record.chainId === context.chainId)
+        && (!context.missionId || !record.missionId || record.missionId === context.missionId);
+}
+
+export function isRecentWorldFight(record: Partial<WandererFightPresentation>): boolean {
+    const age = Date.now() - Number(record.at);
+    return age >= 0 && age <= 30 * 60 * 1000;
+}
+
+type PendingWorldFight = WandererFightPresentation & {
+    result?: string;
+    settlement?: WandererFightSettlement;
+};
+
+export function readPendingWorldFight(): PendingWorldFight | null {
+    try {
+        const raw = localStorage.getItem(WANDERER_PENDING_KEY);
+        return raw ? JSON.parse(raw) as PendingWorldFight : null;
+    } catch { return null; }
+}
+
+function sameAttempt(record: PendingWorldFight, settlement: WandererFightSettlement): boolean {
+    return (settlement.presentationAt === undefined || record.at === settlement.presentationAt)
+        && (record.settlement?._saveVersion ?? 0) <= (settlement._saveVersion ?? 0);
+}
+
+/** A live result identifies its own player. A stored result omits the save
+ * and may resume only from the corresponding current presentation. */
+export function settledWandererPresentation(
+    playerName: string,
+    settlement: WandererFightSettlement,
+    stored: PendingWorldFight | null,
+): WandererFightPresentation | null {
+    const owner = settlement.character?.name ?? settlement.playerName;
+    if (owner !== undefined && (typeof owner !== "string" || owner.trim().toLowerCase() !== playerName.trim().toLowerCase())) return null;
+    if (stored && matchesWandererFightPending(stored, playerName, settlement.worldContext)) {
+        if (!sameAttempt(stored, settlement)) return null;
+        if (isRecentWorldFight(stored)) return stored;
+    }
+    return owner ? wandererFightPresentationFromContext(playerName, settlement.worldContext) : null;
 }
 
 /** Recover only the portrait belonging to this exact server-sealed encounter.
@@ -113,30 +173,18 @@ export function recoverWandererFightAvatar(
     playerName: string,
     context: WorldAiFightContext,
 ): string | undefined {
-    try {
-        const raw = localStorage.getItem(WANDERER_PENDING_KEY);
-        if (!raw) return undefined;
-        const record = JSON.parse(raw) as Partial<WandererFightPresentation>;
-        const sameEncounter = record.playerName?.trim().toLowerCase() === playerName.trim().toLowerCase()
-            && record.sourceId === context.sourceId
-            && Number(record.stage) === context.stage
-            && Number(record.sector) === context.sector
-            && Date.now() - Number(record.at ?? 0) <= 30 * 60 * 1000;
-        return sameEncounter && typeof record.enemyAvatar === "string" && record.enemyAvatar.trim()
-            ? record.enemyAvatar
-            : undefined;
-    } catch {
-        return undefined;
-    }
+    const record = readPendingWorldFight();
+    if (!record || !matchesWandererFightPending(record, playerName, context) || !isRecentWorldFight(record)) return undefined;
+    return typeof record.enemyAvatar === "string" && record.enemyAvatar.trim() ? record.enemyAvatar : undefined;
 }
 
 /** Remove presentation recovery only for the account that just reconciled. */
-export function clearWandererFightPending(playerName: string): void {
+export function clearWandererFightPending(playerName: string, context: WorldAiFightContext, expectedAt?: number): void {
     try {
-        const raw = localStorage.getItem(WANDERER_PENDING_KEY);
-        if (!raw) return;
-        const record = JSON.parse(raw) as Partial<WandererFightPresentation>;
-        if (record.playerName?.trim().toLowerCase() !== playerName.trim().toLowerCase()) return;
+        const record = readPendingWorldFight();
+        if (!record || !matchesWandererFightPending(record, playerName, context)) return;
+        if (expectedAt !== undefined && record.at !== expectedAt) return;
+        if (context.chainId && record.settlement?.worldContext?.chainId && record.settlement.worldContext.chainId !== context.chainId) return;
         localStorage.removeItem(WANDERER_PENDING_KEY);
     } catch { /* private mode has no presentation marker to clear */ }
 }
@@ -145,9 +193,10 @@ export function clearWandererFightPending(playerName: string): void {
  * while mounted; the stored copy covers refresh/reconnect presentation recovery. */
 export function stampWandererFightSettlement(settlement: WandererFightSettlement): void {
     try {
-        const raw = localStorage.getItem(WANDERER_PENDING_KEY);
-        if (raw) {
-            const record = JSON.parse(raw) as Record<string, unknown>;
+        const record = readPendingWorldFight();
+        const playerName = settlement.character?.name ?? settlement.playerName;
+        if (record && playerName && matchesWandererFightPending(record, playerName, settlement.worldContext)
+            && sameAttempt(record, settlement)) {
             record.result = settlement.outcome === "win" ? "win" : settlement.outcome === "forfeit" ? "fled" : "loss";
             // The live event carries the authoritative character snapshot. Keep
             // localStorage small and presentation-only: refresh recovery needs the

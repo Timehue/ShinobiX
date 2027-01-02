@@ -167,6 +167,7 @@ describe('Anbu raid: the era war-battle credit', { concurrency: false }, () => {
 
         const retried = await call(raider, { action: 'report', runId });
         assert.equal(retried.status, 200, JSON.stringify(retried.body));
+        assert.equal(retried.body.runId, runId);
         assert.equal(retried.body.won, true);
         assert.equal(retried.body.ryo, RAID_RYO_REWARD, 'the retry answers with the settled reward');
         assert.equal(await ryo(raider), RAID_RYO_REWARD, 'and never pays it again');
@@ -184,6 +185,7 @@ describe('Anbu raid: the era war-battle credit', { concurrency: false }, () => {
 
         const reported = await call(raider, { action: 'report', runId });
         assert.equal(reported.status, 200, JSON.stringify(reported.body));
+        assert.equal(reported.body.runId, runId);
         assert.equal((await readEraContributions()).warBattles, 1);
         assert.equal((await call(raider, { action: 'report', runId })).status, 200);
         assert.equal((await readEraContributions()).warBattles, 1);

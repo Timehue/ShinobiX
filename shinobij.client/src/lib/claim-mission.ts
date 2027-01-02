@@ -12,15 +12,18 @@
  * `gainXp` is injected by the caller (it lives in App.tsx) to avoid a lib→App
  * import cycle — every screen that claims already imports it.
  */
+import { markDailyAiKillFields } from "../../../shared/daily-reset-stamp";
+import { currentDateKey } from "./utils";
 import { applyCurrencyRewards } from "./currency";
-import { markMissionCompleted, markHuntCompleted } from "./character-progress";
-import { currentMonthKey } from "./utils";
+import { DAILY_MISSION_LIMIT } from "../constants/game";
+import { markMissionCompleted, markHuntCompleted, markLifetimeMissionCompleted } from "./character-progress";
 import { notifyFieldTrailStateChanged } from "./field-trail-api";
 import { missionClaimActionScope, startActionDeadline } from "./action-deadline-store";
 import { recordServerConfirmedPlayEvent } from "./google-play-games";
 import { setSharedDailyStatBudget } from "./progression-dials-store";
 import { addItems } from "./inventory";
-import type { Character, CurrencyRewards } from "../types/character";
+import { confirmedEconomySave } from "./economy-request-intent";
+import type { Character, CurrencyRewards, VersionedCharacterCommit } from "../types/character";
 
 export type MissionType = "combat" | "field" | "hunt" | "apex" | "academy-trial" | "academy-checklist";
 
@@ -40,6 +43,7 @@ export type ClaimMissionResult =
         applied: true;
         reward: ClaimReward;
         combat?: { aiProfileId: string; missionKey: string };
+        combatRunId?: string;
         completion: "daily" | "total" | "none" | "hunt";
         /** The shared daily stat-point budget after a hunt / field claim. */
         statBudget?: { day: string; spent: number; cap: number };
@@ -51,9 +55,12 @@ export type ClaimMissionResult =
     | {
         ok: true;
         applied: false;
+        character?: Character;
+        _saveVersion?: number;
         reason: string;
         error?: string;
         requiredLevel?: number;
+        requiredRank?: string;
         playerLevel?: number;
         requiredSystem?: string;
         requiredProfession?: string;
@@ -69,12 +76,36 @@ export type ClaimMissionResult =
 export type ClaimMissionHttpFailure = {
     ok: false;
     status: number;
+    requiredRank?: string;
+    character?: Character;
+    _saveVersion?: number;
     reason?: string;
     code?: string;
     retryAfterMs?: number;
     requestId?: string;
     error?: string;
 };
+
+type AppliedClaim = Extract<ClaimMissionResult, { applied: true }>;
+
+function validPayout(result: AppliedClaim, missionId: string): boolean {
+    const { reward, completion, combat, statBudget } = result;
+    const amount = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+    return ["daily", "total", "hunt", "none"].includes(completion)
+        && !!reward && amount(reward.ryo) && amount(reward.stamina)
+        && (reward.statPoints === undefined || amount(reward.statPoints))
+        && !!reward.currency && typeof reward.currency === "object" && !Array.isArray(reward.currency)
+        && Object.values(reward.currency).every(amount)
+        && (reward.items === undefined || (Array.isArray(reward.items) && reward.items.every(id => typeof id === "string" && !!id)))
+        && (result.combatRunId === undefined || (typeof result.combatRunId === "string" && !!result.combatRunId))
+        && (combat === undefined || (combat?.missionKey === missionId && typeof combat.aiProfileId === "string" && !!combat.aiProfileId))
+        && (statBudget === undefined || (typeof statBudget?.day === "string" && amount(statBudget.spent)
+            && amount(statBudget.cap) && statBudget.spent <= statBudget.cap));
+}
+
+// A recovered combat claim returns the same successful receipt. Only count
+// each run once per session, even if two replies cross in flight.
+const countedRuns = new Set<string>();
 
 export async function postClaimMission(
     playerName: string,
@@ -86,9 +117,11 @@ export async function postClaimMission(
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerName, missionType, missionId }),
+            signal: AbortSignal.timeout(20_000),
         });
         const payload = await r.json().catch(() => null) as Record<string, unknown> | null;
         if (!r.ok) {
+            const pending = payload as ClaimMissionHttpFailure | null;
             const retryAfterMs = Number.isFinite(payload?.retryAfterMs) && Number(payload?.retryAfterMs) > 0
                 ? Math.ceil(Number(payload?.retryAfterMs))
                 : undefined;
@@ -96,7 +129,10 @@ export async function postClaimMission(
             return {
                 ok: false,
                 status: r.status,
+                ...(r.status === 503 && pending?.code === "legacy-delivery-pending" && confirmedEconomySave(pending, playerName)
+                    ? { character: pending.character, _saveVersion: pending._saveVersion } : {}),
                 ...(typeof payload?.reason === "string" ? { reason: payload.reason } : {}),
+                ...(typeof payload?.requiredRank === "string" ? { requiredRank: payload.requiredRank } : {}),
                 ...(typeof payload?.code === "string" || typeof payload?.errorCode === "string"
                     ? { code: typeof payload?.code === "string" ? payload.code : payload.errorCode as string }
                     : {}),
@@ -105,29 +141,42 @@ export async function postClaimMission(
                 ...(typeof payload?.error === "string" ? { error: payload.error } : {}),
             };
         }
-        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-            return { ok: false, status: r.status, reason: "malformed-response", error: "The claim response was malformed." };
+        const result = payload as unknown as Extract<ClaimMissionResult, { ok: true }>;
+        if (result?.ok !== true || (result.applied === false
+            ? typeof result.reason !== "string" || !result.reason
+                || (result.serverProgress !== undefined && (!result.serverProgress
+                    || ![result.serverProgress.exploreCount, result.serverProgress.raidCount].every(value => Number.isSafeInteger(value) && value >= 0)))
+            : result.applied !== true || !validPayout(result, missionId))
+            || (result.character !== undefined && (result.applied || result.character !== null) && !confirmedEconomySave(result, playerName))) {
+            return { ok: false, status: r.status, reason: "malformed-response", error: "Could not confirm the mission reward. Retry to check the claim." };
         }
-        const result = payload as unknown as Exclude<ClaimMissionResult, null>;
-        // Game Stats is a best-effort platform mirror. Count only mission
-        // completions the server says it actually applied; retries, stale
-        // claims, and one-off Academy/tutorial grants must not inflate it.
-        if (result.ok === true && result.applied === true
-            && (result.completion === "daily" || result.completion === "total" || result.completion === "hunt")) {
+        if (!result.applied) return result;
+        const run = result.combatRunId && JSON.stringify([playerName.trim().toLowerCase(), result.combatRunId]);
+        if (result.completion !== "none" && (!run || !countedRuns.has(run))) {
             void recordServerConfirmedPlayEvent("mission_completed", { completion: result.completion });
+            if (run) {
+                countedRuns.add(run);
+                if (countedRuns.size > 128) countedRuns.delete(countedRuns.values().next().value ?? "");
+            }
         }
-        if (missionType === "field" && result?.ok === true && result.applied === true) {
-            notifyFieldTrailStateChanged(playerName, missionId);
-        }
-        // Remember the day's shared stat-point budget for the mission screens
-        // ("Stat points today: 41 / 60").
-        if (result.ok === true && result.applied === true && result.statBudget) {
-            setSharedDailyStatBudget(playerName, result.statBudget);
-        }
+        if (missionType === "field") notifyFieldTrailStateChanged(playerName, missionId);
+        if (result.statBudget) setSharedDailyStatBudget(playerName, result.statBudget);
         return result;
     } catch {
         return null;
     }
+}
+
+/** A lost acknowledgement or interrupted ledger sync can leave the reward
+ * paid even though this request grants nothing. Never add a reward locally. */
+export function recoverMissionClaim(result: NonNullable<ClaimMissionResult>, commit: VersionedCharacterCommit): void {
+    if (result.ok && (result.applied || !["already-claimed", "already-claimed-today", "not-queued", "daily-cap",
+        "server_authoritative_combat_required"].includes(result.reason))) return;
+    if (result.character) commit(result.character, result._saveVersion);
+}
+
+function rankRequirement(rank?: string): string {
+    return rank ? `Requires the rank of ${rank} or higher.` : "You don't meet this mission's rank requirement.";
 }
 
 export function claimHttpFailureMessage(failure: ClaimMissionHttpFailure): string {
@@ -135,16 +184,11 @@ export function claimHttpFailureMessage(failure: ClaimMissionHttpFailure): strin
         const seconds = Math.max(1, Math.ceil((failure.retryAfterMs ?? 1_000) / 1000));
         return `Mission claims are cooling down. Try again in ${seconds}s.`;
     }
+    if (failure.reason === "rank-too-low") return rankRequirement(failure.requiredRank);
     return failure.error ?? "The Mission Hall could not verify that claim.";
 }
 
-/**
- * Commit the full character returned by a modern mission-claim response through
- * the App's monotonic save-version gate. `null` means the rolling-deploy legacy
- * response omitted a character, so the caller may use its reward-mirroring
- * fallback (after separately accepting any echoed save version).
- */
-// Apply the SERVER-computed reward onto the local character.
+/** Mirror an older server's reward only after the caller has accepted its save version. */
 export function applyServerMissionReward(
     character: Character,
     result: Extract<ClaimMissionResult, { applied: true }>,
@@ -169,41 +213,41 @@ export function applyServerMissionReward(
         next = addItems(next, result.reward.items);
     }
     next = applyCurrencyRewards(next, result.reward.currency);
+    const day = currentDateKey();
     if (result.combat) {
         const aiId = result.combat.aiProfileId;
         const missionKey = result.combat.missionKey;
         next = {
             ...next,
             totalAiKills: (next.totalAiKills ?? 0) + 1,
-            dailyAiKills: (next.dailyAiKills ?? 0) + 1,
+            ...markDailyAiKillFields(next, day),
             defeatedAiIds: (next.defeatedAiIds ?? []).includes(aiId) ? (next.defeatedAiIds ?? []) : [...(next.defeatedAiIds ?? []), aiId],
             aiKills: { ...(next.aiKills ?? {}), [aiId]: ((next.aiKills ?? {})[aiId] ?? 0) + 1 },
             pendingCombatMissionClaims: (next.pendingCombatMissionClaims ?? []).filter((key) => key !== missionKey),
         };
     }
     if (result.completion === "daily") {
-        next = markMissionCompleted(next);
+        next = markMissionCompleted(next, day);
     } else if (result.completion === "hunt") {
         // Hunter Guild contract — bumps the independent daily-hunt counter.
         next = markHuntCompleted(next);
     } else if (result.completion === "total") {
         // Counts toward lifetime/clan totals (e.g. the Academy checklist's "first
         // mission" goal) but NOT the daily cap.
-        next = {
-            ...next,
-            clanMissionContrib: (next.clanMissionContrib ?? 0) + 1,
-            totalMissionsCompleted: (next.totalMissionsCompleted ?? 0) + 1,
-            clanContribMonth: currentMonthKey(),
-        };
+        next = markLifetimeMissionCompleted(next);
     }
     if (result.academyTrialClaimed) next = { ...next, academyTrialClaimed: true };
     if (result.academyChecklistClaimed) next = { ...next, academyChecklistClaimed: true };
     return next;
 }
 
-export function claimReasonMessage(reason: string, result?: Extract<ClaimMissionResult, { applied: false }>): string {
+export function claimReasonMessage(reason: string, result?: Extract<ClaimMissionResult, { applied: false }>, huntLimit?: number): string {
     switch (reason) {
-        case "daily-cap": return "Daily mission limit reached (20/20). Resets at midnight UTC.";
+        case "daily-cap": return huntLimit !== undefined
+            ? `Daily hunt limit reached (${huntLimit}/${huntLimit}). Resets at midnight UTC.`
+            : `Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`;
+        case "not-accepted": return "This contract is no longer active. Check the board and accept it again if available.";
+        case "field-run-required": return "The Mission Hall refreshed this field assignment. Check its recorded progress before claiming.";
         case "not-queued": return "Win this mission's battle first.";
         case "missing-progress-receipt":
         case "incomplete-progress-receipt": return "Finish this mission's required field progress first.";
@@ -213,7 +257,7 @@ export function claimReasonMessage(reason: string, result?: Extract<ClaimMission
         case "missing-server-evidence": return "Some of this hunt's tracking wasn't recorded by the server. The trail is hot again. Track and kill the beast once more.";
         case "level": return "You don't meet the level requirement.";
         case "level-too-low": return result?.requiredLevel ? `Unlocks at Level ${result.requiredLevel}.` : "You don't meet this mission's level requirement.";
-        case "rank-too-low": return "You don't meet this mission's rank requirement.";
+        case "rank-too-low": return rankRequirement(result?.requiredRank);
         case "profession-mismatch": return result?.requiredProfession ? `Requires ${result.requiredProfession} profession.` : "This mission requires a different profession.";
         case "profession-rank-too-low": return result?.requiredProfessionRank ? `Requires profession rank ${result.requiredProfessionRank}.` : "Your profession rank is too low for this mission.";
         case "system-locked": return systemLockedMessage(result?.requiredSystem);

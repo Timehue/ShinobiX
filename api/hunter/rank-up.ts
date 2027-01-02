@@ -28,7 +28,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await mutatePlayerSave(playerName, ({ character }) => {
             const ranked = rankUpHunter(character, body.actionId);
             if (!ranked.ok) return { ok: false as const, status: 409, error: ranked.reason };
-            return { ok: true as const, character: ranked.character, value: { alreadyApplied: ranked.alreadyApplied } };
+            return { ok: true as const, character: ranked.character, write: !ranked.alreadyApplied, value: { alreadyApplied: ranked.alreadyApplied } };
         });
         if (!result.ok) {
             return res.status(result.status).json({ error: RANK_UP_REFUSALS[result.error] ?? result.error, errorCode: result.error });

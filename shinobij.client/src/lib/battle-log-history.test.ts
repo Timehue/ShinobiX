@@ -42,6 +42,15 @@ describe("buildActionsFromPveHistory", () => {
 });
 
 describe("buildActionsFromPvpLog", () => {
+    it("ignores a timeout marker for the next unplayed round in a saved duel", () => {
+        const { rounds, actions } = buildActionsFromPvpLog([
+            "--- Round 25 ---", "Mira attacks.", "--- Round 26 ---", "Time limit! It is a draw!",
+        ], "Raiko", "Mira");
+        assert.equal(rounds, 25);
+        assert.ok(actions.length);
+        assert.ok(actions.every(action => action.round <= 25));
+    });
+
     it("tags rounds, groups actions, numbers casts continuously, and counts rounds", () => {
         const log = [
             "--- Round 1 ---",

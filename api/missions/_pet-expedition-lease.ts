@@ -53,7 +53,9 @@ const clamped = (value: unknown, min: number, max: number) => {
  * pet lease. The nested serverSeal is written for new runs; the conservative
  * fallback migrates older leases that predate it.
  */
-export function petExpeditionSealForToken(characterRaw: unknown, token: string, playerName: string): PetExpeditionSeal | null {
+export function petExpeditionSealForToken(
+    characterRaw: unknown, token: string, playerName: string, options: { requireSeal?: boolean } = {},
+): PetExpeditionSeal | null {
     const character = recordOf(characterRaw);
     if (!character || !/^[A-Za-z0-9]+$/.test(token)) return null;
     const pets = Array.isArray(character.pets) ? character.pets as unknown[] : [];
@@ -73,7 +75,7 @@ export function petExpeditionSealForToken(characterRaw: unknown, token: string, 
         const saved = recordOf(expedition.serverSeal);
         const isTamer = character.profession === 'petTamer';
         const maxed = Number(pet.level) >= Number(pet.maxLevel ?? 100);
-        if (!saved && !isTamer && !maxed) return null;
+        if (!saved && (options.requireSeal || (!isTamer && !maxed))) return null;
         return {
             playerName,
             petId: String(pet.id ?? ''),

@@ -47,15 +47,17 @@ type CaptureReward = { destination: 'roster' | 'sanctuary'; pet: Partial<Pet> & 
 async function boot(page: Page, succeeds = true, reward: CaptureReward = {
     destination: 'roster',
     pet: { id: 'standard-1-17500000', name: 'Moonfang', trait: 'Loyal' },
-}) {
+}, wornCount = 0) {
+    const stocked = seals.map((seal) => seal.id === 'beast-seal-worn' && wornCount > 0
+        ? { ...seal, count: wornCount, available: true } : seal);
     await page.route('**/api/pet/wild-binding', async (route) => {
         const body = route.request().postDataJSON() as { action: string };
         const captured = body.action === 'capture';
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-            ok: true, state, wild: captured ? {
-                ...wild, tutorial: succeeds, seals: seals.map((seal) => seal.id === 'beast-seal-reinforced'
+            ok: true, state: captured && succeeds ? { ...state, finished: true, outcome: 'win' } : state, wild: captured ? {
+                ...wild, tutorial: succeeds, seals: stocked.map((seal) => seal.id === 'beast-seal-reinforced'
                     ? { ...seal, count: 0, available: false } : seal),
-            } : { ...wild, tutorial: succeeds },
+            } : { ...wild, tutorial: succeeds, seals: stocked },
             ...(captured ? {
                 capture: { success: succeeds, chance: succeeds ? 100 : 38, sealId: 'beast-seal-reinforced',
                     replayed: false, destination: succeeds ? reward.destination : null,
@@ -127,7 +129,7 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         await expect(page.locator('body')).toHaveAttribute('data-resolved', 'true');
 });
 
-test('a Sanctuary capture without WebGL shows the awarded chromatic form and follows reduced motion', async ({ page }) => {
+async function useBindingFallback(page: Page) {
     await page.addInitScript(() => {
         const original = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof original>) {
@@ -136,6 +138,10 @@ test('a Sanctuary capture without WebGL shows the awarded chromatic form and fol
         } as typeof original;
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+}
+
+test('a Sanctuary capture without WebGL shows the awarded chromatic form and follows reduced motion', async ({ page }) => {
+    await useBindingFallback(page);
     await boot(page, true, { destination: 'sanctuary', pet: {
         id: 'mythic-0-1700000000000', templateId: 'mythic-0', name: 'Eclipse Kitsune',
         trait: 'Aggressive', rarity: 'mythic', paletteVariantId: 'chromatic',
@@ -240,3 +246,114 @@ test('capture retires its effects and repeated encounters release WebGL canvases
     console.log(`wild binding heap after GC (${cycles} cycles): ${heapSamples.map((bytes) => (bytes / 1048576).toFixed(1)).join(', ')} MiB`);
     console.log(`wild binding idle main-thread task time per 500 ms after unmount: ${idleTaskSamples.join(', ')} ms`);
 });
+
+test('a lost seal reply keeps its original throw and a refused forfeit stays actionable without WebGL', async ({ page }) => {
+    await useBindingFallback(page);
+    await boot(page, false, undefined, 4);
+    const attempts: { sealId: string; attemptId: string }[] = [];
+    let forfeits = 0;
+    await page.route('**/api/pet/wild-binding', async route => {
+        const body = route.request().postDataJSON();
+        if (body.action === 'capture') {
+            attempts.push({ sealId: body.sealId, attemptId: body.attemptId });
+            if (attempts.length === 1) return route.fulfill({ json: { ok: true } });
+            if (attempts.length === 2) return route.fulfill({ status: 429, json: { error: 'Slow down.' } });
+        }
+        if (body.action === 'forfeit') {
+            if (++forfeits === 1) return route.fulfill({ status: 409, json: { error: 'The encounter is still resolving.' } });
+            return route.fulfill({ json: { ok: true, state: { ...state, finished: true, outcome: 'loss' } } });
+        }
+        await route.fallback();
+    });
+    await page.getByRole('button', { name: 'Face the wild pet' }).click();
+    const toggle = page.locator('.wild-binding-toggle');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    const worn = page.getByRole('group', { name: 'Beast seals' }).getByRole('button', { name: /Worn/ });
+    await expect(worn).toBeEnabled();
+    // The scrollable region must be reachable before its buttons on a short screen.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('region', { name: 'Binding details' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(worn).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
+    await page.getByRole('button', { name: /Bind with Reinforced Beast Seal/ }).click();
+    await expect(page.getByText(/The throw is unconfirmed/)).toBeInViewport();
+    await expect(page.getByRole('group', { name: 'Beast seals' }).getByRole('button').first()).toBeDisabled();
+    await expect(page.getByText('5 IN PACK')).toBeVisible();
+    const retry = page.getByRole('button', { name: 'Retry same binding' });
+    await expect(retry).toBeFocused();
+    await retry.click();
+    await expect(page.getByText(/Wait a moment, then retry the same seal/)).toBeInViewport();
+    await expect(worn).toBeDisabled();
+    await retry.click();
+    await page.getByRole('button', { name: 'Keep fighting' }).click();
+    await expect(page.getByText('4 IN PACK')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Select another seal' })).toBeDisabled();
+    await expect(worn).toBeFocused();
+    await expect(worn).toHaveAttribute('aria-pressed', 'false');
+    expect(attempts).toHaveLength(3);
+    expect(attempts[1]).toEqual(attempts[0]);
+    expect(attempts[2]).toEqual(attempts[0]);
+    expect(attempts[0].attemptId).toBeTruthy();
+    await page.getByRole('button', { name: 'Hide seals' }).click();
+    await page.getByRole('button', { name: 'Forfeit the battle' }).click();
+    const prompt = page.getByRole('alertdialog', { name: 'Forfeit the battle?' });
+    const concede = prompt.getByRole('button', { name: 'Yes, concede' });
+    await concede.click();
+    await expect(prompt.getByRole('alert')).toHaveText('The encounter is still resolving.');
+    await expect(page.locator('body')).not.toHaveAttribute('data-resolved', 'true');
+    await concede.click();
+    await expect(page.locator('body')).toHaveAttribute('data-resolved', 'true');
+    expect(forfeits).toBe(2);
+});
+
+for (const next of ['start', 'turn', 'forfeit'] as const) {
+    test(`a paid bind is recovered on ${next} without WebGL`, async ({ page }) => {
+        await useBindingFallback(page);
+        await boot(page, false);
+        const destination = next === 'turn' ? 'roster' : 'sanctuary';
+        const attempts: string[] = [];
+        await page.route('**/api/pet/wild-binding', async route => {
+            const body = route.request().postDataJSON();
+            if (body.action === 'capture') {
+                attempts.push(body.attemptId);
+                return route.fulfill({ json: { ok: true } });
+            }
+            if (body.action !== next) return route.fallback();
+            if (next !== 'start') expect(body.pendingAttemptId).toBe(attempts[0]);
+            const pet = { id: state.enemy[0].id, name: wild.name };
+            return route.fulfill({ json: {
+                ok: true, state: { ...state, finished: true, outcome: 'win' },
+                ...(next !== 'forfeit' && { wild }), ...(next === 'turn' && { events: [] }),
+                capture: { success: true, chance: 38, sealId: 'beast-seal-reinforced', replayed: true, destination, pet },
+                character: { name: 'BindingQA', pets: destination === 'roster' ? [pet] : [], itemStacks: [] }, _saveVersion: 3,
+            } });
+        });
+
+        await page.getByRole('button', { name: 'Face the wild pet' }).click();
+        if (next !== 'start') {
+            await page.getByRole('button', { name: /Bind · best/ }).click();
+            await page.getByRole('button', { name: 'Bind with Reinforced Beast Seal' }).click();
+            await expect(page.getByText(/The throw is unconfirmed/)).toBeVisible();
+            await page.getByRole('button', { name: 'Hide seals' }).click();
+            if (next === 'turn') {
+                await page.getByRole('button', { name: /^Guard\b/ }).click();
+            } else {
+                await page.getByRole('button', { name: 'Forfeit the battle' }).click();
+                await page.getByRole('button', { name: 'Yes, concede' }).click();
+            }
+        }
+        const scene = page.locator('body');
+        await expect(scene).toHaveAttribute('data-outcome', 'captured');
+        await expect(scene).toHaveAttribute('data-destination', destination);
+        await expect(scene).toHaveAttribute('data-version', '3');
+        await expect(page.getByText(destination === 'roster'
+            ? 'Moonfang joined your companions.' : 'Moonfang joined your Sanctuary.')).toBeVisible();
+        expect(attempts).toHaveLength(next === 'start' ? 0 : 1);
+        if (next !== 'start') expect(attempts[0]).toBeTruthy();
+    });
+}

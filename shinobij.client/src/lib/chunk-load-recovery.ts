@@ -1,11 +1,9 @@
 /**
  * One automatic page reload for a lazy chunk that failed to load.
  *
- * A chunk-load error almost always means a stale deploy: this tab's index.html
- * points at hashed chunk URLs the new build no longer serves (server.ts 404s
- * them), and one reload pulls the fresh build. Both error boundaries call
- * reloadOnceForChunkLoadError; when it declines, they show their "A new version
- * is available" card instead.
+ * An older tab can point to a file the server no longer serves. One reload
+ * requests the current files. Both error boundaries use the same guard
+ * and show recovery controls if loading still fails.
  *
  * The guard is the time of the last automatic reload, kept in sessionStorage so
  * it survives the reload itself. A tab reloads automatically at most once per
@@ -27,12 +25,28 @@ const RELOAD_FLAG = "__sj_chunk_reloaded";
  */
 export const CHUNK_RELOAD_WINDOW_MS = 5 * 60_000;
 
+// A browser refresh can cancel a pending screen stylesheet before the old
+// document disappears. A second reload would interrupt the player's own one.
+let leaving: Event | undefined;
+export function trackChunkNavigation(page: EventTarget): void {
+    page.addEventListener("beforeunload", event => { leaving = event; });
+    page.addEventListener("pageshow", () => { leaving = undefined; });
+}
+
 export function isChunkLoadError(err: unknown): boolean {
     const maybeError = err as { name?: unknown; message?: unknown } | null;
     const msg = `${String(maybeError?.name ?? "")} ${String(maybeError?.message ?? "")}`;
     return /ChunkLoadError|Loading chunk|dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(
         msg,
     );
+}
+
+export function chunkLoadNotice(error: Error) {
+    // A slow connection, a missing stylesheet and an older tab can all
+    // reach this card. None of them proves that a new build is available.
+    const heading = /timed out/i.test(error.message) ? "Loading took too long" : "Part of the game didn’t load";
+    const message = "Check your connection, then reload to get the current game files. Changes since your last autosave may be lost.";
+    return { heading, message };
 }
 
 export function clearChunkReloadFlag(): void {
@@ -53,7 +67,7 @@ export function reloadClearingChunkFlag(): void {
 }
 
 export function reloadOnceForChunkLoadError(err: unknown, now: number = Date.now()): boolean {
-    if (!isChunkLoadError(err)) return false;
+    if (!isChunkLoadError(err) || (leaving && !leaving.defaultPrevented)) return false;
     try {
         if (!reloadedWithinWindow(sessionStorage.getItem(RELOAD_FLAG), now)) {
             // Stamp before reloading: a reload without a stored guard could loop.

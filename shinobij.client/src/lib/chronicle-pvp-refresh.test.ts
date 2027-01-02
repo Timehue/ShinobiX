@@ -10,6 +10,7 @@ import {
   acceptChronicleResponse,
   beginChronicleRequest,
   chronicleNextStateRefreshMs,
+  chronicleTableKind,
   createChronicleRequestOrder,
 } from "./chronicle-pvp-refresh";
 
@@ -62,4 +63,25 @@ test("PvP request ordering rejects a slow response after a newer action", () => 
 
   const recoveredPoll = beginChronicleRequest(order);
   assert.equal(acceptChronicleResponse(order, recoveredPoll), true);
+});
+
+test("only recognized waits, completed tables and usable boards replace the duel", () => {
+  const match = createMatch("Akari", CHRONICLE_FIXED_FALLBACK_DECK, "Ren", CHRONICLE_FIXED_FALLBACK_DECK, () => 0, 100);
+  for (const seat of ["p1", "p2"] as const) {
+    const board = projectMatchForViewer(match, seat);
+    assert.equal(chronicleTableKind(board), "board");
+    for (const winner of ["draw", "p1", "p2"]) {
+      assert.equal(chronicleTableKind({ ...board, status: "complete", winner }), "board");
+    }
+    for (const bad of [null, false, {}, { status: "joining" }, { status: "active", p1: {} }, { ...board, status: "complete" },
+      { ...board, p1: null }, { ...board, p2: {} }, { ...board, viewerSide: "p3" }, { ...board, winner: "p2" },
+      { ...board, log: [null] }, { ...board, events: [null] }, { ...board, events: ["hit"] },
+      { ...board, responseWindow: { responder: "p1", expiresAt: 1, eligibleZoneIndexes: 7 } },
+      { ...board, turnStartedAt: undefined }, { ...board, responseWindow: {} }, { ...board, status: "awaiting-target" },
+      { ...board, [seat]: { ...board[seat], hand: undefined } }]) assert.equal(chronicleTableKind(bad), null);
+  }
+  for (const status of ["awaiting-p2", "awaiting-opponent", "awaiting-attacker", "awaiting-defender", "awaiting-target"]) {
+    assert.equal(chronicleTableKind({ status }), "waiting");
+  }
+  for (const status of ["done", "void"]) assert.equal(chronicleTableKind({ status }), "ended");
 });

@@ -32,6 +32,10 @@ for (const width of [1366, 390]) {
         const colors = await caps.locator('.left-caps-value').evaluateAll(elements => elements.map(el => getComputedStyle(el).color));
         expect(colors[0]).toBe(colors[2]);
         expect(colors[2]).not.toBe(colors[3]);
+        const color = (label: string) => cell(label).locator('.left-caps-value').evaluate(el => getComputedStyle(el).color);
+        expect(await color('Explores')).toBe(await color('Fishing'));
+        expect(await color('Mining')).not.toBe(await color('Fishing'));
+        expect(await color('Woodcutting')).toBe(await color('Mining'));
         expect(await caps.evaluate(grid => Array.from(grid.querySelectorAll('.left-caps-label,.left-caps-value')).every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         await caps.screenshot({ path: info.outputPath(`daily-caps-${width}.png`) });

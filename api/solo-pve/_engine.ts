@@ -493,9 +493,9 @@ function playerHasLegalAction(session: SoloPveSession): boolean {
 
     if (canAct(session, 'player', MOVE_AP)
         && hexNeighbors(self.pos).some((tile) => tile !== opponent.pos && !tileBlocked(session, tile))) return true;
-    if (canAct(session, 'player', BASIC_ATTACK_AP)
-        && hexDistance(self.pos, opponent.pos) <= 1
-        && self.stamina >= BASIC_ATTACK_STAMINA) return true;
+    if (!basicAttackBlock(session, 'player', opponent.pos)) return true;
+    const pet = session.enemyCompanion;
+    if (pet && pet.hp > 0 && !basicAttackBlock(session, 'player', pet.pos)) return true;
     if (canAct(session, 'player', BASIC_HEAL_AP)
         && (session.cooldowns.player.basicHeal ?? 0) <= 0
         && self.chakra >= BASIC_HEAL_CHAKRA) return true;
@@ -881,7 +881,7 @@ function runSoloPveCompanionPhase(session: SoloPveSession, owner: SoloPveSide = 
         let ap = 100;
         let actions = 0;
         const moveAp = companionMoveAp(companion.speed, MOVE_AP);
-        while (ap >= moveAp && actions < MAX_ACTIONS && session.status === 'active' && companion.hp > 0) {
+        while (ap >= moveAp && actions < MAX_ACTIONS && session.status === 'active' && companion.hp > 0 && !bossHoldRaised(session)) {
             const move = pickCompanionMove(companion.moves, companion.cooldowns, companion.hp / Math.max(1, companion.maxHp),
                 companion.statuses.some(status => status.kind === 'negative' && !isGroundCombatStatus(status)),
                 companion.signatureReadyAfter === undefined ? undefined : { ordinaryActions: companion.ordinaryActions ?? 0, requiredActions: companion.signatureReadyAfter });
@@ -934,7 +934,7 @@ function runSoloPveCompanionPhase(session: SoloPveSession, owner: SoloPveSide = 
 }
 
 export function endSoloPveTurn(session: SoloPveSession): void {
-    if (session.status !== 'active') return;
+    if (session.status !== 'active' || (session.activeSide === 'enemy' && bossHoldRaised(session))) return;
     if (session.encounter.kind === 'hollow-gate') session.hollowGateRoundLimit = HOLLOW_GATE_SHINOBI_ROUND_LIMIT;
     const current = session.activeSide;
     const before = session.encounter.kind === 'hollow-gate' ? eventSnapshot(session) : null;
@@ -1005,8 +1005,9 @@ function resolveSoloPveTurnEnd(session: SoloPveSession): void {
             session.log.push(`${session.player.name} outlasts the Weekly Boss assault.`);
             return;
         }
+        const roundLimit = hollowGateShinobiRoundLimit(session) ?? MAX_ROUNDS;
         session.round += 1;
-        session.log.push(`--- Round ${session.round} ---`);
+        if (session.round <= roundLimit) session.log.push(`--- Round ${session.round} ---`);
         for (const side of ['player', 'enemy'] as const) {
             const currentShield = fighter(session, side);
             const aged = expireShield(currentShield, session.round);
@@ -1022,7 +1023,7 @@ function resolveSoloPveTurnEnd(session: SoloPveSession): void {
                 session.log.push(`${aged.name}'s shield expires.`);
             }
         }
-        if (session.round > (hollowGateShinobiRoundLimit(session) ?? MAX_ROUNDS)) {
+        if (session.round > roundLimit) {
             session.terminalReason = 'round-limit';
             session.status = 'done';
             session.winner = 'enemy';
@@ -1233,6 +1234,21 @@ function payJutsuResources(session: SoloPveSession, side: SoloPveSide, chakra: n
 
 type DirectActionResult = { applied: boolean; reason?: string; resolution?: CombatResolutionFacts };
 
+// The target changes how damage resolves, but both sides use the same command.
+function basicAttackBlock(session: SoloPveSession, side: SoloPveSide, targetPos: number): string | undefined {
+    if (!canAct(session, side, BASIC_ATTACK_AP)) return 'cannot-act';
+    const actor = fighter(session, side);
+    if (hexDistance(actor.pos, targetPos) > 1) return 'out-of-range';
+    if (actor.stamina < BASIC_ATTACK_STAMINA) return 'no-stamina';
+}
+
+function finishBasicAttack(session: SoloPveSession, side: SoloPveSide, resolution: CombatResolutionFacts): DirectActionResult {
+    const updated = fighter(session, side);
+    setFighter(session, side, { ...updated, stamina: Math.max(0, updated.stamina - BASIC_ATTACK_STAMINA) });
+    spendAction(session, side, BASIC_ATTACK_AP);
+    return { applied: true, resolution };
+}
+
 function resolutionFacts(metadata: ResolveJutsuMetadata): CombatResolutionFacts {
     return {
         rawDamage: metadata.rawDamage,
@@ -1324,7 +1340,9 @@ function resolveDirectAction(session: SoloPveSession, side: SoloPveSide, action:
     const self = fighter(session, side);
     const opponent = fighter(session, otherSide(side));
     if (session.status !== 'active') return { applied: false, reason: 'session-done' };
-    if (session.activeSide !== side) return { applied: false, reason: 'not-your-turn' };
+    if (session.activeSide !== side && !(side === 'player' && action.type === 'abandon' && bossHoldRaised(session))) {
+        return { applied: false, reason: 'not-your-turn' };
+    }
 
     if (action.type === 'summon') {
         const field=side==='player'?'companion':'enemyCompanion';
@@ -1400,23 +1418,18 @@ function resolveDirectAction(session: SoloPveSession, side: SoloPveSide, action:
         return { applied: true };
     }
     if (action.type === 'basicAttack') {
-        if(action.target)return strikeFieldCompanion(session,side,action.target);
-        if (!canAct(session, side, BASIC_ATTACK_AP)) return { applied: false, reason: 'cannot-act' };
-        if (hexDistance(self.pos, opponent.pos) > 1) return { applied: false, reason: 'out-of-range' };
-        if (self.stamina < BASIC_ATTACK_STAMINA) return { applied: false, reason: 'no-stamina' };
+        if (action.target) return strikeFieldCompanion(session, side, action.target);
+        const reason = basicAttackBlock(session, side, opponent.pos);
+        if (reason) return { applied: false, reason };
         const specialty = typeof self.character.specialty === 'string' ? self.character.specialty : 'Ninjutsu';
         const basic: SoloPveJutsu = { id: 'basic-attack', name: 'Basic Attack', type: specialty, effectPower: 10, ap: BASIC_ATTACK_AP, range: 1, tags: [] };
         session.log.push(`${self.name} uses Basic Attack:`);
-        const resolution = resolutionFacts(applyCast(session, side, basic));
-        const updated = fighter(session, side);
-        setFighter(session, side, { ...updated, stamina: Math.max(0, updated.stamina - BASIC_ATTACK_STAMINA) });
-        spendAction(session, side, BASIC_ATTACK_AP);
-        return { applied: true, resolution };
+        return finishBasicAttack(session, side, resolutionFacts(applyCast(session, side, basic)));
     }
     if (action.type === 'basicHeal') {
         if (!canAct(session, side, BASIC_HEAL_AP) || (session.cooldowns[side].basicHeal ?? 0) > 0) return { applied: false, reason: 'cannot-act' };
         if (self.chakra < BASIC_HEAL_CHAKRA) return { applied: false, reason: 'no-chakra' };
-        const amount = Math.max(1, Math.floor(self.maxHp * 0.1));
+        const amount = Math.min(Math.max(0, self.maxHp - self.hp), Math.max(1, Math.floor(self.maxHp * 0.1)));
         setFighter(session, side, { ...self, hp: Math.min(self.maxHp, self.hp + amount), chakra: self.chakra - BASIC_HEAL_CHAKRA });
         session.cooldowns[side].basicHeal = 5;
         spendAction(session, side, BASIC_HEAL_AP);
@@ -1617,8 +1630,12 @@ function directAction(
     side: SoloPveSide,
     action: SoloPveAction,
     opts: SoloPveEngineOptions,
+    mode: 'record' | 'preview' = 'record',
 ): { applied: boolean; reason?: string; event?: SoloPveCombatEvent | SoloPveRejectionEvent } {
-    const before = eventSnapshot(session);
+    // Planner branches use the resolved state, never the replay or achievement
+    // history. Wait and flee keep their full end-of-turn handling below.
+    const preview = mode === 'preview' && action.type !== 'wait' && action.type !== 'flee';
+    const before = preview ? null : eventSnapshot(session);
     const eventRound = session.round;
     const shrineSupport = side === 'enemy' && isShrineSupportAction(session, action);
     const identity = actionIdentity(session, side, action);
@@ -1626,6 +1643,7 @@ function directAction(
     const logStart = session.log.length;
     const result = resolveDirectAction(session, side, action, opts);
     if (!result.applied) {
+        if (!before) return result;
         const after = eventSnapshot(session);
         return {
             ...result,
@@ -1663,6 +1681,12 @@ function directAction(
     // event and nothing overwrites it.
     guardBossHoldLethal(session);
     syncSoloPveBossForms(session);
+
+    if (!before) {
+        // Further actions in this branch use the next sequence for effect IDs.
+        session.eventSeq++;
+        return result;
+    }
 
     const actionLog = session.log.slice(logStart);
     const vfx = jutsuVfx(
@@ -1739,16 +1763,24 @@ function aiTileForJutsu(session: SoloPveSession, jutsu: SoloPveJutsu): number | 
     }
     const range = Math.max(1, Number(jutsu.range) || 4);
     const method = normalizedMethod(jutsu);
-    const tiles = Array.from({ length: GRID_W * GRID_H }, (_, tile) => tile)
-        .filter((tile) => validOpenTile(session, 'enemy', tile, range))
-        .sort((a, b) => {
-            const aCatches = method === 'AOE_CIRCLE' ? Number(hexNeighbors(a).includes(session.player.pos)) : Number(hexDistance(a, session.player.pos) <= (method === 'AOE_SPIRAL' ? SPIRAL_RADIUS : 1));
-            const bCatches = method === 'AOE_CIRCLE' ? Number(hexNeighbors(b).includes(session.player.pos)) : Number(hexDistance(b, session.player.pos) <= (method === 'AOE_SPIRAL' ? SPIRAL_RADIUS : 1));
-            return bCatches - aCatches
-                || hexDistance(a, session.player.pos) - hexDistance(b, session.player.pos)
-                || a - b;
-        });
-    return tiles[0];
+    // Rank by hit, distance and then tile number. Visiting tiles in index
+    // order keeps the first tie without sorting or repeatedly tracing a ring.
+    let best: number | undefined;
+    let bestHit = -1;
+    let bestDistance = Infinity;
+    for (let tile = 0; tile < GRID_W * GRID_H; tile++) {
+        if (!validOpenTile(session, 'enemy', tile, range)) continue;
+        const distance = hexDistance(tile, session.player.pos);
+        const hit = Number(method === 'AOE_CIRCLE' ? hexNeighbors(tile).includes(session.player.pos)
+            : distance <= (method === 'AOE_SPIRAL' ? SPIRAL_RADIUS : 1));
+        if (hit > bestHit || (hit === bestHit && distance < bestDistance)) {
+            best = tile;
+            bestHit = hit;
+            bestDistance = distance;
+            if (hit && distance === 1) break; // The occupied player tile is never open.
+        }
+    }
+    return best;
 }
 
 type AiJutsuCandidate = { jutsu: SoloPveJutsu; tile?: number; score: number };
@@ -1976,7 +2008,7 @@ function enemyMoveTowardPlayerAction(session: SoloPveSession): SoloPveAction | n
     if (prefersAiGapClosingMovement(jutsuList(session.enemy), hexDistance(session.enemy.pos, session.player.pos))) return null;
     if (!canAct(session, 'enemy', MOVE_AP)) return null;
     const candidates = hexNeighbors(session.enemy.pos)
-        .filter((tile) => tile !== session.player.pos && !session.environment.blockedTiles.includes(tile))
+        .filter((tile) => validOpenTile(session, 'enemy', tile, 1))
         .sort((a, b) => hexDistance(a, session.player.pos) - hexDistance(b, session.player.pos));
     const tile = candidates[0];
     if (tile === undefined || hexDistance(tile, session.player.pos) >= hexDistance(session.enemy.pos, session.player.pos)) return null;
@@ -2164,11 +2196,14 @@ function enemyActsOnCompanion(session: SoloPveSession): boolean {
     return directAction(session,'enemy',{type:'basicAttack',target:'companion'},{}).applied;
 }
 
-function strikeFieldCompanion(session:SoloPveSession,side:SoloPveSide,target:'companion'|'enemyCompanion'):DirectActionResult {
-    const attacker=fighter(session,side),companion=session[target];
-    if(target!==(side==='player'?'enemyCompanion':'companion')||!companion||companion.hp<=0)return {applied:false,reason:'invalid-target'};
-    if(!canAct(session,side,BASIC_ATTACK_AP))return {applied:false,reason:'cannot-act'};
-    if(hexDistance(attacker.pos,companion.pos)>1)return {applied:false,reason:'out-of-range'};
+function strikeFieldCompanion(session: SoloPveSession, side: SoloPveSide, target: 'companion' | 'enemyCompanion'): DirectActionResult {
+    const attacker = fighter(session, side);
+    const companion = session[target];
+    if (target !== (side === 'player' ? 'enemyCompanion' : 'companion') || !companion || companion.hp <= 0) {
+        return { applied: false, reason: 'invalid-target' };
+    }
+    const reason = basicAttackBlock(session, side, companion.pos);
+    if (reason) return { applied: false, reason };
     const level = Number(attacker.character.level ?? 1);
     const fraction = level >= 80 ? 0.3 : level >= 40 ? 0.26 : 0.22;
     let damage = companion.defense === undefined
@@ -2190,14 +2225,13 @@ function strikeFieldCompanion(session:SoloPveSession,side:SoloPveSide,target:'co
     companion.shield -= blocked;
     damage -= blocked;
     companion.hp = Math.max(0, companion.hp - damage);
-    spendAction(session, side, BASIC_ATTACK_AP);
     session.log.push(`${attacker.name} attacks ${companion.name} for ${damage} damage${blocked ? ` (${blocked} blocked)` : ''}.`);
     reviveSoloCompanion(session, companion);
     if (companion.hp <= 0) {
         session.log.push(`${companion.name} is knocked out. The fight continues.`);
         session[target] = undefined;
     }
-    return {applied:true,resolution:{rawDamage:resolvedDamage,resolvedDamage}};
+    return finishBasicAttack(session, side, { rawDamage: resolvedDamage, resolvedDamage });
 }
 
 // ── Standard-PvE enemy turn (docs/pve-ai.md, ./_ai-turn-policy.ts) ────────
@@ -2348,9 +2382,19 @@ function plannerEnemyActions(session: SoloPveSession, policy: EnemyTurnPolicy): 
             if (melee !== undefined && melee !== tile) push({ type: 'jutsu', jutsuId: jutsu.id, tile: melee });
         }
         if (policy.considersSurvival && hasMoveTag(jutsu) && session.enemy.hp < session.enemy.maxHp * 0.35) {
-            const retreat = Array.from({ length: GRID_W * GRID_H }, (_, index) => index)
-                .filter((index) => validOpenTile(session, 'enemy', index, Math.max(1, Number(jutsu.range) || 4)))
-                .sort((a, b) => Math.abs(hexDistance(a, session.player.pos) - 2) - Math.abs(hexDistance(b, session.player.pos) - 2) || a - b)[0];
+            // Aim for distance two. Equal tiles keep the lower index, so the
+            // first exact landing is final even on a crowded battlefield.
+            const range = Math.max(1, Number(jutsu.range) || 4);
+            let retreat: number | undefined;
+            let bestGap = Infinity;
+            for (let i = 0; i < GRID_W * GRID_H; i++) {
+                if (!validOpenTile(session, 'enemy', i, range)) continue;
+                const gap = Math.abs(hexDistance(i, session.player.pos) - 2);
+                if (gap >= bestGap) continue;
+                retreat = i;
+                bestGap = gap;
+                if (gap === 0) break;
+            }
             if (retreat !== undefined && retreat !== tile) push({ type: 'jutsu', jutsuId: jutsu.id, tile: retreat });
         }
     }
@@ -2412,19 +2456,18 @@ function enemyTurnSnapshot(session: SoloPveSession, policy: EnemyTurnPolicy): En
         && canAct(session, 'enemy', Math.max(1, Number(weapon.apCost ?? 40)))
         && (session.cooldowns.enemy[`weapon:${weapon.id}`] ?? 0) <= 0
         ? Math.max(1, Number(weapon.weaponRange ?? 1)) : 1;
-    const damagingReach = jutsuList(session.enemy)
-        .filter((jutsu) => Number(jutsu.effectPower ?? 0) > 0 && !isZeroDamageFortyApJutsu(jutsu) && !hasMoveTag(jutsu)
-            && jutsu.target !== 'SELF'
-            && (!pveEasyBandHoldsBurst(aiBandLevel(session.enemy.character), session.round) || Number(jutsu.ap ?? 40) < 60))
-        .filter((jutsu) => {
-            // Range can be solved by moving; a prohibited cast cannot. Reuse
-            // the authoritative eligibility rules, including Elemental Seal,
-            // so an unavailable ranged kit never masks useful basic-attack
-            // gap closing in the shorter tactical horizons.
-            const plan = jutsuActionPlan(session, 'enemy', jutsu, aiTileForJutsu(session, jutsu));
-            return plan.accepted || plan.rejection === 'out-of-range';
-        })
-        .reduce((reach, jutsu) => Math.max(reach, Number(jutsu.range) || 0), weaponReach);
+    // Only an eligible attack with a longer reach can change this maximum.
+    // Keep checking candidates after an unusable cast, including a sealed one.
+    let damagingReach = weaponReach;
+    const holdsBurst = pveEasyBandHoldsBurst(aiBandLevel(session.enemy.character), session.round);
+    for (const jutsu of jutsuList(session.enemy)) {
+        const range = Number(jutsu.range) || 0;
+        if (range <= damagingReach || !(Number(jutsu.effectPower ?? 0) > 0) || isZeroDamageFortyApJutsu(jutsu)
+            || hasMoveTag(jutsu) || jutsu.target === 'SELF' || (holdsBurst && !(Number(jutsu.ap ?? 40) < 60))) continue;
+        // Range can be solved by moving. Use the same cast rules as the resolver.
+        const plan = jutsuActionPlan(session, 'enemy', jutsu, aiTileForJutsu(session, jutsu));
+        if (plan.accepted || plan.rejection === 'out-of-range') damagingReach = range;
+    }
     let enemyHpAfterBasic: number | undefined;
     if (policy.considersSurvival && session.enemy.hp < session.enemy.maxHp * 0.35 && session.player.hp > 0) {
         enemyHpAfterBasic = session.enemy.hp;
@@ -2458,13 +2501,36 @@ function enemyTurnSnapshot(session: SoloPveSession, policy: EnemyTurnPolicy): En
     };
 }
 
-/**
- * Apply an enemy action to a copy. The copy drops the event history and log,
- * which no resolver reads, so a simulation costs a fraction of a full clone.
- */
+/** Preview steps can change combat resources, statuses and item counts. Sealed
+ * kit definitions are read-only. Spending an enemy item replaces the inventory
+ * on its own character object. No resolver reads the presentation history. */
+function previewFighter(value: PvpFighter): PvpFighter {
+    return { ...value, character: { ...value.character }, statuses: value.statuses.map(status => ({ ...status })) };
+}
+
+function previewSession(session: SoloPveSession): SoloPveSession {
+    // Extra actors, summons and boss transformations carry their own mutable state.
+    if (session.companion || session.enemyCompanion || session.pendingCompanion || session.pendingEnemyCompanion
+        || session.bossForms || session.bossHold || session.huntCombat) {
+        return structuredClone({ ...session, events: [], log: [] });
+    }
+    return {
+        ...session, events: [], log: [],
+        player: previewFighter(session.player),
+        enemy: previewFighter(session.enemy),
+        ap: { ...session.ap },
+        cooldowns: { player: { ...session.cooldowns.player }, enemy: { ...session.cooldowns.enemy } },
+        itemCharges: { ...session.itemCharges }, itemsUsed: { ...session.itemsUsed },
+        groundEffects: session.groundEffects.length ? structuredClone(session.groundEffects) : [],
+        ...(session.shrineAi ? { shrineAi: { ...session.shrineAi } } : {}),
+        ...(session.difficultyGuard ? { difficultyGuard: { ...session.difficultyGuard } } : {}),
+        ...(session.weeklyBossGuard ? { weeklyBossGuard: { ...session.weeklyBossGuard } } : {}),
+    };
+}
+
 function simulateEnemyAction(session: SoloPveSession, action: SoloPveAction): SoloPveSession | null {
-    const copy = structuredClone({ ...session, events: [], log: [] }) as SoloPveSession;
-    return directAction(copy, 'enemy', action, {}).applied ? copy : null;
+    const copy = previewSession(session);
+    return directAction(copy, 'enemy', action, {}, 'preview').applied ? copy : null;
 }
 
 type PlannedStep = { action: SoloPveAction; key: string; after: SoloPveSession; value: number };
@@ -2515,6 +2581,7 @@ function plannedEnemyAction(session: SoloPveSession, policy: EnemyTurnPolicy, ju
     for (let depth = 1; depth < policy.lookahead && budget.simulations < policy.maxSimulations && frontier.length; depth++) {
         const next: typeof frontier = [];
         for (const { step, root } of frontier) {
+            if (budget.simulations >= policy.maxSimulations) break;
             if (step.after.status !== 'active' || step.after.activeSide !== 'enemy' || step.after.actionsThisTurn >= MAX_ACTIONS) continue;
             for (const child of rank(step.after, plannerEnemyActions(step.after, policy))) {
                 consider(child, root);
@@ -2619,6 +2686,7 @@ function runStandardPveEnemyTurn(
         || (policy.legacyTurnEnd && session.ap.enemy < 30 && !enemyFillerAction(session));
     let guard = 0;
     while (session.status === 'active' && session.activeSide === 'enemy' && guard++ < MAX_ACTIONS + 2) {
+        if (bossHoldRaised(session)) return;
         const filler = enemyFillerAction(session);
         if (filler) {
             if (!directAction(session, 'enemy', filler, {}).applied) { endSoloPveTurn(session); break; }
@@ -2648,6 +2716,7 @@ export function runStandardPveEnemyTurnForTest(session: SoloPveSession, policy: 
 }
 
 export function runSoloPveAiUntilPlayer(session: SoloPveSession): void {
+    if (bossHoldRaised(session)) return;
     if(session.pendingEnemyCompanion&&session.activeSide==='enemy'&&session.status==='active'){
         const cue=session.encounter.metadata?.summonCue;
         if(cue==='opening'||cue==='exchange'&&session.round>1||cue==='answer'&&session.companion||cue==='wounded'&&session.enemy.hp*2<=session.enemy.maxHp){
@@ -2670,6 +2739,7 @@ export function runSoloPveAiUntilPlayer(session: SoloPveSession): void {
     }
     let guard = 0;
     while (session.status === 'active' && session.activeSide === 'enemy' && guard++ < MAX_ACTIONS + 2) {
+        if (bossHoldRaised(session)) return;
         const filler = enemyFillerAction(session);
         if (filler) {
             if (!directAction(session, 'enemy', filler, {}).applied) { endSoloPveTurn(session); break; }
@@ -2734,15 +2804,22 @@ export function applySoloPveAction(
         if (session.hollowGateTelegraph?.round !== session.round) sealHollowGateTelegraph(session);
     }
     const result = directAction(session, 'player', action, opts);
-    if (result.applied && session.status === 'active' && session.activeSide === 'player' && !playerHasLegalAction(session)) {
-        endSoloPveTurn(session);
-    }
-    if (result.applied && session.status === 'active' && session.activeSide === 'enemy') {
-        runSoloPveCompanionPhase(session);
-    }
-    if (result.applied && session.status === 'active' && session.activeSide === 'enemy') {
-        runSoloPveAiUntilPlayer(session);
-        if((session.activeSide as SoloPveSide)==='player'&&session.status==='active'&&session.enemyCompanion)runSoloPveCompanionPhase(session,'enemy');
-    }
+    if (result.applied) continueSoloPveExchange(session, 'action');
     return { ...result, session };
+}
+
+/** A threshold hit can spend the last AP. Keep the remaining turn on the
+ * same side until its duel settles. A Hold raised by a companion or an enemy
+ * action is already past the player's companion phase. */
+export function continueSoloPveExchange(session: SoloPveSession, from: 'action' | 'hold'): void {
+    if (session.status !== 'active' || bossHoldRaised(session)) return;
+    const companionPlayed = from === 'hold' && session.activeSide === 'enemy';
+    if (session.activeSide === 'player' && !playerHasLegalAction(session)) endSoloPveTurn(session);
+    if (session.status !== 'active' || session.activeSide !== 'enemy') return;
+    if (!companionPlayed) runSoloPveCompanionPhase(session);
+    if (session.status !== 'active' || bossHoldRaised(session)) return;
+    runSoloPveAiUntilPlayer(session);
+    if ((session.activeSide as SoloPveSide) === 'player' && session.status === 'active' && session.enemyCompanion && !bossHoldRaised(session)) {
+        runSoloPveCompanionPhase(session, 'enemy');
+    }
 }

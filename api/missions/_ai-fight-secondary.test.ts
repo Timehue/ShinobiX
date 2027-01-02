@@ -4,7 +4,9 @@ import { versionedPlayerRecord } from '../save/_mutate-player-save.js';
 import { applyAiFightSecondaryRewards } from './_ai-fight-secondary.js';
 import { createAiFightTokenRecord } from './_ai-fight-token.js';
 
+const day = '2026-10-22';
 const base = {
+    lastDailyReset: day,
     profession: 'vanguard', masterySpec: {}, inventory: ['old'], stamina: 90, maxStamina: 100,
     honorSeals: 1, auraDust: 2, boneCharms: 3, fateShards: 4,
     totalAiKills: 5, dailyAiKills: 6, totalVillageRaids: 7,
@@ -12,9 +14,30 @@ const base = {
 };
 
 describe('_ai-fight-secondary', () => {
+    it('uses the reserved day to count the first eligible victory and roll the other shared counters', () => {
+        const token = createAiFightTokenRecord('P', 't', 1, { battleKind: 'world', opponentId: 'wolf' });
+        const before = {
+            ...base, dailyMissionsCompleted: 20, dailyPetWins: 100, dailyFateSpins: 2, dailyHollowGateRuns: 1,
+            lastHuntReset: day, dailyHuntsCompleted: 7, dailyTowerXp: 900,
+        };
+        const next = applyAiFightSecondaryRewards(before, token, true, false, null, '2026-10-23');
+        assert.deepEqual([next.lastDailyReset, next.dailyAiKills, next.totalAiKills], ['2026-10-23', 1, 6]);
+        assert.deepEqual([next.dailyMissionsCompleted, next.dailyPetWins, next.dailyFateSpins, next.dailyHollowGateRuns], [0, 0, 0, 0]);
+        assert.deepEqual([next.lastHuntReset, next.dailyHuntsCompleted, next.dailyTowerXp], [day, 7, 900]);
+        const again = applyAiFightSecondaryRewards(next, token, true, false, null, '2026-10-23');
+        assert.deepEqual([again.dailyAiKills, again.totalAiKills, again.aiKills], [2, 7, { wolf: 2 }]);
+    });
+
+    it('a late raid updates lifetime history without taking credit on a newer day', () => {
+        const token = createAiFightTokenRecord('P', 't', 1, { battleKind: 'raidAi', opponentId: 'wolf' });
+        const next = applyAiFightSecondaryRewards({ ...base, dailyMissionsCompleted: 20 }, token, true, false, null, '2026-10-21');
+        assert.deepEqual([next.lastDailyReset, next.dailyAiKills, next.dailyMissionsCompleted], [day, 6, 20]);
+        assert.deepEqual([next.totalVillageRaids, next.totalAiKills, next.aiKills], [8, 6, { wolf: 1 }]);
+    });
+
     it('atomically grants the sealed defense reward and counters', () => {
         const token = createAiFightTokenRecord('P', 't', 1, { battleKind: 'defense', opponentId: 'enemy' });
-        const next = applyAiFightSecondaryRewards(base, token, true);
+        const next = applyAiFightSecondaryRewards(base, token, true, false, null, day);
         assert.deepEqual(next.inventory, ['old'], 'ordinary AI wins do not drop Territory Scrolls');
         assert.equal(next.stamina, 100);
         assert.equal(next.honorSeals, 21);
@@ -45,7 +68,7 @@ describe('_ai-fight-secondary', () => {
 
     it('pays ordinary World encounter rewards without impersonating a village raid', () => {
         const token = createAiFightTokenRecord('P', 't', 1, { battleKind: 'world', opponentId: 'world-foe' });
-        const next = applyAiFightSecondaryRewards(base, token, true);
+        const next = applyAiFightSecondaryRewards(base, token, true, false, null, day);
         assert.deepEqual(next.inventory, ['old'], 'world encounters do not drop Territory Scrolls');
         assert.equal(next.stamina, 100);
         assert.equal(next.totalAiKills, 6);

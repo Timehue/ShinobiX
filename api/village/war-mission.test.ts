@@ -65,7 +65,7 @@ async function seed(name: string) {
     });
 }
 
-async function claim(name: string): Promise<Out> {
+async function claim(name: string, params: Json = {}): Promise<Out> {
     const out: Out = { statusCode: 200 };
     const res = {
         setHeader: () => res,
@@ -75,7 +75,7 @@ async function claim(name: string): Promise<Out> {
     };
     await handler({
         method: 'POST',
-        body: { playerName: name, missionIndex: 0 },
+        body: { playerName: name, missionIndex: 0, ...params },
         query: {},
         headers: { 'content-type': 'application/json', 'x-admin-password': process.env.ADMIN_PASSWORD, 'x-forwarded-for': '127.0.0.97' },
         socket: { remoteAddress: '127.0.0.97' },
@@ -94,6 +94,93 @@ type Store = {
 };
 
 describe('village war mission and its war-damage token', { concurrency: false }, () => {
+    const war = { id: 'ashen-vs-frost', startedAt: FIXED_NOW - 60_000, declarationGeneration: 2 };
+    const warKey = `world:war:${war.id}`;
+    const intent = { requestId: 'mission-qa-20261020-first', missionDay: TODAY, war };
+    const prepare = async (name: string) => {
+        await seed(name);
+        await kv.set(warKey, { ...war, villages: ['Ashen', 'Frost'] });
+    };
+
+    it('replays only the same confirmed claim, without refreshing the proof or changing the save', async () => {
+        const name = `${PREFIX}recover`;
+        await prepare(name);
+        const paid = await claim(name, intent);
+        assert.equal(paid.statusCode, 200, JSON.stringify(paid.body));
+        assert.equal(paid.body?.requestId, intent.requestId);
+        const key = `${TOKEN_PREFIX}${paid.body?.warMissionToken}`;
+        const token = await kv.get<Json>(key);
+        const save = await kv.get<Json>(`save:${name}`);
+        const replay = await claim(name, intent);
+        assert.equal(replay.body?.warMissionToken, paid.body?.warMissionToken);
+        assert.equal(replay.body?.replayed, true);
+        assert.equal(replay.body?._saveVersion, paid.body?._saveVersion);
+        assert.equal(replay.body?.clanObjectiveCredit, undefined);
+        assert.equal((await claim(name, { ...intent, requestId: 'mission-qa-other-request' })).statusCode, 409);
+        assert.equal((await claim(name, { ...intent, missionDay: '2026-10-19' })).statusCode, 409);
+        assert.equal((await claim(name, { ...intent, missionIndex: 1 })).statusCode, 409);
+        assert.deepEqual(await kv.get(`save:${name}`), save);
+        assert.deepEqual(await kv.get(key), token);
+        assert.deepEqual(await tokenKeys(), [key]);
+        for (const bad of [{ playerName: 'someone' }, { village: 'Frost' }, { expiresAt: FIXED_NOW - 1 }]) {
+            await kv.set(key, { ...token, ...bad });
+            assert.equal((await claim(name, intent)).statusCode, 409);
+        }
+        await kv.del(key);
+        assert.equal((await claim(name, intent)).statusCode, 409);
+        assert.deepEqual(await tokenKeys(), [], 'an expired proof is never recreated');
+        assert.equal(await completedOf(name), 1);
+    });
+
+    it('cannot spend a slot against an absent, closed, pending, unrelated or replaced war', async () => {
+        const name = `${PREFIX}invalid`;
+        await seed(name);
+        await kv.del(warKey);
+        assert.equal((await claim(name, intent)).statusCode, 409);
+        for (const row of [{ endedAt: FIXED_NOW }, { campaign: { version: 3 } }, { pendingUntil: FIXED_NOW + 1 },
+            { declarationGeneration: 3 }, { declarationFunding: {} }, { villages: ['Frost', 'Wave'] }]) {
+            await kv.set(warKey, { ...war, villages: ['Ashen', 'Frost'], ...row });
+            assert.equal((await claim(name, intent)).statusCode, 409);
+        }
+        await prepare(name);
+        for (const missionIndex of [null, '0', false, 0.4, [], -1]) {
+            assert.equal((await claim(name, { ...intent, missionIndex })).statusCode, 400);
+        }
+        assert.equal((await claim(name, { ...intent, requestId: 'short' })).statusCode, 400);
+        assert.equal(await completedOf(name), 0);
+        assert.deepEqual(await tokenKeys(), []);
+    });
+
+    it('publishes neither side on a conflict and recovers both after an uncertain commit', async () => {
+        const name = `${PREFIX}cas`;
+        await prepare(name);
+        const original = kv.compareSetMany!;
+        let loseReply = false;
+        kv.compareSetMany = async ops => {
+            assert.ok(ops.some(op => op.key === `save:${name}`));
+            assert.ok(ops.some(op => op.key === warKey && op.op === 'assert'));
+            assert.ok(ops.some(op => op.key.startsWith(TOKEN_PREFIX)));
+            if (!loseReply) return false;
+            assert.equal(await original.call(kv, ops), true);
+            throw new Error('lost mission reply');
+        };
+        try {
+            const refused = await claim(name, intent);
+            assert.ok(refused.statusCode >= 400);
+            assert.equal(await completedOf(name), 0);
+            assert.deepEqual(await tokenKeys(), []);
+            loseReply = true;
+            await claim(name, intent);
+        } finally {
+            kv.compareSetMany = original;
+        }
+        assert.equal(await completedOf(name), 1);
+        const replay = await claim(name, intent);
+        assert.equal(replay.body?.replayed, true);
+        assert.deepEqual(await tokenKeys(), [`${TOKEN_PREFIX}${replay.body?.warMissionToken}`]);
+        assert.equal(await completedOf(name), 1);
+    });
+
     it('hands a spendable token to the player who is paid', async () => {
         const name = `${PREFIX}ok`;
         await seed(name);

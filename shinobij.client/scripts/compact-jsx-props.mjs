@@ -1,26 +1,48 @@
 import ts from 'typescript';
 
 const shapes = new Map([
+    ['kind,size', 'kindSizeProps'],
+    ['name,size', 'nameSizeProps'],
+    ['src,alt', 'sourceAltProps'],
+    ['type,className,onClick,aria-label,children', 'typeClassClickLabelChildProps'],
+    ['aria-label,type,value,onChange', 'labelTypeValueChangeProps'],
+    ['args', 'argsProps'],
     ['children', 'childProps'],
     ['className,children', 'classChildProps'],
     ['style,children', 'styleChildProps'],
     ['className,style,children', 'classStyleChildProps'],
     ['value,children', 'valueChildProps'],
-    ['role,children', 'roleChildProps'],
-    ['className,role,children', 'classRoleChildProps'],
     ['onClick,children', 'clickChildProps'],
-    ['className,onClick,children', 'classClickChildProps'],
     ['type,onClick,children', 'typeClickChildProps'],
+    ['className,disabled,onClick,children', 'classDisabledClickChildProps'],
     ['disabled,onClick,children', 'disabledClickChildProps'],
+    ['className,onClick,children', 'classClickChildProps'],
+    ['className,role,children', 'classRoleChildProps'],
     ['type,disabled,onClick,children', 'typeDisabledClickChildProps'],
     ['type,className,onClick,children', 'typeClassClickChildProps'],
-    ['className,disabled,onClick,children', 'classDisabledClickChildProps'],
     ['type,className,disabled,onClick,children', 'typeClassDisabledClickChildProps'],
+    ['role,children', 'roleChildProps'],
+    ['fallback,children', 'fallbackChildProps'],
+    ['onClick,disabled,children', 'clickDisabledChildProps'],
+    ['className,title,children', 'classTitleChildProps'],
+    ['value,onChange,children', 'valueChangeChildProps'],
+    ['htmlFor,children', 'forChildProps'],
+    ['id,children', 'idChildProps'],
+    ['className,onClick,disabled,children', 'classClickDisabledChildProps'],
+    ['onClick,disabled,style,children', 'clickDisabledStyleChildProps'],
+    ['className,src,alt', 'classSourceAltProps'],
+    ['className,aria-hidden,children', 'classHiddenChildProps'],
+    ['className,aria-label,children', 'classLabelChildProps'],
+    ['className,role,aria-label,children', 'classRoleLabelChildProps'],
+    ['aria-label,value,onChange,children', 'labelValueChangeChildProps'],
+    ['className,aria-labelledby,children', 'classLabelledByChildProps'],
+    ['aria-hidden,children', 'hiddenChildProps'],
+    ['className,aria-hidden', 'classHiddenProps'],
 ]);
 // Only frequent intrinsic elements justify adding an import to each chunk.
 // Generate both sides from this list so argument order cannot drift.
 const elements = new Map();
-for (const [fields, tags] of [
+for (const [fields, names] of [
     ['children', 'strong p span div small h3 h2 b'],
     ['className,children', 'div span p section'],
     ['style,children', 'div span'],
@@ -31,7 +53,7 @@ for (const [fields, tags] of [
     ['type,onClick,children', 'button'],
     ['type,disabled,onClick,children', 'button'],
 ]) {
-    for (const tag of tags.split(' ')) {
+    for (const tag of names.split(' ')) {
         const name = 'jsx_' + tag + '_' + shapes.get(fields);
         elements.set(tag + ':' + fields, { name, tag, fields });
     }
@@ -45,11 +67,15 @@ export function intrinsicBindings() {
 }
 
 const localName = name => '__sj' + name[0].toUpperCase() + name.slice(1);
-const helpers = Array.from(shapes.values(), localName);
+const tags = new Set(['div', 'span', 'button', 'strong', 'p', 'small', 'section', 'option',
+    'label', 'path', 'input', 'img', 'select', 'h3', 'details', 'summary',
+    'meshBasicMaterial', 'meshStandardMaterial', 'planeGeometry', 'mesh', 'group']);
+const helpers = [...shapes.values(), ...[...tags].map(tag => tag + 'Tag')].map(localName);
 
-// After JSX lowering, common props literals account for thousands
+// After JSX lowering, a few common props literals account for thousands
 // of identical property names. Keep the original factory, type, key and value
-// expressions. Only replace the punctuation around those expressions.
+// expressions. Repeated native tag names can share the very same string, and
+// a frequent intrinsic element with a common shape becomes one direct call.
 export function compactJsxProps(source, id, intrinsic = false) {
     if ((intrinsic && source.includes('__sjJsx')) || !source.includes('react/jsx-runtime') || !source.includes('children:')
         || helpers.some(name => source.includes(name))) return null;
@@ -71,14 +97,18 @@ export function compactJsxProps(source, id, intrinsic = false) {
 
     const uses = new Map();
     const calls = [];
+    const tagLiterals = [];
     const edits = [];
     const imports = new Set();
     function compact(call) {
         const [tag, props] = call.arguments;
         if (!props || !ts.isObjectLiteralExpression(props)) return;
         const fields = props.properties;
-        if (!fields.length || fields.length > 5 || !fields.every(field =>
-            ts.isPropertyAssignment(field) && ts.isIdentifier(field.name))) return;
+        if (fields.length < 1 || fields.length > 5) return;
+        // JSX quotes hyphenated accessibility attributes. Accept just these
+        // exact keys so punctuation in arbitrary names cannot join two fields.
+        if (!fields.every(field => ts.isPropertyAssignment(field) && (ts.isIdentifier(field.name)
+            || (ts.isStringLiteral(field.name) && /^(?:aria-hidden|aria-label|aria-labelledby)$/.test(field.name.text))))) return;
         const signature = fields.map(field => field.name.text).join(',');
         const helper = shapes.get(signature);
         if (!helper) return;
@@ -86,11 +116,15 @@ export function compactJsxProps(source, id, intrinsic = false) {
             && (call.arguments.length === 2 || (call.arguments.length === 3 && !ts.isSpreadElement(call.arguments[2])))
             && elements.get(tag.text + ':' + signature);
         if (element) uses.set(element, (uses.get(element) ?? 0) + 1);
-        calls.push({ call, props, fields, element, helper });
+        const entry = { call, props, fields, element, helper };
+        calls.push(entry);
+        return entry;
     }
     function visit(node) {
         if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && factories.has(node.expression.text)) {
-            compact(node);
+            const entry = compact(node);
+            const tag = node.arguments[0];
+            if (tag && ts.isStringLiteral(tag) && tags.has(tag.text)) tagLiterals.push({ tag, entry });
         }
         ts.forEachChild(node, visit);
     }
@@ -98,7 +132,7 @@ export function compactJsxProps(source, id, intrinsic = false) {
     for (const entry of calls) {
         const { call, props, fields, helper } = entry;
         // A single use rarely pays for a new named import in a lazy chunk.
-        const element = uses.get(entry.element) >= 3 && entry.element;
+        const element = entry.element = uses.get(entry.element) >= 3 && entry.element;
         const local = localName(element ? element.name : helper);
         imports.add((element ? element.name : helper) + ' as ' + local);
         // Disjoint source ranges let an inner JSX call be compacted separately.
@@ -111,6 +145,22 @@ export function compactJsxProps(source, id, intrinsic = false) {
             edits.push([props.end - 1, props.end, ')']);
         }
         for (const field of fields.slice(1)) edits.push([field.getStart(file), field.initializer.pos, '']);
+    }
+    // A one-off literal is cheaper than another import. Reuse only repeated
+    // intrinsic strings, never a component, member access or computed type.
+    // A call that became a direct element binding no longer names its tag.
+    const tagUses = new Map();
+    for (const { tag, entry } of tagLiterals) {
+        if (entry?.element) continue;
+        if (!tagUses.has(tag.text)) tagUses.set(tag.text, []);
+        tagUses.get(tag.text).push(tag);
+    }
+    for (const [tag, literals] of tagUses) {
+        if (literals.length < 3) continue;
+        const name = tag + 'Tag';
+        const local = localName(name);
+        imports.add(name + ' as ' + local);
+        for (const literal of literals) edits.push([literal.getStart(file), literal.end, local]);
     }
     if (!edits.length) return null;
     edits.unshift([insertAt, insertAt, '\nimport { ' + [...imports].join(', ') + ' } from "/src/lib/jsx-runtime.ts";']);

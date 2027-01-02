@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { googleStartBody, readGoogleRedirect } from "./google-signin";
+import { setActivePlayer } from "../authFetch";
+import { claimGoogleSignIn, finishGoogleRedirect, googleStartBody, readGoogleRedirect, startGoogleSignIn } from "./google-signin";
 
 /*
  * The ticket the OAuth callback hands back is credential-shaped: whoever holds
@@ -108,5 +109,131 @@ describe("googleStartBody", () => {
         withUserAgent("Mozilla/5.0 (Linux; Android 16; wv) Chrome/150.0.0.0 Mobile Safari/537.36 ShinobiJourneyApp/1", () => {
             assert.deepEqual(googleStartBody("n".repeat(48), "link"), { nonce: "n".repeat(48), mode: "link", client: "android-app" });
         });
+    });
+});
+
+describe("returning to this tab", () => {
+    const nonceKey = "shinobix:googleNonce";
+    const data = new Map<string, string>();
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+    beforeEach(() => {
+        data.clear();
+        data.set(nonceKey, "same-tab");
+        Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+            getItem: (key: string) => data.get(key) ?? null,
+            setItem: (key: string, value: string) => data.set(key, value),
+            removeItem: (key: string) => data.delete(key),
+        } });
+    });
+    afterEach(() => {
+        if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
+        else Reflect.deleteProperty(globalThis, "sessionStorage");
+    });
+
+    it("stays in the tab if the browser cannot save the state needed to return", async t => {
+        const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ ok: true, url: "/unexpected" }));
+        t.mock.method(sessionStorage, "setItem", () => { throw new Error("storage blocked"); });
+        assert.match(String(await startGoogleSignIn()), /session storage/i);
+        assert.equal(fetch.mock.callCount(), 0);
+    });
+
+    it("a late sign-in start cannot redirect the tab after another attempt", async t => {
+        installWindow("https://shinobijourney.com/");
+        t.mock.method(globalThis, "fetch", async () => {
+            data.set(nonceKey, "other-tab-attempt");
+            return Response.json({ ok: true, url: "/previous" });
+        });
+        assert.match(String(await startGoogleSignIn()), /another sign-in/i);
+        assert.equal(data.get(nonceKey), "other-tab-attempt");
+        assert.notEqual(window.location.href, "/previous");
+    });
+
+    it("leaves a replacement login in place when an earlier link request finishes", async t => {
+        installWindow("https://example.invalid/");
+        setActivePlayer("Kaya");
+        t.mock.method(globalThis, "fetch", async () => {
+            setActivePlayer(null);
+            setActivePlayer("Kaya");
+            return Response.json({ ok: true, url: "/outdated" });
+        });
+        assert.match(String(await startGoogleSignIn("link")), /session changed/i);
+        assert.equal(data.has(nonceKey), false);
+        assert.notEqual(window.location.href, "/outdated");
+        setActivePlayer(null);
+    });
+
+    it("shares one pending claim across effect replacement and delivers it to the active listener only", async t => {
+        const redirect = { outcome: "ok" as const, ticket: "same-return" };
+        const answer = Promise.withResolvers<Response>();
+        const fetch = t.mock.method(globalThis, "fetch", () => answer.promise);
+        const entries: string[] = [];
+        let active = true;
+        const callbacks = {
+            signedIn: (name: string) => { entries.push(name); },
+            needsSignup: () => assert.fail("unexpected signup"),
+            failed: (reason: string) => assert.fail(reason),
+        };
+        const first = finishGoogleRedirect(redirect, { ...callbacks, isCurrent: () => active });
+        active = false;
+        const second = finishGoogleRedirect(redirect, { ...callbacks, isCurrent: () => true });
+        answer.resolve(Response.json({ ok: true, name: "Rain", token: "live" }));
+        await Promise.all([first, second]);
+        assert.equal(fetch.mock.callCount(), 1);
+        assert.deepEqual(entries, ["Rain"]);
+        assert.equal(data.has(nonceKey), false);
+    });
+
+    it("a sign-in completed after another selection cannot switch the active session", async t => {
+        let active = true;
+        t.mock.method(globalThis, "fetch", async () => {
+            active = false;
+            return Response.json({ ok: true, name: "Rain", token: "live" });
+        });
+        await finishGoogleRedirect({ outcome: "ok", ticket: "return" }, {
+            isCurrent: () => active,
+            signedIn: () => assert.fail("unexpected late session"),
+            needsSignup: () => assert.fail("unexpected late handoff"),
+            failed: () => assert.fail("unexpected late notice"),
+        });
+    });
+
+    it("a delayed claim does not use or clear the next attempt's browser state", async t => {
+        t.mock.method(globalThis, "fetch", async () => {
+            data.set(nonceKey, "next");
+            return Response.json({ ok: true, name: "Rain", token: "late" });
+        });
+        assert.equal((await claimGoogleSignIn("ok", "return")).status, "failed");
+        assert.equal(data.get(nonceKey), "next");
+    });
+
+    it("requires an affirmative reply and the credential for the selected branch", async t => {
+        const replies = [
+            { ok: false, name: "Rain", token: "stale" },
+            { ok: true, name: "Rain" },
+            { ok: true, name: "Rain", token: "  " },
+            { ok: true, needsSignup: true, name: "Rain", token: "stale" },
+            { ok: true, needsSignup: true, signupTicket: " " },
+        ];
+        t.mock.method(globalThis, "fetch", async () => Response.json(replies.shift()));
+        for (let count = replies.length; count > 0; count--) {
+            data.set(nonceKey, "same-tab");
+            assert.equal((await claimGoogleSignIn("ok", "return")).status, "failed");
+            assert.equal(data.has(nonceKey), false);
+        }
+    });
+
+    it("verified signup keeps the browser state until creation and a refusal has no handoff", async t => {
+        const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({
+            ok: true, needsSignup: true, signupTicket: "create", suggestedName: "Rain",
+        }));
+        assert.deepEqual(await claimGoogleSignIn("signup", "return"), {
+            status: "needs-signup", signupTicket: "create", nonce: "same-tab", suggestedName: "Rain",
+        });
+        assert.equal(data.get(nonceKey), "same-tab");
+        fetch.mock.mockImplementation(async () => Response.json({ error: "Access refused." }, { status: 403 }));
+        assert.deepEqual(await claimGoogleSignIn("ok", "return"), { status: "banned", message: "Access refused." });
+        assert.equal(data.has(nonceKey), false);
+        assert.equal((await claimGoogleSignIn("expired", "")).status, "failed");
+        assert.equal(fetch.mock.callCount(), 2);
     });
 });

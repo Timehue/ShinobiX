@@ -15,7 +15,7 @@ import {
 import { recordBetaMetric } from '../_beta-metrics.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { hollowGateManifestNode, hollowGatePositionNodeId } from './_floor-manifest.js';
-import { HOLLOW_GATE_STAIR_TORCH, hollowGateAffixById, hollowGateNextDepthCap } from '../../shared/hollow-gate-depth.js';
+import { HOLLOW_GATE_STAIR_TORCH, hollowGateAffixById, hollowGateBossCleared, hollowGateNextDepthCap } from '../../shared/hollow-gate-depth.js';
 import { applyHollowGateDepthReached } from './_depth.js';
 import { upsertHollowGateDepthBoard } from './_depth-board.js';
 import { weekKey } from '../missions/_weekly-board.js';
@@ -52,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (fromFloor < currentFloor) {
                 const repaired = await repairHollowGateFloorProjection(playerName, token, run);
                 if (!repaired.ok) return { status: repaired.status, body: { error: repaired.error } };
-                return { status: 200, body: { ok: true, floor: currentFloor, alreadyAdvanced: true,
+                return { status: 200, body: { ok: true, floor: currentFloor, floorDepth: run.floorDepth, alreadyAdvanced: true,
                     character: repaired.character, _saveVersion: repaired._saveVersion } };
             }
             if (fromFloor !== currentFloor) return { status: 409, body: { error: 'The staircase does not match the sealed floor.' } };
@@ -67,7 +67,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (currentFloor >= run.floorDepth) {
                 const deeper = hollowGateNextDepthCap(run);
                 if (!deeper) return { status: 409, body: { error: 'This is the sealed final floor.' } };
-                const bossFallen = (run.resolvedEncounterIds ?? []).some((entry) => entry.startsWith(`${currentFloor}:boss:`));
+                const bossFallen = hollowGateBossCleared(run.resolvedEncounterIds, currentFloor);
                 if (!bossFallen) return { status: 409, body: { error: 'The floor boss still guards the stair below.' } };
                 floorDepth = deeper;
             } else {

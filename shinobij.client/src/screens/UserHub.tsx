@@ -17,10 +17,12 @@ import { AvatarBannerFrame } from "../components/AvatarBannerFrame";
 import { SmallPortrait } from "../components/SmallPortrait";
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
+import { usePlayerBlocks } from "../lib/use-player-blocks";
 import { requestFullRoster } from "../lib/roster-delta";
 import "../styles/profile-skin.css";
 import type { PlayerRecord, ServerPlayerSummary } from "../types/character";
-import { addFriend, follow, removeFriend, subscribeFollowing, subscribeFriends, unfollow } from "../lib/friends";
+import { playerSlug } from "../lib/utils";
+import { addFriend, follow, refreshSocialLists, removeFriend, subscribeFollowing, subscribeFriends, unfollow, type ListStatus } from "../lib/friends";
 import { isNpcVillage } from "../../../shared/npc-village";
 
 type UserHubTab = 'all' | 'following' | 'friends' | 'blocked';
@@ -59,32 +61,22 @@ export function UserHub({
     const [tab, setTab] = useState<UserHubTab>('all');
     const [following, setFollowing] = useState<string[]>([]);
     const [friends, setFriends] = useState<string[]>([]);
-    const [blocked, setBlocked] = useState<string[]>([]);
+    const [friendStatus, setFriendStatus] = useState<ListStatus>('loading');
+    const [followStatus, setFollowStatus] = useState<ListStatus>('loading');
+    const { blocked, blockStatus, retryBlocks, updateBlock } = usePlayerBlocks();
     const [friendName, setFriendName] = useState("");
     const [blockName, setBlockName] = useState("");
     const [listBusy, setListBusy] = useState(false);
     const followInFlight = useRef(false);
-    const [listNotice, setListNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+    const [listNotice, setListNotice] = useState<{ tab: UserHubTab; tone: 'success' | 'error'; text: string } | null>(null);
 
     // Lists every account, not just those active this week (lib/roster-delta.ts).
     useEffect(requestFullRoster, []);
-    useEffect(() => subscribeFollowing(currentName, setFollowing), [currentName]);
-    useEffect(() => subscribeFriends(currentName, setFriends), [currentName]);
-    useEffect(() => {
-        let current = true;
-        void (async () => {
-            try {
-                const r = await fetch('/api/player/blocks');
-                if (!r.ok) return;
-                const data = await r.json() as { blocked?: unknown };
-                if (current) setBlocked(Array.isArray(data.blocked) ? data.blocked.map(String) : []);
-            } catch { /* offline — leave the list empty */ }
-        })();
-        return () => { current = false; };
-    }, [currentName]);
+    useEffect(() => subscribeFollowing(currentName, setFollowing, setFollowStatus), [currentName]);
+    useEffect(() => subscribeFriends(currentName, setFriends, setFriendStatus), [currentName]);
 
-    const isFollowed = (name: string) => following.some(f => f.toLowerCase() === name.toLowerCase());
-    const isOnList = (list: string[], name: string) => list.some(entry => entry.toLowerCase() === name.toLowerCase());
+    const followed = useMemo(() => new Set(following.map(playerSlug)), [following]);
+    const isFollowed = (name: string) => followed.has(playerSlug(name));
 
     async function toggleFollow(name: string) {
         if (followInFlight.current) return;
@@ -95,7 +87,7 @@ export function UserHub({
             if (isFollowed(name)) await unfollow(currentName, name);
             else await follow(currentName, name);
         } catch (cause) {
-            setListNotice({ tone: 'error', text: cause instanceof Error ? cause.message : 'Could not update Following. Try again.' });
+            setListNotice({ tab, tone: 'error', text: cause instanceof Error ? cause.message : 'Could not update Following. Try again.' });
         } finally {
             followInFlight.current = false;
             setListBusy(false);
@@ -113,18 +105,11 @@ export function UserHub({
         setListBusy(true);
         setListNotice(null);
         try {
-            const r = await fetch('/api/player/blocks', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ target: cleanTarget, blocked: value }),
-            });
-            const data = await r.json().catch(() => ({})) as { error?: string; blocked?: unknown };
-            if (!r.ok) throw new Error(data.error || 'Could not update your blocked list.');
-            setBlocked(Array.isArray(data.blocked) ? data.blocked.map(String) : []);
+            await updateBlock({ target: cleanTarget, blocked: value });
             if (value) setBlockName("");
-            setListNotice({ tone: 'success', text: value ? `${cleanTarget} is now blocked.` : `${cleanTarget} was unblocked.` });
+            setListNotice({ tab, tone: 'success', text: value ? `${cleanTarget} is now blocked.` : `${cleanTarget} was unblocked.` });
         } catch (cause) {
-            setListNotice({ tone: 'error', text: cause instanceof Error ? cause.message : 'Could not update your blocked list.' });
+            setListNotice({ tab, tone: 'error', text: cause instanceof Error ? cause.message : 'Could not update your blocked list.' });
         } finally {
             setListBusy(false);
         }
@@ -147,9 +132,9 @@ export function UserHub({
         try {
             await addFriend(currentName, target);
             setFriendName("");
-            setListNotice({ tone: 'success', text: `${target} was added to Friends.` });
+            setListNotice({ tab, tone: 'success', text: `${target} was added to Friends.` });
         } catch (cause) {
-            setListNotice({ tone: 'error', text: cause instanceof Error ? cause.message : 'Could not update your friends list.' });
+            setListNotice({ tab, tone: 'error', text: cause instanceof Error ? cause.message : 'Could not update your friends list.' });
         } finally {
             setListBusy(false);
         }
@@ -161,9 +146,9 @@ export function UserHub({
         setListNotice(null);
         try {
             await removeFriend(currentName, target);
-            setListNotice({ tone: 'success', text: `${target} was removed from Friends.` });
+            setListNotice({ tab, tone: 'success', text: `${target} was removed from Friends.` });
         } catch (cause) {
-            setListNotice({ tone: 'error', text: cause instanceof Error ? cause.message : 'Could not update your friends list.' });
+            setListNotice({ tab, tone: 'error', text: cause instanceof Error ? cause.message : 'Could not update your friends list.' });
         } finally {
             setListBusy(false);
         }
@@ -176,7 +161,7 @@ export function UserHub({
     const merged = useMemo(() => {
         const byName = new Map<string, HubPlayer>();
         for (const p of playerRoster) {
-            byName.set(p.name.toLowerCase(), {
+            byName.set(playerSlug(p.name), {
                 name: p.name,
                 accountName: p.character.accountName,
                 level: p.level ?? p.character.level,
@@ -193,7 +178,7 @@ export function UserHub({
             });
         }
         for (const s of allServerPlayers) {
-            const key = s.name.toLowerCase();
+            const key = playerSlug(s.name);
             const prior = byName.get(key);
             byName.set(key, {
                 name: s.name,
@@ -212,7 +197,7 @@ export function UserHub({
             });
         }
         const players = [...byName.values()]
-            .filter(p => p.name.toLowerCase() !== currentName.toLowerCase())
+            .filter(p => playerSlug(p.name) !== playerSlug(currentName))
             // Hide admin accounts — they aren't player-facing characters.
             .filter(p => (p.rank ?? "").toLowerCase() !== "admin")
             // Hide entries whose name is a clan slug (e.g. "Clan-Meow") —
@@ -226,20 +211,23 @@ export function UserHub({
     }, [playerRoster, allServerPlayers, currentName]);
 
     const selectedList = tab === 'following' ? following : tab === 'friends' ? friends : tab === 'blocked' ? blocked : null;
-    const candidates = [...merged];
-    // A saved social relationship should remain manageable when that player is
-    // offline long enough to fall out of the polled/public directory.
+    // Keep saved players manageable even when they leave the public roster.
+    const listStatus = tab === 'following' ? followStatus : tab === 'friends' ? friendStatus : tab === 'blocked' ? blockStatus : 'ready';
+    const selected = selectedList && new Set(selectedList.map(playerSlug));
+    const candidates = merged.filter(player => !selected || selected.has(playerSlug(player.name)));
     if (selectedList) {
+        const visible = new Set(candidates.map(player => playerSlug(player.name)));
         for (const name of selectedList) {
-            if (!candidates.some(player => player.name.toLowerCase() === name.toLowerCase())) {
+            const id = playerSlug(name);
+            if (id && id !== playerSlug(currentName) && !visible.has(id)) {
+                visible.add(id);
                 candidates.push({ name, level: 1, village: '', online: false, lastSeenAt: 0, detailsKnown: false });
             }
         }
     }
 
     const q = search.trim().toLowerCase();
-    const searched = q ? candidates.filter(p => p.name.toLowerCase().includes(q) || p.accountName?.toLowerCase().includes(q)) : candidates;
-    const filtered = selectedList ? searched.filter(p => isOnList(selectedList, p.name)) : searched;
+    const filtered = q ? candidates.filter(p => p.name.toLowerCase().includes(q) || p.accountName?.toLowerCase().includes(q)) : candidates;
 
     // Split into online + offline so we can render section headers.
     // Cleaner than a flat list — players know at a glance who's actually around.
@@ -299,6 +287,7 @@ export function UserHub({
                         <input
                             id={`user-hub-${tab}-name`}
                             type="text"
+                            disabled={listBusy}
                             value={tab === 'friends' ? friendName : blockName}
                             onChange={(event) => tab === 'friends' ? setFriendName(event.target.value) : setBlockName(event.target.value)}
                             placeholder="Enter exact player name…"
@@ -311,9 +300,17 @@ export function UserHub({
                     </div>
                 </form>
             )}
-            {listNotice && <p className={`user-hub-list-notice ${listNotice.tone}`} role="status">{listNotice.text}</p>}
+            {listNotice?.tab === tab && <p className={`user-hub-list-notice ${listNotice.tone}`} role="status">{listNotice.text}</p>}
 
-            {filtered.length === 0 ? (
+            {listStatus === 'failed' && tab !== 'blocked' && <p role="alert" className="hint">
+                Could not refresh {tab === 'friends' ? 'Friends' : 'Following'}. <button disabled={listBusy}
+                    onClick={() => { setListNotice(null); void refreshSocialLists(); }}>Retry social lists</button>
+            </p>}
+            {tab === 'blocked' && blockStatus === 'failed' && <p role="alert" className="hint">
+                Could not refresh blocked players. <button disabled={listBusy} onClick={() => { setListNotice(null); retryBlocks(); }}>Retry block list</button>
+            </p>}
+            {listStatus === 'loading' && <p role="status" className="hint">Checking {tab === 'blocked' ? 'blocked players' : tab === 'friends' ? 'Friends' : 'Following'}…</p>}
+            {filtered.length === 0 && listStatus !== 'ready' ? null : filtered.length === 0 ? (
                 <p className="hint">{
                     search.trim() ? 'No matching players found.'
                         : tab === 'following' ? "You're not following anyone yet. Open a profile to follow them."

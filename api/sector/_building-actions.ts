@@ -6,7 +6,7 @@ import { BUILDING_REPAIR_INGREDIENTS, buildingCompanion, buildingCourierRoute, b
 import { ARCHIVE_MATCHES, buildingContactProtocol, buildingFestivalTasks } from '../../shared/sector-building-stories.js';
 import { BUILDING_DELIVERY_DAILY_CAP, BUILDING_RECEIPT_LIMIT, BUILDING_REPAIR_REWARDS, BUILDING_RESTORATION_TARGETS, BUILDING_RUIN_INTACT_MS, buildingDay, buildingStanding, readBuildingProgress, readSharedBuilding } from '../../shared/sector-building-state.js';
 import type { BuildingAction, BuildingPoint, BuildingReceipt, BuildingReward, BuildingWorkOrder, SectorBuildingProgress, SharedBuildingState } from '../../shared/sector-building-types.js';
-import { applyCafeteriaMeal, CAFETERIA_MEALS, kitchenMealRecovery } from '../player/_cafeteria.js';
+import { applyCafeteriaMeal, CAFETERIA_MEALS, kitchenMealRecovery, OUTPOST_TEA_COST, teaPaymentBlock } from '../player/_cafeteria.js';
 import { inventoryGrowthBlock } from '../_inventory-capacity.js';
 
 type Character = Record<string, unknown>;
@@ -70,8 +70,9 @@ export function reduceBuildingAction(character:Character,action:BuildingAction,r
         if(kind==='tea'){
             if (building.id === 'lower-road-kitchen' && !Object.values(kitchenMealRecovery(next)).some(Boolean))
                 return refuse('Your HP, chakra, and stamina are full. Keep your ryo for the next journey.');
-            if(positive(next.ryo)<30)return refuse('Tea and a short rest cost 30 ryo.');
-            next={...next,ryo:positive(next.ryo)-30};standing.teaUntil=ctx.now+15*60_000;
+            const paymentBlock = teaPaymentBlock(next.ryo);
+            if (paymentBlock) return refuse(paymentBlock);
+            next={...next,ryo:positive(next.ryo)-OUTPOST_TEA_COST};standing.teaUntil=ctx.now+15*60_000;
         }
         const route=kind==='courier'?buildingCourierRoute(building):undefined;
         if(kind==='courier'&&route?.length!==2)return refuse('This relay has no verified onward route.');
@@ -86,7 +87,7 @@ export function reduceBuildingAction(character:Character,action:BuildingAction,r
         if(!active||active.buildingId!==building.id||active.id!==action.orderId)return refuse('This work order is no longer active.');
         materials=active.materials;
         for(const[id,count]of Object.entries(materials??{}))next=addOwned(next,id,count,true);
-        if(active.kind==='tea'){next={...next,ryo:positive(next.ryo)+30};delete standing.teaUntil;}
+        if(active.kind==='tea'){next={...next,ryo:positive(next.ryo)+OUTPOST_TEA_COST};delete standing.teaUntil;}
         delete state.active;message=active.kind==='repair'?'The unused materials have been returned in their original grades.':active.kind==='tea'?'The unserved tea has been cancelled and its 30 ryo returned.':'The keeper has closed the unfinished order. No completion reward was paid.';
     }else if(action.action==='step'){
         const active=state.active;

@@ -34,11 +34,8 @@ import { runVillageWarDailyCatchUp, runVillageWarDailyPass, type VillageWarDaily
 import { runMercAutoDeploy } from '../_merc-auto.js';
 import { runEraDailyPass } from '../_era.js';
 import { scheduledJobsDisabled } from '../_launch-controls.js';
-import { runSettlementReconciliation } from './_settlement-reconciliation.js';
-import { recoverExpiredExchangeAuctions, recoverPendingExchangeListings } from '../festival/_exchange.js';
-import { recoverPendingMentorSettlements } from '../clan/_mentor-settlement.js';
-import { recoverPendingPlayerTrades } from '../player/_trade-settlement.js';
-import { withScheduledJobLease } from './_job-lease.js';
+import { fireSettlementReconciliation } from './_settlement-tick.js';
+import { logTickFailure, withScheduledJobLease } from './_job-lease.js';
 import { runGuestSweep } from './_guest-sweep.js';
 import { refreshNpcVillageScaling } from '../_npc-village-scaling.js';
 import { decayNpcAggression } from '../_npc-village-aggression.js';
@@ -116,7 +113,6 @@ const LEASE_TTL = {
     villageWar: 30 * 60,
     era: 20 * 60 * 60,
     mercAuto: 9 * 60,
-    settlementReconciliation: 4 * 60,
     clanBossPartySweep: 4 * 60,
     catacombsSweep: 50,
     worldBossSettleSweep: 50,
@@ -147,6 +143,7 @@ let _territoryLifecycleInterval: ReturnType<typeof setInterval> | null = null;
 let _sectorWarSettleInterval: ReturnType<typeof setInterval> | null = null;
 let _coastLandSettleInterval: ReturnType<typeof setInterval> | null = null;
 let _coastHillInterval: ReturnType<typeof setInterval> | null = null;
+let _coastHillRunning = false;
 let _battleLapseInterval: ReturnType<typeof setInterval> | null = null;
 let _battleLapseBootTimeout: ReturnType<typeof setTimeout> | null = null;
 let _rankedSettlementInterval: ReturnType<typeof setInterval> | null = null;
@@ -160,7 +157,6 @@ let _villageWarCatchUpInterval: ReturnType<typeof setInterval> | null = null;
 let _villageWarCatchUpBootTimeout: ReturnType<typeof setTimeout> | null = null;
 let _dailyPassCatchUpBootTimeout: ReturnType<typeof setTimeout> | null = null;
 let _villageWarCatchUpRunning = false;
-let _settlementScanRunning = false;
 let _clanBossPartySweepRunning = false;
 let _territoryLifecycleRunning = false;
 let _catacombsSweepInterval: ReturnType<typeof setInterval> | null = null;
@@ -173,86 +169,12 @@ let _battleLapseRunning = false;
 let _rankedSettlementRunning = false;
 // Pre-pointer journals are discovered once per process until a pass completes.
 let _rankedSettlementDiscoveryPending = true;
-// The settlement legacy scan and mentor pointer discovery, likewise: they used
-// to run on the boot pass only, so a boot pass refused by a deploy's full
-// connection pool (or whose lease the draining old container held) skipped
-// them for the life of the process.
-let _settlementLegacyScanPending = true;
 
-/**
- * For a recurring job whose next tick re-runs it. A deploy's container swap
- * can refuse boot-time connections (EMAXCONNSESSION: the draining container
- * still holds its pooler sessions); that only defers the job, so it is a
- * warning. Anything else keeps the "<job> threw:" error line.
- */
-export function logTickFailure(job: string, err: unknown): void {
-    const message = err instanceof Error ? err.message : String(err);
-    if (startupFailureKind(err) === 'transient') console.warn(`[cron-scheduler] ${job} deferred to the next tick (storage busy):`, message);
-    else console.error(`[cron-scheduler] ${job} threw:`, message);
-}
+export { fireSettlementReconciliation, logTickFailure };
 
 async function runLeasedJob<T>(jobName: string, ttlSec: number, fn: () => Promise<T>, holdLeaseWhen?: (value: T) => boolean): Promise<T | null> {
     const leased = await withScheduledJobLease(jobName, fn, { ttlSec, holdUntilExpiryOnSuccess: true, holdUntilExpiryWhen: holdLeaseWhen });
     return leased.acquired ? leased.value : null;
-}
-
-/** One leased settlement-reconciliation tick (exported so restart tests drive the real entry point). */
-export async function fireSettlementReconciliation(includeLegacyScan = false): Promise<void> {
-    if (_settlementScanRunning) return;
-    _settlementScanRunning = true;
-    // Until one pass completes the legacy work, every tick includes it.
-    const legacy = includeLegacyScan || _settlementLegacyScanPending;
-    let mentorDiscovered = false;
-    try {
-        const leased = await withScheduledJobLease(
-            'settlement-reconciliation',
-            async () => {
-                try {
-                    const exchange = await recoverPendingExchangeListings();
-                    if (exchange.failures.length) console.warn('[cron-scheduler] Sunscar trades awaiting recovery:', exchange.failures);
-                    const auctions = await recoverExpiredExchangeAuctions();
-                    if (auctions.closed) console.log(`[cron-scheduler] Sunscar auctions closed: ${auctions.closed}.`);
-                } catch (error) { console.warn('[cron-scheduler] Sunscar recovery deferred:', (error as Error).message); }
-                // Mentor milestone rewards admitted but not fully paid (the
-                // browser that claimed them may be long gone). Bounded per run;
-                // the boot pass also re-publishes any missing discovery pointer.
-                try {
-                    const mentor = await recoverPendingMentorSettlements({ discover: legacy });
-                    mentorDiscovered = true;
-                    if (mentor.completed.length || mentor.unfinished.length || mentor.exceptions.length || mentor.failures.length) {
-                        console.log(`[cron-scheduler] mentor settlements: ${mentor.completed.length} completed, ${mentor.unfinished.length} retrying, ${mentor.exceptions.length} held for review, ${mentor.deferred} backing off${mentor.truncated ? ' (budget reached)' : ''}.`);
-                    }
-                    for (const held of mentor.exceptions.slice(0, 5)) console.warn(`[cron-scheduler] mentor settlement ${held.settlementId} (${held.sensei} → ${held.student}) needs review at ${held.step}: ${held.reason}`);
-                    if (mentor.failures.length) console.warn('[cron-scheduler] mentor recovery failures:', mentor.failures.slice(0, 5));
-                } catch (error) { console.warn('[cron-scheduler] mentor settlement recovery deferred:', (error as Error).message); }
-                // Player trades that died between the sender's debit and the
-                // recipient's credit, finished from their receipts exactly as
-                // the sender's own retry would. Bounded per run.
-                try {
-                    const trades = await recoverPendingPlayerTrades();
-                    if (trades.finished.length || trades.heldForReview.length || trades.failures.length) {
-                        console.log(`[cron-scheduler] player trades: ${trades.finished.length} finished, ${trades.heldForReview.length} held for review, ${trades.failures.length} retrying, ${trades.waiting} still settling${trades.truncated ? ' (budget reached)' : ''}.`);
-                    }
-                    for (const held of trades.heldForReview.slice(0, 5)) console.warn(`[cron-scheduler] player trade ${held.txId} needs review: ${held.reason}`);
-                    if (trades.failures.length) console.warn('[cron-scheduler] player trade recovery failures:', trades.failures.slice(0, 5));
-                } catch (error) { console.warn('[cron-scheduler] player trade recovery deferred:', (error as Error).message); }
-                return runSettlementReconciliation({ includeLegacyScan: legacy });
-            },
-            { ttlSec: LEASE_TTL.settlementReconciliation, holdUntilExpiryOnSuccess: true },
-        );
-        if (!leased.acquired) return;
-        const result = leased.value;
-        // Both halves ran to the end (per-item failures are reported, not thrown):
-        // later ticks drop back to the cheap pass, as the ranked sweep does.
-        if (legacy && mentorDiscovered) _settlementLegacyScanPending = false;
-        if (result.markedRequired > 0 || result.alreadyRequired > 0 || result.failures.length > 0) {
-            console.warn(`[cron-scheduler] durable settlements: ${result.markedRequired} newly stale, ${result.alreadyRequired} awaiting reconciliation, ${result.failures.length} scan failures.`);
-        }
-    } catch (err) {
-        logTickFailure('durable-settlement reconciliation', err);
-    } finally {
-        _settlementScanRunning = false;
-    }
 }
 
 export function clanBossLeaseName(now: number = Date.now()): string {
@@ -279,6 +201,20 @@ async function fireClanBossPartySweep(): Promise<void> {
         logTickFailure('clan-boss party sweep', err);
     } finally {
         _clanBossPartySweepRunning = false;
+    }
+}
+
+// A slow pass may outlive the two-second interval or a scheduler restart.
+// Let the next tick read current positions instead of queuing stale samples.
+export async function fireCoastHillTick(): Promise<void> {
+    if (_coastHillRunning) return;
+    _coastHillRunning = true;
+    try {
+        await tickCoastHills();
+    } catch (err) {
+        logTickFailure('coast hill tick', err);
+    } finally {
+        _coastHillRunning = false;
     }
 }
 
@@ -915,7 +851,7 @@ export function startSnapshotCron(): void {
         afterBoot(BOOT_SWEEP_STAGGER_MS.coastLand, () => void fireCoastLandSettlement());
     }
     if (!_coastHillInterval) {
-        _coastHillInterval = setInterval(() => void tickCoastHills(), COAST_HILL_TICK_MS);
+        _coastHillInterval = setInterval(() => void fireCoastHillTick(), COAST_HILL_TICK_MS);
         _coastHillInterval.unref?.();
     }
     if (!_villageWarCatchUpInterval) {

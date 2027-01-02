@@ -54,6 +54,15 @@ for (const width of [1024, 1280, 1440, 1920]) {
         const cells = page.locator(".left-profile-card .left-caps-label, .left-profile-card .left-caps-value");
         // Nine daily counters, each with a label and value.
         await expect(cells).toHaveCount(18);
+        const rail = page.locator(".left-profile-card");
+        await expect(rail.locator(".left-caps-label")).toHaveText([
+            "Explores", "Missions", "Fishing", "Mining", "Harvesting", "Woodcutting",
+            "Hunts", "Reset In", "Sealed Crates",
+        ]);
+        const values = rail.locator(".left-caps-value");
+        await expect(values).toHaveCount(9);
+        await expect(values.first()).toHaveText(/^\d+\/100$/);
+        for (const index of [2, 3, 4, 5]) await expect(values.nth(index)).toHaveText(/^\d+\/50$/);
         const clipped = await cells.evaluateAll(nodes => nodes
             .filter(node => node.scrollWidth > node.clientWidth)
             .map(node => node.textContent));

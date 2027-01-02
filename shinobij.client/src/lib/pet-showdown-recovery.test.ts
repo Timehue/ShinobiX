@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { showdownFixture } from '../../../scripts/test-fixtures/showdown.js';
 import { afterEach, test } from 'node:test';
-import { recoverShowdownSession, forfeitShowdown, type ShowdownStateView } from './pet-showdown-api.js';
+import { recoverShowdownSession, forfeitShowdown } from './pet-showdown-api.js';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const state = (finished = false, outcome: 'win' | 'loss' | null = null) => ({ sessionId: 'sealed', finished, outcome, format: '3v3' } as ShowdownStateView);
+const state = (finished = false, outcome: 'win' | 'loss' | null = null) => showdownFixture({ finished, outcome, format: '3v3' });
 
 test('recovery distinguishes an expired session from outages and malformed successes', async () => {
     globalThis.fetch = async () => json({}, 404);
@@ -49,4 +50,20 @@ test('a concession needs an explicit server acknowledgment', async () => {
     }
     globalThis.fetch = async () => json({ ok: true });
     assert.equal(await forfeitShowdown('Rin', 'sealed'), true);
+});
+
+test('a changed terminal outcome or missing team keeps the receipt recoverable', async () => {
+    globalThis.fetch = async () => json({ state: { ...state(), enemy: [] } });
+    assert.ok('error' in await recoverShowdownSession('Rin', 'sealed'));
+    globalThis.fetch = async (_input, init) => json(JSON.parse(String(init?.body)).action === 'state'
+        ? { state: state(true, 'win') } : { ok: true, state: state(true, 'loss'), events: [] });
+    assert.ok('error' in await recoverShowdownSession('Rin', 'sealed'));
+});
+
+test('a different player cannot supply a concession snapshot', async () => {
+    let called = false;
+    globalThis.fetch = async () => json({ ok: true, character: { name: 'Rue' }, _saveVersion: 12 });
+    const accepted = await forfeitShowdown('Rin', 'sealed', () => { called = true; return true; });
+    assert.equal(accepted, false);
+    assert.equal(called, false);
 });

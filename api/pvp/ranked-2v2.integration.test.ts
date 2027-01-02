@@ -116,3 +116,55 @@ test('ranked ready checks authenticate each member and start only after all four
     assert.ok(match.roster.every(member => member.ready));
     assert.ok(match.combat.turnQueue.length > 0);
 });
+
+test('a partner can accept an invitation while recovering, but neither can queue the injured pair', async () => {
+    const [actor, target] = ['springoak', 'springelm'] as const;
+    const save = (name: string) => ({ character: { name, level: 40, hp: 500, maxHp: 1200 } });
+    await kv.set(`save:${actor}`, save(actor));
+    const partner = save(target).character;
+    await kv.set(`save:${target}`, { character: { ...partner, hospitalized: true } });
+    assert.equal((await call(actor, '', { action: 'invite', target })).status, 200);
+    assert.equal((await call(target, '', { action: 'accept' })).status, 200);
+    for (const condition of [{ hospitalized: true }, { hospitalizedUntil: Date.now() + 60_000 }, { hp: 0 }]) {
+        await kv.set(`save:${target}`, { character: { ...partner, ...condition } });
+        for (const name of [actor, target]) {
+            const result = await call(name, '', { action: 'queue' });
+            assert.equal(result.status, 409);
+            assert.equal(result.body.errorCode, 'hospitalized');
+            assert.equal((await duo.ranked2v2Status(name)).queue.state, 'idle');
+        }
+    }
+    await kv.set(`save:${target}`, save(target));
+    assert.equal((await call(target, '', { action: 'queue' })).status, 200);
+    assert.equal((await duo.ranked2v2Status(actor)).queue.state, 'queued');
+    assert.equal((await call(actor, '', { action: 'unqueue' })).status, 200);
+});
+
+test('ranked checks the waiting pair before replacing saved HP with full ranked vitals', async () => {
+    const pairs = [['rainoak', 'rainelm'], ['hillash', 'hillfir']] as const;
+    const save = (name: string, hp = 500) => ({ character: { name, level: 40, hp, maxHp: 1200 } });
+    for (const [actor, target] of pairs) {
+        for (const name of [actor, target]) await kv.set(`save:${name}`, save(name));
+        assert.ok((await duo.inviteRanked2v2Partner({ actor, target })).ok);
+        assert.ok((await duo.acceptRanked2v2Invite(target)).ok);
+    }
+    const [[first, injured], [second]] = pairs;
+    assert.equal((await call(first, '', { action: 'queue' })).status, 200);
+    await kv.set(`save:${injured}`, save(injured, 0));
+    assert.equal((await call(second, '', { action: 'queue' })).status, 200);
+    assert.equal((await duo.ranked2v2Status(first)).queue.state, 'idle');
+    assert.deepEqual((await duo.ranked2v2Status(second)).queue, {
+        state: 'queued', position: 1, waiting: 1, rating: 1000,
+    });
+    for (const name of pairs.flat()) {
+        assert.equal(await kv.get(duo.duoMatchKey(name)), null);
+        assert.equal(await kv.get(`battle-lock:${name}`), null);
+    }
+    assert.deepEqual(await kv.get(`save:${injured}`), save(injured, 0));
+
+    await kv.set(`save:${injured}`, save(injured));
+    assert.equal((await call(injured, '', { action: 'queue' })).status, 200);
+    const match = (await duo.ranked2v2Status(second)).match;
+    assert.ok(match);
+    for (const name of pairs.flat()) assert.equal((await duo.ranked2v2Status(name)).match?.matchId, match.matchId);
+});

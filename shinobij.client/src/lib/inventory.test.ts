@@ -14,7 +14,7 @@ import {
     isStackableId,
     MAX_ITEM_STACK,
 } from "./inventory";
-import { STACKED_MATERIAL_IDS } from "../../../shared/stacked-materials";
+import { ITEM_STACK_KEY_CAP, STACKED_MATERIAL_IDS } from "../../../shared/stacked-materials";
 
 // Minimal character: the helpers only read/write inventory + itemStacks.
 function mk(inventory: string[] = [], itemStacks?: { itemId: string; count: number }[]): Character {
@@ -203,6 +203,19 @@ describe("inventory — normalizeInventory (migration)", () => {
         assert.deepEqual(addItem(mk(), "hunt-titan-bone", 2).itemStacks, [{ itemId: "hunt-titan-bone", count: 2 }]);
     });
 
+    it("leaves new items loose when an old save already uses every stack key", () => {
+        const rows = Array.from({ length: ITEM_STACK_KEY_CAP }, (_, index) => ({ itemId: "retired-" + index, count: 1 }));
+        rows[0] = { itemId: SCROLL, count: 2 };
+        const before = mk([STACK, GEAR, SCROLL, STACK], rows);
+        const next = normalizeInventory(before);
+        assert.deepEqual(next.inventory, [STACK, GEAR, STACK]);
+        assert.equal(next.itemStacks?.length, ITEM_STACK_KEY_CAP);
+        assert.equal(countItem(next, STACK), 2);
+        assert.equal(countItem(next, SCROLL), 3);
+        assert.deepEqual(normalizeInventory(next), next);
+        assert.equal(before.itemStacks?.[0].count, 2);
+    });
+
     it("keeps a copy that would overflow a full stack in inventory[] instead of clamping it away", () => {
         const full = mk([STACK, STACK], [{ itemId: STACK, count: MAX_ITEM_STACK - 1 }]);
         const norm = normalizeInventory(full);
@@ -217,5 +230,30 @@ describe("inventory — clamps", () => {
     it("clamps a stack to MAX_ITEM_STACK", () => {
         const c = addItem(mk(), STACK, MAX_ITEM_STACK + 50);
         assert.equal(countItem(c, STACK), MAX_ITEM_STACK);
+    });
+});
+
+describe("inventory — damaged saves", () => {
+    it("keeps real units visible and spendable beside broken copies, including after a reload", () => {
+        for (const bad of ["not a count", "Infinity", true, [7], null]) {
+            const damaged = mk([STACK], [
+                { itemId: STACK, count: bad as unknown as number },
+                { itemId: STACK, count: 3 },
+            ]);
+            assert.equal(countItem(damaged, STACK), 4);
+            assert.equal(itemCountsById(damaged).get(STACK), 4);
+            assert.deepEqual(unifiedItemStacks(damaged), [{ itemId: STACK, count: 4 }]);
+            const loaded = normalizeInventory(damaged);
+            assert.equal(countItem(loaded, STACK), 4);
+            assert.equal(countItem(removeItem(loaded, STACK), STACK), 3);
+        }
+    });
+
+    it("ignores a non-finite adjustment without deleting or filling a good stack", () => {
+        const c = mk([GEAR], [{ itemId: STACK, count: 5 }]);
+        for (const amount of [NaN, Infinity]) {
+            assert.deepEqual(addItem(c, STACK, amount), c);
+            assert.deepEqual(removeItem(c, STACK, amount), c);
+        }
     });
 });

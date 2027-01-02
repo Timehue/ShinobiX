@@ -1,14 +1,28 @@
-import type { WorldBossSettlement } from './world-boss-event-api';
+import type { WorldBossEventClientState, WorldBossSettlement } from './world-boss-event-api';
 import { medallionName } from '../../../shared/model-medallions';
 
 export type WorldBossRaidReceipt = { bankedDamage: number; hpRemaining: number };
 
 /** Both the event hub and the map queue display the same server-owned reward. */
 export function worldBossRewardLine(reward: WorldBossSettlement['reward'] | undefined): string {
-    if (!reward) return '';
-    const contents = reward.itemIds.map(id => medallionName(id) ?? id.replace(/-/g, ' '));
-    if (reward.gearDrop) contents.push('weapon or armor');
+    if (!reward || !Array.isArray(reward.itemIds) || !reward.itemIds.every(id => typeof id === 'string')
+        || ![reward.ryo, reward.statPoints, reward.boneCharms].every(n => Number.isSafeInteger(n) && n >= 0)) return '';
+    const contents = [...reward.itemIds.map(id => medallionName(id) ?? id.replace(/-/g, ' ')), ...(reward.gearDrop ? ['weapon or armor'] : [])];
     return `+${reward.ryo.toLocaleString()} Ryo · +${reward.statPoints} stat points · +${reward.boneCharms} Bone Charms${contents.length ? ` · ${contents.join(' · ')}` : ''}`;
+}
+
+/** A confirmed contribution can fall short of the reward threshold. */
+export function worldBossReceiptDetails(
+    view: WorldBossEventClientState | null, receipt: WorldBossSettlement | null,
+) {
+    const match = view?.queue?.match;
+    if (!view?.event || !match) return null;
+    const current = receipt?.eventId === view.event.eventId && receipt.matchId === match.matchId
+        && (!receipt.runId || receipt.runId === match.runId) ? receipt : null;
+    const loot = worldBossRewardLine(current?.reward ?? match.reward);
+    if (loot) return { title: 'Raid reward secured', detail: loot };
+    return typeof current?.rewardSummary === 'string' && current.rewardSummary.trim()
+        ? { title: 'Raid contribution', detail: current.rewardSummary } : null;
 }
 
 /** Only the shared-health receipt can confirm a world-boss defeat. */

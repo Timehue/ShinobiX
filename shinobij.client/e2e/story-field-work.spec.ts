@@ -245,6 +245,8 @@ async function installFieldRuntime(page: Page, firstFieldResult: "temporary-erro
         if (body.action === "abandon") {
             abandonAttempts += 1;
             const current = save.character ?? {};
+            const task = current.activeStoryReckoning as { stage: string; baseline: number };
+            expect(body).toMatchObject({ questId: QUEST_ID, stage: task.stage, baseline: task.baseline });
             const character = { ...current, activeStoryReckoning: null };
             save = { ...save, character };
             saveVersion += 1;
@@ -374,6 +376,32 @@ test("the personal quest opens over the map without moving or resizing it", asyn
     await page.screenshot({ path: testInfo.outputPath('sector-quest-collapsed.png') });
 });
 
+test("a level 45 road message clears the map controls in both phone orientations", async ({ page }, testInfo) => {
+    test.skip(!["chromium-mobile", "webkit-mobile"].includes(testInfo.project.name), "mobile map controls");
+    const initial = uiAuditSave();
+    initial.currentSector = 1;
+    initial.currentBiome = "coast";
+    initial.seenHints = ["worldMap"];
+    initial.character = {
+        ...initial.character,
+        level: 45,
+        wandererCooldowns: { ...quietRoadCooldowns(1), ...quietRoadCooldowns(2) },
+    };
+    await configureReader(page);
+    await installUiAuditRuntime(page, initial);
+    await page.goto("/#/worldMap", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".world-atlas-frame")).toBeVisible({ timeout: 45_000 });
+    await expectMobileWhisperAboveNavigation(page);
+    await page.screenshot({ path: testInfo.outputPath('field-whisper.png') });
+    const portrait = page.viewportSize()!;
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator(".world-atlas-frame")).toHaveAttribute("data-wm-layout", "wide");
+    await expect(async () => expectMobileWhisperAboveNavigation(page)).toPass({ timeout: 3000 });
+    await page.screenshot({ path: testInfo.outputPath('field-whisper-landscape.png') });
+    await page.setViewportSize(portrait);
+    await expect(page.locator(".world-atlas-frame")).toHaveAttribute("data-wm-layout", "stacked");
+});
+
 test("field work saves a route choice, resumes its next objective, and replays history read-only", async ({ page }, testInfo) => {
     test.skip(!["chromium-desktop", "chromium-mobile", "webkit-mobile"].includes(testInfo.project.name), "covered in desktop/mobile Chromium and mobile Safari");
     await configureReader(page);
@@ -381,17 +409,8 @@ test("field work saves a route choice, resumes its next objective, and replays h
     await page.goto("/#/worldMap", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".world-atlas-frame")).toBeVisible({ timeout: 45_000 });
 
-    if ((page.viewportSize()?.width ?? 1000) <= 480) {
-        await expectMobileWhisperAboveNavigation(page);
-        await page.screenshot({ path: testInfo.outputPath('field-whisper.png') });
-        const portrait = page.viewportSize()!;
-        await page.setViewportSize({ width: 844, height: 390 });
-        await expect(page.locator(".world-atlas-frame")).toHaveAttribute("data-wm-layout", "wide");
-        await expect(async () => expectMobileWhisperAboveNavigation(page)).toPass({ timeout: 3000 });
-        await page.screenshot({ path: testInfo.outputPath('field-whisper-landscape.png') });
-        await page.setViewportSize(portrait);
-        await expect(page.locator(".world-atlas-frame")).toHaveAttribute("data-wm-layout", "stacked");
-    }
+    // Discovery hints retire at level 50. The quest save is already level 85.
+    await expect(page.locator(".wm-road-note, .sage-whisper")).toHaveCount(0);
     await openCurrentSectorForMobileFieldWork(page);
 
     const journal = page.getByRole("complementary", { name: "Personal quest" });

@@ -10,6 +10,8 @@ import {
     apexClaimableWeeks,
     apexClaimedThisWeek,
     apexKillReceiptKey,
+    apexMissionReceipt,
+    appendMissionReceipt,
     canTakeApex,
     isApexBeastForWeek,
     isoWeekKey,
@@ -128,4 +130,21 @@ describe('apex eligibility', () => {
         assert.notEqual(apexKillReceiptKey('rin', '2026-W30'), apexKillReceiptKey('rin', '2026-W31'));
         assert.notEqual(apexKillReceiptKey('rin', '2026-W30'), apexKillReceiptKey('kite', '2026-W30'));
     });
+});
+
+it('keeps both payable weeks through ordinary missions and drops closed weeks', () => {
+    const now = new Date('2027-01-04T00:15:00Z');
+    const previous = '2026-W53';
+    const current = '2027-W01';
+    let history = appendMissionReceipt([], apexMissionReceipt(current), previous, now);
+    for (let i = 0; i < 130; i++) {
+        history = appendMissionReceipt(history, `2027-01-04:field:path:${i}`, current, now);
+    }
+    assert.equal(history.length, 100);
+    assert.ok(history.includes('2027-01-04:field:path:129'));
+    assert.equal(apexClaimedThisWeek({ claimedServerMissions: history }, previous), true);
+    assert.equal(apexClaimedThisWeek({ claimedServerMissions: history }, current), true);
+    history = appendMissionReceipt(history, '2027-01-11:hunt:boar:1', current, new Date('2027-01-11T00:00:00Z'));
+    assert.equal(apexClaimedThisWeek({ claimedServerMissions: history }, previous), false);
+    assert.equal(apexClaimedThisWeek({ claimedServerMissions: history }, current), true);
 });

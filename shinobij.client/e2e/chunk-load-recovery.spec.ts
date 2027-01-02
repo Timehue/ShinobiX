@@ -20,11 +20,13 @@ test.beforeEach(async ({ page: _page }, testInfo) => {
     // Collection runs before webServer creates its immutable snapshot.
     const manifest = JSON.parse(readFileSync(new URL(`../${previewRootFor(smokeE2ePort())}/.vite/manifest.json`, import.meta.url), "utf8"));
     worldBossesHubChunk = `/${manifest["src/screens/WorldBossesHub.tsx"].file}`;
+    worldBossesHubStyle = `/${manifest["src/screens/WorldBossesHub.tsx"].css[0]}`;
 });
 
 // Weekly and world bosses now share the lazy-loaded hub chunk; keep this stale-
 // chunk recovery check aligned with the route that actually loads both tabs.
 let worldBossesHubChunk: string;
+let worldBossesHubStyle: string;
 const RECOVERY_TITLE = "Loading interrupted";
 
 function countDocumentLoads(page: Page): () => number {
@@ -167,6 +169,29 @@ test("a stale deploy's missing chunk reloads once, then the new build's chunk lo
     await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "weeklyBoss");
     await expect(page.locator(".weekly-boss-screen").filter({ hasText: "Weekly Boss" })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".screen-recovery")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: RECOVERY_TITLE })).toHaveCount(0);
     expect(documentLoads()).toBe(2);
     expect(await reloadStamp(page)).toMatch(/^\d+$/);
+});
+
+test("refreshing while a screen stylesheet is pending leaves the next recovery available", async ({ page }) => {
+    test.setTimeout(120_000);
+    const documentLoads = countDocumentLoads(page);
+    // Hold a real stylesheet and control the event order. Some engines tear
+    // down the old document before reporting that its download was canceled.
+    let cancel: (() => Promise<void>) | undefined;
+    await page.route(url => url.pathname === worldBossesHubStyle, route => {
+        cancel = () => route.abort("aborted");
+    }, { times: 1 });
+    await openWorldBossesFromCentralHub(page);
+    await expect.poll(() => !!cancel, { timeout: 30_000 }).toBe(true);
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    await cancel!();
+    await expect(page.getByRole("heading", { name: RECOVERY_TITLE })).toBeVisible({ timeout: 30_000 });
+    expect(await reloadStamp(page)).toBeNull();
+    expect(documentLoads()).toBe(1);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator(".weekly-boss-screen").filter({ hasText: "Weekly Boss" })).toBeVisible({ timeout: 30_000 });
+    expect(documentLoads()).toBe(2);
+    expect(await reloadStamp(page)).toBeNull();
 });

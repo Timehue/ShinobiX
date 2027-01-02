@@ -1,9 +1,10 @@
+import { readClanWarRouteText } from "./clan-war-navigation";
 import type { Screen } from "../types/core";
 import { BATTLE_SCREENS } from "./screen-guards";
 
 /** A visible clan host has already admitted this challenge, including after a
  * reload. A lagging war-list response must not launch it again on exit. */
-export function visibleClanWarChallengeId(screen: Screen, readStash = () => sessionStorage.getItem("clanWarChallenge.v1"), pvpContext?: { mode?: string; clanWarChallengeId?: string } | null): string | null {
+export function visibleClanWarChallengeId(screen: Screen, readStash = readClanWarRouteText, pvpContext?: { mode?: string; clanWarChallengeId?: string } | null): string | null {
     if (screen === "pvpBattle") return pvpContext?.mode === "clanWar1v1" ? pvpContext.clanWarChallengeId || null : null;
     if (screen !== "clanWarPet" && screen !== "clanWar2v2" && screen !== "tilecardsDuel") return null;
     try {

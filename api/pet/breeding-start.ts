@@ -40,6 +40,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const parent2Id = String(body.parent2Id ?? '').slice(0, 96);
         const requestId = String(body.requestId ?? '');
         if (!playerName || !parent1Id || !parent2Id || !REQUEST_ID_RE.test(requestId)) return res.status(400).json({ error: 'invalid-breeding-request' });
+        const expectedUses: unknown = body.expectedUses;
+        if (expectedUses !== undefined && (!Array.isArray(expectedUses) || expectedUses.length !== 2
+            || !expectedUses.every(count => Number.isSafeInteger(count) && count > 0))) {
+            return res.status(400).json({ error: 'invalid-breeding-request' });
+        }
         // A coast Trait Cord (Wild Ascendants good): which parent's ordinary trait the egg takes.
         const traitCord = body.traitCord === 'parent1' || body.traitCord === 'parent2' ? body.traitCord as 'parent1' | 'parent2' : undefined;
         if (body.traitCord !== undefined && body.traitCord !== null && !traitCord) return res.status(400).json({ error: 'invalid-trait-cord' });
@@ -59,18 +64,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const settled = settlePetBreedingSession(migrated.character, now);
             const character = settled.character;
             const existing = character.petBreeding as PetBreedingSession | null | undefined;
-            if (existing) {
-                if (existing.startRequestId === requestId) {
-                    return { ok: true, character, version: Number(record._saveVersion ?? 0), replayed: true, eggProduced: true };
-                }
-            }
+            const sessionId = deterministicBreedingSessionId(playerName, requestId);
+            const sealedKey = breedingResultKey(playerName, sessionId);
+            const matches = (sealed: SealedPetBreedingResult) => sealed.requestId === requestId
+                && sealed.playerName === playerName && sealed.sessionId === sessionId
+                && sealed.parentIds?.[0] === parent1Id && sealed.parentIds[1] === parent2Id && sealed.traitCord === traitCord;
             const receipts = Array.isArray(character.petBreedingReceipts)
-                ? (character.petBreedingReceipts as unknown[]).filter((entry): entry is string => typeof entry === 'string').slice(-63)
+                ? (character.petBreedingReceipts as unknown[]).filter((entry): entry is string => typeof entry === 'string')
                 : [];
-            if (receipts.includes(`start:${requestId}`)) {
-                const prior = await kv.get<SealedPetBreedingResult>(breedingResultKey(playerName, deterministicBreedingSessionId(playerName, requestId)));
-                if (prior?.eggProduced === false && prior.parentIds[0] === parent1Id && prior.parentIds[1] === parent2Id) {
-                    return { ok: true, character, version: Number(record._saveVersion ?? 0), replayed: true, eggProduced: false };
+            // A confirmed attempt can be retried even after its uses were deducted.
+            if (existing?.startRequestId === requestId || receipts.includes(`start:${requestId}`)) {
+                const prior = await kv.get<SealedPetBreedingResult>(sealedKey);
+                if (prior && !matches(prior)) return { ok: false, status: 409, error: 'breeding-request-conflict' };
+                if (prior && (prior.eggProduced === false || existing?.sessionId === sessionId)) {
+                    return { ok: true, character, version: Number(record._saveVersion ?? 0), replayed: true, eggProduced: prior.eggProduced !== false };
                 }
                 return { ok: false, status: 409, error: 'breeding-request-already-completed' };
             }
@@ -81,6 +88,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const parent1 = pets.find((pet) => String(pet.id ?? '') === parent1Id);
             const parent2 = pets.find((pet) => String(pet.id ?? '') === parent2Id);
             if (!parent1 || !parent2) return { ok: false, status: 404, error: 'parent-not-owned' };
+            if (Array.isArray(expectedUses) && (expectedUses[0] !== Number(parent1.breedingUsesRemaining)
+                || expectedUses[1] !== Number(parent2.breedingUsesRemaining))) {
+                return { ok: false, status: 409, error: 'breeding-uses-changed' };
+            }
             const carriedIds = new Set(activeCarriedPetIds(character, pets));
             if (!carriedIds.has(parent1Id) || !carriedIds.has(parent2Id)) {
                 return { ok: false, status: 409, error: 'pet-preserved-overflow', message: 'Move both parents into your carried roster before breeding.' };
@@ -109,13 +120,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return { ok: false, status: 409, error: 'trait-cord-no-trait', message: 'That parent has no ordinary trait the cord can carry. Guardian passes only to a mythic egg.' };
             }
 
-            const sessionId = deterministicBreedingSessionId(playerName, requestId);
-            const sealedKey = breedingResultKey(playerName, sessionId);
             const recovered = await kv.get<SealedPetBreedingResult>(sealedKey);
-            if (recovered && (recovered.requestId !== requestId
-                || recovered.parentIds[0] !== parent1Id
-                || recovered.parentIds[1] !== parent2Id
-                || recovered.traitCord !== traitCord)) {
+            if (recovered && !matches(recovered)) {
                 return { ok: false, status: 409, error: 'breeding-request-conflict' };
             }
             const sealed = recovered ?? buildSealedBreedingResult({ playerName, requestId, parent1, parent2, now, traitCord });
@@ -143,7 +149,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ...character,
                 pets: nextPets,
                 petBreeding: sealed.eggProduced === false ? null : session,
-                petBreedingReceipts: [...receipts, `start:${requestId}`],
+                petBreedingReceipts: [...receipts, `start:${requestId}`].slice(-64),
                 // One cord, in this same write, only when it set the trait (not when the apex roll won or no egg came).
                 // Written as a count, never deleted: the save writer merges object keys.
                 ...(sealed.traitCordApplied ? { coastGoods: { ...kept, 'trait-cord': kept['trait-cord']! - 1 } } : {}),

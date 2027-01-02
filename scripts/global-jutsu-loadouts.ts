@@ -1,7 +1,15 @@
+import { LOADOUT_CAP_BASE, LOADOUT_CAP_SUB } from '../api/_entitlements.js';
 import { JUTSU_CATALOG } from '../api/pvp/_jutsu-catalog.js';
 
 export const GLOBAL_JUTSU_VARIANTS = ['baseline', 'attack-5', 'attack-6', 'utility', 'expanded'] as const;
 export type GlobalJutsuVariant = typeof GLOBAL_JUTSU_VARIANTS[number];
+
+/** Short control kits still belong to a regular character. */
+export function globalJutsuCapacity(slots: number): number {
+    if (slots === LOADOUT_CAP_SUB) return LOADOUT_CAP_SUB;
+    if ([6, 12, LOADOUT_CAP_BASE].includes(slots)) return LOADOUT_CAP_BASE;
+    throw new Error(`--slots must be 6, 12, ${LOADOUT_CAP_BASE} or ${LOADOUT_CAP_SUB}`);
+}
 
 /** Explicit historical selections keep roster additions out of the baseline. */
 export function globalJutsuLoadoutIds(
@@ -12,18 +20,22 @@ export function globalJutsuLoadoutIds(
     const baseElement = element.toLowerCase();
     if (!styles.includes(discipline)) throw new Error(`Unknown discipline: ${discipline}`);
     if (!['earth', 'wind', 'lightning', 'fire', 'water'].includes(baseElement)) throw new Error(`Unknown element: ${element}`);
-    if (![6, 12, 15].includes(slots)) throw new Error('--slots must be 6, 12 or 15');
-    if (![0, 1, 2].includes(utilityRotation)) throw new Error('--utility-rotation must be 0, 1 or 2');
+    globalJutsuCapacity(slots);
+    const rotations = slots === LOADOUT_CAP_BASE ? 9 : 3;
+    if (!Number.isInteger(utilityRotation) || utilityRotation < 0 || utilityRotation >= rotations) {
+        throw new Error(`--utility-rotation must be an integer from 0 to ${rotations - 1}`);
+    }
     if (!GLOBAL_JUTSU_VARIANTS.includes(variant)) throw new Error(`Unknown variant: ${variant}`);
     const prefix = `starter-${discipline}-${baseElement}-`;
     const ids = ['1', '2', '3', '4', 'aoe'].map(suffix => prefix + suffix);
     ids.push('starter-universal-flicker');
     const otherStyles = styles.filter(style => style !== discipline);
     if (slots > 6) {
-        for (const style of otherStyles) {
-            if (slots === 12 && style === otherStyles[utilityRotation]) continue;
-            for (const suffix of ['1', '3', '4']) ids.push(`starter-${style}-${baseElement}-${suffix}`);
-        }
+        const utilities = otherStyles.flatMap(style =>
+            ['1', '3', '4'].map(suffix => `starter-${style}-${baseElement}-${suffix}`));
+        if (slots === 12) utilities.splice(utilityRotation * 3, 3);
+        if (slots === LOADOUT_CAP_BASE) utilities.splice(utilityRotation, 1);
+        ids.push(...utilities);
     }
     const replacements: Record<string, string> = {};
     if (variant === 'attack-5' || variant === 'attack-6') replacements[prefix + '2'] = prefix + variant.slice(-1);

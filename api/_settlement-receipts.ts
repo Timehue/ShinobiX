@@ -28,19 +28,25 @@ function parseReceipt(raw: unknown): ServerSettlementReceipt | null {
     return { requestId, fingerprint: value.fingerprint, value: value.value as Record<string, unknown>, settledAt };
 }
 
+export function readSettlementReceipts(character: Record<string, unknown>): ServerSettlementReceipt[] | null {
+    const raw = character[SERVER_SETTLEMENT_RECEIPTS_FIELD];
+    if (raw !== undefined && !Array.isArray(raw)) return null;
+    const receipts: ServerSettlementReceipt[] = [];
+    for (const entry of (raw as unknown[] | undefined) ?? []) {
+        const parsed = parseReceipt(entry);
+        if (!parsed) return null;
+        receipts.push(parsed);
+    }
+    return receipts;
+}
+
 export function inspectSettlementReceipt(
     character: Record<string, unknown>,
     requestId: string,
     fingerprint: string,
 ): SettlementReceiptInspection {
-    const raw = character[SERVER_SETTLEMENT_RECEIPTS_FIELD];
-    if (raw !== undefined && !Array.isArray(raw)) return { status: 'invalid', receipts: [] };
-    const receipts: ServerSettlementReceipt[] = [];
-    for (const entry of (raw as unknown[] | undefined) ?? []) {
-        const parsed = parseReceipt(entry);
-        if (!parsed) return { status: 'invalid', receipts: [] };
-        receipts.push(parsed);
-    }
+    const receipts = readSettlementReceipts(character);
+    if (!receipts) return { status: 'invalid', receipts: [] };
     const existing = receipts.find((receipt) => receipt.requestId === requestId);
     if (!existing) return { status: 'fresh', receipts };
     if (existing.fingerprint !== fingerprint) return { status: 'conflict', receipts };

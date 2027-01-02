@@ -27,7 +27,7 @@ import { sameSector } from "../lib/utils";
 import { playerNameTile } from "../lib/sector-tile";
 import { safeSectorTile } from "../lib/sector-obstacles";
 import { useSectorPeerWalking } from "../lib/sector-peer-walking";
-import { cellCentre, sectorGridSpacing, SECTOR_MARKER_ANCHOR, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_MARKER_ANCHOR, sectorMarkerBox, sectorPeerMarkers, type SectorMarker } from "../lib/sector-marker";
 
 const GRID = 12;
 const PAD = 8;
@@ -61,7 +61,7 @@ export function ScoutedSectorPlayers({ players }: { players: readonly ScoutedSec
     </span>;
 }
 
-type Item = SectorPeer & { leaving: boolean };
+type PeerProps = { peers: SectorPeer[]; sector?: number };
 
 
 function prefersReducedMotion(): boolean {
@@ -69,11 +69,17 @@ function prefersReducedMotion(): boolean {
         && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function SectorPeers({ peers, sector }: { peers: SectorPeer[]; sector?: number }) {
+export function SectorPeers(props: PeerProps) {
+    // A new sector starts with its own markers, positions and departures.
+    return <SectorPeerOverlay key={props.sector} {...props} />;
+}
+
+function SectorPeerOverlay({ peers, sector }: PeerProps) {
     const wrapRef = useRef<HTMLDivElement | null>(null);
     const [metrics, setMetrics] = useState({ w: 0, h: 0, padX: PAD, padY: PAD, gapX: GAP, gapY: GAP });
     // Render list = current peers plus any that just left (kept one fade cycle).
-    const [items, setItems] = useState<Item[]>([]);
+    const markerBudget = metrics.w < 260 ? 6 : metrics.w < 360 ? 12 : metrics.w < 500 ? 25 : MAX_MARKERS;
+    const [items, setItems] = useState<SectorMarker<SectorPeer>[]>([]);
     const bindPeer = useSectorPeerWalking(items, metrics, sector);
 
     // Measure the grid (our parent) so markers land on real tile centres.
@@ -95,32 +101,27 @@ export function SectorPeers({ peers, sector }: { peers: SectorPeer[]; sector?: n
         return () => ro.disconnect();
     }, []);
 
-    // Reconcile the incoming peer list into the render list, marking departures as
-    // `leaving` so they fade out (dropped on animationend below). Deferred to the
-    // next frame so it's not a synchronous setState inside the effect. With reduced
-    // motion (no animationend fires) departures are dropped immediately.
     useEffect(() => {
         const id = requestAnimationFrame(() => {
             const reduce = prefersReducedMotion();
-            setItems((prev) => {
-                const incoming = new Map(peers.map((p) => [p.name, p]));
-                const seen = new Set<string>();
-                const next: Item[] = [];
-                for (const it of prev) {
-                    const fresh = incoming.get(it.name);
-                    if (fresh) { next.push({ ...fresh, leaving: false }); seen.add(it.name); }
-                    else if (!reduce) { next.push({ ...it, leaving: true }); seen.add(it.name); }
-                    // reduced motion + gone → omit (instant removal)
-                }
-                for (const p of peers) if (!seen.has(p.name)) next.push({ ...p, leaving: false });
-                return next;
-            });
+            const now = performance.now();
+            setItems(prev => sectorPeerMarkers(prev, peers, markerBudget, now, reduce));
         });
         return () => cancelAnimationFrame(id);
-    }, [peers]);
+    }, [peers, markerBudget]);
+
+    // A resize, interrupted animation or CSS override can suppress animationend.
+    const nextExpiry = items.reduce((time, it) => Math.min(time, it.fadeUntil || Infinity), Infinity);
+    useEffect(() => {
+        if (!Number.isFinite(nextExpiry)) return;
+        const timeout = window.setTimeout(() => {
+            setItems(prev => prev.filter(it => !it.fadeUntil || it.fadeUntil > nextExpiry));
+        }, Math.max(0, nextExpiry - performance.now()));
+        return () => window.clearTimeout(timeout);
+    }, [nextExpiry]);
 
     const drop = (name: string) =>
-        setItems((prev) => prev.filter((it) => !(it.name === name && it.leaving)));
+        setItems(prev => prev.filter(it => it.name !== name || !it.fadeUntil));
 
     if (!metrics.w || !metrics.h) {
         // Not measured yet — render the empty overlay so the ResizeObserver's
@@ -130,17 +131,9 @@ export function SectorPeers({ peers, sector }: { peers: SectorPeer[]; sector?: n
 
     const tilePx = Math.max(0, (metrics.w - 2 * metrics.padX - (GRID - 1) * metrics.gapX) / GRID);
     const box = sectorMarkerBox(tilePx);
-    // Prioritise live peers over sleepers, and keep departing markers from
-    // displacing a live one, then cap (overflow becomes a "+N more" pill).
-    const ordered = [...items].sort((a, b) => {
-        if (a.leaving !== b.leaving) return a.leaving ? 1 : -1;
-        if (a.sleeping !== b.sleeping) return a.sleeping ? 1 : -1;
-        return 0;
-    });
-    const markerBudget = metrics.w < 260 ? 6 : metrics.w < 360 ? 12 : metrics.w < 500 ? 25 : MAX_MARKERS;
     // Drawn by name, then layered by row, so a peer leaving or waking never
     // pops in front of the one it shares a tile with.
-    const shown = ordered.slice(0, markerBudget).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    const shown = items.slice(0, markerBudget).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     const overflow = Math.max(0, peers.length - markerBudget);
 
     return (
@@ -166,8 +159,8 @@ export function SectorPeers({ peers, sector }: { peers: SectorPeer[]; sector?: n
                         title={`${displayPlayerName(it.name)} (Lv ${it.level})`}
                     >
                         <div
-                            className={`sector-peer-body ${it.leaving ? "is-leaving" : "is-entering"}`}
-                            onAnimationEnd={() => { if (it.leaving) drop(it.name); }}
+                            className={`sector-peer-body ${it.fadeUntil ? "is-leaving" : "is-entering"}`}
+                            onAnimationEnd={e => { if (it.fadeUntil && e.target === e.currentTarget && e.animationName === "peer-map-out") drop(it.name); }}
                         >
                             <span className="sector-avatar-shadow" />
                             <span className="sector-avatar-sprite">

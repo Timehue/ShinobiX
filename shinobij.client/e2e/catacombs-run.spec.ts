@@ -18,7 +18,7 @@ const BOSS_NAME = 'The Ossuary Warden';
 type MockCall = { by: string; closesAt: number; joined: string[]; fightRunId: string | null };
 
 /** The server side of the Catacombs, in the page: a party of two and one run. */
-async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; waitingAt?: number; mateHp?: number; spent?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean } = {}) {
+async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; waitingAt?: number; mateHp?: number; spent?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean; damageFirstReceipt?: boolean } = {}) {
     const level = options.level ?? 85;
     const floor1 = floors['1'];
     const tile = options.at ?? floor1.downs[0];
@@ -50,9 +50,14 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
     ];
     await page.route(url => url.pathname === '/api/catacombs/shop', async route => {
         if (route.request().method() !== 'POST') return route.fulfill({ json: { ok: true, shards: state.shards, items: shelves() } });
-        state.orders.push(route.request().postDataJSON());
-        state.shards -= 20;
-        await route.fulfill({ json: { ok: true, bought: state.orders.length, remaining: 10 - state.orders.length, shards: state.shards,
+        const order = route.request().postDataJSON();
+        const replayed = state.orders.some(row => row.requestId === order.requestId);
+        if (!replayed) {
+            state.orders.push(order);
+            state.shards -= 20;
+            if (options.damageFirstReceipt && state.orders.length === 1) return route.fulfill({ json: { ok: true } });
+        }
+        await route.fulfill({ json: { ok: true, item: shelves()[0], replayed, bought: state.orders.length, remaining: 10 - state.orders.length, shards: state.shards,
             character: { ...uiAuditSave().character, hollowShards: state.shards }, _saveVersion: 2, reveal: { kind: 'items', itemId: 'thrown-shuriken', count: 5 } } });
     });
     const envelope = () => ({
@@ -684,4 +689,90 @@ test('the Hollow Gate shows a run in progress and leads back into it', async ({ 
     await capture(page, testInfo.project.name, 'gate-run-in-progress');
     await entry.click();
     await expect(page.getByTestId('catacombs-run').getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
+});
+
+test('the Shard shop recovers a paid order after a damaged reply and reopening the shelf', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { damageFirstReceipt: true });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    const toggle = page.getByTestId('catacombs-shop-toggle');
+    const shop = page.getByTestId('catacombs-shop'), shelf = shop.getByTestId('catacombs-shelf-shuriken');
+    const order = async (retry = false) => {
+        await toggle.click();
+        await shelf.getByRole('button', { name: retry ? 'Resume order' : 'Buy', exact: true }).click();
+        await shelf.getByRole('button', { name: retry ? 'Retry order' : 'Pay 20 shards' }).click();
+    };
+    await order();
+    await expect(shop.getByRole('status')).toContainText('incomplete');
+    await toggle.click();
+    await expect(shop).toHaveCount(0);
+    await order(true);
+    await expect(shop.getByRole('status')).toContainText('Earlier purchase confirmed.');
+    await expect(shop.getByTestId('catacombs-shards')).toHaveText('80');
+    expect(state.orders).toHaveLength(1);
+    expect(state.orders[0].requestId).toBeTruthy();
+});
+
+test('the Shard shop can recover the last monthly roll with no shards left', async ({ page }) => {
+    const save = uiAuditSave();
+    // A level-90 shopper has already watched the level-88 Stormveil interlude.
+    save.character = { ...save.character, level: 90, hollowShards: 4200 };
+    save.triggeredEvents = [
+        ...(Array.isArray(save.triggeredEvents) ? save.triggeredEvents : []), 'story-interlude-stormveil-village-88',
+    ];
+    const runtime = await installUiAuditRuntime(page, save);
+    await mockCatacombs(page, { level: 90 });
+    const requests: string[] = [];
+    let reads = 0;
+    const item = { id: 'named-weapon-roll', name: 'Named Weapon Roll', description: 'One named weapon.', cost: 4200,
+        limit: { kind: 'monthly', count: 1 }, reward: { kind: 'namedRoll', gear: 'weapon' } };
+    await page.route(url => url.pathname === '/api/catacombs/shop', async route => {
+        if (route.request().method() === 'GET') {
+            if (!reads++) return route.fulfill({ json: { ok: true } });
+            const paid = requests.length > 0;
+            return route.fulfill({ json: { ok: true, shards: paid ? 0 : 4200,
+                items: [{ ...item, bought: paid ? 1 : 0, remaining: paid ? 0 : 1 }] } });
+        }
+        requests.push(route.request().postDataJSON().requestId);
+        if (requests.length === 1) return route.abort();
+        await route.fulfill({ json: { ok: true, item, replayed: true, bought: 1, remaining: 0, shards: 0,
+            character: { ...save.character, hollowShards: 0 }, _saveVersion: 2, reveal: { kind: 'namedRoll', item: null } } });
+    });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    const toggle = page.getByTestId('catacombs-shop-toggle');
+    const shop = page.getByTestId('catacombs-shop'), shelf = shop.getByTestId('catacombs-shelf-named-weapon-roll');
+    await toggle.click();
+    await shop.getByRole('button', { name: 'Try again' }).click();
+    await shelf.getByRole('button', { name: 'Buy', exact: true }).click();
+    await shelf.getByRole('button', { name: /Pay .* shards/ }).click();
+    await expect(shop.getByRole('status')).toBeVisible();
+    await toggle.click();
+    await expect(shop).toHaveCount(0);
+    await toggle.click();
+    await shelf.getByRole('button', { name: 'Resume order' }).click();
+    await shelf.getByRole('button', { name: 'Retry order' }).click();
+    await expect(shop.getByRole('status')).toContainText('Earlier purchase confirmed.');
+    await expect(shop.getByRole('status')).not.toContainText('in your bag');
+    await expect(shelf.getByRole('button', { name: 'None left this month' })).toBeDisabled();
+    await expect(shop.getByTestId('catacombs-shards')).toHaveText('0');
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toBeTruthy();
+    expect(requests[1]).toBe(requests[0]);
+});
+
+test('leaving just as the run ends shows the earned shards', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true });
+    await page.route('**/api/catacombs/leave', async route => {
+        expect(route.request().postDataJSON().runId).toBe(RUN_ID);
+        state.over = true;
+        await route.fulfill({ json: { ok: true, settled: true, run: null } });
+    });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    const run = page.getByTestId('catacombs-run');
+    await run.getByRole('button', { name: 'Leave', exact: true }).click();
+    await run.getByRole('button', { name: 'Leave the run', exact: true }).click();
+    await expect(page.getByTestId('catacombs-ended')).toBeVisible();
+    await expect(page.getByTestId('catacombs-paid')).toContainText('5 Hollow Shards');
+    await expect(page.getByText('You left the Catacombs.')).toHaveCount(0);
 });

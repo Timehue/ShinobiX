@@ -1,15 +1,18 @@
 /* eslint-disable react-hooks/purity */
 import "../styles/index/40-village-social-panels.css";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 // Compact local chrome glyphs shared with the rest of the game.
 import { GiGreekTemple, GiCrossedSwords, GiBlackFlag, GiCrown, GiTrophy } from "../components/icons/LightweightGameIcons";
 const SCH_ICON = { verticalAlign: "-0.12em", marginRight: "0.3rem" } as const;
-import type { Character, PlayerRecord } from "../types/character";
+import type { Character, PlayerRecord, VersionedCharacterCommit } from "../types/character";
 import type { Screen } from "../types/core";
 import { ClanBattlesTab } from "./ClanBattlesTab";
 import { VillagePill } from "../components/Pills";
 import { villages } from "../data/sectors";
-import { type CwChallenge, type CwWar } from "../lib/clan-war-api";
+import { CouncilCampaignCard } from "../components/CouncilCampaignCard";
+import { arenaArrival, clearArenaArrival } from "../lib/arena-handoff";
+import { clanBattleCount } from "../lib/clan-war-history";
+import { cwPollWars, type CwChallenge, type CwWar } from "../lib/clan-war-api";
 import { VILLAGE_WAR_GROUND_HP_MAX, villageWarHpMax, type VillageWar } from "../lib/world-state";
 import { type ServerKageState, type ServerKageHistoryEntry, KAGE_END_REASON_LABEL, kageActivityLines, kageEligibility } from "../lib/kage-challenge-state";
 import { visiblePoll } from "../lib/poll";
@@ -26,8 +29,11 @@ function CouncilHpBar({ current, max, color }: { current: number; max: number; c
     );
 }
 
-export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchClanWarBattle, onBack }: { character: Character; setScreen: (s: Screen) => void; playerRoster: PlayerRecord[]; launchClanWarBattle: (ch: CwChallenge, warId?: string) => void; onBack: () => void }) {
-    const [tab, setTab] = useState<"wars" | "clanBattles" | "kage">("wars");
+export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchClanWarBattle, onBack, onVersionedCharacter }: { character: Character; setScreen: (s: Screen) => void; playerRoster: PlayerRecord[]; launchClanWarBattle: (ch: CwChallenge, warId?: string) => void; onBack: () => void; onVersionedCharacter: VersionedCharacterCommit }) {
+    const [tab, setTab] = useState<"wars" | "clanBattles" | "kage">(
+        () => arenaArrival(character.name, "shinobiCouncil") !== undefined ? "clanBattles" : "wars",
+    );
+    useEffect(() => clearArenaArrival("shinobiCouncil"), []);
     // Server-owned Kage state per village (authoritative reign history), fetched
     // when the Kage Records tab opens. Replaces the old client-synthesized,
     // per-viewer Date.now() history.
@@ -42,6 +48,7 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
     // --- Village Wars ---
     const [activeVillageWars, setActiveVillageWars] = useState<VillageWar[]>([]);
     const [warLoadError, setWarLoadError] = useState("");
+    const [villageWarsLoading, setVillageWarsLoading] = useState(true);
 
     useEffect(() => {
         let alive = true;
@@ -51,10 +58,16 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json() as { wars?: VillageWar[] };
                 if (!alive) return;
-                setActiveVillageWars((data.wars ?? []).filter(war => !war.endedAt));
+                if (!Array.isArray(data.wars) || !data.wars.every(war =>
+                    Array.isArray(war?.villages) && war.villages.length === 2 && war.hp
+                    && (war.campaignVersion === 2 || war.campaignVersion === 3 || Number.isFinite(war.warGroundHp))
+                )) throw new Error("Incomplete village wars");
+                setActiveVillageWars(data.wars.filter(war => !war.endedAt));
                 setWarLoadError("");
             } catch {
                 if (alive) setWarLoadError("Live village-war data is temporarily unavailable.");
+            } finally {
+                if (alive) setVillageWarsLoading(false);
             }
         }
         const stop = visiblePoll(refreshVillageWars, 15_000, 0.1, { immediate: true });
@@ -73,26 +86,13 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
     const [clanWarsLoading, setClanWarsLoading] = useState(true);
     const [clanWarsError, setClanWarsError] = useState("");
 
-    useEffect(() => {
-        let alive = true;
-        async function refreshClanWars() {
-            try {
-                const response = await fetch("/api/clan/war/list");
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const data = await response.json() as { wars?: CwWar[] };
-                if (!Array.isArray(data.wars)) throw new Error("Malformed clan-war response");
-                if (!alive) return;
-                setClanWars(data.wars.filter(war => !war.endedAt));
-                setClanWarsError("");
-            } catch {
-                if (alive) setClanWarsError("Live clan-war data is temporarily unavailable.");
-            } finally {
-                if (alive) setClanWarsLoading(false);
-            }
-        }
-        const stop = visiblePoll(refreshClanWars, 15_000, 0.1, { immediate: true });
-        return () => { alive = false; stop(); };
+    const refreshClanWars = useCallback(async () => {
+        const wars = await cwPollWars();
+        if (wars) setClanWars(wars.filter(war => !war.endedAt));
+        setClanWarsError(wars ? "" : "Live clan-war data is temporarily unavailable.");
+        setClanWarsLoading(false);
     }, []);
+    useEffect(() => visiblePoll(refreshClanWars, 15_000, 0.1, { immediate: true }), [refreshClanWars]);
 
     function topContributorForClan(war: CwWar, clan: string): string {
         const tallies = new Map<string, { wins: number; damage: number }>();
@@ -213,7 +213,7 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
                 icon={<GiGreekTemple />}
                 onBack={onBack}
                 statusLabel="Active conflicts"
-                statusValue={activeVillageWars.length + clanWars.length}
+                statusValue={warLoadError || clanWarsError ? "—" : villageWarsLoading || clanWarsLoading ? "…" : activeVillageWars.length + clanWars.length}
                 subtitle="Live village and clan-war intelligence, command records, and the lineage of the Kage."
                 title="Shinobi Council Hall"
                 tone="violet"
@@ -228,8 +228,9 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
             {tab === "wars" && <><section className="council-section">
                 <h3 className="council-section-title"><GiCrossedSwords style={SCH_ICON} />Village Wars</h3>
                 {warLoadError && <p className="council-empty" role="status">{warLoadError} Retrying automatically…</p>}
-                {activeVillageWars.length === 0
-                    ? <p className="council-empty">No active village wars. The world is at peace.</p>
+                {villageWarsLoading ? <p className="council-empty">Loading village wars…</p>
+                    : activeVillageWars.length === 0
+                    ? !warLoadError && <p className="council-empty">No active village wars.</p>
                     : activeVillageWars.map(war => {
                         const [vA, vB] = war.villages;
                         const hpA = war.hp[vA] ?? 0;
@@ -272,8 +273,9 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
                 {clanWarsLoading
                     ? <p className="council-empty">Loading clan wars…</p>
                     : clanWars.length === 0
-                        ? <p className="council-empty">No active clan wars.</p>
+                        ? !clanWarsError && <p className="council-empty">No active clan wars.</p>
                         : clanWars.map(cw => {
+                            if (cw.campaignView) return <CouncilCampaignCard key={cw.id} clans={cw.clans} view={cw.campaignView} myClan={character.clan} />;
                             const [clanA, clanB] = cw.clans;
                             const hpA = cw.hp[clanA] ?? 0;
                             const hpB = cw.hp[clanB] ?? 0;
@@ -286,20 +288,20 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
                                     <div className="council-vs-row">
                                         <div className={`council-side ${character.clan === clanA ? "council-mine" : ""}`}>
                                             <span className="council-village-name">{clanA}</span>
-                                            <span className="council-hp-label">{cw.villages[clanA]} · {hpA.toLocaleString()} / {maxA.toLocaleString()} HP</span>
+                                            <span className="council-hp-label">{cw.villages?.[clanA]} · {hpA.toLocaleString()} / {maxA.toLocaleString()} HP</span>
                                             <CouncilHpBar current={hpA} max={maxA} color="var(--sj-gold-bright)" />
                                             <span className="council-top"><GiTrophy style={SCH_ICON} />{topA}</span>
                                         </div>
                                         <div className="council-vs">VS</div>
                                         <div className={`council-side council-side-right ${character.clan === clanB ? "council-mine" : ""}`}>
                                             <span className="council-village-name">{clanB}</span>
-                                            <span className="council-hp-label">{cw.villages[clanB]} · {hpB.toLocaleString()} / {maxB.toLocaleString()} HP</span>
+                                            <span className="council-hp-label">{cw.villages?.[clanB]} · {hpB.toLocaleString()} / {maxB.toLocaleString()} HP</span>
                                             <CouncilHpBar current={hpB} max={maxB} color="var(--sj-warning)" />
                                             <span className="council-top"><GiTrophy style={SCH_ICON} />{topB}</span>
                                         </div>
                                     </div>
                                     <div className="council-war-meta">
-                                        Started {new Date(cw.startedAt).toLocaleString()} · {cw.completedChallenges.length} settled challenge{cw.completedChallenges.length === 1 ? "" : "s"}
+                                        Started {new Date(cw.startedAt).toLocaleString()} · {clanBattleCount(cw)} completed
                                     </div>
                                 </div>
                             );
@@ -307,7 +309,13 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
                 }
             </section></>}
 
-            {tab === "clanBattles" && <ClanBattlesTab character={character} playerRoster={playerRoster} setScreen={setScreen} launchClanWarBattle={launchClanWarBattle} />}
+            {tab === "clanBattles" && <ClanBattlesTab
+                key={JSON.stringify([character.name, character.clan])}
+                character={character} onVersionedCharacter={onVersionedCharacter} playerRoster={playerRoster}
+                setScreen={setScreen} launchClanWarBattle={launchClanWarBattle}
+                wars={clanWars} loading={clanWarsLoading} listUnavailable={!!clanWarsError} refresh={refreshClanWars}
+                onDeclared={war => setClanWars(previous => [war, ...previous.filter(row => row.id !== war.id)])}
+            />}
 
             {tab === "kage" && <section className="council-section">
                 <h3 className="council-section-title"><GiCrown style={SCH_ICON} />Kage Records: All Villages</h3>

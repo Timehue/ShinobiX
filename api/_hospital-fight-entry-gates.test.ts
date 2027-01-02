@@ -32,7 +32,7 @@ let kv: typeof import('./_storage.js').kv;
 let issuePlayerToken: typeof import('./_auth.js').issuePlayerToken;
 let ipSeed = 0;
 
-async function call(handler: Handler, body: Json) {
+async function call(handler: Handler, body: Json, name = PLAYER) {
     const out: { status: number; body: Json } = { status: 200, body: {} };
     const res = {
         setHeader() { return res; },
@@ -43,7 +43,7 @@ async function call(handler: Handler, body: Json) {
     const ip = `10.75.0.${++ipSeed}`;
     await handler({
         method: 'POST', body, query: {},
-        headers: { 'content-type': 'application/json', 'x-player-name': PLAYER, 'x-player-token': issuePlayerToken(PLAYER)!, 'x-forwarded-for': ip },
+        headers: { 'content-type': 'application/json', 'x-player-name': name, 'x-player-token': issuePlayerToken(name)!, 'x-forwarded-for': ip },
         socket: { remoteAddress: ip },
     } as never, res as never);
     return out;
@@ -51,12 +51,12 @@ async function call(handler: Handler, body: Json) {
 
 const ADMITTED = () => ({ hp: 0, hospitalized: true, hospitalizedAt: Date.now(), hospitalizedUntil: Date.now() + 60_000 });
 
-async function seed(character: Json = {}) {
-    await kv.set(`save:${PLAYER}`, {
+async function seed(character: Json = {}, name = PLAYER) {
+    await kv.set(`save:${name}`, {
         _saveVersion: 1, _saveAt: Date.now(), _regenAt: Date.now(), currentSector: 0,
         savedBloodlines: [], creatorJutsus: [], acceptedMissionIds: [], missionProgress: {},
         character: {
-            name: PLAYER, village: 'Stormveil Village', level: 10, specialty: 'Ninjutsu', rankTitle: 'Genin',
+            name, village: 'Stormveil Village', level: 10, specialty: 'Ninjutsu', rankTitle: 'Genin',
             hp: 600, maxHp: 600, chakra: 300, maxChakra: 300, stamina: 300, maxStamina: 300, ryo: 500,
             inventory: [], itemStacks: [], pets: [], equippedJutsuIds: [], storyProgress: 0,
             stats: { strength: 100, speed: 100, intelligence: 100, willpower: 100, ninjutsuOffense: 120, ninjutsuDefense: 100, taijutsuOffense: 100, taijutsuDefense: 100, bukijutsuOffense: 100, bukijutsuDefense: 100, genjutsuOffense: 100, genjutsuDefense: 100 },
@@ -83,6 +83,42 @@ after(async () => {
 });
 
 describe('fight entry points refuse a hospitalized player before anything is created', { concurrency: false }, () => {
+    it('Team Arena rechecks a waiting player before assigning seats, without losing the other three places', async () => {
+        const queue = (await import('./towers/pvp-queue.js')).default as unknown as Handler;
+        const { towerPvpPresence } = await import('./towers/_pvp-store.js');
+        const { towerBattleLeaseForMember } = await import('./towers/_battle-lease.js');
+        const others = ['willowward', 'mapleward', 'aspenward'];
+        const join = (name: string, suffix: string) => call(queue, {
+            action: 'join', requestId: `team-entry-${name}-${suffix}`, playerName: name,
+        }, name);
+        for (const name of [PLAYER, ...others]) await seed({ level: 35 }, name);
+        assert.equal((await join(PLAYER, 'first')).body.presence?.state, 'queued');
+        assert.equal((await join(PLAYER, 'first')).body.replayed, true);
+        assert.equal((await join(PLAYER, 'duplicate')).body.errorCode, 'already-queued');
+        for (const name of others.slice(0, 2)) assert.equal((await join(name, 'first')).body.presence?.state, 'queued');
+
+        const save = (await kv.get<Json>(`save:${PLAYER}`))!;
+        const admitted = { ...save, _saveVersion: 2, character: { ...save.character, ...ADMITTED() } };
+        await kv.set(`save:${PLAYER}`, admitted);
+        const fourth = await join(others[2]!, 'first');
+        assert.equal(fourth.status, 200);
+        assert.equal(fourth.body.presence?.state, 'queued');
+        assert.equal((await towerPvpPresence(PLAYER)).state, 'idle');
+        assert.equal((await join(PLAYER, 'injured')).body.errorCode, 'hospitalized');
+        assert.deepEqual(await kv.get(`save:${PLAYER}`), admitted);
+        for (const [i, name] of others.entries()) assert.equal((await towerPvpPresence(name)).queuePosition, i + 1);
+        for (const name of [PLAYER, ...others]) assert.equal(await towerBattleLeaseForMember(name), null);
+        assert.deepEqual(await kv.keys('tower-pvp:match:*'), []);
+
+        await kv.set(`save:${PLAYER}`, { ...save, _saveVersion: 3 });
+        const recovered = await join(PLAYER, 'recovered');
+        assert.equal(recovered.body.presence?.state, 'matched');
+        assert.equal((await join(PLAYER, 'recovered')).body.replayed, true);
+        assert.equal((await join(PLAYER, 'other')).body.errorCode, 'already-matched');
+        const matchId = recovered.body.presence.match.matchId;
+        for (const name of others) assert.equal((await towerPvpPresence(name)).match?.matchId, matchId);
+    });
+
     it('story/boss-start', async () => {
         const handler = (await import('./story/boss-start.js')).default as unknown as Handler;
         await seed(ADMITTED());
@@ -182,10 +218,6 @@ const EXEMPT: Record<string, string> = {
     'api/catacombs/_mobs.ts': 'defines buildCatacombsMobEncounter',
     'api/catacombs/_boss-fight.ts': 'a fight inside a Catacombs run; api/catacombs/start.ts refuses a hospitalized member, and a run never hospitalizes',
     'api/catacombs/_mob-fight.ts': 'a fight inside a Catacombs run; api/catacombs/start.ts refuses a hospitalized member, and a run never hospitalizes',
-    // Matchmade PvP that fights on a FRESH pool, like ranked. Admission is gated
-    // where a player asks to join; the match itself is formed from those joins.
-    'api/pvp/_ranked-2v2.ts': 'ranked 2v2 match former; the queue (api/pvp/ranked-queue.ts) refuses an admitted player',
-    'api/towers/_pvp-store.ts': 'Team Arena match former; the queue (api/towers/pvp-queue.ts) refuses an admitted player',
     'api/clan/war/_mpvp.ts': 'an ACCEPTED four-player clan-war duel on a fresh pool; refusing one member would strand the other three',
 };
 

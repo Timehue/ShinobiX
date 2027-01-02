@@ -16,7 +16,10 @@
  * the beat). Heard rumors accumulate in a local log the LegacyPanel shows.
  */
 
-export const RUMOR_MILESTONE_LEVELS: readonly number[] = [10, 20, 30, 40, 45];
+import { LEGACY_MIN_LEVEL, RUMOR_MILESTONE_LEVELS } from "../../../shared/legacy-discovery";
+import type { LegacyStatusView } from "./legacy";
+
+export { RUMOR_MILESTONE_LEVELS };
 
 const SEEN_KEY = "legacyRumors.seen.v1";
 const LOG_KEY = "legacyRumors.log.v1";
@@ -55,6 +58,7 @@ function seenSet(characterId: string): Set<number> {
 /** The most current unheard milestone reached. Earlier missed beats are marked
  * historical when this one is recorded rather than forced as a popup backlog. */
 export function nextUnseenRumorMilestone(level: number, characterId: string): number | null {
+    if (level >= LEGACY_MIN_LEVEL) return null;
     const seen = seenSet(characterId);
     const due = RUMOR_MILESTONE_LEVELS.filter((m) => level >= m && !seen.has(m));
     return due.length ? due[due.length - 1] : null;
@@ -67,6 +71,24 @@ export function markLevelRumorSeen(characterId: string, milestone: number): void
         window.localStorage?.setItem(characterKey(SEEN_KEY, characterId), JSON.stringify([...seen]));
     } catch { /* private browsing — the rumor may repeat, harmless */ }
 }
+
+/** The map and briefing can both be awaiting status for the same character.
+ * Recheck after the read, then record the line before either surface displays it. */
+export function takeLegacyRumor(
+    characterId: string, level: number, milestone: number,
+    status: Pick<LegacyStatusView, "legacy" | "minLevelReached" | "level" | "strongest">,
+): string | null {
+    if (status.legacy || status.minLevelReached || status.level >= LEGACY_MIN_LEVEL || status.level < milestone) return null;
+    if (nextUnseenRumorMilestone(level, characterId) !== milestone) return null;
+    const top = status.strongest?.[0];
+    const category = rememberedRumorCategory(characterId, top?.category);
+    const text = rumorForCategory(category, milestone, { playerName: characterId, tier: top?.tier });
+    markLevelRumorSeen(characterId, milestone);
+    recordRumorHeard(characterId, milestone, text);
+    return text;
+}
+
+
 
 export type HeardRumor = { milestone: number; text: string; ts: number };
 

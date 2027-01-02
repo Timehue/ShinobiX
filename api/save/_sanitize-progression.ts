@@ -272,9 +272,8 @@ export function sanitizeProgression(
     // flows. Generic saves may mirror them but cannot mint achievement or combat
     // entitlement by increasing them.
     if (!isFirstSave) {
-        // 'apexWeekClaimed' is the ONLY thing stopping a Hunter-Rank-5 player from
-        // re-claiming the 8,000-ryo Apex purse every save: claim-mission stamps it
-        // with the settled ISO week, so a client-writable copy could just be reset.
+        // The current Apex stamp and paid weeks in claimedServerMissions are
+        // server-owned. Autosaves must retain both across a weekly reset.
         for (const field of PROGRESSION_ENTITLEMENT_CHARACTER_FIELDS) {
             if (exChar[field] !== undefined) char[field] = exChar[field];
             else delete char[field];

@@ -111,7 +111,7 @@ export type TowerPvpMatchView<TCombat = unknown> = TowerPvpMatch<TCombat> & {
 
 export type TowerPvpPresence<TCombat = unknown> =
     | { state: 'idle'; match: null; queuePosition: null }
-    | { state: 'queued'; match: null; queuePosition: number; queuedAt: number }
+    | { state: 'queued'; match: null; queuePosition: number; queuedAt: number; queueRequestId?: string }
     | { state: 'matched'; match: TowerPvpMatch<TCombat>; queuePosition: null };
 
 export type TowerPvpQueueCommand =
@@ -127,6 +127,7 @@ export type TowerPvpQueueCommand =
     | {
         action: 'leave';
         playerName: string;
+        queueRequestId?: string;
         matchId?: string;
         requestId: string;
         expectedVersion?: number;

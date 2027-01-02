@@ -370,7 +370,7 @@ export function makeQuestLineItem(
     record: QuestLinesRecord,
     character: Character,
     questId: string,
-    ctx: { presence: QuestPresence; now: number; stageKey?: string; clan?: QuestClanFacts | null },
+    ctx: { presence: QuestPresence; now: number; stageKey?: string; expectedInputs?: unknown; clan?: QuestClanFacts | null },
 ): QuestDecision {
     const line = deps.catalogue.lines[questId];
     const active = record.active[questId];
@@ -390,6 +390,13 @@ export function makeQuestLineItem(
     const why = questPresenceReason(place, ctx.presence, ctx.now, deps.tileDistance);
     if (why) return refuse(why, { stage: active.stage });
 
+    // Remaking a tool spends its ingredients but stays on the same stage.
+    // A second order needs to be based on the new quantities.
+    const expected = ctx.expectedInputs;
+    if (expected !== undefined && (!Array.isArray(expected) || expected.length !== recipe.inputs.length
+        || recipe.inputs.some((item, i) => expected[i] !== countOwned(character, item.itemId)))) {
+        return refuse('stale', { error: 'Your materials changed. Check the recipe before making it again.' });
+    }
     const missing = recipe.inputs
         .map(input => ({ itemId: input.itemId, need: input.count, have: countOwned(character, input.itemId) }))
         .filter(row => row.have < row.need);

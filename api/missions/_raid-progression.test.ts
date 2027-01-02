@@ -114,6 +114,15 @@ describe('settleRaidProgressionWithDailyCap — the claim-rewards entry point', 
             1,
             'exactly one receipt per proof, however many times the claim was retried',
         );
+
+        assert.ok(first.settlement);
+        const later = Array.from({ length: 127 }, (_, i) => ({ ...first.settlement, proofId: `later-raid-${i}` }));
+        const full = { ...save, character: { ...character, raidProgressionSettlements: [first.settlement, ...later] } };
+        await kv.set(`save:${PLAYER}`, full);
+        const oldest = await settleRaidProgressionWithDailyCap(params);
+        assert.equal(oldest.replayed, true);
+        assert.equal(oldest.settlement?.proofId, params.proofId);
+        assert.deepEqual(await kv.get(`save:${PLAYER}`), full);
     });
 });
 

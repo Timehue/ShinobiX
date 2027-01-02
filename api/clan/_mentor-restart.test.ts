@@ -84,7 +84,7 @@ async function runWorker(role: string, storePath: string, now: number): Promise<
         await mentor({ method: 'POST', body: { action: 'claim', playerName: SENSEI, studentName: STUDENT }, query: {}, headers: { 'x-admin-password': process.env.ADMIN_PASSWORD }, socket: { remoteAddress: '127.0.0.80' } } as never, res as never);
         process.exit(3); // unreachable: the claim must have been killed mid-flight
     }
-    const { fireSettlementReconciliation } = await import('../cron/_scheduler.js');
+    const { fireSettlementReconciliation } = await import('../cron/_settlement-tick.js');
     await fireSettlementReconciliation(false);
     await flush();
     process.exit(0);

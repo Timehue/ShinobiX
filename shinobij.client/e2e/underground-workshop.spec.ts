@@ -191,7 +191,7 @@ test('Three-quarter a party gathering on one tile keeps both partners and their 
     }, code);
     let apart = false;
     await page.route('**/api/dungeon/step', async route => {
-        await route.fulfill({ json: { relay: { code, activity: 'hollow', members: [
+        await route.fulfill({ json: { relay: { code, activity: 'hollow', round: 0, expires: Date.now() + 60_000, members: [
             { self: true, name: 'RelicDiver', trail: { floor: 1, tile: 23 } },
             { self: false, name: 'Reed', trail: { floor: 1, tile: apart ? 17 : 23, call: 'help', model: 'starter-two' } },
             { self: false, name: 'Flint', trail: { floor: apart ? 2 : 1, tile: 23, call: 'regroup' } },
@@ -246,7 +246,7 @@ test('a shared patrol updates a stationary player and ignores delayed positions'
     await page.route('**/api/dungeon/step', async route => {
         const latest = ++polls === 1;
         const node = 'floor:1:tile:25';
-        await route.fulfill({ json: { relay: { code, activity: 'hollow', members: [
+        await route.fulfill({ json: { relay: { code, activity: 'hollow', round: 0, expires: Date.now() + 60_000, members: [
             { self: true, name: 'RelicDiver', trail: { floor: 1, tile: 23 } },
             { self: false, name: 'Reed', trail: { floor: 1, tile: 17, call: 'help', foe: { node, name: 'Cavern Bandit' } } },
         ], patrol: [{ nodeId: node, origin: 25, role: 'bandit', patrolAt: latest ? 2 : 1, tile: latest ? 24 : 25 }] } } });

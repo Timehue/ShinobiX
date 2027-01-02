@@ -11,8 +11,16 @@ test('saved find survives dismissal and refresh; exact choice claims once', asyn
     save.character={...save.character,unspentStats:0,statPoints:0,gatherIntroSeen:true,pendingGatherFinds:[find],wandererCooldowns:quietRoadCooldowns([40])};
     const runtime=await installUiAuditRuntime(page,save);
     let claims=0;
+    let locked=false;
     await page.route('**/api/world/claim-gather',async route=>{
         claims++;
+        // Capture the dialog while the request is still outstanding.
+        locked=await page.locator('.gather-panel[aria-busy="true"]').evaluate(panel=>{
+            const controls = Array.from(panel.querySelectorAll('input, .gather-read, .gather-actions button:first-child'));
+            const exits = Array.from(panel.querySelectorAll('.gather-close, .gather-actions button:nth-child(2)'));
+            return controls.length >= 6 && controls.every(control => control.matches(':disabled'))
+                && exits.length === 2 && exits.every(control => control.matches(':enabled'));
+        });
         expect(route.request().postDataJSON()).toEqual({playerName:'AuditNinja',findId:find.id,sector:33,common:'gather-iron-sand',takeTrace:true});
         const character={...save.character,pendingGatherFinds:[],gatherIntroSeen:true,itemStacks:[{itemId:'gather-iron-sand',count:2},{itemId:'gather-ember-ore',count:1}]};
         const version=runtime.currentVersion()+1;
@@ -44,9 +52,73 @@ test('saved find survives dismissal and refresh; exact choice claims once', asyn
     await dialog.getByRole('button',{name:'Collect this harvest',exact:true}).click();
     await expect(dialog).toContainText('Gathering complete');
     expect(claims).toBe(1);
+    expect(locked).toBe(true);
     await dialog.getByRole('button',{name:'Return to the map',exact:true}).click();
     await expect(page.getByRole('button',{name:'Resume find',exact:true})).toHaveCount(0);
 });
+
+for (const lost of [false, true]) {
+    test(`a harvest can finish after leaving the map dialog with a ${lost ? 'lost' : 'delayed'} receipt`, async ({ page }) => {
+        const save = { ...uiAuditSave(), currentSector: 40 };
+        const find = { id: 'gather-delayed-001', sector: 33, biome: 'volcano', rareTrace: true, at: Date.now() };
+        save.character = { ...save.character, gatherIntroSeen: true, pendingGatherFinds: [find],
+            unspentStats: 0, statPoints: 0, wandererCooldowns: quietRoadCooldowns([40]) };
+        const runtime = await installUiAuditRuntime(page, save);
+        let release!: () => void;
+        const pending = new Promise<void>(resolve => { release = resolve; });
+        const claims: unknown[] = [];
+        const choice = { playerName: 'AuditNinja', findId: find.id, sector: 33, common: 'gather-iron-sand', takeTrace: false };
+        const rewards = [{ itemId: choice.common, count: 3 }];
+        const character = { ...save.character, pendingGatherFinds: [], itemStacks: rewards };
+        let version = 0;
+        await page.route('**/api/world/claim-gather', async route => {
+            claims.push(route.request().postDataJSON());
+            if (claims.length === 1) {
+                await pending;
+                version = runtime.currentVersion() + 1;
+                runtime.commitServerCharacter(character, version);
+                if (lost) return route.abort('failed');
+            }
+            await route.fulfill({ json: { ok: true, replayed: lost, character, _saveVersion: version, rewards } });
+        });
+        await expectUiAuditBoot(page, runtime, 'worldMap');
+        const resume = page.getByRole('button', { name: 'Resume find', exact: true });
+        const dialog = page.getByRole('dialog', { name: 'The Find', exact: true });
+        const collect = dialog.getByRole('button', { name: 'Collect this harvest', exact: true });
+        await resume.click();
+        await dialog.getByRole('radio', { name: /Iron Sand/ }).check();
+        await dialog.getByRole('checkbox').uncheck();
+        await collect.click();
+        try {
+            await expect(dialog.getByRole('button', { name: 'Collecting…' })).toBeDisabled();
+            await expect(dialog.getByRole('radio', { name: /Iron Sand/ })).toBeDisabled();
+            await expect(dialog.getByRole('checkbox')).toBeDisabled();
+            await expect(dialog.getByRole('button', { name: 'Save for later' })).toHaveCount(0);
+            if (lost) await page.keyboard.press('Escape');
+            else await dialog.getByRole('button', { name: 'Return to the map' }).click();
+            await expect(dialog).toHaveCount(0);
+            await expect(page.getByLabel('Saved Finds')).toContainText('Confirming your harvest');
+            await expect(resume).toHaveCount(0);
+            await expect.poll(() => claims).toEqual([choice]);
+        } finally {
+            release();
+        }
+        if (lost) {
+            await resume.click();
+            await expect(dialog.getByRole('alert')).toContainText('Retry the same choice');
+            await expect(dialog.getByRole('radio', { name: /Iron Sand/ })).toBeChecked();
+            await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+            await collect.click();
+            await expect(dialog).toContainText('3 × Iron Sand');
+            await expect(dialog).toContainText('Gathering complete');
+            await dialog.getByRole('button', { name: 'Return to the map' }).click();
+        }
+        await expect(page.getByLabel('Saved Finds')).toHaveCount(0);
+        await expect(dialog).toHaveCount(0);
+        expect(claims).toEqual(lost ? [choice, choice] : [choice]);
+    });
+}
+
 test('first find uses the VN renderer and skipping leaves an explicit unclaimed choice',async({page},testInfo)=>{
     const save={...uiAuditSave(),currentSector:40};save.character={...save.character,unspentStats:0,statPoints:0,gatherIntroSeen:false,wandererCooldowns:quietRoadCooldowns([40]),
         pendingGatherFinds:[{id:'gather-browser-first',sector:12,biome:'forest',rareTrace:false,at:Date.now()}]};

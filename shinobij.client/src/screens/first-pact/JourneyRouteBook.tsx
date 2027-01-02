@@ -26,27 +26,33 @@ export function JourneyErrandLead({lead, marked, markPlace}: ErrandProps) {
     </>;
 }
 
+const partyPlace=(i:number)=>i<2?'Lead '+(i+1):'Reserve '+(i-1);
+
 export function JourneyPartnerOffer({district,journey,choices,marked,markPlace,takeAlong,busy}:{
     district:string;journey:JourneyProgress;choices:JourneyChoice[];marked?:AtlasMark;markPlace:ErrandProps['markPlace'];
-    takeAlong?:(restingKey:string)=>void;busy?:boolean
+    takeAlong?:(restingKey?:string)=>void;busy?:boolean
 }){
     const [resting,setResting]=useState('');
     const habitat=HABITATS[district], key='loan:habitat-'+district, traveling=journey.party.includes(key);
     const partner=choices.find(option=>option.key===key);
     const bowls=journeyArea(district+'-rest')!;
     const markedBowls=marked?.area.id===bowls.id && marked.site?.id==='bowls';
+    const canAdd=takeAlong&&partner&&!traveling&&typeof resolveJourneyParty([...journey.party,key],choices)!=='string';
     const seats=takeAlong&&partner&&!traveling?journey.party.flatMap((keyOut,i)=>{
         const party=journey.party.map(k=>k===keyOut?key:k);
         if(typeof resolveJourneyParty(party,choices)==='string')return [];
         const name=choices.find(c=>c.key===keyOut)?.name??'Unavailable companion';
         const level=journey.members.find(m=>m.key===keyOut)?.level??1;
-        return [{key:keyOut,label:(i<2?'Lead '+(i+1):'Reserve '+(i-1))+' · '+name+' · Lv '+level}];
+        return [{key:keyOut,label:partyPlace(i)+' · '+name+' · Lv '+level}];
     }):[];
     return <>
-        {takeAlong&&partner?<p>{seats.length?'Take it with you now, or meet it later at '+bowls.name+'.':'You can meet it at '+bowls.name+'.'}</p>:<>
+        {takeAlong&&partner?<p>{canAdd||seats.length?'Take it with you now, or meet it later at '+bowls.name+'.':'You can meet it at '+bowls.name+'.'}</p>:<>
             <p><strong>{habitat.partner}</strong> · {traveling?'Traveling with you.':'Waiting at the bowls. Choose who travels next at '+bowls.name+'.'}</p>
             {partner&&<small>{partner.battleStyle} · Journey Lv {journey.members.find(member=>member.key===key)?.level??1}</small>}
         </>}
+        {canAdd&&<button type="button" disabled={busy} onClick={()=>takeAlong?.()}>
+            Add the {habitat.partner} to {partyPlace(journey.party.length)}
+        </button>}
         {seats.length>0&&<details className="journey-directions"><summary>Travel with the {habitat.partner}</summary>
             <label>Who will rest at the bowls? <select value={resting} disabled={busy} onChange={e=>setResting(e.target.value)}>
                 <option value="">Choose a companion</option>
@@ -69,20 +75,19 @@ export function JourneyPartnerAtBowls({district,journey,choices,order,setOrder,b
     const partner=choices.find(option=>option.key===key&&!option.disabled);
     if(!partner||journey.party.includes(key))return null;
     const index=order.indexOf(key);
-    const place=(i:number)=>i<2?'Lead '+(i+1):'Reserve '+(i-1);
     const level=(k:string)=>journey.members.find(member=>member.key===k)?.level??1;
     return <fieldset className="journey-arriving-partner" disabled={busy}>
         <legend>{partner.name} at the bowls</legend>
         <img src={PET_SCENIC_PORTRAITS[partner.species]||partner.image} alt=""/>
         <p>{HABITATS[district].atBowls}<br/><small>{partner.battleStyle} · Journey Lv {level(key)}</small></p>
-        {index>=0?<p role="status">Ready in {place(index)}. Confirm companions to travel together.</p>
-            :order.length<JOURNEY_PARTY_SIZE?<button onClick={()=>setOrder([...order,key])}>Add to {place(order.length)}</button>
+        {index>=0?<p role="status">Ready in {partyPlace(index)}. Confirm companions to travel together.</p>
+            :order.length<JOURNEY_PARTY_SIZE?<button onClick={()=>setOrder([...order,key])}>Add to {partyPlace(order.length)}</button>
             :<><p>Who will sit this trip out?</p><div className="journey-options">{order.map((previous,i)=>{
                 const next=order.map((k,slot)=>slot===i?key:k);
                 if(typeof resolveJourneyParty(next,choices)==='string')return null;
                 const old=choices.find(option=>option.key===previous);
-                return <button key={previous} aria-label={'Take '+(old?.name??'unavailable companion')+'’s place in '+place(i)} onClick={()=>setOrder(next)}><strong>{old?.name??'Unavailable companion'}</strong>
-                    <small>{place(i)} · {old?.battleStyle} · Lv {level(previous)}</small></button>;
+                return <button key={previous} aria-label={'Take '+(old?.name??'unavailable companion')+'’s place in '+partyPlace(i)} onClick={()=>setOrder(next)}><strong>{old?.name??'Unavailable companion'}</strong>
+                    <small>{partyPlace(i)} · {old?.battleStyle} · Lv {level(previous)}</small></button>;
             })}</div></>}
     </fieldset>;
 }

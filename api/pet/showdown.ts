@@ -56,20 +56,16 @@ import {
     type LegacyStats,
 } from '../_legacy-track.js';
 import { petWitnessReceiptForSettlement, recordPetArenaVictory } from '../card-clash/_pet-witness.js';
-import { buildServerHollowHound } from './battle-start.js';
 import { loadAdminEventObjects } from '../_admin-event-catalog.js';
 import {
     buildAuthoredEventBeast,
     findAuthoredPetBattle,
 } from './_authored-encounter.js';
-import { hollowGateRunKey, type HollowGateRunToken } from '../hollow-gate/_run-token.js';
 import {
     hollowGateCombatBindingKey,
     hollowGatePetAuthorityMatches,
-    validateHollowGatePetClaim,
     type HollowGateCombatBinding,
 } from '../hollow-gate/_combat-session.js';
-import { isHollowHoundEncounterId, type HollowGateHoundKind } from '../../shared/hollow-gate-contract.js';
 import {
     WORLD_CRISIS_80_ID,
     type WorldCrisis80Village,
@@ -99,9 +95,12 @@ import {
 import {
     ExhibitionError,
     beginExhibitionRound,
+    checkExhibitionRound,
+    readExhibition,
     settleExhibitionBattle,
 } from '../first-pact/_exhibition.js';
 import {
+    type PendingRunBattle, pendingRunBattleKey,
     clearPendingRunBattle, isRunBattle, PENDING_RUN_LOSS_NOTE, recordPendingRunBattle, settlePendingRunBattle, settleBoundCourtOutcome,
 } from '../first-pact/_pending-run-battle.js';
 import {
@@ -113,6 +112,7 @@ import {
 import {
     activeWorldCrisis80Encounter,
     recordWorldCrisis80Defense,
+    settleWorldCrisis80Defense,
 } from '../world-crisis-80/_state.js';
 import { creditPetDuelWin } from './_pet-duel-objective.js';
 
@@ -341,7 +341,7 @@ export async function settleShowdownWin(playerName: string, session: ShowdownSes
         const char = record?.character as Record<string, unknown> | undefined;
         if (!record || !char) return { reward: 0 };
         const receipts = Array.isArray(char.redeemedPetBattleTokens)
-            ? (char.redeemedPetBattleTokens as unknown[]).filter((e): e is string => typeof e === 'string').slice(-(RECEIPT_HISTORY - 1))
+            ? (char.redeemedPetBattleTokens as unknown[]).filter((e): e is string => typeof e === 'string')
             : [];
         // Two records of the same fact, because neither is sufficient alone. The
         // in-save array is exact — it lands in the same write as the ryo — but it
@@ -406,7 +406,7 @@ export async function settleShowdownWin(playerName: string, session: ShowdownSes
             // A first win of the UTC day rolls the day for every counter keyed
             // to lastDailyReset, not only the arena's (api/_daily-reset-stamp.ts).
             ...advanceLastDailyReset(recovery.character, today),
-            redeemedPetBattleTokens: [...receipts, receipt],
+            redeemedPetBattleTokens: [...receipts, receipt].slice(-RECEIPT_HISTORY),
             ryo: Number(char.ryo ?? 0) + reward,
             totalPetWins: Number(char.totalPetWins ?? 0) + 1,
             dailyPetWins: dailyPetWins + 1,
@@ -580,7 +580,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 requireCourtRegistrar(admission.journey);
             }
-            const swept = await settlePendingRunBattle(playerName);
+            const selection = exhibitionRound && body.runId !== undefined
+                ? { runId: body.runId, rentalOrder: body.rentalOrder } : undefined;
+            // Only sweep a fight that already existed when we checked the run.
+            // A delayed bell must never forfeit a replacement team's live round.
+            let swept: 'win' | 'loss' | null;
+            if (selection && exhibitionRound) {
+                const pending = await kv.get<PendingRunBattle>(pendingRunBattleKey(playerName));
+                checkExhibitionRound(await readExhibition(playerName), exhibitionRound.id, selection);
+                swept = pending?.sessionId ? await settlePendingRunBattle(playerName, pending.sessionId) : null;
+            } else {
+                swept = await settlePendingRunBattle(playerName);
+            }
             const refuse = (error: string, status = 409) =>
                 res.status(status).json({ error: swept === 'loss' ? `${PENDING_RUN_LOSS_NOTE} ${error}` : error });
             const progress = swept ? await readFirstPactProgress(playerName) : admission;
@@ -642,7 +653,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // The Exhibition fields the run's rentals, read from the server's
                 // own record; the browser's pet ids are not consulted at all.
                 try {
-                    const prepared = await beginExhibitionRound(playerName, exhibitionRound.id);
+                    const prepared = await beginExhibitionRound(playerName, exhibitionRound.id, Date.now(), selection);
                     chosen = prepared.team;
                     exhibitionRunId = prepared.runId;
                 } catch (error) {
@@ -896,71 +907,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const busyIssue = showdownBusyIssue(myChar, chosen);
             if (busyIssue) return res.status(409).json({ error: busyIssue });
 
-            /*
-             * HOLLOW GATE BINDING (optional). A Hollow Gate pet encounter is
-             * still an arena bout — same engine, same bench, same cinematics —
-             * but the world started it, the opponent is the run's own Hound,
-             * and it pays HOLLOW GATE rewards, not the arena faucet. So it is
-             * validated exactly as battle-start validated it (run token +
-             * combat binding + claim check), fields the server-built Hound, and
-             * seals itself reward-INELIGIBLE so a run cannot also farm ryo.
-             */
-            const hgBody = body.hollowGate && typeof body.hollowGate === 'object'
-                ? body.hollowGate as Record<string, unknown>
-                : null;
-            let hollowGate: ShowdownHollowGateBinding | null = null;
-            let hollowHound: Pet | null = null;
-            if (hgBody) {
-                const runId = String(hgBody.runId ?? '').slice(0, 96);
-                const runToken = String(hgBody.token ?? '').slice(0, 64);
-                const houndId = String(hgBody.houndId ?? '').slice(0, 96);
-                if (!runId || !runToken || format !== '1v1' || !isHollowHoundEncounterId(houndId)) {
-                    return res.status(400).json({ error: 'Invalid Hollow Gate pet encounter.' });
-                }
-                const [binding, run] = await Promise.all([
-                    kv.get<HollowGateCombatBinding>(hollowGateCombatBindingKey(runId)),
-                    kv.get<HollowGateRunToken>(hollowGateRunKey(playerName, runToken)),
-                ]);
-                const validation = validateHollowGatePetClaim({
-                    binding, activeEncounter: run?.activeEncounter, playerName, token: runToken,
-                });
-                if (!validation.ok) {
-                    return res.status(409).json({ error: `Hollow Gate pet encounter rejected: ${validation.reason}.` });
-                }
-                if (binding?.runId !== runId) {
-                    return res.status(409).json({ error: 'Hollow Gate pet encounter binding drifted.' });
-                }
-                hollowHound = buildServerHollowHound(chosen[0], binding.floor, houndId, binding.kind as HollowGateHoundKind);
-                hollowGate = { runId, petIds: chosen.map((p) => String(p.id)) };
+            // Hollow Gate has its own entry above. Paid bouts can resume at
+            // the cap, but a new admission is checked here and under the save lock.
+            const today = utcDateKey();
+            const wins = String(myChar.lastDailyReset ?? '') === today ? Number(myChar.dailyPetWins ?? 0) : 0;
+            if (wins >= DAILY_ARENA_WIN_CAP) {
+                return res.status(409).json({ error: 'You have hit the daily arena win limit. Come back tomorrow.', capped: true });
             }
 
-            // The cap is checked BEFORE the fight, not only at settlement. A
-            // capped player would otherwise fight a full bout and be told at
-            // the end that it was never going to pay. A Hollow Gate bout skips
-            // it: it never touches the arena faucet.
-            if (!hollowGate) {
-                const today = utcDateKey();
-                const capped = String(myChar.lastDailyReset ?? '') === today ? Number(myChar.dailyPetWins ?? 0) : 0;
-                if (capped >= DAILY_ARENA_WIN_CAP) {
-                    return res.status(409).json({ error: 'You have hit the daily arena win limit. Come back tomorrow.', capped: true });
-                }
-            }
-
-            // The ARENA picks the opposition, scaled to the team you brought —
-            // never a tier from the body, which would let a player dial the
-            // faucet's difficulty down and farm it.
-            const strongestLevel = Math.max(1, ...chosen.map(p => Math.min(100, Number(p.level) || 1)));
-            const tier: ShowdownTier = strongestLevel >= 60 ? 'champion' : strongestLevel >= 30 ? 'warrior' : 'scrapper';
             const seed = randomInt(1, 0x7fffffff);
-            // A Hollow Gate encounter fields the run's own Hound; everything
-            // else gets the arena's scaled AI team.
-            const built = hollowHound
-                ? { pets: [hollowHound], teamName: hollowHound.name }
-                : buildColosseumAiTeam(chosen, chosen.length, tier, seed);
-            const enemyPets = built.pets;
-            const teamName = built.teamName;
-            if (!enemyPets.length) return res.status(500).json({ error: 'Could not assemble an opponent team.' });
-
             const opened = await admitShowdown(playerName, async admittedCharacter => {
                 let character = admittedCharacter;
                 const existingId = arenaAdmissionId(character);
@@ -983,18 +938,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (daily >= DAILY_ARENA_WIN_CAP) return { ok: false as const, status: 409, error: 'You have hit the daily arena win limit. Come back tomorrow.' };
                 const currentLevel = Math.max(1, ...currentChosen.map(pet => Math.min(100, Number(pet.level) || 1)));
                 const currentTier: ShowdownTier = currentLevel >= 60 ? 'champion' : currentLevel >= 30 ? 'warrior' : 'scrapper';
-                const currentEnemy = hollowHound ? { pets: [hollowHound], teamName: hollowHound.name }
-                    : buildColosseumAiTeam(currentChosen, currentChosen.length, currentTier, seed);
+                // Build once from the roster that will actually enter and pay.
+                const currentEnemy = buildColosseumAiTeam(currentChosen, currentChosen.length, currentTier, seed);
+                if (!currentEnemy.pets.length) return { ok: false as const, status: 500, error: 'Could not assemble an opponent team.' };
                 const sessionId = randomUUID().replace(/-/g, '');
                 const session = createShowdownSession({
                     // Live fight: role partner bonds apply (SHOWDOWN_PARTNER_BONDS).
                     partnerRules: true,
                     sessionId, playerName, format, tier: currentTier, seed,
                     playerPets: currentChosen, enemyPets: currentEnemy.pets, enemyTeamName: currentEnemy.teamName,
-                    // Parent-bound battles settle their own purse; paid arena eligibility is server-sealed.
-                    rewardEligible: !hollowGate,
+                    rewardEligible: true,
                 });
-                if (hollowGate) session.bindingKind = 'hollow-gate';
                 armTurnDeadline(session);
                 return { ok: true as const, session, character: { ...character, petShowdownAdmission: { sessionId, at: Date.now() } } };
             });
@@ -1002,11 +956,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const session = opened.session;
             const sessionId = session.sessionId;
             await publishShowdownPresence(kv, playerName, sessionId); // F01: a live showdown is provable presence
-            if (hollowGate) {
-                // Server-only bookkeeping, stored beside the session and never
-                // surfaced to the client.
-                await kv.set(showdownHollowGateKey(playerName, sessionId), hollowGate, { ex: SESSION_TTL_SECONDS });
-            }
             return res.status(200).json({ ok: true, state: viewOf(session), dailyCap: DAILY_ARENA_WIN_CAP, character: opened.character, _saveVersion: opened._saveVersion });
         }
 
@@ -1048,14 +997,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return res.status(400).json({ error: 'Unknown authored encounter.' });
             }
             const myPetId = Array.isArray(body.petIds) ? String(body.petIds[0] ?? '').slice(0, 96) : '';
-            if (!myPetId) return res.status(400).json({ error: 'Pick one pet for this encounter.' });
+            const resumeId = kind === 'dungeon-seal' ? spec?.resumeSessionId : undefined;
+            if (resumeId !== undefined && (typeof resumeId !== 'string' || !/^[A-Za-z0-9]{8,64}$/.test(resumeId))) {
+                return res.status(400).json({ error: 'Invalid dungeon battle id.' });
+            }
+            if (!myPetId && !resumeId) return res.status(400).json({ error: 'Pick one pet for this encounter.' });
 
             if (kind === 'dungeon-seal') {
                 // `slot: 'hold'` is the beast duel an elemental boss fight pauses into.
                 if (spec?.slot !== undefined && spec.slot !== 'guardian' && spec.slot !== 'hold') {
                     return res.status(400).json({ error: 'The Dungeon Pet slot is invalid.' });
                 }
-                const opened = await startDungeonShowdown(playerName, String(spec?.runToken ?? ''), myPetId, spec?.slot === 'hold' ? 'hold' : 'guardian');
+                const opened = await startDungeonShowdown(playerName, String(spec?.runToken ?? ''), myPetId, spec?.slot === 'hold' ? 'hold' : 'guardian', resumeId);
                 if (!opened.ok) return res.status(409).json({ error: opened.error });
                 return res.status(200).json({ ok: true, ...('session' in opened ? { state: viewOf(opened.session) } : { completed: true }), character: opened.character, _saveVersion: opened._saveVersion });
             }
@@ -1176,7 +1129,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (hgBinding) {
                 // `nx`, so a concession cannot overwrite an outcome the fight
                 // already reached — and a re-posted forfeit is a no-op.
-                await mintHollowGatePetReceipt(playerName, concededSession.sessionId, hgBinding, concededSession.outcome ?? 'loss');
+                if (!await mintHollowGatePetReceipt(playerName, concededSession.sessionId, hgBinding, concededSession.outcome ?? 'loss')) {
+                    return res.status(503).json({ error: 'Could not confirm the saved Hollow Gate pet result. Please retry.' });
+                }
                 return res.status(200).json({
                     ok: true,
                     conceded: true,
@@ -1186,7 +1141,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             const crisisBinding = bindings.worldCrisis80;
             if (crisisBinding?.crisisId === WORLD_CRISIS_80_ID) {
+                // A lost finishing response can precede a late concession. Only the
+                // finishing-turn path should record that win and its receipted purse.
+                if (concededSession.outcome === 'win') {
+                    return res.status(409).json({ error: 'This defense was already won. Recover the result before leaving.' });
+                }
                 const crisis = await recordWorldCrisis80Defense({
+                    startedAt: concededSession.createdAt,
                     playerName,
                     village: crisisBinding.village,
                     sourceId: crisisBinding.sourceId,
@@ -1388,7 +1349,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 settlement = { ...settlement, hollowGate: { runId: hgBinding.runId, petReceipt: session.sessionId } };
             }
             if (crisisBinding?.crisisId === WORLD_CRISIS_80_ID && session.outcome) {
-                const crisis = await recordWorldCrisis80Defense({
+                const { crisis, contributed } = await settleWorldCrisis80Defense({
+                    startedAt: session.createdAt,
                     playerName,
                     village: crisisBinding.village,
                     sourceId: crisisBinding.sourceId,
@@ -1409,11 +1371,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         minutes: activityPurseMinutes(session.createdAt, session.circuitFinishedAt),
                     })
                     : null;
+                if (purse?.reason === 'contended' || purse?.reason === 'no-save') {
+                    return res.status(503).json({ error: 'Your defense reward is pending. Retry the finishing turn.' });
+                }
                 settlement = {
                     ...settlement,
                     worldCrisis80: {
                         crisis,
-                        contributed: session.outcome === 'win',
+                        contributed,
+                        ...(!contributed && session.outcome === 'win' ? { reason: 'front-closed' } : {}),
                         village: crisisBinding.village,
                         ...(purse ? { purse: publicActivityPurse(purse) } : {}),
                     },
@@ -1434,7 +1400,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         return res.status(400).json({ error: 'Unknown action.' });
     } catch (err) {
-        if (err instanceof JourneyError) return res.status(err.status).json({ error: err.message });
+        if (err instanceof JourneyError || err instanceof ExhibitionError) return res.status(err.status).json({ error: err.message });
         // A lost commit race wrote nothing and the finished session replays its
         // settle exactly, so it gets the same retryable 503 the client auto-retries.
         if (err instanceof LockContendedError || isPlayerSaveVersionConflict(err)) {

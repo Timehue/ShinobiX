@@ -246,7 +246,7 @@ test('Town Hall selects individual wars, shows boosted missions and keeps econom
     await page.route('**/api/village/war-structure', route => {
         expect(route.request().postDataJSON()).toMatchObject({ structure: 'barracks', toLevel: 1, warInstance: sectorInstance });
         sectorTier = 1; pool -= 40;
-        return route.fulfill({ json: { ok: true, newLevel: 1, cost: 40, currency: 'wr' } });
+        return route.fulfill({ json: { ok: true, structure: 'barracks', newLevel: 1, cost: 40, currency: 'wr' } });
     });
     await expectUiAuditBoot(page, runtime, 'townHall');
     await page.getByRole('navigation', { name: 'Town Hall sections' }).getByRole('button', { name: 'War', exact: true }).click();
@@ -272,4 +272,104 @@ test('Town Hall selects individual wars, shows boosted missions and keeps econom
     await expect(permanent.getByText('Treasury Vault', { exact: true })).toBeVisible();
     await expect(permanent.getByText('Barracks', { exact: true })).toHaveCount(0);
     await expect(permanent.getByText('War Academy', { exact: true })).toHaveCount(0);
+});
+
+test('A lost mercenary hire receipt keeps its order through manual retry and refreshes a changed price', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const village = 'Stormveil Village', contestId = 'defence-26', key = `sector:${contestId}:g1`;
+    const tierId = 'merc-ronin';
+    const requests: Array<{ requestId: string; quote: { key: string; cost: number; treasuryRyo: number } }> = [];
+    const paid = new Set<string>();
+    let closed = false;
+    let cost = 15;
+    const endsAt = Date.now() + 86400000;
+    await page.route('**/api/village/kage?*', route => route.fulfill({ json: { seatedKage: 'AuditNinja' } }));
+    await page.route('**/api/world-state', route => route.fulfill({ json: { territories: [], standings: [], wars: [] } }));
+    await page.route('**/api/village/war-map', route => route.fulfill({ json: { ok: true, enabled: true, contests: [], villages: [{
+        village, homeSectors: [], sectors: [], sectorsHeld: 1, warResources: 1000, warResourcesCap: 5000,
+        treasurySeals: 1000, structures: { supplyDepot: 0, treasuryVault: 0 }, preparations: [],
+        upkeepWr: 0, dormant: false, wrPerSector: 25, taxRatePct: 0, kageSeated: true, provisions: 100, materialPoints: 700,
+    }] } }));
+    await page.route('**/api/village/war-merc', route => {
+        const body = route.request().postDataJSON();
+        if (body.action === 'list') {
+            const tier = { id: tierId, level: 75, costWr: 60, cost, treasuryRyo: cost * 250, band: 3 };
+            if (closed) return route.fulfill({ json: { ok: true, tiers: [tier], leases: [], contexts: [],
+                closedHires: [{ tierId, context: key, hireId: 'mh_' + requests[6].requestId }] } });
+            const leases = requests.length >= 9 ? [{ id: 'mh_' + requests[6].requestId, tierId, contextKey: key, count: 3,
+                live: true, deployable: true, expiresAt: endsAt }] : [];
+            return route.fulfill({ json: { ok: true, tiers: [tier], leases,
+                warResources: requests.length === 3 ? 0 : 1000, treasuryRyo: requests.length === 3 ? 0 : 50000,
+                viewer: { canHire: true, canSpendTreasury: true }, contexts: [{
+                    key, kind: 'sector', contestId, enemy: 'Moonshadow Village', sector: 26, acting: true, endsAt,
+                    tiers: [tier], hiresLimit: 3, hiresUsed: paid.size, callerHiresLeft: requests.length === 3 ? 0 : 3 - paid.size,
+                }] } });
+        }
+        expect(body).toMatchObject({ action: 'hire', context: 'sector', playerName: 'AuditNinja', village, tierId, contestId });
+        requests.push(body);
+        if (requests.length === 5) {
+            cost = 30;
+            return route.fulfill({ status: 409, json: { error: 'The war or hire price changed. Refresh the War Map before hiring.' } });
+        }
+        const replayed = paid.has(body.requestId);
+        paid.add(body.requestId);
+        if (requests.length <= 3 || requests.length >= 7) return route.fulfill({ json: { ok: true } });
+        return route.fulfill({ json: { ok: true, replayed, cost, tierId, treasuryRyo: cost * 250, hireId: `mh_${body.requestId}` } });
+    });
+    await expectUiAuditBoot(page, runtime, 'villageWarMap');
+    const panel = page.locator('.vwm-mercs');
+    const hire = panel.locator('.vwm-merc-tier button');
+    await expect(hire).toHaveText('Hire · 15 WR');
+    await hire.click();
+    await expect(panel.getByRole('alert')).toContainText('Hire unconfirmed');
+    await expect(hire).toHaveText('Retry hire · 15 WR');
+    expect(requests).toHaveLength(3);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(hire).toHaveText('Retry hire · 15 WR');
+    await expect(hire).toBeEnabled();
+    await hire.click();
+    await expect(hire).toHaveText('Hire · 15 WR');
+    await expect(hire).toBeEnabled();
+    expect(requests).toHaveLength(4);
+    expect(new Set(requests.map(r => r.requestId)).size).toBe(1);
+    expect(requests[0].quote).toEqual({ key, cost: 15, treasuryRyo: 3750 });
+    expect(paid.size).toBe(1);
+    await hire.click();
+    await expect(panel.getByRole('alert')).toContainText('hire price changed');
+    await expect(hire).toHaveText('Hire · 30 WR');
+    expect(requests).toHaveLength(5);
+    expect(requests[4].requestId).not.toBe(requests[0].requestId);
+    expect(paid.size).toBe(1);
+    await expectViewportSafe(page);
+    await hire.click();
+    await expect(hire).toBeEnabled();
+    expect(requests).toHaveLength(6);
+    expect(requests[5].quote).toEqual({ key, cost: 30, treasuryRyo: 7500 });
+    expect(paid.size).toBe(2);
+
+    // Lose all three replies to the last allowable hire. Before the next
+    // list poll the war closes and the band's deployment must disappear.
+    await expect(hire).toBeEnabled();
+    await hire.click();
+    await expect(panel.getByRole('alert')).toContainText('Hire unconfirmed');
+    await expect(panel.getByRole('button', { name: 'Send a merc' })).toBeVisible();
+    await expect(panel.getByText('3 mercs · up to 2 days')).toBeVisible();
+    expect(requests).toHaveLength(9);
+    expect(new Set(requests.slice(6).map(r => r.requestId)).size).toBe(1);
+    expect(paid.size).toBe(3);
+    await page.clock.setFixedTime(endsAt);
+    await expect(panel.getByRole('heading', { name: /War ended/ })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Send a merc' })).toHaveCount(0);
+    await expect(hire).toHaveText('Retry hire · 30 WR');
+    await expect(hire).toBeEnabled();
+    closed = true;
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(panel.getByRole('status')).toContainText('previous mercenary hire was confirmed');
+    await expect(hire).toHaveCount(0);
+    expect(requests).toHaveLength(9);
+    await expectViewportSafe(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('status')).toHaveCount(0);
+    expect(requests).toHaveLength(9);
 });

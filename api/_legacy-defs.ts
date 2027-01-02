@@ -528,8 +528,7 @@ export const LEGACY_DEFS: readonly LegacyDef[] =
 
 export const LEGACY_BY_ID: ReadonlyMap<string, LegacyDef> = new Map(LEGACY_DEFS.map((d) => [d.id, d]));
 
-/** Global minimum level for any Legacy offer (Jonin threshold). */
-export const LEGACY_MIN_LEVEL = 50;
+export { LEGACY_MIN_LEVEL } from '../shared/legacy-discovery.js';
 
 export const RARITY_ORDER: Record<LegacyRarity, number> = { basic: 0, rare: 1, legendary: 2, mythic: 3 };
 

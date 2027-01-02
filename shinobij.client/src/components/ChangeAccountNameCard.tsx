@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { capturePlayerSession } from '../authFetch';
+import { confirmedEconomySave } from '../lib/economy-request-intent';
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import { loadPlayerAccounts, savePlayerAccounts, accountKey } from '../lib/player-accounts';
 
@@ -10,6 +12,7 @@ export function ChangeAccountNameCard({ character, onVersionedCharacter }: { cha
     async function submit(event: React.FormEvent) {
         event.preventDefault();
         if (pending.current) return;
+        const current = capturePlayerSession();
         pending.current = true;
         setBusy(true);
         setMessage('');
@@ -19,8 +22,12 @@ export function ChangeAccountNameCard({ character, onVersionedCharacter }: { cha
                 body: JSON.stringify({ playerName: character.name, accountName: next.trim() }),
                 signal: AbortSignal.timeout(20000),
             });
-            const result = await response.json() as { error?: string; character?: Character; _saveVersion?: number };
-            if (!response.ok || !result.character || !Number.isFinite(result._saveVersion)) throw new Error(result.error || 'Could not confirm the name change.');
+            const result = await response.json() as { ok?: boolean; error?: string; character?: Character; _saveVersion?: number };
+            if (!current()) return;
+            if (!response.ok || result?.ok !== true || result.error || !confirmedEconomySave(result, character.name)
+                || !result.character || result.character.accountName !== next.trim()) {
+                throw new Error(typeof result?.error === 'string' && result.error || 'Could not confirm the name change.');
+            }
             if (onVersionedCharacter(result.character, result._saveVersion!) === false) throw new Error('Your account changed while saving. Refresh your profile to check the name.');
             const accounts = loadPlayerAccounts();
             const key = accountKey(character.name);

@@ -9,9 +9,11 @@ import {
 import type { SettlementCard, SettlementItem } from './_catalog.js';
 import { canAppendPackableChronicleCards } from '../card-clash/_collection-cap.js';
 import { isMarketplaceCard } from '../clan/war/_card-catalog.js';
+import { ITEM_STACK_KEY_CAP, ITEM_STACK_MAX as MAX_STACK } from '../../shared/stacked-materials.js';
+import { shopItemCurrency } from '../../shared/shop-pricing.js';
 import { effectiveItemLevelReq, meetsItemLevelReq } from '../../shared/item-level-gate.js';
 import { withGearTierUnlock } from '../_gear-drops.js';
-import { wildBindingSeal } from '../../shared/wild-binding.js';
+import { wildBindingSeal, WILD_BINDING_SEAL_HOLD_CAP } from '../../shared/wild-binding.js';
 import { petSupplyHoldCap } from '../_pet-sim/pet-config.js';
 import { isSchematicOnlyGear, isSchematicSupplyId, SCHEMATIC_HOLD_CAP } from '../../shared/schematic-roll.js';
 import { memberClanBuildingLevels } from '../../shared/beast-seal.js';
@@ -22,7 +24,7 @@ import type { PlayerCharacter } from '../save/_mutate-player-save.js';
 
 export type ShopPackId = 'standard' | 'epic' | 'legendary';
 // 'chroniclePoints' is valid for card packs only (the Basic Card Pack); shop
-// ITEMS still trade exclusively in ryo / Fate Shards via itemCurrency().
+// ITEMS still trade exclusively in ryo / Fate Shards via shopItemCurrency().
 export type ShopCurrency = 'ryo' | 'fateShards' | 'chroniclePoints';
 
 export type ShopSettlementValue =
@@ -36,9 +38,6 @@ export type ShopSettlementResult =
     | { ok: false; status: 400 | 409; error: string };
 
 const SHOP_SLOTS = new Set(['head', 'body', 'waist', 'legs', 'feet', 'hand', 'aura', 'weapon', 'thrown', 'item', 'potion', 'accessory', 'fishingPole', 'pickaxe', 'kama', 'axe']);
-const RYO_RARITIES = new Set(['common', 'uncommon', 'rare', 'epic']);
-const FATE_RARITIES = new Set(['legendary', 'mythic']);
-const MAX_STACK = 9999;
 // Re-exported from the one capacity authority so the shop, the other grant
 // paths and the save validator can never drift to different numbers again.
 const MAX_INVENTORY = INVENTORY_CAP;
@@ -96,7 +95,7 @@ function itemCount(items: StoredItems, itemId: string): number {
 
 function holdCap(item: SettlementItem): number | null {
     if (isPetFood(item.id)) return MAX_STACK;
-    if (wildBindingSeal(item.id)) return 99;
+    if (wildBindingSeal(item.id)) return WILD_BINDING_SEAL_HOLD_CAP;
     if (isSchematicSupplyId(item.id)) return SCHEMATIC_HOLD_CAP;
     const slot = item.slot === 'weapon' ? 'hand' : item.slot === 'armor' ? 'body' : item.slot === 'accessory' ? 'aura' : item.slot;
     if (slot === 'potion') return 2;
@@ -106,18 +105,12 @@ function holdCap(item: SettlementItem): number | null {
     return petSupplyHoldCap(item.id);
 }
 
-function itemCurrency(item: SettlementItem): ShopCurrency | null {
-    if (RYO_RARITIES.has(item.rarity)) return 'ryo';
-    if (FATE_RARITIES.has(item.rarity)) return 'fateShards';
-    return null;
-}
-
 export function isPurchasableItem(item: SettlementItem): boolean {
     if (isCraftOnlyPetFood(item.id)) return false;
     if (!SHOP_SLOTS.has(item.slot) || item.cost <= 0) return false;
     // Rare, epic, legendary and mythic weapons and armor are built from
     // schematics now (shared/schematic-roll.ts); the shop sells the schematics.
-    return !isSchematicOnlyGear(item) && itemCurrency(item) !== null;
+    return !isSchematicOnlyGear(item) && shopItemCurrency(item.rarity) !== null;
 }
 
 function replayValue(receipt: ServerSettlementReceipt): ShopSettlementValue | null {
@@ -175,7 +168,7 @@ export function applyItemPurchase(
     now: number,
 ): ShopSettlementResult {
     const requested = whole(quantityRaw);
-    const maxPurchase = wildBindingSeal(item.id) ? 99 : 50;
+    const maxPurchase = wildBindingSeal(item.id) ? WILD_BINDING_SEAL_HOLD_CAP : 50;
     if (requested === null || requested < 1 || requested > maxPurchase) return { ok: false, status: 400, error: `Quantity must be a whole number from 1 to ${maxPurchase}.` };
     const fingerprint = `shop:item:${item.id}:${requested}`;
     const prior = inspect(character, requestId, fingerprint);
@@ -214,7 +207,7 @@ export function applyItemPurchase(
     if (quantity <= 0) return { ok: false, status: 400, error: `You can only carry ${cap} ${item.name}.` };
     if (cap === null && (itemCount(items, item.id) > 0 || (gatheringTool(item.id) && gatheringToolOwned(character, item.id)))) return { ok: false, status: 400, error: 'You already own that item.' };
 
-    const currency = itemCurrency(item)!;
+    const currency = shopItemCurrency(item.rarity)!;
     const balance = whole(character[currency]);
     if (balance === null) return { ok: false, status: 409, error: `Stored ${currency} balance is invalid. Contact support.` };
     // Flat prices match /shop/purchase: the golden tools are 50 and the village
@@ -227,7 +220,9 @@ export function applyItemPurchase(
 
     if (item.stackable) {
         const next = (items.stacks.get(item.id) ?? 0) + quantity;
-        if (next > MAX_STACK) return { ok: false, status: 409, error: 'That item stack is full.' };
+        if (next > MAX_STACK || (!items.stacks.has(item.id) && items.stacks.size >= ITEM_STACK_KEY_CAP)) {
+            return { ok: false, status: 409, error: 'That item stack is full.' };
+        }
         items.stacks.set(item.id, next);
     } else {
         if (items.inventory.length + quantity > MAX_INVENTORY) return { ok: false, status: 409, error: INVENTORY_FULL_ERROR };
@@ -261,10 +256,10 @@ export function applyCardPackPurchase(
     const pool = [...cards.values()].filter((card) =>
         pack.rarities.includes(card.rarity) && isMarketplaceCard(card.id) === (pack.pool === 'marketplace'));
     if (!pool.length) return { ok: false, status: 409, error: 'That card pack has no eligible cards. Contact support.' };
-    if (!Array.isArray(character.tileCards ?? []) || !(character.tileCards as unknown[]).every((id) => typeof id === 'string')) {
+    const owned = character.tileCards ?? [];
+    if (!Array.isArray(owned) || !owned.every((id) => typeof id === 'string')) {
         return { ok: false, status: 409, error: 'Stored card collection is invalid. Contact support.' };
     }
-    const owned = [...(character.tileCards as string[] | undefined ?? [])];
     if (!canAppendPackableChronicleCards(owned, pack.count)) return { ok: false, status: 409, error: 'Your card collection is full.' };
     const balance = whole(character[pack.currency]);
     if (balance === null) return { ok: false, status: 409, error: 'Stored currency balance is invalid. Contact support.' };

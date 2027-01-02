@@ -8,6 +8,13 @@ export function useLandingReveals() {
         const root = rootRef.current;
         if (!root || !('IntersectionObserver' in window)) return;
         const elements = Array.from(root.querySelectorAll<HTMLElement>('[data-landing-reveal]'));
+        // Decorative loops pause and resume with the viewport. Entrances
+        // below are one-shot and must never replay when scrolling back.
+        const loops = root.querySelectorAll('.landing-hero-fx, .landing-feature-card > img, .landing-companion-art img, .landing-cta--primary');
+        const visibility = new IntersectionObserver(entries => {
+            for (const entry of entries) entry.target.toggleAttribute('data-landing-offscreen', !entry.isIntersecting);
+        });
+        for (const element of loops) visibility.observe(element);
         const seen = new WeakSet<Element>();
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         // Fire while the section is still just below the fold. Waiting until a
@@ -55,6 +62,8 @@ export function useLandingReveals() {
         root.addEventListener('focusin', revealFocusedContent);
         return () => {
             observer.disconnect();
+            visibility.disconnect();
+            for (const element of loops) element.removeAttribute('data-landing-offscreen');
             reducedMotion.removeEventListener('change', syncMotion);
             root.removeEventListener('focusin', revealFocusedContent);
             for (const element of elements) element.classList.remove('is-revealed');

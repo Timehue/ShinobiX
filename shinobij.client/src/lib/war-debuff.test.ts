@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+    fetchWarMorale,
     resolveWarMorale,
     WAR_DEBUFF_TRAINING_XP_MULT,
     WAR_DEBUFF_JUTSU_TIME_MULT,
@@ -14,6 +15,11 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 describe("village war morale", () => {
+    it("ignores a failed lookup even if the response carries old stamps", async t => {
+        t.mock.method(globalThis, "fetch", async () =>
+            Response.json({ warLossDebuffUntil: NOW + HOUR }, { status: 503 }));
+        assert.deepEqual(await fetchWarMorale("Ridge"), {});
+    });
     it("is neutral with no stamps at all", () => {
         const m = resolveWarMorale({}, NOW);
         assert.equal(m.morale, "none");

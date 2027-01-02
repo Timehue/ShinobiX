@@ -423,6 +423,7 @@
     .pta-hud .showdown-team-panel.enemy { overflow-x: auto; }
 }
 @media (max-width: 800px) {
+    .showdown-topbar-right { min-width: 0; max-width: 100%; flex-wrap: wrap; }
     .pet-native-hud .showdown-topbar-right { width: 100%; }
     .showdown-hud[data-replay] .showdown-round { margin-right: auto; }
     .pet-native-hud .showdown-hud .showdown-team-panel { max-width: 100%; }

@@ -33,10 +33,16 @@ export type ShopPricedItem = {
 
 const ARMOR_SLOTS = ['head', 'body', 'waist', 'legs', 'feet', 'armor'];
 
+/** Both shop routes and item details use the same shelf currency. Resale always pays ryo. */
+export function shopItemCurrency(rarity: string): 'ryo' | 'fateShards' | null {
+    if (rarity === 'legendary' || rarity === 'mythic') return 'fateShards';
+    return ['common', 'uncommon', 'rare', 'epic'].includes(rarity) ? 'ryo' : null;
+}
+
 /** The multiplier an item's authored (pre-scale) cost receives; 1 leaves it alone. Edit the numbers here. */
 export function shopPriceScale({ id, slot, rarity, cost, weaponEp }: ShopPricedItem): number {
     // Schematics are priced after the scale (shared/schematic-recipes.ts).
-    if (!(cost > 0) || rarity === 'legendary' || rarity === 'mythic' || id.startsWith('schematic-')) return 1;
+    if (!(cost > 0) || shopItemCurrency(rarity) === 'fateShards' || id.startsWith('schematic-')) return 1;
     // Armor by slot, not armorQuality: the Shinobi Vest is body armor without a quality tier.
     if (slot === 'fishingPole' || slot === 'pickaxe' || slot === 'kama' || slot === 'axe' || ARMOR_SLOTS.includes(slot)) return 75;
     if ((slot === 'hand' || slot === 'weapon') && weaponEp != null) return 40; // shop-sold and craft-only alike

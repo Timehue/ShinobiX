@@ -9,7 +9,8 @@ import { OPPONENT_AFFECTING_TAGS } from '../api/pvp/_tags.js';
 import { anchorRyoPerMinute } from '../shared/economy-anchor.js';
 import { GEAR_CRAFT_RYO, keeperWorkshopCraftRyo, supplyCraftRyo } from '../shared/craft-fees.js';
 import { SUPPLY_CRAFT_RECIPES, standardSaleUnitValue } from '../shared/crafting-recipes.js';
-import { saleCostBasis } from '../shared/shop-pricing.js';
+import { saleCostBasis, shopItemCurrency } from '../shared/shop-pricing.js';
+import { effectiveItemLevelReq } from '../shared/item-level-gate.js';
 import { economyIncomeForecasts } from './_economy-income-forecasts.js';
 import { dailyLoginRyo } from '../api/player/_daily-login.js';
 import { AI_FIGHT_HARD_CAP_PER_DAY, AI_FIGHT_SOFT_CAP_PER_DAY, AI_FIGHT_REDUCED_MULT, AI_FIGHT_PURSE_BASE, AI_FIGHT_PURSE_PER_LEVEL, MAX_AI_FIGHT_RYO } from '../api/missions/_ai-fight-reward.js';
@@ -48,13 +49,16 @@ const report = {
     }),
     bankMaximumDaily: projectedBankInterest(BANK_INTEREST_PRINCIPAL_CAP, BANK_INTEREST_MAX_PERCENT),
     additionalIncomeScenarios: economyIncomeForecasts(),
-    pricedCatalog: Object.values(ITEM_CATALOG).filter(item => Number(item.cost) > 0).map(item => ({
-        id: item.id, name: item.name, rarity: item.rarity, slot: item.slot, levelReq: item.levelReq,
-        cost: item.cost, saleBasis: saleCostBasis({ cost: item.cost!, saleBasis: item.saleBasis }),
-        // Legendary/mythic shop prices use Fate Shards; do not call them ryo.
-        currency: ['legendary', 'mythic'].includes(item.rarity) ? 'fateShards-or-special-source' : 'ryo',
-        ...(!['legendary', 'mythic'].includes(item.rarity) ? { activeMinutes: effort(item.cost!) } : {}),
-    })),
+    pricedCatalog: Object.values(ITEM_CATALOG).filter(item => Number(item.cost) > 0).map(item => {
+        const currency = shopItemCurrency(item.rarity);
+        return {
+            id: item.id, name: item.name, rarity: item.rarity, slot: item.slot, levelReq: item.levelReq,
+            effectiveLevelReq: effectiveItemLevelReq(item),
+            cost: item.cost, saleBasis: saleCostBasis({ cost: item.cost!, saleBasis: item.saleBasis }),
+            currency: currency === 'fateShards' ? 'fateShards-or-special-source' : currency,
+            ...(currency === 'ryo' ? { activeMinutes: effort(item.cost!) } : {}),
+        };
+    }),
     gearCraftFees: Object.entries(GEAR_CRAFT_RYO).map(([rarity, ryo]) => ({ rarity, ryo, activeMinutes: effort(ryo), materialsAdditional: true })),
     supplyCrafts: Object.entries(SUPPLY_CRAFT_RECIPES).map(([id, recipe]) => {
         const item = ITEM_CATALOG[id], count = recipe.count ?? 1;
@@ -74,9 +78,9 @@ if (markdownArg >= 0) {
     const cell = (value: unknown) => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
     const tags = (j: typeof globals[number]) => j.tags.map(tag => `${tag.name}${tag.percent ? ` ${tag.percent}%` : ''}`).join('; ');
     const lines = [
-        '# October 28, 2026 audit inventory', '',
-        'Generated snapshot of repository defaults, not a new canonical catalog. See [the audit report](balance-audit-2026-10-28.md) for findings, assumptions and validation. Requirements below are authored qualification floors; live scoring, admin overrides and trial gates remain authoritative. Tag percentages are authored values before mastery and runtime caps. Resource costs are calculated at cast time by the live v2 rules.', '',
-        '## All 100 legacy paths', '',
+        '# Progression and economy inventory', '',
+        'This snapshot uses repository defaults. Live scoring, admin overrides and trial gates can affect qualification. Tag percentages precede mastery and combat caps. The server calculates resource costs at cast time.', '',
+        `## All ${report.legacies.length} Legacy paths`, '',
         '| Path / rarity | Identity | Qualification floors | Signature | Budget and delivery | Tags |',
         '| --- | --- | --- | --- | --- | --- |',
         ...report.legacies.map(row => {
@@ -88,7 +92,7 @@ if (markdownArg >= 0) {
                     : `any of: ${req.anyOf.map(option => `${option.stat} ≥ ${option.atLeast}`).join(' OR ')}`).join('; '),
                 `${j.name} (${j.id})`, `${j.type}; ${j.ap} AP; ${j.effectPower} EP; range ${j.range}; cooldown ${j.cooldown}; ${j.method}`, tags(j),
             ].map(cell).join(' | ') + ' |';
-        }), '', '## All 101 global techniques', '',
+        }), '', `## All ${globals.length} global techniques`, '',
         '| Technique | Element / discipline | Budget and delivery | Tags |',
         '| --- | --- | --- | --- |',
         ...globals.map(j => '| ' + [`${j.name} (${j.id})`, `${j.element} / ${j.type}`,

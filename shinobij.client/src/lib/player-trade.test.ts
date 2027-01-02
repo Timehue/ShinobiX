@@ -133,3 +133,21 @@ test('a pending wire is discoverable without allocating a fresh nonce', () => {
     settleTradeNonce(key, true);
     assert.equal(hasPendingTradeIntent('Rill', 'Dopey', 'ryo', 5000), false);
 });
+
+test('a trade with no response releases the controls and resumes the original transfer', async t => {
+    const lost = AbortSignal.abort(new DOMException('Transfer response lost', 'TimeoutError'));
+    const retry = new AbortController();
+    const sent: string[] = [];
+    t.mock.method(AbortSignal, 'timeout', () => sent.length ? retry.signal : lost);
+    t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+        sent.push(JSON.parse(String(init.body)).nonce);
+        init.signal?.throwIfAborted();
+        return Response.json({ ok: true, debit: 5000, credit: 4500, burned: 500, senderBalance: 8000, toPlayer: 'Birch' });
+    });
+    assert.equal((await sendCurrency('Rill', 'Birch', 'ryo', 5000)).ok, false);
+    assert.ok(hasPendingTradeIntent('Rill', 'Birch', 'ryo', 5000));
+    assert.equal((await sendCurrency('Rill', 'Birch', 'ryo', 5000)).ok, true);
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0], sent[1]);
+    assert.equal(hasPendingTradeIntent('Rill', 'Birch', 'ryo', 5000), false);
+});

@@ -7,6 +7,7 @@ import {
     firstPactVow,
     firstPactWritEncounter,
     FIRST_PACT_VOWS,
+    FIRST_PACT_OMENS,
     FIRST_PACT_DISTRICT_WRITS,
     firstPactWritOpen,
     firstPactBalancingOwed,
@@ -482,20 +483,26 @@ function firstPactReactiveDialogue(
 }
 
 function mainQuestCopy(progress: FirstPactProgress): { kicker: string; title: string; detail: string; target?: FirstPactPoint } {
+    const locationOf = (id: string) => FIRST_PACT_NPCS.find(npc => npc.id === id)?.position;
     switch (progress.mainStep) {
-        case "meet-scribe-vey": return { kicker: "Chapter I · Unedited", title: "A City Still Breathing", detail: "Ask Scribe Vey outside the High Court archive to identify your threshold seal.", target: { x: 42, y: 12 } };
+        case "meet-scribe-vey": return { kicker: "Chapter I · Unedited", title: "A City Still Breathing", detail: "Ask Scribe Vey outside the High Court archive to identify your threshold seal.", target: locationOf("scribe-vey") };
         case "investigate-city-omens": {
-            const missing = ["bell", "aqueduct", "gardens"].filter((omen) => !progress.mainQuest.omens.includes(omen as "bell" | "aqueduct" | "gardens"));
-            const next = missing[0];
-            const targets: Record<string, FirstPactPoint> = { bell: { x: 68, y: 16 }, aqueduct: { x: 68, y: 46 }, gardens: { x: 18, y: 16 } };
-            return { kicker: `Chapter I · Omens ${progress.mainQuest.omens.length}/3`, title: "What the Animals Know", detail: `Collect three named observations for Vey. Still needed: ${missing.join(", ")}.`, target: targets[next] };
+            const missing = FIRST_PACT_OMENS.filter(omen => !progress.mainQuest.omens.includes(omen));
+            const speakers = { bell: "bellwarden-isu", aqueduct: "engineer-tam", gardens: "garden-keeper" };
+            if (!missing.length) return mainQuestCopy({ ...progress, mainStep: "return-to-vey" });
+            return {
+                kicker: `Chapter I · Omens ${FIRST_PACT_OMENS.length - missing.length}/${FIRST_PACT_OMENS.length}`,
+                title: "What the Animals Know",
+                detail: `Collect three named observations for Vey. You still need ${missing.join(", ")}.`,
+                target: locationOf(speakers[missing[0]]),
+            };
         }
-        case "return-to-vey": return { kicker: "Chapter I · Evidence", title: "Before the Wording Changes", detail: "Bring the three unedited observations to Vey.", target: { x: 42, y: 12 } };
-        case "challenge-court-menagerie": return { kicker: "Chapter II · The Court", title: "The Courtesy of Teeth", detail: "Meet Registrar Orin at the southern Colosseum gate to begin the battle against the Court Menagerie.", target: { x: 42, y: 34 } };
-        case "recover-withheld-record": return { kicker: "Chapter II · Withheld", title: "A Record Without an Owner", detail: "Return to Vey and recover the handlers' original pact.", target: { x: 42, y: 12 } };
-        case "meet-engineer-tam": return { kicker: "Chapter III · Intake", title: "What the Gate Keeps", detail: "Carry the original record to Tam at the Gateworks.", target: { x: 68, y: 46 } };
-        case "challenge-lattice-guardian": return { kicker: "Chapter III · Intake", title: "The Lattice Wardens", detail: "Descend through the route Tam opened.", target: { x: 68, y: 46 } };
-        case "make-first-pact": return { kicker: "Chapter III · Choice", title: "No Companion Is Property", detail: "Bring the recovered pact to Sena and choose what you owe your companions.", target: { x: 24, y: 40 } };
+        case "return-to-vey": return { kicker: "Chapter I · Evidence", title: "Before the Wording Changes", detail: "Bring the three unedited observations to Vey.", target: locationOf("scribe-vey") };
+        case "challenge-court-menagerie": return { kicker: "Chapter II · The Court", title: "The Courtesy of Teeth", detail: "Meet Registrar Orin at the southern Colosseum gate to begin the battle against the Court Menagerie.", target: locationOf("registrar-orin") };
+        case "recover-withheld-record": return { kicker: "Chapter II · Withheld", title: "A Record Without an Owner", detail: "Return to Vey and recover the handlers' original pact.", target: locationOf("scribe-vey") };
+        case "meet-engineer-tam": return { kicker: "Chapter III · Intake", title: "What the Gate Keeps", detail: "Carry the original record to Tam at the Gateworks.", target: locationOf("engineer-tam") };
+        case "challenge-lattice-guardian": return { kicker: "Chapter III · Intake", title: "The Lattice Wardens", detail: "Descend through the route Tam opened.", target: locationOf("engineer-tam") };
+        case "make-first-pact": return { kicker: "Chapter III · Choice", title: "No Companion Is Property", detail: "Bring the recovered pact to Sena and choose what you owe your companions.", target: locationOf("keeper-sena") };
         case "challenge-court-echo": {
             // While the Court can still afford to ignore the claim, the
             // objective is the districts, not the Colosseum. Pointing the guide
@@ -503,17 +510,17 @@ function mainQuestCopy(progress: FirstPactProgress): { kicker: string; title: st
             const owed = firstPactBalancingOwed(progress);
             if (owed > 0) {
                 const nextWrit = FIRST_PACT_DISTRICT_WRITS.find((writ) => firstPactWritOpen(progress, writ.id));
-                const giver = nextWrit ? FIRST_PACT_NPCS.find((npc) => npc.id === nextWrit.giver) : undefined;
+                const giver = nextWrit && locationOf(nextWrit.giver);
                 return {
                     kicker: "Chapter IV · The Docket",
                     title: "Force a Hearing",
                     detail: nextWrit
                         ? `Defeat Court squads in the city districts to earn standing. You need ${owed.toLocaleString()} more standing to unlock the hearing.`
                         : `The Court will not sit yet. Earn ${owed.toLocaleString()} more standing, then return to Orin.`,
-                    target: giver?.position ?? { x: 42, y: 34 },
+                    target: giver ?? locationOf("registrar-orin"),
                 };
             }
-            return { kicker: "Chapter IV · The First Pact", title: "Four Wills, One Answer", detail: "Your hearing is open. Report to Orin and complete all four Court sittings.", target: { x: 42, y: 34 } };
+            return { kicker: "Chapter IV · The First Pact", title: "Four Wills, One Answer", detail: "Your hearing is open. Report to Orin and complete all four Court sittings.", target: locationOf("registrar-orin") };
         }
         case "return-to-threshold": {
             const available = firstPactAvailableAftermath(progress);
@@ -541,7 +548,7 @@ function mainQuestCopy(progress: FirstPactProgress): { kicker: string; title: st
                 detail: progress.standingCourt.round > 0
                     ? `Round ${sitting.round + 1} of ${FIRST_PACT_STANDING_COURT_LENGTH}. If you lose, restart from round 1.`
                     : "The Arbiter awaits in the High Court square. Win five battles in one challenge.",
-                target: { x: 52, y: 12 },
+                target: locationOf("court-arbiter"),
             };
         }
         default: return { kicker: "Celestial crossing", title: "The First Pact", detail: "Cross into the Sunken Court's last age." };

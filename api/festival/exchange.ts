@@ -14,6 +14,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') return res.status(200).end();
     if (req.method !== 'POST') return res.status(405).end();
+    let tradeAccepted = false;
     try {
         let body: Record<string, unknown>;
         try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {}; }
@@ -50,9 +51,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         } else if (body.action === 'buy' || body.action === 'cancel' || body.action === 'bid') {
             listing = await actOnExchangeListing(player, String(body.listingId ?? ''), body.action, body.expectedPrice as number | undefined, body.expectedCurrency);
         } else if (body.action !== 'browse') return res.status(400).json({ error: 'Unknown Exchange action.' });
+        // A failed refresh after a successful trade must leave the original
+        // request available for confirmation, even on a snapshot conflict.
+        tradeAccepted = listing !== undefined;
         return res.status(200).json({ ok: true, listing, ...await exchangeSnapshot(player, { market: market ?? undefined }), feePercent: EXCHANGE_FEE_PERCENT, listingLimit: EXCHANGE_LISTING_LIMIT });
     } catch (error) {
-        if (error instanceof ExchangeError) return res.status(error.status).json({ error: error.message, pending: error.pending });
+        if (error instanceof ExchangeError) return res.status(error.status).json({ error: error.message, pending: tradeAccepted || error.pending });
         console.error('[sunscar-exchange]', safeLogValue(error));
         return res.status(503).json({ error: 'Your trade is unconfirmed. Refresh the Exchange to recover it safely.', pending: true });
     }

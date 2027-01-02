@@ -202,6 +202,23 @@ it('level-15 guard duty admits only current owners at ordinary active-war posts 
     arrive(objective.sector, 'bob'); assert.equal((await call('guard-enter', { ...extra, sector: objective.sector }, 'bob')).status, 409);
     arrive(m.sectors[0]); assert.equal((await call('guard-enter', extra)).status, 409, 'enemies cannot claim owner guard duty');
 });
+it('stale espionage checks and exits cannot reuse or clear a different stronghold visit in the same sector', async () => {
+    const m = (await call('operation-start', { operation: 'espionage' })).data.mission;
+    const sector = m.sectors[0], order = { missionId: m.id };
+    const interior = await import('./_stronghold-presence.js');
+    arrive(sector); arrive(sector, 'bob');
+    interior.touchStrongholdPresence('bob', sector, 0);
+    assert.equal((await call('operation-enter', order)).data.mission.insideStronghold, true);
+    interior.touchStrongholdPresence('alice', sector, 0, now, undefined, undefined, 'different-visit');
+    assert.equal((await call('view')).data.mission.insideStronghold, false);
+    assert.equal((await call('operation-progress', order)).data.mission.insideStronghold, false);
+    assert.equal(await api.sealEspionageBattleEvidence('alice', B, 'bob'), null);
+    assert.equal((await call('start', { fieldMissionId: m.id })).status, 409);
+    assert.equal((await call('operation-leave', order)).status, 200);
+    assert.equal(interior.strongholdLocation('alice', sector)?.visitId, 'different-visit');
+    assert.equal((await call('operation-abandon', order)).status, 200);
+    assert.equal(interior.strongholdLocation('alice', sector)?.visitId, 'different-visit');
+});
 it('guard refresh cannot mint entry and a stale guard leave cannot eject a newer visit', async () => {
     const m = (await call('operation-start', { operation: 'espionage' })).data.mission; arrive(m.sectors[0], 'bob');
     const extra = { sector: m.sectors[0], visitId: 'guard-first-001' };
@@ -246,4 +263,44 @@ it('war interior admission expires on exterior travel, movement or reconnect and
     assert.ok(strongholdLocation('alice', m.sectors[0]), 'starting the sealed fight keeps interior membership');
     presence.setInBattle('alice', false); assert.equal(strongholdLocation('alice', m.sectors[0]), undefined, 'the old exterior view cannot inherit completed-combat membership');
     arrive(m.sectors[0], 'bob'); assert.equal(strongholdLocation('bob', m.sectors[0]), undefined, 'reconnecting needs a fresh guard entry');
+});
+
+it('NPC field completion refuses a player order even when the owner and mission ID match', async () => {
+    const mission = (await call('operation-start', { operation: 'supply' })).data.mission;
+    const key = `world:war:${id}`;
+    const before = await kv.get(key);
+    assert.equal(await api.finishNpcFieldOperation(id, 1, 'alice', mission.id, true, now), 0);
+    assert.equal(await api.finishNpcFieldOperation(id, 1, 'alice', mission.id, false, now), 0);
+    assert.deepEqual(await kv.get(key), before);
+    assert.equal((await call('view')).data.mission.status, 'active');
+});
+
+it('a settled NPC receipt is replayable only by its own fighter in the same campaign', async () => {
+    const { NPC_VILLAGE, NPC_HOME_SECTORS } = await import('../shared/npc-village.js');
+    const { NPC_ACCOUNT_SLUGS } = await import('../shared/npc-village-roster.js');
+    const { createVillageCampaign } = await import('./_village-war-campaign.js');
+    const [courier, other] = NPC_ACCOUNT_SLUGS;
+    const warId = 'cinderholdvillage-vs-moonshadowvillage';
+    const key = `world:war:${warId}`;
+    await kv.set(key, { id: warId, villages: [NPC_VILLAGE, B], startedAt: now - 1000, updatedAt: now, declarationGeneration: 1,
+        hp: { [NPC_VILLAGE]: 5000, [B]: 5000 }, warGroundSector: 47, warGroundHp: 1000,
+        campaign: createVillageCampaign([NPC_VILLAGE, B], now - 1000, 47), contributions: {} });
+    for (const sector of NPC_HOME_SECTORS) await kv.set(`world:territory:${sector}`, { ownerVillage: NPC_VILLAGE });
+    assert.equal(await api.startNpcFieldOperation(warId, 1, 'alice', NPC_VILLAGE, 'supply', now), null);
+    assert.equal(await api.startNpcFieldOperation(warId, 1, courier, B, 'supply', now), null);
+    const order = await api.startNpcFieldOperation(warId, 1, courier, NPC_VILLAGE, 'supply', now);
+    assert.ok(order);
+    assert.equal(await api.startNpcFieldOperation(warId, 1, courier, NPC_VILLAGE, 'espionage', now), null);
+    now += 120_000;
+    const finish = (generation: number, npc: string) =>
+        api.finishNpcFieldOperation(warId, generation, npc, order.id, true, now);
+    assert.equal(await finish(1, other), 0);
+    assert.equal(await finish(2, courier), 0);
+    const first = await finish(1, courier);
+    assert.ok(first > 0);
+    const settled = await kv.get(key);
+    assert.equal(await finish(1, courier), first);
+    assert.equal(await finish(1, other), 0);
+    assert.equal(await finish(2, courier), 0);
+    assert.deepEqual(await kv.get(key), settled);
 });

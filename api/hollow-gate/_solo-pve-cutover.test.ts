@@ -52,6 +52,23 @@ test('Hollow Gate profile scaling and augments are derived from the sealed run t
     assert.equal(plain.name, 'The Remembered Alpha');
     assert.equal(plain.level, 55);
     assert.equal(plain.jutsuIds instanceof Array, true);
+    // These are the changes the picker promises for shinobi fights.
+    const profile = (chosenAugmentId: string) => buildHollowGateProfile({
+        binding, run: { ...base, chosenAugmentId }, playerLevel: 40,
+    });
+    for (const [choice, fraction] of [
+        ['keen-edge', 5 / 6], ['warded-step', 1], ['chain-reaction', 0.85],
+        ['treasure-sense', 1], ['greedy-pact', 1.3], ['berserkers-gamble', 0.9],
+    ] as const) {
+        const enemy = profile(choice);
+        // Health is floored after all modifiers. Compare within one base-HP rounding step.
+        assert.ok(Math.abs(Number(enemy.hp) - Number(plain.hp) * fraction) <= Math.max(1, fraction), choice);
+        const statFactor = choice === 'warded-step' ? 0.85 : choice === 'greedy-pact' ? 1.3 : 1;
+        for (const [key, value] of Object.entries(plain.stats as Record<string, number>)) {
+            const scaled = (enemy.stats as Record<string, number>)[key];
+            assert.ok(Math.abs(scaled - value * statFactor) <= Math.max(1, statFactor), choice + ' ' + key);
+        }
+    }
     assert.ok(Number(greedy.hp) > Number(plain.hp));
     assert.ok(Number((greedy.stats as Record<string, number>).strength) > Number((plain.stats as Record<string, number>).strength));
 });

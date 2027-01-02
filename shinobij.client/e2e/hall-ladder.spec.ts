@@ -16,7 +16,7 @@ async function openTower(page: Page, cleared: number, seenFloor?: number) {
   await page.route("**/api/card-clash/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
-    if (path === "/api/card-clash/sync-progression") return json(route, { granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
+    if (path === "/api/card-clash/sync-progression") return json(route, { ok: true, granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
     if (path === "/api/card-clash/keeper-run") return json(route, { ok: true, keeperPath: { clears: 0, best: 0, run: null } });
     if (path === "/api/card-clash/ai-start") {
       startBodies.push(body);

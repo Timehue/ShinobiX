@@ -110,6 +110,7 @@ describe('durable World discovery handoff', () => {
         assert.equal(refusedSave?.character.serverExploresToday, undefined, 'a presence refusal never spends an exploration');
         onlineStore.upsert({ name: player, sector: 66, character: { level: 50 }, tile: 5 });
         const recovered = await post(explore, player, { sector: 66, requestId, resolveOutcome: true });
+        assert.equal(recovered.body?.requestId, requestId);
         assert.equal(recovered.statusCode, 200);
         assert.equal((recovered.body?.character as Record<string, unknown>)?.serverExploresToday, 1);
         const replay = await post(explore, player, { sector: 66, requestId, resolveOutcome: true });
@@ -420,6 +421,8 @@ describe('durable World discovery handoff', () => {
             },
         });
         const replay = await post(openChest, player, { sector: 60, requestId: 'chestopenop0002', worldExploreRequestId: discoveryId });
+        assert.equal(replay.body?.requestId, 'chestopenop0002');
+        assert.equal(replay.body?.worldExploreRequestId, discoveryId);
         assert.equal(replay.statusCode, 200);
         assert.equal(replay.body?.replayed, true);
         assert.deepEqual(replay.body?.loot, first.body?.loot);

@@ -17,7 +17,7 @@ import { planPatrol } from './_party-patrol.js';
 import { hollowGatePhysicalBoard, hollowGateFloorFeatures } from './_floor-features.js';
 import { undergroundFeatureBlocks } from '../../shared/underground-floor-collision.js';
 import { HOLLOW_GATE_HUNTER_BREATHER_STEPS } from '../../shared/hollow-gate-pacing.js';
-import { HOLLOW_GATE_THREAT_PER_STEP, hollowGateAffixById } from '../../shared/hollow-gate-depth.js';
+import { HOLLOW_GATE_THREAT_PER_STEP, hollowGateAffixById, hollowGateBossCleared } from '../../shared/hollow-gate-depth.js';
 
 const coord = (value: unknown): number => Math.floor(Number(value));
 const bounded = (x: number, y: number): boolean => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < 31 && y >= 0 && y < 21;
@@ -42,11 +42,16 @@ export function deriveHollowGateStepState(
     const threatBefore = Math.max(0, Math.min(100, Math.floor(Number(run.threat) || 0)));
     // Hungry Dark (the weekly affix) raises the per-step threat from 4 to 5.
     const perStep = hollowGateAffixById(run.weeklyAffixId)?.threatPerStep ?? HOLLOW_GATE_THREAT_PER_STEP;
-    const threat = wardBefore > 0 ? threatBefore : Math.min(100, threatBefore + perStep * (torch === 0 ? 2 : 1));
+    const accumulated = wardBefore > 0 ? threatBefore : Math.min(100, threatBefore + perStep * (torch === 0 ? 2 : 1));
     const stepVersion = Math.max(0, Math.floor(Number(run.stepVersion) || 0)) + 1;
     const floor = Math.max(1, Math.floor(Number(run.currentFloor) || 1));
     const cardAlreadyResolved = (run.resolvedEncounterIds ?? []).some((entry) => entry.includes(':card:floor:'));
     const cardAmbush = run.variantId?.startsWith('rift-') === true && playerLevel >= 20 && !cardAlreadyResolved;
+    // A second guardian cannot be fought. Consume only a would-be rematch.
+    // A first card challenge and ambushes on earlier floors are independent.
+    const rematch = accumulated >= 100 && !cardAmbush && floor >= run.floorDepth
+        && hollowGateBossCleared(run.resolvedEncounterIds, floor);
+    const threat = rematch ? 0 : accumulated;
     const pendingAmbush = threat >= 100 ? {
         nodeId: `floor:${floor}:ambush:threat-v${stepVersion}`,
         kind: cardAmbush ? 'card' as const : floor >= run.floorDepth ? 'boss' as const : 'ambush' as const,
@@ -128,7 +133,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // A fight left alive (escape, Second Wind, pet defeat) keeps its
                 // tile unresolved but must not pin the player to it forever.
                 const withdrawn = Array.isArray(run.withdrawnEncounterIds) ? run.withdrawnEncounterIds : [];
-                if (!resolved.includes(encounterKey) && !withdrawn.includes(encounterKey)) {
+                const cleared = currentKind === 'boss' ? hollowGateBossCleared(resolved, floor) : resolved.includes(encounterKey);
+                if (!cleared && !withdrawn.includes(encounterKey)) {
                     // Name the encounter so the browser can open it. A fight whose
                     // start failed (a dropped request, a tile chunk that did not
                     // load) left the player on this tile with nothing to trigger

@@ -80,13 +80,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return respond(repaired.character, repaired._saveVersion);
                 }
             }
-            return respond(save.character, save._saveVersion);
+            return respond(save.character, save._saveVersion ?? 0);
         }
         if (body.action === 'combat') {
             const session = await startCaravanCombat(player, String(body.runId));
             const save = await kv.get<{ character: Record<string, unknown>; _saveVersion: number }>(`save:${player}`);
             if (!save) throw new FestivalError('Your expedition is saving. Retry.', 503);
-            return respond(save.character, save._saveVersion, { session });
+            return respond(save.character, save._saveVersion ?? 0, { session });
         }
         if (body.action === 'combat-result' || body.action === 'pet-return' || body.action === 'pet-skip') {
             const out = body.action === 'combat-result' ? await finishCaravanCombat(player, String(body.runId)) : await finishPetTrail(player, String(body.runId), body.action === 'pet-skip');

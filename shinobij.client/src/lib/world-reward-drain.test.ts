@@ -10,6 +10,7 @@ import {
 } from "./world-reward-operations";
 import {
     completeWorldRewardOperation,
+    mergeServerPendingWorldRewards,
     readPendingWorldRewards,
 } from "./world-reward-recovery";
 
@@ -76,6 +77,7 @@ for (const blockedAt of ["save", "mission"] as const) {
     test(`a missing ${blockedAt} acknowledgement retains the receipt and prevents presentation`, async () => {
         const player = `drain${blockedAt}ack`;
         const operation = beginResolvedWorldExplore(player, 41, null, `drain${blockedAt}receipt`);
+        const chest = beginWorldChestOperation(player, 41, operation.id, null);
         let missionCalls = 0;
         await withReply({ character: { name: player }, _saveVersion: 17, outcome: { kind: "chest" } }, async () => {
             const result = await drainPendingWorldRewardOperations(player, callbacks({
@@ -84,10 +86,94 @@ for (const blockedAt of ["save", "mission"] as const) {
             }));
             assert.equal(result.state, "blocked");
             assert.equal(missionCalls, blockedAt === "mission" ? 1 : 0);
-            assert.deepEqual(readPendingWorldRewards(player).map(({ id }) => id), [operation.id]);
+            assert.deepEqual(readPendingWorldRewards(player).map(({ id }) => id), [operation.id, chest.id]);
         });
     });
 }
+
+test("an unconfirmed tile cannot pay its queued chest in the same drain", async () => {
+    const player = "drainversion";
+    const explore = beginResolvedWorldExplore(player, 41, null, "drainversiontile");
+    const chest = beginWorldChestOperation(player, 41, explore.id, null);
+    await withReply({ character: { name: player }, outcome: { kind: "chest" } }, async () => {
+        const result = await drainPendingWorldRewardOperations(player, callbacks({}));
+        assert.equal(result.state, "blocked");
+        assert.deepEqual(readPendingWorldRewards(player).map(({ id }) => id), [explore.id, chest.id]);
+    });
+});
+
+test("a retryable chest is attempted once per drain and still recovers without the parent", async () => {
+    const player = "drainretry";
+    const explore = beginResolvedWorldExplore(player, 41, null, "drainretrytile");
+    const chest = beginWorldChestOperation(player, 41, explore.id, null);
+    const attempts: string[] = [];
+    await withReply({ character: { name: player }, _saveVersion: 17, outcome: { kind: "chest" } }, async (requests) => {
+        const result = await drainPendingWorldRewardOperations(player, callbacks({
+            onVersionedCharacter: () => true,
+            recordMissionExplore: async () => true,
+            settleDiscoveredChest: async (op) => { attempts.push(op.id); return "retryable"; },
+        }));
+        assert.equal(result.state, "blocked");
+        assert.deepEqual(attempts, [explore.id]);
+        assert.deepEqual(readPendingWorldRewards(player).map(({ id }) => id), [explore.id, chest.id]);
+        completeWorldRewardOperation(player, explore.id);
+        const retry = await drainPendingWorldRewardOperations(player, callbacks({
+            settleDiscoveredChest: async (op) => {
+                attempts.push(op.id);
+                completeWorldRewardOperation(player, op.id);
+                return "settled";
+            },
+        }));
+        assert.equal(retry.state, "recovered");
+        assert.deepEqual(attempts, [explore.id, chest.id]);
+        assert.equal(requests.length, 1);
+        assert.deepEqual(readPendingWorldRewards(player), []);
+    });
+});
+
+for (const source of ["pet", "dungeon"] as const) {
+    test(`a restored ${source} tile asks the server to recover the choice without a local token`, async () => {
+        const player = `mirror${source}`;
+        const requestId = `mirror${source}tile`;
+        mergeServerPendingWorldRewards(player, [{ kind: "explore", sector: 41, requestId, createdAt: Date.now() }], null);
+        const calls: string[] = [];
+        await withReply({
+            ok: true, requestId, character: { name: player }, _saveVersion: 17, replayed: true,
+            reward: { sector: 41, xp: 0, ryo: 0 }, outcome: { kind: "external", source },
+        }, async requests => {
+            const result = await drainPendingWorldRewardOperations(player, callbacks({
+                onVersionedCharacter: () => { calls.push("save"); return true; },
+                recordMissionExplore: async () => { calls.push("credit"); return true; },
+                recoverPendingExternalDiscovery: async (operation, kind) => {
+                    assert.equal(operation.id, requestId);
+                    assert.equal(operation.externalOutcomeProof, undefined);
+                    calls.push(kind);
+                    return true;
+                },
+            }));
+            assert.equal(result.state, "recovered");
+            assert.deepEqual(calls, ["save", "credit", source]);
+            assert.equal(requests.length, 1);
+        });
+    });
+}
+
+test("a paid quiet tile from an earlier save still recovers without a separate outcome", async () => {
+    const player = "drainquiet";
+    const { id } = beginResolvedWorldExplore(player, 41, null, "drainquietreceipt");
+    await withReply({
+        ok: true, requestId: id, _saveVersion: 17, character: { name: player }, replayed: true,
+        reward: { sector: 41, xp: 0, ryo: 20 },
+    }, async requests => {
+        const result = await drainPendingWorldRewardOperations(player, callbacks({
+            onVersionedCharacter: () => true,
+            recordMissionExplore: async () => true,
+        }));
+        assert.equal(result.state, "recovered");
+        assert.equal(requests.length, 1);
+        assert.deepEqual(readPendingWorldRewards(player), []);
+    });
+});
 
 test("a discovery refusal retains its exact explanation for the interactive caller", async () => {
     const player = "draindiscovery";
@@ -110,7 +196,7 @@ test("a chest settled from its explore receipt is not processed again from the q
     const explore = beginResolvedWorldExplore(player, 41, null, "drainchestexplore");
     const chest = beginWorldChestOperation(player, 41, explore.id, null);
     let settlements = 0;
-    await withReply({ character: { name: player }, outcome: { kind: "chest" } }, async (requests) => {
+    await withReply({ character: { name: player }, _saveVersion: 17, outcome: { kind: "chest" } }, async (requests) => {
         const result = await drainPendingWorldRewardOperations(player, callbacks({
             onVersionedCharacter: () => true,
             recordMissionExplore: async () => true,

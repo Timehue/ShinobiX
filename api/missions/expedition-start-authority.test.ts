@@ -193,8 +193,10 @@ test('cap boundary allows one committed launch and a losing concurrent launch co
 test('an invalid retry id fails before any allowance or pet mutation', async () => {
     const player = 'expeditionbadlaunchid';
     await seedPlayer(player);
-    const out = await post(player, { petId: 'pet-1', expType: 'scout', launchId: 'predictable-id' }, '127.0.0.41');
-    assert.equal(out.statusCode, 400);
+    for (const launchId of ['predictable-id', '-'.repeat(36), 'a'.repeat(36), '1-'.repeat(18)]) {
+        const out = await post(player, { petId: 'pet-1', expType: 'scout', launchId }, '127.0.0.41');
+        assert.equal(out.statusCode, 400, launchId);
+    }
     const save = await kv.get<Record<string, unknown>>(`save:${player}`);
     const character = save?.character as Record<string, unknown>;
     assert.equal(save?._saveVersion, 1);
@@ -300,4 +302,27 @@ test('a growing non-Tamer pet earns the base lane and a high-level pet can choos
     assert.ok((seal.materialRewards as unknown[]).length > 0);
     await seedPlayer('expeditionhigherscout', { petLevel: 100 });
     assert.equal((await post('expeditionhigherscout', { petId: 'pet-1', expType: 'scout' }, '127.0.0.104')).statusCode, 200);
+});
+
+test('the same launch can proceed after the final race heat without losing a start', async () => {
+    const player = 'expeditiongrandprix';
+    await seedPlayer(player, { allowance: 4, petLevel: 80 });
+    const save = (await kv.get<Record<string, unknown>>(`save:${player}`))!;
+    const character = save.character as Record<string, unknown>;
+    const body = { petId: 'pet-1', expType: 'scout', launchId: '00000000-0000-4000-8000-000000000152' };
+    const racing = (status: string) => ({
+        ...save, character: { ...character, sunscarRally: { current: { status, pet: { id: body.petId } } } },
+    });
+    for (const status of ['racing', 'between']) {
+        await kv.set(`save:${player}`, racing(status));
+        const denied = await post(player, body, '127.0.0.152');
+        assert.equal(denied.statusCode, 409);
+        assert.match(String(denied.body?.error), /Grand Prix/);
+        assert.deepEqual(await kv.get(`save:${player}`), racing(status));
+    }
+    await kv.set(`save:${player}`, racing('complete'));
+    const started = await post(player, body, '127.0.0.152');
+    assert.equal(started.statusCode, 200, JSON.stringify(started.body));
+    assert.equal(started.body?.dailyStarts, 5);
+    assert.equal(started.body?.replayed, false);
 });

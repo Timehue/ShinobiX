@@ -95,7 +95,13 @@ async function inTheGrass(page: Page, { size = 4, fresh = false, stacks: packed 
             fight = await routeWildFight(page, { playerName: 'AuditNinja', area: ROAD, token: TOKEN, enemy,
                 team: journeyTeam(journey, keys, character!).map((pet, i) => ({ ...pet, id: pets[i].id })),
                 training: session => session.outcome === 'win' ? { wildLevel: 5, team: earned() } : undefined,
-                seals: () => Object.fromEntries(stacks(road).map(row => [row.itemId, row.count])), ...options,
+                seals: () => Object.fromEntries(stacks(road).map(row => [row.itemId, row.count])),
+                // A thrown seal leaves the bag, and the reply carries the save that shows it.
+                save: body => {
+                    const left = stacks(road).map(row => row.itemId === body.sealId ? { ...row, count: row.count - 1 } : row).filter(row => row.count > 0);
+                    road.runtime.commitServerCharacter({ ...road.runtime.serverSave().character!, itemStacks: left }, road.runtime.currentVersion() + 1);
+                    return { character: road.runtime.serverSave().character, _saveVersion: road.runtime.currentVersion() };
+                }, ...options,
                 answer: body => {
                     const sent = options.answer?.(body);
                     if (body.action === 'forfeit' && !sent) gone = true;

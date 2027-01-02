@@ -50,6 +50,7 @@ import {
 import { appendSettlementReceipt, inspectSettlementReceipt, type ServerSettlementReceipt } from './_settlement-receipts.js';
 import { pveOutcomeReceiptIdentity } from './pve/_fight-outcome-settlement.js';
 import { loadAdminCombatContent } from './_admin-content.js';
+import { creditItemStack, heldUnits, itemStackRoom, spendStoredItems } from '../shared/stacked-materials.js';
 import { awardClanPoints, MAX_CLAN_POINTS_AWARD, CLAN_POINTS_WEEKLY_CAP, clanPointWeekKey } from './_clan-points.js';
 import { meritNum } from './village/_village-merit.js';
 import {
@@ -207,24 +208,40 @@ export async function loadHushAppointees(village: string, deps: StoreDeps = {}):
     return (await readVillageHush(village, undefined, kv)).members.map(safeName);
 }
 
-/** Least-recently-defended rotation over the appointee list (missing timestamp =
- *  never defended = picked first; ties break by slug order for determinism).
- *  Stamps the pick's timestamp so the roster rotates. */
-export async function pickHushDefender(village: string, appointees: string[], deps: StoreDeps = {}): Promise<string | null> {
-    if (appointees.length === 0) return null;
-    const { kv, now } = resolve(deps);
+/** Least recent first. Never fielded comes first and ties break in slug order. */
+export function hushDefenderOrder(appointees: readonly string[], history: Record<string, unknown>): string[] {
+    const last = (slug: string) => Object.prototype.hasOwnProperty.call(history, slug) ? num(history[slug]) : 0;
+    return [...appointees].sort().sort((a, b) => last(a) - last(b));
+}
+
+/** All forms of village defense share the same rotation. Hold its lock through
+ * selection and sealing so two assaults cannot both take the same turn. */
+export async function fieldHushDefender<T>(
+    village: string,
+    appointees: readonly string[],
+    field: (slug: string) => Promise<T | null | undefined>,
+    deps: StoreDeps = {},
+): Promise<{ slug: string; fielded: T } | null> {
+    if (!appointees.length) return null;
+    const { kv, lock, now } = resolve(deps);
     const key = hushLastDefKey(villageSlug(village));
-    const lastMap = (await kv.get<Record<string, number>>(key)) ?? {};
-    let pick = appointees[0]!;
-    let best = Infinity;
-    for (const slug of [...appointees].sort()) {
-        const t = num(lastMap[slug], 0);
-        if (t < best) { best = t; pick = slug; }
-    }
-    const nextLastMap = { ...lastMap };
-    setSafeRecordValue(nextLastMap, pick, now());
-    await kv.set(key, nextLastMap, { ex: HUSH_LAST_DEF_TTL });
-    return pick;
+    return lock(key, async () => {
+        const history = (await kv.get<Record<string, number>>(key)) ?? {};
+        for (const slug of hushDefenderOrder(appointees, history)) {
+            const fielded = await field(slug);
+            if (fielded == null) continue;
+            const next = { ...history };
+            setSafeRecordValue(next, slug, now());
+            await kv.set(key, next, { ex: HUSH_LAST_DEF_TTL });
+            return { slug, fielded };
+        }
+        return null;
+    }, { failClosed: true, ttlSec: 15, maxAttempts: 7 });
+}
+
+export async function pickHushDefender(village: string, appointees: string[], deps: StoreDeps = {}): Promise<string | null> {
+    const picked = await fieldHushDefender(village, appointees, async slug => slug, deps);
+    return picked?.slug ?? null;
 }
 
 export interface HushSnapshot {
@@ -459,19 +476,15 @@ export async function settleInfiltrationWin(
                     ? settleRaidBody(char, inspected.receipts, session, run.raiderSlug, t)
                     : { character: char, receipts: [...inspected.receipts] };
                 const settled = raidBody.character;
-                const stacks: Array<{ itemId: string; count: number }> = Array.isArray(settled.itemStacks)
-                    ? (settled.itemStacks as Array<{ itemId: string; count: number }>).map(s => ({ ...s }))
-                    : [];
+                let stacks = settled.itemStacks ?? [];
                 let lost = 0;
                 const mint = (pool: WarPool, add: number) => {
                     if (add <= 0) return;
                     const itemId = cacheItemIdForPool(pool);
-                    const existing = stacks.find(s => s.itemId === itemId);
-                    const have = existing ? Math.max(0, Math.floor(num(existing.count))) : 0;
-                    const next = Math.min(CACHE_STACK_CAP, have + add);
-                    lost += (have + add) - next;
-                    if (existing) existing.count = next;
-                    else stacks.push({ itemId, count: next });
+                    const room = Math.max(0, CACHE_STACK_CAP - heldUnits({ itemStacks: stacks }, itemId));
+                    const fit = Math.min(add, room, itemStackRoom(stacks, itemId));
+                    lost += add - fit;
+                    if (fit > 0) stacks = creditItemStack(stacks, itemId, fit);
                 };
                 mint('warSupply', supplyCaches);
                 mint('warResources', wrCaches);
@@ -604,7 +617,7 @@ export async function settleInfiltrationLoss(
 }
 
 // ─── turn-in (caches → standing points, type-locked) ─────────────────────────
-const TURN_IN_REFUSALS = ['not-in-clan', 'nothing-to-turn-in', 'cap-reached'] as const;
+const TURN_IN_REFUSALS = ['not-in-clan', 'nothing-to-turn-in', 'cap-reached', 'balance-changed'] as const;
 type TurnInRefusal = typeof TURN_IN_REFUSALS[number];
 type TurnInCredit = { dest: 'clan' | 'village'; points: number; consumed: number; remaining: number };
 
@@ -618,14 +631,15 @@ export type TurnInOutcome =
  * Resource cache → personal villageMerit (1:1). Points are clamped to the
  * destination's caps FIRST and only that many caches are consumed — a dump can
  * never burn caches for zero credit. All under the save lock, failClosed.
- * `count` ≤ 0 means "turn in everything held".
+ * Omit count to turn in everything held. An optional displayed balance binds a
+ * click to the caches the player saw, including after a compare-and-set retry.
  *
  * A turn-in consumes exactly what it credits from the save it read, and does
  * nothing outside that save before the write, so a lost compare-and-set re-runs
  * once against the fresh save rather than failing the player's click.
  */
 export async function turnInCachesForSave(
-    params: { playerName: string; cache: WarPool; count?: number },
+    params: { playerName: string; cache: WarPool; count?: number; expectedHeld?: number },
     deps: StoreDeps = {},
 ): Promise<TurnInOutcome> {
     const { kv, now } = resolve(deps);
@@ -635,13 +649,10 @@ export async function turnInCachesForSave(
     const refuse = (error: TurnInRefusal) => ({ ok: false as const, status: 409, error });
 
     const result = await retryOnSaveVersionConflict(() => mutatePlayerSave<TurnInCredit>(playerName, ({ character: char }) => {
-        const stacks: Array<{ itemId: string; count: number }> = Array.isArray(char.itemStacks)
-            ? (char.itemStacks as Array<{ itemId: string; count: number }>).map(s => ({ ...s }))
-            : [];
-        const stack = stacks.find(s => s.itemId === itemId);
-        const held = stack ? Math.max(0, Math.floor(num(stack.count))) : 0;
-        const want = params.count && params.count > 0 ? Math.min(Math.floor(params.count), held) : held;
-        if (want <= 0) return refuse('nothing-to-turn-in');
+        const held = heldUnits(char, itemId);
+        if (params.expectedHeld !== undefined && params.expectedHeld !== held) return refuse('balance-changed');
+        const want = params.count === undefined ? held : Math.min(params.count, held);
+        if (!Number.isSafeInteger(want) || want <= 0) return refuse('nothing-to-turn-in');
 
         const raw = turnInCaches(params.cache, want);
         if (raw.points <= 0) return refuse('nothing-to-turn-in');
@@ -670,14 +681,11 @@ export async function turnInCachesForSave(
             nextChar = { ...char, villageMerit: meritNum(char.villageMerit) + points };
         }
 
-        // Decrement the stack by what was actually consumed; drop empty stacks so
-        // the array never accumulates zero-count entries.
-        stack!.count = held - consumed;
-        const nextStacks = stacks.filter(s => Math.max(0, Math.floor(num(s.count))) > 0);
-
+        const spent = spendStoredItems(char, itemId, consumed);
+        if (!spent) return refuse('nothing-to-turn-in');
         return {
             ok: true,
-            character: { ...nextChar, itemStacks: nextStacks },
+            character: { ...nextChar, ...spent },
             value: { dest: raw.dest, points, consumed, remaining: held - consumed },
             afterCommit: () => kv.set(`${AUDIT_LOG_PREFIX}turnin:${playerName}:${t}`, {
                 ts: t, playerName, cache: params.cache, dest: raw.dest, points, consumed,

@@ -776,7 +776,7 @@
     ],
     "quickTake": [
       "The map has 74 ordinary sectors plus special destinations. Follow connected roads and learn the places you use most.",
-      "Separate daily allowances give you 100 explores, 50 Mining attempts, and 50 Fishing attempts per UTC day. A sector's shared exploration pool is a separate limit.",
+      "Each UTC day you get 100 explores and 50 attempts each at Mining, Fishing, Harvesting and Woodcutting. A sector's shared exploration pool is a separate limit.",
       "The world completes a day every two real hours. Night work follows that clock, while daily allowances reset at midnight UTC."
     ],
     "relatedGuideIds": [
@@ -812,11 +812,11 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Each sector has a shared daily gathering pool used by Explore, Fishing, and Mining. As players work it, the sector changes from Rich to Worked Over to Picked Clean Today. The owning village has a larger allowance there, but the ground is still shared. If it is picked clean for you, follow the suggested roads to another sector or return after midnight UTC."
+            "text": "Explore, Fishing, Mining, Harvesting and Woodcutting draw from the sector's shared daily pool. Quest sites and coastal gathering spots do not use that pool. As players work it, the sector changes from Rich to Worked Over to Picked Clean Today. The owning village has a larger allowance there, but the ground is still shared. If it is picked clean for you, follow the suggested roads to another sector or return after midnight UTC."
           },
           {
             "type": "p",
-            "text": "Your personal allowances are 100 explores, 50 Mining attempts, and 50 Fishing attempts per UTC day. They reset at midnight UTC. Check the corresponding count before committing to a contract or gathering trip. Moving to a fresh sector only helps while you still have allowance left for that activity."
+            "text": "At midnight UTC, your 100 explores reset. Mining, Fishing, Harvesting and Woodcutting also reset to 50 attempts each. Check the corresponding count before committing to a contract or gathering trip. Moving to a fresh sector only helps while you still have allowance left for that activity."
           },
           {
             "type": "p",
@@ -826,15 +826,15 @@
       },
       {
         "id": "fishing-and-mining",
-        "heading": "Stop at fishing, mining, and harvesting sites",
+        "heading": "Find fishing, mining, harvesting and woodcutting sites",
         "blocks": [
           {
             "type": "p",
-            "text": "Look for shoal, mineral, meadow, and tree markers in the sector. Select one to see its skill requirement and remaining attempts, then use Approach to walk to the shore, rock base, meadow, or tree. Equip the right tool before starting: a fishing kunai for Fishing, a pickaxe for Mining, a harvest kama for Harvesting, or a felling axe for Woodcutting."
+            "text": "Look for shoal, mineral, meadow, and tree markers in the sector. Select one to see its skill requirement and remaining attempts, then use Approach to walk to the shore, rock base, meadow, or tree. Equip a fishing kunai for Fishing, a pickaxe for Mining, a harvest kama for Harvesting, or a felling axe for Woodcutting."
           },
           {
             "type": "p",
-            "text": "Each ordinary site gives you three attempts, then replenishes after ten minutes. Wild meadows also bloom in new places every half hour, so a meadow you passed may be gone and another may have appeared. You can play the minigame for a success bonus or choose the relaxed animation at the baseline chance. Both spend an action, and failed or abandoned attempts still count. The Shinobi Outpost in Central lists known sites, tracks all four gathering skills, and lets you manage tools."
+            "text": "Players share three attempts at each ordinary site. Once empty, the site refills in ten minutes. Wild meadows also bloom in new places every half hour, so a meadow you passed may be gone and another may have appeared. You can play the minigame for a success bonus or choose the relaxed animation at the baseline chance. Both spend an action, and failed or abandoned attempts still count. The Shinobi Outpost in Central lists known sites, tracks all four gathering skills, and lets you manage tools."
           }
         ]
       },
@@ -1329,7 +1329,7 @@
           },
           {
             "type": "p",
-            "text": "Invite clanmates by name in the ready room and enter once everyone is ready. Each of the five floors holds two bosses, so a party can split up. Stand on a boss’s tile to call the fight. Teammates on that floor have 20 seconds to join, or you can fight alone. Mobs walk the floors and chase anyone who enters their room. Lose any fight and you wake at that floor’s stairs a minute later."
+            "text": "Invite clanmates by name in the ready room and enter once everyone is ready. Each of the five floors holds two bosses, so a party can split up. Stand on a boss’s tile to call the fight. Teammates on that floor have 20 seconds to join. Choose Fight alone to skip the wait. The boss and guards keep their full strength either way, so bring the whole party if you can. Mobs walk the floors and chase anyone who enters their room. Lose any fight and you wake at that floor’s stairs a minute later."
           }
         ]
       }
@@ -1702,6 +1702,8 @@
       "fishing",
       "mining",
       "harvesting",
+      "woodcutting",
+      "skysplit",
       "tools",
       "ryo",
       "bank",
@@ -1823,7 +1825,7 @@
           },
           {
             "type": "p",
-            "text": "Fish can be cooked into ration packs in the Noodle Den. The recipe also needs Field Herb, Heartwood Bark, and ryo. Common Ember Ore or an Ember Scale can stand in for Heartwood Bark as fuel, at the Noodle Den and the forge. Higher-grade fish make more rations, within the 40-ration daily cooking allowance. Packed village supplies and donated rations help shared stores; common gathered materials can also fund your clan's Hall project."
+            "text": "Cook fish with Field Herbs, fuel and ryo at the Noodle Den. Both the kitchen and the forge accept Heartwood Bark, Common Ember Ore, Ember Scale or Pine Timber for fuel. Higher-grade fish make more rations, within the 40-ration daily cooking allowance. Packed village supplies and donated rations help shared stores; common gathered materials can also fund your clan's Hall project."
           },
           {
             "type": "p",

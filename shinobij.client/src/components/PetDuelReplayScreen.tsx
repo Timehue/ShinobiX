@@ -1,5 +1,6 @@
 import { Suspense, useState, useEffect, useCallback, useRef } from "react";
 import type { Pet } from "../types/pet";
+import { colosseumBlocker } from "../lib/pet";
 import { visiblePoll } from "../lib/poll";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { LoadingState } from "./ui/LoadingState";
@@ -46,7 +47,7 @@ export type PetDuelReplayConfig<S> = {
     /** Fetch the watchable script for a decided duel. Null = not watchable
      *  (e.g. the session was decided by the retired engine before the cutover);
      *  the banner still tells the result. */
-    watch: () => Promise<ShowdownReplayScript | null>;
+    watch: (session: S) => Promise<ShowdownReplayScript | null>;
     /** Result banner shown above the replay. */
     banner: (session: S) => string;
     /** Non-null once THIS player has fielded their pets: the waiting-room copy. */
@@ -75,11 +76,15 @@ export type PetDuelReplayConfig<S> = {
     pickerless?: { loading: string; missing: string };
 };
 
-export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: Pet[]; config: PetDuelReplayConfig<S>; sharedImages?: Record<string, string> }) {
+export function PetDuelReplayScreen<S>({ pets, config, sharedImages, parents }: {
+    pets: Pet[]; config: PetDuelReplayConfig<S>; sharedImages?: Record<string, string>; parents?: ReadonlySet<string>;
+}) {
     const { ready, fetchState, submit, resolved: isResolved, watch, banner, waiting, onBack, nextDuel, pickerless } = config;
-    const [selectedPetId, setSelectedPetId] = useState(pets[0]?.id ?? "");
-    const selected = pets.find(p => p.id === selectedPetId) ?? pets[0];
-    const availablePetId = selected?.id ?? "";
+    const choices = pets.map(pet => ({ pet, reason: parents ? colosseumBlocker(pet, parents) : null }));
+    const [selectedPetId, setSelectedPetId] = useState(() => choices.find(choice => !choice.reason)?.pet.id ?? "");
+    const selection = choices.find(choice => choice.pet.id === selectedPetId);
+    const selected = selection?.pet;
+    const availablePetId = selection && !selection.reason ? selection.pet.id : "";
     const [session, setSession] = useState<S | null>(null);
     /** The mount read found no session (only shown for a `pickerless` screen). */
     const [sessionMissing, setSessionMissing] = useState(false);
@@ -106,9 +111,9 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     // Fetch the script ONCE per decided duel. The server re-derives it
     // deterministically from the stored inputs, so there is nothing to poll.
     useEffect(() => {
-        if (!resolved || script !== undefined) return;
+        if (!session || !resolved || script !== undefined) return;
         let alive = true;
-        void watch()
+        void watch(session)
             .then((s) => { if (alive) setScript(s); })
             .catch((reason: unknown) => {
                 if (alive) setReplayError(reason instanceof Error ? reason.message : "The battle could not be loaded. Please retry.");
@@ -291,11 +296,17 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
                     <label className="duel-companion">
                         {selected && <PetArtwork pet={selected} sharedImages={sharedImages} />}
                         <span>Choose your companion
-                            <select value={availablePetId} onChange={(e) => setSelectedPetId(e.target.value)} disabled={busy}>
-                                {pets.map((p) => <option key={p.id} value={p.id}>{p.name} · Lv {p.level}{p.element && ` · ${p.element}`}</option>)}
+                            <select value={selected?.id ?? ""} onChange={(e) => setSelectedPetId(e.target.value)} disabled={busy}>
+                                {!selected && <option value="" disabled>Choose an available companion</option>}
+                                {choices.map(({ pet, reason }) => <option key={pet.id} value={pet.id} disabled={!!reason}>
+                                    {pet.name} · Lv {pet.level}{pet.element && ` · ${pet.element}`}{reason && ` · ${reason}`}
+                                </option>)}
                             </select>
                         </span>
                     </label>
+                    {!availablePetId && <p className="hint" role="status">
+                        {choices.some(choice => !choice.reason) ? "Choose an available companion." : "Collect expedition results or wait for Hatchery parents to return."}
+                    </p>}
                     <div><button onClick={send} disabled={busy || !availablePetId}>{busy ? "Sending…" : config.submitLabel}</button></div>
                 </>
             )}

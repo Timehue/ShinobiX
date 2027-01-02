@@ -243,6 +243,7 @@ describe('sector wanderer reward endpoints verify the claimed NPC, not just the 
         const record = await kv.get<{ character: Record<string, unknown> }>(`save:${player}`);
         assert.ok(record);
         record.character.totalAiKills = 4;
+        record.character.redeemedWandererQuests = [null];
         await kv.set(`save:${player}`, record);
         assert.equal((await post(quest, player, { ...request, sector: 11 })).body?.reason, 'invalid-wanderer');
         const result = await post(quest, player, request);
@@ -253,6 +254,70 @@ describe('sector wanderer reward endpoints verify the claimed NPC, not just the 
         const after = await kv.get<typeof record>(`save:${player}`);
         assert.equal(after?.character.ryo, total);
         assert.equal(after?.character.activeWandererQuest, null);
+    });
+
+    it('a failed abandon cannot erase the only copy of a pre-migration errand', async t => {
+        const player = 'claimplayerold';
+        const seal = { id: 'wq-cull', at: FIXED_NOW - 1000, baseline: 1 };
+        await seedPlayer(player, 12, { activeWandererQuest: { id: seal.id, baseline: seal.baseline, target: 3 } });
+        await kv.set('wanderer-quest:' + player, seal);
+        const fail = () => { throw new Error('simulated unavailable save'); };
+        t.mock.method(kv, 'compareSet', fail);
+        t.mock.method(kv as typeof kv & { compareSetMany: NonNullable<typeof kv.compareSetMany> }, 'compareSetMany', fail);
+        const result = await post(quest, player, { action: 'abandon', sector: 12 });
+        assert.equal(result.statusCode, 500);
+        assert.deepEqual(await kv.get('wanderer-quest:' + player), seal);
+    });
+
+    it('an unavailable era counter leaves the full errand claimable and a retry settles all three rewards once', async t => {
+        const previous = process.env.ENABLE_LEGACY;
+        process.env.ENABLE_LEGACY = '1';
+        t.after(() => { if (previous === undefined) delete process.env.ENABLE_LEGACY; else process.env.ENABLE_LEGACY = previous; });
+        const { readEraContributions } = await import('../_era.js');
+        const before = (await readEraContributions()).discoveries;
+        const player = 'claimplayerretry';
+        const { id: wandererId, sector } = questOffer.ROAD_CLERK;
+        const seal = { id: 'wq-cull', at: FIXED_NOW - 1000, baseline: 1 };
+        const request = { action: 'claim', sector, wandererId, expectedQuest: { id: seal.id, baseline: seal.baseline } };
+        await seedPlayer(player, sector, { totalAiKills: 4, activeWandererQuest: request.expectedQuest });
+        await kv.set('wanderer-quest:' + player, seal);
+        await kv.set('legacy:stats:' + player, { updatedAt: Date.now() });
+        const original = kv.compareSetMany!.bind(kv);
+        const failure = t.mock.method(kv as typeof kv & { compareSetMany: NonNullable<typeof kv.compareSetMany> }, 'compareSetMany', async (ops: readonly KvCasOp[]) =>
+            ops.some(op => op.key.startsWith('era:receipt:discoveries:')) ? false : original(ops));
+        assert.equal((await post(quest, player, request)).statusCode, 503);
+        const failed = await kv.get<{ character: Record<string, unknown> }>('save:' + player);
+        assert.equal(failed?.character.ryo, 5_000);
+        assert.deepEqual(failed?.character.activeWandererQuest, request.expectedQuest);
+        assert.deepEqual(await kv.get('wanderer-quest:' + player), seal);
+        assert.equal((await readEraContributions()).discoveries, before);
+        assert.equal((await kv.get<Record<string, unknown>>('legacy:stats:' + player))?.wandererQuests ?? 0, 0);
+        failure.mock.restore();
+        const retry = await post(quest, player, request);
+        assert.equal(retry.body?.ok, true, JSON.stringify(retry.body));
+        const saved = await kv.get<{ character: Record<string, unknown> }>('save:' + player);
+        assert.ok(Number(saved?.character.ryo) > 5_000);
+        assert.equal(retry.body?.totalRyo, saved?.character.ryo);
+        await post(quest, player, request);
+        assert.equal((await readEraContributions()).discoveries, before + 1);
+        assert.equal((await kv.get<Record<string, unknown>>('legacy:stats:' + player))?.wandererQuests, 1);
+        assert.deepEqual(await kv.get('save:' + player), saved);
+    });
+
+    it('refuses delayed claim and abandon actions targeting a previous errand', async () => {
+        const player = 'claimplayerlate';
+        const { id: wandererId, sector } = questOffer.ROAD_CLERK;
+        const seal = { id: 'wq-cull', at: FIXED_NOW - 1000, baseline: 1 };
+        await seedPlayer(player, sector, { totalAiKills: 4, activeWandererQuest: { ...seal, target: 3 } });
+        await kv.set('wanderer-quest:' + player, seal);
+        const save = await kv.get('save:' + player);
+        for (const action of ['abandon', 'claim']) {
+            const postAt = action === 'claim' ? { sector, wandererId } : { sector };
+            const out = await post(quest, player, { action, ...postAt, expectedQuest: { id: seal.id, baseline: 0 } });
+            assert.equal(out.body?.reason, 'changed');
+        }
+        assert.deepEqual(await kv.get('save:' + player), save);
+        assert.deepEqual(await kv.get('wanderer-quest:' + player), seal);
     });
 
     it('wanderer-quest accepts only the errand the sage offers (I-13)', async () => {
@@ -468,4 +533,102 @@ describe('sector wanderer reward endpoints verify the claimed NPC, not just the 
             assert.equal(out.body?.reason, 'invalid-wanderer', name);
         }
     });
+});
+
+describe('road services commit their jobs with the character', () => {
+    const player = 'claimplayerdelivery';
+    const favor = () => ({ id: 'favor-short', originSector: 3, targetSector: 4, giver: 'Tala', expiresAt: Date.now() + 60_000 });
+    const key = `wanderer-favor:${player}`;
+    const claim = (id: string) => post(service, player, { action: 'favor-claim', sector: 4, favorId: id });
+    const save = () => kv.get<{ character: { ryo: number; activeWandererFavor: unknown }; _saveVersion: number }>(`save:${player}`);
+    const seed = async () => {
+        await seedPlayer(player, 4, { activeWandererFavor: favor() });
+        await kv.set(key, favor());
+    };
+
+    it('a delayed delivery cannot clear the next courier', async () => {
+        await seed();
+        const result = await claim('favor-previous');
+        assert.equal(result.body?.ok, false);
+        assert.equal(result.body?.reason, 'changed');
+        assert.deepEqual((await save())?.character.activeWandererFavor, favor());
+        assert.deepEqual(await kv.get(key), favor());
+        assert.equal((await save())?.character.ryo, 5_000);
+        assert.equal((await claim(favor().id)).body?.ok, true);
+    });
+
+    it('a refused payment leaves the package claimable exactly once', async t => {
+        await seed();
+        type Many = (ops: readonly KvCasOp[]) => Promise<boolean>;
+        const original = kv.compareSetMany!.bind(kv) as Many;
+        const refuse = t.mock.method(kv as unknown as { compareSetMany: Many }, 'compareSetMany', async (ops: readonly KvCasOp[]) => {
+            if (ops.some(op => op.key === `save:${player}`)) throw new Error('test write unavailable');
+            return original(ops);
+        });
+        assert.equal((await claim(favor().id)).statusCode, 500);
+        refuse.mock.restore();
+        assert.deepEqual(await kv.get(key), favor());
+        assert.equal((await save())?.character.ryo, 5_000);
+        const paid = await claim(favor().id);
+        assert.equal(paid.body?.ok, true);
+        assert.equal(await kv.get(key), null);
+        const balance = (await save())!.character.ryo;
+        assert.ok(balance > 5_000);
+        assert.equal((await claim(favor().id)).body?.ok, false);
+        assert.equal((await save())?.character.ryo, balance);
+    });
+
+    it('a replaced package cannot be paid by a request in flight', async t => {
+        await seed();
+        const replacement = { ...favor(), id: 'favor-replacement' };
+        type Many = (ops: readonly KvCasOp[]) => Promise<boolean>;
+        const original = kv.compareSetMany!.bind(kv) as Many;
+        let swapped = false;
+        t.mock.method(kv as unknown as { compareSetMany: Many }, 'compareSetMany', async (ops: readonly KvCasOp[]) => {
+            if (!swapped && ops.some(op => op.key === `save:${player}`)) {
+                swapped = true;
+                await kv.set(key, replacement);
+            }
+            return original(ops);
+        });
+        const refused = await claim(favor().id);
+        assert.equal(swapped, true);
+        assert.notEqual(refused.body?.ok, true);
+        assert.deepEqual(await kv.get(key), replacement);
+        assert.equal((await save())?.character.ryo, 5_000);
+    });
+
+    for (const action of ['merchant', 'medic', 'favor-start', 'tracker-trail-start', 'gift']) {
+        it(`${action} has no orphaned cooldown, package, trail or daily slot if the save fails`, async t => {
+            const { sector, w } = liveWanderer(action.endsWith('-start') ? 'tracker' : action);
+            const name = 'claimplayerroad' + action.replaceAll('-', '');
+            await seedPlayer(name, sector);
+            const request = () => post(action === 'gift' ? gift : service, name, {
+                action, wandererId: w.id, sector, wandererName: w.name,
+            });
+            type Many = (ops: readonly KvCasOp[]) => Promise<boolean>;
+            const original = kv.compareSetMany!.bind(kv) as Many;
+            const refuse = t.mock.method(kv as unknown as { compareSetMany: Many }, 'compareSetMany', async (ops: readonly KvCasOp[]) => {
+                if (ops.some(op => op.key === `save:${name}`)) throw new Error('test write unavailable');
+                return original(ops);
+            });
+            const failed = await request();
+            refuse.mock.restore();
+            assert.equal(failed.statusCode, 500, JSON.stringify(failed.body));
+            assert.equal(await kv.get(`wanderer-use:${name}:${w.id}`), null);
+            assert.equal(await kv.get(`wanderer-favor:${name}`), null);
+            assert.equal(await kv.get(`tracker-trail:${name}`), null);
+            assert.equal(Number(await kv.get(`wanderer-gift:${name}:${new Date().toISOString().slice(0, 10)}`)), 0);
+            const accepted = await request();
+            assert.equal(accepted.body?.ok, true, JSON.stringify(accepted.body));
+            assert.equal(accepted.body?.wandererId, w.id);
+            assert.equal(accepted.body?.action, action);
+            const stored = await kv.get<{ character: unknown; _saveVersion: number }>(`save:${name}`);
+            assert.deepEqual(accepted.body?.character, stored!.character);
+            assert.equal(accepted.body?._saveVersion, stored!._saveVersion);
+            const retry = await request();
+            assert.equal(retry.body?.reason, 'cooldown');
+            assert.deepEqual(retry.body?.character, stored!.character);
+        });
+    }
 });

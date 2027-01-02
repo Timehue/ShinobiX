@@ -14,7 +14,7 @@
  * per fight token, and a depot's mark is only ever its first.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { kv } from '../_storage.js';
+import { kv, type KvCasOp } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { clanBareSlug, clanRecordKey, safeName } from '../_utils.js';
 import { safeLogValue } from '../_safe-log.js';
@@ -74,12 +74,23 @@ export const readCoastRematch = async (id: string) => cleanRow(await kv.get(coas
 /** A clan keeps its last 12 rematches; the index of every open one keeps far more, so none is dropped before it closes. */
 const CLAN_LIST_CAP = 12;
 const INDEX_CAP = 500;
-async function addToList(key: string, id: string, ttl?: number) {
-    const cap = key === INDEX_KEY ? INDEX_CAP : CLAN_LIST_CAP;
-    await withKvLock(key, async () => {
-        const ids = (await kv.get<string[]>(key)) ?? [];
-        if (!ids.includes(id)) await kv.set(key, [...ids, id].slice(-cap), ttl ? { ex: ttl } : undefined);
-    }, lockOptions);
+/** Keep the run's banner decision, scheduler, row and both map listings together. */
+async function publishRematch(row: CoastRematch, runKey: string) {
+    const keys = [INDEX_KEY, clanKey(row.raiders.clanSlug), clanKey(row.holders.clanSlug)];
+    const lists = await Promise.all(keys.map(key => kv.get<string[]>(key)));
+    const changes: KvCasOp[] = [
+        { op: 'cas', key: coastRematchKey(row.id), expected: null, value: row, ex: ROW_TTL_SEC },
+        { op: 'cas', key: runKey, expected: null, value: row.id, ex: ROW_TTL_SEC },
+    ];
+    for (const [i, key] of keys.entries()) {
+        const previous = lists[i] ?? null;
+        const cap = key === INDEX_KEY ? INDEX_CAP : CLAN_LIST_CAP;
+        changes.push({ op: 'cas', key, expected: previous, value: [...(previous ?? []), row.id].slice(-cap),
+            ...(key === INDEX_KEY ? {} : { ex: ROW_TTL_SEC }) });
+    }
+    if (!kv.compareSetMany || !(await kv.compareSetMany(changes))) {
+        throw new Error('The rematch and both clan listings could not be saved together.');
+    }
 }
 async function dropFromList(key: string, id: string) {
     await withKvLock(key, async () => {
@@ -126,14 +137,11 @@ export async function openCoastRematchForRun(run: { runId: string; clan: string;
                 createdAt: now, opensAt: now + COAST_REMATCH_NOTICE_MS, closesAt: now + COAST_REMATCH_NOTICE_MS + COAST_REMATCH_OPEN_MS,
                 depots: Array.from({ length: COAST_REMATCH_DEPOTS }, () => ({})), proofs: [],
             };
-            await kv.set(coastRematchKey(row.id), row, { ex: ROW_TTL_SEC });
-            await kv.set(runKey, row.id, { ex: ROW_TTL_SEC });
+            // Removals also hold the index lock. Simultaneous runs must keep each other's listings.
+            await withKvLock(INDEX_KEY, () => publishRematch(row, runKey), lockOptions);
             return row;
         }, lockOptions);
         if (!opened) return null;
-        await addToList(INDEX_KEY, opened.id);
-        await addToList(clanKey(opened.raiders.clanSlug), opened.id, ROW_TTL_SEC);
-        await addToList(clanKey(opened.holders.clanSlug), opened.id, ROW_TTL_SEC);
         const place = coastSectorName(sector) ?? `Sector ${sector}`;
         await noticeTo(opened.raiders.clan, { id: `coast-rematch:${opened.id}`, title: `Rematch at ${place}`,
             body: `Three depots open at ${place} in a day, for two days. Beat the guard at each one. More depots taken than ${opened.holders.clan} defends wins their banner.` }, now);
@@ -258,15 +266,21 @@ export async function coastRematchViews(playerName: string, now = Date.now()): P
     return views;
 }
 
-/** The sector of the open (or about to open) rematch this clan is in, for the coast map. */
-export async function coastRematchSectorFor(clan: string, now = Date.now()): Promise<number | null> {
+/** Every sector with an open or announced rematch for this clan. */
+export async function coastRematchSectorsFor(clan: string, now = Date.now()): Promise<number[]> {
     const slug = clanBareSlug(String(clan ?? ''));
-    if (!slug) return null;
-    for (const id of (await kv.get<string[]>(clanKey(slug))) ?? []) {
-        const row = await readCoastRematch(id);
-        if (row && !row.settled && coastRematchPhase(row, now) !== 'closed') return row.sector;
+    if (!slug) return [];
+    const ids = (await kv.get<string[]>(clanKey(slug))) ?? [];
+    const rows = await Promise.all(ids.map(readCoastRematch));
+    const sectors = new Set<number>();
+    for (const row of rows) {
+        if (row && sideOf(row, clan) && !row.settled && coastRematchPhase(row, now) !== 'closed') sectors.add(row.sector);
     }
-    return null;
+    return [...sectors];
+}
+
+export async function coastRematchSectorFor(clan: string, now = Date.now()): Promise<number | null> {
+    return (await coastRematchSectorsFor(clan, now))[0] ?? null;
 }
 
 // ── the depot fights ─────────────────────────────────────────────────────────

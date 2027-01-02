@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import type { SoloPveSession } from "./solo-pve-api";
+import { fetchSoloPveState, type SoloPveSession } from "./solo-pve-api";
+import { setActivePlayer } from "../authFetch";
 import { soloPveArenaTransport, soloPveSessionForArena } from "./solo-pve-arena-adapter";
 
 function session(): SoloPveSession {
@@ -286,4 +287,105 @@ test('unlimited weekly health reaches the Arena actor without losing its score',
     const enemy = soloPveSessionForArena(source).actors.find(a => a.id === 'enemy')!;
     assert.equal(enemy.unlimitedHealth, true);
     assert.equal(enemy.damageReceived, 9000000);
+});
+
+test("limit losses display played rounds and leave the server counter intact", () => {
+    for (const [kind, limit, sealed] of [
+        ["story-boss", 25, undefined],
+        ["hollow-gate", 40, 40],
+        ["hollow-gate", 25, undefined],
+    ] as const) {
+        const source = session();
+        source.encounter.kind = kind;
+        source.status = "done";
+        source.terminalReason = "round-limit";
+        source.hollowGateRoundLimit = sealed;
+        source.round = limit + 1;
+        source.log = [`--- Round ${limit} ---`, `--- Round ${limit + 1} ---`, "Round limit reached. The encounter is lost."];
+        const original = structuredClone(source);
+        const view = soloPveSessionForArena(source);
+        assert.equal(view.round, limit);
+        assert.deepEqual(view.log, [source.log[0], source.log[2]]);
+        assert.deepEqual(source, original);
+    }
+});
+
+test("timers distinguish ordinary battles from shrine fights and weekly survival", () => {
+    const source = session();
+    assert.equal(soloPveSessionForArena(source).soloRoundLimit, 25);
+    source.encounter.kind = "hollow-gate";
+    source.round = 26;
+    assert.equal(soloPveSessionForArena(source).soloRoundLimit, 40);
+    assert.equal(soloPveSessionForArena(source).round, 26);
+    source.encounter.kind = "weekly-boss";
+    assert.equal(soloPveSessionForArena(source).soloRoundLimit, undefined);
+});
+
+test("battle recovery is bounded and accepts the requested player's terminal result after expiry", async t => {
+    let signal: AbortSignal | null | undefined;
+    const ended = { ...session(), status: "done", outcome: "loss", winner: "enemy" };
+    t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
+        signal = init?.signal;
+        return Response.json({ lapsed: true, session: ended, error: "Expired" }, { status: 410 });
+    });
+    const state = await soloPveArenaTransport.fetchState("solo-1", "PLAYER");
+    assert.equal(state.status, "done");
+    assert.equal(state.winner, "enemy");
+    assert.ok(signal instanceof AbortSignal);
+});
+
+test("battle recovery rejects an incomplete board, a different encounter, and a different player", async t => {
+    let reply: unknown;
+    let status = 200;
+    t.mock.method(globalThis, "fetch", async () => Response.json({ session: reply }, { status }));
+    for (reply of [
+        null, {}, { ...session(), player: null }, { ...session(), enemy: {} }, { ...session(), log: null },
+        { ...session(), ownerSlug: "Grove" }, { ...session(), sessionId: "solo-2" },
+        { ...session(), environment: {} }, { ...session(), events: [null] },
+        { ...session(), activeSide: "rival" }, { ...session(), version: -1 },
+    ]) await assert.rejects(fetchSoloPveState("solo-1", "Player"));
+    reply = session();
+    status = 410;
+    await assert.rejects(fetchSoloPveState("solo-1", "Player"));
+    status = 403;
+    reply = { ...session(), status: "done" };
+    await assert.rejects(fetchSoloPveState("solo-1", "Player"));
+});
+
+test("an incorrect move receipt is never adopted and recovery keeps the same move and version", async t => {
+    const requests: string[] = [];
+    t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
+        requests.push(String(init?.body));
+        const board = requests.length === 1 ? { ...session(), sessionId: "solo-2" } : { ...session(), version: 8 };
+        return Response.json({ applied: false, duplicate: true, session: board });
+    });
+    const current = soloPveSessionForArena(session());
+    const result = await soloPveArenaTransport.submitAction("solo-1", "Player", current, { type: "wait" });
+    assert.equal(result.session.sessionId, "solo-1");
+    assert.equal(result.session.runtimeVersion, 8);
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0], requests[1]);
+});
+
+test("a denied move cannot return an attached board or trigger a second request", async t => {
+    let calls = 0;
+    t.mock.method(globalThis, "fetch", async () => {
+        calls++;
+        return Response.json({ error: "Sign in again", session: session() }, { status: 403 });
+    });
+    const current = soloPveSessionForArena(session());
+    await assert.rejects(soloPveArenaTransport.submitAction("solo-1", "Player", current, { type: "wait" }), /Sign in again/);
+    assert.equal(calls, 1);
+});
+
+test("switching sessions during a lost move prevents a retry for the prior player", async t => {
+    let calls = 0;
+    t.mock.method(globalThis, "fetch", async () => {
+        calls++;
+        setActivePlayer(null);
+        throw new TypeError("Request interrupted");
+    });
+    const current = soloPveSessionForArena(session());
+    await assert.rejects(soloPveArenaTransport.submitAction("solo-1", "Player", current, { type: "wait" }));
+    assert.equal(calls, 1);
 });

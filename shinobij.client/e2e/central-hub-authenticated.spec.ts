@@ -155,6 +155,7 @@ async function installAuthenticatedApi(page: Page, characterOverrides: Record<st
         if (path === "/api/world-state") return json(route, { territories: [], wars: [], standings: [] });
         if (path === "/api/clan/war/list") return json(route, { wars: [] });
         if (path === "/api/game-state") return json(route, { villageStates: {}, arenaActiveFights: [] });
+        if (path === "/api/world-boss-event") return json(route, { ok: true, serverNow: Date.now(), event: null });
         if (path === "/api/weekly-boss") return json(route, { boss: null, fightEnabled: true });
         if (path === "/api/ranked-season") return json(route, { current: null, lastSeason: null });
         if (path === "/api/legacy/status") return json(route, { enabled: false });
@@ -202,6 +203,31 @@ async function createAccount(page: Page) {
     await page.locator("#cc-birth-year").selectOption("1995");
     await page.getByRole("button", { name: "Enter the World" }).click();
 }
+
+test("a new character saves the preset while the shared portrait is still uploading", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium-desktop", "exercise the creation order on one authenticated browser");
+    test.setTimeout(120_000);
+    const api = await installAuthenticatedApi(page);
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    let uploading = false;
+    await page.route("**/api/images", async route => {
+        if (route.request().method() !== "POST" || !String(route.request().postDataJSON()?.id).startsWith("avatar:")) {
+            return route.fallback();
+        }
+        uploading = true;
+        await hold;
+        await json(route, { ok: true });
+    });
+    try {
+        await createAccount(page);
+        await expect.poll(() => uploading, { timeout: 30_000 }).toBe(true);
+        await expect.poll(api.hasSave, { timeout: 7_000 }).toBe(true);
+        expect(api.getSave()?.character?.avatarImage).toMatch(/^\/starter-avatar-/);
+    } finally {
+        release();
+    }
+});
 
 async function returnToCentral(page: Page) {
     await page.goto("/#/centralHub");

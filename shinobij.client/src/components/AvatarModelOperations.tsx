@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { ModelOperations } from "../../../shared/avatar-model-operations";
+import { isModelOperations, type ModelOperations } from "../../../shared/avatar-model-operations";
 
 const paths = { A: "Path A", B: "Path B", unknown: "Unknown path" } as const;
 const retryLabels = { "expired-style": "Expired style", "worker-failure": "Worker failure", unknown: "Unclassified" };
@@ -26,9 +26,12 @@ export function AvatarModelOperations({ adminPw }: { adminPw: string }) {
         try {
             const response = await fetch("/api/admin/avatar-model/operations", {
                 headers: { "x-admin-password": adminPw },
+                cache: "no-store", signal: AbortSignal.timeout(20_000),
             });
             if (!response.ok) throw new Error("Could not load activity");
-            setSnapshot(await response.json() as ModelOperations);
+            const data: unknown = await response.json();
+            if (!isModelOperations(data)) throw new Error("Incomplete activity");
+            setSnapshot(data);
         } catch {
             setSnapshot(null);
             setError(true);

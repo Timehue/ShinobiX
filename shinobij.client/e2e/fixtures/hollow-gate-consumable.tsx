@@ -157,6 +157,8 @@ export function Fixture() {
     const [dialog, setDialog] = useState<HollowGateEventModal>(null);
     const [logs, setLogs] = useState<string[]>([]);
     const [receipts, setReceipts] = useState(0);
+    const [wins, setWins] = useState(0);
+    const savedVersion = useRef(1);
     const current = useRef({ run, character });
     useLayoutEffect(() => { current.current = { run, character }; }, [run, character]);
     const currentScope = () => {
@@ -164,10 +166,17 @@ export function Fixture() {
         return live.run ? { run: live.run, playerName: live.character.name } : null;
     };
     const pushLog = (line: string) => setLogs(prev => [...prev, line]);
-    const commitCharacter = (next: Character) => { setCharacter(next); setReceipts(prev => prev + 1); return true; };
+    const commitCharacter = (next: Character, version: unknown) => {
+        if (version === 2) setReceipts(prev => prev + 1);
+        if (typeof version !== 'number' || version <= savedVersion.current) return false;
+        savedVersion.current = version;
+        if (version === 3) setWins(prev => prev + 1);
+        setCharacter(next);
+        return true;
+    };
     const flow = useHollowGateAppFlow({ character, run, sharedImages: {}, commitCharacter,
         captureSessionScope: name => ({ isCurrent: () => current.current.character.name === name }),
-        setRun, setEvent: setDialog, setHiddenChamber: noop, setPetFight: noop, setScreen: noop,
+        setRun, setEvent: setDialog, setHiddenChamber: noop, setPetFight: noop, setPveFight: noop, setScreen: noop,
         clearRunState: () => setRun(null), clearLog: noop, pushLog, buildRunSummary: () => hollowGateRunSummary(character, run) });
     const step = (dx: number, dy: number) => setRun(prev => {
         if (!prev) return prev;
@@ -184,7 +193,16 @@ export function Fixture() {
         return { ...moved, wanderers: moved.wanderers?.map(npc => npc.sluices
             ? { ...npc, sluices: turnSluices(npc.sluices, index) } : npc) };
     });
-    const walk = useHollowGateWalk({ active: !!run && !fight && generated, run, blocked: false, moveStep: step });
+    const walk = useHollowGateWalk({
+        active: !!run && !fight && generated, run, blocked: false,
+        moveStep: (dx, dy) => {
+            if (query.has('denyStep') && !document.body.dataset.deniedStep) {
+                document.body.dataset.deniedStep = 'true';
+                return;
+            }
+            step(dx, dy);
+        },
+    });
     const settle = useRef(noop);
     function enter(mode: 'pve' | 'pet') {
         if (!run) return;
@@ -193,13 +211,17 @@ export function Fixture() {
         setFight(mode);
         // A combat component can retain the callback it had when settlement began.
         settle.current = () => {
-            if (mode === 'pet') flow.onPetBattleEnd({ ok: true, won: true }, gate);
-            else flow.onBattleWin({ isAmbush: true, nodeId: gate.nodeId });
+            // The server charged the Eye before recording the win. Its response
+            // may arrive later, after the versioned win already owns the save.
+            const winner = { ...initialCharacter, hollowShards: 75, ryo: 12, hollowGateRun: { ...run, diviner: true } };
+            const result = { ok: true, won: true, reward: { ryo: 12 }, character: winner, _saveVersion: 3 };
+            if (mode === 'pet') flow.onPetBattleEnd(result, gate);
+            else if (commitCharacter(winner, result._saveVersion)) flow.onPveBattleEnd(result, gate);
             setFight(null);
         };
     }
     return <main>
-        <output hidden data-testid="relic-state">{JSON.stringify({ run, character, receipts, logs,
+        <output hidden data-testid="relic-state">{JSON.stringify({ run, character, receipts, wins, logs,
             sight: run ? computeHollowGateSight(run).size : 0 })}</output>
         {guardian && query.has('clear') && run && !dialog && <button onClick={() =>
             flow.onBattleWin({ isBoss: true, nodeId: 'floor:' + run.floor + ':tile:' + run.tiles.findIndex(t => t.kind === 'boss') })

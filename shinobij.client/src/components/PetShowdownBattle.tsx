@@ -136,7 +136,7 @@ import {
     type PetVisualQuality,
     type PetVisualQualityConfig,
 } from "../lib/pet-visual-quality";
-import { showdownBondsFor, showdownGaugePercent, SHOWDOWN_ELEMENT_BEATS, SHOWDOWN_GUARD_COST, SHOWDOWN_REST_PCT, SHOWDOWN_METER_ON_GUARDED_HIT, SHOWDOWN_METER_ON_HIT_TAKEN, SHOWDOWN_WEATHER_BOOST, SHOWDOWN_WEATHER_DAMPEN, SHOWDOWN_WEATHER_ROUNDS } from "../../../shared/pet-showdown-contract";
+import { showdownBondsFor, showdownGaugePercent, SHOWDOWN_DAILY_WIN_CAP, SHOWDOWN_ELEMENT_BEATS, SHOWDOWN_GUARD_COST, SHOWDOWN_REST_PCT, SHOWDOWN_METER_ON_GUARDED_HIT, SHOWDOWN_METER_ON_HIT_TAKEN, SHOWDOWN_WEATHER_BOOST, SHOWDOWN_WEATHER_DAMPEN, SHOWDOWN_WEATHER_ROUNDS } from "../../../shared/pet-showdown-contract";
 import type { Pet } from "../types/pet";
 import type {
     ShowdownCommand,
@@ -2396,7 +2396,7 @@ function EntranceFace({ entrance }: { entrance: ShowdownEntrance }) {
 }
 
 export const PetShowdownBattle = withPetSceneRecall(PetShowdownBattleView, ['onExit', 'onRematch', 'onForfeit']);
-function PetShowdownBattleView({ initialState, land, resumed = false, journeySpar = false, artOrder, winPreview, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, victoryDetail, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, recordedReplay = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline, entrance, exitCopy = FORFEIT_COPY }: {
+function PetShowdownBattleView({ initialState, land, resumed = false, journeySpar = false, artOrder, winPreview, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, victoryDetail, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, recordedReplay = false, reducedMotion: motionPreference, wildBinding, bindingControls, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline, entrance, exitCopy = FORFEIT_COPY }: {
     eventLabel?: string;
     resumed?: boolean;
     journeySpar?: boolean;
@@ -2423,6 +2423,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     reducedMotion?: boolean;
     /** Optional in-arena seal ceremony, supplied only by wild encounters. */
     wildBinding?: WildBindingCinematic | null;
+    /** Keep the seal picker in the same keyboard and accessibility scope as battle commands. */
+    bindingControls?: ReactNode;
     onRenderMode?: (webGlAvailable: boolean) => void;
     onCommandReady?: (ready: boolean) => void;
     /** Block battle commands while a host-owned result or capture ritual is open. */
@@ -3137,9 +3139,9 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             // know which rung separated the sides.
             if (event.byJudge) {
                 const rung = event.judgeReason === "pets" ? "more pets standing"
-                    : event.judgeReason === "hp" ? "higher total health"
-                        : event.judgeReason === "stamina" ? "higher total stamina"
-                            : "the speed arrow";
+                    : event.judgeReason === "hp" ? "higher combined HP %"
+                        : event.judgeReason === "stamina" ? "higher combined stamina %"
+                            : "drawing lots";
                 later(() => showBanner(`JUDGES' DECISION: ${rung}`, "status", 1400 / speed), 0);
             }
             later(() => {
@@ -3782,7 +3784,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             setPendingMove({ moveIndex, super: superCast });
             return;
         }
-        const targetId = needsEnemy ? (livingEnemies[0]?.id ?? "") : needsAlly ? commander.id : commander.id;
+        const targetId = needsEnemy ? (livingEnemies[0]?.id ?? "") : commander.id;
         pushCommand(superCast
             ? { kind: "super", petId: commander.id, targetId, ...(move.abilityId ? { abilityId: move.abilityId } : {}) }
             : { kind: "move", petId: commander.id, moveIndex, targetId, ...(move.abilityId ? { abilityId: move.abilityId } : {}) });
@@ -4563,7 +4565,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         )}
                         {typeof settlement?.dailyPetWins === "number" && (
                             <div className="showdown-result-daily">
-                                Daily arena wins {settlement.dailyPetWins}/100
+                                Daily arena wins {settlement.dailyPetWins}/{SHOWDOWN_DAILY_WIN_CAP}
                             </div>
                         )}
                         {outcome === "win" && settlement?.capped && (
@@ -4581,7 +4583,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         <div className="showdown-result-title loss">This Showdown expired</div>
                         <div className="showdown-result-reward capped">The session timed out on the server. No result was recorded.</div>
                         <div className="showdown-result-buttons">
-                            <button type="button" className="showdown-cta" autoFocus onClick={onExit}>Back to the lobby</button>
+                            <button type="button" className="showdown-cta" autoFocus onClick={onExit}>{exitLabel}</button>
                         </div>
                     </div>
                 )}
@@ -4600,6 +4602,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                     </div>
                 )}
             </div>
+            {!panel && bindingControls}
         </div>
     );
 

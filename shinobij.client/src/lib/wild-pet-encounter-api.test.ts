@@ -282,15 +282,20 @@ describe("world-map wild-pet encounters", () => {
         const worldMap = source("../screens/WorldMap.tsx");
         assert.match(worldMap, /if \(petEncounter\.pendingDungeon\) \{[\s\S]{0,150}await recoverPetBlockedByDungeon\(operation, petEncounter\.pendingDungeon,/,
             "a new Explore click must hand off to the pending dungeon");
-        assert.match(worldMap, /encounter\.kind === "blocked" && encounter\.pendingDungeon[\s\S]{0,120}recoverPetBlockedByDungeon\(operation, encounter\.pendingDungeon, reportFailure\)/,
+        assert.match(worldMap, /const current = \{ \.\.\.operation, discoveryStage: source \};[\s\S]{0,90}continueWorldDiscovery\(current, false, reportFailure\)/,
             "a restored pet card must use the same pending dungeon recovery path");
+        const blocked = worldMap.indexOf("if (petEncounter.pendingDungeon && afterDungeonHandoff)");
+        const retry = worldMap.indexOf("await recoverPetBlockedByDungeon(operation, petEncounter.pendingDungeon");
+        assert.ok(blocked >= 0 && retry > blocked);
+        assert.match(worldMap.slice(blocked, retry), /notifyFailure\([^)]+\);\s*return "blocked";/);
+        assert.doesNotMatch(worldMap.slice(blocked, retry), /completeWorldRewardOperation/);
         const handoff = worldMap.slice(
             worldMap.indexOf("async function recoverPetBlockedByDungeon"),
             worldMap.indexOf("async function recoverPendingExternalDiscovery"),
         );
         assert.match(handoff, /beginWorldDiscoveryOperation\(\s*character\.name, pendingDungeon\.sector, "dungeon", undefined, pendingDungeon\.requestId/,
             "the handoff must bind the server's sector and request id");
-        assert.match(handoff, /recoverPendingExternalDiscovery\(rebound, "dungeon", reportFailure\)/,
+        assert.match(handoff, /continueWorldDiscovery\(rebound, false, reportFailure, true\)/,
             "the rebound operation must actually resume dungeon recovery");
     });
     test("resolved pet receipts cannot be mistaken for a new miss", { concurrency: false }, async () => {
@@ -454,7 +459,7 @@ describe("world-map wild-pet encounters", () => {
             !worldMap.includes("rollPetTrait("),
             "the trait is rolled by the server alongside the roster write",
         );
-        assert.match(source("./world-reward-drain.ts"), /outcome\.source === "pet"[\s\S]{0,360}recoverPendingExternalDiscovery\(operation, "pet",/,
+        assert.match(source("./world-reward-drain.ts"), /outcome\?\.kind === "external"[\s\S]{0,320}recoverPendingExternalDiscovery\(operation, result\.outcome\.source,/,
             "reload must revalidate a cached external-pet token from the stable request receipt before showing choices");
         assert.ok(binding.includes("declineWildPetEncounter(character.name, token)"), "Leave must resolve the durable server pointer");
         assert.ok(worldMap.includes("completeWorldRewardOperation(character.name, operationId)"), "resolved binding clears the parked Explore operation");
@@ -466,4 +471,75 @@ describe("world-map wild-pet encounters", () => {
             assert.ok(routes.includes(`route('${path}'`), `${path} must be registered in server.ts`);
         }
     });
+});
+
+test("only a clear encounter receipt releases exploration, including a saved Coast discovery", { concurrency: false }, async () => {
+    const miss = { ok: true, requestId: "coastsearch42", sector: 101, replayed: true, pet: null };
+    for (const patch of [
+        { ok: false }, { sector: 54.5 }, { sector: 99 }, { sector: 151 }, { sector: "54" },
+        { resolved: true, resolution: "unknown" }, { resolved: "true" },
+        { token: "petproof123", pet: {} }, { token: 42, pet: { id: "pet-wolf", name: "Wolf" } },
+    ]) {
+        await withEncounterReplies([jsonReply({ ...miss, ...patch }), jsonReply(miss)], async (bodies) => {
+            assert.deepEqual(await startWildPetEncounter("Rill", 54, "checktrail42"), {
+                kind: "miss", requestId: miss.requestId, sector: 101, replayed: true,
+            });
+            assert.equal(bodies.length, 2, JSON.stringify(patch));
+            assert.deepEqual(bodies[1], bodies[0]);
+        });
+    }
+});
+
+test("a befriend replay requires the correct player and a persistent save version", { concurrency: false }, async () => {
+    const receipt = { ok: true, character: { name: "Rill" }, _saveVersion: 9 };
+    for (const patch of [{ ok: false }, { character: { name: "Bay" } }, { _saveVersion: undefined }]) {
+        await withEncounterReplies([jsonReply({ ...receipt, ...patch }), jsonReply(receipt)], async (bodies) => {
+            const result = await befriendWildPet("Rill", "petproof123");
+            assert.equal(bodies.length, 2);
+            assert.deepEqual(bodies[1], bodies[0]);
+            assert.equal(result.character?.name, "Rill");
+            assert.equal(result.saveVersion, 9);
+        });
+    }
+});
+
+test("a stalled discovery or pet choice has a deadline and releases the shared request", { concurrency: false }, async t => {
+    const signals: Array<AbortSignal | null | undefined> = [];
+    t.mock.method(globalThis, "fetch", async (_url: unknown, init?: RequestInit) => {
+        signals.push(init?.signal);
+        return jsonReply({ error: "Reconnect." }, 401);
+    });
+    for (let i = 0; i < 2; i++) {
+        await startWildPetEncounter("Rill", 54, "checktrail42");
+        await declineWildPetEncounter("Rill", "petproof123");
+        await befriendWildPet("Rill", "petproof123");
+    }
+    assert.equal(signals.length, 6);
+    assert.ok(signals.every(signal => signal instanceof AbortSignal));
+});
+
+test("an ambiguous pet discovery cannot replace a saved exploration id", { concurrency: false }, async () => {
+    const original = globalThis.fetch;
+    const wrong = [
+        { replayed: "no" }, { worldExploreRequestId: 99 }, { worldExploreRequestId: "bad id" },
+        { pet: null, token: 0 }, { token: "invalid token" }, { resolution: "declined" },
+        { resolved: true, resolution: "befriended" }, { error: "pending" },
+    ];
+    const pet = { id: "trail-owl", name: "Owl" };
+    const attempts = new Map<string, number>();
+    try {
+        globalThis.fetch = async (_url, init) => {
+            const { requestId } = JSON.parse(String(init?.body));
+            const count = (attempts.get(requestId) ?? 0) + 1;
+            attempts.set(requestId, count);
+            return Response.json({ ok: true, requestId, sector: 45, token: "trailowl123", pet,
+                ...(count === 1 ? wrong[Number(requestId.slice(-1))] : {}) });
+        };
+        const found = await Promise.all(wrong.map((_, i) => startWildPetEncounter("Rill", 45, "trail-retry-" + i)));
+        for (const [index, outcome] of found.entries()) {
+            const requestId = "trail-retry-" + index;
+            assert.equal(attempts.get(requestId), 2, JSON.stringify(wrong[index]));
+            assert.deepEqual(outcome, { kind: "hit", requestId, pet, token: "trailowl123", sector: 45, replayed: false });
+        }
+    } finally { globalThis.fetch = original; }
 });

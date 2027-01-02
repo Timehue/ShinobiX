@@ -8,7 +8,7 @@ import { projectCurrentPetSpecies } from './_owned-pet.js';
 export const showdownAdmissionKey = (name: string, id: string) => `pet:showdown:${name}:${id}`;
 const TTL = 45 * 60;
 export type AdmittedShowdown = ShowdownSession & { consumablesCommitted?: true };
-export type AdmissionDecision<T extends ShowdownSession> =
+export type AdmissionDecision<T extends ShowdownSession | null> =
     | { ok: true; session: T; character: Record<string, unknown>; write?: boolean }
     | { ok: false; status: number; error: string };
 
@@ -44,7 +44,7 @@ export function spendShowdownConsumables(character: Record<string, unknown>, ses
 /** Existing save-commit authority, with the combat artifact in its SAME CAS
  * transaction. Lost acknowledgements are confirmed by the existing exact save
  * readback; atomicity means that proves the session and item debit too. */
-export async function admitShowdown<T extends ShowdownSession>(
+export async function admitShowdown<T extends ShowdownSession | null>(
     name: string,
     decide: (character: Record<string, unknown>) => Promise<AdmissionDecision<T>> | AdmissionDecision<T>,
 ): Promise<(AdmissionDecision<T> & { _saveVersion?: number })> {
@@ -59,7 +59,9 @@ export async function admitShowdown<T extends ShowdownSession>(
                 ? projectCurrentPetSpecies(pet) : pet) } : recovery.character;
         const decision = await decide(current);
         if (!decision.ok) return decision;
-        if (decision.write === false) return { ...decision, _saveVersion: Number(record._saveVersion ?? 0) };
+        // A prior victory has no session to create. Return its proof and version
+        // from this same locked save even if the caller immediately starts another run.
+        if (decision.write === false || decision.session === null) return { ...decision, _saveVersion: Number(record._saveVersion ?? 0) };
         const session: AdmittedShowdown = decision.session;
         let character: Record<string, unknown>;
         try { character = spendShowdownConsumables(decision.character, session); }

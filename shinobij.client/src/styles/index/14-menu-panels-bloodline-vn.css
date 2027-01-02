@@ -1524,7 +1524,12 @@
     overflow: hidden;
 }
 
-.bulk-image-header {
+button.bulk-image-header {
+    width: 100%;
+    border: 0;
+    text-align: left;
+    gap: 8px;
+    white-space: normal;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1538,13 +1543,18 @@
     transition: background 0.15s;
 }
 
-    .bulk-image-header:hover {
+    button.bulk-image-header:focus-visible {
+        outline: 2px solid var(--blue-300);
+        outline-offset: -3px;
+    }
+
+    button.bulk-image-header:hover {
         background: rgba(30, 58, 95, 0.6);
     }
 
 .bulk-image-chevron {
-    font-size: 0.8rem;
-    color: var(--slate-600);
+    font-size: 1rem;
+    color: inherit;
 }
 
 .bulk-image-body {

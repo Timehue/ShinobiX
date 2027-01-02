@@ -201,3 +201,46 @@ test('malformed field authority does not downgrade to the legacy counter', async
     assert.equal((await post('report')).body.ok, false);
     assert.deepEqual(((await kv.get(`save:${player}`)) as { character: { inventory: unknown[] } }).character.inventory, []);
 });
+
+test('a delayed cancellation cannot remove a different reckoning or a later stage', async () => {
+    await post('accept');
+    const before = await kv.get(`save:${player}`);
+    const cache = await kv.get(`story-reckoning:${player}`);
+    for (const stale of [{ questId: 'story-reckoning-elsewhere' }, { stage: 'return' }, { baseline: 9 }]) {
+        const response = await post('abandon', stale);
+        assert.equal(response.body.ok, false);
+        assert.equal(response.body.reason, 'changed');
+        assert.deepEqual(await kv.get(`save:${player}`), before);
+        assert.deepEqual(await kv.get(`story-reckoning:${player}`), cache);
+    }
+    const done = await post('abandon', { stage: 'task', baseline: 10 });
+    assert.equal(done.body.ok, true);
+    assert.equal((done.body.character as Record<string, unknown>).activeStoryReckoning, null);
+    assert.equal(await kv.get(`story-reckoning:${player}`), null);
+    const replay = await post('abandon', { stage: 'task', baseline: 10 });
+    assert.equal(replay.body.ok, true);
+    assert.equal(replay.body._saveVersion, done.body._saveVersion);
+});
+
+test('a report replay repairs the return objective without paying another keepsake', async () => {
+    const record = await kv.get(`save:${player}`) as { character: Record<string, unknown>; activeStoryReckoningSeal?: unknown };
+    record.activeStoryReckoningSeal = { id: questId, stage: 'return', baseline: 10, at: 1 };
+    record.character.inventory = ['event-kesa-marker'];
+    record.character.activeStoryReckoning = null;
+    await kv.set(`save:${player}`, record);
+    const first = await post('report');
+    const saved = first.body.character as Record<string, unknown>;
+    assert.equal(first.body.ok, true);
+    assert.deepEqual(saved.activeStoryReckoning, first.body.activeStoryReckoning);
+    assert.equal((saved.activeStoryReckoning as { stage: string }).stage, 'return');
+    assert.deepEqual(saved.inventory, ['event-kesa-marker']);
+    const replay = await post('report');
+    assert.equal(replay.body._saveVersion, first.body._saveVersion);
+    assert.deepEqual(replay.body.character, first.body.character);
+});
+
+test('an older cancellation with no quest id still works', async () => {
+    await post('accept');
+    assert.equal((await post('abandon', { questId: undefined })).body.ok, true);
+    assert.equal((await post('report')).body.reason, 'none');
+});

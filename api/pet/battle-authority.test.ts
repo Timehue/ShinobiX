@@ -1050,3 +1050,51 @@ test('durable ranked intent heals a second-save failure after the live proof exp
         ]);
     }
 });
+
+test("a sealed player duel preserves replacement gear and a retained proof replays the saved result", async () => {
+    const { pvpSettlementSnapshot } = await import('./_pvp-duel.js');
+    const player = 'fernpetroster';
+    const auth = await import('../_auth.js');
+    const playerToken = auth.issuePlayerToken(player)!;
+    const activePet = {
+        id: 'leaf', name: 'Leaf', rarity: 'standard', level: 30, xp: 1, maxLevel: 100,
+        hp: 800, attack: 120, defense: 90, speed: 60, element: 'Fire', role: 'tracker', unlockedForPve: true,
+        jutsus: [{ name: 'Jab', power: 90, cooldown: 1, currentCooldown: 0, kind: 'damage' }],
+        loadout: { consumable: 'soldier-pill' },
+    };
+    const battleToken = 'SealedDuelGear07';
+    const reportKey = `pet:${battleToken}`;
+    const proof = {
+        playerName: player, reportKey, seed: 177, opponentLevel: 31, rewardRyo: 20,
+        mode: '1v1', settlementPolicy: 'casual-no-progression', authoritativeOutcome: 'win',
+        playerPetIds: [activePet.id], opponentPetIds: ['rival'], pvpChallengeId: 'duel7',
+        pvpParticipatingPets: pvpSettlementSnapshot([activePet] as unknown as Parameters<typeof pvpSettlementSnapshot>[0]),
+    };
+    const character = { name: player, level: 30, ryo: 10, professionRank: 0,
+        pets: [{ ...activePet, loadout: { consumable: 'consum-second-wind' } }] };
+    await kv.set(`save:${player}`, { _saveVersion: 5, character });
+    const report = async () => {
+        // A response can arrive after the save committed but before the
+        // short-lived kickoff proof was cleaned up.
+        await kv.set(`pet:battle-token:${player}:${battleToken}`, proof, { ex: 900 });
+        const reply = response();
+        await resultHandler(request({ playerName: player, outcome: 'win', battleToken, reportKey }, playerToken), reply.res);
+        assert.equal(reply.out.statusCode, 200, JSON.stringify(reply.out.body));
+        const saved = reply.out.body?.character as typeof character;
+        assert.equal(saved.pets[0].loadout.consumable, 'consum-second-wind');
+        assert.equal(saved.ryo, 10);
+        return reply.out.body!;
+    };
+    const first = await report();
+    assert.equal(first.outcome, 'win');
+    assert.equal(first.reason, 'casual-sparring');
+    const realNow = Date.now;
+    Date.now = () => realNow() + 6_000;
+    try {
+        const second = await report();
+        assert.equal(second._saveVersion, first._saveVersion);
+        assert.equal(second.reward, 0);
+        assert.equal(second.reason, 'already-recorded');
+        assert.equal(second.replayed, true);
+    } finally { Date.now = realNow; }
+});

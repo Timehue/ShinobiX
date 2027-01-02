@@ -67,7 +67,9 @@ export async function mercTargetsOnCooldown(targetPlayers: readonly string[], no
 
 /** Put a player off-limits to mercs until now + MERC_TARGET_COOLDOWN_MS. */
 export async function setMercTargetCooldown(targetPlayer: string, now: number): Promise<void> {
-    await kv.set(mercTargetCdKey(targetPlayer), now + MERC_TARGET_COOLDOWN_MS);
+    if (await kv.set(mercTargetCdKey(targetPlayer), now + MERC_TARGET_COOLDOWN_MS) === null) {
+        throw new Error('Mercenary cooldown write rejected.');
+    }
 }
 
 // ── Roaming-merc NPC identity + roster synthesis ──────────────────────────────

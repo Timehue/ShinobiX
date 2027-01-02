@@ -4,20 +4,17 @@ import { useWorldMapScouts, scoutDotTitle } from "../lib/use-world-map-scouts";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
 import { useAcademyBearOnMap } from "../lib/use-academy-bear-on-map";
 import { AncientChestRewards } from "../components/AncientChestRewards";
-import {ClanShrineGateway} from '../features/clanWar/ClanShrineGateway';
 import type {CwChallenge} from '../lib/clan-war-api';
 import { exploreActionsToday } from '../../../shared/resource-gathering';
 import { interiorTileFromKey } from '../lib/world-interior-tile';
-import { getPvpJutsuLoadout } from "../lib/jutsu-loadout";
 import { useSectorOrder } from "../lib/use-sector-order";
-import { normalizeNarrativeCharacter as normalizeCharacter } from "../lib/normalize-narrative-character";
 import { WarStrongholdEntrance } from '../features/villageWar/WarStrongholdEntrance';
 import { useVillageCampaign } from '../lib/use-village-campaign';
 import { useWarShrine } from '../features/villageWar/use-war-shrine';
 import { sectorVaultMarker } from '../features/villageWar/sector-vault-marker';
 import { HollowGateEntryMenu } from './world-map/HollowGateEntryMenu';
 import { sectorBackgroundImage, sectorMapUrl, ambienceBiomeForSector } from './world-map/sector-art';
-import { askVillageGuardPost, fetchVillageGuards } from "../lib/village-guard-api";
+import { askVillageGuardPost, fetchVillageGuards, notifyVillageGuard, type VillageGuard } from "../lib/village-guard-api";
 import { useWorldTravelPresentation } from "../lib/use-world-travel-presentation";
 import { confirmRoadPosition } from "../lib/road-position-confirmation";
 import { useSectorRoadWalk } from "../lib/use-sector-road-walk";
@@ -44,7 +41,7 @@ import { GameArtIcon } from "../components/GameArtIcon";
 import festivalMarkerArt from "../assets/festival/sunscar-festival-marker-v1.webp";
 import { firstContractVisible, openFirstContract } from "../lib/first-contract";
 import type { Biome, Screen, WeatherType } from "../types/core";
-import type { Character, HollowGateEventConfig, PlayerRecord, VersionedCharacterCommit } from "../types/character";
+import type { BeginWalletReceipt, Character, HollowGateEventConfig, PlayerRecord, VersionedCharacterCommit } from "../types/character";
 import { gameConfirm } from "../components/GameAlert";
 import { gameToast } from "../components/GameToast";
 import type { CreatorAi } from "../types/creator-ai";
@@ -53,9 +50,8 @@ import type { GameItem, Jutsu, SavedBloodline } from "../types/combat";
 import type { Pet } from "../types/pet";
 import { TERRITORY_HP_MAX, TERRITORY_REBUILD_COOLDOWN_MS } from "../constants/game";
 import { getAllTileCards } from "../data/tile-cards";
-import { GatheringFind } from "../components/GatheringFind";
+import type { HarvestAttempt } from "../components/GatheringFind";
 import { MAX_PENDING_FINDS, pendingGatherFinds, type PendingGatherFind } from "../../../shared/gathering";
-import { TriggeredVisualNovel } from "../components/TriggeredVisualNovel";
 import { addStoryTrait } from "../lib/story-choice-mutations";
 import { SceneAmbience } from "../components/SceneAmbience";
 import { SectorHud } from "../components/SectorHud";
@@ -87,12 +83,16 @@ import {
 } from "../components/WorldSectorCommandPanel";
 import { resolveOwnAvatar } from "../lib/own-avatar";
 import { useSectorWanderers, sectorWandererCast, isWanderersEnabled, currentWandererDayBucket, questForWanderer, isWandererOnCooldown, withWandererCooldown, WANDERER_FLEE_COOLDOWN_MS, WANDERER_DECLINE_COOLDOWN_MS, capSectorWanderers, lockedQuestMetrics, parseWandererId, wandererRelocationSector, pruneWandererMoves,WANDERER_ARCHETYPES, type Wanderer } from "../lib/wanderers";
-import { QUEST_BOSSES, questbookEntry, questbookStage, bossStatBonusFromChoices, rivalryEscalation } from "../lib/questbook";
+import { QUEST_BOSSES, questbookEntry, questbookStage, questbookBossWins, bossStatBonusFromChoices, rivalryEscalation } from "../lib/questbook";
+import { postQuestbook } from "../lib/questbook-service";
 import { standingReaction } from "../lib/wanderer-standing";
 import {
     WANDERER_FIGHT_SETTLED_EVENT,
-    WANDERER_PENDING_KEY,
-    wandererFightPresentationFromContext,
+    clearWandererFightPending,
+    isRecentWorldFight,
+    matchesWandererFightPending,
+    readPendingWorldFight,
+    settledWandererPresentation,
     worldFightNeedsDurableFollowUp,
     type WandererFightPresentation,
     type WandererFightSettlement,
@@ -108,14 +108,14 @@ import { weeklyBossFigure } from "../lib/weekly-boss-art";
 import { useWeeklyBossMap } from "../lib/use-weekly-boss-map";
 import { useEventRides } from "../lib/use-event-rides";
 import { useWorldEventMarks } from "../lib/use-world-event-marks";
-import type { WorldAiFightContext, WorldAiFightRequest } from "../../../shared/world-ai-fight";
+import { worldContextWinProofCount, type WorldAiFightContext, type WorldAiFightRequest } from "../../../shared/world-ai-fight";
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
-import { ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
+import { banditAmbushReady, ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
 import { ordinaryPvePortrait } from '../lib/ordinary-pve-presentation';
 import { aiFightBrokeAway } from '../lib/ai-fight-result';
 import { WORLD_FIGHT_KIND_BY_MODE } from "../lib/world-ai-presentation-modes";
 import { wandererAvatar, wandererRobberPortrait, questBossPortrait, WANDERER_BOSS_PORTRAIT, WANDERER_KAGERO_PORTRAIT, WANDERER_NEMESIS_PORTRAIT } from "../lib/wanderer-art";
-import { anglerTip, roadFightAftermath, roadNemesisActorId, roadNemesisTier, roadNemesisTitle, useRoadCast, wandererForcesChoice, withOrdinaryPvePreview } from "../lib/road-cast";
+import { anglerTip, roadFightAftermath, roadNemesisActorId, roadNemesisTier, roadNemesisTitle, useRoadCast, useRoadDeadlines, wandererForcesChoice, withOrdinaryPvePreview } from "../lib/road-cast";
 import { makeBuiltinAi } from "../lib/combat-ai";
 import { genericPetArenaOpponents, type PetArenaOpponent } from "../data/pet-arena-opponents";
 import { ROAD_WANDERER_PREFIX, roadEventBySynthId, roadEventToCreatorEvent, applyRoadEventChoice } from "../lib/story-road-events";
@@ -123,16 +123,19 @@ import { readStoryRoadContent } from "../lib/story-road-content-loader";
 import { STORY_RECKONING_ACCEPT_TRAIT, isStoryReckoningId, isStoryReckoningReturnEventId, storyReckoningForEventId, storyReckoningIntroEvent, storyReckoningPayoffEvent, acceptStoryReckoning, reportStoryReckoning, turnInStoryReckoning, abandonStoryReckoning } from "../lib/story-reckonings";
 import type { StoryReckoning } from "../data/story-reckonings";
 import { FIELD_STORY_PREFIX, storyFieldAftermathEvent, storyFieldObjective } from "../lib/story-field-work";
-import { StoryFieldScene } from "../components/StoryFieldScene";
 import { StoryFieldJournal } from "../components/StoryFieldJournal";
 import { StoryFieldRouteBoundary } from "../components/StoryFieldRouteBoundary";
 import { ScreenLoadingFallback } from "../components/ScreenLoadingFallback";
 import { setLocalWorldPosition } from "../lib/world-seam-peers";
-import type { WorldPosition } from "../../../shared/world-position";
 import { RIFT_GIVER_PREFIX, RIFT_ACCEPT_MARKER, RIFT_DESCEND_MARKER, RIFT_ABANDON_MARKER, riftBySynthId, riftIntroEvent, riftDescentEvent, riftByDescentEventId, isRiftDescentEventId, riftTargetSector, sectorPhrase, acceptRift, abandonRift } from "../lib/hollow-rifts";
 import { hollowRiftById, type HollowRift } from "../data/hollow-rifts";
 import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, SCRIBE_MIN_LEVEL, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
 import { usePetMentorGuide } from "../lib/use-pet-mentor-guide";
+// Walking needs the journal and markers. Load a scene when the player opens it.
+const GatheringFind = lazyWithRetry(() => import('../components/GatheringFind').then(m => ({ default: m.GatheringFind })));
+const TriggeredVisualNovel = lazyWithRetry(() => import('../components/TriggeredVisualNovel').then(m => ({ default: m.TriggeredVisualNovel })));
+const StoryFieldScene = lazyWithRetry(() => import('../components/StoryFieldScene').then(m => ({ default: m.StoryFieldScene })));
+const ClanShrineGateway = lazyWithRetry(() => import('../features/clanWar/ClanShrineGateway').then(m => ({ default: m.ClanShrineGateway })));
 const CodexOpening = lazyWithRetry(() => import('./world-map/CodexOpening').then(m => ({ default: m.CodexOpening })));
 // The Codex reveal counts cards with shared/chronicle-duel's countChronicleCards,
 // loaded on demand: that module carries the whole card catalog, and the map only
@@ -146,9 +149,9 @@ import {
 } from "../lib/live-capabilities-context";
 import { capabilityAdmissionAllowed, mutationAdmissionMessage } from "../lib/live-capability-admission";
 import { createPortal } from "react-dom";
-import { travelMaskMs } from "../lib/travel-mask";
+import { requestWorldTravel } from "../lib/player-travel";
 import { serverNow } from "../lib/server-clock";
-import { storyReckoningActionFailure } from "../lib/story-reckoning-feedback";
+import { storyReckoningActionFailure, storyReckoningRecovered } from "../lib/story-reckoning-feedback";
 const HushVaultRaid = lazy(() => import("../features/hushInfiltration/HushVaultRaid").then(m => ({ default: m.HushVaultRaid }))); const WorldBossQueueHost = lazy(() => import("../components/WorldBossQueueHost").then(m => ({ default: m.WorldBossQueueHost })));
 const CoastCrossing = lazy(() => import("./world-map/CoastCrossing"));
 // Folded from shared/compact-entry.ts COMPACT_ENABLED by vite.config.ts.
@@ -188,6 +191,7 @@ import {
 import { DungeonProbeError, dungeonProbeFailureMessage, probeFreeDungeonServer } from "../lib/dungeon-api";
 import { runSingleFlight } from "../lib/single-flight";
 import { drainPendingWorldRewardOperations, type WorldRecoveryResult } from "../lib/world-reward-drain";
+import { collectAmbushReward, takeAmbushResult, watchAmbushRecovery } from "../lib/ai-fight-api";
 import { ambushRewardFailureMessage } from "../lib/ambush-reward-feedback";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { roadBeastReadyPets, withRoadBeastIdentity } from "../lib/road-beast";
@@ -200,7 +204,7 @@ import { biomeLabel, weatherEffects } from "../data/world";
 import { builtinFetchMissions, builtinHuntMissions, missionRaidProgressKey, missionRaidRequirement, nextFieldMissionObjective } from "../data/missions";
 import { takeFieldMissionNavigationIntent } from "../lib/field-mission-navigation";
 import { makeId, playerSlug, sameSector } from "../lib/utils";
-import { setSectorReopen, takeSectorReopen, hasSectorTravelIntent, takeSectorTravelIntent, consumeReloadIntoSector } from "../lib/sector-return";
+import { setSectorReopen, takeSectorReopen, hasSectorTravelIntent, takeSectorTravelIntent, consumeReloadIntoSector, peekSectorReopen, peekReloadIntoSector } from "../lib/sector-return";
 import { getVillageView, markVillageEntrance } from "../lib/village-view";
 import { isRecentlyStruckDown } from "../lib/sleeper-kill";
 import { useLiveSectorRoster, getLocalSectorTile, setLocalSectorTile, getLiveSectorRoster, useSectorRosterState, getSectorRosterState } from "../lib/presence-store";
@@ -216,9 +220,7 @@ import type { PendingPvpRecovery } from "../lib/pvp-pending-session";
 import type { OwnSaveReadCommit } from "../lib/own-save-read";
 const loadOwnSaveRead = () => import("../lib/own-save-read");
 import { requireServerSettlement } from "../lib/server-settlement-gate";
-import { getAllItems, itemRevealSub } from "../lib/items";
-import { getBloodlineMultiplier } from "../lib/combat-math";
-import { getCharacterArmorFactor, getCharacterArmorRawDR, getEquippedItemBonus, getPvpItemLoadout } from "../lib/equipment-stats";
+import { itemRevealSub } from "../lib/items";
 import { hiddenDungeonVnEvent } from "../data/vn-events";
 import { starterItems } from "../data/starter-items";
 import worldMapBg from "../assets/Maps/world_map-v2.webp";
@@ -236,7 +238,6 @@ import cinderholdLandmarkArt from "../assets/map-landmarks/cinderhold.webp";
 import { NPC_GATE_SECTOR, NPC_VILLAGE, isNpcHomeSector } from "../../../shared/npc-village";
 import {
     type CreatorEvent,
-    type DuelChallenge,
     type EventEncounterBattle,
     type PvpSessionState,
     type SharedPvpBattleContext
@@ -253,12 +254,13 @@ import { useAcademyWorldMapFocus, useWorldMapZoom } from "../lib/use-world-map-z
 import { SectorOwnershipOverlay } from "../components/SectorOwnershipOverlay";
 import { WorldMapPin } from "../components/WorldMapPin";
 import { isMercAiId } from "../lib/merc-ai";
-import { fetchSectorRoster, engageMerc, mercEngageMessage, synthMercWanderer, type RoamingMercView } from "../lib/merc-roam-client";
+import { createSectorPatrol, mercEngageMessage, synthMercWanderer, type RoamingMercView } from "../lib/merc-roam-client";
 import { sectorEngagementFor, sectorContestEntryFor, sectorContestGarrisonReady, viewerSectorContest, beginSectorContest, beginOpenSectorBattle, type SectorWarContestView } from "../lib/sector-war-engagement";
 import { fetchBountyBoard, startBountyHunter, type BountyEntry } from "../lib/pvp-bounty";
-import { contractHunterLevel } from "../../../shared/contract-hunter";
+import { bountyTargets, contractHunterLevel, contractHunterPower } from "../../../shared/contract-hunter";
 import { contractHunterWanderers } from "../lib/contract-hunter-wanderers";
-import { postWandererService, type WandererFavor } from "../lib/wanderer-service";
+import { capturePlayerSession } from "../authFetch";
+import { postWandererQuest, postWandererService, type WandererServiceResult } from "../lib/wanderer-service";
 import { exploreAmbushDialogState, exploreAmbushFightRequest, fleeRoadAmbush, roadFleePriceLine, type RoadFleeResult } from "../lib/road-flee-api";
 import { offersBanditToll } from '../../../shared/road-toll';
 import { homeVillageForSector } from "../data/war-map-sectors";
@@ -266,13 +268,15 @@ import { isLegacyServerLive, useLegacyAvailability, useLegacyMutationAvailabilit
 import { LEGACY_SAGE_WANDERER_ID } from "../lib/wanderer-placement";
 import { EMISSARY_BY_SLUG, type EmissarySlug, type EmissaryQuestDef } from "../lib/legacy-emissaries";
 import { EmissaryTrialPanel } from "../components/EmissaryTrialPanel";
-import { nextUnseenRumorMilestone, markLevelRumorSeen, recordRumorHeard, rememberedRumorCategory, rumorForCategory } from "../lib/legacy-rumors";
+import { nextUnseenRumorMilestone, takeLegacyRumor } from "../lib/legacy-rumors";
+import { LEGACY_MIN_LEVEL } from "../../../shared/legacy-discovery";
 import { SageWhisper } from "../components/SageWhisper";
 import { buildSageVnEvent } from "../lib/legacy-sage-vn";
 import { SageOfferModal } from "../components/SageOfferModal";
-import { huntReadyForFight, huntRequiredTracks, huntTrailSector } from "../lib/hunt-trail";
+import { huntReadyForFight, huntRequiredTracks, huntTrailSector, nextHuntAction } from "../lib/hunt-trail";
 import { huntOpeningFor, huntPackMember, huntSignFor, type HuntChoice } from "../lib/hunt-encounter";
-import { postWorldHunt, type WorldHuntTrailView } from "../lib/world-hunt-api";
+import { postWorldHunt } from "../lib/world-hunt-api";
+import { useHuntTrails } from "../lib/use-hunt-trails";
 import { HuntEncounterCard, type ActiveHuntTrail, type HuntEncounterState, type HuntToast } from "../components/HuntEncounterCard";
 import { useEncounterState } from "../lib/use-encounter-state";
 import { beastPortrait } from "../data/hunter-art";
@@ -336,9 +340,9 @@ function WorldMapContent({
     setPvpBattleContext,
     setPvpSeedSession,
     savedBloodlines,
-    creatorJutsus: wmCreatorJutsus,
     creatorItems: wmCreatorItems,
     onServerVersion,
+    beginWalletReceipt,
     onVersionedCharacter,
     onCompactSceneActive,
     onOwnSaveRead,
@@ -401,6 +405,7 @@ function WorldMapContent({
     // Adopt the save version returned by a server-settled action (wild-pet
     // befriending), so the next autosave isn't rejected as stale.
     onServerVersion?: (version?: number) => boolean;
+    beginWalletReceipt: BeginWalletReceipt;
     onVersionedCharacter: VersionedCharacterCommit;
     onCompactSceneActive?: (active: boolean) => void;
     onOwnSaveRead: OwnSaveReadCommit;
@@ -436,6 +441,9 @@ function WorldMapContent({
     // crowd in motion doesn't re-render this whole screen.
     const liveSectorPlayers = useLiveSectorRoster();
     const [selectedSector, setSelectedSector] = useState<number | null>(null);
+    // Returning from a fight or the guild can open the local field directly.
+    // Wait for the travel scope before offering any conflicting atlas controls.
+    const [openingField, setOpeningField] = useState(() => peekSectorReopen() !== null || peekReloadIntoSector());
     const [fieldScene, setFieldScene] = useState<{ questId: string; pointId: string; review?: boolean } | null>(null);
     const [storyReckoningAbandonBusy, setStoryReckoningAbandonBusy] = useState(false);
     const fieldObjective = storyFieldObjective(character);
@@ -445,8 +453,13 @@ function WorldMapContent({
     const sectorOrder = useSectorOrder(character.village, selectedSector); // orders are members-only: read from the village's own record
     // Only the ~6 posted sectors ever reach the network (the board itself is a
     // pure local computation over the same shared module the server uses).
-    const sectorContract = useSectorContract(selectedSector, character.name);
-    const [contractBusy, setContractBusy] = useState(false);
+    const posting = useSectorContract(selectedSector, character.name);
+    const [contractRequest, setContractRequest, contractRequestRef] = useEncounterState<number>();
+    const [paidContract, setPaidContract] = useState<{ sector: number; day: string } | null>(null);
+    const contractBusy = contractRequest !== null;
+    const sectorContract = posting?.contract && paidContract?.sector === posting.contract.sector
+        && paidContract.day === posting.contract.day
+        ? { ...posting, claimed: true, claimable: false } : posting;
     // Direction the player walked in from on an edge crossing — drives the brief
     // slide-in on the sector board (cleared right after the animation plays).
     const [sectorEnterDir, setSectorEnterDir] = useState<"north" | "east" | "south" | "west" | null>(null);
@@ -465,8 +478,9 @@ function WorldMapContent({
             setSelectedVillageTerritory(null);
             setRouteHoverSector(null);
         }, { sector: currentSector, traveling: isTraveling });
-    const [territoryGuards, setTerritoryGuards] = useState<{ name: string; level: number; village: string; defenseBonusPercent?: number }[]>([]);
-    const [sectorEnemyGuards, setSectorEnemyGuards] = useState<{ name: string; level: number; defenseBonusPercent?: number }[]>([]);
+    const [guardRoster, setTerritoryGuards] = useState<VillageGuard[]>([]);
+    const territoryGuards = guardRoster[0]?.village === selectedVillageTerritory?.name ? guardRoster : [];
+    const gateVisit = useRef<AbortSignal | null>(null);
     const [huntToast, setHuntToast] = useState<HuntToast | null>(null);
     const [travelToast, setTravelToast] = useState<HuntToast | null>(null);
     const [huntEncounter, setHuntEncounter, huntEncounterRef] = useEncounterState<HuntEncounterState>();
@@ -478,7 +492,15 @@ function WorldMapContent({
     const [, setMapClockTick] = useState(0);
     const pendingBountyHunterRef = useRef<{ hunterId: string; sector: number } | null>(null);
     const bountyHunterStartInFlightRef = useRef(false);
-    const [authoritativeHuntStates, setAuthoritativeHuntStates] = useState<Record<string, WorldHuntTrailView>>({});
+    const { authoritativeHuntStates, adoptHuntTrail, clearHuntTrail } = useHuntTrails({
+        playerName: character.name, acceptedMissionIds, setAcceptedMissionIds, setMissionProgress,
+        onVersionedCharacter, onServerVersion,
+        onMigrated: sector => setHuntToast({
+            id: Date.now(), kicker: "Trail recalibrated",
+            text: `The Guild moved an older contract onto its verified ledger. Your fresh lead is in Sector ${sector}.`,
+        }),
+    });
+    const [huntRequest, setHuntRequest, huntRequestRef] = useEncounterState<"read" | "choice">();
     const activeHuntTrails = useMemo<ActiveHuntTrail[]>(() => (
         builtinHuntMissions
             .filter((mission) => acceptedMissionIds.includes(mission.id) && Boolean(mission.aiProfileId))
@@ -497,100 +519,17 @@ function WorldMapContent({
             .filter((trail): trail is ActiveHuntTrail => Boolean(trail))
     ), [acceptedMissionIds, authoritativeHuntStates, missionProgress, character.name]);
     const huntTrailForSector = (sector: number) => activeHuntTrails.find((trail) => trail.sector === sector);
-    const acceptedHuntKey = builtinHuntMissions
-        .filter((mission) => acceptedMissionIds.includes(mission.id))
-        .map((mission) => mission.id)
-        .sort()
-        .join("|");
-
-    function adoptHuntProgressMirror(
-        missionId: string,
-        state?: WorldHuntTrailView | null,
-        serverProgress?: Record<string, number>,
-    ) {
-        setMissionProgress((current) => {
-            const next = serverProgress ? { ...serverProgress } : { ...current };
-            const mission = builtinHuntMissions.find((entry) => entry.id === missionId);
-            // Presentation-only completion mirror. Claim authority remains the
-            // server's sealed hunt-target receipt; this merely keeps the normal
-            // Hunter Guild turn-in button reachable after refresh/lost response.
-            if (mission && (state?.claimable || state?.targetDefeated)) {
-                next[missionId] = mission.exploreCount;
-            }
-            return next;
-        });
-    }
-
-    // Hydrate markers from the authoritative trail ledger on every WorldMap
-    // mount/account/accepted-contract change. A pending pack marker deliberately
-    // remains at its decision sector; after settlement the server moves it to the
-    // next lead. This also migrates accepted pre-ledger hunts without an abandon.
-    useEffect(() => {
-        let cancelled = false;
-        const missionIds = acceptedHuntKey ? acceptedHuntKey.split("|") : [];
-        if (missionIds.length === 0) {
-            setAuthoritativeHuntStates({});
-            return () => { cancelled = true; };
-        }
-        void (async () => {
-            const next: Record<string, WorldHuntTrailView> = {};
-            for (const missionId of missionIds) {
-                const result = await postWorldHunt({ playerName: character.name, action: "state", missionId });
-                if (cancelled) return;
-                if (!result.ok) continue;
-                if (result.character) {
-                    if (!onVersionedCharacter(result.character, result._saveVersion)) continue;
-                } else if (onServerVersion?.(result._saveVersion) === false) {
-                    continue;
-                }
-                if (result.acceptedMissionIds) setAcceptedMissionIds(result.acceptedMissionIds);
-                adoptHuntProgressMirror(missionId, result.state, result.missionProgress);
-                if (result.state) next[missionId] = result.state;
-                if (result.migrated && result.state) {
-                    setHuntToast({
-                        id: Date.now(),
-                        kicker: "Trail recalibrated",
-                        text: `The Guild moved an older contract onto its verified ledger. Your fresh lead is in Sector ${result.state.sector}.`,
-                    });
-                }
-            }
-            if (!cancelled) setAuthoritativeHuntStates(next);
-        })();
-        return () => { cancelled = true; };
-    }, [acceptedHuntKey, character.name]);
-
     const { scoutInfo, scoutedSectors } = useWorldMapScouts(character.clan, playerRoster);
 
     useEffect(() => {
         if (!selectedVillageTerritory) { setTerritoryGuards([]); return; }
         const controller = new AbortController();
+        gateVisit.current = controller.signal;
         fetchVillageGuards(selectedVillageTerritory.name, controller.signal)
             .then(guards => { if (!controller.signal.aborted) setTerritoryGuards(guards); })
             .catch(() => { if (!controller.signal.aborted) setTerritoryGuards([]); });
         return () => controller.abort();
     }, [selectedVillageTerritory]);
-    useEffect(() => {
-        if (!villageWarAdmissionOpen || !selectedSector) { setSectorEnemyGuards([]); return; }
-        const war = activeVillageWarsFor(character.village).find(w => w.warGroundSector === selectedSector);
-        const enemyVillage = war?.villages.find(v => v !== character.village);
-        if (!enemyVillage) { setSectorEnemyGuards([]); return; }
-        const controller = new AbortController();
-        fetchVillageGuards(enemyVillage, controller.signal)
-            .then(guards => { if (!controller.signal.aborted) setSectorEnemyGuards(guards); })
-            .catch(() => { if (!controller.signal.aborted) setSectorEnemyGuards([]); });
-        return () => controller.abort();
-    }, [selectedSector, character.village, villageWarAdmissionOpen]);
-
-    async function fetchSavedPlayerCharacter(name: string): Promise<Character | null> {
-        // Always prefer the authoritative combat save for PvP. Roster entries can be
-        // avatar-only (heartbeat broadcasts { avatarImage }, which normalizes to a
-        // level-1, no-jutsu default), so trusting them would load a broken opponent.
-        // Fall back to a roster character only if the save fetch fails.
-        const fromSave = (await fetchPlayerCombatSave(name))?.character;
-        if (fromSave) return fromSave;
-        const rosterMatch = playerRoster.find((player) => player.name.toLowerCase() === name.toLowerCase());
-        return rosterMatch?.character ? normalizeCharacter(rosterMatch.character) : null;
-    }
 
     function installPendingPvp(pending: PendingPvpRecovery): void {
         setPvpSeedSession(pending.session);
@@ -600,79 +539,57 @@ function WorldMapContent({
         setScreen("pvpBattle");
     }
 
+    // Both world-raid paths require two saved fighters. The battle server
+    // reads their loadouts, so neither save needs to travel with this request.
+    function raidSessionBody(guardName: string, sector: number, biome: Biome, weather: WeatherType) {
+        const effects = weatherEffects[weather];
+        return stringifyPvpSessionPayload({
+            useCurrentVitals: true, requireWorldCoLocation: true,
+            baseRewards: true, rewardSector: sector,
+            ...pvpSessionEnvironment(false, biome, effects?.positiveElement, effects?.negativeElement),
+            p1Character: { name: character.name }, p2Character: { name: guardName },
+        });
+    }
+
     async function startPvpRaid(
-        opponent: Character,
+        opponent: { name: string },
         sector: number,
         biome: Biome,
         weather: WeatherType,
-        inheritedScope?: { signal: AbortSignal; isCurrent: () => boolean },
+        createScope: { signal: AbortSignal; isCurrent: () => boolean },
+        village: string,
+        selectedAt: number,
+        canStart: () => boolean,
     ) {
         if (getWorldPosition().traveling || travelRequestInFlight.current
             || !sameSector(getWorldPosition().sector, sector)) return;
-        const createScope = inheritedScope ?? capturePvpCreateScope(character.name);
-        if (!createScope.isCurrent()) return;
-        if (!capabilityAdmissionAllowed(mutationAvailability())) return;
-        if (!requireServerSettlement("pvpSession")) return;
+        if (!canStart() || !requireServerSettlement("pvpSession")) return;
+
+        // Reconcile the raider's vitals before handing off. The session server
+        // loads the defender itself. A public profile cannot stand in for it.
+        const { captureOwnSaveRead } = await loadOwnSaveRead();
+        if (!canStart()) return;
+        const anchor = captureOwnSaveRead(character);
+        const own = await fetchPlayerCombatSave(character.name);
+        if (!canStart()) return;
+        if (own && await onOwnSaveRead(anchor, own.character, own._saveVersion) === "foreign") return;
+        if (!canStart()) return;
         setCurrentSector(sector);
         setCurrentBiome(biome);
         setCurrentWeather(weather);
 
-        // Use local character data — the server hydrates both fighters from
-        // their KV save records directly (see api/pvp/session.ts ~line 502),
-        // so the redundant fetchPlayerCombatSave round trips that used to
-        // gate this flow are unnecessary. The payload below is only
-        // consulted as a fallback for fighters without a save (NPCs).
-        const selfCharacter = character;
-        const selfBloodlines = savedBloodlines;
-        const selfCreatorJutsus = wmCreatorJutsus;
-        const selfAllItems = getAllItems(wmCreatorItems);
-        const p1Jutsus = getPvpJutsuLoadout(selfBloodlines, selfCreatorJutsus, selfCharacter);
-        const opponentCharacter = opponent;
-        const opponentBloodlines = savedBloodlines;
-        const opponentCreatorJutsus = wmCreatorJutsus;
-        const opponentAllItems = getAllItems(wmCreatorItems);
-        const p2Jutsus = getPvpJutsuLoadout(opponentBloodlines, opponentCreatorJutsus, opponentCharacter);
-
-        // Optimistic navigation — flip to the pvpBattle screen immediately
-        // so the player sees the proper battle backdrop + a "Connecting to
-        // battle session..." card instead of staring at the sector view
-        // while the session POST resolves. The PvpBattleScreen session-fetch
-        // effect is keyed on battleId, so the empty id just renders the
-        // loading card; once we set the real id below the effect re-runs
-        // and loads the grid.
-        //
-        // Note: this used to generate a client-side battleId and pass it
-        // through both POSTs in parallel, but the server intentionally
-        // ignores client-supplied ids (api/pvp/session.ts:544–550 — the
-        // comment explains the scrape-via-stream vector that motivated the
-        // change). The result was that the attacker's pvpBattle screen
-        // fetched a non-existent session and was stuck on "Connecting..."
-        // until the server-managed defender heartbeat happened to re-route
-        // them — i.e. broken in production for the attacker. The challenge
-        // now ships the *real* server-issued battleId so the defender
-        // routes to the right session too.
-        const createBody = stringifyPvpSessionPayload({
-                    // Sector raid — fighters bring current vitals.
-                    useCurrentVitals: true,
-                    requireWorldCoLocation: true,
-                    // Phase 3: server credits base ryo + XP on the win. `sector`
-                    // is this raid's target (= handlePvpWin's reward sector).
-                    baseRewards: true,
-                    rewardSector: sector,
-                    // Sector raids ride the sector's biome/weather (not ranked).
-                    ...pvpSessionEnvironment(false, biome, weatherEffects[weather]?.positiveElement, weatherEffects[weather]?.negativeElement),
-                    p1Character: { ...selfCharacter, jutsu: p1Jutsus, pvpItems: getPvpItemLoadout(selfCharacter, selfAllItems), bloodlineMult: getBloodlineMultiplier(selfCharacter, selfBloodlines), armorFactor: getCharacterArmorFactor(selfCharacter, selfAllItems), armorRawDR: getCharacterArmorRawDR(selfCharacter, selfAllItems), itemDamagePct: getEquippedItemBonus(selfCharacter, selfAllItems, "damagePercent"), itemAbsorbPct: getEquippedItemBonus(selfCharacter, selfAllItems, "absorbPercent"), itemReflectPct: getEquippedItemBonus(selfCharacter, selfAllItems, "reflectPercent"), itemLifeStealPct: getEquippedItemBonus(selfCharacter, selfAllItems, "lifeStealPercent"), itemShield: getEquippedItemBonus(selfCharacter, selfAllItems, "shield") },
-                    p2Character: { ...opponentCharacter, jutsu: p2Jutsus, pvpItems: getPvpItemLoadout(opponentCharacter, opponentAllItems), bloodlineMult: getBloodlineMultiplier(opponentCharacter, opponentBloodlines), armorFactor: getCharacterArmorFactor(opponentCharacter, opponentAllItems), armorRawDR: getCharacterArmorRawDR(opponentCharacter, opponentAllItems), itemDamagePct: getEquippedItemBonus(opponentCharacter, opponentAllItems, "damagePercent"), itemAbsorbPct: getEquippedItemBonus(opponentCharacter, opponentAllItems, "absorbPercent"), itemReflectPct: getEquippedItemBonus(opponentCharacter, opponentAllItems, "reflectPercent"), itemLifeStealPct: getEquippedItemBonus(opponentCharacter, opponentAllItems, "lifeStealPercent"), itemShield: getEquippedItemBonus(opponentCharacter, opponentAllItems, "shield") },
-                });
+        const createBody = raidSessionBody(opponent.name, sector, biome, weather);
+        setPvpSeedSession(null);
         setPvpBattleId(pvpStableBattleIdFromRequestBody(createBody));
         setPvpRole("p1");
         setPvpBattleContext({ mode: "standard", sectorAttack: true, raidKind: "raidPlayer", sector });
-        const createResult = await createPvpSessionWithRecovery(fetch, selfCharacter.name, createBody, createScope);
+        const createResult = await createPvpSessionWithRecovery(fetch, character.name, createBody, createScope);
         if (!createScope.isCurrent()) return;
         if (createResult.kind === "recovered") return void installPendingPvp(createResult.pending);
         if (createResult.kind === "rejected") {
             setPvpBattleId('');
             setPvpSeedSession(null);
+            setPvpBattleContext(null);
             setRaidBattleKind("none");
             setScreen("worldMap");
             alert(createResult.error);
@@ -686,7 +603,7 @@ function WorldMapContent({
             return;
         }
         try {
-            await confirmSectorBattleRegistration(selfCharacter.name, sector, battleId, createScope);
+            await confirmSectorBattleRegistration(character.name, sector, battleId, createScope);
         } catch (error) {
             if (!createScope.isCurrent()) return;
             alert(error instanceof Error ? error.message : "The sector battle is still registering. Retry the same raid.");
@@ -697,32 +614,12 @@ function WorldMapContent({
         setPvpBattleId(battleId);
         setScreen("pvpBattle");
 
-        // Notify defender via DuelChallenge with the real battleId. Fire-
-        // and-forget: the session is already live on the server; if the
-        // defender's challenge POST fails (e.g. they just started
-        // traveling) we alert and bounce the attacker back to the world
-        // map so they aren't stuck waiting on an empty session.
-        const challenge: DuelChallenge = {
-            id: makeId(),
-            fromName: character.name,
-            toName: opponentCharacter.name,
-            challenger: character,
-            challengerJutsus: p1Jutsus,
-            challengerBloodlineMult: getBloodlineMultiplier(selfCharacter, selfBloodlines),
-            createdAt: Date.now(),
-            mode: "standard",
-            sectorAttack: true,
-            battleId,
-        };
-        fetch('/api/player/challenge', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ targetName: opponentCharacter.name, challenge }),
-        }).then((res) => {
-            if (!res.ok && createScope.isCurrent()) {
-                alert(`The battle is live, but ${opponentCharacter.name} could not be notified yet.`);
-            }
-        }).catch(() => { /* defender notification is best-effort; session is live regardless */ });
+        // The battle now owns the notice, even after the map unmounts.
+        void notifyVillageGuard({
+            attackerCharacter: { name: character.name }, village, battleId, guardName: opponent.name,
+        }, selectedAt, createScope).then(notified => {
+            if (!notified && createScope.isCurrent()) alert(`The battle is live, but ${opponent.name} could not be notified yet.`);
+        });
     }
 
     function pickGuardAi(level: number, defenseBonusPercent = 0): string {
@@ -740,7 +637,9 @@ function WorldMapContent({
     // <SectorWanderer>. When an "attack" wanderer reaches the player it calls
     // startWandererAttack (the canonical server-sealed Solo-PvE host). Used and
     // moved-away NPCs are hidden, and night ninjas join after dark (lib/wanderers).
-    const naturalWanderers = useSectorWanderers(selectedSector, character.wandererCooldowns, character.wandererMoves);
+    const [postedBounties, setBountyBoard] = useState<BountyEntry[]>([]);
+    const { roadCooldowns, bountyBoard, roadNow } = useRoadDeadlines(character.wandererCooldowns, postedBounties);
+    const naturalWanderers = useSectorWanderers(selectedSector, roadCooldowns, character.wandererMoves);
     // A beast is per player: it locks onto one of your ready pets and is a wild
     // pet of that rarity, the same rule the server fields (lib/road-beast.ts).
     // Dressing it here gives the billboard, the dialog and the duel one name.
@@ -751,10 +650,10 @@ function WorldMapContent({
     const roadBeastPets = useMemo(() => roadBeastReadyPets(character, releasedAt), [character, releasedAt]);
     const roadCast = useRoadCast(selectedSector, naturalWanderers, character); // + angler/miner, rift creature, Kagero; patrols answer to the road's village
     const sectorWanderers = useMemo(
-        () => roadCast.map((wanderer) => withRoadBeastIdentity(withOrdinaryPvePreview(wanderer, character.level, selectedSector), roadBeastPets, sharedImages)),
-        [roadCast, roadBeastPets, sharedImages, character.level, selectedSector],
+        () => roadCast.map((wanderer) => withRoadBeastIdentity(withOrdinaryPvePreview(wanderer, character.level, selectedSector, character.robberStreak), roadBeastPets, sharedImages)),
+        [roadCast, roadBeastPets, sharedImages, character.level, selectedSector, character.robberStreak],
     );
-    const [bountyBoard, setBountyBoard] = useState<BountyEntry[]>([]);
+    const bountyRead = useRef(0);
     useEffect(() => {
         // The board feeds the global view AND the Contract Hunters on the sector
         // floor (everyone in a sector sees the hunter stalking a bountied peer),
@@ -762,25 +661,30 @@ function WorldMapContent({
         if (!globalViewOpen && selectedSector == null) return;
         let alive = true;
         const load = () => {
-            void fetchBountyBoard().then((board) => { if (alive) setBountyBoard((prev) => sameJsonValue(prev, board) ? prev : board); }).catch(() => { /* best-effort */ });
+            const read = ++bountyRead.current;
+            void fetchBountyBoard().then(board => {
+                if (alive && board && read === bountyRead.current) setBountyBoard(prev => sameJsonValue(prev, board) ? prev : board);
+            });
         };
         load();
         const stop = visiblePoll(load, 45000);
         return () => { alive = false; stop(); };
     }, [character.name, globalViewOpen, selectedSector != null]);
     const selfBounty = useMemo(
-        () => bountyBoard.find((b) => b.target.trim().toLowerCase() === character.name.trim().toLowerCase()) ?? null,
+        () => bountyBoard.find(b => bountyTargets(b, character.name)) ?? null,
         [bountyBoard, character.name],
     );
     // Contract Hunters on this sector floor — shared derivation in
     // lib/contract-hunter-wanderers.ts (same function the server settles from).
     const bountyHunterWanderers = useMemo<Wanderer[]>(() => {
         if (!isWanderersEnabled() || selectedSector == null) return [];
-        return contractHunterWanderers({ sector: selectedSector, bountyBoard, roster: playerRoster, now: serverNow(), interiorTileFromKey, self: { name: character.name, level: character.level, wandererCooldowns: character.wandererCooldowns } });
-    }, [selectedSector, bountyBoard, playerRoster, character.name, character.level, character.wandererCooldowns]);
+        return contractHunterWanderers({ sector: selectedSector, bountyBoard, roster: playerRoster, now: serverNow(), interiorTileFromKey, self: { name: character.name, level: character.level, wandererCooldowns: roadCooldowns } });
+    }, [selectedSector, bountyBoard, playerRoster, character.name, character.level, roadCooldowns]);
+    const currentFavor = character.activeWandererFavor && character.activeWandererFavor.expiresAt >= roadNow
+        ? character.activeWandererFavor : null;
     const courierWanderers = useMemo<Wanderer[]>(() => {
-        const favor = character.activeWandererFavor;
-        if (!isWanderersEnabled() || selectedSector == null || !favor || playableFieldObjectiveSector(favor.targetSector) !== selectedSector || serverNow() > favor.expiresAt) return [];
+        const favor = currentFavor;
+        if (!isWanderersEnabled() || selectedSector == null || !favor || playableFieldObjectiveSector(favor.targetSector) !== selectedSector) return [];
         const home = interiorTileFromKey(`${favor.id}:${selectedSector}`);
         return [{
             id: `courier-${favor.id}`,
@@ -798,7 +702,7 @@ function WorldMapContent({
             targetSector: playableFieldObjectiveSector(favor.targetSector),
             expiresAt: favor.expiresAt,
         }];
-    }, [selectedSector, character.activeWandererFavor, character.level]);
+    }, [selectedSector, currentFavor, character.level]);
     // The tracker who gave you a trail waits at its next stop: fresh tracks in
     // the first sector, the wild pet in the second (shared/tracker-trail.ts).
     const activeTrackerTrail = character.activeTrackerTrail ?? null;
@@ -831,15 +735,19 @@ function WorldMapContent({
     const MERC_CLIENT_HIDE_MS = 15 * 60 * 1000;
     const [mercRoster, setMercRoster] = useState<{ sector: number; mercs: RoamingMercView[]; contest: SectorWarContestView | null }>({ sector: -1, mercs: [], contest: null });
     const presentHere = selectedSector != null && sameSector(currentSector, selectedSector); // arrival re-polls: the roster answers only a player who is there
-    useEffect(() => {
+    const mercVisit = useRef<ReturnType<typeof createSectorPatrol> | null>(null);
+    useLayoutEffect(() => {
         const village = (character.village ?? "").trim();
         const sec = selectedSector;
-        if (!villageWarViewOpen || !isVillageWarMapEnabled() || sec == null || !village) return;
-        let alive = true;
-        const load = () => { void fetchSectorRoster(character.name, village, sec).then(r => { const next = { sector: sec, mercs: r.mercs, contest: r.contest }; if (alive) setMercRoster(prev => sameJsonValue(prev, next) ? prev : next); }).catch(() => { /* roster is best-effort */ }); };
-        load();
-        const stop = visiblePoll(load, 20000);
-        return () => { alive = false; stop(); };
+        setMercRoster({ sector: -1, mercs: [], contest: null });
+        if (!presentHere || !villageWarViewOpen || !isVillageWarMapEnabled() || sec == null || !village) return;
+        const visit = createSectorPatrol(character.name, village, sec, roster => {
+            const next = { sector: sec, ...roster };
+            setMercRoster(prev => sameJsonValue(prev, next) ? prev : next);
+        });
+        mercVisit.current = visit;
+        const stop = visiblePoll(visit.refresh, 20000, 0.1, { immediate: true });
+        return () => { visit.close(); mercVisit.current = null; stop(); };
     }, [selectedSector, character.name, character.village, villageWarViewOpen, presentHere]);
     // Trust only this sector's contest and wars the viewer participates in; bystanders keep ordinary PvP.
     const sectorWarContest = viewerSectorContest(mercRoster.sector === selectedSector ? mercRoster.contest : null, selectedSector ?? -1, character.village, serverNow());
@@ -913,7 +821,7 @@ function WorldMapContent({
         setBossDialog({
             spawnId: roamingBoss.spawnId, name: weeklyName,
             portrait: weeklyImage,
-            attemptsUsed: roamingBoss.attemptsByPlayer?.[character.name.toLowerCase()] ?? 0,
+            attemptsUsed: roamingBoss.attemptsByPlayer?.[playerSlug(character.name)] ?? 0,
         });
     }
     function standBossFight() {
@@ -950,9 +858,9 @@ function WorldMapContent({
     const { sector: clanBossSector, name: clanBossName, standeeIn: clanBossStandeeIn } = useClanBossMap(globalViewOpen && Boolean(character.clan), character.name, setScreen);
     const mercWanderers = useMemo(() => {
         if (!villageWarViewOpen || !isVillageWarMapEnabled() || mercRoster.sector !== selectedSector) return [];
-        const cd = character.wandererCooldowns; const now = Date.now();
-        return mercRoster.mercs.filter(m => !isWandererOnCooldown(cd, m.id, now)).map(synthMercWanderer);
-    }, [mercRoster, selectedSector, character.wandererCooldowns, villageWarViewOpen]);
+        const now = serverNow();
+        return mercRoster.mercs.filter(m => !isWandererOnCooldown(roadCooldowns, m.id, now)).map(synthMercWanderer);
+    }, [mercRoster, selectedSector, roadCooldowns, villageWarViewOpen]);
     // Wandering Sage (Legacy system, legacy.v1 + server ENABLE_LEGACY). Verified
     // progress writes perform the server-owned roll; the map only reads and
     // presents an offer that already exists. While waiting, the Sage stands in
@@ -962,16 +870,26 @@ function WorldMapContent({
     const [sageVnPage, setSageVnPage] = useState(0);
     const [sageVnLine, setSageVnLine] = useState(0);
     const [sageChoiceOpen, setSageChoiceOpen] = useState(false);
+    const sageRead = useRef(0);
+    useLayoutEffect(() => {
+        ++sageRead.current;
+        setSageOffer(null);
+        setSageChoiceOpen(false);
+        setSageVnEvent(null);
+    }, [character.name]);
     // Themed delivery for the system's atmospheric beats (rumors, Sage arrival,
     // Sage departure) — these used to be native alert() dialogs.
     const [whisper, setWhisper] = useState<{ text: string; kicker?: string } | null>(null);
     const characterLegacyId = character.legacy?.legacyId ?? null;
     useEffect(() => {
-        if (!legacyActionsAvailable || character.level < 50 || characterLegacyId) return;
+        if (!legacyActionsAvailable || character.level < LEGACY_MIN_LEVEL || characterLegacyId) return;
         let alive = true;
-        const refreshOffer = () => fetchSageState(character.name).then(r => {
-            if (!alive) return;
-            if (r?.offer) {
+        const refreshOffer = async () => {
+            const request = ++sageRead.current;
+            const r = await fetchSageState(character.name);
+            if (!alive || request !== sageRead.current || !r) return;
+            if (r.character && r._saveVersion !== undefined) onVersionedCharacter(r.character, r._saveVersion);
+            if (r.offer) {
                 // Keep the same object when nothing changed, so a quiet poll
                 // does not re-render the whole map every 30s.
                 const offer = r.offer;
@@ -985,6 +903,9 @@ function WorldMapContent({
                 }
             } else {
                 setSageOffer(null);
+                setSageChoiceOpen(false);
+                setSageVnEvent(null);
+                if (r.legacy) return;
                 // One-time "moved on" beat: we knew of an offer, and it is gone.
                 try {
                     const last = Number(window.localStorage?.getItem("legacy.sage.lastOffer") ?? 0);
@@ -994,18 +915,18 @@ function WorldMapContent({
                     }
                 } catch { /* best-effort */ }
             }
-        });
+        };
         // Each read costs the server a rate-limit write and a full save read, so
         // a hidden tab stops asking and catches up when it is shown again.
         const stop = visiblePoll(refreshOffer, 30_000, 0.1, { immediate: true });
         return () => { alive = false; stop(); };
-    }, [legacyActionsAvailable, character.name, character.level, characterLegacyId]);
+    }, [legacyActionsAvailable, character.name, character.level, characterLegacyId, onVersionedCharacter]);
     // Pre-50 Legacy rumors: at level milestones, one vague hint about the
     // strongest path the player is carving (never formulas — the mystery rule).
     // Fires for the highest unseen milestone at level >= it, so leveling past
     // one offline doesn't eat the beat; heard rumors accumulate in the panel log.
     useEffect(() => {
-        if (!legacyAvailable) return;
+        if (!legacyAvailable || characterLegacyId) return;
         const milestone = nextUnseenRumorMilestone(character.level, character.name);
         if (milestone == null) return;
         let alive = true;
@@ -1015,24 +936,11 @@ function WorldMapContent({
             // don't whisper about a system that isn't live, and don't burn the
             // one-time seen marker so the rumor still fires once it's on.
             if (!s) return;
-            if (s.legacy) {
-                markLevelRumorSeen(character.name, milestone);
-                return;
-            }
-            // Pass the player name + this path's server-bucketed tier so the
-            // deterministic variant pick is per-player (two players / a replay
-            // never hear the identical sequence) and tier-aware.
-            const category = rememberedRumorCategory(character.name, s.strongest?.[0]?.category);
-            const text = rumorForCategory(category, milestone, {
-                playerName: character.name,
-                tier: s.strongest?.[0]?.tier,
-            });
-            markLevelRumorSeen(character.name, milestone);
-            recordRumorHeard(character.name, milestone, text);
-            setWhisper({ text });
+            const text = takeLegacyRumor(character.name, character.level, milestone, s);
+            if (text) setWhisper({ text });
         });
         return () => { alive = false; };
-    }, [legacyAvailable, character.name, character.level]);
+    }, [legacyAvailable, character.name, character.level, characterLegacyId]);
     // The Legacy appointment also hosts the boat conversation while both are open.
     const sageLegacyHere = !!(legacyAvailable && sageOffer && sageOffer.status === "spawned" && selectedSector === sageOffer.sector);
     const openSageVn = () => { if (sageOffer) { setWandererDialog(null); setSageVnPage(0); setSageVnLine(0); setSageVnEvent(buildSageVnEvent(sageOffer, character.name)); } };
@@ -1269,7 +1177,7 @@ function WorldMapContent({
         // leave the exact encounter available to retry.
         // Streak ≥ 5 → the gang ambushes: 3 robbers, then the boss. Only a bandit
         // springs it; Kagero, night ninjas, rift creatures and miners fight alone.
-        if (!nemesis && w.archetype === "bandit" && (character.robberStreak ?? 0) >= 5) {
+        if (!nemesis && w.archetype === "bandit" && banditAmbushReady(character.robberStreak)) {
             launchWorldMapFight(
                 buildRobberAi(character.level, "amb0", 0),
                 selectedSector,
@@ -1292,7 +1200,7 @@ function WorldMapContent({
         );
     }
     function roadRumorFor(w: Wanderer): string {
-        const favor = character.activeWandererFavor;
+        const favor = currentFavor;
         if (selfBounty) return `${w.name} lowers their voice: "Your face is on the bounty board for ${selfBounty.amount.toLocaleString()} ryo. Check who's following you."`;
         if (favor) {
             const target = playableFieldObjectiveSector(favor.targetSector);
@@ -1318,82 +1226,67 @@ function WorldMapContent({
             return { ...prev, wandererMemories: { ...memories, [key]: Math.min(999, (memories[key] ?? 0) + 1) } };
         });
     }
+    const pendingServices = useRef(new Set<string>());
     async function tradeWithWanderer(w: Wanderer) {
-        setWandererDialog({ w, busy: true });
-        const data = await postWandererService({ action: "merchant", playerName: character.name, sector: selectedSector ?? 0, wandererId: w.id });
-        if (data.ok && data.offer && data.totals) {
-            coolWanderer(w.id);
-            if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev ? ({ ...prev, ryo: data.totals!.ryo ?? prev.ryo, boneCharms: data.totals!.boneCharms ?? prev.boneCharms }) : prev);
-            const offer = data.offer as { cost?: number; boneCharms?: number };
-            setWandererDialog({ w, msg: `${w.name} trades ${offer.boneCharms ?? 0} bone charm${offer.boneCharms === 1 ? "" : "s"} for ${offer.cost ?? 0} ryo, then packs up for another road.` });
-        } else if (data.reason === "no-ryo") {
-            const offer = data.offer as { cost?: number } | undefined;
-            setWandererDialog({ w, msg: `"Come back with ${offer?.cost ?? "more"} ryo, and we can talk."` });
-        } else if (data.reason === "cooldown") {
-            coolWanderer(w.id);
-            setWandererDialog({ w, msg: WANDERER_GONE });
-        } else {
-            setWandererDialog({ w, msg: data.error ?? "The trade falls through." });
-        }
+        await roadService(w, "merchant", {}, data => {
+            if (data.ok && data.offer && "boneCharms" in data.offer) {
+                const { boneCharms, cost } = data.offer;
+                return `${w.name} trades ${boneCharms} bone charm${boneCharms === 1 ? "" : "s"} for ${cost} ryo, then packs up for another road.`;
+            }
+            return data.reason === "no-ryo" ? `"Come back with ${data.offer?.cost ?? "more"} ryo, and we can talk."` : "The trade falls through.";
+        });
     }
     async function visitWandererMedic(w: Wanderer) {
-        setWandererDialog({ w, busy: true });
-        const data = await postWandererService({ action: "medic", playerName: character.name, sector: selectedSector ?? 0, wandererId: w.id });
-        if (data.ok && data.offer && data.totals) {
-            coolWanderer(w.id);
-            if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev ? ({
-                ...prev,
-                ryo: data.totals!.ryo ?? prev.ryo,
-                hp: data.totals!.hp ?? prev.hp,
-                chakra: data.totals!.chakra ?? prev.chakra,
-                stamina: data.totals!.stamina ?? prev.stamina,
-            }) : prev);
-            const offer = data.offer as { cost?: number };
-            setWandererDialog({ w, msg: `${w.name} patches you up for ${offer.cost ?? 0} ryo. Your HP, chakra, and stamina are fully restored.` });
-        } else if (data.reason === "already-well") {
-            setWandererDialog({ w, msg: `"You are already steady. Save your ryo for worse days."` });
-        } else if (data.reason === "no-ryo") {
-            const offer = data.offer as { cost?: number } | undefined;
-            setWandererDialog({ w, msg: `"Treatment costs ${offer?.cost ?? "more"} ryo. I cannot spend medicine on promises."` });
-        } else if (data.reason === "cooldown") {
-            coolWanderer(w.id);
-            setWandererDialog({ w, msg: WANDERER_GONE });
-        } else {
-            setWandererDialog({ w, msg: data.error ?? "The medic cannot treat you right now." });
-        }
+        await roadService(w, "medic", {}, data => {
+            if (data.ok) return `${w.name} patches you up for ${data.offer!.cost} ryo. Your HP, chakra, and stamina are fully restored.`;
+            if (data.reason === "already-well") return '"You are already steady. Save your ryo for worse days."';
+            return data.reason === "no-ryo" ? `"Treatment costs ${data.offer?.cost ?? "more"} ryo. I cannot spend medicine on promises."` : "The medic cannot treat you right now.";
+        });
     }
     async function startWandererFavor(w: Wanderer) {
-        setWandererDialog({ w, busy: true });
-        const data = await postWandererService({ action: "favor-start", playerName: character.name, sector: selectedSector ?? 0, wandererId: w.id, wandererName: w.name });
-        if (data.ok && data.favor) {
-            coolWanderer(w.id);
-            if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev ? ({ ...prev, activeWandererFavor: data.favor as WandererFavor }) : prev);
-            setWandererDialog({ w, msg: `${w.name} gives you a sealed package. Take it to the courier in ${sectorRegionName(data.favor.targetSector)}, sector ${data.favor.targetSector}.` });
-        } else if (data.reason === "busy" && data.favor) {
-            setWandererDialog({ w, msg: `You already have a package for the courier in sector ${data.favor.targetSector}. Deliver that package first.` });
-        } else if (data.reason === "cooldown") {
-            coolWanderer(w.id);
-            setWandererDialog({ w, msg: WANDERER_GONE });
-        } else {
-            setWandererDialog({ w, msg: data.error ?? "The delivery could not be started. Check your active delivery before trying again." });
-        }
+        await roadService(w, "favor-start", { wandererName: w.name }, data => {
+            if (data.ok && data.favor) return `${w.name} gives you a sealed package. Take it to the courier in ${sectorRegionName(data.favor.targetSector)}, sector ${data.favor.targetSector}.`;
+            if (data.reason === "busy" && data.favor) return `You already have a package for the courier in sector ${data.favor.targetSector}. Deliver that package first.`;
+            return "The delivery could not be started. Check your active delivery before trying again.";
+        });
     }
     async function claimWandererFavor(w: Wanderer) {
         const favor = character.activeWandererFavor;
-        if (!favor) return;
-        setWandererDialog({ w, busy: true });
-        const data = await postWandererService({ action: "favor-claim", playerName: character.name, sector: selectedSector ?? 0, favorId: favor.id });
-        if (data.ok && data.reward && data.totals) {
-            if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev ? ({ ...prev, activeWandererFavor: null, ryo: data.totals!.ryo ?? prev.ryo, boneCharms: data.totals!.boneCharms ?? prev.boneCharms }) : prev);
-            setWandererDialog({ w, msg: `The courier breaks the seal and pays you ${data.reward.ryo} ryo and ${data.reward.boneCharms} bone charm${data.reward.boneCharms === 1 ? "" : "s"}.` });
-        } else if (data.reason === "wrong-sector" && data.favor) {
-            setWandererDialog({ w, msg: `The courier is in sector ${data.favor.targetSector}. Take the package there.` });
-        } else {
-            // "none"/"expired" cleared the favor server-side and bumped the save;
-            // adopt that version so the next autosave is not a stale 409.
-            if (data._saveVersion == null || onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev ? ({ ...prev, activeWandererFavor: null }) : prev);
-            setWandererDialog({ w, msg: "The courier checks the seal and shakes their head. This favor is gone." });
-        }
+        if (!favor || w.id !== `courier-${favor.id}`) return;
+        await roadService(w, "favor-claim", { favorId: favor.id }, data => {
+            if (data.ok && data.reward) return `The courier breaks the seal and pays you ${data.reward.ryo} ryo and ${data.reward.boneCharms} bone charm${data.reward.boneCharms === 1 ? "" : "s"}.`;
+            if (data.reason === "wrong-sector" && data.favor) return `The courier is in sector ${data.favor.targetSector}. Take the package there.`;
+            return data.reason === "none" || data.reason === "expired" ? "The courier checks the seal and shakes their head. This favor is gone." : "Check the delivery and try again.";
+        });
+    }
+
+    async function roadService(
+        w: Wanderer | undefined,
+        action: string,
+        fields: { wandererName?: string; trailId?: string; favorId?: string },
+        describe: (data: WandererServiceResult) => string,
+    ) {
+        const id = fields.trailId ?? fields.favorId ?? w?.id;
+        if (!id || pendingServices.current.has(id)) return;
+        const inSector = selectedSector == null ? null : captureSectorAction(selectedSector);
+        if (w && !inSector?.()) return;
+        const current = capturePlayerSession();
+        const pending = w && { w, busy: true };
+        if (pending) setWandererDialog(pending);
+        pendingServices.current.add(id);
+        const data = await postWandererService({
+            action, playerName: character.name, ...fields,
+            ...(!fields.trailId && !fields.favorId ? { wandererId: id } : {}),
+            ...(action === "tracker-trail-abandon" ? {} : { sector: selectedSector }),
+        });
+        pendingServices.current.delete(id);
+        if (!current()) return;
+        if (data.character) onVersionedCharacter(data.character, data._saveVersion);
+        if (!w) return;
+        const msg = data.error || (data.reason === "cooldown" ? WANDERER_GONE : describe(data));
+        // A late receipt can still update the save after the dialog closed.
+        const next = inSector?.() ? { w, msg } : null;
+        setWandererDialog(open => open === pending ? next : open);
     }
     function startPatrolFight(w: Wanderer) {
         if (selectedSector == null) return;
@@ -1408,56 +1301,51 @@ function WorldMapContent({
     // The first sector holds more tracks; the second holds a wild pet that goes
     // straight into the wild-binding capture battle. The server owns the route.
     async function followTracker(w: Wanderer) {
-        setWandererDialog({ w, busy: true });
-        const data = await postWandererService({ action: "tracker-trail-start", playerName: character.name, sector: selectedSector ?? 0, wandererId: w.id, wandererName: w.name });
-        if (data.ok && data.trail) {
-            const trail = data.trail;
-            coolWanderer(w.id);
-            // The server wrote the save: adopt its version before patching the
-            // local copy, or the next autosave is stale and hits a 409.
-            if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev ? ({ ...prev, activeTrackerTrail: trail }) : prev);
-            setWandererDialog({ w, msg: `${w.name} kneels over the prints. "It went toward ${sectorRegionName(trail.sectors[0])}. Meet me in sector ${trail.sectors[0]}, and move quickly. Tracks don't stay fresh for long."` });
-        } else if (data.reason === "busy" && data.trail) {
-            setWandererDialog({ w, msg: `"You're already following a trail. Finish it in sector ${trackerTrailNextSector(data.trail)}, or give it up, before I find you another."` });
-        } else if (data.reason === "cooldown") {
-            coolWanderer(w.id);
-            setWandererDialog({ w, msg: WANDERER_GONE });
-        } else {
-            setWandererDialog({ w, msg: data.error ?? "They study the dirt a while, then shake their head. The tracks are too old to follow." });
-        }
+        await roadService(w, "tracker-trail-start", { wandererName: w.name }, data => {
+            if (data.ok && data.trail) {
+                const sector = trackerTrailNextSector(data.trail);
+                return `${w.name} kneels over the prints. "It went toward ${sectorRegionName(sector)}. Meet me in sector ${sector}, and move quickly. Tracks don't stay fresh for long."`;
+            }
+            if (data.reason === "busy" && data.trail) return `"You're already following a trail. Finish it in sector ${trackerTrailNextSector(data.trail)}, or give it up, before I find you another."`;
+            return "They study the dirt a while, then shake their head. The tracks are too old to follow.";
+        });
     }
-    // The pet at the end of a trail, while its capture battle is open.
     const petEncounterTrailId = useRef("");
-    async function abandonTrackerTrail(w?: Wanderer, quiet = false) {
+    async function abandonTrackerTrail(w?: Wanderer, trailId = character.activeTrackerTrail?.id) {
         const trail = character.activeTrackerTrail;
-        if (!trail) return;
-        const data = await postWandererService({ action: "tracker-trail-abandon", playerName: character.name, trailId: trail.id });
-        if (data.reason === "in-battle") {
-            if (w && !quiet) setWandererDialog({ w, msg: "The beast is still out there waiting for you. Finish that encounter first." });
-            return;
-        }
-        if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev && prev.activeTrackerTrail?.id === trail.id ? ({ ...prev, activeTrackerTrail: null }) : prev);
-        if (w && !quiet) setWandererDialog({ w, msg: `${trail.giver} shrugs. "Another day, then. The road always has more tracks."` });
+        if (!trail || trail.id !== trailId || (w && w.id !== `trackertrail-${trail.id}-${trail.step}`)) return;
+        await roadService(w, "tracker-trail-abandon", { trailId }, data => {
+            if (data.reason === "in-battle") return "The beast is still out there waiting for you. Finish that encounter first.";
+            return data.ok ? `${trail.giver} shrugs. "Another day, then. The road always has more tracks."` : "Unable to leave the trail. Check your current tracks.";
+        });
     }
     async function followTrackerTrail(w: Wanderer) {
         const trail = character.activeTrackerTrail;
-        if (!trail || selectedSector == null) return;
-        setWandererDialog({ w, busy: true });
+        if (!trail || selectedSector == null || w.id !== `trackertrail-${trail.id}-${trail.step}`) return;
         if (trail.step === 0) {
-            const data = await postWandererService({ action: "tracker-trail-step", playerName: character.name, sector: selectedSector, trailId: trail.id });
-            if (data.ok && data.trail) {
-                const next = data.trail;
-                if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev ? ({ ...prev, activeTrackerTrail: next }) : prev);
-                setWandererDialog({ w, msg: `${w.name} points down the road. "It's headed for ${sectorRegionName(next.sectors[1])}. Sector ${next.sectors[1]}. That's where it's resting."` });
-            } else if (data.reason === "expired" || data.reason === "none") {
-                if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev ? ({ ...prev, activeTrackerTrail: null }) : prev);
-                setWandererDialog({ w, msg: "Rain and wind have wiped the prints away. This trail has gone cold." });
-            } else {
-                setWandererDialog({ w, msg: data.error ?? "You lose the tracks in the brush. Try again in a moment." });
-            }
+            await roadService(w, "tracker-trail-step", { trailId: trail.id }, data => {
+                if (data.ok && data.trail) {
+                    const sector = data.trail.sectors[1];
+                    return `${w.name} points down the road. "It's headed for ${sectorRegionName(sector)}. Sector ${sector}. That's where it's resting."`;
+                }
+                return data.reason === "expired" || data.reason === "none"
+                    ? "Rain and wind have wiped the prints away. This trail has gone cold."
+                    : "You lose the tracks in the brush. Try again in a moment.";
+            });
             return;
         }
+        const current = captureSectorAction(selectedSector);
+        if (!current() || pendingServices.current.has(trail.id)) return;
+        const pending = { w, busy: true };
+        wandererChoiceRef.current = pending;
+        setWandererDialog(pending);
+        pendingServices.current.add(trail.id);
         const found = await startWildPetEncounter(character.name, selectedSector, trail.requestId, undefined, trail.id);
+        pendingServices.current.delete(trail.id);
+        if (!current() || wandererChoiceRef.current !== pending) {
+            setWandererDialog(open => open === pending ? null : open);
+            return;
+        }
         if (found.kind === "hit") {
             setWandererDialog(null);
             petEncounterTrailId.current = trail.id;
@@ -1470,8 +1358,8 @@ function WorldMapContent({
             return;
         }
         if (found.kind === "resolved" || found.kind === "miss" || found.reason === "trail-cold") {
-            await abandonTrackerTrail(undefined, true);
-            setWandererDialog({ w, msg: found.kind === "blocked" ? "The beast is gone. This trail has gone cold." : "The beast has already slipped away. This trail is finished." });
+            await abandonTrackerTrail(undefined, trail.id);
+            setWandererDialog(open => open === pending ? { w, msg: found.kind === "blocked" ? "The beast is gone. This trail has gone cold." : "The beast has already slipped away. This trail is finished." } : open);
             return;
         }
         setWandererDialog({ w, msg: wildPetEncounterFailureMessage(found) });
@@ -1502,18 +1390,21 @@ function WorldMapContent({
             setWandererDialog(null);
             return;
         }
+        // An older board poll must not restore a contract the server just
+        // removed or replaced. Failed polls leave the last confirmed board.
+        if (gate.ok || gate.reason === "no-bounty" || gate.reason === "stale-hunter") bountyRead.current++;
         if (!gate.ok) {
             if (gate.reason === "no-bounty") {
-                setBountyBoard(prev => prev.filter(b => b.target.trim().toLowerCase() !== character.name.trim().toLowerCase()));
+                setBountyBoard(prev => prev.filter(b => !bountyTargets(b, character.name)));
                 setWandererDialog({ w, msg: "The hunter checks the board slip, curses, and walks away. The bounty is gone." });
             } else if (gate.reason === "stale-hunter" && gate.bounty) {
                 const currentBounty = gate.bounty;
-                setBountyBoard(prev => [...prev.filter(b => b.target.trim().toLowerCase() !== character.name.trim().toLowerCase()), currentBounty]);
+                setBountyBoard(prev => [...prev.filter(b => !bountyTargets(b, character.name)), currentBounty]);
                 setWandererDialog({ w, msg: "The bounty changed. This hunter's contract is out of date." });
             } else if (gate.reason === "cooldown") {
                 const until = gate.cooldownUntil;
                 if (until && until > serverNow()) {
-                    updateCharacter(prev => prev ? { ...prev, wandererCooldowns: { ...prev.wandererCooldowns, [w.id]: Math.max(prev.wandererCooldowns?.[w.id] ?? 0, until) } } : prev);
+                    updateCharacter(prev => prev?.name === character.name ? { ...prev, wandererCooldowns: { ...prev.wandererCooldowns, [w.id]: Math.max(prev.wandererCooldowns?.[w.id] ?? 0, until) } } : prev);
                 }
                 setWandererDialog({ w, msg: "The hunter has withdrawn for now." });
             } else {
@@ -1521,9 +1412,9 @@ function WorldMapContent({
             }
             return;
         }
-        const amount = w.bountyAmount ?? gate.bounty?.amount ?? selfBounty?.amount ?? 0;
+        const amount = gate.bounty.amount;
         const lvl = contractHunterLevel(character.level, amount); // the server settles the fight from the same function
-        const ai = makeBuiltinAi(`bounty-ai-${w.id}`, w.name, "BH", lvl, "Bounty Board", [], Math.min(18, 8 + Math.floor(amount / 100_000)), undefined, "boss");
+        const ai = makeBuiltinAi(`bounty-ai-${w.id}`, w.name, "BH", lvl, "Bounty Board", [], contractHunterPower(amount), undefined, "boss");
         ai.image = wandererAvatar("bountyHunter");
         const admission = mutationAvailability();
         if (!capabilityAdmissionAllowed(admission)) {
@@ -1552,60 +1443,48 @@ function WorldMapContent({
         const ai = stage >= 3 ? buildBossAi(character.level + 3) : buildRobberAi(character.level + stage, `amb${stage}`, stage);
         launchWorldMapFight(ai, sector, { kind: "wanderer-ambush", sourceId: "wanderer-ambush", sector, stage, chainId });
     }
-    async function claimAmbushReward(recovering = false): Promise<boolean> {
-        let failure = ambushRewardFailureMessage();
+    const ambushOwner = useRef<object | null>(null);
+    useLayoutEffect(() => {
+        ambushOwner.current = {};
+        return () => { ambushOwner.current = null; };
+    }, [character.name]);
+
+    async function claimAmbushReward(context: WorldAiFightContext, recovering = false): Promise<boolean> {
+        const owner = ambushOwner.current;
+        if (!owner || !context.chainId || !context.finalStage || context.stage !== 3) return false;
+        const notice = (message: string) => setTimeout(() => {
+            if (owner === ambushOwner.current) alert(message);
+        }, 40);
         try {
-            const res = await fetch("/api/sector/wanderer-ambush", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "claim", playerName: character.name }) });
-            const d = await res.json().catch(() => null) as { ok?: boolean; reason?: string; error?: string; reward?: { ryo: number; fateShards: number; boneCharms: number }; character?: Character; _saveVersion?: number } | null;
-            failure = ambushRewardFailureMessage(d, res.status);
-            if (res.ok && d?.ok && d.reward && d.character) {
-                onVersionedCharacter(d.character, d._saveVersion); // Paid even if refused as stale: report it claimed so the marker clears.
+            const d = await collectAmbushReward(character.name, context);
+            if (owner !== ambushOwner.current) return false;
+            if (!takeAmbushResult(d)) return true;
+            onVersionedCharacter(d.character, d._saveVersion); // A newer save may already include this payment.
+            if (!d.replayed) {
                 const parts = [`${d.reward.ryo} ryo`];
                 if (d.reward.fateShards > 0) parts.push(`${d.reward.fateShards} fate shard${d.reward.fateShards === 1 ? "" : "s"}`);
                 if (d.reward.boneCharms > 0) parts.push(`${d.reward.boneCharms} bone charm${d.reward.boneCharms === 1 ? "" : "s"}`);
-                setTimeout(() => alert(`${recovering ? "Recovered battle result: " :"You overwhelmed the bandits and felled their warlord! Loot: "}${parts.join(", ")}.`), 40);
-                return true;
-            }
-        } catch { /* fall through to the no-loot message */ }
-        if (!recovering) setTimeout(() => alert(failure), 40);
-        return false;
+                notice(`${recovering ? "Recovered battle result: " : "You overwhelmed the bandits and felled their warlord! Loot: "}${parts.join(", ")}.`);
+            } else if (!recovering) notice("This ambush reward was already collected.");
+            return true;
+        } catch (error) {
+            if (!recovering) notice(error instanceof Error && !(error instanceof TypeError) && error.name === "Error"
+                ? error.message : ambushRewardFailureMessage());
+            return false;
+        }
     }
 
-    function clearPendingWorldFollowUp(context: WandererFightSettlement["worldContext"]): void {
-        try {
-            const raw = localStorage.getItem(WANDERER_PENDING_KEY);
-            if (!raw) return;
-            const current = JSON.parse(raw) as WandererFightPresentation;
-            if (current.sourceId === context.sourceId
-                && Number(current.stage) === context.stage
-                && Number(current.sector) === context.sector) {
-                localStorage.removeItem(WANDERER_PENDING_KEY);
-            }
-        } catch { /* private mode has no local recovery marker */ }
+    function clearPendingWorldFollowUp(context: WandererFightSettlement["worldContext"], pending: WandererFightPresentation): void {
+        clearWandererFightPending(character.name, context, pending.at);
     }
 
     async function syncHuntTrailAfterPack(missionId: string) {
         const state = await postWorldHunt({ playerName: character.name, action: "state", missionId });
-        if (!state.ok) return null;
-        if (state.character) {
-            if (!onVersionedCharacter(state.character, state._saveVersion)) return null;
-        } else if (onServerVersion?.(state._saveVersion) === false) {
-            return null;
-        }
-        if (state.acceptedMissionIds) setAcceptedMissionIds(state.acceptedMissionIds);
-        adoptHuntProgressMirror(missionId, state.state, state.missionProgress);
-        setAuthoritativeHuntStates((current) => {
-            if (!state.state) {
-                const next = { ...current };
-                delete next[missionId];
-                return next;
-            }
-            return { ...current, [missionId]: state.state };
-        });
-        return state.state ?? null;
+        return state.ok && adoptHuntTrail(missionId, state) ? state.state ?? null : null;
     }
 
     function resolveWandererFight(p: WandererFightPresentation, settlement: WandererFightSettlement) {
+        if (!matchesWandererFightPending(p, character.name, settlement.worldContext)) return;
         const won = settlement.outcome === "win", brokeAway = aiFightBrokeAway(settlement);
         const context = settlement.worldContext;
         if (p.mode === "patrol") {
@@ -1637,8 +1516,8 @@ function WorldMapContent({
             if (typeof context.nextStage === "number" && context.chainId && !context.finalStage) {
                 launchAmbushStage(context.nextStage, context.sector, context.chainId);
             } else {
-                void claimAmbushReward().then((claimed) => {
-                    if (claimed) clearPendingWorldFollowUp(context);
+                void claimAmbushReward(context).then((claimed) => {
+                    if (claimed) clearPendingWorldFollowUp(context, p);
                 });
             }
             return;
@@ -1680,11 +1559,7 @@ function WorldMapContent({
                 // Presentation mirror only. The claim remains gated by the sealed
                 // hunt-target WIN receipt written by report-ai-fight.
                 setMissionProgress((current) => ({ ...current, [mission.id]: mission.exploreCount }));
-                setAuthoritativeHuntStates((current) => {
-                    const next = { ...current };
-                    delete next[mission.id];
-                    return next;
-                });
+                clearHuntTrail(mission.id);
                 setTimeout(() => alert(`${context.displayName} is down. Return to the Shinobi Outpost and turn in the contract for your reward.`), 40);
             } else if (!won) {
                 setTimeout(() => alert(brokeAway ? `You broke off the hunt. The trail to ${context.displayName} stays hot for a rematch.` : `${context.displayName} escaped. The final trail stays hot for a rematch.`), 40);
@@ -1692,34 +1567,30 @@ function WorldMapContent({
             return;
         }
         if (p.mode === "questboss") {
-            // A Quest Book boss stage. On a win the foe-kill counter ticked, so ask
-            // the server to advance the epic (it re-checks the sealed baseline). On a
-            // loss the epic is NOT lost — the player can retry from the journal.
             if (won) {
-                const authoritativeEpic = settlement.character?.activeQuestbook ?? character.activeQuestbook;
-                const stage = questbookStage(context.sourceId, context.stage);
-                const proofRows = ((settlement.character as Character & {
-                    worldAiContextWins?: Array<{ kind?: string; sourceId?: string; stage?: number; sealVersion?: string; proofId?: string }>;
-                } | null | undefined)?.worldAiContextWins ?? []);
-                const waveWins = Math.max(1, proofRows.filter((entry) => entry.kind === "questbook-boss"
-                    && entry.sourceId === context.sourceId
-                    && Number(entry.stage) === context.stage
-                    && entry.sealVersion === context.sealVersion
-                    && !!entry.proofId).length);
+                const current = character.activeQuestbook;
+                const authoritativeEpic = settlement.character?.activeQuestbook ?? current;
                 if (authoritativeEpic?.id === context.sourceId && authoritativeEpic.stage > context.stage) {
                     setTimeout(() => alert("Stage cleared. The next chapter of your epic opens."), 40);
-                    clearPendingWorldFollowUp(context);
+                    clearPendingWorldFollowUp(context, p);
                     return;
                 }
-                if (authoritativeEpic?.id === context.sourceId
-                    && authoritativeEpic.stage === context.stage
-                    && stage && waveWins < Math.max(1, stage.count)) {
+                if (!current || current.id !== context.sourceId || current.stage !== context.stage
+                    || (context.sealVersion && !context.sealVersion.startsWith(`${current.id}:${current.stage}:${current.baseline}:`))) {
+                    clearPendingWorldFollowUp(context, p);
+                    return;
+                }
+                const stage = questbookStage(context.sourceId, context.stage);
+                const waveWins = Math.max(1, worldContextWinProofCount(settlement.character ?? character, {
+                    kind: "questbook-boss", sourceId: context.sourceId, stage: context.stage, sealVersion: context.sealVersion ?? "",
+                }));
+                if (stage && waveWins < Math.max(1, stage.count)) {
                     setTimeout(() => alert(`Boss wave recorded: ${waveWins}/${stage.count}. The next wave is ready.`), 40);
-                    clearPendingWorldFollowUp(context);
+                    clearPendingWorldFollowUp(context, p);
                     return;
                 }
                 void advanceEpic(true).then((advanced) => {
-                    if (advanced) clearPendingWorldFollowUp(context);
+                    if (advanced) clearPendingWorldFollowUp(context, p);
                 });
             }
             else { setTimeout(() => alert(brokeAway ? "You left the fight. Your quest is still active. Try again when you are ready." : "You lost the fight. Your quest is still active. Rest, then try again."), 40); }
@@ -1730,12 +1601,16 @@ function WorldMapContent({
             if (won) {
                 const authoritativeReckoning = settlement.character?.activeStoryReckoning ?? character.activeStoryReckoning;
                 if (authoritativeReckoning?.id === context.sourceId && authoritativeReckoning.stage === "return") {
-                    setTimeout(() => alert(`You recovered ${arc.task.targetName}. Return to ${arc.npcName} at the outskirts.`), 40);
-                    clearPendingWorldFollowUp(context);
+                    setTimeout(() => alert(storyReckoningRecovered(arc)), 40);
+                    clearPendingWorldFollowUp(context, p);
+                    return;
+                }
+                if (character.activeStoryReckoning?.id !== context.sourceId) {
+                    clearPendingWorldFollowUp(context, p);
                     return;
                 }
                 void handleStoryReckoningReport(arc, false).then((reported) => {
-                    if (reported) clearPendingWorldFollowUp(context);
+                    if (reported) clearPendingWorldFollowUp(context, p);
                 });
             }
             else { setTimeout(() => alert(`${arc.task.targetName} still holds the road. Rest, then try the reckoning again.`), 40); }
@@ -1753,39 +1628,33 @@ function WorldMapContent({
             displayName: pending.name ?? pending.hunterName ?? "World encounter",
             ...(kind === "wanderer-ambush" && pending.stage >= 3 ? { finalStage: true } : {}),
             ...(pending.missionId ? { missionId: pending.missionId } : {}),
+            ...(pending.chainId ? { chainId: pending.chainId } : {}),
         };
     }
 
     async function recoverUnstampedWorldFollowUp(pending: WandererFightPresentation): Promise<void> {
-        if (pending.playerName.trim().toLowerCase() !== character.name.trim().toLowerCase()) return;
-        if (Date.now() - (pending.at || 0) > 30 * 60 * 1000) return;
+        if (!isRecentWorldFight(pending)) return;
         const context = pendingFollowUpContext(pending);
-        if (!context) return;
+        if (!context || !matchesWandererFightPending(pending, character.name, context)) return;
 
         if (pending.mode === "ambush" && pending.stage >= 3) {
-            if (await claimAmbushReward(true)) clearPendingWorldFollowUp(context);
+            if (await claimAmbushReward(context, true)) clearPendingWorldFollowUp(context, pending);
             return;
         }
         if (pending.mode === "questboss") {
             const epic = character.activeQuestbook;
-            if (!epic || epic.id !== pending.sourceId || epic.stage > pending.stage) {
-                clearPendingWorldFollowUp(context);
+            if (!epic || epic.id !== pending.sourceId || epic.stage !== pending.stage) {
+                clearPendingWorldFollowUp(context, pending);
                 return;
             }
-            const proofs = ((character as Character & {
-                worldAiContextWins?: Array<{ kind?: string; sourceId?: string; stage?: number; at?: number; proofId?: string }>;
-            }).worldAiContextWins ?? []).filter((entry) => entry.kind === "questbook-boss"
-                && entry.sourceId === pending.sourceId
-                && Number(entry.stage) === pending.stage
-                && Number(entry.at) >= pending.at
-                && !!entry.proofId);
-            if (proofs.length === 0) return;
+            const waveWins = questbookBossWins(character, epic, pending.at);
+            if (waveWins === 0) return;
             const stage = questbookStage(pending.sourceId, pending.stage);
-            if (stage && proofs.length < Math.max(1, stage.count)) {
-                clearPendingWorldFollowUp(context);
+            if (stage && waveWins < Math.max(1, stage.count)) {
+                clearPendingWorldFollowUp(context, pending);
                 return;
             }
-            if (await advanceEpic(true)) clearPendingWorldFollowUp(context);
+            if (await advanceEpic(true)) clearPendingWorldFollowUp(context, pending);
             return;
         }
         if (pending.mode === "storyReckoning") {
@@ -1793,7 +1662,7 @@ function WorldMapContent({
             if (!arc) return;
             const active = character.activeStoryReckoning;
             if (!active || active.id !== pending.sourceId || active.stage === "return") {
-                clearPendingWorldFollowUp(context);
+                clearPendingWorldFollowUp(context, pending);
                 return;
             }
             const proved = ((character as Character & {
@@ -1804,60 +1673,61 @@ function WorldMapContent({
                 && Number(entry.at) >= pending.at
                 && !!entry.proofId);
             if (!proved) return;
-            if (await handleStoryReckoningReport(arc, false, true)) clearPendingWorldFollowUp(context);
+            if (await handleStoryReckoningReport(arc, false, true)) clearPendingWorldFollowUp(context, pending);
         }
     }
 
     const worldFightResolverRef = useRef(resolveWandererFight);
     useLayoutEffect(() => { worldFightResolverRef.current = resolveWandererFight; });
-    // The token-sealed report publishes the result live. localStorage is only the
-    // presentation/chain recovery record; it never supplies an outcome.
+    // A remount or account change must retire a queued callback. The server
+    // verifies progress again when we resume a stored confirmation.
     useEffect(() => {
+        const recoveredElsewhere = watchAmbushRecovery(character.name);
+        let followUp: number | undefined;
         function consume(settlement: WandererFightSettlement) {
             if (!settlement?.worldContext) return;
             const context = settlement.worldContext;
-            let stored: WandererFightPresentation | null = null;
-            try {
-                const raw = localStorage.getItem(WANDERER_PENDING_KEY);
-                if (raw) stored = JSON.parse(raw) as WandererFightPresentation;
-            } catch { /* private mode: derive presentation from the server seal */ }
-            const settledName = settlement.character?.name ?? stored?.playerName ?? "";
-            if (!settledName || settledName.trim().toLowerCase() !== character.name.trim().toLowerCase()) return;
-            if (!settlement.character && stored && Date.now() - (stored.at || 0) > 30 * 60 * 1000) return;
-            const storedMatchesSeal = stored
-                && WORLD_FIGHT_KIND_BY_MODE[stored.mode] === context.kind
-                && stored.sourceId === context.sourceId
-                && Number(stored.stage) === context.stage
-                && Number(stored.sector) === context.sector
-                && Date.now() - (stored.at || 0) <= 30 * 60 * 1000;
-            const p = storedMatchesSeal
-                ? stored!
-                : wandererFightPresentationFromContext(settledName, context);
-            if (!worldFightNeedsDurableFollowUp(settlement)) {
-                try { localStorage.removeItem(WANDERER_PENDING_KEY); } catch { /* private mode */ }
-            }
+            const stored = readPendingWorldFight();
+            const p = settledWandererPresentation(character.name, settlement, stored);
+            if (!p) return;
             // AiFightHost commits the returned character just before publishing.
             // Defer the presentation callback one task so this ref points at the
             // render carrying that authoritative quest/hunt/account state.
-            window.setTimeout(() => worldFightResolverRef.current(p, settlement), 0);
+            window.clearTimeout(followUp);
+            followUp = window.setTimeout(() => {
+                if (stored === p && !worldFightNeedsDurableFollowUp(settlement)) clearPendingWorldFollowUp(context, p);
+                if (p.mode === "ambush" && recoveredElsewhere(context)) return;
+                worldFightResolverRef.current(p, settlement);
+            }, 0);
         }
         const onSettled = (event: Event) => consume((event as CustomEvent<WandererFightSettlement>).detail);
         window.addEventListener(WANDERER_FIGHT_SETTLED_EVENT, onSettled);
-        try {
-            const raw = localStorage.getItem(WANDERER_PENDING_KEY);
-            if (raw) {
-                const pending = JSON.parse(raw) as WandererFightPresentation & { settlement?: WandererFightSettlement };
-                if (pending.settlement) consume(pending.settlement);
-                else void recoverUnstampedWorldFollowUp(pending);
-            }
-        } catch { /* private mode */ }
-        return () => window.removeEventListener(WANDERER_FIGHT_SETTLED_EVENT, onSettled);
+        const pending = readPendingWorldFight();
+        if (pending && isRecentWorldFight(pending)) {
+            if (pending.settlement) consume(pending.settlement);
+            else followUp = window.setTimeout(() => {
+                if (pending.mode === "ambush" && recoveredElsewhere(pending)) return;
+                void recoverUnstampedWorldFollowUp(pending);
+            }, 0);
+        }
+        return () => {
+            window.clearTimeout(followUp);
+            window.removeEventListener(WANDERER_FIGHT_SETTLED_EVENT, onSettled);
+        };
     }, [character.name]);
     // Wanderer interaction dialog. `nemesis` flags a bandit encounter that's
     // actually your returning rival. The dialog is the only UI; rewards are
     // server-authoritative.
     const [wandererDialog, setWandererDialog] = useState<WorldWandererDialogState | null>(null);
     const academyBear = useAcademyBearOnMap(sectorPlayerPos);
+    if (wandererDialog && !wandererDialog.busy && !wandererDialog.msg) {
+        const { w } = wandererDialog;
+        if (w.verb === "bountyHunter" && !bountyHunterWanderers.some(hunter => hunter.id === w.id)) {
+            setWandererDialog({ w, msg: "The contract is no longer active. The hunter moves on." });
+        } else if (w.expiresAt != null && roadNow > w.expiresAt && (w.verb === "courier" || w.verb === "trackerTrail")) {
+            setWandererDialog({ w, msg: w.verb === "courier" ? "The delivery window has closed." : "The trail has gone cold." });
+        }
+    }
     const wandererChoiceRef = useRef<WorldWandererDialogState | null>(null);
     useLayoutEffect(() => { wandererChoiceRef.current = wandererDialog; }, [wandererDialog]);
     useLayoutEffect(() => {
@@ -1985,7 +1855,8 @@ function WorldMapContent({
             return;
         }
         // Every wanderer opens a dialog first, with Fight/Flee for hostile encounters.
-        const encounter = ordinaryWandererEncounter(w, character.level, selectedSector);
+        const encounter = w.archetype === "bandit" && banditAmbushReady(character.robberStreak)
+            ? null : ordinaryWandererEncounter(w, character.level, selectedSector);
         setWandererDialog({ w: encounter ? { ...w, level: encounter.level, avatarImage: ordinaryPvePortrait(encounter) } : w, standingLine: react?.line, ...(encounter ? { encounter } : {}) });
     }
     // Merc Fight resolves server-side; road Flee is priced and the server owns cooldowns.
@@ -1995,17 +1866,26 @@ function WorldMapContent({
             return;
         }
         const sec = selectedSector;
-        if (sec == null) return;
-        const village = (character.village ?? "").trim();
-        coolWanderer(w.id, MERC_CLIENT_HIDE_MS);
-        setWandererDialog({ w, busy: true, msg: "⚔ A mercenary closes in…" });
-        try {
-            const msg = mercEngageMessage(await engageMerc(character.name, village, sec, w.id));
-            setWandererDialog({ w, msg });
-            if (village) void fetchSectorRoster(character.name, village, sec).then(r => setMercRoster({ sector: sec, mercs: r.mercs, contest: r.contest })).catch(() => { /* best-effort refresh */ });
-        } catch {
-            setWandererDialog({ w, msg: "You couldn't reach the contract board." });
+        const visit = mercVisit.current;
+        const isCurrent = sec == null ? null : captureSectorAction(sec);
+        if (!visit || !isCurrent?.()) {
+            setWandererDialog({ w, msg: "This patrol is no longer in reach." });
+            return;
         }
+        const fight = visit.engage(w.id);
+        if (!fight) return;
+        const pending = { w, busy: true, msg: "⚔ A mercenary closes in…" };
+        setWandererDialog(pending);
+        const result = await fight;
+        if (mercVisit.current !== visit || !isCurrent()) {
+            setWandererDialog(current => current === pending ? null : current);
+            return;
+        }
+        if (result.ok) {
+            coolWanderer(w.id, MERC_CLIENT_HIDE_MS);
+            setMercRoster(prev => ({ ...prev, mercs: [] }));
+        }
+        setWandererDialog(current => current === pending ? { w, msg: mercEngageMessage(result) } : current);
     }
     // Closing the dialog. A hostile that has caught you is never waved off here:
     // it is fought, paid off (bandits), or fled (other hostiles), so Escape does
@@ -2048,44 +1928,17 @@ function WorldMapContent({
     }
     const { traces: sectorTraces, setTraces: setSectorTraces, modal: tracesModal, setModal: setTracesModal, open: openSectorTraces, lifeProps: lifeTracesProps } = useSectorTraces(selectedSector, character.name,followTracker);
     async function claimWandererGift(w: Wanderer) {
-        setWandererDialog({ w, busy: true });
-        try {
-            const res = await fetch("/api/sector/wanderer-gift", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ playerName: character.name, sector: selectedSector ?? 0, wandererId: w.id }),
-            });
-            const data = await res.json() as {
-                ok?: boolean; reason?: string;
-                gift?: { ryo: number; fateShards: number; boneCharms: number };
-                totals?: { ryo: number; fateShards: number; boneCharms: number };
-            };
-            // Only a REAL answer retires the road keeper. This used to run
-            // unconditionally, so any rejected request — a 5xx, a dropped
-            // connection, or the wild-field presence gate refusing a request
-            // sent before presence settled — burned the encounter for hours
-            // even though nothing was given. A refusal must cost the player
-            // nothing; the server's own "nothing left" / "cooldown" answers
-            // still arrive as 200 and retire it as before.
-            if (res.ok) coolWanderer(w.id);
-            if (data.ok && data.gift && data.totals) {
-                updateCharacter(prev => prev ? ({ ...prev, ryo: data.totals!.ryo, fateShards: data.totals!.fateShards, boneCharms: data.totals!.boneCharms }) : prev);
-                const parts = [`${data.gift.ryo} ryo`];
-                if (data.gift.fateShards > 0) parts.push(`${data.gift.fateShards} fate shard${data.gift.fateShards === 1 ? "" : "s"}`);
-                if (data.gift.boneCharms > 0) parts.push(`${data.gift.boneCharms} bone charm${data.gift.boneCharms === 1 ? "" : "s"}`);
-                setWandererDialog({ w, msg: `${w.name} presses a small bundle into your hand: ${parts.join(", ")}.` });
-            } else if (data.reason === "daily-cap") {
-                setWandererDialog({ w, msg: "“I've nothing left to give today, friend.”" });
-            } else if (data.reason === "cooldown") {
-                setWandererDialog({ w, msg: WANDERER_GONE });
-            } else if (data.reason === "invalid-wanderer") {
-                setWandererDialog({ w, msg: "The road shifts; this wanderer is no longer here." });
-            } else {
-                setWandererDialog({ w, msg: "They turn away, empty-handed." });
+        await roadService(w, "gift", {}, data => {
+            if (data.ok && data.gift) {
+                const { ryo, fateShards, boneCharms } = data.gift;
+                const parts = [`${ryo} ryo`];
+                if (fateShards > 0) parts.push(`${fateShards} fate shard${fateShards === 1 ? "" : "s"}`);
+                if (boneCharms > 0) parts.push(`${boneCharms} bone charm${boneCharms === 1 ? "" : "s"}`);
+                return `${w.name} presses a small bundle into your hand: ${parts.join(", ")}.`;
             }
-        } catch {
-            setWandererDialog({ w, msg: "You couldn't reach them." });
-        }
+            if (data.reason === "daily-cap") return "“I've nothing left to give today, friend.”";
+            return data.reason === "invalid-wanderer" ? "The road shifts. This wanderer is no longer here." : "They turn away, empty-handed.";
+        });
     }
     function startWandererPetDuel(w: Wanderer) {
         // Keep the challenge on the road when there is no team to field.
@@ -2134,21 +1987,21 @@ function WorldMapContent({
         setWandererDialog(null);
         setScreen("shinobiTiles");
     }
+    const questChanged = "This quest has changed. Check your journal for the current stage.";
     async function acceptWandererQuest(w: Wanderer, defOverride?: EmissaryQuestDef) {
         // Same locked-objective filter the offer text uses, so the accepted id can
         // never be the card/pet quest a sealed player was never shown.
         const def = defOverride ?? questForWanderer(w, lockedQuestMetrics(character));
         setWandererDialog({ w, busy: true });
         try {
-            const res = await fetch("/api/sector/wanderer-quest", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "accept", playerName: character.name, questId: def.id, sector: selectedSector ?? 0, wandererId: w.id }),
-            });
-            const data = await res.json() as { ok?: boolean; reason?: string; baseline?: number; target?: number };
+            const data = await postWandererQuest(character, "accept", selectedSector ?? 0, w.id, def.id);
+            if (data.character) onVersionedCharacter(data.character, data._saveVersion);
             if (data.ok && typeof data.baseline === "number") {
                 coolNaturalWanderer(w);
-                updateCharacter(prev => prev ? ({ ...prev, activeWandererQuest: { id: def.id, target: def.target, baseline: data.baseline! } }) : prev);
+                if (!data.character && onServerVersion?.(data._saveVersion) !== false) {
+                    updateCharacter(prev => prev && prev.name === character.name
+                        ? { ...prev, activeWandererQuest: { id: def.id, target: def.target, baseline: data.baseline! } } : prev);
+                }
                 setWandererDialog({ w, msg: `Quest accepted: ${def.label.toLowerCase()}. Report to a road sage or the Errand Clerk at 50. Use Find people on the map.` });
             } else if (data.reason === "busy") {
                 setWandererDialog({ w, msg: "“Finish the task you already carry first.”" });
@@ -2165,17 +2018,14 @@ function WorldMapContent({
     async function claimWandererQuest(w: Wanderer) {
         setWandererDialog({ w, busy: true });
         try {
-            const res = await fetch("/api/sector/wanderer-quest", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "claim", playerName: character.name, sector: selectedSector ?? 0, wandererId: w.id }),
-            });
-            const data = await res.json() as { ok?: boolean; reason?: string; ryo?: number; totalRyo?: number; character?: Character; _saveVersion?: number };
+            const data = await postWandererQuest(character, "claim", selectedSector ?? 0, w.id);
             if (data.character) onVersionedCharacter(data.character, data._saveVersion); // A stale refusal must not leave the dialog busy.
             if (data.ok && typeof data.totalRyo === "number") {
                 coolNaturalWanderer(w);
                 if (!data.character && onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev && prev.name === character.name ? ({ ...prev, ryo: data.totalRyo!, activeWandererQuest: null }) : prev);
                 setWandererDialog({ w, msg: `“Well done.” You receive ${data.ryo} ryo.` });
+            } else if (data.reason === "changed") {
+                setWandererDialog({ w, msg: questChanged });
             } else if (data.reason === "incomplete") {
                 setWandererDialog({ w, msg: "“Not yet. The roads are still dangerous.”" });
             } else if (data.reason === "cooldown") {
@@ -2188,26 +2038,23 @@ function WorldMapContent({
             setWandererDialog({ w, msg: "You couldn't reach them." });
         }
     }
-    // ── Quest Book (multi-stage epics) ───────────────────────────────────────
-    // Reuses the wanderer art for the bestiary foes (bespoke boss art is a follow-up).
     async function abandonWandererQuest(w: Wanderer) {
         if (!(await gameConfirm("Abandon this task? Your progress on it will be lost.", { danger: true, confirmLabel: "Abandon" }))) return;
         setWandererDialog({ w, busy: true });
         try {
-            const res = await fetch("/api/sector/wanderer-quest", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "abandon", playerName: character.name, sector: selectedSector }),
-            });
-            const data = await res.json() as { ok?: boolean; character?: Character; _saveVersion?: number };
-            if (!data.ok) throw new Error();
-            if (data.character) onVersionedCharacter(data.character, data._saveVersion); // Done even if refused as stale.
-            else if (onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev && prev.name === character.name ? ({ ...prev, activeWandererQuest: null }) : prev);
-            setWandererDialog({ w, msg: "You set the task down." });
+            const data = await postWandererQuest(character, "abandon", selectedSector ?? 0);
+            if (data.character) onVersionedCharacter(data.character, data._saveVersion);
+            if (data.reason === "changed") {
+                setWandererDialog({ w, msg: questChanged });
+            } else if (data.ok) {
+                if (!data.character && onServerVersion?.(data._saveVersion) !== false) updateCharacter(prev => prev && prev.name === character.name ? ({ ...prev, activeWandererQuest: null }) : prev);
+                setWandererDialog({ w, msg: "You set the task down." });
+            } else throw new Error();
         } catch {
             setWandererDialog({ w, msg: "The task could not be abandoned. Try again." });
         }
     }
+    // Multi-stage Quest Book encounters
     function epicBossPortrait(key: "bandit2" | "bandit3" | "boss" | "nemesis" | "beast"): string {
         if (key === "bandit2") return wandererRobberPortrait(1);
         if (key === "bandit3") return wandererRobberPortrait(2);
@@ -2215,138 +2062,94 @@ function WorldMapContent({
         if (key === "beast") return wandererAvatar("beast");
         return WANDERER_BOSS_PORTRAIT;
     }
+    function submitEpic(action: Parameters<typeof postQuestbook>[3], key?: string) {
+        return postQuestbook(character, updateCharacter, onServerVersion, action, key);
+    }
+    const questUnconfirmed = "Couldn't confirm the quest update. Check your journal and try again.";
+
     async function acceptEpic(w: Wanderer, questId: string) {
         setWandererDialog({ w, busy: true });
         try {
-            const res = await fetch("/api/sector/questbook", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "accept", playerName: character.name, questId }),
-            });
-            const data = await res.json() as { ok?: boolean; reason?: string; target?: number; cooldownUntil?: number; deadline?: number | null };
+            const data = await submitEpic("accept", questId);
             const entry = questbookEntry(questId);
             if (data.ok && entry) {
                 coolNaturalWanderer(w);
-                const s0 = entry.stages[0];
-                updateCharacter(prev => prev ? ({ ...prev, activeQuestbook: { id: questId, stage: 0, baseline: (prev[s0.metric] as number | undefined) ?? 0, target: s0.count, deadline: data.deadline ?? null, choices: {} } }) : prev);
                 setWandererDialog({ w, msg: `Epic begun: “${entry.title}.” Your journal is open.` });
             } else if (data.reason === "busy") {
-                setWandererDialog({ w, msg: "“Finish your current quest before taking another.”" });
+                setWandererDialog({ w, msg: data.activeQuestbook?.id === questId
+                    ? "This quest is already in your journal." : "“Finish your current quest before taking another.”" });
             } else if (data.reason === "cooldown") {
                 if (data.cooldownUntil) coolWanderer(epicCooldown(questId), Math.max(1, data.cooldownUntil - serverNow()));
                 setWandererDialog({ w, msg: data.cooldownUntil ? "You can take this quest again on " + new Date(data.cooldownUntil).toLocaleString() + "." : "This quest is still resting after your last run." });
             } else if (data.reason === "band") {
                 setWandererDialog({ w, msg: "“You need more field experience before I can give you this job.”" });
             } else {
-                setWandererDialog({ w, msg: "They reconsider, and say nothing." });
+                setWandererDialog({ w, msg: data.reason === "changed" ? questChanged : "They reconsider, and say nothing." });
             }
-        } catch { setWandererDialog({ w, msg: "You couldn't reach them." }); }
+        } catch { setWandererDialog({ w, msg: questUnconfirmed }); }
     }
+
     async function advanceEpic(auto = false): Promise<boolean> {
         try {
-            const res = await fetch("/api/sector/questbook", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "advance", playerName: character.name }),
-            });
-            const data = await res.json() as { ok?: boolean; reason?: string; stage?: number; target?: number; advanced?: boolean; readyToClaim?: boolean; progress?: number; resetToStage?: number; deadline?: number | null; _saveVersion?: number };
-            const cur = character.activeQuestbook;
-            if (data.ok && data.advanced && typeof data.stage === "number" && cur) {
-                if (data._saveVersion != null && onServerVersion?.(data._saveVersion) === false) return false;
-                const entry = questbookEntry(cur.id);
-                const st = entry?.stages[data.stage] ?? null;
-                updateCharacter(prev => {
-                    if (!prev) return prev;
-                    const baseline = st ? ((prev[st.metric] as number | undefined) ?? 0) : cur.baseline;
-                    return { ...prev, activeQuestbook: { ...cur, stage: data.stage!, baseline, target: data.target ?? cur.target, deadline: data.deadline ?? null } };
-                });
+            const data = await submitEpic("advance");
+            if (data.ok && data.advanced) {
                 setTimeout(() => alert("Stage cleared. The next chapter of your epic opens."), 40);
                 return true;
-            } else if (data.ok && data.readyToClaim) {
+            }
+            if (data.ok && data.readyToClaim) {
                 if (!auto) setTimeout(() => alert("The final deed is done. Claim your reward from the journal."), 40);
                 return true;
-            } else if (data.reason === "expired" && typeof data.resetToStage === "number" && cur) {
-                if (data._saveVersion != null && onServerVersion?.(data._saveVersion) === false) return false;
-                const entry = questbookEntry(cur.id);
-                const st = entry?.stages[data.resetToStage] ?? null;
-                updateCharacter(prev => {
-                    if (!prev) return prev;
-                    const baseline = st ? ((prev[st.metric] as number | undefined) ?? 0) : cur.baseline;
-                    return { ...prev, activeQuestbook: { ...cur, stage: data.resetToStage!, baseline, target: data.target ?? cur.target, deadline: data.deadline ?? null } };
-                });
-                setTimeout(() => alert("The bell finished ringing before you arrived. This stage has reset. You can try again."), 40);
+            }
+            if (data.reason === "expired") {
+                setTimeout(() => alert("The bell rang. Your stage has restarted."), 40);
+            } else if (data.reason === "changed" || data.reason === "none") {
+                if (!auto) alert(questChanged);
+                const cur = character.activeQuestbook;
+                return !!cur && data.activeQuestbook?.id === cur.id && data.activeQuestbook.stage > cur.stage;
             } else if (!auto && data.reason === "incomplete") {
                 alert(`Not yet. ${data.progress ?? 0} / ${data.target ?? "?"} done for this stage.`);
             }
-        } catch { if (!auto) alert("You couldn't reach the quest-giver."); }
+        } catch { if (!auto) alert(questUnconfirmed); }
         return false;
     }
     async function chooseEpicOption(w: Wanderer, optionKey: string) {
-        const cur = character.activeQuestbook;
-        if (!cur) return;
-        const curKey = questbookStage(cur.id, cur.stage)?.key ?? "";
         setWandererDialog({ w, busy: true });
         try {
-            const res = await fetch("/api/sector/questbook", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "choose", playerName: character.name, optionKey }),
-            });
-            const data = await res.json() as { ok?: boolean; reason?: string; chose?: string; advanced?: boolean; readyToClaim?: boolean; stage?: number; target?: number; deadline?: number | null };
+            const data = await submitEpic("choose", optionKey);
             if (data.ok) {
                 coolNaturalWanderer(w);
-                const nextChoices = { ...(cur.choices ?? {}), [curKey]: optionKey };
-                if (data.advanced && typeof data.stage === "number") {
-                    const entry = questbookEntry(cur.id);
-                    const st = entry?.stages[data.stage] ?? null;
-                    updateCharacter(prev => {
-                        if (!prev) return prev;
-                        const baseline = st ? ((prev[st.metric] as number | undefined) ?? 0) : cur.baseline;
-                        return { ...prev, activeQuestbook: { ...cur, stage: data.stage!, baseline, target: data.target ?? cur.target, deadline: data.deadline ?? null, choices: nextChoices } };
-                    });
-                } else {
-                    updateCharacter(prev => prev ? ({ ...prev, activeQuestbook: { ...cur, choices: nextChoices } }) : prev);
-                }
                 setWandererDialog({ w, msg: "Your choice is made. The path shifts." });
             } else {
-                setWandererDialog({ w, msg: "The moment passes." });
+                setWandererDialog({ w, msg: questChanged });
             }
-        } catch { setWandererDialog({ w, msg: "You couldn't reach them." }); }
+        } catch { setWandererDialog({ w, msg: questUnconfirmed }); }
     }
     async function claimEpic(w: Wanderer) {
         setWandererDialog({ w, busy: true });
         try {
-            const res = await fetch("/api/sector/questbook", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "claim", playerName: character.name }),
-            });
-            const data = await res.json() as { ok?: boolean; reason?: string; ryo?: number; totalRyo?: number; fateShards?: number; title?: string; clearedRivalry?: boolean; cooldownUntil?: number };
-            if (data.ok && typeof data.totalRyo === "number") {
+            const data = await submitEpic("claim");
+            if (data.ok) {
                 coolNaturalWanderer(w);
                 if (data.cooldownUntil && character.activeQuestbook) coolWanderer(epicCooldown(character.activeQuestbook.id), Math.max(1, data.cooldownUntil - serverNow()));
-                updateCharacter(prev => {
-                    if (!prev) return prev;
-                    const titles = prev.questTitles ?? [];
-                    const nextTitles = data.title && !titles.includes(data.title) ? [...titles, data.title] : titles;
-                    return { ...prev, ryo: data.totalRyo!, fateShards: (prev.fateShards ?? 0) + (data.fateShards ?? 0), questTitles: nextTitles, activeQuestbook: null, ...(data.clearedRivalry ? { wandererNemesis: null } : {}) };
-                });
                 const bits = [`${data.ryo} ryo`];
                 if (data.fateShards) bits.push(`${data.fateShards} fate shard${data.fateShards === 1 ? "" : "s"}`);
                 if (data.title) bits.push(`the title “${data.title}”`);
                 if (data.clearedRivalry) bits.push("and your rivalry ends at last");
-                setWandererDialog({ w, msg: `Epic complete! You earn ${bits.join(", ")}.` });
+                setWandererDialog({ w, msg: data.replayed ? "Quest complete. Your reward was already collected." : `Epic complete! You earn ${bits.join(", ")}.` });
             } else if (data.reason === "incomplete") {
                 setWandererDialog({ w, msg: "“Finish the remaining quest stages, then collect your reward.”" });
             } else {
-                setWandererDialog({ w, msg: "“You haven't accepted this quest.”" });
+                setWandererDialog({ w, msg: questChanged });
             }
-        } catch { setWandererDialog({ w, msg: "You couldn't reach them." }); }
+        } catch { setWandererDialog({ w, msg: questUnconfirmed }); }
     }
     async function abandonEpic(w: Wanderer) {
         if (!(await gameConfirm("Abandon this epic? Your progress on it will be lost.", { danger: true, confirmLabel: "Abandon" }))) return;
         setWandererDialog({ w, busy: true });
         try {
-            await fetch("/api/sector/questbook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "abandon", playerName: character.name }) });
-        } catch { /* ignore — clear locally anyway */ }
-        updateCharacter(prev => prev ? ({ ...prev, activeQuestbook: null }) : prev);
-        setWandererDialog({ w, msg: "You set the burden down." });
+            const data = await submitEpic("abandon");
+            setWandererDialog({ w, msg: data.ok ? "You set the burden down." : questChanged });
+        } catch { setWandererDialog({ w, msg: questUnconfirmed }); }
     }
     function fightEpicBoss(w: Wanderer) {
         if (selectedSector == null) return;
@@ -2404,8 +2207,7 @@ function WorldMapContent({
             setTimeout(() => alert(storyReckoningActionFailure(resp.reason, arc, "accept")), 40);
             return;
         }
-        if (resp.character) { if (!onVersionedCharacter(resp.character, resp._saveVersion)) return; }
-        else if (onServerVersion?.(resp._saveVersion) !== false) updateCharacter(prev => prev && prev.name === character.name ? ({ ...prev, activeStoryReckoning: resp.activeStoryReckoning ?? prev.activeStoryReckoning }) : prev);
+        if (!onVersionedCharacter(resp.character, resp._saveVersion)) return;
         if (arc.task.kind === "hunt") {
             launchStoryReckoningFight(arc);
         } else if (resp.character?.activeStoryReckoning?.fieldWork) {
@@ -2416,9 +2218,11 @@ function WorldMapContent({
         }
     }
     async function handleStoryReckoningReport(arc: StoryReckoning, openPayoff = false, recovering = false): Promise<boolean> {
+        const isCurrent = captureSectorAction(getWorldPosition().sector);
         const resp = await reportStoryReckoning(character.name, arc.id);
         if (!resp.ok) {
             if (resp.character && !onVersionedCharacter(resp.character, resp._saveVersion)) return false;
+            if (!isCurrent()) return false;
             if (resp.reason === "incomplete") {
                 if (!recovering) setTimeout(() => alert(`Not yet: ${resp.progress ?? 0} / ${resp.target ?? arc.task.target} complete.`), 40);
             } else if (!recovering) {
@@ -2426,62 +2230,46 @@ function WorldMapContent({
             }
             return false;
         }
-        if (resp.character) { if (!onVersionedCharacter(resp.character, resp._saveVersion)) return false; }
-        else if (onServerVersion?.(resp._saveVersion) !== false) updateCharacter(prev => prev && prev.name === character.name ? ({ ...prev, activeStoryReckoning: resp.activeStoryReckoning ?? prev.activeStoryReckoning }) : prev);
-        else return false;
+        if (!onVersionedCharacter(resp.character, resp._saveVersion)) return false;
+        if (!isCurrent()) return true;
         if (openPayoff && selectedSector != null) {
             setCreatorEventPage(0);
             setCreatorEventLine(0);
-            setSelectedCreatorEvent(storyReckoningPayoffEvent(arc, biomeForWorldSector(selectedSector), resp.character ?? character));
+            setSelectedCreatorEvent(storyReckoningPayoffEvent(arc, biomeForWorldSector(selectedSector), resp.character));
         } else {
-            setTimeout(() => alert(`${recovering ? "Recovered quest progress: " : ""}You recovered ${arc.task.targetName}. Return to ${arc.npcName} at the outskirts.`), 40);
+            setTimeout(() => alert(storyReckoningRecovered(arc, recovering)), 40);
         }
         return true;
     }
     async function handleStoryReckoningTurnIn(arc: StoryReckoning) {
+        const isCurrent = captureSectorAction(getWorldPosition().sector);
         const resp = await turnInStoryReckoning(character.name, arc.id);
         if (!resp.ok) {
             if (resp.character && !onVersionedCharacter(resp.character, resp._saveVersion)) return;
-            setTimeout(() => alert(storyReckoningActionFailure(resp.reason, arc, "turn-in")), 40);
+            if (isCurrent()) setTimeout(() => alert(storyReckoningActionFailure(resp.reason, arc, "turn-in")), 40);
             return;
         }
-        if (resp.character) { if (!onVersionedCharacter(resp.character, resp._saveVersion)) return; }
-        else if (onServerVersion?.(resp._saveVersion) !== false) updateCharacter(prev => {
-            if (!prev || prev.name !== character.name) return prev;
-            const titles = prev.questTitles ?? [];
-            const nextTitles = resp.title && !titles.includes(resp.title) ? [...titles, resp.title] : titles;
-            const traits = prev.storyTraits ?? [];
-            const nextTraits = resp.completionTrait && !traits.includes(resp.completionTrait) ? [...traits, resp.completionTrait] : traits;
-            return {
-                ...prev,
-                ryo: resp.totalRyo ?? prev.ryo,
-                fateShards: resp.totalFateShards ?? prev.fateShards,
-                questTitles: nextTitles,
-                storyTraits: nextTraits,
-                activeStoryReckoning: null,
-            };
-        });
+        if (!onVersionedCharacter(resp.character, resp._saveVersion) || !isCurrent()) return;
         const bits = [`${resp.ryo ?? 0} ryo`];
         if (resp.fateShards) bits.push(`${resp.fateShards} fate shard${resp.fateShards === 1 ? "" : "s"}`);
         if (resp.title) bits.push(`the title "${resp.title}"`);
         setTimeout(() => alert(`Reckoning complete: ${bits.join(", ")}.`), 40);
     }
     async function handleStoryReckoningAbandon(w?: Wanderer) {
-        if (storyReckoningAbandonBusy) return;
+        const task = character.activeStoryReckoning;
+        if (!task || storyReckoningAbandonBusy) return;
         if (!(await gameConfirm("Abandon this reckoning? Your progress and recovered keepsake will remain, but the active task will be cleared.", { danger: true, confirmLabel: "Abandon" }))) return;
         setStoryReckoningAbandonBusy(true);
         if (w) setWandererDialog({ w, busy: true });
         try {
-            const resp = await abandonStoryReckoning(character.name);
-            if (!resp.ok) {
-                if (w) setWandererDialog({ w, msg: "The reckoning could not be abandoned. Try again." });
-                else setTimeout(() => alert("The reckoning could not be abandoned. Try again."), 40);
-                return;
-            }
-            if (resp.character) { if (!onVersionedCharacter(resp.character, resp._saveVersion)) return; }
-            else if (onServerVersion?.(resp._saveVersion) !== false) updateCharacter(prev => prev && prev.name === character.name ? ({ ...prev, activeStoryReckoning: null }) : prev);
-            setFieldScene(null);
-            if (w) setWandererDialog({ w, msg: "The reckoning is released." });
+            const resp = await abandonStoryReckoning(character.name, task);
+            const adopted = resp.character && onVersionedCharacter(resp.character, resp._saveVersion);
+            const message = resp.ok && adopted ? "The reckoning is released."
+                : resp.reason === "changed" || resp.ok ? "The task changed. Check your journal."
+                : "The reckoning could not be abandoned. Try again.";
+            if (resp.ok && adopted) setFieldScene(null);
+            if (w) setWandererDialog(prev => prev?.w === w ? { w, msg: message } : prev);
+            else if (!resp.ok || !adopted) setTimeout(() => alert(message), 40);
         } finally {
             setStoryReckoningAbandonBusy(false);
         }
@@ -2514,10 +2302,14 @@ function WorldMapContent({
     const [creatorEventLine, setCreatorEventLine] = useState(0);
     type ChestLoot = AncientChestLoot & { replayed?: boolean };
     const [activeGather, setActiveGather] = useState<PendingGatherFind | null>(null);
+    // Leaving the dialog does not cancel a harvest. Keep its choice available
+    // for a lost receipt, and never open a second claim while it is pending.
+    const [harvestAttempts, setHarvestAttempts] = useState(() => new Map<string, HarvestAttempt>());
     const savedFinds = pendingGatherFinds(character);
+    const nextFind = savedFinds.find(find => !harvestAttempts.get(find.id)?.pending);
     const savedFindsBanner = savedFinds.length > 0 ? <aside className="gather-resume" aria-label="Saved Finds">
-        <span><strong>Saved Finds · {savedFinds.length}/{MAX_PENDING_FINDS}</strong><br />A harvest is waiting in sector {savedFinds[0].sector}.</span>
-        <button onClick={() => setActiveGather(savedFinds[0])}>Resume find</button>
+        <span><strong>Saved Finds · {savedFinds.length}/{MAX_PENDING_FINDS}</strong><br />{nextFind ? `A harvest is waiting in sector ${nextFind.sector}.` : "Confirming your harvest…"}</span>
+        {nextFind && <button onClick={() => setActiveGather(nextFind)}>Resume find</button>}
     </aside> : null;
     const [activeChest, setActiveChest] = useState<ChestLoot | null>(null);
     const [chestVnPage, setChestVnPage] = useState(0);
@@ -2659,9 +2451,8 @@ function WorldMapContent({
         }
         setCurrentBiome(location.biome);
         setCurrentWeather(weatherForBiome(location.biome));
-        // Hollow Gate is a forbidden shrine. Entry is gated by either the Kage's
-        // village-wide unlock OR a Hollow Gate Key (handled inside the entry
-        // function — it shows its own prompts for missing unlock / daily cap).
+        // Check standard access, key and daily entry only when starting a dive.
+        // Attunement and recovery remain available at the shrine.
         if (location.type === "hollowGate") {
             setHollowGateMenu(true);   // choose: enter the shrine, or attune (spend shards)
             return;
@@ -2724,27 +2515,13 @@ function WorldMapContent({
             try {
                 if (request && !await confirmRoadPosition(character.name, request.originSector, request.originTile)) throw new Error('Road position not confirmed');
                 if (!presentation.isCurrent()) return;
-                const response = await fetch('/api/player/travel', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ destinationSector: sector, ...request }),
-                    signal: AbortSignal.timeout(12_000),
-                });
-                const data = await response.json().catch(() => null) as { arrivalAt?: number; travelMs?: number; arrivalTile?: number; worldPosition?: WorldPosition; error?: string } | null;
+                const data = await requestWorldTravel({ destinationSector: sector, ...request });
                 if (!presentation.isCurrent()) return;
-                if (!response.ok || !data?.arrivalAt) {
-                    setTravelToast({
-                        id: Date.now(),
-                        kicker: 'Road blocked',
-                        text: data?.error || 'Could not start travel. Please try again.',
-                    });
+                if (!data.ok) {
+                    setTravelToast({ id: Date.now(), kicker: 'Road blocked', text: data.error });
                     return;
                 }
-                // Mask on the server's DURATION, rebased onto our clock — never on
-                // `data.arrivalAt - Date.now()`, which spans both machines' clocks and
-                // turns their drift into the timer (see lib/travel-mask). The server
-                // keeps its own absolute arrivalAt for the lease and attackability.
-                const travelMs = travelMaskMs(data.travelMs);
+                const travelMs = data.travelMs;
                 if (travelMs <= 0) {
                     // Instant edge crossing: no mask at all — the board's
                     // directional slide-in is the whole transition.
@@ -2838,6 +2615,7 @@ function WorldMapContent({
             // StrictMode replays mount effects. The retired first pass must
             // not consume a one-shot destination or start a durable trip.
             if (!presentation.isCurrent()) return;
+            setOpeningField(false);
             const reopen = takeSectorReopen();
             const reload = consumeReloadIntoSector();
             const destination = takeSectorTravelIntent(character.name);
@@ -3147,7 +2925,7 @@ function WorldMapContent({
             character.name, pendingDungeon.sector, "dungeon", undefined, pendingDungeon.requestId,
         );
         if (rebound.id !== operation.id) completeWorldRewardOperation(character.name, operation.id);
-        return recoverPendingExternalDiscovery(rebound, "dungeon", reportFailure);
+        return (await continueWorldDiscovery(rebound, false, reportFailure, true)) !== "blocked";
     }
 
     async function recoverPendingExternalDiscovery(
@@ -3155,87 +2933,10 @@ function WorldMapContent({
         source: "pet" | "dungeon",
         reportFailure?: (message: string) => void,
     ): Promise<boolean> {
-        let rebound: PendingWorldRewardOperation;
-        if (source === "pet") {
-            const encounter = await startWildPetEncounter(character.name, operation.sector, operation.id);
-            if (encounter.kind === "blocked" && encounter.pendingDungeon) {
-                return recoverPetBlockedByDungeon(operation, encounter.pendingDungeon, reportFailure);
-            }
-            if (encounter.kind === "resolved") return recoverResolvedPetOperation(operation, encounter, reportFailure);
-            if (encounter.kind === "miss") {
-                if (encounter.requestId !== operation.id) completeWorldRewardOperation(character.name, operation.id);
-                focusDiscoverySector(encounter.sector);
-                const miss = beginResolvedWorldExplore(character.name, encounter.sector, undefined, encounter.requestId);
-                const explored = await settleExplore(miss.sector, { resolveOutcome: true, operationId: miss.id }, reportFailure);
-                return !!explored && (await finishResolvedExplore(explored, false, reportFailure)) !== "blocked";
-            }
-            if (encounter.kind !== "hit") {
-                reportFailure?.(wildPetEncounterFailureMessage(encounter));
-                return false;
-            }
-            const requestId = encounter.worldExploreRequestId ?? encounter.requestId;
-            if (requestId !== operation.id) completeWorldRewardOperation(character.name, operation.id);
-            rebound = beginExternalWorldExplore(
-                character.name,
-                encounter.sector,
-                { kind: "pet", token: encounter.token },
-                encounter.pet,
-                undefined,
-                requestId,
-            );
-        } else {
-            let probe;
-            try {
-                probe = await probeFreeDungeonServer(character.name, operation.sector, operation.id);
-            } catch (error) {
-                reportFailure?.(dungeonProbeFailureMessage(error));
-                if (error instanceof DungeonProbeError && !error.retryable) {
-                    completeWorldRewardOperation(character.name, operation.id);
-                    return true;
-                }
-                return false;
-            }
-            if (!onVersionedCharacter(probe.character, probe._saveVersion)) return false;
-            if (probe.resolved) {
-                completeWorldRewardOperation(character.name, operation.id);
-                completeWorldRewardOperation(character.name, probe.requestId);
-                return true;
-            }
-            if (!probe.found) {
-                if (probe.requestId !== operation.id) completeWorldRewardOperation(character.name, operation.id);
-                const next = beginWorldDiscoveryOperation(character.name, probe.sector, "pet", undefined, probe.requestId);
-                return (await continueWorldDiscovery(next, false, reportFailure)) !== "blocked";
-            }
-            if (!probe.token) return false;
-            const requestId = probe.worldExploreRequestId ?? probe.requestId;
-            if (requestId !== operation.id) completeWorldRewardOperation(character.name, operation.id);
-            rebound = beginExternalWorldExplore(
-                character.name,
-                probe.sector,
-                { kind: "dungeon", token: probe.token },
-                undefined,
-                undefined,
-                requestId,
-            );
-        }
-        const result = await recordSectorExplore(
-            character.name,
-            rebound.sector,
-            "tile",
-            rebound.id,
-            { externalOutcomeProof: rebound.externalOutcomeProof },
-        );
-        if (!result.character || !onVersionedCharacter(result.character, result.saveVersion)) {
-            reportFailure?.(worldRewardFailureMessage(result));
-            if (result.retryable === false) completeWorldRewardOperation(character.name, rebound.id);
-            return false;
-        }
-        if (!(await recordMissionExplore(rebound.sector, rebound.id, result.fieldProgress))) return false;
-        if (source === "pet") return stageRecoveredPet(rebound);
-        if (rebound.externalOutcomeProof?.kind !== "dungeon") return false;
-        onDungeonFound(rebound.externalOutcomeProof.token);
-        completeWorldRewardOperation(character.name, rebound.id);
-        return true;
+        // The server may be restoring a discovery made on a different device.
+        // Preserve the saved token until a probe supplies the canonical result.
+        const current = { ...operation, discoveryStage: source };
+        return (await continueWorldDiscovery(current, false, reportFailure)) !== "blocked";
     }
 
     const worldRecoveryInFlight = useRef(new Map<string, Promise<WorldRecoveryResult>>());
@@ -3298,7 +2999,8 @@ function WorldMapContent({
             if (!travelPresentation.current.isCurrent() || travelRequestInFlight.current || getWorldPosition().traveling
                 || !sameSector(getWorldPosition().sector, sector)) return;
             if (savedFinds.length >= MAX_PENDING_FINDS) {
-                setActiveGather(savedFinds[0]);
+                if (!nextFind) return;
+                setActiveGather(nextFind);
                 gameToast("Collect a saved find to make room for more exploration.", { kind: "info" });
                 return;
             }
@@ -3372,6 +3074,7 @@ function WorldMapContent({
         initial: PendingWorldRewardOperation,
         interactive = false,
         reportFailure?: (message: string) => void,
+        afterDungeonHandoff = false,
     ): Promise<"recovered" | "blocked" | "retired"> {
         const notifyFailure = reportFailure ?? ((message: string) => { if (interactive) alert(message); });
         let operation = initial;
@@ -3420,6 +3123,12 @@ function WorldMapContent({
         if (operation.discoveryStage === "pet") {
             const petEncounter = await startWildPetEncounter(character.name, operation.sector, operation.id);
             if (petEncounter.kind === "blocked") {
+                // A pending dungeon can redirect us once. If its probe reported a miss
+                // and the pet search still points back, leave this operation for retry.
+                if (petEncounter.pendingDungeon && afterDungeonHandoff) {
+                    notifyFailure("The previous dungeon search is still syncing. Explore again to resume the saved search.");
+                    return "blocked";
+                }
                 if (petEncounter.pendingDungeon) {
                     let failure: string | undefined;
                     const recovered = await recoverPetBlockedByDungeon(operation, petEncounter.pendingDungeon, (message) => { failure = message; });
@@ -3446,13 +3155,7 @@ function WorldMapContent({
                     operationId: authoritativeId,
                 }, notifyFailure);
                 if (!explored) return "blocked";
-                petEncounterToken.current = petEncounter.token;
-                petEncounterExploreOperationId.current = explored.operation.id;
-                setActivePetEncounter(petEncounter.pet);
-                setPetVnDone(false);
-                setPetVnPage(0);
-                setPetVnLine(0);
-                return "recovered";
+                return stageRecoveredPet(explored.operation) ? "recovered" : "blocked";
             }
             if (petEncounter.requestId !== operation.id) completeWorldRewardOperation(character.name, operation.id);
             operation = beginResolvedWorldExplore(character.name, petEncounter.sector, undefined, petEncounter.requestId);
@@ -3478,6 +3181,7 @@ function WorldMapContent({
         await continueWorldDiscovery(operation, true);
     }
     async function huntSector(sector: number) {
+        if (huntRequestRef.current || huntEncounterRef.current) return;
         if (combatActive || isCombatActive() || requiresWandererChoice(wandererChoiceRef.current)) return;
         const isCurrent = captureSectorAction(sector);
         if (!isWildSector(sector)) {
@@ -3512,35 +3216,17 @@ function WorldMapContent({
         // Reconcile the durable trail before showing a sign or launching combat.
         // This also recovers a pack decision after refresh/loss without trusting a
         // client quality roll or an old missionProgress render.
+        setHuntRequest("read");
         const authoritative = await postWorldHunt({
             playerName: character.name,
             action: "state",
             missionId: activeHuntMission.id,
-        });
+        }).finally(() => setHuntRequest(null));
         // An ambient encounter winning this read keeps the screen; the hunt lead remains retryable.
         if (combatActive || isCombatActive() || requiresWandererChoice(wandererChoiceRef.current)) return;
         if (!isCurrent()) return;
+        if (authoritative.ok && !adoptHuntTrail(activeHuntMission.id, authoritative)) return;
         if (!authoritative.ok || !authoritative.state) {
-            // A successful state read can reconcile a stale accepted card by
-            // clearing a same-day claimed contract. Apply that versioned save
-            // just like the live-trail path so the cleared contract does not
-            // linger in the character cache.
-            if (authoritative.ok) {
-                if (authoritative.character) {
-                    if (!onVersionedCharacter(authoritative.character, authoritative._saveVersion)) return;
-                } else if (onServerVersion?.(authoritative._saveVersion) === false) {
-                    return;
-                }
-            }
-            if (authoritative.acceptedMissionIds) setAcceptedMissionIds(authoritative.acceptedMissionIds);
-            adoptHuntProgressMirror(activeHuntMission.id, authoritative.state, authoritative.missionProgress);
-            if (authoritative.ok) {
-                setAuthoritativeHuntStates((current) => {
-                    const next = { ...current };
-                    delete next[activeHuntMission.id];
-                    return next;
-                });
-            }
             setHuntToast({
                 id: Date.now(),
                 kicker: authoritative.reason === "already-claimed-today" ? "Hunt already claimed" : "Trail unavailable",
@@ -3550,15 +3236,7 @@ function WorldMapContent({
             });
             return;
         }
-        if (authoritative.character) {
-            if (!onVersionedCharacter(authoritative.character, authoritative._saveVersion)) return;
-        } else if (onServerVersion?.(authoritative._saveVersion) === false) {
-            return;
-        }
-        if (authoritative.acceptedMissionIds) setAcceptedMissionIds(authoritative.acceptedMissionIds);
-        adoptHuntProgressMirror(activeHuntMission.id, authoritative.state, authoritative.missionProgress);
         const trailState = authoritative.state;
-        setAuthoritativeHuntStates((current) => ({ ...current, [activeHuntMission.id]: trailState }));
         if (authoritative.migrated) {
             setHuntToast({
                 id: Date.now(),
@@ -3607,9 +3285,8 @@ function WorldMapContent({
             trail: reconciledTrail,
             ai: huntAi,
             sector,
-            // The server owns the real opening and rebuilds it at combat start.
-            // This neutral preview discloses no client-authoritative difficulty.
-            view: { kind: "confront", opening: huntOpeningFor(0, huntAi.name) },
+            // Preview only the freshly confirmed trail. Combat reads the save again.
+            view: { kind: "confront", opening: huntOpeningFor(trailState.quality, huntAi.name) },
         });
     }
 
@@ -3619,6 +3296,7 @@ function WorldMapContent({
      * roll, then the trail advance.
      */
     async function resolveHuntChoice(encounter: HuntEncounterState, choice: HuntChoice) {
+        if (huntRequestRef.current || huntEncounterRef.current !== encounter) return;
         if (combatActive || isCombatActive() || requiresWandererChoice(wandererChoiceRef.current)) return;
         const { trail, ai, sector } = encounter;
         const isCurrent = captureSectorAction(sector);
@@ -3626,24 +3304,23 @@ function WorldMapContent({
         const mission = trail.mission;
         setHuntEncounter(null);
 
+        setHuntRequest("choice");
         const decision = await postWorldHunt({
             playerName: character.name,
             action: "choose",
             missionId: mission.id,
             sector,
             choiceId: choice.id,
-        });
+        }).finally(() => setHuntRequest(null));
         if (combatActive || isCombatActive() || requiresWandererChoice(wandererChoiceRef.current)) return;
         if (!isCurrent()) return;
         if (!decision.ok) {
             alert(decision.error ?? "The trail could not be recorded. Try that sign again.");
             return;
         }
-        if (decision.character && !onVersionedCharacter(decision.character, decision._saveVersion)) return;
-        else if (!decision.character && onServerVersion?.(decision._saveVersion) === false) return;
+        if (!adoptHuntTrail(mission.id, decision)) return;
+        if (decision.state?.claimable || decision.state?.targetDefeated) return;
         const nextProgress = decision.progress ?? trail.progress;
-        setMissionProgress((current) => ({ ...current, [mission.id]: Math.max(current[mission.id] ?? 0, nextProgress) }));
-        if (decision.state) setAuthoritativeHuntStates((current) => ({ ...current, [mission.id]: decision.state! }));
 
         // An idempotent choose retry may echo the original ambush after that pack
         // already settled. Only the authoritative live pending flag may relaunch it.
@@ -3696,6 +3373,7 @@ function WorldMapContent({
 
     /** The contract target itself, opened according to the Hunt Quality earned. */
     function launchHuntBeastFight(encounter: HuntEncounterState) {
+        if (huntRequestRef.current || huntEncounterRef.current !== encounter) return;
         if (combatActive || isCombatActive() || requiresWandererChoice(wandererChoiceRef.current)
             || !captureSectorAction(encounter.sector)()) return;
         const { trail, ai } = encounter;
@@ -3748,26 +3426,53 @@ function WorldMapContent({
     async function handleSelectedSectorVillageWarRaid() {
         const environment = selectedSectorCombatEnvironment();
         if (!environment || !capabilityAdmissionAllowed(mutationAvailability("villageWar"))) return;
-        const createScope = capturePvpCreateScope(character.name);
-        if (!createScope.isCurrent()) return;
         const { sector, biome, weather } = environment;
-        const guard = sectorEnemyGuards[0];
-        if (guard) {
-            const guardCharacter = await fetchSavedPlayerCharacter(guard.name);
-            if (!createScope.isCurrent()) return;
-            if (!capabilityAdmissionAllowed(mutationAvailability("villageWar"))) return;
-            if (guardCharacter) {
-                await startPvpRaid(guardCharacter, sector, biome, weather, createScope);
+        const war = activeVillageWarsFor(character.village).find(row => row.warGroundSector === sector);
+        const village = war?.villages.find(name => name !== character.village);
+        if (war && village) await challengeVillageGuard(village, sector, biome, weather, { warId: war.id });
+    }
+
+    async function challengeVillageGuard(
+        village: string, sector: number, biome: Biome, weather: WeatherType,
+        entry: { warId: string } | { visit: AbortSignal; guard?: VillageGuard },
+    ) {
+        if (guardRaidInFlight.current || aiRaidLaunchInFlight.current) return;
+        const createScope = capturePvpCreateScope(character.name);
+        const here = captureSectorAction(sector);
+        const canStart = () => {
+            if (!here() || !createScope.isCurrent() || !capabilityAdmissionAllowed(mutationAvailability())) return false;
+            if ("visit" in entry) return !entry.visit.aborted;
+            return capabilityAdmissionAllowed(mutationAvailability("villageWar"))
+                && activeVillageWarsFor(character.village).some(war => war.id === entry.warId
+                    && war.warGroundSector === sector && war.warGroundHp > 0 && !war.endedAt
+                    && !war.campaignVersion && war.villages.includes(village));
+        };
+        if (!canStart()) return;
+        guardRaidInFlight.current = true;
+        try {
+            // The displayed roster is only a hint. An empty or stale list
+            // cannot choose a garrison or rule out a reachable substitute.
+            const guard = "visit" in entry ? entry.guard : undefined;
+            const signal = "visit" in entry ? AbortSignal.any([entry.visit, createScope.signal]) : createScope.signal;
+            const post = await askVillageGuardPost({
+                attackerCharacter: { name: character.name }, village, guardName: guard?.name,
+            }, fetch, signal);
+            const selectedAt = performance.now();
+            if (!canStart()) return;
+            if (post.kind === "refused") return void alert(post.message);
+            if (post.kind === "duel") {
+                await startPvpRaid(post.guard, sector, biome, weather, createScope, village, selectedAt, canStart);
                 return;
             }
-            await launchAiGuardRaid(pickGuardAi(guard.level, guard.defenseBonusPercent ?? 0), guard.level, sector, () => {
+            const level = guard?.level ?? character.level;
+            await launchAiGuardRaid(pickGuardAi(level, guard?.defenseBonusPercent), level, sector, () => {
                 focusSectorCombat(sector, biome, weather);
             });
-            return;
+        } catch {
+            if (canStart()) alert("The village raid was interrupted. Check for a pending battle before trying again.");
+        } finally {
+            guardRaidInFlight.current = false;
         }
-        await launchAiGuardRaid(pickGuardAi(character.level), character.level, sector, () => {
-            focusSectorCombat(sector, biome, weather);
-        });
     }
 
     function handleSelectedSectorControlledRaid() {
@@ -3825,29 +3530,33 @@ function WorldMapContent({
         if (selectedSector != null && sameSector(currentSector, selectedSector)) void exploreSector(selectedSector);
     }
 
-    // Picked clean is a signpost, not a wall. The pool is shared and per-sector,
-    // so a drained one always means a fuller one nearby; this walks the road graph
-    // for the closest and hands the player back to the overview, where the pool
-    // tiers it just named are drawn on the markers.
     async function handleClaimContract() {
-        if (selectedSector == null || !sameSector(currentSector, selectedSector) || contractBusy) return;
-        setContractBusy(true);
-        // The server recomputes the bounty from the sealed sector and day and
-        // pays from that, so the only thing to do with the answer is adopt the
-        // total it reports back — never add the amount locally.
-        const result = await claimSectorContract(character.name, selectedSector);
-        setContractBusy(false);
-        bumpSectorContractRevision();
-        if (result.ok === false) {
-            setTravelToast({ id: Date.now(), kicker: "Contract", text: result.message });
-            return;
+        const contract = sectorContract?.contract;
+        if (!contract || !sectorContract?.claimable || contractRequestRef.current !== null
+            || selectedSector !== contract.sector || !captureSectorAction(contract.sector)()) return;
+        const applyWallet = beginWalletReceipt(character.name);
+        setContractRequest(contract.sector);
+        try {
+            const result = await claimSectorContract(character.name, contract.sector);
+            const payment = result.ok ? result : result.paid;
+            if (payment) {
+                applyWallet({ ryo: payment.totalRyo }, payment.saveVersion);
+                // A delayed or unavailable status refresh cannot reopen a
+                // settled posting. Tomorrow's board has a different day.
+                setPaidContract({ sector: contract.sector, day: contract.day });
+            }
+            bumpSectorContractRevision();
+            if (result.ok === false) {
+                setTravelToast({ id: Date.now(), kicker: "Contract", text: result.message });
+                return;
+            }
+            setTravelToast({ id: Date.now(), kicker: "Contract settled", text: `The posting pays ${result.ryo.toLocaleString()} ryo.` });
+        } finally {
+            setContractRequest(null);
         }
-        if (onServerVersion?.(result.saveVersion) !== false) {
-            updateCharacter((prev) => (prev && prev.name === character.name ? { ...prev, ryo: result.totalRyo } : prev));
-        }
-        setTravelToast({ id: Date.now(), kicker: "Contract settled", text: `The posting pays ${result.ryo.toLocaleString()} ryo.` });
     }
 
+    // Show the nearest fuller shared pools on the map.
     function handleFindRicherGround() {
         if (selectedSector == null) return;
         const richer = richerSectorsNear(selectedSector, character.village, sectorOwnerVillage);
@@ -3959,7 +3668,7 @@ function WorldMapContent({
                 petEncounterExploreOperationId.current = "";
                 petEncounterToken.current = "";
                 // A tracker trail ends with its pet, caught or not.
-                if (petEncounterTrailId.current) void abandonTrackerTrail(undefined, true);
+                if (petEncounterTrailId.current) void abandonTrackerTrail(undefined, petEncounterTrailId.current);
                 petEncounterTrailId.current = "";
                 setActivePetEncounter(null);
             }}
@@ -3998,15 +3707,18 @@ function WorldMapContent({
                     if (c.trait === RIFT_ACCEPT_MARKER) {
                         const rift = riftBySynthId(ev.id);
                         const presentation = travelPresentation.current;
+                        const atGiver = captureSectorAction(getWorldPosition().sector);
                         giverAcceptedRef.current = ev.id; // taken, not turned down
                         setSelectedCreatorEvent(null);
                         if (rift) void acceptRift(character.name, rift.id).then((resp) => {
                             if (!presentation.isCurrent()) return;
+                            if (resp.reason === "busy" && resp.character) onVersionedCharacter(resp.character, resp._saveVersion);
                             if (resp.ok && resp.activeRiftQuest) {
                                 if (onServerVersion?.(resp._saveVersion) === false) return;
-                                updateCharacter(prev => prev ? ({ ...prev, activeRiftQuest: resp.activeRiftQuest }) : prev);
+                                updateCharacter(prev => prev?.name === character.name ? ({ ...prev, activeRiftQuest: resp.activeRiftQuest, riftQuestBossReceipt: null }) : prev);
                                 const sealedSector = resp.activeRiftQuest.targetSector;
-                                if (Number.isInteger(sealedSector)) {
+                                // Keep the accepted quest if the player moved during the save.
+                                if (atGiver()) {
                                     // Open the destination through confirmed travel so presence,
                                     // the arrival tile and the visible board agree on where we are.
                                     triggerTravelPoint(playableFieldObjectiveSector(sealedSector));
@@ -4019,8 +3731,15 @@ function WorldMapContent({
                                         });
                                     }
                                 }
-                            } else {
-                                setTimeout(() => alert(resp.reason === "busy" ? "Finish the rift you already carry first." : resp.reason === "cooldown" ? "The energy has not gathered again yet. Come back later." : resp.reason === "daily-cap" ? "You've claimed today's rift rewards. New rifts open at midnight UTC." : "The rift could not be marked. Try again in a moment."), 40);
+                            } else if (atGiver()) {
+                                setTravelToast({
+                                    id: Date.now(),
+                                    kicker: "Rift quest",
+                                    text: resp.reason === "busy" ? "Finish the rift you already carry first."
+                                        : resp.reason === "cooldown" ? "The energy has not gathered again yet. Come back later."
+                                        : resp.reason === "daily-cap" ? "You've claimed today's rift rewards. New rifts open at midnight UTC."
+                                        : "The rift could not be marked. Check your journal and try again.",
+                                });
                             }
                         });
                         return;
@@ -4095,13 +3814,13 @@ function WorldMapContent({
                         return;
                     }
                     if (c.trait === RIFT_ABANDON_MARKER) {
-                        // Closing the scene here would unmount the VN in this same
-                        // batch and throw away the choice's conclusion beat. Drop the
-                        // quest now and leave the scene up: the VN plays the goodbye
-                        // and ends itself through onComplete, like the sibling
-                        // "step back" choice that carries no marker.
-                        void abandonRift(character.name);
-                        updateCharacter(prev => prev ? ({ ...prev, activeRiftQuest: null }) : prev);
+                        // Let the goodbye play while the server checks the quest.
+                        const quest = character.activeRiftQuest;
+                        if (!quest || quest.id !== riftByDescentEventId(ev.id)?.id) return;
+                        const presentation = travelPresentation.current;
+                        void abandonRift(character.name, quest, onVersionedCharacter).then(ok => {
+                            if (!ok && presentation.isCurrent()) gameToast("Couldn’t confirm leaving this rift. Check your quest journal.");
+                        });
                         return;
                     }
                     const t = c.trait;
@@ -4150,6 +3869,10 @@ function WorldMapContent({
         const rewards: { icon: ReactNode; label: string; sub: string }[] = [];
         if (activeChest.ryo) rewards.push({ icon: <GameIcon name="ryo" size={22} />, label: `${rewardPrefix}${activeChest.ryo} Ryo`, sub: "Ancient gold" });
         if (lootItem) rewards.push({ icon: <GameIcon name="bag" size={22} />, label: lootItem.name, sub: activeChest.duplicateSaleRyo ? `Already owned: sold for ${activeChest.duplicateSaleRyo} Ryo, counted above` : itemRevealSub(lootItem) });
+        for (const id of activeChest.schematicIds ?? []) {
+            const bonus = starterItems.find(item => item.id === id);
+            rewards.push({ icon: <GameIcon name="bag" size={22} />, label: bonus?.name ?? id, sub: "Gear crafting" });
+        }
         if (lootCard) rewards.push({ icon: <GiCardPickup size={22} />, label: `${lootCard.name}${activeChest.chroniclePoints ? ` (duplicate: ${rewardPrefix}${activeChest.chroniclePoints} Chronicle Points)` : ""}`, sub: `${lootCard.rarity.charAt(0).toUpperCase() + lootCard.rarity.slice(1)} · ${lootCard.element}` });
         if (activeChest.fateShards) rewards.push({ icon: <GameIcon name="shard" size={22} />, label: `${rewardPrefix}${activeChest.fateShards} Fate Shard${activeChest.fateShards === 1 ? "" : "s"}`, sub: "Premium currency" });
         if (activeChest.boneCharms) rewards.push({ icon: <GameIcon name="bone" size={22} />, label: `${rewardPrefix}1 Bone Charm`, sub: "Awakening Stone material" });
@@ -4184,6 +3907,13 @@ function WorldMapContent({
     );
 
     if (activeGather) return <GatheringFind key={activeGather.id} find={activeGather} character={character}
+        retry={harvestAttempts.get(activeGather.id)}
+        onAttempt={attempt => setHarvestAttempts(previous => {
+            const next = new Map(previous);
+            if (attempt) next.set(activeGather.id, attempt);
+            else next.delete(activeGather.id);
+            return next;
+        })}
         sharedImages={sharedImages} onCharacter={onVersionedCharacter} onClose={() => setActiveGather(null)} />;
 
     const villageRaidDialog = (() => {
@@ -4195,6 +3925,14 @@ function WorldMapContent({
         const villageRaidMissionActive = builtinFetchMissions.some((mission) =>
             acceptedMissionIds.includes(mission.id) && missionRaidRequirement(mission) > 0,
         );
+        const challenge = () => {
+            const visit = gateVisit.current;
+            if (!visit || visit.aborted || !requireServerSettlement("pvpSession")) return;
+            const guard = territoryGuards[0];
+            runWhenSectorConfirmed(raidSector, () => {
+                void challengeVillageGuard(loc.name, raidSector, biome, weather, { visit, guard });
+            });
+        };
         const close = () => setSelectedVillageTerritory(null);
         return (
             <Modal open onClose={close} title={`${loc.name} defenses`} size="md" className="village-gate-card" village={loc.name}>
@@ -4216,103 +3954,14 @@ function WorldMapContent({
                                             {g.name} <span className="territory-guard-lvl">Lv.{g.level}</span>{g.defenseBonusPercent ? <span className="territory-guard-lvl"> DEF +{g.defenseBonusPercent.toFixed(1)}%</span> : null}
                                         </p>
                                     ))}
-                                    <button
-                                        className="territory-raid-btn"
-                                        onClick={() => {
-                                            if (!requireServerSettlement("pvpSession")) return;
-                                            runWhenSectorConfirmed(raidSector, () => { if (guardRaidInFlight.current) return; guardRaidInFlight.current = true; void (async () => {
-                                            const guard = territoryGuards[0];
-                                            const createScope = capturePvpCreateScope(character.name);
-                                            setCurrentSector(raidSector);
-                                            setCurrentBiome(biome);
-                                            setCurrentWeather(weather);
-
-                                            // The server names a guard only when this raider can really
-                                            // fight them. A roster name alone is not enough to start a duel.
-                                            const post = await askVillageGuardPost({ attackerCharacter: character, village: loc.name, guardName: guard.name });
-                                            if (!createScope.isCurrent()) return;
-                                            if (post.kind === "refused") return void alert(post.message);
-                                            const guardChar = post.kind === "duel" ? post.guard as Character : null;
-
-                                            if (guardChar) {
-                                                // Embed jutsu so server can resolve moves
-                                                const { captureOwnSaveRead } = await loadOwnSaveRead();
-                                                if (!createScope.isCurrent()) return;
-                                                const selfReadAnchor = captureOwnSaveRead(character);
-                                                const [selfSave, guardSave] = await Promise.all([
-                                                    fetchPlayerCombatSave(character.name),
-                                                    fetchPlayerCombatSave(guardChar.name),
-                                                ]);
-                                                if (!createScope.isCurrent()) return;
-                                                if (selfSave && await onOwnSaveRead(selfReadAnchor, selfSave.character, selfSave._saveVersion) === "foreign") return;
-                                                if (!createScope.isCurrent()) return;
-                                                const selfChar = selfSave?.character ?? character;
-                                                const selfBloodlines = selfSave?.savedBloodlines?.length ? selfSave.savedBloodlines : savedBloodlines;
-                                                const selfCreatorJutsus = selfSave?.creatorJutsus?.length ? [...wmCreatorJutsus, ...selfSave.creatorJutsus] : wmCreatorJutsus;
-                                                const p1j = getPvpJutsuLoadout(selfBloodlines, selfCreatorJutsus, selfChar);
-                                                const guardSessionChar = guardSave?.character ?? guardChar;
-                                                const guardBloodlines = guardSave?.savedBloodlines?.length ? guardSave.savedBloodlines : savedBloodlines;
-                                                const guardCreatorJutsus = guardSave?.creatorJutsus?.length ? [...wmCreatorJutsus, ...guardSave.creatorJutsus] : wmCreatorJutsus;
-                                                const p2j = getPvpJutsuLoadout(guardBloodlines, guardCreatorJutsus, guardSessionChar);
-                                                const createBody = stringifyPvpSessionPayload({ useCurrentVitals: true, requireWorldCoLocation: true, baseRewards: true, rewardSector: raidSector, ...pvpSessionEnvironment(false, biome, weatherEffects[weather]?.positiveElement, weatherEffects[weather]?.negativeElement), p1Character: { ...selfChar, jutsu: p1j, pvpItems: getPvpItemLoadout(selfChar, getAllItems(wmCreatorItems)), bloodlineMult: getBloodlineMultiplier(selfChar, selfBloodlines), armorFactor: getCharacterArmorFactor(selfChar, getAllItems(wmCreatorItems)), armorRawDR: getCharacterArmorRawDR(selfChar, getAllItems(wmCreatorItems)), itemDamagePct: getEquippedItemBonus(selfChar, getAllItems(wmCreatorItems), "damagePercent") }, p2Character: { ...guardSessionChar, jutsu: p2j, pvpItems: getPvpItemLoadout(guardSessionChar, getAllItems(wmCreatorItems)), bloodlineMult: getBloodlineMultiplier(guardSessionChar, guardBloodlines), armorFactor: getCharacterArmorFactor(guardSessionChar, getAllItems(wmCreatorItems)), armorRawDR: getCharacterArmorRawDR(guardSessionChar, getAllItems(wmCreatorItems)), itemDamagePct: getEquippedItemBonus(guardSessionChar, getAllItems(wmCreatorItems), "damagePercent") } });
-                                                setPvpBattleId(pvpStableBattleIdFromRequestBody(createBody));
-                                                setPvpRole("p1");
-                                                setPvpBattleContext({ mode: "standard", sectorAttack: true, raidKind: "raidPlayer", sector: raidSector });
-                                                const createResult = await createPvpSessionWithRecovery(fetch, character.name, createBody, createScope);
-                                                if (!createScope.isCurrent()) return;
-                                                if (createResult.kind === "recovered") return void installPendingPvp(createResult.pending);
-                                                if (createResult.kind === "rejected") {
-                                                    setPvpBattleId("");
-                                                    setRaidBattleKind("none");
-                                                    alert(createResult.error);
-                                                    return;
-                                                }
-                                                const battleId = createResult.battleId;
-                                                setPvpBattleId(battleId);
-                                                if (createResult.kind === "ambiguous") {
-                                                    setScreen("pvpBattle");
-                                                    alert("The guard battle response was interrupted. Reconnecting to your battle…");
-                                                    return;
-                                                }
-                                                try {
-                                                    await confirmSectorBattleRegistration(character.name, raidSector, battleId, createScope);
-                                                } catch (error) {
-                                                    if (!createScope.isCurrent()) return;
-                                                    alert(error instanceof Error ? error.message : "The guard battle is still registering. Retry the same challenge.");
-                                                    return;
-                                                }
-                                                if (!createScope.isCurrent()) return;
-                                                setPvpSeedSession(createResult.session);
-                                                setScreen("pvpBattle");
-                                                fetch('/api/village-guard/challenge', {
-                                                    method: 'POST',
-                                                    headers: { 'Content-Type': 'application/json' },
-                                                    body: JSON.stringify({ attackerCharacter: character, village: loc.name, battleId, guardName: guardSessionChar.name }),
-                                                    signal: createScope.signal,
-                                                }).then((response) => {
-                                                    if (!response.ok && createScope.isCurrent()) alert(`The battle is live, but ${guardSessionChar.name} could not be notified yet.`);
-                                                }).catch(() => {});
-                                                return;
-                                            }
-
-                                            // No guard can reach this sector, so the garrison answers.
-                                            await launchAiGuardRaid(pickGuardAi(guard.level, guard.defenseBonusPercent ?? 0), guard.level, raidSector);
-                                            })().finally(() => { guardRaidInFlight.current = false; }); });
-                                        }}
-                                    >
+                                    <button className="territory-raid-btn" onClick={challenge}>
                                         <GameArtIcon kind="roleDefender" size={17} /> Raid Village Guard
                                     </button>
                                 </>
                             ) : (
                                 <>
                                     <p className="territory-guard-label">No Active Player Guard</p>
-                                    <button onClick={() => runWhenSectorConfirmed(raidSector, () => {
-                                        launchAiGuardRaid(pickGuardAi(character.level), character.level, raidSector, () => {
-                                            setCurrentSector(raidSector);
-                                            setCurrentBiome(biome);
-                                            setCurrentWeather(weather);
-                                        });
-                                    })}>
+                                    <button onClick={challenge}>
                                         Raid village garrison
                                     </button>
                                 </>
@@ -4345,7 +3994,7 @@ function WorldMapContent({
             }}
             errand={character.activeWandererQuest ? { character, origin: currentSector && roadExitsForSector(currentSector).length ? currentSector : villageOutskirtsSector(character.village) } : undefined}
             errands={[
-                ...(character.activeWandererFavor && character.activeWandererFavor.expiresAt >= contactTime ? [{ name: "Road Courier", sector: playableFieldObjectiveSector(character.activeWandererFavor.targetSector), topic: "Deliver the package" }] : []),
+                ...(currentFavor ? [{ name: "Road Courier", sector: playableFieldObjectiveSector(currentFavor.targetSector), topic: "Deliver the package" }] : []),
                 ...(activeTrackerTrail && trackerTrailTarget != null ? [{ name: activeTrackerTrail.giver, sector: trackerTrailTarget, topic: "Follow the trail" }] : []),
             ]} />;
     }
@@ -4389,9 +4038,6 @@ function WorldMapContent({
         const activeHuntAiForSector = activeHuntMissionForSector?.aiProfileId
             ? playableAis.find((ai) => ai.id === activeHuntMissionForSector.aiProfileId)
             : undefined;
-        const activeHuntReadyForFight = activeHuntMissionForSector
-            ? huntReadyForFight(activeHuntMissionForSector, activeHuntTrailForSector?.progress ?? 0)
-            : false;
 
         // New sector look: a painted top-down adventure MAP behind the grid (flag-gated,
         // off by default). Replaces the 2D vista stack when active. Custom-territory
@@ -4455,7 +4101,8 @@ function WorldMapContent({
             targetName: activeHuntAiForSector?.name ?? "Target",
             progress: activeHuntTrailForSector.progress,
             requiredTracks: activeHuntTrailForSector.requiredTracks,
-            ready: activeHuntReadyForFight,
+            step: nextHuntAction(activeHuntTrailForSector.progress, activeHuntTrailForSector.requiredTracks,
+                authoritativeHuntStates[activeHuntMissionForSector.id]),
         } : null;
         const sectorOverlayBoss = (() => {
             if (!globalViewOpen || isTraveling || !isWeeklyBossRoamEnabled() || !roamingBoss?.aiId || !sectorIsCurrent) return null;
@@ -4479,8 +4126,12 @@ function WorldMapContent({
         const heldEpic = contacts.find(c => epicAtPost(c.w.id)?.id === character.activeQuestbook?.id && !!character.activeQuestbook);
         const topics = speakingTo?.sector === selectedSector ? here.filter(c => c.w.name === speakingTo.name) : [];
         const speak = (w: Wanderer) => {
+            // A manually challenged hunter can arrive while its fight or result
+            // is open. Acknowledge that arrival and let other hunters try later.
+            const engaged = wandererChoiceRef.current?.w.id ?? mercVisit.current?.pendingId;
+            if (engaged && wandererForcesChoice(w)) return engaged === w.id;
             if (here.filter(c => c.w.name === w.name).length > 1) setSpeakingTo({ name: w.name, sector: selectedSector });
-            else handleWandererEngage(w);
+            else return handleWandererEngage(w);
         };
         const cappedSectorWanderers = capSectorWanderers([
             targetedHunters,
@@ -4614,7 +4265,7 @@ function WorldMapContent({
                         contract={sectorContract} contractBusy={contractBusy} onClaimContract={() => { void handleClaimContract(); }}
                         onExplore={handleExploreSelectedSector} dailyExplores={exploreActionsToday(character, serverNow())} exploreBusy={explorePresentationInFlight}
                         onFindRicherGround={handleFindRicherGround}
-                        onHunt={handleHuntSelectedSector}
+                        onHunt={handleHuntSelectedSector} huntRequest={huntRequest}
                     /></>
                         }
                         overlayLayer={
@@ -4627,7 +4278,11 @@ function WorldMapContent({
                                     openLogbook={() => setScreen("logbook")} /></Suspense>}
                             {!vaultRaid && <SectorVillageEntrance sector={selectedSector} village={character.village} present={sectorIsCurrent}
                                 onEnter={name => { const village = locations.find(l => l.type === "village" && l.name === name); if (village) enterLandmark(village, true); }} />}
-                            {!vaultRaid&&<ClanShrineGateway character={character} sector={selectedSector} present={sectorIsCurrent} blocked={combatActive||isTraveling||warShrine.open} sharedImages={sharedImages} onLaunchBattle={onLaunchClanWarBattle} onRoomOpen={setClanShrineOpen}/>}
+                            {!vaultRaid && character.clan && <Suspense fallback={null}>
+                                <ClanShrineGateway key={character.name + ':' + character.clan} character={character} sector={selectedSector}
+                                    present={sectorIsCurrent} blocked={combatActive || isTraveling || warShrine.open} sharedImages={sharedImages}
+                                    onLaunchBattle={onLaunchClanWarBattle} onRoomOpen={setClanShrineOpen} />
+                            </Suspense>}
                             {!vaultRaid && <WorldSectorOverlayLayer
                                 sector={selectedSector}
                                 biome={ambienceBiomeForSector(selectedSector)}
@@ -4667,7 +4322,7 @@ function WorldMapContent({
                                     playerTile={sectorPlayerPos}
                                     onClose={() => setTracesModal(null)}
                                     onTraces={setSectorTraces}
-                                    onRyo={(ryo) => updateCharacter(prev => prev ? { ...prev, ryo } : prev)}
+                                    beginWalletReceipt={beginWalletReceipt}
                                 />
                             )}
 
@@ -4742,7 +4397,7 @@ function WorldMapContent({
                                     actionsAllowed={legacyActionsAvailable}
                                     canMutate={() => capabilityAdmissionAllowed(mutationAvailability("legacy"))}
                                     onVersionedCharacter={onVersionedCharacter}
-                                    onClose={() => setSageChoiceOpen(false)}
+                                    onClose={() => { ++sageRead.current; setSageChoiceOpen(false); }}
                                     onDeclined={() => {
                                         setSageOffer(null);
                                         try { window.localStorage?.removeItem("legacy.sage.lastOffer"); } catch { /* best-effort */ }
@@ -4969,6 +4624,7 @@ function WorldMapContent({
         );
     }
 
+    if (openingField) return <div className="card" role="status">Opening the map…</div>;
     return (
         <div className="card world-atlas-card">
             {savedFindsBanner}
@@ -5250,8 +4906,8 @@ export function WorldMap(props: WorldMapProps) {
     // width, so it keeps full scale while the menus around it shrink.
     useFullScaleViewport();
     const loading = <ScreenLoadingFallback screen="worldMap" travelingUntil={props.isTraveling ? props.travelingUntil : 0} />;
-    if (isCoastSector(props.currentSector)) return <Suspense fallback={loading}><CoastWorld {...props} sector={props.currentSector} /></Suspense>; // across the sea the coast has its own screen
+    if (isCoastSector(props.currentSector)) return <Suspense fallback={loading}><CoastWorld key={props.character.name} {...props} sector={props.currentSector} /></Suspense>; // across the sea the coast has its own screen
     return <StoryFieldRouteBoundary onReturn={() => props.setScreen("village")} fallback={loading}>
-        <WorldMapContent {...props} />
+        <WorldMapContent key={props.character.name} {...props} />
     </StoryFieldRouteBoundary>;
 }

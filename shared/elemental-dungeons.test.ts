@@ -15,6 +15,15 @@ import {
 import { ELEMENTAL_DUNGEON_KEY_IDS } from './elemental-dungeon-keys.js';
 
 describe('elemental dungeon catalog', () => {
+    it('a damaged elemental row never outranks a usable wildcard key', () => {
+        for (const count of ['Infinity', true, [7], 0.25]) {
+            const character = { inventory: [WILDCARD_DUNGEON_KEY_ID], itemStacks: [{ itemId: 'dungeon-key-fire', count }] };
+            assert.equal(totalDungeonKeys(character), 1);
+            assert.equal(dungeonKeyToSpend(character, 'Fire'), WILDCARD_DUNGEON_KEY_ID);
+            assert.equal(planDungeonKeySpend(character, 2), null);
+        }
+    });
+
     it('keeps the standalone key list equal to the catalog keys, in element order', () => {
         assert.deepEqual(ELEMENTAL_DUNGEON_KEY_IDS, DUNGEON_ELEMENTS.map((e) => ELEMENTAL_DUNGEONS[e].keyId));
     });

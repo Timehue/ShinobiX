@@ -55,21 +55,19 @@ describe("Central Hub release authority", () => {
     });
 
     it("settles keyed dungeons and every Endless Tower mutation on the server", () => {
+        const actions = readFileSync("shinobij.client/src/lib/dungeon-actions.ts", "utf8");
+        assert.match(app, /useDungeonActions\(\{/);
+        assert.match(app, /onClaimReward=\{completeDungeon\}[\s\S]{0,140}onLeave=\{leaveDungeon\}/);
         // Both solo and invited runs submit the chosen door to the same keyed start.
-        assert.match(app, /mutateDungeonRunServer\(character\.name,\s*"start",\s*'',\s*ELEMENTAL_DUNGEONS\[element\]\.id,\s*relayCode\)/,
+        assert.match(actions, /mutateDungeonRunServer\(character\.name,\s*"start",\s*'',\s*ELEMENTAL_DUNGEONS\[element\]\.id,\s*relayCode\)/,
             "the relay must accompany the selected element without replacing the server start");
         const dungeonApi = readFileSync("shinobij.client/src/lib/dungeon-api.ts", "utf8");
         assert.match(dungeonApi, /fetch\('\/api\/dungeon\/run',\s*\{\s*method:\s*'POST'/);
         assert.match(dungeonApi, /JSON\.stringify\(\{\s*playerName,\s*action,\s*token,\s*relayCode,\s*\.\.\.\(action === 'start' && presentationEventId \? \{ presentationEventId \}/);
-        assert.match(app, /mutateDungeonRunServer\(character\.name,\s*"settle",\s*token\)/);
-        // Abandon is still server-owned, but no longer from a single call site:
-        // the Warden-DEFEAT path (App's old failDungeon) went away with the
-        // browser-side Arena reducer that hosted that fight — a loss now settles
-        // in api/missions/report-ai-fight.ts via applyDungeonWardenSettlement.
-        // What remains client-side is the manual exit (leaveDungeon) and the
-        // boot sweep for a stale token, so match the call rather than one binding.
-        assert.match(app, /mutateDungeonRunServer\([^,]+,\s*"abandon",\s*\w+\)/);
-        assert.doesNotMatch(app, /activeDungeonRun[^\n]*=\s*null;?\s*\/\/\s*local/i,
+        assert.match(actions, /mutateDungeonRunServer\(character\.name,\s*"settle",\s*token\)/);
+        // Manual exit is server-owned. A Warden defeat settles with its fight.
+        assert.match(actions, /mutateDungeonRunServer\([^,]+,\s*"abandon",\s*\w+\)/);
+        assert.doesNotMatch(app + actions, /activeDungeonRun[^\n]*=\s*null;?\s*\/\/\s*local/i,
             "a dungeon run must never be closed out purely client-side");
         for (const action of ["start", "settle", "cashout"]) {
             assert.match(endlessActions, new RegExp(`mutateEndlessRun\\([^\\n]+,\\s*"${action}"`));
@@ -84,7 +82,12 @@ describe("Central Hub release authority", () => {
 
     it("uses current war receipts for Council contributors", () => {
         assert.match(council, /Object\.values\(war\.contributions \?\? \{\}\)/);
-        assert.match(council, /fetch\("\/api\/clan\/war\/list"\)/);
+        const reader = readFileSync("shinobij.client/src/lib/clan-war-read-api.ts", "utf8");
+        const list = readFileSync("shinobij.client/src/lib/clan-war-list.ts", "utf8");
+        assert.match(council, /const wars = await cwPollWars\(\)/);
+        assert.match(council, /setClanWars\(wars\.filter\(war => !war\.endedAt\)\)/);
+        assert.match(reader, /list\.listClanWars\(viewer\)/);
+        assert.match(list, /fetch\(['"]\/api\/clan\/war\/list['"],\s*\{signal:AbortSignal\.timeout\(/);
         assert.doesNotMatch(council, /totalVillageRaids|clanContribTotal/);
     });
 

@@ -50,7 +50,7 @@ async function post(body: Record<string, unknown>): Promise<Record<string, unkno
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(12_000),
     });
-    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    const data = (await response.json().catch(() => null) ?? {}) as Record<string, unknown>;
     if (!response.ok) throw new Error(String(data.error ?? "Ranked matchmaking request failed."));
     return data;
 }
@@ -63,30 +63,17 @@ export async function petRankedQueue(
      *  seals them from the save; nothing about them is sent but the ids. */
     petIds?: string[],
 ): Promise<PetRankedQueueState> {
-    // Never trust the body's shape: a proxy, an error page, or a preview build
-    // with no API mounted all answer 200 with HTML, which parses to `{}`.
-    // Adopting that would blank `state` and throw on the next render.
+    // A malformed 2xx response cannot confirm that a search was cancelled
+    // or a result acknowledged. Keep the current state available for retry.
     const raw = await post({ action, name: playerName, ...(matchToken ? { matchToken } : {}), ...(petIds ? { petIds } : {}) });
-    return typeof raw.state === "string"
-        ? raw as unknown as PetRankedQueueState
-        : { state: "idle" };
-}
-
-/**
- * Mint the sealed match token. Only the initiator may call this; the other side
- * discovers the same token through the queue's `active` state.
- */
-export async function startRankedPetMatch(opponentName: string): Promise<void> {
-    const response = await fetch("/api/pet/ranked-start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opponentName }),
-        signal: AbortSignal.timeout(12_000),
-    });
-    if (!response.ok) {
-        const data = await response.json().catch(() => ({})) as { error?: string };
-        throw new Error(data.error ?? "The ranked match could not be started.");
-    }
+    const named = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+    const known = raw.state === "idle" || raw.state === "queued"
+        || (raw.state === "paired" && named(raw.opponent) && typeof raw.initiator === "boolean")
+        || ((raw.state === "active" || raw.state === "completed") && named(raw.matchToken) && named(raw.opponent)
+            && (raw.control === undefined && raw.roomId === undefined
+                || raw.control === "pet-arena-player-v1" && named(raw.roomId)));
+    if (!known) throw new Error("Ranked matchmaking returned an invalid response. Reconnect to check your match.");
+    return raw as unknown as PetRankedQueueState;
 }
 
 /**

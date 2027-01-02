@@ -1244,10 +1244,11 @@ function atCurrentSlot(fig: ChronicleMotionFigure): ChronicleMotionFigure {
   if (!anchor?.slot.isConnected) return fig;
   const bounds = anchor.slot.getBoundingClientRect();
   if (!bounds.width) return fig;
-  const rect = { ...fig.rect };
-  rect.left = bounds.left + (bounds.width - rect.width) / 2;
-  rect.top = bounds.bottom - rect.height - anchor.clearance * bounds.height;
-  return { ...fig, rect };
+  // Native DOMRect dimensions are getters and do not survive object spread.
+  const { width, height } = fig.rect;
+  const left = bounds.left + (bounds.width - width) / 2;
+  const top = bounds.bottom - height - anchor.clearance * bounds.height;
+  return { ...fig, rect: { left, top, width, height } };
 }
 
 /**

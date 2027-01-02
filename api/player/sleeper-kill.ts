@@ -533,9 +533,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({
             ok: true,
             koed: true,
-            character: bounty.amount > 0
-                ? { ...settled.character, ryo: Number(settled.character.ryo ?? 0) + bounty.amount }
-                : settled.character,
+            character: bounty.character ?? settled.character,
             reward: { ...settled.reward, bounty: bounty.amount },
             ...(finalSaveVersion !== null ? { _saveVersion: finalSaveVersion } : {}),
         });

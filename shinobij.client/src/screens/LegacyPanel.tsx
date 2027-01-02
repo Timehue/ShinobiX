@@ -6,6 +6,8 @@ import { achievementBadgeSrc } from "../lib/achievement-badge";
  * the server — never raw counters or thresholds; the mystery rule).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLiveCapabilities } from "../lib/live-capabilities-context";
+import { capabilityAdmissionAllowed } from "../lib/live-capability-admission";
 import type { Character } from "../types/character";
 import {
     buildChronicleRecordReceipt, fetchLegacyStatus, fetchLegacyDefinitions, trialStart, trialComplete, trialReroll,
@@ -91,8 +93,11 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
     onVersionedCharacter: (character: Character, saveVersion: number) => boolean | void;
 }) {
     const enabled = useLegacyAvailability();
+    const { mutationAvailability } = useLiveCapabilities();
+    const canAct = capabilityAdmissionAllowed(mutationAvailability("legacy"));
     const [status, setStatus] = useState<LegacyStatusView | null>(null);
-    const [defs, setDefs] = useState<Map<string, LegacyDefView> | null>(null);
+    const [defs, setDefs] = useState<Map<string, LegacyDefView> | null>();
+    const codexRequest = useRef(0);
     const [busy, setBusy] = useState(false);
     // The ceremonial full-screen beat (trial start / stage-up) + inline notes.
     const [moment, setMoment] = useState<LegacyMomentData | null>(null);
@@ -108,6 +113,8 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
     const [codexCategory, setCodexCategory] = useState<string | null>(null);
     // Flag-off mounts have nothing to load; they render the null branch below.
     const [loaded, setLoaded] = useState(!enabled);
+    const [refreshNeeded, setRefreshNeeded] = useState(false);
+    const trialPending = useRef(false);
     const mountedRef = useRef(true);
     const statusRequestRef = useRef(0);
 
@@ -126,7 +133,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
     useEffect(() => { commitRef.current = onVersionedCharacter; }, [onVersionedCharacter]);
     const reload = useCallback(() => {
         const request = ++statusRequestRef.current;
-        void fetchLegacyStatus(character.name).then((s) => {
+        return fetchLegacyStatus(character.name).then((s) => {
             if (!mountedRef.current || request !== statusRequestRef.current) return;
             const onVersionedCharacter = commitRef.current;
             if (s?.character && typeof s._saveVersion === "number"
@@ -134,89 +141,113 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                 // The response belongs to this mounted account, but a newer
                 // authoritative snapshot already won while it was in flight.
                 // Do not render status derived from the rejected older save.
+                setRefreshNeeded(true);
                 setLoaded(true);
                 return;
             }
-            setStatus(s);
+            setRefreshNeeded(!s);
+            if (s) setStatus(s);
             setLoaded(true);
         });
     }, [character.name]);
 
+    const loadCodex = useCallback(async () => {
+        const request = ++codexRequest.current;
+        const d = await fetchLegacyDefinitions();
+        if (mountedRef.current && request === codexRequest.current) {
+            setDefs(d ? new Map(d.legacies.map(l => [l.id, l])) : null);
+        }
+    }, []);
     useEffect(() => {
         if (!enabled) return;
-        reload();
-        void fetchLegacyDefinitions().then((d) => {
-            if (mountedRef.current && d) setDefs(new Map(d.legacies.map((l) => [l.id, l])));
-        });
-    }, [enabled, reload]);
+        void reload();
+        void loadCodex();
+    }, [enabled, reload, loadCodex]);
 
     if (!enabled) return null;
     if (!loaded) return <p style={{ color: "#cfc9c0", fontSize: ".8rem" }}>Reading the threads of your path…</p>;
-    if (!status) {
-        return <p style={{ color: "#cfc9c0", fontSize: ".8rem" }}>The world of Legacies has not awakened yet.</p>;
-    }
+    const retry = (
+        <div role="status">
+            Your Legacy could not be refreshed.{" "}
+            <button disabled={busy} onClick={() => void reload()}>Refresh Legacy</button>
+        </div>
+    );
+    if (!status) return retry;
 
     const def = status.legacy ? defs?.get(status.legacy.legacyId) ?? null : null;
 
     async function handleTrial(action: "start" | "complete" | "reroll") {
-        if (busy) return;
-        // The reroll sits right under Check Progress and wipes the current proof's progress in one tap.
-        if (action === "reroll" && !await gameConfirm("Change this trial's objective? All progress on the current trial will reset.", { title: "Change trial objective", confirmLabel: "Reset progress", danger: true, initialFocus: "cancel" })) return;
+        if (trialPending.current || !status?.legacy || refreshNeeded || !canAct) return;
+        trialPending.current = true;
         setBusy(true);
-        if (action === "start" || action === "reroll") {
-            const result = action === "start" ? await trialStart(character.name) : await trialReroll(character.name);
+        try {
+            if (action === "reroll" && !await gameConfirm("Change this trial's objective? All progress on the current trial will reset.", { title: "Change trial objective", confirmLabel: "Reset progress", danger: true, initialFocus: "cancel" })) return;
             if (!mountedRef.current) return;
-            if (result?.ok && result.trial && def) {
-                // The trial-giver is the emissary serving this Legacy's category
-                // (the in-world overseer), not the Sage — attribute the charge to
-                // them and give the ceremony their face. Falls back to the Sage's
-                // voice if no emissary matches (older saves / unmapped category).
-                const em = emissaryForCategory(status?.legacyCategory ?? def.category);
-                // A reroll reshapes the SAME trial — acknowledge it in-world instead
-                // of replaying the opening charge (client-only; action is known here).
-                const reshaped = action === "reroll";
-                setMoment({
-                    mode: "trial-start",
-                    kindName: reshaped ? "The Trial, Reshaped" : (TRIAL_NAMES[result.trial.kind] ?? "Legacy Trial"),
-                    legacyName: def.name,
-                    text: reshaped
-                        ? "You asked me to set this trial differently, so I have. It is just as hard. The tasks are new."
-                        : (result.intro ?? "Walk your path where the world can see it."),
-                    ...(em ? { speaker: { name: em.name, portrait: `/portraits/${em.slug}.webp` } } : {}),
-                });
+            if (!capabilityAdmissionAllowed(mutationAvailability("legacy"))) {
+                setTrialNote("Trial changes are temporarily paused.");
+                return;
             }
-        } else {
-            const result = await trialComplete(character.name, status?.trial?.id);
-            if (!mountedRef.current) return;
-            if (result?.ok && result.legacy && def) {
-                if (!result.character || typeof result._saveVersion !== "number") {
-                    setTrialNote("Your trial is complete, but your updated character could not be loaded. Refresh before continuing.");
-                    setBusy(false);
+            setTrialNote(null);
+            statusRequestRef.current++;
+            if (action !== "complete") {
+                if (action === "reroll" && !status.trial) return;
+                const result = action === "start" ? await trialStart(character.name, status.legacy)
+                    : await trialReroll(character.name, status.legacy, status.trial!);
+                if (!mountedRef.current) return;
+                if (result?.ok && result.trial) {
+                    setStatus({ ...status, trial: result.trial, trialIntro: result.intro });
+                    if (def) {
+                        const em = emissaryForCategory(status.legacyCategory ?? def.category);
+                        const reshaped = action === "reroll";
+                        setMoment({
+                            mode: "trial-start",
+                            kindName: reshaped ? "The Trial, Reshaped" : (TRIAL_NAMES[result.trial.kind] ?? "Legacy Trial"),
+                            legacyName: def.name,
+                            text: reshaped
+                                ? "You asked me to set this trial differently, so I have. It is just as hard. The tasks are new."
+                                : (result.intro ?? "Walk your path where the world can see it."),
+                            ...(em ? { speaker: { name: em.name, portrait: `/portraits/${em.slug}.webp` } } : {}),
+                        });
+                    }
+                } else {
+                    setTrialNote(result?.reason === "stale-trial" || result?.reason === "busy"
+                        ? "This trial changed elsewhere. Check the current objectives before continuing."
+                        : "Could not confirm the change. Check your current trial before trying again.");
+                }
+            } else {
+                const result = await trialComplete(character.name, status?.trial?.id);
+                if (!mountedRef.current) return;
+                if (result?.ok && result.legacy && result.character && typeof result._saveVersion === "number"
+                    && result.legacy.legacyId === status.legacy.legacyId && result.legacy.stage === status.legacy.stage + 1) {
+                    onVersionedCharacter(result.character, result._saveVersion);
+                    setStatus({ ...status, trial: null, legacy: result.legacy });
+                    if (def) {
+                        const chronicleRecord = buildChronicleRecordReceipt(result.chronicleCards, "legacy-awakening", def.name);
+                        setMoment({
+                            mode: "stage-up",
+                            stage: result.legacy.stage,
+                            stageName: STAGE_NAMES[result.legacy.stage] ?? "Advanced",
+                            legacyName: def.name,
+                            badge: def.badge,
+                            grantedTitle: result.title ?? null,
+                            text: result.completion ?? "Your legacy deepens.",
+                            ...(chronicleRecord ? { chronicleRecord } : {}),
+                        });
+                    } else setTrialNote(result.completion ?? "Your legacy deepens.");
+                } else if (result?.reason === "incomplete") {
+                    setTrialNote("The trial is not finished yet. Complete the objectives below first.");
+                } else if (result?.reason === "stale-trial" || result?.reason === "none") {
+                    setTrialNote("This trial changed elsewhere. Review your current objectives.");
+                } else {
+                    // Keep the attempt ID so retry can recover the full committed save.
+                    setTrialNote("Could not confirm the result. Check this trial again to recover it.");
                     return;
                 }
-                // Sealed even if a newer save was adopted first and this commit is
-                // refused as stale (the coordinator then reads the stored save
-                // back), so play the stage-up rather than call the reply ignored.
-                onVersionedCharacter(result.character, result._saveVersion);
-                const chronicleRecord = buildChronicleRecordReceipt(result.chronicleCards, "legacy-awakening", def.name);
-                setMoment({
-                    mode: "stage-up",
-                    stage: result.legacy.stage,
-                    stageName: STAGE_NAMES[result.legacy.stage] ?? "Advanced",
-                    legacyName: def.name,
-                    badge: def.badge,
-                    grantedTitle: result.title ?? null,
-                    text: result.completion ?? "Your legacy deepens.",
-                    ...(chronicleRecord ? { chronicleRecord } : {}),
-                });
-            } else if (result?.reason === "incomplete") {
-                setTrialNote("The trial is not finished yet. Complete the objectives below first.");
-                setTimeout(() => { if (mountedRef.current) setTrialNote(null); }, 5000);
             }
-        }
-        if (mountedRef.current) {
-            setBusy(false);
-            reload();
+            await reload();
+        } finally {
+            trialPending.current = false;
+            if (mountedRef.current) setBusy(false);
         }
     }
 
@@ -248,7 +279,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                         {status.legacy.titles.length > 0 && <> · Titles: <b style={{ color: "#f4efe4" }}>{status.legacy.titles.join(", ")}</b></>}
                     </p>
                     <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#cfc9c0" }}>
-                        …the full codex entry is still loading.
+                        {defs === undefined ? "Loading the full codex entry…" : "The full codex entry is unavailable."}
                     </p>
                 </div>
             ) : status.legacy && def ? (
@@ -463,6 +494,9 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                 </div>
             )}
 
+            {refreshNeeded && retry}
+            {status.legacy && status.legacy.stage < 5 && !canAct && <p role="status">Trial changes are temporarily paused. Your objectives are still visible.</p>}
+            {trialNote && <p role="status" aria-live="polite" aria-atomic="true" style={{ fontSize: ".8rem", color: "#e6c477", margin: 0 }}>{trialNote}</p>}
             {/* ── Active trial ────────────────────────────────────────── */}
             {status.trial && (() => {
                 const kind = status.trial.kind;
@@ -508,13 +542,12 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                             <p style={{ margin: "4px 0 0", fontSize: ".7rem", color: "#cfc9c0" }}>{legacyTrialHint(o.stat)}</p>
                         </div>
                     ))}
-                    {trialNote && <p role="status" aria-live="polite" aria-atomic="true" style={{ fontSize: ".74rem", color: "#e6c477", margin: "0 0 6px" }}>{trialNote}</p>}
-                    <button disabled={busy} onClick={() => void handleTrial("complete")} style={{ width: "100%", marginTop: 4 }}>
+                    <button disabled={busy || refreshNeeded || !canAct} onClick={() => void handleTrial("complete")} style={{ width: "100%", marginTop: 4 }}>
                         {status.trial.objectives.every((o) => o.done) ? "Complete the trial" : "Check progress"}
                     </button>
                     {!status.trial.objectives.every((o) => o.done) && (
                         <button
-                            disabled={busy}
+                            disabled={busy || refreshNeeded || !canAct}
                             onClick={() => void handleTrial("reroll")}
                             title={`${em?.name ?? "The Sage"} will set the same trial a different way. Your progress resets. The tasks change, but the trial is just as hard.`}
                             style={{ width: "100%", marginTop: 6, background: "transparent", borderColor: "#a99f91", color: "#cfc9c0", fontSize: ".78rem" }}
@@ -526,7 +559,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                 );
             })()}
             {!status.trial && status.legacy && status.legacy.stage < 5 && (
-                <button disabled={busy} onClick={() => void handleTrial("start")} style={{ width: "100%" }}>
+                <button disabled={busy || refreshNeeded || !canAct} onClick={() => void handleTrial("start")} style={{ width: "100%" }}>
                     {(() => {
                         // "Trial of Awakening" → "Begin the Trial of Awakening",
                         // but "The Mythic Trial" → "Begin the Mythic Trial" (no
@@ -568,6 +601,9 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
             )}
 
             {/* ── The Legacy Codex — all 100 paths, browsable ─────────── */}
+            {defs === null && (
+                <button onClick={() => { setDefs(undefined); void loadCodex(); }}>Retry loading the Legacy codex</button>
+            )}
             {defs && defs.size > 0 && (
                 <div id="legacy-codex" className="card" style={{ padding: 14 }}>
                     <h4 style={{ margin: "0 0 4px" }}>The Legacy Codex</h4>

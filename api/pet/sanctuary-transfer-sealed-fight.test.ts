@@ -33,7 +33,7 @@ beforeEach(async () => {
     for (const key of await kv.keys('*')) await kv.del(key);
 });
 
-async function toSanctuary(petId: string, action: 'to-sanctuary' | 'to-roster' = 'to-sanctuary'): Promise<Reply> {
+async function toSanctuary(petId: string, action: 'to-sanctuary' | 'to-roster' | 'release' = 'to-sanctuary', storedAt?: number): Promise<Reply> {
     const output: Reply = { status: 200, body: {} };
     const res = {
         setHeader() { return res; },
@@ -43,7 +43,7 @@ async function toSanctuary(petId: string, action: 'to-sanctuary' | 'to-roster' =
     };
     await sanctuary({
         method: 'POST',
-        body: { playerName: PLAYER, petId, action },
+        body: { playerName: PLAYER, petId, action, storedAt },
         query: {},
         headers: { 'x-admin-password': process.env.ADMIN_PASSWORD },
         socket: { remoteAddress: '127.0.0.93' },
@@ -146,4 +146,123 @@ test('an older Sanctuary pet returns with current species stats in the same save
     assert.equal(retry.status, 200);
     assert.equal(retry.body.replayed, true);
     assert.deepEqual(retry.body.pet.growthBaseStats, returned.body.pet.growthBaseStats);
+});
+
+describe('the roster and Sanctuary change together', { concurrency: false }, () => {
+    test('a carried pet keeps its progress when an older interrupted transfer left a stored copy', async () => {
+        const { listPetSanctuary, storePetInSanctuary } = await import('./_sanctuary.js');
+        const pet = equipped('standard-6');
+        await storePetInSanctuary(PLAYER, { ...pet, nickname: 'Cinder' }, 'roster');
+        await seed([{ ...pet, nickname: 'Lantern', level: 25 }]);
+        const moved = await toSanctuary(String(pet.id));
+        assert.equal(moved.status, 200, JSON.stringify(moved.body));
+        assert.deepEqual(await carriedIds(), []);
+        const stored = await listPetSanctuary(PLAYER);
+        assert.equal(stored.total, 1);
+        assert.equal(stored.items.length, 1);
+        assert.equal(stored.items[0].pet.level, 25);
+        assert.equal(stored.items[0].pet.nickname, 'Lantern');
+        assert.equal((await listPetSanctuary(PLAYER, { search: 'Cinder' })).items.length, 0);
+        assert.equal((await listPetSanctuary(PLAYER, { search: 'Lantern' })).items.length, 1);
+        const returned = await toSanctuary(String(pet.id), 'to-roster');
+        assert.equal(returned.body.pet.level, 25);
+        assert.equal(returned.body.pet.nickname, 'Lantern');
+        assert.equal((await listPetSanctuary(PLAYER)).total, 0);
+    });
+
+    test('an interrupted deposit or withdrawal leaves exactly one unchanged copy', async context => {
+        const { listPetSanctuary } = await import('./_sanctuary.js');
+        const companion = equipped('standard-6');
+        const id = String(companion.id);
+        await seed([companion]);
+        const commit = kv.compareSetMany!.bind(kv);
+        let interrupt = true;
+        context.mock.method(kv as { compareSetMany: typeof commit }, 'compareSetMany', async (ops: Parameters<typeof commit>[0]) => {
+            if (interrupt && ops.some(op => op.key === `save:${PLAYER}`)) {
+                interrupt = false;
+                throw new Error('interrupted transfer');
+            }
+            return commit(ops);
+        });
+        const before = await kv.get(`save:${PLAYER}`);
+        assert.equal((await toSanctuary(id)).status, 500);
+        assert.deepEqual(await kv.get(`save:${PLAYER}`), before);
+        assert.equal((await listPetSanctuary(PLAYER)).total, 0);
+
+        const moved = await toSanctuary(id);
+        assert.equal(moved.status, 200, JSON.stringify(moved.body));
+        const stored = await kv.get(`save:${PLAYER}`);
+        assert.deepEqual(await carriedIds(), []);
+        const habitat = await listPetSanctuary(PLAYER);
+        assert.equal(habitat.total, 1);
+        assert.equal(habitat.items[0].pet.id, id);
+        assert.equal((await toSanctuary(id)).body.replayed, true);
+
+        interrupt = true;
+        assert.equal((await toSanctuary(id, 'to-roster')).status, 500);
+        assert.deepEqual(await kv.get(`save:${PLAYER}`), stored);
+        assert.deepEqual(await listPetSanctuary(PLAYER), habitat);
+        const back = await toSanctuary(id, 'to-roster');
+        assert.equal(back.status, 200, JSON.stringify(back.body));
+        assert.deepEqual(await carriedIds(), [id]);
+        assert.equal((await listPetSanctuary(PLAYER)).total, 0);
+        const retry = await toSanctuary(id, 'to-roster');
+        assert.equal(retry.body.replayed, true);
+        assert.equal(retry.body._saveVersion, back.body._saveVersion);
+    });
+});
+
+test('a Sanctuary release binds to this arrival and returns one battle item in the same transaction', async context => {
+    const { listPetSanctuary } = await import('./_sanctuary.js');
+    const item = 'consum-phantom-charm';
+    const companion: Record<string, unknown> = { ...equipped('standard-6'), loadout: { consumable: item, pve: 'pve-frenzy-claw', pveDurability: 9 } };
+    const id = String(companion.id);
+    await seed([companion]);
+    assert.equal((await toSanctuary(id)).status, 200);
+    const before = await kv.get(`save:${PLAYER}`);
+    const habitat = await listPetSanctuary(PLAYER);
+    const arrival = habitat.items[0].storedAt;
+    assert.equal((await toSanctuary(id, 'release', arrival - 1)).status, 409);
+    assert.deepEqual(await listPetSanctuary(PLAYER), habitat);
+    const commit = kv.compareSetMany!.bind(kv);
+    let interrupted = false;
+    context.mock.method(kv as { compareSetMany: typeof commit }, 'compareSetMany', async (ops: Parameters<typeof commit>[0]) => {
+        if (!interrupted && ops.some(op => op.key === `save:${PLAYER}`)) {
+            interrupted = true;
+            throw new Error('interrupted release');
+        }
+        return commit(ops);
+    });
+    assert.equal((await toSanctuary(id, 'release', arrival)).status, 500);
+    assert.ok(interrupted);
+    assert.deepEqual(await kv.get(`save:${PLAYER}`), before);
+    assert.deepEqual(await listPetSanctuary(PLAYER), habitat);
+    const released = await toSanctuary(id, 'release', arrival);
+    assert.equal(released.status, 200, JSON.stringify(released.body));
+    assert.deepEqual(released.body.character.inventory, [item]);
+    assert.equal((await listPetSanctuary(PLAYER)).total, 0);
+    assert.equal((await toSanctuary(id, 'release', arrival)).status, 404);
+    const saved = await kv.get<Record<string, any>>(`save:${PLAYER}`);
+    assert.deepEqual(saved?.character.inventory, [item]);
+    assert.equal(saved?._saveVersion, released.body._saveVersion);
+});
+
+test('a solo fight reserves only the selected fighter through its cost settlement', async () => {
+    const fighter = equipped('standard-0');
+    const resting = equipped('standard-1');
+    await seed([fighter, resting]);
+    const sessionId = 'companion-habitat';
+    await kv.set(`battle-state:${PLAYER}`, { version: 1, kind: 'solo-pve', sessionId, expiresAt: Date.now() + 60_000 });
+    await kv.set(`solo-pve:${sessionId}`, {
+        runtime: 'solo-pve', schemaVersion: 1, sessionId, ownerSlug: PLAYER, version: 1,
+        status: 'done', settlementState: 'pending', companionUsage: { petId: fighter.id, consumableId: 'consum-phantom-charm' },
+    });
+    assert.equal((await toSanctuary(String(fighter.id))).status, 409);
+    assert.equal((await toSanctuary(String(resting.id))).status, 200);
+    assert.deepEqual(await carriedIds(), [fighter.id]);
+    const { listPetSanctuary } = await import('./_sanctuary.js');
+    const { storedAt } = (await listPetSanctuary(PLAYER)).items[0];
+    assert.equal((await toSanctuary(String(resting.id), 'to-roster', storedAt - 1)).status, 409);
+    assert.deepEqual(await carriedIds(), [fighter.id]);
+    assert.equal((await toSanctuary(String(resting.id), 'to-roster', storedAt)).status, 200);
 });

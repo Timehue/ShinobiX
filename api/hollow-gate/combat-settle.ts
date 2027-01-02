@@ -1,3 +1,4 @@
+import { grantCountedLoot } from '../../shared/stacked-materials.js';
 import { isRiftConditionId, riftConditionMet } from '../../shared/rift-conditions.js';
 import { creditElderWins } from '../../shared/elder-elections.js';
 import { HOLLOW_GATE_HUNTER_BREATHER_STEPS } from '../../shared/hollow-gate-pacing.js';
@@ -100,19 +101,6 @@ export function hollowGateCombatReceiptNeedsRecovery(
 function num(value: unknown): number {
     const n = Number(value);
     return Number.isFinite(n) ? n : 0;
-}
-
-function addCountedItem(itemStacks: unknown, itemId: string, amountRaw: unknown): Array<Record<string, unknown>> {
-    const amount = Math.max(0, Math.floor(num(amountRaw)));
-    const stacks = Array.isArray(itemStacks) ? itemStacks as Array<Record<string, unknown>> : [];
-    if (!amount) return stacks;
-    let found = false;
-    const next = stacks.map((stack) => {
-        if (!stack || String(stack.itemId ?? '') !== itemId) return stack;
-        found = true;
-        return { ...stack, count: Math.max(0, Math.floor(num(stack.count))) + amount };
-    });
-    return found ? next : [...next, { itemId, count: amount }];
 }
 
 function runAfterCombatSettlement(
@@ -368,7 +356,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const savedGateRunToken = char.hollowGateRun && typeof char.hollowGateRun === 'object'
                     ? (char.hollowGateRun as Record<string, unknown>).runToken
                     : null;
-                const activeRiftSeal = typeof run.variantId === 'string' && run.variantId.startsWith('rift-')
+                const activeRiftSeal = record.activeRiftQuestSeal !== null && typeof run.variantId === 'string' && run.variantId.startsWith('rift-')
                     ? parseRiftQuestSeal(record.activeRiftQuestSeal)
                         ?? parseRiftQuestSeal(await kv.get(`rift-quest:${playerName}`))
                     : null;
@@ -407,9 +395,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     next.boneCharms = num(next.boneCharms) + reward.boneCharms;
                     next.fateShards = num(next.fateShards) + reward.fateShards;
                     next.hollowShards = num(next.hollowShards) + reward.hollowShards;
-                    next.itemStacks = addCountedItem(next.itemStacks, HG_FRAGMENT_ID, reward.fragments);
-                    next.itemStacks = addCountedItem(next.itemStacks, VEIL_OF_THE_HOLLOW_ID, reward.veils);
-                    next.itemStacks = addCountedItem(next.itemStacks, ELEMENTAL_SHARD_ID, elementalShards);
+                    next = grantCountedLoot(next, HG_FRAGMENT_ID, reward.fragments);
+                    next = grantCountedLoot(next, VEIL_OF_THE_HOLLOW_ID, reward.veils);
+                    next = grantCountedLoot(next, ELEMENTAL_SHARD_ID, elementalShards);
                     if (binding!.kind === 'boss') next.hollowGateWardenKills = num(next.hollowGateWardenKills) + 1;
                     if (exactRiftBinding) {
                         next.riftQuestBossReceipt = {

@@ -27,6 +27,7 @@ import { gatherNode, questSiteRefusal, saltstairCordBatch } from '../quests/_sit
 import { resourceBattleActive } from './_resource-battle.js';
 import { legacyActivityCommit } from '../_legacy-activity-commit.js';
 import { creditClanObjective } from '../clan/_objective-credit.js';
+import { coastJobDay } from '../../shared/coast-faction-jobs.js';
 import { noteCoastJobActivity } from '../coast/_faction-jobs.js';
 import { isCoastSector } from '../../shared/world-maps.js';
 import { withPlayerResourceNodes, reserveSharedResourceNode, finishSharedResourceAdmission,
@@ -78,6 +79,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const owner = action === 'start' && node && poolEnabled ? await loadSectorPoolOwner(node.sector) : { ownerVillage: undefined };
         const requestJournal = id ? await kv.get<EconomyTxRecord>(economyTxKey(resourceTxId(identity.name, id))) : null;
         const requestSeal = requestJournal?.meta?.seal as ResourceSeal | undefined;
+        const requestNode = requestSeal?.id === id ? gatherNode(requestSeal.nodeId) : undefined;
         const result = await withPlayerResourceNodes(identity.name, [node?.id, requestSeal?.nodeId], assertActive => mutatePlayerSave<Record<string, unknown>>(identity.name, async ({ record, character }) => {
             assertActive(character);
             const now = Date.now();
@@ -92,10 +94,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             let state = readResourceGathering(current.resourceGathering);
             const activeJournal = state.active || id ? await kv.get<EconomyTxRecord>(economyTxKey(resourceTxId(identity.name, state.active?.id ?? id))) : null;
             const activeSeal = activeJournal?.meta?.seal as ResourceSeal | undefined;
-            const claimLost = !!(state.active && activeSeal?.sharedNode
-                && !(await sharedResourceClaimHeld(state.active.nodeId, identity.name, state.active.id, Date.now())));
+            // Only current shared sites have a node lock. A site removed since
+            // admission has no live claim and must still allow status/cancel.
+            const sharedNode = activeSeal?.sharedNode && resourceNode(activeSeal.nodeId);
+            const claimLost = !!(state.active && activeSeal?.sharedNode && (!sharedNode || state.active.nodeId !== sharedNode.id
+                || !(await sharedResourceClaimHeld(sharedNode.id, identity.name, state.active.id, Date.now()))));
             const release = async () => {
-                if (activeSeal?.sharedNode) await releaseSharedResourceClaim(activeSeal.nodeId, identity.name, activeSeal.id);
+                if (sharedNode && activeSeal) await releaseSharedResourceClaim(sharedNode.id, identity.name, activeSeal.id);
             };
             const finishReceipt = async (receipt: ResourceReceipt, settledCharacter: Record<string, unknown>) => {
                 // Keep the node locked through event credit, including lost-ACK
@@ -110,9 +115,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 await release();
             };
             if (state.active && (action === 'status' || action === 'start')) {
-                const active = state.active, activeNode = gatherNode(active.nodeId)!;
+                const active = state.active, activeNode = gatherNode(active.nodeId);
                 const player = onlineStore.get(identity.name);
-                if (claimLost || now >= active.expiresAt || resourcePositionError(player, activeNode)
+                if (!activeNode || claimLost || now >= active.expiresAt || resourcePositionError(player, activeNode)
                     || !activeSeal || (player ? player.movementSeq ?? 0 : -1) !== active.movementSequence || (player ? player.resourceEpoch ?? 0 : -1) !== activeSeal.authorityEpoch) {
                     const closed = resolveResourceAttempt(current, active.id, { cancel: true }, player, now, activeSeal);
                     if (closed.ok) {
@@ -134,7 +139,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const receipt = recoveredReceipt ?? state.receipts.find(receipt => receipt.id === id);
                 if (receipt && activeSeal?.id === receipt.id && !state.active) await finishReceipt(receipt, current);
                 return { ok: true, character: current, write: current !== character,
-                    value: { receipt, nodeId: recoveredNodeId ?? (receipt && node?.activity === receipt.activity ? node.id : undefined) } };
+                    value: { receipt, nodeId: recoveredNodeId ?? (receipt ? requestNode?.id : undefined) } };
             }
             if (action === 'refine') {
                 const refined = refineResource(current, body.itemId, body.quantity, id, now);
@@ -143,7 +148,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             if (action === 'equip') {
                 const equipped = equipGatheringTool(current, body.itemId, body.unequip);
-                return equipped ? { ok: true, character: equipped, value: {} }
+                return equipped ? { ok: true, character: equipped, write: equipped !== current, value: {} }
                     : { ok: false, status: 409, error: 'Finish gathering first, then equip an owned, usable tool.' };
             }
             if (action === 'resolve' || action === 'cancel') {
@@ -251,18 +256,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }));
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         const value = result.value as Record<string, unknown>;
-        await rememberMinedGround(identity.name,value.receipt as ResourceReceipt|undefined,Date.now());
+        const receipt = value.receipt as ResourceReceipt | undefined;
+        await rememberMinedGround(identity.name, receipt, Date.now());
         const shardCredit = worldBossHollowShard as Awaited<ReturnType<typeof applyWorldBossCrystalHarvest>>;
         // Clan objective bars: a successful gather counts once, after it
         // committed. Never throws; the credit rides on the reply for its gold line.
         // A replay returns the committed receipt, so it credits too (a credit lost
         // with the first response lands now); the event id keeps it to once.
-        const gathered = action === 'resolve' && (value.receipt as ResourceReceipt | undefined)?.outcome === 'success';
-        const clanObjectiveCredit = gathered
+        const gathered = receipt?.id === id && receipt.outcome === 'success';
+        const clanObjectiveCredit = gathered && action === 'resolve'
             ? await creditClanObjective({ player: identity.name, clan: String(result.character.clan ?? ''), activity: 'gather', eventId: `gather:${id}` })
             : null;
-        // Coast faction jobs: a successful gather on the coast counts once. Never throws.
-        if (gathered && node && isCoastSector(node.sector)) await noteCoastJobActivity(identity.name, 'gather', `gather:${id}`);
+        // The admission journal identifies the site, including on a retry
+        // without a map selection. An older receipt cannot fill a newer job.
+        const settledAt = receipt?.settledAt;
+        if (gathered && (action === 'resolve' || action === 'status') && requestNode && isCoastSector(requestNode.sector) && settledAt
+            && coastJobDay(settledAt) === coastJobDay(Date.now())) {
+            await noteCoastJobActivity(identity.name, 'gather', `gather:${id}`, settledAt);
+        }
         return res.status(200).json({ ok: true, ...value,
             ...(shardCredit ? { worldBossHollowShard: { ...shardCredit, crystalNodeCount: WORLD_BOSS_CRYSTAL_NODES.length } } : {}),
             ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),

@@ -332,3 +332,70 @@ describe('Tower MPvP authoritative action and settlement', () => {
         assert.ok(await deps.kv.get(towerPvpMatchKey(MATCH_ID)));
     });
 });
+
+describe('Team Arena handoff after a forfeit', () => {
+    it('retries failed seat cleanup on the terminal action receipt without replaying the defeat', async () => {
+        const deps = setup();
+        await publish(deps);
+        const action = { matchId: MATCH_ID, slug: 'delta', type: 'forfeit' as const, moveToken: token('last'), expectedVersion: 2 };
+        await applyTowerPvpCommand({ ...action, slug: 'alpha', expectedVersion: 1, moveToken: token('first') }, deps);
+        let attempts = 0;
+        deps.release = async (id, seats) => {
+            if (++attempts === 1) throw new Error('interrupted after terminal commit');
+            assert.equal(id, MATCH_ID);
+            deps.released.push([...seats]);
+        };
+        const closed = await applyTowerPvpCommand(action, deps);
+        assert.equal(closed.match?.winner, 'violet');
+        assert.equal(attempts, 1);
+        const replay = await applyTowerPvpCommand(action, deps);
+        assert.equal(replay.replayed, true);
+        assert.equal(replay.match?.version, closed.match?.version);
+        assert.equal(replay.match?.combat.log.length, closed.match?.combat.log.length);
+        assert.equal(attempts, 2);
+        assert.deepEqual(deps.released[0]?.sort(), ['alpha', 'bravo', 'charlie', 'delta']);
+    });
+
+    it('a poll cannot reserve the four seats again after a racing terminal action released them', async () => {
+        const deps = setup();
+        await publish(deps);
+        let reserved = true;
+        deps.claim = async (_id, seats) => { reserved = true; return { ok: true, members: [...seats], replayed: true }; };
+        deps.release = async () => { reserved = false; };
+        // Finish the fight right after the poll drops the lock on the active state.
+        let reads = 0;
+        deps.lock = async (key, fn) => {
+            const result = await fn();
+            if (key === towerPvpMatchKey(MATCH_ID) && ++reads === 2) {
+                deps.lock = lock();
+                for (const [index, slug] of ['alpha', 'delta'].entries()) {
+                    const reply = await applyTowerPvpCommand({ matchId: MATCH_ID, slug, type: 'forfeit',
+                        expectedVersion: index + 1, moveToken: token('racing-' + slug) }, deps);
+                    assert.equal(reply.applied, true);
+                }
+            }
+            return result;
+        };
+        assert.ok((await towerPvpState(MATCH_ID, 'alpha', deps)).ok);
+        assert.equal((await readTowerPvpMatch(MATCH_ID, deps))?.status, 'done');
+        assert.equal(reserved, false);
+    });
+
+    it('an off-turn forfeit preserves the active turn clock, and a valid turn clears only its own strike', async () => {
+        const deps = setup();
+        const match = activeMatch();
+        match.afkStrikes.alpha = 1;
+        match.afkStrikes.bravo = 1;
+        await publish(deps, match);
+        deps.clock.now += 2_000;
+        const reply = await applyTowerPvpCommand({ matchId: MATCH_ID, slug: 'delta', type: 'forfeit',
+            expectedVersion: 1, moveToken: token('other-seat') }, deps);
+        assert.equal(reply.match?.combat.activeIndex, match.combat.activeIndex);
+        assert.equal(reply.match?.combat.turnStartedAt, NOW);
+        const played = await applyTowerPvpCommand({ matchId: MATCH_ID, slug: 'alpha', type: 'wait',
+            expectedVersion: 2, moveToken: token('own-turn') }, deps);
+        assert.equal(played.applied, true);
+        assert.equal(played.match?.afkStrikes.alpha, 0);
+        assert.equal(played.match?.afkStrikes.bravo, 1);
+    });
+});

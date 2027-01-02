@@ -11,24 +11,29 @@
  * Validation mirrors the server: 8-128 chars with a letter and a number.
  */
 import { useState } from "react";
-import { setActiveToken, setActivePlayer } from "../authFetch";
+import { postAccountSetting } from "../lib/settings-account-request";
 import { PLAYER_PASSWORD_MAX_LENGTH, playerPasswordPolicyError } from "../lib/player-auth-policy";
 import { refreshAccountStatus } from "../lib/account-status";
 import { clearGuestSessionFor } from "../lib/guest-play";
-import { RecoveryCodeReveal } from "./RecoveryCodeCard";
+import { RecoveryCodeCard } from "./RecoveryCodeCard";
 
-export function ChangePasswordCard({ playerName }: { playerName: string }) {
+// Show a single code, whether it arrived with a first password or was
+// explicitly replaced. Never put the credential in a React key or storage.
+export function PasswordSettings({ playerName }: { playerName: string }) {
+    const [code, setCode] = useState("");
+    return <>
+        <ChangePasswordCard playerName={playerName} onIssued={setCode} />
+        <RecoveryCodeCard key={code ? "issued" : "form"} playerName={playerName} code={code} onCode={setCode} />
+    </>;
+}
+
+function ChangePasswordCard({ playerName, onIssued }: { playerName: string; onIssued: (code: string) => void }) {
     const [current, setCurrent] = useState("");
     const [next, setNext] = useState("");
     const [confirm, setConfirm] = useState("");
     const [show, setShow] = useState(false);
     const [busy, setBusy] = useState(false);
     const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-    // The server returns a recovery code when this call is what FIRST gives the
-    // account a password — most importantly when a guest claims their
-    // character, which is the same moment their browser's resume credential
-    // stops working. That is the one instant where showing it is not optional.
-    const [issuedCode, setIssuedCode] = useState("");
 
     async function submit() {
         if (busy) return;
@@ -40,29 +45,13 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
 
         setBusy(true);
         try {
-            const r = await fetch("/api/player-auth", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                // A Google or guest account has no current password to send. The
-                // server accepts the session token as proof of ownership in that
-                // case, which turns this into "set your first password".
-                body: JSON.stringify({
-                    action: "change",
-                    name: playerName,
-                    ...(current ? { oldPassword: current } : {}),
-                    newPassword: next,
-                }),
+            const data = await postAccountSetting({
+                action: "change",
+                name: playerName,
+                ...(current ? { oldPassword: current } : {}),
+                newPassword: next,
             });
-            const data = (await r.json().catch(() => ({}))) as {
-                ok?: boolean; error?: string; token?: string; recoveryCode?: string;
-            };
-            if (r.ok && data.ok) {
-                // Refresh the stored credential. With a token we stay token-first
-                // (the helper drops any persisted password); without one
-                // (SESSION_SECRET unset on the server) we persist the new password
-                // so subsequent requests still authenticate.
-                if (data.token) setActiveToken(data.token);
-                else setActivePlayer(playerName, next);
+            if (data.ok) {
                 // A guest who just set their first password is no longer a
                 // throwaway account, so the tavern and messages open. Re-read
                 // the standing rather than assuming, and it lifts without a
@@ -75,11 +64,11 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
                 // The same call that opens those surfaces is the one that
                 // retires the browser's resume key, so this is also where the
                 // replacement credential arrives.
-                if (data.recoveryCode) setIssuedCode(data.recoveryCode);
+                if (data.recoveryCode) onIssued(data.recoveryCode);
                 setMsg({
                     kind: "ok",
                     text: data.recoveryCode
-                        ? "Password set. Save the recovery code below. It is your only way back in."
+                        ? "Password set. Save the recovery code below."
                         : "Password changed.",
                 });
                 setCurrent(""); setNext(""); setConfirm("");
@@ -87,7 +76,7 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
                 setMsg({ kind: "err", text: data.error || "Could not change password." });
             }
         } catch {
-            setMsg({ kind: "err", text: "Network error. Please retry." });
+            setMsg({ kind: "err", text: "Could not confirm the change. Check whether your new password works before retrying." });
         } finally {
             setBusy(false);
         }
@@ -98,6 +87,7 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
             <h3>Change Password</h3>
             <div className="change-password-fields">
                 <input
+                    readOnly={busy}
                     type={show ? "text" : "password"}
                     aria-label="Current password"
                     value={current}
@@ -108,6 +98,7 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
                 />
                 <small id="change-password-current-help" className="hint">Leave blank if you sign in with Google or play as a guest without a password.</small>
                 <input
+                    readOnly={busy}
                     type={show ? "text" : "password"}
                     aria-label="New password"
                     value={next}
@@ -117,6 +108,7 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
                     autoComplete="new-password"
                 />
                 <input
+                    readOnly={busy}
                     type={show ? "text" : "password"}
                     aria-label="Confirm new password"
                     value={confirm}
@@ -138,7 +130,6 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
             <button disabled={busy || !next || !confirm} onClick={() => void submit()}>
                 {busy ? "Saving…" : "Update password"}
             </button>
-            {issuedCode && <RecoveryCodeReveal code={issuedCode} onDone={() => setIssuedCode("")} />}
         </div>
     );
 }

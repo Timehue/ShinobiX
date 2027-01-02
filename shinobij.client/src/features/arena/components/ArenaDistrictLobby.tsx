@@ -1,11 +1,11 @@
-import type { WheelEvent } from "react";
+import { Suspense, type WheelEvent } from "react";
+import { lazyWithRetry } from "../../../lib/lazyWithRetry";
 import { GiCrossedSwords, GiLadder, GiPawPrint, GiTrophy, GiEyeball } from "../../../components/icons/LightweightGameIcons";
 import type { DuelChallenge } from "../../../App";
-import type { Character, PlayerRecord, VersionedCharacterCommit } from "../../../types/character";
-import type { EnhancedClanData } from "../../../types/clan";
-import type { ArenaSpectatorFight, ArenaTournament } from "../../../lib/world-state";
+import type { Character, VersionedCharacterCommit } from "../../../types/character";
+import { openClanBattles } from "../../../lib/arena-handoff";
+import type { ArenaSpectatorFight } from "../../../lib/world-state";
 import type { ArenaDistrictTab } from "../types";
-import { Ranked2v2Panel } from "../../../components/Ranked2v2Panel";
 import { RankedFormatWeaponPicker } from "../../../components/RankedFormatWeaponPicker";
 import { CentralDestinationHeader } from "../../../components/CentralDestinationHeader";
 import { BannerRewards } from "../../../components/BannerRewards";
@@ -15,6 +15,7 @@ import { TournamentPanel } from "../../tournaments/TournamentPanel";
 import { PetRankedModeCards } from "./PetRankedModeCards";
 import { rankedLevelEligible, RANKED_LEVEL_WARNING } from "../../../../../shared/ranked-eligibility";
 
+const Ranked2v2Panel = lazyWithRetry(() => import("../../../components/Ranked2v2Panel").then(m => ({ default: m.Ranked2v2Panel })));
 const ARENA_ICON = { verticalAlign: "-0.12em", marginRight: "0.3rem" } as const;
 
 function scrollArenaModesWithWheel(event: WheelEvent<HTMLFieldSetElement>) {
@@ -33,32 +34,21 @@ type ArenaDistrictLobbyProps = {
     onTournamentFightStateChange: (active: boolean) => void;
     hasAvailablePet: boolean;
     availablePetCount: number;
-    opponentClanData: EnhancedClanData | null;
-    clanWarOpponents: PlayerRecord[];
     incomingClanWarChallenges: DuelChallenge[];
-    arenaTournament: ArenaTournament | null;
     dojoCircuitEnabled?: boolean;
-    tournamentRemaining: number;
-    matchRemaining: number;
-    isAdminTournamentManager: boolean;
     playerRankedEnabled: boolean;
+    rankedMutationsAvailable: boolean;
     rankedQueueActive: boolean;
     rankedQueueSize: number;
     spectatorFights: ArenaSpectatorFight[];
+    boardError: string;
+    openingFight: string;
     pendingSpectatorChallenges: DuelChallenge[];
     onBack: () => void;
     navigate: (screen: Screen) => void;
     onTabChange: (tab: ArenaDistrictTab) => void;
-    onChallengePlayer: (player: PlayerRecord, mode?: DuelChallenge["mode"], clanWarPoints?: number) => void;
-    /** A challenge is being sent; the challenge buttons wait for it. */
-    challengeBusy?: boolean;
     onAcceptDistrictChallenge: (challenge: DuelChallenge) => void;
     onDeclineChallenge: (challenge: DuelChallenge) => void;
-    onAdvanceTournamentPlayer: (name: string) => void;
-    onDeclareTournamentWinner: (name: string) => void;
-    tournamentWinnerBusy: boolean;
-    onClearTournament: () => void;
-    onStartTournament: () => void;
     onJoinRankedQueue: () => void;
     onLeaveRankedQueue: () => void;
     onRefreshFights: () => void;
@@ -74,20 +64,17 @@ export function ArenaDistrictLobby({
     activeTab, tournamentFightActive, onTournamentFightStateChange,
     hasAvailablePet,
     availablePetCount,
-    opponentClanData,
-    clanWarOpponents,
     incomingClanWarChallenges,
     dojoCircuitEnabled = true,
     playerRankedEnabled,
+    rankedMutationsAvailable,
     rankedQueueActive,
     rankedQueueSize,
-    spectatorFights,
+    spectatorFights, boardError, openingFight,
     pendingSpectatorChallenges,
     onBack,
     navigate,
     onTabChange,
-    onChallengePlayer,
-    challengeBusy = false,
     onAcceptDistrictChallenge,
     onDeclineChallenge,
     onJoinRankedQueue,
@@ -105,6 +92,7 @@ export function ArenaDistrictLobby({
                 backLabel="Central"
                 eyebrow="The Thousand Gates · Competitive Command"
                 icon={<GiCrossedSwords />}
+                backDisabled={tournamentFightActive}
                 onBack={() => { if (!tournamentFightActive) onBack(); }}
                 statusLabel="District access"
                 statusValue="Open"
@@ -121,8 +109,7 @@ export function ArenaDistrictLobby({
                 <button className={activeTab === "spectate" ? "active" : ""} onClick={() => onTabChange("spectate")}><GiEyeball style={ARENA_ICON} />Spectate</button>
                 <button
                     className={activeTab === "petBattles" ? "active" : ""}
-                    disabled={!hasAvailablePet}
-                    title={!hasAvailablePet ? "You need one available carried pet" : undefined}
+                    title={!hasAvailablePet ? "View standings while your pets are unavailable" : undefined}
                     onClick={() => onTabChange("petBattles")}
                 ><GiPawPrint style={ARENA_ICON} />Ranked pet battles</button>
             </fieldset>
@@ -131,47 +118,41 @@ export function ArenaDistrictLobby({
             {activeTab === "clanWar" && (
                 <>
                     <section className="summary-box">
-                        <h3>Clan War Challenges</h3>
-                        {!character.clan ? <p className="hint">Join a clan to see clan war opponents.</p> : !opponentClanData ? <p className="hint">Your clan is not currently at war with a player clan.</p> : (
-                            <>
-                                <p className="hint">War opponent: <strong>{opponentClanData.name}</strong>. Winners earn clan war points.</p>
-                                <div className="jutsu-list">
-                                    {clanWarOpponents.length === 0 ? <p className="hint">No online roster records found for enemy clan members yet.</p> : clanWarOpponents.map((player) => (
-                                        <div className="summary-box" key={`war-${player.name}`}>
-                                            <strong>{player.name}</strong>
-                                            <p>Level {player.level} | {player.character.equippedDiscipline ?? player.specialty}</p>
-                                            <div className="menu">
-                                                <button disabled={challengeBusy} onClick={() => onChallengePlayer(player, "clanWar1v1", 50)}>1v1 +50</button>
-                                                <button disabled={challengeBusy} onClick={() => onChallengePlayer(player, "clanWar2v2", 100)}>2v2 +100</button>
-                                                <button disabled={challengeBusy} onClick={() => onChallengePlayer(player, "clanWarPet", 25)}>Pet battle +25</button>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </>
-                        )}
+                        <h3>Clan Battles</h3>
+                        {character.clan ? <>
+                            <p className="hint">See {character.clan}’s campaign, answer challenges and join scored fights at the Shinobi Council.</p>
+                            <button onClick={() => openClanBattles(character.name, navigate)}>Open Clan Battles</button>
+                        </> : <>
+                            <p className="hint">Join a clan to take part in clan battles.</p>
+                            <button onClick={() => navigate("clan")}>Open Clan Hall</button>
+                        </>}
                     </section>
 
-                    <section className="summary-box">
-                        <h3>Incoming Clan War Challenges</h3>
-                        {incomingClanWarChallenges.length === 0 ? <p className="hint">No incoming clan war challenges.</p> : incomingClanWarChallenges.map((challenge) => (
+                    {incomingClanWarChallenges.length > 0 && <section className="summary-box">
+                        <h3>Direct invitations</h3>
+                        <p className="hint">These invitations do not award clan points.</p>
+                        {incomingClanWarChallenges.map((challenge) => (
                             <div className="summary-box" key={challenge.id}>
                                 <strong>{challenge.fromName}</strong>
-                                <p>{challenge.mode ?? "standard"} challenge to {challenge.toName} | {challenge.clanWarPoints} clan points</p>
+                                <p>{challenge.mode !== "clanWarPet" ? "Direct duel" : challenge.arenaMatch ? "Warfront" : "Retired pet invitation"}</p>
                                 <div className="menu">
-                                    <button onClick={() => onAcceptDistrictChallenge(challenge)}>{challenge.mode === "clanWarPet" ? "Open Pet Colosseum" : "Accept duel"}</button>
+                                    {(challenge.mode !== "clanWarPet" || challenge.arenaMatch) && <button onClick={() => onAcceptDistrictChallenge(challenge)}>{challenge.mode === "clanWarPet" ? "Choose Warfront team" : "Accept duel"}</button>}
                                     <button className="danger-button" onClick={() => onDeclineChallenge(challenge)}>Decline</button>
                                 </div>
                             </div>
                         ))}
-                    </section>
+                    </section>}
                 </>
             )}
 
             {activeTab === "tournaments" && <TournamentPanel character={character} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter} onFightStateChange={onTournamentFightStateChange} />}
             {activeTab === "ranked" && <GrowthRewardGuide />}
             {activeTab === "ranked" && <BannerRewards ids={["steel", "crown"]} character={character} navigate={navigate} />}
-            {activeTab === "ranked" && <Ranked2v2Panel key={character.name} character={character} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter} />}
+            {activeTab === "ranked" && (
+                <Suspense fallback={<p role="status">Loading Ranked 2v2…</p>}>
+                    <Ranked2v2Panel key={character.name} character={character} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter} />
+                </Suspense>
+            )}
 
             {activeTab === "ranked" && (
                 <section className="summary-box">
@@ -184,11 +165,12 @@ export function ArenaDistrictLobby({
                         {rankedQueueActive ? (
                             <button className="danger-button" onClick={onLeaveRankedQueue}>Leave queue</button>
                         ) : (
-                            <button disabled={!playerRankedEnabled || !rankedLevelEligible(character.level)} onClick={onJoinRankedQueue}>
-                                {playerRankedEnabled ? "Queue up for ranked" : "Ranked season closed"}
+                            <button disabled={!playerRankedEnabled || !rankedMutationsAvailable || !rankedLevelEligible(character.level)} onClick={onJoinRankedQueue}>
+                                {!playerRankedEnabled ? "Ranked season closed" : !rankedMutationsAvailable ? "Ranked queue paused" : "Queue up for ranked"}
                             </button>
                         )}
                     </div>
+                    {playerRankedEnabled && !rankedMutationsAvailable && <p className="hint" role="status">Ranked matchmaking is unavailable while progress-changing actions are paused.</p>}
                     {!playerRankedEnabled && <p className="hint">Ranked matchmaking opens when an administrator starts the current season.</p>}
                     {!rankedLevelEligible(character.level) && <p className="hint" role="alert">{RANKED_LEVEL_WARNING}</p>}
                     {rankedQueueActive && <p className="hint">Searching for opponent... Leaving is free while you search. Leaving after a match is found makes you wait before you can queue again.</p>}
@@ -201,9 +183,13 @@ export function ArenaDistrictLobby({
                 <section className="summary-box">
                     <h3>Spectator Board</h3>
                     <button onClick={onRefreshFights}>Refresh fights</button>
-                    {spectatorFights.length === 0 && pendingSpectatorChallenges.length === 0 ? <p className="hint">No active fights or open district challenges detected right now.</p> : (
+                    {boardError && <p role="status">{boardError}</p>}
+                    {!boardError && spectatorFights.length === 0 && pendingSpectatorChallenges.length === 0 ? <p className="hint">No active fights or open district challenges detected right now.</p> : (
                         <div className="jutsu-list">
-                            {spectatorFights.map((fight) => <div className="summary-box" key={fight.id}><strong>{fight.title}</strong><p>{fight.mode}{fight.biome ? ` | ${fight.biome}` : ""} | Started {new Date(fight.startedAt).toLocaleTimeString()}</p><button onClick={() => onSpectateFight(fight)}>Spectate</button></div>)}
+                            {spectatorFights.map((fight) => <div className="summary-box" key={fight.id}><strong>{fight.title}</strong><p>{fight.mode}{fight.biome ? ` | ${fight.biome}` : ""} | Started {new Date(fight.startedAt).toLocaleTimeString()}</p><button
+                                disabled={openingFight === fight.battleId} onClick={() => onSpectateFight(fight)}>
+                                {openingFight === fight.battleId ? "Opening…" : "Spectate"}
+                            </button></div>)}
                             {pendingSpectatorChallenges.map((challenge) => <div className="summary-box" key={`spectate-${challenge.id}`}><strong>{challenge.fromName} vs {challenge.toName}</strong><p>{challenge.mode ?? "standard"} challenge pending</p><button onClick={onViewPendingChallenge}>View challenge</button></div>)}
                         </div>
                     )}
@@ -214,6 +200,7 @@ export function ArenaDistrictLobby({
                 <section className="summary-box">
                     <h3><GiPawPrint style={ARENA_ICON} />Ranked Pet Battles</h3>
                     <p className="hint">Queue for Pet Colosseum to earn Elo, or set a Warfront defense and challenge nearby ranks. Casual pet sparring lives in the Village Battle Arena.</p>
+                    {!hasAvailablePet && <p className="hint">You can view standings now. Bring available pets to compete.</p>}
                     <PetRankedModeCards availablePetCount={availablePetCount} onOpenPetLadder={onOpenPetLadder} />
                 </section>
             )}

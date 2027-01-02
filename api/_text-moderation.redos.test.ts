@@ -49,3 +49,9 @@ test('sanitizeUserText: a message under the limit is unchanged by the scan windo
     const line = 'Meet at the Sunscar gate after the raid. '.repeat(10).trim();
     assert.equal(sanitizeUserText(line, TEXT_LIMITS.chatMessage), line.slice(0, TEXT_LIMITS.chatMessage).trimEnd());
 });
+
+test('a repeated prefix still masks the full word and preserves surrounding ordinary letters', () => {
+    const run = 'W'.repeat(100);
+    const message = `whore ${run}.h.o.r.e ${run} walk`;
+    assert.equal(sanitizeUserText(message, 500), `***** ***** ${run} walk`);
+});

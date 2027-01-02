@@ -19,7 +19,7 @@ import { publishFigureGroundPosition } from '../lib/figure-ground-position';
 import { WORLD_FIGURE_SCALE } from '../lib/sector-marker';
 import { sharedAvatarFor } from '../lib/shared-avatar';
 import { GameIcon } from './icons/GameIcon';
-import { applySeamMove, dropSeamPeer, getLocalWorldPosition, onSeamMove, onSeamSocketLive, SEAM_VIEW_RADIUS, startSeamPoller } from '../lib/world-seam-peers';
+import { applySeamMove, getLocalWorldPosition, onSeamMove, onSeamSocketLive, SEAM_VIEW_RADIUS, startSeamPoller } from '../lib/world-seam-peers';
 import { playerSlug } from '../lib/utils';
 import { playerGaitTilesPerSecond, sectorGaitTilesPerSecond } from '../../../shared/sector-model-motion';
 import { nearestSectorGait } from '../../../shared/sector-gait-rates';
@@ -76,7 +76,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
             request: signal => worldMovementRequest(undefined, undefined, signal),
             onPlayers: players => { for (const p of players) known.current.set(playerSlug(p.name), p);
                 if (!samePlayers(nearbyNow.current, players)) show(players); },
-            onExpire: () => { if (nearbyNow.current.length) show([]); },
+            onExpire: () => { known.current.clear(); if (nearbyNow.current.length) show([]); },
         });
         // Within the server's nearby radius of us; null while our own position or the map is unknown.
         const inView = (position: WorldPosition): boolean | null => {
@@ -88,13 +88,16 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
         };
         const offMove = onSeamMove(move => {
             const view = inView(move.worldPosition);
-            // Walked out of range (or a farewell frame): drop them now, as the poll would.
-            if (view === false) { const kept = dropSeamPeer(nearbyNow.current, move.name); if (kept !== nearbyNow.current) show(kept); return; }
-            const shown = nearbyNow.current.some(p => playerSlug(p.name) === playerSlug(move.name));
-            if (view === null && !shown) return; // Can't tell yet; the reconcile poll will.
-            const next = applySeamMove(nearbyNow.current, move, known.current);
+            const key = playerSlug(move.name);
+            if (view === null && !nearbyNow.current.some(p => playerSlug(p.name) === key)) return;
+            const next = applySeamMove(nearbyNow.current, move, known.current, view !== false);
+            if (view === false && !known.current.has(key) && !next.record) poller.noteMove(move, null);
             if (next.unknown) poller.soon();
-            else if (next.players !== nearbyNow.current) show(next.players);
+            else if (next.record) {
+                known.current.set(key, next.record);
+                poller.noteMove(move, view === false ? null : next.record);
+                if (next.players !== nearbyNow.current) show(next.players);
+            }
         });
         const offLive = onSeamSocketLive(isLive => { if (!isLive) poller.soon(); });
         return () => { alive = false; poller.stop(); offMove(); offLive(); };

@@ -1,9 +1,11 @@
+import { WORLD_CRISIS_80_ID, WORLD_CRISIS_80_MIN_TARGET, WORLD_CRISIS_80_MAX_TARGET } from "../../../shared/world-crisis-80";
 import { AdminWorldCrisisControlPanel, type AdminWorldCrisisConfig } from "./AdminWorldCrisisControlPanel";
 
 const CONFIG: AdminWorldCrisisConfig = {
     endpoint: "/api/world-crisis-80",
-    defaultTarget: 180,
-    targetRange: [20, 750],
+    crisisId: WORLD_CRISIS_80_ID,
+    targetRange: [WORLD_CRISIS_80_MIN_TARGET, WORLD_CRISIS_80_MAX_TARGET],
+    rearmAfterResolution: true,
     title: "◆ The Hollow Gate Reckoning",
     description: "Global level-80 awakening. Shinobi 1v3 and companion 3v3 wins share one sealed village ledger. Operator actions are audited.",
     loadingLabel: "Loading reckoning state…",

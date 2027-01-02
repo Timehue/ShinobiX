@@ -58,9 +58,13 @@ export function HushVaultRaid({ initialCampaign, ...props }: Parameters<typeof H
     useEffect(() => {
         if (!campaignWarId || !objectiveId) return;
         let active = true;
-        campaignRequest(props.character.name, campaignWarId, 'enter', { objectiveId })
-            .then(() => { if (active) setEntered(true); else void campaignRequest(props.character.name, campaignWarId, 'leave', { objectiveId }).catch(() => undefined); })
-            .catch(reason => { if (active) setEntryError(reason instanceof Error ? reason.message : 'Could not enter the stronghold.'); });
+        // Let a discarded mount cancel before it sends an entry for the same objective.
+        queueMicrotask(() => {
+            if (!active) return;
+            campaignRequest(props.character.name, campaignWarId, 'enter', { objectiveId })
+                .then(() => { if (active) setEntered(true); else void campaignRequest(props.character.name, campaignWarId, 'leave', { objectiveId }).catch(() => undefined); })
+                .catch(reason => { if (active) setEntryError(reason instanceof Error ? reason.message : 'Could not enter the stronghold.'); });
+        });
         return () => { active = false; };
     }, [props.character.name, campaignWarId, objectiveId]);
     if (!loaded) return <p>Checking stronghold orders…</p>;
@@ -341,7 +345,7 @@ function HushVaultRaidLegacy({
 
     if (phase === 'patrol-result') return <div className="stronghold-recovery">
         <h2>Patrol encounter ended</h2>
-        <p>Your fight is saved. Recover in the sector before returning to the stronghold entrance.</p>
+        <p>The patrol sent you back to the entrance. Any active field order has ended. Recover in the sector before returning.</p>
         {error && <p className="stronghold-error" role="alert">{error}</p>}
         <button disabled={starting} onClick={leaveResolvedRaid}>{starting ? 'Leaving…' : 'Return to sector'}</button>
     </div>;
@@ -361,6 +365,12 @@ function HushVaultRaidLegacy({
                 </p>
                 {fresh && (
                     <div style={{ display: "grid", gap: 8, margin: "1rem auto", maxWidth: 380, textAlign: "left" }}>
+                        {fresh.overflowLost > 0 && (
+                            <div role="status">
+                                You kept {fresh.supplyCaches + fresh.wrCaches - fresh.overflowLost} of {fresh.supplyCaches + fresh.wrCaches} caches.
+                                {" "}{fresh.overflowLost} couldn’t fit in your inventory. The haul below includes those losses.
+                            </div>
+                        )}
                         {fresh.supplyCaches > 0 && (
                             <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(58,65,80,0.35)", border: "1px solid rgba(120,130,150,0.35)", borderRadius: 10, padding: "8px 12px" }}>
                                 <img src="/items/war-supply-cache.webp" alt="" style={{ width: 40, height: 40 }} />
@@ -374,7 +384,7 @@ function HushVaultRaidLegacy({
                             </div>
                         )}
                         {fresh.supplyCaches === 0 && fresh.wrCaches === 0 && (
-                            <div style={{ opacity: 0.8, fontSize: 13 }}>The vault has already lost all it can today. Its daily loss limit is spent.</div>
+                            <div style={{ opacity: 0.8, fontSize: 13 }}>No caches were available from this raid.</div>
                         )}
                         <div style={{ fontSize: 14 }}>+{fresh.ryo.toLocaleString()} ryo</div>
                     </div>

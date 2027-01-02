@@ -1,3 +1,4 @@
+import { HOLLOW_GATE_DEEP_MAX_FLOOR, hollowGateBossCleared } from "../../../shared/hollow-gate-depth";
 import type { Dispatch, SetStateAction } from "react";
 import { weatherForBiome } from "../data/sectors";
 import type {
@@ -92,20 +93,41 @@ export type HollowGateResumeResult =
     | { kind: "gone" }
     | { kind: "error"; error: string };
 
+function readableRun(run: HollowGateResumeState | undefined): run is HollowGateResumeState {
+    if (!run || typeof run.token !== 'string' || !run.token.trim() || typeof run.seed !== 'string' || !run.seed
+        || !Number.isSafeInteger(run.floor) || !Number.isSafeInteger(run.floorDepth)
+        || run.floor < 1 || run.floor > run.floorDepth || run.floorDepth > HOLLOW_GATE_DEEP_MAX_FLOOR
+        || ![run.keys, run.torch, run.threat, run.wardSteps].every(value => Number.isSafeInteger(value) && value >= 0)
+        || run.torch > 10 || !Array.isArray(run.augmentOffers) || !Array.isArray(run.resolvedEncounterIds)
+        || !Array.isArray(run.resolvedEventIds)) return false;
+
+    const map = run.manifest;
+    if (!map) return run.position == null;
+    const onFloor = (cell: { x: number; y: number }) => !!cell && Number.isInteger(cell.x) && Number.isInteger(cell.y)
+        && cell.x >= 0 && cell.x < map.width && cell.y >= 0 && cell.y < map.height
+        && map.walkable[cell.y * map.width + cell.x] === "1";
+    return map.floor === run.floor && Number.isSafeInteger(map.width) && Number.isSafeInteger(map.height)
+        && map.width > 0 && map.height > 0 && typeof map.walkable === 'string'
+        && map.walkable.length === map.width * map.height && !!map.nodes && typeof map.nodes === 'object'
+        && onFloor(map.spawn) && (!run.position || onFloor(run.position));
+}
+
 export async function fetchHollowGateResume(playerName: string): Promise<HollowGateResumeResult> {
     try {
         const response = await fetch("/api/hollow-gate/resume", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(20_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerName }),
         });
         const data = await response.json().catch(() => ({})) as { ok?: boolean; live?: boolean; run?: HollowGateResumeState;
             ended?: boolean; token?: string; character?: Character; _saveVersion?: unknown; error?: string };
-        if (!response.ok || !data.ok) return { kind: "error", error: data.error || 'Your Hollow Gate run could not be recovered. Reopen the shrine to retry.' };
-        if (data.ended) return data.character && data.token
+        if (!response.ok || data?.ok !== true) return { kind: "error", error: data?.error || 'Your Hollow Gate run could not be recovered. Reopen the shrine to retry.' };
+        if (data.ended) return data.ended === true && data.live === false && !data.run && data.character && data.token
             ? { kind: 'ended', token: data.token, character: data.character, saveVersion: data._saveVersion }
             : { kind: 'error', error: 'The ended Hollow Gate save could not be read safely.' };
-        return data.live && data.run ? { kind: "live", state: data.run } : { kind: "gone" };
+        if (data.live === false && !data.run) return { kind: "gone" };
+        if (data.live !== true || !readableRun(data.run)) return { kind: "error", error: "The shrine could not confirm your saved floor. Try again." };
+        return { kind: "live", state: data.run };
     } catch {
         return { kind: "error", error: "The Hollow Gate resume service is unreachable." };
     }
@@ -198,6 +220,11 @@ export function rebuildHollowGateRun(
     for (const id of [...state.resolvedEncounterIds, ...state.resolvedEventIds]) {
         const index = hollowGateResolvedTileIndex(id, state.floor);
         if (onBoard(index)) tiles[index] = { ...tiles[index], resolved: true, revealed: true };
+    }
+
+    if (hollowGateBossCleared(state.resolvedEncounterIds, state.floor)) {
+        const boss = tiles.findIndex(tile => tile.kind === "boss");
+        if (boss >= 0) tiles[boss] = { ...tiles[boss], resolved: true };
     }
 
     const spawn = state.manifest?.spawn ?? { x: board.playerX, y: board.playerY };
@@ -311,6 +338,7 @@ export async function recoverHollowGateRun(params: HollowGateRecoveryParams): Pr
         return resumed.kind;
     }
     const state = resumed.state;
+    if (scopeToken && state.token !== scopeToken) return "error";
     const variant = hollowGateResumeVariant(state, params.character.hollowGateRun?.variant);
     let run: HollowGateShrineRun;
     try {
@@ -346,6 +374,7 @@ export async function recoverHollowGateRun(params: HollowGateRecoveryParams): Pr
     params.setScreen("hollowGateShrine");
     // An augment still unchosen (a reload during the pick) is offered again.
     resumeHollowGateServerRun({
+        currentRunToken: params.currentRunToken,
         playerName: params.character.name,
         run,
         setRun: params.setHollowGateRun,

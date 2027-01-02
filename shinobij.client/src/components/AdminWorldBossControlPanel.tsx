@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { WORLD_BOSS_DEFINITIONS, type WorldBossEventStatus, type WorldBossId } from '../../../shared/world-boss-event';
+import { useAdminView } from '../lib/use-admin-view';
+import { WORLD_BOSS_DEFINITIONS, worldBossRoute, type WorldBossEventStatus, type WorldBossId } from '../../../shared/world-boss-event';
 import { CINDERHOLD_SECTORS, PLAYABLE_WILD_SECTOR_IDS, sectorName, VILLAGE_OUTSKIRTS } from '../../../shared/sector-geo';
 import { gameConfirm } from './GameAlert';
 import './AdminWorldBossControlPanel.css';
@@ -20,97 +21,96 @@ type AdminWorldBossEvent = {
     destinationReached?: boolean;
 };
 
-type AdminWorldBossPayload = {
-    event?: AdminWorldBossEvent | null;
-    active?: boolean;
-    error?: string;
-};
+type EventSnapshot = { event: AdminWorldBossEvent | null; active: boolean; stopped?: boolean };
+
+function validSnapshot(raw: unknown): raw is EventSnapshot {
+    const data = raw as EventSnapshot | null;
+    if (!data || typeof data.active !== 'boolean') return false;
+    const event = data.event;
+    if (event === null) return !data.active;
+    return !!event && typeof event.eventId === 'string' && !!event.eventId
+        && WORLD_BOSS_DEFINITIONS.some(boss => boss.id === event.bossId)
+        && typeof event.bossName === 'string' && !!event.bossName
+        && ['roaming', 'final-stand', 'victory', 'retreated', 'stopped'].includes(event.status)
+        && Number.isSafeInteger(event.hp) && Number.isSafeInteger(event.hpMax)
+        && event.hpMax > 0 && event.hp >= 0 && event.hp <= event.hpMax
+        && Number.isSafeInteger(event.startedAt) && Number.isSafeInteger(event.endsAt) && event.endsAt > event.startedAt
+        && data.active === (['roaming', 'final-stand'].includes(event.status) && event.hp > 0)
+        && (event.targetVillage === undefined || typeof event.targetVillage === 'string')
+        && [event.spawnSector, event.currentSector, event.targetSector].every(s => s == null || Number.isInteger(s));
+}
+
+const endpoint = '/api/admin/world-boss-event';
 
 export function AdminWorldBossControlPanel({ adminPw }: { adminPw: string }) {
-    const [event, setEvent] = useState<AdminWorldBossEvent | null>(null);
-    const [active, setActive] = useState(false);
+    const { view, request, busy, message } = useAdminView<EventSnapshot>(adminPw);
+    const event = view?.event;
+    const active = view?.active;
     const [hpMax, setHpMax] = useState('600000');
     const [spawnSector, setSpawnSector] = useState('42');
     const [targetVillage, setTargetVillage] = useState(Object.keys(VILLAGE_OUTSKIRTS)[0] ?? 'Stormveil Village');
-    const [busy, setBusy] = useState(false);
-    const [message, setMessage] = useState('');
-    const [messageIsError, setMessageIsError] = useState(false);
-    const [loadError, setLoadError] = useState('');
+    const hp = Number(hpMax);
+    const validHp = Number.isSafeInteger(hp) && hp >= 100_000 && hp <= 3_000_000;
+    const validRoute = !!worldBossRoute(Number(spawnSector), targetVillage);
+    const locked = busy || !view || active;
 
-    const refresh = useCallback(async () => {
-        try {
-            const response = await fetch('/api/admin/world-boss-event', {
-                headers: { 'x-admin-password': adminPw },
-                cache: 'no-store',
-            });
-            const payload = await response.json().catch(() => ({})) as AdminWorldBossPayload;
-            if (!response.ok) throw new Error(payload.error ?? `Could not load controls (${response.status}).`);
-            setEvent(payload.event ?? null);
-            setActive(payload.active === true);
-            setLoadError('');
-        } catch (error) {
-            setLoadError(error instanceof Error ? error.message : 'World boss controls are unavailable.');
-        }
-    }, [adminPw]);
+    const refresh = useCallback(() => request(async signal => {
+        const response = await fetch(endpoint, {
+            headers: { 'x-admin-password': adminPw }, cache: 'no-store', signal,
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !validSnapshot(data)) throw new Error(data?.error ?? 'World boss controls are unavailable.');
+        return data;
+    }), [adminPw, request]);
 
     useEffect(() => {
+        if (!adminPw) return;
         const initial = window.setTimeout(() => { void refresh(); }, 0);
         const poll = window.setInterval(() => { void refresh(); }, 20_000);
         return () => {
             window.clearTimeout(initial);
             window.clearInterval(poll);
         };
-    }, [refresh]);
+    }, [adminPw, refresh]);
 
-    async function act(action: 'start' | 'stop', bossId: WorldBossId) {
-        const definition = WORLD_BOSS_DEFINITIONS.find(boss => boss.id === bossId)!;
-        if (action === 'start') {
-            const hp = Math.max(100_000, Math.min(3_000_000, Math.floor(Number(hpMax) || 600_000)));
-            const spawnDescription = `Sector ${spawnSector}${sectorName(Number(spawnSector)) ? ` · ${sectorName(Number(spawnSector))}` : ''}`;
-            const confirmed = await gameConfirm(
-                `Release ${definition.name} in ${spawnDescription}, then send it toward ${targetVillage}, with ${hp.toLocaleString()} shared HP?`,
-                { title: 'Release World Boss', confirmLabel: 'Release Boss' },
-            );
-            if (!confirmed) return;
-        } else {
-            const confirmed = await gameConfirm(
-                `Stop ${event?.bossName ?? definition.name}? This closes the event and queue. Already formed fights can finish, but their damage will not affect the stopped event.`,
-                { title: 'Stop World Boss', confirmLabel: 'Stop Boss', danger: true },
-            );
-            if (!confirmed) return;
-        }
+    function act(action: 'start' | 'stop', bossId: WorldBossId) {
+        const definition = WORLD_BOSS_DEFINITIONS.find(boss => boss.id === bossId);
+        if (!definition || busy || !view) return;
+        const start = action === 'start';
+        if (start ? active || !validHp || !validRoute : !active || event?.bossId !== bossId) return;
 
-        setBusy(true);
-        setMessage('');
-        setMessageIsError(false);
-        setLoadError('');
-        try {
-            const response = await fetch('/api/admin/world-boss-event', {
-                method: 'POST',
+        const sector = Number(spawnSector);
+        const destination = `sector ${sector} · ${sectorName(sector) ?? 'Wilderness'}, heading for ${targetVillage}`;
+        const question = start
+            ? `Release ${definition.name} in ${destination}, with ${hp.toLocaleString()} shared HP?`
+            : `Stop ${event?.bossName}? This closes the event and queue. Already formed fights can finish, but their damage will not affect the stopped event.`;
+
+        void request(async signal => {
+            const response = await fetch(endpoint, {
+                method: 'POST', signal,
                 headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPw },
-                body: JSON.stringify({
-                    action,
-                    bossId,
-                    hpMax: Math.max(100_000, Math.min(3_000_000, Math.floor(Number(hpMax) || 600_000))),
-                    ...(action === 'start' ? { spawnSector: Number(spawnSector), targetVillage } : {}),
-                    ...(action === 'stop' && event?.eventId ? { eventId: event.eventId } : {}),
-                }),
+                body: JSON.stringify(start
+                    ? { action, bossId, hpMax: hp, spawnSector: sector, targetVillage }
+                    : { action, bossId, eventId: event?.eventId }),
             });
-            const payload = await response.json().catch(() => ({})) as AdminWorldBossPayload & { stopped?: boolean };
-            if (!response.ok) throw new Error(payload.error ?? `World boss action failed (${response.status}).`);
-            setEvent(payload.event ?? null);
-            setActive(payload.active === true);
-            setMessage(action === 'start'
-                ? `${definition.name} released in sector ${spawnSector}, heading for ${targetVillage}.`
-                : payload.stopped === false ? 'There is no live world boss event to stop.' : 'The active world boss event has stopped.');
-            await refresh();
-        } catch (error) {
-            setMessage(error instanceof Error ? error.message : 'World boss action failed.');
-            setMessageIsError(true);
-            await refresh();
-        } finally {
-            setBusy(false);
-        }
+            const data = await response.json().catch(() => null);
+            if (!response.ok || data?.ok !== true || !validSnapshot(data)) {
+                throw new Error(data?.error ?? 'Missing world boss confirmation.');
+            }
+            const next = data.event;
+            const matches = start
+                ? data.active && next?.eventId !== event?.eventId && next?.hpMax === hp
+                    && next.spawnSector === sector && next.targetVillage === targetVillage
+                : !data.active && next?.eventId === event?.eventId && typeof data.stopped === 'boolean'
+                    && (!data.stopped || next?.status === 'stopped');
+            if (!matches || next?.bossId !== bossId) throw new Error('The event changed during the operation.');
+            return data;
+        }, result => start
+            ? `${definition.name} released in ${destination}.`
+            : result.stopped ? 'The active world boss event has stopped.' : 'That event was already closed.',
+        signal => gameConfirm(question, start
+            ? { title: 'Release World Boss', confirmLabel: 'Release Boss', signal }
+            : { title: 'Stop World Boss', confirmLabel: 'Stop Boss', danger: true, signal }));
     }
 
     return <section className="admin-world-boss-control-panel">
@@ -120,7 +120,7 @@ export function AdminWorldBossControlPanel({ adminPw }: { adminPw: string }) {
                 <h3>Roaming World Bosses</h3>
                 <p>Choose where a boss appears and which village it targets, then release or stop the event. One roaming world boss can be active at a time.</p>
             </div>
-            <button type="button" onClick={() => void refresh()} disabled={busy}>Refresh</button>
+            <button type="button" onClick={() => void refresh()} disabled={!adminPw || busy || (!view && !message)}>Refresh</button>
         </div>
 
         {event && <div className={'admin-world-boss-live-status' + (active ? ' is-active' : '')}>
@@ -142,22 +142,22 @@ export function AdminWorldBossControlPanel({ adminPw }: { adminPw: string }) {
         <div className="admin-world-boss-settings">
             <label className="admin-world-boss-setting">
                 Starting shared HP
-                <input type="number" min={100000} max={3000000} step={10000} value={hpMax} onChange={input => setHpMax(input.target.value)} disabled={busy || active} />
-                <small>100,000–3,000,000 · default 600,000</small>
+                <input type="number" min={100000} max={3000000} step={1} aria-invalid={!validHp} value={hpMax} onChange={input => setHpMax(input.target.value)} disabled={locked} />
+                <small>{validHp ? '100,000–3,000,000 · default 600,000' : 'Enter a whole number from 100,000 to 3,000,000.'}</small>
             </label>
             <label className="admin-world-boss-setting">
                 Spawn sector
-                <select value={spawnSector} onChange={input => setSpawnSector(input.target.value)} disabled={busy || active}>
+                <select value={spawnSector} onChange={input => setSpawnSector(input.target.value)} disabled={locked}>
                     {PLAYABLE_WILD_SECTOR_IDS.filter(sector => !CINDERHOLD_SECTORS.includes(sector)).map(sector => <option key={sector} value={sector}>Sector {sector} · {sectorName(sector) ?? 'Wilderness'}</option>)}
                 </select>
                 <small>The event begins at this sector and follows connected roads.</small>
             </label>
             <label className="admin-world-boss-setting">
                 Destination village
-                <select value={targetVillage} onChange={input => setTargetVillage(input.target.value)} disabled={busy || active}>
+                <select value={targetVillage} onChange={input => setTargetVillage(input.target.value)} disabled={locked}>
                     {Object.keys(VILLAGE_OUTSKIRTS).map(village => <option key={village} value={village}>{village}</option>)}
                 </select>
-                <small>The boss advances toward this village’s outskirts.</small>
+                <small>{validRoute ? 'The boss advances toward this village’s outskirts.' : 'Select a village reachable from this sector.'}</small>
             </label>
         </div>
 
@@ -170,15 +170,14 @@ export function AdminWorldBossControlPanel({ adminPw }: { adminPw: string }) {
                         <span>{boss.roleLabel}</span>
                         <strong>{boss.name}</strong>
                     <small>{boss.traitName} · {boss.traitDescription}</small>
-                    <small>{isCurrent ? 'Currently roaming' : 'Ready for release'}</small>
+                    <small>{isCurrent ? 'Currently roaming' : !view ? 'Waiting for event status' : active ? 'Another boss is active' : 'Ready for release'}</small>
                     </div>
                     {isCurrent
                         ? <button type="button" className="danger-button" disabled={busy} onClick={() => void act('stop', boss.id)}>Stop Active Boss</button>
-                        : <button type="button" disabled={busy || active || !!loadError} onClick={() => void act('start', boss.id)}>{busy ? 'Working…' : 'Release'}</button>}
+                        : <button type="button" disabled={locked || !validHp || !validRoute} onClick={() => void act('start', boss.id)}>Release</button>}
                 </article>;
             })}
         </div>
-        {loadError && <p className="admin-world-boss-message is-error" role="alert">{loadError}</p>}
-        {message && <p className={'admin-world-boss-message' + (messageIsError ? ' is-error' : '')} role="status">{message}</p>}
+        {message && <p className={'admin-world-boss-message' + (!view && !busy ? ' is-error' : '')} role={!view && !busy ? 'alert' : 'status'}>{message}</p>}
     </section>;
 }

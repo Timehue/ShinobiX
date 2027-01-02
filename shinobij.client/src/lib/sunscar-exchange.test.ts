@@ -80,6 +80,19 @@ test("readiness asks about one listing and rejects a mismatched response", { con
     await assert.rejects(requestExchangeReadiness("Shopper", listingId, new AbortController().signal), ExchangeRequestError);
 });
 
+test("an abandoned Exchange return cannot start a second listing check", { concurrency: false }, async () => {
+    const listingId = "a".repeat(32);
+    const calls = respondWith({ ok: true, readiness: { listingId, status: "blocked" } });
+    const previous = new AbortController();
+    const abandoned = requestExchangeReadiness("Shopper", listingId, previous.signal);
+    previous.abort();
+    const current = requestExchangeReadiness("Shopper", listingId, new AbortController().signal);
+
+    await assert.rejects(abandoned, { name: "AbortError" });
+    assert.equal((await current).status, "blocked");
+    assert.equal(calls.length, 1);
+});
+
 test("a malformed page is refused rather than rendered", { concurrency: false }, async () => {
     for (const bad of [page({ pageSize: 50 }), page({ page: 4, pages: 2 }), page({ listings: new Array(EXCHANGE_MARKET_PAGE_SIZE + 1).fill({}) }), page({ query: { v: 1 } }), undefined]) {
         respondWith({ ok: true, market: bad });
@@ -132,4 +145,60 @@ test("the Exchange screen keeps its controls, labels and page size", () => {
     }
     assert.match(screen, /Prices are sorted within each currency: ryo, then Fate Shards\./);
     assert.equal(EXCHANGE_MARKET_PAGE_SIZE, 12, "the grid still shows twelve");
+});
+
+test("a saved listing survives a blocked retry until the server can check its receipt", { concurrency: false }, async () => {
+    const request = { action: 'list', requestId: 'listing-once' } as const;
+    for (const status of [401, 408, 429, 502]) {
+        respondWith({ error: 'Try later' }, status);
+        await assert.rejects(requestExchange('Shopper', request), (e: ExchangeRequestError) => e.uncertain === true, String(status));
+    }
+    for (const [status, body, uncertain] of [
+        [409, { error: 'Listing limit reached', pending: false }, false],
+        [400, { error: 'Invalid price' }, false],
+        [409, { error: 'Restoring listing', pending: true }, true],
+        [409, {}, true],
+        [403, { error: 'Cannot trade on this connection', pending: false }, false],
+    ] as const) {
+        respondWith(body, status);
+        await assert.rejects(requestExchange('Shopper', request), (e: ExchangeRequestError) => e.uncertain === uncertain);
+    }
+});
+
+test("an Exchange mutation needs a receipt for this player, quote and listing", { concurrency: false }, async () => {
+    const listing = { id: 'a'.repeat(32), state: 'sold', price: 55, buyer: 'shopper', seller: 'merchant', currency: 'ryo' };
+    const order = { action: 'buy', listingId: listing.id, expectedPrice: 55, expectedCurrency: 'ryo' } as const;
+    const answer = { market: page(), listing };
+    for (const bad of [
+        { listing: undefined }, { character: { name: 'Stranger' } },
+        ...[{ id: 'b'.repeat(32) }, { buyer: 'stranger' }, { price: 56 }, { currency: 'fateShards' }, { state: 'buying' }]
+            .map(change => ({ listing: { ...listing, ...change } })),
+    ]) {
+        respondWith(snapshot({ ...answer, ...bad }));
+        await assert.rejects(requestExchange('Shopper', order), (e: ExchangeRequestError) => e.uncertain === true);
+    }
+    respondWith(snapshot(answer));
+    assert.equal((await requestExchange('Shopper', order))._saveVersion, 4);
+});
+
+test('confirmed listings, cancellations and bids survive legacy ryo prices and a later auction close', { concurrency: false }, async () => {
+    const asset = { id: 'field-kit', kind: 'item' };
+    const lot = { id: 'a'.repeat(32), seller: 'shopper', asset, quantity: 2, price: 120, state: 'active' };
+    const list = { action: 'list', kind: 'item', assetId: asset.id, quantity: 2, price: 120 } as const;
+    const auction = { ...lot, listingType: 'auction', price: 125, state: 'sold', buyer: 'merchant' };
+    const bid = { action: 'bid', listingId: lot.id, expectedPrice: 135, expectedCurrency: 'ryo' } as const;
+    const highest = { ...lot, seller: 'merchant', listingType: 'auction', highestBid: { player: 'shopper', amount: 135 } };
+    const cancel = { action: 'cancel', listingId: lot.id } as const;
+    for (const [request, listing, matches] of [
+        [list, lot, true], [list, { ...lot, quantity: 3 }, false],
+        [list, { ...lot, currency: 'fateShards' }, false],
+        [{ ...list, listingType: 'auction' }, auction, true],
+        [cancel, { ...lot, state: 'cancelled' }, true], [cancel, lot, false],
+        [bid, highest, true], [bid, { ...highest, highestBid: { player: 'rival', amount: 135 } }, false],
+    ] as const) {
+        respondWith(snapshot({ market: page(), listing }));
+        const reply = requestExchange('Shopper', request);
+        if (matches) assert.equal((await reply)._saveVersion, 4);
+        else await assert.rejects(reply, (e: ExchangeRequestError) => e.uncertain === true);
+    }
 });

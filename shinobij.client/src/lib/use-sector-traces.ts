@@ -1,50 +1,58 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FESTIVAL_SECTOR, MAX_WILD_SECTOR } from "../../../shared/sector-geo";
+import type { Wanderer } from "../../../shared/wanderer-roster";
 import type { TracesModalState } from "../components/SectorTraces";
-import { fetchSectorTraces, isSectorTracesEnabled, type SectorTracesView } from "./sector-traces";
+import { applyTraceChange, fetchSectorTraces, isSectorTracesEnabled, type SectorTracesView, type TraceChange } from "./sector-traces";
 
-type Entry = { sector: number | null; traces: SectorTracesView | null; modal: TracesModalState | null };
-/** Patch one sector's entry; a patch for a newly selected sector starts it fresh. */
-const merge = (sector: number | null, patch: Partial<Entry>) => (previous: Entry): Entry =>
-    ({ ...(previous.sector === sector ? previous : { sector, traces: null, modal: null }), ...patch });
+type Visit = { sector: number | null; playerName: string };
+type Entry = { visit: Visit; traces: SectorTracesView | null; modal: TracesModalState | null };
+const empty = (visit: Visit): Entry => ({ visit, traces: null, modal: null });
 
-/**
- * Sector traces — footfall, trail signs and the shrine: a server-authoritative
- * snapshot, refetched on sector change, which action responses patch in place.
- * A failed read is retried, and opening the shrine or signs sheet reads the
- * sector on demand, so one dropped request no longer leaves them inert.
- * State is keyed by sector, so another sector's snapshot or open sheet is never shown.
- */
-export function useSectorTraces(sector: number | null, playerName: string,onTrack?:(wanderer:import('../../../shared/wanderer-roster').Wanderer)=>void) {
-    const [entry, setEntry] = useState<Entry>({ sector, traces: null, modal: null });
-    const current = useRef(sector);
-    const own = entry.sector === sector ? entry : { sector, traces: null, modal: null };
+/** A background read and opening the sheet can race. The first valid snapshot
+ * fills an empty visit. Only confirmed actions can then change its contents. */
+function snapshot(visit: Visit, traces: SectorTracesView) {
+    return (entry: Entry): Entry => {
+        if (entry.visit !== visit) return { ...empty(visit), traces };
+        return entry.traces ? entry : { ...entry, traces };
+    };
+}
+
+export function useSectorTraces(sector: number | null, playerName: string, onTrack?: (wanderer: Wanderer) => void) {
+    // A return trip to the same sector is a new visit. The player's own sparks
+    // and any actions still awaiting a reply belong only to the original visit.
+    const visit = useMemo(() => ({ sector, playerName }), [sector, playerName]);
+    const [entry, setEntry] = useState(() => empty(visit));
+    const current = useRef(visit);
+    const own = entry.visit === visit ? entry : empty(visit);
     useEffect(() => {
-        current.current = sector;
+        current.current = visit;
         if (!isSectorTracesEnabled() || sector == null || sector < 1 || sector > MAX_WILD_SECTOR || sector === FESTIVAL_SECTOR) return;
         let cancelled = false, timer = 0;
         const load = (attempt: number) => void fetchSectorTraces(sector, playerName).then((view) => {
             if (cancelled) return;
-            if (view && view.sector === sector) setEntry(merge(sector, { traces: view }));
+            if (view && view.sector === sector) setEntry(snapshot(visit, view));
             else if (attempt < 3) timer = window.setTimeout(() => load(attempt + 1), 2000 * (attempt + 1));
         });
         load(0);
         return () => { cancelled = true; window.clearTimeout(timer); };
-    }, [sector, playerName]);
+    }, [visit, sector, playerName]);
+
+    function setModal(modal: TracesModalState | null) {
+        if (current.current === visit) setEntry(previous => ({ ...(previous.visit === visit ? previous : empty(visit)), modal }));
+    }
     function open(state: TracesModalState) {
-        setEntry(merge(sector, { modal: state }));
+        setModal(state);
         if (own.traces || sector == null) return;
-        const asked = sector;
-        void fetchSectorTraces(asked, playerName).then((view) => {
-            if (view && view.sector === asked && current.current === asked) {
-                setEntry(previous => previous.sector === asked && !previous.traces ? { ...previous, traces: view } : previous);
-            }
+        void fetchSectorTraces(sector, playerName).then(view => {
+            if (view && view.sector === sector && current.current === visit) setEntry(snapshot(visit, view));
         });
     }
+    function setTraces(change: TraceChange) {
+        setEntry(previous => previous.visit === visit && previous.traces
+            ? { ...previous, traces: applyTraceChange(previous.traces, change) } : previous);
+    }
     return {
-        traces: own.traces, modal: own.modal, open,
-        lifeProps: { lifeTraces: own.traces, onOpenLifeTraces: (view: TracesModalState['view']) => open({ view }),onLifeTrack:onTrack },
-        setTraces: (traces: SectorTracesView) => setEntry(merge(sector, { traces })),
-        setModal: (modal: TracesModalState | null) => setEntry(merge(sector, { modal })),
+        traces: own.traces, modal: own.modal, open, setTraces, setModal,
+        lifeProps: { lifeTraces: own.traces, onOpenLifeTraces: (view: TracesModalState["view"]) => open({ view }), onLifeTrack: onTrack },
     };
 }

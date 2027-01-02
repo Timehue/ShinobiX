@@ -228,6 +228,7 @@ test('an offline sealed Warfront defense remains challengeable while its pets tr
     save.character.pets[0].training = { endsAt: Date.now() + 60_000 };
     save.character.pets[1].expedition = { endsAt: Date.now() + 60_000 };
     await kv.set(`save:${f.defender}`, save);
+    assert.equal((await call(f.attacker, 'offer')).body.offer[0].id, f.defender);
     const challenged = await call(f.attacker, 'challenge', { targetId: f.defender, warfrontRules: WARFRONT_LADDER_RULES });
     assert.equal(challenged.status, 200);
     assert.equal(challenged.body.won, true);
@@ -364,3 +365,123 @@ test('a contended defense save fails closed and preserves both stored formation 
         assert.deepEqual(await kv.get(ORDER), f.entries);
     } finally { await kv.del(`lock:${ORDER}`); }
 });
+
+test('the offer skips missing or retired defenses and keeps the original ranks and climb limit', async () => {
+    const f = await fixture();
+    const template = await kv.get<DefenseDoc>(defKey(f.defender));
+    assert.ok(template);
+    const stale = Array.from({ length: core.CLIMB_BAND - 1 }, (_, i) => ({
+        ...f.entries[0], name: `former${i}`, slug: `former${i}`,
+    }));
+    const distant = { ...f.entries[0], name: 'distant', slug: 'distant' };
+    const order = [distant, f.entries[0], ...stale, f.entries[1]];
+    await kv.set(ORDER, order);
+    await kv.set(defKey(distant.slug), { ...template, name: distant.name, slug: distant.slug });
+    await kv.set(`save:${distant.slug}`, { character: { pets: f.defenderPets } });
+    // The nearest three have a removed pet, a damaged defense and a missing team.
+    const retired = stale.at(-1)!;
+    await kv.set(defKey(retired.slug), { ...template, name: retired.name, slug: retired.slug });
+    await kv.set(`save:${retired.slug}`, { character: { pets: f.defenderPets.slice(1) } });
+    const broken = stale.at(-2)!;
+    await kv.set(defKey(broken.slug), { ...template, name: broken.name, slug: broken.slug, pets: [null, ...template.pets.slice(1)] });
+    await kv.set(`save:${broken.slug}`, { character: { pets: f.defenderPets } });
+    const offered = await call(f.attacker, 'offer');
+    assert.equal(offered.status, 200);
+    assert.equal(offered.body.offer.length, core.OFFER_SIZE);
+    assert.deepEqual(offered.body.offer.map((row: { kind: string }) => row.kind), ['player', 'ai', 'ai']);
+    assert.equal(offered.body.offer[0].id, f.defender);
+    assert.equal(offered.body.offer[0].rank, 2);
+    await kv.set(lastKey(f.attacker), f.defender);
+    const again = await call(f.attacker, 'offer');
+    assert.equal(again.status, 200);
+    assert.ok(again.body.offer.every((row: { kind: string }) => row.kind === 'ai'));
+    assert.equal(new Set(again.body.offer.map((row: { id: string }) => row.id)).size, core.OFFER_SIZE);
+    assert.equal(await kv.get(dailyKey(f.attacker)), null);
+    assert.deepEqual(await kv.get(ORDER), order);
+});
+
+test('offer and challenge agree on overflow and active pets without exposing the saved roster', async () => {
+    const f = await fixture();
+    const extra = ['willow', 'rowan'].map(id => ({ ...f.defenderPets[0], id }));
+    const character = { pets: [...f.defenderPets.slice(0, 3), ...extra, f.defenderPets[3]], privateMarker: 'owner-only' };
+    const offered = async (changes: object) => {
+        await kv.set(`save:${f.defender}`, { character: { ...character, ...changes } });
+        const result = await call(f.attacker, 'offer');
+        assert.equal(result.status, 200);
+        assert.doesNotMatch(JSON.stringify(result.body), /owner-only|willow|rowan|patreon/);
+        return result.body.offer.some((row: { id: string }) => row.id === f.defender);
+    };
+    assert.equal(await offered({}), false);
+    // With two spares first, promoting the sixth pet still pushes the third teammate out.
+    assert.equal(await offered({ pets: [...extra, ...f.defenderPets], activePetId: f.defenderPets[3].id }), false);
+    assert.equal(await offered({ activePetId2v2: f.defenderPets[3].id }), true);
+    assert.equal(await offered({ activePetId: f.defenderPets[3].id }), true);
+    assert.equal(await offered({ patreon: { active: true } }), true);
+    assert.equal(await offered({ patreon: { active: true, expiresAt: Date.now() - 10_000 } }), false);
+    const rejected = await call(f.attacker, 'challenge', { targetId: f.defender, warfrontRules: WARFRONT_LADDER_RULES });
+    assert.equal(rejected.status, 409);
+    assert.equal(await kv.get(dailyKey(f.attacker)), null);
+    assert.deepEqual(await kv.get(ORDER), f.entries);
+});
+
+test('a damaged or mismatched team can be reset without showing another roster or spending a challenge', async () => {
+    const f = await fixture();
+    const before = await kv.get<DefenseDoc>(defKey(f.attacker));
+    assert.ok(before);
+    for (const patch of [{ slug: f.defender }, { pets: null }, { pets: [null, ...before.pets.slice(1)] }]) {
+        await kv.set(defKey(f.attacker), { ...before, ...patch });
+        const home = await call(f.attacker, null);
+        assert.equal(home.status, 200);
+        assert.equal(home.body.you.hasDefense, false);
+        assert.equal(home.body.you.defensePetIds, null);
+        assert.equal(home.body.you.defense, null);
+        assert.equal(home.body.you.rank, 2);
+        assert.equal((await call(f.attacker, 'offer')).status, 409);
+    }
+    const reset = await call(f.attacker, 'defense', {
+        petIds: f.attackerPets.map(pet => pet.id), warfrontPlan: defaultWarfrontLadderPlan(),
+    });
+    assert.equal(reset.status, 200, JSON.stringify(reset.body));
+    assert.equal((await call(f.attacker, null)).body.you.hasDefense, true);
+    assert.equal(await kv.get(dailyKey(f.attacker)), null);
+});
+
+for (const change of ["attacker formation", "defender formation", "attacker expedition", "defender removed", "defender expedition"] as const) {
+    test(`rank commit rechecks the two sealed teams after a concurrent change to ${change}`, async t => {
+        t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+        const f = await fixture();
+        const get = kv.get.bind(kv);
+        const owner = change.startsWith("attacker") ? f.attacker : f.defender;
+        let reads = 0;
+        t.mock.method(kv, "get", async (key: string) => {
+            if (key === ORDER && ++reads === 2) {
+                if (change.endsWith("formation")) {
+                    const sealed = await get<DefenseDoc>(defKey(owner));
+                    assert.ok(sealed);
+                    await kv.set(defKey(owner), { ...sealed, warfrontPlan: { ...defaultWarfrontLadderPlan(), deployment: [0, 2, 4, 6] } });
+                } else {
+                    const save = await get<{ character: { pets: Array<Record<string, unknown>> } }>(`save:${owner}`);
+                    assert.ok(save);
+                    if (change.endsWith("removed")) save.character.pets.pop();
+                    else save.character.pets[0].expedition = { endsAt: Date.now() + 60000 };
+                    await kv.set(`save:${owner}`, save);
+                }
+            }
+            return get(key);
+        });
+        const result = await call(f.attacker, 'challenge', { targetId: f.defender, warfrontRules: WARFRONT_LADDER_RULES });
+        assert.equal(reads, 2);
+        if (change === "defender expedition") {
+            assert.equal(result.status, 200);
+            assert.equal(result.body.replay.kind, "warfront");
+            assert.equal(await kv.get(dailyKey(f.attacker)), 1);
+            return;
+        }
+        assert.equal(result.status, 409);
+        assert.equal(result.body.replay, undefined);
+        assert.equal(await kv.get(dailyKey(f.attacker)), null);
+        assert.equal(await kv.get(lastKey(f.attacker)), null);
+        assert.equal(await kv.get(`petladder:notify:${f.defender}`), null);
+        assert.deepEqual(await kv.get(ORDER), f.entries);
+    });
+}

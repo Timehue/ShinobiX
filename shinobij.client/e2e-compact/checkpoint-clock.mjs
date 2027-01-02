@@ -15,7 +15,9 @@ if (ruler !== undefined && !['caldera', 'iron', 'census'].includes(ruler)) throw
 const realNow = Date.now;
 const week = compactCycleOf(realNow());
 const cutoff = compactCutoff(week);
-let offset = cutoff - 240_000 - realNow();
+// Server startup, signing in both players and walking to the post all happen
+// before the test requests the change of ruler. Keep them in the outgoing week.
+let offset = cutoff - 20 * 60_000 - realNow();
 Date.now = () => realNow() + offset;
 if (ruler) await kv.set(COMPACT_WORLD_KEY, emptyCompactCycle(week, ruler));
 watchFile(control, { persistent: false, interval: 100 }, async stat => {

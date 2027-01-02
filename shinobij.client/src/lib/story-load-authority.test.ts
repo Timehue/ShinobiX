@@ -36,7 +36,13 @@ test("story delivery re-checks account authority after every lazy content seam",
     const delivery = readFileSync(new URL("./use-story-delivery.ts", import.meta.url), "utf8");
     assert.equal((app.match(/resolveStoryContinuation\(/g) ?? []).length, 1);
     assert.match(app, /resolveStoryContinuation\(\(\) => forcedId \? currentStoryChapterTrigger\(character\) : nextStoryTrigger\(/);
-    assert.match(delivery, /if \(stale \|\| !accountIsCurrentRef\.current\(character\.name\)\) return/);
+    // Both lazy branches pass through the same commit gate. It checks the
+    // latest owner as well as the exact scene still pending for that owner.
+    assert.match(delivery, /const sceneKey = pending && JSON\.stringify\(\[character\?\.name, character\?\.storyVillage \|\| character\?\.village, pending\]\)/);
+    assert.match(delivery, /if \(key !== sceneKey \|\| !character \|\| !pending\) return/);
+    assert.match(delivery, /loadScene\(sceneKey\)\.then\(event => \{\s*if \(!stopped && event\) showScene\(sceneKey, event\)/);
+    assert.match(delivery, /if \(key === sceneKey && character && accountIsCurrent\(character\.name\)\) openEpilogue\(event\)/);
+    assert.equal((delivery.match(/openEpilogue\(/g) ?? []).length, 1);
 });
 
 test("delayed narrative delivery stays blocked for the entire Echoes battle venue", () => {
@@ -46,7 +52,9 @@ test("delayed narrative delivery stays blocked for the entire Echoes battle venu
         app,
         /blocked:\s*storyFightOpen\s*\|\|\s*isBattleFlowScreen\(screen\)\s*\|\|\s*screen === "hollowGateShrine"\s*\|\|\s*screen === "echoesOfWar"/,
     );
-    assert.match(delivery, /if \(!character \|\| activeEvent \|\| blocked\) return/);
-    assert.match(delivery, /return \(\) => \{ stale = true; \}/);
-    assert.match(delivery, /\[activeEvent, blocked, character, retry, triggeredEvents\]/);
+    assert.match(delivery, /const pending = character && !blocked && !activeEvent \? nextNarrativeDelivery\(character, triggeredEvents\) : undefined/);
+    assert.match(delivery, /const sceneKey = pending &&/);
+    assert.match(delivery, /if \(!sceneKey\) return/);
+    assert.match(delivery, /if \(!stopped\) timer = window\.setTimeout\(request, 6_000\)/);
+    assert.match(delivery, /return \(\) => \{\s*stopped = true;\s*window\.clearTimeout\(timer\);\s*\};\s*\}, \[sceneKey\]\)/);
 });

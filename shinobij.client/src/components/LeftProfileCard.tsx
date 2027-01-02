@@ -1,7 +1,7 @@
 import { AvatarBannerFrame } from "./AvatarBannerFrame";
 import { SmallPortrait } from "./SmallPortrait";
 import { useSharedNow } from "../lib/use-shared-now";
-import { exploreActionsToday, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITIES, RESOURCE_ACTIVITY_INFO } from '../../../shared/resource-gathering';
+import { exploreActionsToday, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT, DAILY_SECTOR_EXPLORE_LIMIT, RESOURCE_ACTIVITIES, RESOURCE_ACTIVITY_INFO } from '../../../shared/resource-gathering';
 import { petTrainingOptions } from "../data/pet-config";
 import { getActiveAuraSphereBonuses } from "../lib/aura-sphere";
 import { dailyMissionsCompleted, dailyHuntsCompleted, dailyHuntCap } from "../lib/character-progress";
@@ -217,9 +217,9 @@ export const ProfileCardBody = memo(function ProfileCardBody({
             {/* Daily caps */}
             <div className="left-daily-caps">
                 <div className="left-caps-grid">
-                    <div className="left-caps-cell left-caps-field" title="100 explores per UTC day">
+                    <div className="left-caps-cell left-caps-field" title={`${DAILY_SECTOR_EXPLORE_LIMIT} explores per UTC day`}>
                         <span className="left-caps-label"><GameIcon name="map" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--gold-400)" }} />Explores</span>
-                        <span className="left-caps-value" style={{ color: fieldActions >= 100 ? "var(--danger)" : "var(--gold-400)" }}>{fieldActions}/100</span>
+                        <span className="left-caps-value" style={{ color: fieldActions >= DAILY_SECTOR_EXPLORE_LIMIT ? "var(--danger)" : "var(--gold-400)" }}>{fieldActions}/{DAILY_SECTOR_EXPLORE_LIMIT}</span>
                     </div>
                     <div className="left-caps-cell">
                         <span className="left-caps-label"><GameIcon name="scroll" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--gold-400)" }} />Missions</span>

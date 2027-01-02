@@ -70,24 +70,34 @@ export async function actClanProgram(playerName:string,input:Record<string,unkno
             throw new SaveDebitRefusal(400,'Choose 1–10 Field Herb, Binding Fiber or Iron Sand and retain the project request.');
         const retained=await kv.get<EconomyTxRecord>(economyTxKey(saveDebitTransactionId(CLAN_PROJECT_SAGA.kind,name,requestId)));
         const clan=retained?String(retained.meta?.clan??''):(await context(name)).clan;
-        if(!clan||(input.clan!==undefined&&input.clan!==clan))throw new SaveDebitRefusal(409,'Retry the contribution with its original clan.');
+        if(!clan||(input.clan!==undefined&&input.clan!==clan))throw new SaveDebitRefusal(409,'Retry the contribution with its original clan.',
+            retained ? { reconcile:true } : { contributionDeclined:true });
         const key=clanRecordKey(clan);
         const settled=await runSaveDebitSaga({definition:CLAN_PROJECT_SAGA,playerName:name,requestId,
             identity:{clan:clanBareSlug(clan),itemId,count},sharedKey:key,resource:`item:${itemId}`,amount:count,meta:{clan,project:'hall-restoration'},
             decide:({character,shared})=>{
+                // Only a fresh debit needs the week on the confirmation. A paid
+                // retry already has its own sealed plan for the original week.
+                const details = { contributionDeclined: true };
+                if (input.weekKey !== undefined && input.weekKey !== clock.key)
+                    return {ok:false,status:409,error:'The project week changed. Check the new allowance before contributing.',details};
                 if(!shared||!names(shared).includes(name)||clanBareSlug(String(character.clan??''))!==clanBareSlug(clan))
-                    return {ok:false,status:403,error:'Your clan membership changed before funding.'};
+                    return {ok:false,status:403,error:'Your clan membership changed before funding.',details};
                 const program=clanProgram(shared),week=programWeek(program,clock.key);
                 if(week.projectCompletedAt||projectMemberUse(week,name)+count>CLAN_PROJECT.memberLimit||projectProgress(week)+count>CLAN_PROJECT.target)
-                    return {ok:false,status:409,error:'This contribution exceeds the remaining project or your 10-material weekly allowance.'};
+                    return {ok:false,status:409,error:'This contribution exceeds the remaining project or your 10-material weekly allowance.',details};
                 const spent=applyTreasuryDonation({},character,{kind:'item',itemId,count},{allowedCurrencies:[],currencyCaps:{},itemCountCap:CLAN_PROJECT.memberLimit});
-                if(!spent.ok)return spent;
+                if(!spent.ok)return {...spent,details};
                 return {ok:true,character:spent.nextDonorChar,plan:{weekKey:clock.key,name,count,itemId},result:{}};
             },messages:{pending:'Your materials are recorded. Retry the same contribution to finish the Hall project.',refunded:'The project could not save. Your materials were returned; make a new contribution when ready.'}});
         const liveClan=String(settled.character.clan??'');
-        return {view:liveClan?await clanProgramView(name,now):null,character:settled.character,_saveVersion:settled._saveVersion};
+        return {view:liveClan?await clanProgramView(name,now):null,character:settled.character,_saveVersion:settled._saveVersion,
+            contribution:{requestId,clan,itemId,count,weekKey:settled.plan.weekKey}};
     }
     const {clan}=await context(name),key=clanRecordKey(clan);
+    if (input.clan !== undefined && input.clan !== clan) throw new SaveDebitRefusal(409,'Your clan changed. Reopen the Hall.');
+    if (input.action === 'claim' && input.weekKey !== undefined && input.weekKey !== clock.key)
+        throw new SaveDebitRefusal(409,'The contract week changed. Refresh the goals first.');
     const proof=input.action==='claim'?await contractProof(clan,now):undefined;
     await withKvLock(key,async()=>{
         const fresh=await context(name);if(fresh.clan!==clan)throw new SaveDebitRefusal(409,'Your clan changed. Reopen the Hall.');

@@ -87,6 +87,18 @@ for (const mode of ['0', '1'] as const) {
             assert.deepEqual(census(charOf(sanitizeCharacterSave(save(forged), save(folded)))), census(legacy));
         });
 
+        it('merges split old rows up to the amount still owned across both stores', () => {
+            const itemId = 'hunt-legendary-material';
+            const stored = { ...legacyCharacter(), inventory: [itemId], itemStacks: [{ itemId, count: 3 }, { itemId, count: 5 }] };
+            const out = charOf(sanitizeCharacterSave(save(stored), save(stored)));
+            assert.deepEqual(out.itemStacks, [{ itemId, count: 9 }]);
+            assert.equal(heldUnits(out, itemId), 9);
+            const spent = { ...stored, inventory: [], itemStacks: [{ itemId, count: 2 }, { itemId, count: 4 }] };
+            assert.equal(heldUnits(charOf(sanitizeCharacterSave(save(spent), save(out))), itemId), 6);
+            const stale = { ...stored, itemStacks: [...stored.itemStacks, { itemId, count: 900 }] };
+            assert.equal(heldUnits(charOf(sanitizeCharacterSave(save(stale), save(out))), itemId), 9);
+        });
+
         it('a spent unit stays spent: the fold never refills a stack the client drew down', () => {
             const legacy = legacyCharacter();
             const folded = charOf(sanitizeCharacterSave(save(legacy), save(legacy)));

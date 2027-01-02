@@ -63,8 +63,12 @@ const consts = NEED.map((n) => {
 write("_game-consts.ts", "constants/game.ts (subset)", consts +
     '\nexport { HOLLOW_BEAST_CACHE_ID } from "../../shared/world-boss-cache.js";\n');
 
-// 3. data/pet-config.ts → pet-config.ts (redirect its 2 imports).
+// 3. Keep the simulation's gear separate from inventory and expedition data.
+const petGear = read("data/pet-battle-gear.ts")
+    .replace(/from "\.\.\/types\/pet"/g, 'from "./pet-types.js"');
+write("pet-battle-gear.ts", "data/pet-battle-gear.ts", petGear);
 let petConfig = read("data/pet-config.ts")
+    .replace(/from "\.\/pet-battle-gear"/g, 'from "./pet-battle-gear.js"')
     .replace(/from '\.\.\/\.\.\/\.\.\/shared\/resource-items'/g, 'from "../../shared/resource-items.js"')
     .replace(/from "\.\.\/types\/pet"/g, 'from "./pet-types.js"')
     .replace(SHARED_IMPORT, SHARED_SERVER_PATH)
@@ -91,17 +95,14 @@ let sim = read("lib/pet-duel-sim.ts")
 write("pet-duel-sim.ts", "lib/pet-duel-sim.ts", sim);
 
 // 6. pet-duel-cinematic.ts → pet-duel-cinematic.ts (the promoted-authoritative
-//    coliseum engine). Same 5 sibling rewrites as the duel sim, plus its own
-//    import of the generated pet-duel-sim sibling gets the .js extension. Its
-//    import set is IDENTICAL to pet-duel-sim's (pet-types / pet-arena-walkmask /
-//    pet-coliseum-flag / pet-config) plus pet-duel-sim, so no new siblings needed.
+//    coliseum engine). Resolve combat gear directly, as the worker does.
 let cine = read("lib/pet-duel-cinematic.ts")
     .replace(/from "\.\/pet-warfront-contract"/g, 'from "./pet-warfront-contract.js"')
     .replace(/from "\.\.\/types\/pet"/g, 'from "./pet-types.js"')
     .replace(/from "\.\/pet-arena-walkmask"/g, 'from "./pet-arena-walkmask.js"')
     .replace(/import \{ petAccuracyEnabled \} from "\.\/pet-coliseum-flag";/,
         'const petAccuracyEnabled = (): boolean => true; // server: same default as the client constant (PET_ACCURACY_DEFAULT) so replays cannot desync')
-    .replace(/from "\.\.\/data\/pet-config"/g, 'from "./pet-config.js"')
+    .replace(/from "\.\.\/data\/pet-battle-gear"/g, 'from "./pet-battle-gear.js"')
     .replace(/from "\.\/pet-duel-sim"/g, 'from "./pet-duel-sim.js"')
     .replace(SHARED_IMPORT, SHARED_SERVER_PATH);
 write("pet-duel-cinematic.ts", "lib/pet-duel-cinematic.ts", cine);
@@ -152,13 +153,13 @@ const rite = read("lib/pet-warfront-rite.ts")
 write("pet-warfront-rite.ts", "lib/pet-warfront-rite.ts", rite);
 
 // Sanity: no client-only import paths may survive into the server copy.
-const STRAY = ['../types/pet', '../data/pet-config', './pet-coliseum-flag', '../constants/game', '"./core"', '../lib/pet-roles', './pet-arena-walkmask"', './pet-duel-sim"', './pet-arena-sim', './pet-warfront-map"', './pet-warfront-mask-baked"', '../types/core',
+const STRAY = ['../types/pet', '../data/pet-config', '../data/pet-battle-gear', '"./pet-battle-gear"', './pet-coliseum-flag', '../constants/game', '"./core"', '../lib/pet-roles', './pet-arena-walkmask"', './pet-duel-sim"', './pet-arena-sim', './pet-warfront-map"', './pet-warfront-mask-baked"', '../types/core',
     // A client-depth shared/ path compiles on the client and NOT on the server,
     // so without this the mirror ships broken and only tsc notices.
     '../../../shared/'];
-for (const name of ["pet-types.ts", "pet-config.ts", "pet-duel-sim.ts", "pet-duel-cinematic.ts", "pet-warfront-map.ts", "pet-warfront-contract.ts", "pet-roles.ts", "pet-bond-meter.ts", "pet-warfront-rite.ts"]) {
+for (const name of ["pet-types.ts", "pet-config.ts", "pet-battle-gear.ts", "pet-duel-sim.ts", "pet-duel-cinematic.ts", "pet-warfront-map.ts", "pet-warfront-contract.ts", "pet-roles.ts", "pet-bond-meter.ts", "pet-warfront-rite.ts"]) {
     const body = readFileSync(join(OUT, name), "utf8");
     for (const s of STRAY) if (body.includes(s)) throw new Error(`gen-pet-sim: stray client import "${s}" left in ${name} — a rewrite rule missed it`);
 }
 
-console.log("gen-pet-sim: wrote api/_pet-sim/{pet-types,_game-consts,pet-config,pet-arena-walkmask,pet-duel-sim,pet-duel-cinematic}.ts");
+console.log("gen-pet-sim: wrote api/_pet-sim/{pet-types,_game-consts,pet-config,pet-battle-gear,pet-arena-walkmask,pet-duel-sim,pet-duel-cinematic}.ts");

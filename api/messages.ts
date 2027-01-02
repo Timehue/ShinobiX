@@ -23,11 +23,11 @@ import { blockRelationship, blockedPlayersFor } from './player/_blocks.js';
  *
  *   GET  /api/messages              -> my inbox (conversation summaries)
  *   GET  /api/messages?with=<name>  -> the thread with <name> (marks it read)
- *   POST /api/messages  { to, text} -> send a message (sender = authed player)
+ *   POST /api/messages  { to, text, requestId? } -> send a message (sender = authed player)
  *   DELETE /api/messages?with=<name> -> delete my copy of a conversation
  */
 
-export type DmMessage = { from: string; text: string; ts: number };
+export type DmMessage = { from: string; text: string; ts: number; requestId?: string };
 export type InboxEntry = { with: string; lastTs: number; lastText: string; unread: number };
 
 const THREAD_MAX = 200;       // messages kept per conversation
@@ -74,6 +74,27 @@ export function messagesAfterDeletion(messages: DmMessage[], deletedAt: number):
     return (Array.isArray(messages) ? messages : []).filter((message) => message.ts > deletedAt);
 }
 
+// Receipts are private to the writer. Legacy letters have no receipt.
+function visibleTo(messages: DmMessage[], reader: string, deletedAt: number): DmMessage[] {
+    return messagesAfterDeletion(messages, deletedAt).map(m => m.requestId && norm(m.from) !== reader
+        ? { from: m.from, text: m.text, ts: m.ts } : m);
+}
+
+// Keep the thread lock through both summary updates. A retry after a partial
+// write can finish the missing summary without re-opening a read conversation.
+async function recordLetter(owner: string, partner: string, message: DmMessage, deletedAt: number) {
+    if (message.ts <= deletedAt) return;
+    const key = inboxKey(owner);
+    await withKvLock(key, async () => {
+        const inbox = await kv.get<InboxEntry[]>(key) ?? [];
+        const prior = inbox.find(e => norm(e.with) === partner);
+        if (prior && prior.lastTs >= message.ts) return;
+        const unread = owner === message.from ? 0 : (prior?.unread ?? 0) + 1;
+        const next = upsertInbox(inbox, { with: partner, lastTs: message.ts, lastText: message.text, unread });
+        await kv.set(key, next, { ex: KV_TTL_SECONDS });
+    }, { failClosed: true });
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(200).end();
@@ -106,22 +127,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             kv.get<number>(deletedAtKey(me, withName)),
             kv.get<InboxEntry[]>(inboxKey(me)),
         ]);
-        const messages = storedMessages ?? [];
-        const deletedAt = storedDeletedAt ?? 0;
+        const visible = visibleTo(storedMessages ?? [], me, storedDeletedAt ?? 0);
+        const lastRead = visible.at(-1);
         const hasUnread = (inboxBefore ?? []).some((e) => norm(e.with) === withName && e.unread > 0);
-        if (hasUnread) try {
+        if (hasUnread && lastRead) try {
             await withKvLock(inboxKey(me), async () => {
                 const inbox = (await kv.get<InboxEntry[]>(inboxKey(me))) ?? [];
-                let changed = false;
-                const next = inbox.map((e) => {
-                    if (norm(e.with) === withName && e.unread > 0) { changed = true; return { ...e, unread: 0 }; }
-                    return e;
-                });
-                if (changed) await kv.set(inboxKey(me), next, { ex: KV_TTL_SECONDS });
-            });
+                const entry = inbox.find(e => norm(e.with) === withName);
+                if (!entry || !entry.unread) return;
+                let unread = 0;
+                // The thread snapshot went out of date while we waited for the
+                // inbox. Count only arrivals up to this locked inbox preview.
+                if (entry.lastTs > lastRead.ts) {
+                    const latest = (await kv.get<DmMessage[]>(threadKey(me, withName))) ?? [];
+                    const arrivals = latest.filter(m => norm(m.from) === withName
+                        && m.ts > lastRead.ts && m.ts <= entry.lastTs);
+                    unread = Math.min(entry.unread, Math.max(1, arrivals.length));
+                } else if (entry.lastTs === lastRead.ts && entry.lastText !== lastRead.text) {
+                    return; // A legacy same-millisecond preview was not delivered.
+                }
+                if (entry.unread === unread) return;
+                const next = inbox.map(e => e === entry ? { ...e, unread } : e);
+                await kv.set(inboxKey(me), next, { ex: KV_TTL_SECONDS });
+            }, { failClosed: true });
         } catch { /* best-effort read-receipt; never fail the read */ }
 
-        return res.status(200).json(messagesAfterDeletion(messages, deletedAt));
+        return res.status(200).json(visible);
     }
 
     if (req.method === 'DELETE') {
@@ -135,18 +166,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!withName) return res.status(400).json({ error: 'Missing conversation.' });
             if (withName === norm(me)) return res.status(400).json({ error: 'Invalid conversation.' });
 
-            const deletedAt = Date.now();
-            // Write the cutoff first. The conditional inbox removal preserves a
-            // genuinely newer message if one arrives while deletion is running.
-            // Keep this marker permanently. The shared thread's TTL is extended
-            // by later messages, so expiring the marker could otherwise make
-            // deleted history reappear while that thread is still active.
-            await kv.set(deletedAtKey(me, withName), deletedAt);
-            await withKvLock(inboxKey(me), async () => {
-                const inbox = (await kv.get<InboxEntry[]>(inboxKey(me))) ?? [];
-                const next = removeInboxConversation(inbox, withName, deletedAt);
-                await kv.set(inboxKey(me), next, { ex: KV_TTL_SECONDS });
-            });
+            // A send in the same millisecond as deletion still has a definite
+            // order. Keep the cutoff after the thread expires so old history
+            // cannot reappear when later messages renew its lifetime.
+            const key = threadKey(me, withName);
+            await withKvLock(key, async () => {
+                const marker = deletedAtKey(me, withName);
+                const [thread, prior] = await Promise.all([kv.get<DmMessage[]>(key), kv.get<number>(marker)]);
+                const deletedAt = Math.max(Date.now(), prior ?? 0, thread?.at(-1)?.ts ?? 0);
+                await kv.set(marker, deletedAt);
+                await withKvLock(inboxKey(me), async () => {
+                    const inbox = (await kv.get<InboxEntry[]>(inboxKey(me))) ?? [];
+                    const next = removeInboxConversation(inbox, withName, deletedAt);
+                    await kv.set(inboxKey(me), next, { ex: KV_TTL_SECONDS });
+                }, { failClosed: true });
+            }, { failClosed: true, ttlSec: 15 });
 
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ ok: true });
@@ -159,8 +193,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'POST') {
         try {
             const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-            const { to, text } = body as { to?: string; text?: string };
-            if (!to || !text) return res.status(400).json({ error: 'Missing recipient or text.' });
+            const { to, text, requestId } = body ?? {};
+            if (typeof to !== 'string' || !norm(to) || typeof text !== 'string' || !text.trim()) {
+                return res.status(400).json({ error: 'Missing recipient or text.' });
+            }
+            // Accept makeId's UUID or numeric fallback. Old clients omit this.
+            if (requestId !== undefined && (typeof requestId !== 'string' ||
+                !/^(?:[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}|\d{10,15}-\d{1,16})$/i.test(requestId))) {
+                return res.status(400).json({ error: 'Invalid letter ID.' });
+            }
 
             const identity = await authedPlayerOrAdmin(req);
             if (!identity) return res.status(401).json({ error: 'Authentication required.' });
@@ -197,38 +238,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const safeText = sanitizeUserText(text, TEXT_LIMITS.chatMessage);
             if (!safeText) return res.status(400).json({ error: 'Empty message after moderation.' });
 
-            const ts = Date.now();
-            const msg: DmMessage = { from, text: safeText, ts };
-
-            // Append to the shared thread under its lock.
-            const tKey = threadKey(from, recipient);
-            const thread = await withKvLock(tKey, async () => {
-                const existing = (await kv.get<DmMessage[]>(tKey)) ?? [];
-                const next = [...existing, msg].slice(-THREAD_MAX);
-                await kv.set(tKey, next, { ex: KV_TTL_SECONDS });
-                return next;
-            });
-
-            // Update both inboxes: recipient gets an unread bump; sender's own
-            // copy is marked read (they're looking at it).
-            await withKvLock(inboxKey(recipient), async () => {
-                const inbox = (await kv.get<InboxEntry[]>(inboxKey(recipient))) ?? [];
-                const prevUnread = inbox.find((e) => norm(e.with) === from)?.unread ?? 0;
-                const deletedAt = (await kv.get<number>(deletedAtKey(recipient, from))) ?? 0;
-                if (ts > deletedAt) {
-                    await kv.set(inboxKey(recipient), upsertInbox(inbox, { with: from, lastTs: ts, lastText: safeText, unread: prevUnread + 1 }), { ex: KV_TTL_SECONDS });
+            const key = threadKey(from, recipient);
+            const result = await withKvLock(key, async () => {
+                const [stored, mine, theirs] = await Promise.all([
+                    kv.get<DmMessage[]>(key),
+                    kv.get<number>(deletedAtKey(from, recipient)),
+                    kv.get<number>(deletedAtKey(recipient, from)),
+                ]);
+                let thread = stored ?? [];
+                const replay = requestId ? thread.find(m => m.from === from && m.requestId === requestId) : undefined;
+                if (replay && replay.text !== safeText) return null;
+                if (!replay) {
+                    const ts = Math.max(Date.now(), 1 + Math.max(thread.at(-1)?.ts ?? 0, mine ?? 0, theirs ?? 0));
+                    const message: DmMessage = { from, text: safeText, ts };
+                    if (requestId) message.requestId = requestId;
+                    thread = [...thread, message].slice(-THREAD_MAX);
+                    await kv.set(key, thread, { ex: KV_TTL_SECONDS });
                 }
-            });
-            await withKvLock(inboxKey(from), async () => {
-                const inbox = (await kv.get<InboxEntry[]>(inboxKey(from))) ?? [];
-                const deletedAt = (await kv.get<number>(deletedAtKey(from, recipient))) ?? 0;
-                if (ts > deletedAt) {
-                    await kv.set(inboxKey(from), upsertInbox(inbox, { with: recipient, lastTs: ts, lastText: safeText, unread: 0 }), { ex: KV_TTL_SECONDS });
+                const latest = thread.at(-1)!;
+                if (!replay || replay === latest) {
+                    await recordLetter(recipient, from, latest, theirs ?? 0);
+                    await recordLetter(from, recipient, latest, mine ?? 0);
                 }
-            });
-
-            const senderDeletedAt = (await kv.get<number>(deletedAtKey(from, recipient))) ?? 0;
-            return res.status(200).json(messagesAfterDeletion(thread, senderDeletedAt));
+                return visibleTo(thread, from, mine ?? 0);
+            }, { failClosed: true, ttlSec: 15 });
+            if (!result) return res.status(409).json({ error: 'Letter ID already used for a different message.' });
+            return res.status(200).json(result);
         } catch (err) {
             console.error('[messages]', err);
             return res.status(500).json({ error: 'Internal server error.' });

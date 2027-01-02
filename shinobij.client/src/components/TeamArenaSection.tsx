@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { Character } from "../types/character";
+import type { Character, VersionedCharacterCommit } from "../types/character";
 import { BattleTowerFight } from "../screens/BattleTowerFight";
 import { TowerPvpPanel } from "./TowerPvpPanel";
 import {
@@ -25,8 +25,9 @@ import { setTowerPvpMatchId } from "../lib/screen-guards";
  * so a refresh mid-fight lands back on the board on its own. The run key is
  * still written so the nav lock knows a fight is in progress.
  */
-export function TeamArenaSection({ character, sharedImages }: {
+export function TeamArenaSection({ character, sharedImages, onVersionedCharacter }: {
     character: Character;
+    onVersionedCharacter: VersionedCharacterCommit;
     sharedImages?: Record<string, string>;
 }) {
     const [match, setMatch] = useState<TowerPvpMatch | null>(null);
@@ -50,6 +51,7 @@ export function TeamArenaSection({ character, sharedImages }: {
                 stateFn={fetchTowerPvpSession}
                 actionRetryFn={submitTowerPvpActionWithLostResponseRetry}
                 settleFn={settleAndLeaveTowerPvp}
+                onVersionedCharacter={onVersionedCharacter}
                 settleOnAnyDone
                 variant="team-pvp"
                 onExit={exitBoard}

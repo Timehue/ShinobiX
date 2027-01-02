@@ -8,9 +8,10 @@ import {
     parseBasketIdent,
     parseCheckoutLink,
     readPlayerNameFromCustom,
+    resolvePurchasable,
     tebexPackageIdFor,
 } from './_basket-core.js';
-import { PROVIDER_PACKAGE_IDS } from '../../shared/shard-packages.js';
+import { PROVIDER_PACKAGE_IDS, SUBSCRIPTION_ID } from '../../shared/shard-packages.js';
 
 /** Run `body` with a temporary Tebex id mapping, always restoring it after. */
 function withTebexMapping(map: Record<string, string>, body: () => void): void {
@@ -40,6 +41,17 @@ describe('basket identity round trip', () => {
 });
 
 describe('package resolution', () => {
+    it('keeps subscription access separate from shard packs and refuses missing products', () => {
+        const env = { TEBEX_SUBSCRIPTION_PACKAGE_ID: ' 59 ' } as NodeJS.ProcessEnv;
+        withTebexMapping({ 'shards-155': '4' }, () => {
+            assert.deepEqual(resolvePurchasable(SUBSCRIPTION_ID, env), { kind: 'subscription', tebexId: '59', shards: 0 });
+            assert.deepEqual(resolvePurchasable('shards-155', env), { kind: 'shards', tebexId: '4', shards: 155 });
+            assert.equal(resolvePurchasable(SUBSCRIPTION_ID, { TEBEX_SUBSCRIPTION_PACKAGE_ID: ' ' } as NodeJS.ProcessEnv), null);
+            assert.equal(resolvePurchasable('59', env), null);
+            assert.equal(resolvePurchasable('shards-999999', env), null);
+        });
+    });
+
     it('refuses a package with no Tebex product behind it', () => {
         // The live state until the dashboard packages exist. Selling here would
         // charge for something the webhook could never map back to shards.

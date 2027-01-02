@@ -149,20 +149,4 @@ export function applyRoadEventChoice(
     return queueStoryReport(applyStoryChoiceReceipt(character, receipt), { kind: "road", eventId, trait });
 }
 
-/** Report the recorded choice to the server story record. Fire-and-forget:
- *  road events pay no rewards, so a lost report costs bookkeeping, never loot.
- *  authFetch's global interceptor attaches the auth headers. */
-export async function reportStoryRoadEvent(playerName: string, eventId: string, trait: string): Promise<{ ok: boolean; trait?: string; reason?: string; recordedTrait?: string }> {
-    try {
-        const response = await fetch("/api/story/road-event", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "complete", playerName, eventId, trait }),
-        });
-        const body = await response.json().catch(() => null) as { ok?: boolean; trait?: string; reason?: string; recordedTrait?: string } | null;
-        if (response.ok && body?.ok === true) return { ok: true, trait: body.trait ?? trait };
-        return { ok: false, reason: body?.reason ?? `http-${response.status}`, recordedTrait: body?.recordedTrait };
-    } catch {
-        return { ok: false, reason: "network" };
-    }
-}
+export { reportStoryRoadEvent } from "./story-report";

@@ -6,13 +6,20 @@ import { PartyGuardian } from './PartyGuardian';
 import { GameArtIcon } from './GameArtIcon';
 import { InvitePlayers } from './PlayerInvitations';
 import { RelayInvitations } from './TrailInvite';
+import { confirmedRelay } from '../lib/expedition-replies';
 import { visiblePoll } from '../lib/poll';
 import './seal-relay.css';
 
-export function SealRelay({ player, token, activity, onClaim, onTrail, position, width }: {
+type RelayProps = {
     player: string; token: string; activity: RelayActivity; onClaim?: () => void;
     onTrail?: (view: RelayView | null) => void; position?: number; width?: number;
-}) {
+};
+
+export function SealRelay(props: RelayProps) {
+    return <RelayRoom key={JSON.stringify([props.activity, props.player, props.token])} {...props} />;
+}
+
+function RelayRoom({ player, token, activity, onClaim, onTrail, position, width }: RelayProps) {
     const storage = trailKey(activity, player);
     const [code, setCode] = useState(() => {
         try { return sessionStorage.getItem(storage) || ''; } catch { return ''; }
@@ -27,6 +34,10 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
     const ticket = useRef(0);
     const active = useRef(false);
     const claim = useRef(onClaim);
+    const appliedClaim = useRef(false);
+    // A finished action can outlive its map. Only the current visit may
+    // update the reconnect hint or apply a shortcut to its own floor.
+    useLayoutEffect(() => () => { ticket.current++; active.current = false; }, [activity, player, token]);
     useLayoutEffect(() => { claim.current = onClaim; });
     useEffect(() => { onTrail?.(room); }, [onTrail, room]);
     const round = room?.round;
@@ -38,17 +49,21 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
         if (active.current) return;
         if (op !== 'poll') { setPending(true); active.current = true; }
         const id = ++ticket.current;
+        const selected = options?.room || invite || code;
         try {
             const response = await fetch('/api/dungeon/step', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000),
-                body: JSON.stringify({ action: 'relay', op, code: options?.room || invite || code, target: options?.target, sign, round, battleId, turn, activity, playerName: player, runToken: token, emblem: equippedEmblem(player) }),
+                body: JSON.stringify({ action: 'relay', op, code: selected, target: options?.target, sign, round, battleId, turn, activity, playerName: player, runToken: token, emblem: equippedEmblem(player) }),
             });
             const data = await response.json() as { error?: string; relay?: RelayView | null };
             if (ticket.current !== id) return;
             setOffline(false);
-            if (!response.ok || data.error || data.relay === undefined) {
-                setNote(data.error || 'The relay did not respond.');
-                if (response.status === 409 && (op === 'poll' || op === 'leave') && !data.error?.startsWith('The party changed')) {
+            const reason = typeof data?.error === 'string' ? data.error : '';
+            if (!response.ok || data?.error || (op === 'leave' ? data?.relay !== null
+                : !confirmedRelay(data?.relay, activity, player, op === 'host' ? undefined : selected))) {
+                setNote(reason || 'The relay did not respond.');
+                if (response.status === 409 && (op === 'poll' || op === 'leave')
+                    && ['Invalid run.', 'No open relay for this activity.', 'This relay is no longer available.', 'Another run holds this seat.', 'Join this relay first.'].includes(reason)) {
                     setRoom(null);
                     setCode('');
                     markSharedTrail(activity, token);
@@ -56,8 +71,10 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
                 }
                 return;
             }
+            if (data.relay === undefined) return;
             setRoom(data.relay);
-            if (op !== 'poll') setNote('');
+            if (op !== 'poll' || data.relay?.claimed) setNote('');
+            else setNote(previous => previous === 'The relay did not respond.' ? '' : previous);
             if (op === 'invite' || op === 'leave') setTarget('');
             const next = data.relay?.code ?? '';
             markSharedTrail(activity, token, data.relay?.members.some(m => m.self && m.trail) ? next : undefined);
@@ -65,7 +82,12 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
             rememberTrail(activity, player, next);
             if (round && data.relay && data.relay.round > round) playGameSfx('chapter-seal');
             else if (turn && data.relay?.battle && data.relay.battle.turn > turn) playGameSfx('impact-heavy');
-            if (op === 'claim' && data.relay?.claimed) claim.current?.();
+            // The acknowledgement may have been lost after the server
+            // opened the passage. A later poll confirms the same claim.
+            if (data.relay?.claimed && !appliedClaim.current) {
+                appliedClaim.current = true;
+                claim.current?.();
+            }
         } catch {
             if (ticket.current === id) setOffline(true);
         } finally {
@@ -160,7 +182,7 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
                 : <button disabled={pending} onClick={() => void send('claim')}>{dungeon ? 'Open passage' : 'Ward off hunters'}</button>}
             {room.round < 4 && room.members.some(m => m.away) && <button disabled={pending} onClick={() => void send('reset')}>Release away seats</button>}
             {room.round < 4 && <p>After a minute away your seat can be released. Leaving resets the challenge for the party.</p>}
-            <button onClick={() => void send('leave')}>Leave relay</button>
+            <button disabled={pending} onClick={() => void send('leave')}>Leave relay</button>
         </>}
         {offline ? <p role="alert">Connection lost. Try again to resume the relay.</p> : note && <p role="alert">{note}</p>}
     </details></>;

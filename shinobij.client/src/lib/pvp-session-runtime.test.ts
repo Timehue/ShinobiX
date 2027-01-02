@@ -393,13 +393,13 @@ describe("PvP reliability source wiring", () => {
         assert.doesNotMatch(screen, /subscribeKvKey|realtimeAvailable|lib\/realtime/);
         assert.match(screen, /void fetchInitial\(\);\s*startStream\(\);/);
         // A planned server cut reopens at once and does not count as a failure.
-        assert.match(screen, /es\.addEventListener\("reconnect", \(\) => \{ reopenStream\(\); \}\);/);
+        assert.match(screen, /es\.addEventListener\("reconnect", \(\) => \{ if \(currentStream\(\)\) reopenStream\(\); \}\);/);
         assert.match(screen, /function reopenStream\(\): void \{[\s\S]*?markStreamReconnecting\(\);[\s\S]*?pvpStreamHandoffDelayMs\(\)\);/);
         assert.match(screen, /pvpStreamRetryDelayMs\(streamFailures, hasLoadedSession\)/);
         // Liveness (2026-10-13 audit): a silent OPEN stream is reopened, the
         // server's ping events count as life, and failures are forgiven only
         // after a stream has stayed up.
-        assert.match(screen, /es\.addEventListener\("ping", \(\) => \{ lastStreamEventAt = Date\.now\(\); \}\);/);
+        assert.match(screen, /es\.addEventListener\("ping", \(\) => \{ if \(currentStream\(\)\) lastStreamEventAt = Date\.now\(\); \}\);/);
         assert.match(screen, /Date\.now\(\) - lastStreamEventAt > PVP_STREAM_SILENCE_LIMIT_MS\) reopenStream\(\);/);
         assert.match(screen, /window\.clearInterval\(silenceWatch\);/);
         assert.match(screen, /streamFailures = 0;\s*\}, PVP_STREAM_HEALTHY_AFTER_MS\);/);
@@ -506,4 +506,57 @@ it('ranked and Kage results return to the activities that own them', () => {
     assert.deepEqual(pvpResultReturn({ mode: 'ranked' }, 0), { returnTarget: 'arenaDistrict', returnLabel: 'Return to Ranked Arena' });
     assert.deepEqual(pvpResultReturn({ kageChallengeId: 'challenge', sectorAttack: true }, 0), { returnTarget: 'townHall', returnLabel: 'Return to Town Hall' });
     assert.equal(pvpResultReturn({ kageChallengeId: 'challenge' }, 0, true).returnTarget, 'hospital');
+});
+
+
+it("does not treat a damaged or mismatched refusal as a successful move", () => {
+    const board = projection(15);
+    const rejected = { applied: false, reason: "Move out of range.", serverRound: board.round, activePlayer: board.activePlayer };
+    for (const invalid of [null, {}, { ...rejected, applied: true }, { ...rejected, reason: "  " },
+        { ...rejected, serverRound: board.round + 1 }, { ...rejected, activePlayer: "p2" }]) {
+        const envelope = splitPvpMoveResponse({ ...board, rejected: invalid });
+        assert.equal(parsePvpSessionProjection(envelope.projection, board.battleId).kind, "invalid");
+    }
+    assert.equal(splitPvpMoveResponse({ ...board, rejected }).rejected?.reason, rejected.reason);
+    assert.equal(splitPvpMoveResponse(board).projection, board);
+});
+
+it("does not treat an earlier missing session as final after a later network failure", async () => {
+    let attempts = 0;
+    const answer = await fetchInitialPvpProjection({
+        battleId: "battle-1", attempts: 2, wait: async () => {},
+        fetchSession: async () => {
+            if (++attempts === 1) return { ok: false, status: 404, async json() { return {}; } };
+            throw new Error("offline");
+        },
+    });
+    assert.equal(answer.kind, "unavailable");
+    if (answer.kind === "unavailable") assert.equal(answer.seedMayRemainVisible, true);
+});
+
+it("bounds each battle lookup and rejects late session data after leaving the battle", async () => {
+    let deadline = false;
+    let current = true;
+    const answer = await fetchInitialPvpProjection({
+        battleId: "battle-1", attempts: 1, isActive: () => current,
+        fetchSession: async (_, init) => {
+            deadline = !!init.signal;
+            return { ok: true, status: 200, async json() { current = false; return projection(4); } };
+        },
+    });
+    assert.equal(answer.kind, "aborted");
+    assert.equal(deadline, true);
+});
+
+it("cancels a pending battle lookup even when the handler returns a terminal status", async () => {
+    const controller = new AbortController();
+    const answer = await fetchInitialPvpProjection({
+        battleId: "battle-1", attempts: 1, signal: controller.signal,
+        fetchSession: async (_, init) => {
+            controller.abort();
+            assert.equal(init.signal?.aborted, true);
+            return { ok: false, status: 409, async json() { return {}; } };
+        },
+    });
+    assert.equal(answer.kind, "aborted");
 });

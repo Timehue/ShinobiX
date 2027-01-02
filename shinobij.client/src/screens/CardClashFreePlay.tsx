@@ -1,3 +1,4 @@
+import { FREE_PLAY_TABLE_KEY } from "../lib/free-play-table";
 import type { Character } from "../types/character";
 import { rememberedCircuitTrial } from '../features/dojo-circuit/client';
 import type { Screen } from "../types/core";
@@ -5,7 +6,7 @@ import { CardClashDuelScreen, type CardClashDuelConfig } from "./ClanWarTileCard
 import { freePlayWaitEnded, freePlayWaitEndedTitle, freePlayWaitingNote } from "../lib/card-clash-freeplay-wait";
 
 const FREEPLAY_CARD_CONFIG: CardClashDuelConfig = {
-    stashKey: "cardClashFreePlay.v1",
+    stashKey: FREE_PLAY_TABLE_KEY,
     endpoint: "/api/card-clash/match",
     title: "Free-Play Chronicle Showdown",
     backScreen: "shinobiTiles",

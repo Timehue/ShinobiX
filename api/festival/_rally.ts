@@ -85,9 +85,15 @@ export function withdrawChampionship(character: Obj, id: unknown): Obj {
     progress.current = null;
     return { ...character, sunscarRally: progress };
 }
-export function beginChampionshipRace(character: Obj, id: unknown, now: number): Obj {
+export function beginChampionshipRace(character: Obj, id: unknown, now: number, raceIndex?: unknown): Obj {
     const progress = rallyProgress(character);
     const run = requireChampionship(progress, id);
+    // A delayed start for a finished course must never open the next course.
+    // Older clients send only the championship id.
+    const expected = run.status === 'racing' ? run.raceIndex : run.results.length;
+    if (raceIndex !== undefined && raceIndex !== expected) {
+        throw new FestivalError('This championship has moved on. Return to the race desk to resume.', 409);
+    }
     if (run.status === 'racing') return character;
     if (run.status !== 'ready' && run.status !== 'between') throw new FestivalError('This Grand Prix has already finished.', 409);
     if (run.results.length === 0) {

@@ -25,10 +25,10 @@ async function chooseWater(page: Page, host?: Page, withdraw = false) {
 
 const resume = (page: Page) => apiReply(page, '/api/dungeon/step', body => body.action === 'resume');
 
-async function enterWater(page: Page, player: Diver, host?: Page) {
+async function enterWater(page: Page, player: Diver, host?: Page, cancelFirst = true) {
     await page.goto('/#/centralHub', { waitUntil: 'domcontentloaded' });
     await clearNotices(page);
-    if (host) {
+    if (host && cancelFirst) {
         // Withdraw the selected invitation while the guest is still at the door.
         const rejected = await chooseWater(page, host, true);
         expect(rejected.status()).toBe(409);
@@ -106,4 +106,60 @@ test('two Tide Keys admit a party to one Water hall and keep both positions on r
     } finally {
         await peer.close();
     }
+});
+
+// Read the two players' visible clues and sign labels without looking at the room's hidden marks.
+const ring = ['Rain', 'Fox', 'Crane', 'Moon', 'Pine'];
+
+function decode(clue: string, round: number) {
+    const match = (round === 1 ? /just after (\w+)\./ : round === 2 ? /between (\w+) and (\w+)\./
+        : /Start at (\w+) and go back two/).exec(clue);
+    expect(match, clue).toBeTruthy();
+    const first = ring.indexOf(match![1]!);
+    expect(first).toBeGreaterThanOrEqual(0);
+    if (round === 2) expect(ring[(first + 2) % ring.length]).toBe(match![2]);
+    return (first + (round === 3 ? -2 : 1) + ring.length) % ring.length;
+}
+
+test('partners solve the three Water seals and keep both passages on return', async ({ page, browser, request, baseURL }, info) => {
+    test.setTimeout(180_000);
+    const host = await prepareExplorer(page, request, info, 'relic');
+    await enterWater(page, host.diver);
+    const { viewport, isMobile, hasTouch } = info.project.use;
+    const peer = await browser.newPage({ baseURL, viewport, isMobile, hasTouch, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    try {
+        const guest = await prepareExplorer(peer, request, info, 'relic');
+        await hostRelay(page, guest.diver.name);
+        await enterWater(peer, guest.diver, page, false);
+        const [a, b] = [page.locator('.seal-relay'), peer.locator('.seal-relay')] as const;
+        await b.locator('summary').click();
+        await a.getByRole('button', { name: 'Begin relay' }).click();
+        for (let round = 1; round <= 3; round++) {
+            const signs = await Promise.all([a, b].map(async panel => {
+                await expect(panel.getByText('Seal ' + round + ' of 3', { exact: true })).toBeVisible({ timeout: 20_000 });
+                const clue = await panel.locator('p').filter({ hasText: 'Send to ' }).innerText();
+                const index = decode(clue, round);
+                await panel.getByRole('button', { name: 'Send ' + ring[index], exact: true }).click();
+                return index;
+            }));
+            await Promise.all([a, b].map(async (panel, i) => {
+                const partner = signs[1 - i]!;
+                const received = panel.locator('p[aria-live="polite"]');
+                await expect(received).toContainText('sent ' + ring[partner], { timeout: 20_000 });
+                await expect(received).toContainText(round === 1 ? 'Match that sign' : 'Move ' + (round - 1) + ' right');
+                const answer = ring[(partner + round - 1) % ring.length];
+                await panel.getByRole('button', { name: 'Choose ' + answer, exact: true }).click();
+            }));
+        }
+        for (const [actor, panel] of [[page, a], [peer, b]] as const) {
+            await panel.getByRole('button', { name: 'Open passage', exact: true }).click({ timeout: 20_000 });
+            await expect(panel.getByText('Seal restored. The passage is open.')).toBeVisible();
+            const after = resume(actor);
+            await actor.reload({ waitUntil: 'domcontentloaded' });
+            const spot = await jsonOf<{ shortcut: boolean }>(await after, 'return with a shared passage');
+            expect(spot.shortcut).toBe(true);
+            await expect(actor.getByRole('button', { name: 'Inspect Water seals', exact: true })).toBeVisible();
+        }
+        expect([...host.pageErrors, ...guest.pageErrors]).toEqual([]);
+    } finally { await peer.close(); }
 });

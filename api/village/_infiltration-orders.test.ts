@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANBU_WINDOW_MS, newInfiltration, creditOrder, infiltrationAt, orderOffers, orderObjective, ORDERS, siegePassages } from '../../shared/stronghold-siege.js';
+import { ANBU_WINDOW_MS, newInfiltration, creditOrder, infiltrationAt, orderOffers, orderClue, orderObjective, ORDERS, siegePassages } from '../../shared/stronghold-siege.js';
 import { advanceStronghold, buildStrongholdTiles, orderTrail, silentEntryWindow, strongholdIndex,
     STRONGHOLD_ROOMS, STRONGHOLD_SPAWN, STRONGHOLD_THREAT_PER_STEP, type StrongholdVisit } from '../../shared/sector-stronghold.js';
 import { advanceOrder, siegeView } from './_infiltration-orders.js';
@@ -129,5 +129,56 @@ test('crossing the Armory or triggering a patrol on arrival still ruins the rele
         const goal = STRONGHOLD_ROOMS[orderObjective(step.order, siege.instance).room]!;
         const atGoal = { ...step, threat: 0, tile: strongholdIndex(goal.x + 3, goal.y + 2) };
         assert.match(String(advanceOrder(atGoal, { version: step.version, id: 'test' })), /alerted/);
+    }
+});
+
+test('the evidence visible to the player solves all seven orders on both routes', () => {
+    const siege = siegeView(war, now)!;
+    for (let kind = 0; kind < ORDERS.length; kind++) for (const route of [0, 1]) {
+        const answers = new Set<number>();
+        for (let seed = 0; seed < 100 && answers.size < 4; seed++) {
+            const order = { id: 'clue-' + seed, cycle: siege.cycle, stage: 1, kind, route, steps: 0 };
+            const { options, clue, evidence } = orderClue(order);
+            const names = (text: string): string[] => text.match(/Crane|Moon|Pine|Fox/g) ?? [];
+            const wheel = names(evidence.split('· ').at(-1)!);
+            const marks = names(evidence);
+            let answer: string | undefined;
+            switch (kind) {
+                case 0:
+                    answer = wheel[(wheel.indexOf(names(clue)[0]!) + (clue.includes('two places') ? 2 : 3)) % 4];
+                    break;
+                case 1:
+                    answer = marks.at(-1);
+                    break;
+                case 2: {
+                    const [empty, crates, weight] = evidence.match(/\d+/g)!.map(Number);
+                    answer = empty! + crates! * weight! + ' stone';
+                    break;
+                }
+                case 3:
+                    assert.match(clue, /on duty/);
+                    answer = options.find(name => !marks.includes(name));
+                    break;
+                case 4:
+                    answer = wheel[(wheel.indexOf(names(clue)[0]!) + 2) % 4];
+                    break;
+                case 5:
+                    answer = wheel[wheel.indexOf(marks[0]!) + 1];
+                    break;
+                case 6:
+                    answer = marks.find((name, i) => marks.indexOf(name) !== i);
+                    break;
+            }
+            assert.ok(answer, clue);
+            const mark = options.indexOf(answer);
+            assert.ok(mark >= 0);
+            const room = STRONGHOLD_ROOMS[orderObjective(order, siege.instance).room]!;
+            const visit: StrongholdVisit = { siege, order, id: 'visit', sector: 12, version: 1, layoutVersion: 1,
+                tile: strongholdIndex(room.x + 3, room.y + 2), threat: 0, steps: 0, visited: [] };
+            const next = advanceOrder(visit, { id: order.id, version: visit.version, mark });
+            assert.ok(typeof next !== 'string' && next.order?.stage === 2, clue + ' ' + evidence);
+            answers.add(mark);
+        }
+        assert.equal(answers.size, 4);
     }
 });

@@ -20,9 +20,11 @@ describe("mixed-feature public capability wiring", () => {
 
         assert.match(hall, /const bossTabAvailability = useCapabilityViewAvailability\("clanBoss"\)/);
         assert.match(hall, /const bossTabEnabled = bossTabAvailability === "available"/);
-        assert.match(hall, /bossTabAvailability === "unavailable" && view === "boss"[\s\S]*setView\("exchange"\)/);
+        assert.match(hall, /if \(bossTabAvailability === "unavailable" && view === "boss"\) setView\("overview"\)/);
+        assert.match(hall, /const ClanBoss = lazyWithRetry\(\(\) => import\("\.\/ClanBoss"\)/);
+        assert.doesNotMatch(hall, /from "\.\/ClanBoss"/);
         assert.match(hall, /\{bossTabEnabled && <button[\s\S]*>Boss<\/button>\}/);
-        assert.match(hall, /view === "boss" && bossTabAvailability !== "unavailable" && <ClanBoss/);
+        assert.match(hall, /view === "boss" && bossTabAvailability !== "unavailable" && \(\s*<Suspense fallback=\{<p role="status">[^<]+<\/p>\}>\s*<ClanBoss/);
         assert.doesNotMatch(api, /clanBoss\.v1|clanBossEnabled/);
 
         assert.match(boss, /useCapabilityViewAvailability\("clanBoss"\)/);
@@ -51,10 +53,12 @@ describe("mixed-feature public capability wiring", () => {
         assert.match(home, /<PetBreedingBarn/);
         assert.match(barn, /useCapabilityViewAvailability\(\)/);
         assert.match(barn, /useCapabilityMutationAvailability\("petBreedingStarts"\)/);
-        assert.match(barn, /const canStart = breedingStartsAvailable && pairingEligible/);
+        assert.match(barn, /const canStart = !session && breedingStartsAvailable && pairingEligible;/);
+        assert.match(barn, /const confirmOpen = canStart && confirmation === pairingKey;/);
         const confirmStart = between(barn, "async function confirmStart()", 'return <section className="breeding-barn"');
-        assert.ok(confirmStart.indexOf("!breedingStartsAvailable") < confirmStart.indexOf("startPetBreeding("));
-        assert.ok(confirmStart.indexOf('mutationAvailability("petBreedingStarts")') < confirmStart.indexOf("startPetBreeding("));
+        const submit = confirmStart.indexOf("startPetBreeding(");
+        assert.ok(submit > 0);
+        assert.match(confirmStart.slice(0, submit), /if \(!confirmOpen \|\| !capabilityAdmissionAllowed\(mutationAvailability\("petBreedingStarts"\)\).*\) return;/);
         assert.match(app, /character && gameplayMutationsOpen && [^\n]*<PetEggIncubator/);
         assert.match(incubator, /hatchPetBreeding/);
         assert.doesNotMatch(incubator, /breedingStartsAvailable/);
@@ -100,7 +104,8 @@ describe("mixed-feature public capability wiring", () => {
         assert.match(briefing, /if \(legacyAvailable\) void fetchEras/);
         assert.match(briefing, /\{legacyAvailable && activeEra/);
         assert.match(briefing, /\{worldNews\.length > 0/);
-        assert.match(briefing, /\{legacyAvailable && rumor/);
+        assert.match(briefing, /if \(!shouldShow \|\| !legacyAvailable\) return;\s*if \(character\.legacy \|\| character\.level >= LEGACY_MIN_LEVEL\) return;/);
+        assert.match(briefing, /\{legacyAvailable && !character\.legacy && character\.level < LEGACY_MIN_LEVEL && rumor\?\.characterName === character\.name/);
 
         assert.doesNotMatch(profile, /isLegacyServerLive/);
         assert.match(profile, /const legacyLive = legacyAvailable/);
@@ -150,7 +155,10 @@ describe("mixed-feature public capability wiring", () => {
         assert.match(worldMap, /useCapabilityViewAvailability\("hushInfiltration"\)/);
         assert.match(worldMap, /useCapabilityMutationAvailability\("hushInfiltration"\)/);
         const mercenaryAdmission = between(worldMap, "async function engageRoamingMerc", "function dismissWandererDialog");
-        assert.ok(mercenaryAdmission.indexOf('mutationAvailability("villageWar")') < mercenaryAdmission.indexOf("engageMerc("));
+        const permission = mercenaryAdmission.indexOf('mutationAvailability("villageWar")');
+        assert.ok(permission >= 0 && mercenaryAdmission.indexOf("visit.engage(w.id)") > permission);
+        assert.ok(mercenaryAdmission.indexOf("if (!visit || !isCurrent?.())") > permission);
+        assert.ok(mercenaryAdmission.indexOf("if (!visit || !isCurrent?.())") < mercenaryAdmission.indexOf("visit.engage(w.id)"));
         assert.match(worldMap, /mutationAvailability\("hushInfiltration"\)[\s\S]*setVaultRaid\(vaultPrompt\)/);
         assert.match(worldMap, /vaultRaid && createPortal\([\s\S]*hushAdmissionOpen \? \([\s\S]*<HushVaultRaid[\s\S]*Anbu operation paused[\s\S]*vault run remains recoverable/);
         assert.match(worldMap, /if \(legacyAvailable\) return;[\s\S]*setSageOffer\(null\);[\s\S]*setSageVnEvent\(null\);[\s\S]*setSageChoiceOpen\(false\)/);

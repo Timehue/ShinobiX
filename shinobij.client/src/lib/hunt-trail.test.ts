@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import { biomeForWorldSector } from "../data/sectors";
 import type { CreatorMission } from "../types/missions";
-import { huntReadyForFight, huntRequiredTracks, huntTrailSector } from "./hunt-trail";
+import { huntDirections, huntReadyForFight, huntRequiredTracks, huntTrailSector, nextHuntAction } from "./hunt-trail";
 
 const boarHunt: CreatorMission = {
     id: "hunt-wild-boar",
@@ -19,6 +19,20 @@ const boarHunt: CreatorMission = {
 };
 
 describe("hunt-trail", () => {
+    it("directs a pending pack to its decision sector, including on the last sign", () => {
+        for (const progress of [1, 2]) {
+            const pending = { packPending: true, packSettled: false };
+            const action = nextHuntAction(progress, boarHunt.exploreCount, pending);
+            assert.equal(action, "pack");
+            assert.match(huntDirections(action, 18), /pack ambush in Sector 18/);
+            const resumed = nextHuntAction(progress, boarHunt.exploreCount, { ...pending, packSettled: true });
+            assert.equal(resumed, progress === 2 ? "target" : "track");
+            assert.equal(resumed, nextHuntAction(progress, boarHunt.exploreCount));
+        }
+        assert.match(huntDirections("track", 22), /sign in Sector 22/);
+        assert.match(huntDirections("target", 25), /target in Sector 25/);
+    });
+
     it("ends at the mission sector, but does not start there", () => {
         assert.equal(huntRequiredTracks(boarHunt), 3);
         // The final stage is the beast's ground.

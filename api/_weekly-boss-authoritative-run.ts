@@ -31,7 +31,7 @@ export function validateAuthoritativeWeeklyBossRun(params: {
     if (!params.admin && run.playerName !== params.playerName) return { ok: false, reason: 'wrong-player' };
     if (run.settledAt) return { ok: false, reason: 'already-settled' };
     if (run.startState === 'prepared') return { ok: false, reason: 'not-finished' };
-    if (!session) return { ok: false, reason: 'missing-session' };
+    if (!session || session.sessionId !== run.runId) return { ok: false, reason: 'missing-session' };
     if (session.runtime !== 'solo-pve' || session.status !== 'done' || !session.terminalEvidence) return { ok: false, reason: 'not-finished' };
     if (session.ownerSlug !== run.playerName) {
         return { ok: false, reason: 'not-a-member' };

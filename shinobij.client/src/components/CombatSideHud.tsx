@@ -211,9 +211,7 @@ export function CombatSideHud({
                 )}
             </div>
 
-            {/* `resource-line--hp` lets the mobile combat CSS hide JUST the HP row
-                (chakra/stamina share `.resource-line`) once HP is shown on the
-                board via FighterHpBadge — chakra/stamina/shield stay visible. */}
+            {/* The field badge and this row show the same health total. */}
             <div className="resource-line resource-line--hp">
                 <span className="resource-label">HP <small>{unlimitedHealth ? "∞ Unlimited" : `${hp} / ${maxHp}`}</small></span>
                 <div

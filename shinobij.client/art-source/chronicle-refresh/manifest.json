@@ -9279,7 +9279,7 @@
         "back": {
           "masterPath": "shinobij.client/art-source/chronicle-refresh/masters/tc-131-back.png",
           "runtimePath": "/chronicle/figures/tc-131-painted-v2-back.webp",
-          "sha256": "5a329c2666558250063ba0804c40af5578d3d6ad379ba89425d2182d030d8f92",
+          "sha256": "f3141c6d2f932554e40f9d84021531a0c7146d00aad9d00732c2c1d5b5ea1c7a",
           "masterSha256": "43b3cd72a93301ade8e51e40aa8f939dd7babc535938032f32be893a3557a56d",
           "prompt": "Use case: identity-preserve. Asset type: transparent duel-board back-view creature sprite. Paint the exact same Heaven-Shatter Drake from the supplied NEW front sprite, now seen directly FROM BEHIND facing away from the viewer. Preserve exact species, anatomy, colors, costume, materials, proportions and painted finish. Show the entire body including feet, tail and wings, centered, grounded at bottom, no clipped extremities. One character only, full genuine transparent background. No scenery, floor, cast shadow, lettering, frame, icons or duplicate creature. This is a matching back view, not another frontal portrait.\nFull body directly from behind, rotate this exact creature 180 degrees, do not mirror. No eyes, face or mouth visible. Show rear body anatomy and the BACK of the costume; front chest ornaments are concealed on the far side. Preserve all arms, wings, horns, tail, costume and proportions. Every extremity must fit within canvas with at least 10 percent transparent margin on each edge. No floor, scenery, glow background, lettering or shadows.",
           "facing": "back",
@@ -9288,7 +9288,7 @@
         "front": {
           "masterPath": "shinobij.client/art-source/chronicle-refresh/masters/tc-131-front.png",
           "runtimePath": "/chronicle/figures/tc-131-painted-v2.webp",
-          "sha256": "61c6ec04842ceb247160a5323c7fa025feec725f74efc94d418a2e63f85ea54b",
+          "sha256": "c0e4ecb0e14500c737b8e9a40762af610255cc3ccac4b82a1514cabe15d3c5c9",
           "masterSha256": "2fc041471cb2b8679e9a7a78cec19c5ae53200dce976e46e8a9af9fafa85899d",
           "prompt": "Use case: background-extraction. Asset type: transparent duel-board creature sprite. Isolate the main Heaven-Shatter Drake from the supplied NEW card illustration. Preserve its exact species, colors, materials, costume and painted finish. Show the single subject’s entire body including feet, tail, wings or antennae, viewed frontally, facing the viewer, centered with a clear silhouette and no clipped extremities. Reconstruct obscured parts consistently when needed. Remove ALL scenery, lettering, magic circles, floor and cast shadow. Genuine transparent background, not a checkerboard painting. No frame, text, icons, duplicate creature or unrelated human. The only subject is Heaven-Shatter Drake.\nFull-body game cutout with at least 7 percent clear transparent margin on every side. Neutral readable standing or hovering pose, directly facing the viewer. Keep the exact identity from the card, preserve the subject's natural species, complete anatomy and all distinctive costume details. Remove every detached environmental effect, background glow, floor, rock pedestal and cast shadow. The environment must be fully transparent. ",
           "facing": "F",
@@ -9297,8 +9297,8 @@
       },
       "figureVisualReview": {
         "result": "accepted",
-        "frontSha256": "61c6ec04842ceb247160a5323c7fa025feec725f74efc94d418a2e63f85ea54b",
-        "backSha256": "5a329c2666558250063ba0804c40af5578d3d6ad379ba89425d2182d030d8f92",
+        "frontSha256": "c0e4ecb0e14500c737b8e9a40762af610255cc3ccac4b82a1514cabe15d3c5c9",
+        "backSha256": "f3141c6d2f932554e40f9d84021531a0c7146d00aad9d00732c2c1d5b5ea1c7a",
         "evidence": "shinobij.client/art-source/chronicle-refresh/review/figures-final-05-03.png",
         "checks": [
           "Packaged front and rear sprites visually inspected beside matching NEW card art",

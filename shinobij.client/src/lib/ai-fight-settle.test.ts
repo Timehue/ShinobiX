@@ -22,7 +22,7 @@ let respond: () => { ok: boolean; payload: unknown };
 const realFetch = globalThis.fetch;
 
 function win(extra: Record<string, unknown> = {}) {
-    return { ok: true, payload: { ok: true, outcome: "win", xp: 0, ryo: 75, capped: false, character: { name: "Rill", ryo: 75 }, ...extra } };
+    return { ok: true, payload: { ok: true, _saveVersion: 15, statPoints: 0, outcome: "win", xp: 0, ryo: 75, capped: false, character: { name: "Rill", ryo: 75 }, ...extra } };
 }
 
 beforeEach(() => {
@@ -175,7 +175,7 @@ test("AI raids project exact nested mission, profession, and territory results",
 
 test("a LOSS burns no progress but still returns the hospitalized character", async () => {
     const spy = hookSpy();
-    respond = () => ({ ok: true, payload: { ok: true, outcome: "loss", xp: 0, ryo: 0, character: { name: "Rill", hp: 0, hospitalized: true } } });
+    respond = () => ({ ok: true, payload: { ok: true, _saveVersion: 15, statPoints: 0, outcome: "loss", xp: 0, ryo: 0, character: { name: "Rill", hp: 0, hospitalized: true } } });
     const result = await settleAiFight({
         playerName: "Rill", token: "tok", opponentId: "ai-hunt-beast", battleKind: "raidAi", sector: 41, hooks: spy.hooks,
     });
@@ -187,7 +187,7 @@ test("a LOSS burns no progress but still returns the hospitalized character", as
 
 test("a FORFEIT is reported as such and grants nothing", async () => {
     const spy = hookSpy();
-    respond = () => ({ ok: true, payload: { ok: true, outcome: "forfeit", xp: 0, ryo: 0, character: { name: "Rill", hp: 0, hospitalized: true } } });
+    respond = () => ({ ok: true, payload: { ok: true, _saveVersion: 15, statPoints: 0, outcome: "forfeit", xp: 0, ryo: 0, character: { name: "Rill", hp: 0, hospitalized: true } } });
     const result = await settleAiFight({
         playerName: "Rill", token: "tok", opponentId: "ai-thug", battleKind: "raidAi", sector: 2, hooks: spy.hooks,
     });
@@ -234,4 +234,47 @@ test("the bus accepts exactly the battle kinds the token record recognises", () 
     for (const battleKind of ["practice", "mission", "raidAi", "defense", "explore", "endless", "world"] as const) {
         assert.equal(requestAiFight({ opponentId: "x", opponentLevel: 1, battleKind }), false);
     }
+});
+
+
+test('an invalid result cannot mark the battle settled or advance the raid UI', async () => {
+    const spy = hookSpy();
+    for (const invalid of [
+        { ok: 'yes' }, { error: 'Wait' }, { outcome: undefined }, { outcome: 'cancelled' },
+        { character: { name: 'Brook' } }, { _saveVersion: undefined }, { _saveVersion: -1 },
+        { ryo: -1 }, { statPoints: '4' }, { replayed: 'true' },
+    ]) {
+        respond = () => win({ fetchMissionsCredited: ['must-not-count'], ...invalid });
+        await assert.rejects(settleAiFight({
+            playerName: 'Rill', token: 'tok', opponentId: 'ai-thug', battleKind: 'raidAi', sector: 3, hooks: spy.hooks,
+        }), /could not be settled/);
+    }
+    assert.deepEqual(spy.fired, []);
+});
+
+test('a replay restores the save and refreshes the trail without counting a second victory', async t => {
+    const flags = ['navigator', 'window'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+    t.after(() => {
+        for (const [key, original] of flags) {
+            if (original) Object.defineProperty(globalThis, key, original);
+            else Reflect.deleteProperty(globalThis, key);
+        }
+    });
+    const events: unknown[] = [];
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'ShinobiJourneyApp/1' } });
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: { flutter_inappwebview: {
+        callHandler: async (_channel: string, event: unknown) => { events.push(event); },
+    } } });
+    const spy = hookSpy();
+    for (const replayed of [false, true]) {
+        respond = () => win({ replayed, fetchMissionsCredited: ['field-1'] });
+        const result = await settleAiFight({
+            playerName: 'Rill', token: 'tok', opponentId: 'ai-thug', battleKind: 'raidAi', sector: 3, hooks: spy.hooks,
+        });
+        assert.equal(result.replayed, replayed);
+        assert.equal(result.character?.ryo, 75);
+        assert.equal(result._saveVersion, 15);
+    }
+    assert.deepEqual(events, [{ action: 'recordEvent', key: 'ai_victory', properties: { result: 'win' } }]);
+    assert.deepEqual(spy.fired, ['raid:3:field-1', 'raid:3:field-1'], 'both receipts still refresh the trail');
 });

@@ -9,8 +9,7 @@ import { TrailInvite } from "../components/TrailInvite";
 import { useActivitySection, useActivitySectionRequests } from "../lib/use-activity-section";
 import "../styles/jutsu-frames.css";
 import { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST } from "../lib/hollow-gate-prices";
-/* eslint-disable react-hooks/purity */
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useSyncExternalStore } from "react";
 import { usePublicBloodlines } from "../lib/use-public-bloodlines";
 import { serverNow } from "../lib/server-clock";
 import { NAMED_ITEM_LEVEL_REQ } from "../../../shared/item-level-gate";
@@ -36,7 +35,7 @@ import {
     GiClawSlashes, GiWolfHead, GiFishScales, GiSpikedDragonHead, GiCrystalGrowth,
     GiSpinalCoil, GiGems, GiCrystalCluster, GiHood,
 } from "../components/icons/LightweightGameIcons";
-import { ELEMENTAL_DUNGEONS, dungeonKeysFor, totalDungeonKeys } from "../../../shared/elemental-dungeons";
+import { ELEMENTAL_DUNGEONS, dungeonKeysFor, totalDungeonKeys, type DungeonElement } from "../../../shared/elemental-dungeons";
 import type { IconType } from "../components/icons/LightweightGameIcons";
 // Currency/material rewards reuse the game's own emblem set so they match the HUD.
 import { GameIcon, ShinobiCurrencyIcon } from "../components/icons/GameIcon";
@@ -67,7 +66,7 @@ import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { CreatorAi } from "../types/creator-ai";
 import type { ArmorQuality, EquipmentSlot, GameItem, ReviewBloodline, SavedBloodline } from "../types/combat";
 import type { Rank, Screen } from "../types/core";
-import { AWAKENING_ELEMENTS, AWAKENING_FREE_LV20_ID, AWAKENING_FREE_LV2_ID, AWAKENING_PAID_BOTH_ID, AWAKENING_PAID_SINGLE_ID, DAILY_MISSION_LIMIT, DUNGEON_LEGENDARY_FRAGMENT_ID, DUNGEON_LEGENDARY_RELIC_ID, ELEMENTAL_CORE_ID, ELEMENTAL_SHARD_ID, ELEMENTAL_SHARDS_PER_CORE, HOLLOW_GATE_KEY_ID, VEIL_OF_THE_HOLLOW_ID, WARFORGED_RELIC_ID, WEEKLY_BOSS_CORE_ID, COMBAT_RESOURCES_V2 } from "../constants/game";
+import { AWAKENING_FREE_LV20_ID, AWAKENING_FREE_LV2_ID, AWAKENING_PAID_BOTH_ID, AWAKENING_PAID_SINGLE_ID, DAILY_MISSION_LIMIT, DUNGEON_LEGENDARY_FRAGMENT_ID, DUNGEON_LEGENDARY_RELIC_ID, ELEMENTAL_CORE_ID, ELEMENTAL_SHARD_ID, ELEMENTAL_SHARDS_PER_CORE, HOLLOW_GATE_KEY_ID, VEIL_OF_THE_HOLLOW_ID, WARFORGED_RELIC_ID, WEEKLY_BOSS_CORE_ID, COMBAT_RESOURCES_V2 } from "../constants/game";
 import { PET_PVE_DURABILITY, petConsumables, petPveGear } from "../data/pet-config";
 import { armorReductionForQuality, consumableHoldCap } from "../lib/equipment";
 import { craftDungeonEvents } from "../data/vn-events";
@@ -79,24 +78,23 @@ import { publishSharedImage, readImageFile } from "../lib/shared-images";
 import { starterSavedBloodlines } from "../data/jutsu";
 import { WEAPON_POISON_TAG_CAP } from "../lib/tags";
 import { WEAPON_DRAIN_TICK_SOLO, WEAPON_DRAIN_TICK_SPLIT, WEAPON_FLAT_TAG_SOLO, WEAPON_FLAT_TAG_SPLIT, namedRollTagValue } from "../lib/weapon-effect-display";
-import { weeklyBossSchedule } from "../lib/weekly-boss";
+import { subscribeWeeklyBossCard, weeklyBossCardSnapshot } from "../lib/weekly-boss";
 import {
     type CreatorEvent
 } from "../App";
-import { sharedWeeklyBossAiIdCache } from "../lib/world-state";
 import { type VillageWarRecord } from "../lib/world-state";
 import { SceneAmbience } from "../components/SceneAmbience";
 import { SceneCritters } from "../components/SceneCritters";
 import { DayNightSky } from "../components/DayNightSky";
 import { NextGoalPin } from "../components/NextGoalPin";
 import { requireServerSettlement } from "../lib/server-settlement-gate";
-import { forgeServer, hasPendingForgeCraft, hasPendingNamedForgeRoll, rollNamedForgeServer, type NamedRollResult } from "../lib/craft-api";
-import { forgeHollowGateKeyServer } from "../lib/hollow-gate-forge-api";
+import { forgeServer, hasPendingForgeCraft, hasPendingNamedForgeRoll, pendingSupplyOrders, rollNamedForgeServer, type NamedRollResult, type SupplyOrder } from "../lib/craft-api";
+import { forgeElementalCoreServer, forgeHollowGateKeyServer, hasPendingGateForge } from "../lib/hollow-gate-forge-api";
 import { gameToast } from "../components/GameToast";
-import { gameConfirm } from "../components/GameAlert";
+import { gameConfirm, type GameConfirmOptions } from "../components/GameAlert";
 import { VILLAGE_SUPPLY_GOODS } from "../../../shared/gathering-materials";
 import { namedForgeIngredients, namedForgeShortfall } from '../../../shared/named-forge-materials';
-import { CRAFT_MATERIAL_NAMES, SUPPLY_CRAFT_RECIPES, gearCraftIngredients, planCraftIngredients, craftIngredientProgress, type CraftMaterialSelection } from '../../../shared/crafting-recipes';
+import { CRAFT_MATERIAL_NAMES, SUPPLY_CRAFT_RECIPES, supplyCraftOutput, gearCraftIngredients, planCraftIngredients, craftIngredientProgress, type CraftMaterialSelection } from '../../../shared/crafting-recipes';
 import { CraftMaterialPicker, type CraftPickerRecipe } from '../components/CraftMaterialPicker';
 import { gearCraftRyo, supplyCraftRyo } from '../../../shared/craft-fees';
 import { Modal } from "../components/ui/Modal";
@@ -107,7 +105,7 @@ import {
     NAMED_WEAPON_TAG_APPEARANCE_PERCENT, NAMED_ARMOR_QUALITIES, NAMED_ARMOR_STATS,
     NAMED_GAUNTLET_OFFENSE, NAMED_ARMOR_SPECIALS, namedForgeUniformPercent,
 } from "../../../shared/named-forge-roll";
-import { AWAKENING_REROLL_COST, awakeningFreeRollOddsText, awakeningRerollOddsText } from "../../../shared/awakening-roll";
+import { AWAKENING_ELEMENTS, AWAKENING_REROLL_COST, awakeningFreeRollOddsText, awakeningRerollOddsText, ownedAwakeningElements } from "../../../shared/awakening-roll";
 import { rollAwakeningServer } from "../lib/awakening-api";
 import { purchaseBloodlineForge } from "../lib/bloodline-forge";
 import { bloodlineTagPercentChoices, jutsuCountForRank, pointBudgetForRank } from "../lib/jutsu-points";
@@ -177,6 +175,7 @@ function followCraftField(panel: HTMLDivElement | null) {
 
 export function CentralHub({
     character,
+    isCurrentSession,
     updateCharacter,
     setScreen,
     savedBloodlines,
@@ -194,6 +193,7 @@ export function CentralHub({
     onAwakeningRequestHandled,
 }: {
     character: Character;
+    isCurrentSession: () => boolean;
     updateCharacter: (character: Character) => void;
     setScreen: (screen: Screen) => void;
     savedBloodlines: SavedBloodline[];
@@ -218,6 +218,7 @@ export function CentralHub({
     };
     /** The save response holds only the built item's id, so its definition is kept here, as a named roll's is. */
     const keepSchematicBuild = (next: Character, version: unknown, item: GameItem | null) => {
+        if (!isCurrentSession()) return;
         commitServerCharacter(next, version);
         if (item) setCreatorItems((current) => [...current.filter((entry) => entry.id !== item.id), item]);
     };
@@ -235,7 +236,9 @@ export function CentralHub({
     // With two elements, "Reroll element" first asks which one the stone replaces.
     const [rerollPickOpen, setRerollPickOpen] = useState(false);
     const awakeningOpen = showAwakening || openAwakeningOnMount;
+    const shardPrompt = useRef<AbortController | null>(null);
     const closeAwakening = () => {
+        shardPrompt.current?.abort();
         setRerollPickOpen(false);
         setShowAwakening(false);
         onAwakeningRequestHandled?.();
@@ -246,7 +249,8 @@ export function CentralHub({
     } | null>(null);
     const [showCelestialPanel, setShowCelestialPanel] = useState(false);
     const [showDungeonPanel, setShowDungeonPanel] = useState(false);
-    const [relayCode, setRelayCode] = useState('');
+    const [relay, setRelay] = useState<{ room: string; element?: DungeonElement; player: string }>();
+    const selection = relay?.player === character.name && !character.activeDungeonRun?.token ? relay : undefined;
     const [showCrafter, setShowCrafter] = useState(initialPanel === "crafter");
     const selectRequestedPanel = useCallback((panel: "crafter" | "awakening") => {
         if (panel === "awakening") {
@@ -261,17 +265,43 @@ export function CentralHub({
     // Batch-craft size for the Supplies tab — craft up to this many per click,
     // with every listed ingredient scaled by the same factor.
     const [craftQty, setCraftQty] = useState(1);
-    const [elementalCoreBusy, setElementalCoreBusy] = useState(false);
     const [craftBusy, setCraftBusy] = useState(false);
+    const supplyOrders = useMemo(() => showCrafter && !craftBusy ? pendingSupplyOrders(character.name) : [],
+        [showCrafter, craftBusy, character.name]);
     const [pendingCraft, setPendingCraft] = useState<(CraftPickerRecipe & { opener: HTMLElement }) | null>(null);
     const pendingCraftRef = useRef<typeof pendingCraft>(null);
     useEffect(() => { pendingCraftRef.current = pendingCraft; }, [pendingCraft]);
-    const craftOwnerRef = useRef({ name: character.name, active: true });
-    useEffect(() => {
-        const owner = { name: character.name, active: true };
+    type CraftOwner = { name: string; active: boolean };
+    const craftOwnerRef = useRef<CraftOwner>({ name: character.name, active: true });
+    useLayoutEffect(() => {
+        const owner: CraftOwner = { name: character.name, active: true };
         craftOwnerRef.current = owner;
-        return () => { owner.active = false; };
+        return () => {
+            owner.active = false;
+            shardPrompt.current?.abort();
+        };
     }, [character.name]);
+
+    // The shared confirmation host can outlive this screen. Only a live
+    // session can approve a debit. Submitted orders keep their receipts.
+    async function confirmShardSpend(message: string, options: GameConfirmOptions) {
+        const owner = craftOwnerRef.current;
+        if (!owner.active || owner.name !== character.name || shardPrompt.current) return false;
+        const prompt = new AbortController();
+        shardPrompt.current = prompt;
+        try {
+            const confirmed = await gameConfirm(message, { ...options, signal: prompt.signal });
+            return confirmed && !prompt.signal.aborted && owner.active && craftOwnerRef.current === owner && isCurrentSession();
+        } finally {
+            if (shardPrompt.current === prompt) shardPrompt.current = null;
+        }
+    }
+    function closeCrafter() {
+        shardPrompt.current?.abort();
+        pendingCraftRef.current = null;
+        setPendingCraft(null);
+        setShowCrafter(false);
+    }
     const [awakeningBusy, setAwakeningBusy] = useState(false);
     const [bloodlineForgeBusy, setBloodlineForgeBusy] = useState(false);
     const [bloodlineCinematic, setBloodlineCinematic] = useState<{
@@ -284,12 +314,15 @@ export function CentralHub({
     useEffect(() => {
         if (awakeningOpen) primeCentralAwakeningArtwork();
     }, [awakeningOpen]);
+    const crafting = useRef(false);
     function beginCraft(): boolean {
-        if (craftBusy) return false;
+        if (crafting.current || !craftOwnerRef.current.active || !isCurrentSession()) return false;
+        crafting.current = true;
         setCraftBusy(true);
         return true;
     }
     function endCraft() {
+        crafting.current = false;
         setCraftBusy(false);
     }
     // Active-war banner — fetches the world-state once on mount and
@@ -347,12 +380,15 @@ export function CentralHub({
     const [namedForgeAnimation, setNamedForgeAnimation] = useState<NamedForgeAnimation | null>(null);
     const namedWeaponRollButtonRef = useRef<HTMLButtonElement>(null);
     const namedArmorRollButtonRef = useRef<HTMLButtonElement>(null);
+    const rolling = useRef(false);
     function beginNamedForge(): boolean {
-        if (namedForgeBusy) return false;
+        if (rolling.current || !craftOwnerRef.current.active) return false;
+        rolling.current = true;
         setNamedForgeBusy(true);
         return true;
     }
     function endNamedForge() {
+        rolling.current = false;
         setNamedForgeBusy(false);
     }
 
@@ -412,6 +448,9 @@ export function CentralHub({
 
     /** Commit a paid roll's kept item; returns the item, or null after alerting. */
     function keepNamedRoll(result: NamedRollResult<unknown>, kind: "weapon" | "armor", image: string): GameItem | null {
+        // A paid piece still belongs to the player after navigation. Logout retires
+        // the session, including its item definition, image upload and notices.
+        if (!isCurrentSession()) return null;
         if (result.replayed && result.character && !result.item) {
             // A retry of a roll the server already settled whose definition has
             // since aged out of the save: it was paid and kept, not lost.
@@ -430,7 +469,7 @@ export function CentralHub({
         if (image) {
             // Stays a Notice: the player chose that image and needs to know it is gone.
             void publishSharedImage(`item:${item.id}`, image).then((ok) => {
-                if (!ok) alert(`${item.name} was forged, but its image could not be saved.`);
+                if (!ok && isCurrentSession()) alert(`${item.name} was forged, but its image could not be saved.`);
             });
         }
         gameToast(`${item.name} was forged and added to your inventory.`);
@@ -526,6 +565,8 @@ export function CentralHub({
         }
     }
 
+    const awakenedElements = ownedAwakeningElements(character);
+    const allElementsOwned = awakenedElements.length === AWAKENING_ELEMENTS.length;
     const claimedAwakenings = new Set([...(character.claimedAwakenings ?? []), ...triggeredEvents]);
     const freeAwakeningKind = character.level >= 2 && !claimedAwakenings.has(AWAKENING_FREE_LV2_ID)
         ? AWAKENING_FREE_LV2_ID
@@ -538,17 +579,22 @@ export function CentralHub({
         awakeningRequestRef.current = true;
         setAwakeningBusy(true);
         try {
-            const previous = getCharacterElements(character);
+            const previous = awakenedElements;
             const result = await rollAwakeningServer(character.name, kind, target);
-            // Rolled and paid even if a newer save was adopted first and this commit
-            // is refused as stale (see completeCraft): reveal the result rather than
-            // leave a paid reroll looking like it never happened.
-            commitServerCharacter(result.character, result._saveVersion);
-            setTriggeredEvents((current) => Array.from(new Set([
+            if (!isCurrentSession()) return;
+            // A receipt can confirm a roll without describing the current save.
+            const adopted = commitServerCharacter(result.character, result._saveVersion);
+            if (adopted) setTriggeredEvents((current) => Array.from(new Set([
                 ...current,
                 ...(result.character.claimedAwakenings ?? []),
             ])));
-            const next = getCharacterElements(result.character);
+            const next = ownedAwakeningElements(result.character);
+            if (result.alreadyApplied) {
+                setAwakeningMsg(adopted
+                    ? `Previous awakening confirmed. Your elements are ${next.join(" / ")}. No additional Fate Shards were spent.`
+                    : "Earlier awakening confirmed. Your current save is newer. No additional Fate Shards were spent.");
+                return;
+            }
             const revealed = next.find(element => !previous.includes(element));
             const isPaidSingle = kind === AWAKENING_PAID_SINGLE_ID;
             const isPaidBoth = kind === AWAKENING_PAID_BOTH_ID;
@@ -557,8 +603,10 @@ export function CentralHub({
                 elements: isPaidSingle ? (revealed ? [revealed] : next.slice(0, 1)) : isPaidBoth ? next.slice(0, 2) : revealed ? [revealed] : next,
                 mode: isPaidSingle || isPaidBoth ? "reroll" : "awakening",
             });
-            setAwakeningMsg(isPaidSingle
-                ? `Awakened: The stone swirls and reveals ${revealed ?? next[0]}! Your other element was preserved (-${ONE_COST} Fate Shards).`
+            setAwakeningMsg(!adopted
+                ? `This roll revealed ${next.join(" / ")}. Your current save is newer.`
+                : isPaidSingle
+                ? `Awakened: The stone swirls and reveals ${revealed ?? next[0]}!${previous.length > 1 ? " Your other elements stayed the same." : ""} (-${ONE_COST} Fate Shards).`
                 : isPaidBoth
                     ? `Awakened: The stone surges and reveals: ${next.slice(0, 2).join(" / ")}! Both elements were rerolled (-${BOTH_COST} Fate Shards).`
                     : `Awakened: The stone pulses${revealed ? ` with ${revealed} chakra` : ""}! Your awakened elements: ${next.join(" / ")}.`);
@@ -584,13 +632,13 @@ export function CentralHub({
             return;
         }
         if (awakeningRequestRef.current || ritualBusy) return;
-        const owned = getCharacterElements(character);
+        const owned = awakenedElements;
         if (!pick && owned[1]) return setRerollPickOpen(open => !open);
         setRerollPickOpen(false);
         const primary = pick ?? owned[0];
         const other = owned.find(element => element !== primary);
         const odds = awakeningRerollOddsText(owned, "single");
-        if (!(await gameConfirm(
+        if (!(await confirmShardSpend(
             primary
                 ? `Reroll your ${primary} element for ${ONE_COST} Fate Shards? The stone picks a different random element to replace it${other ? `, and your ${other} element stays` : ""}. ${odds} You cannot choose the result. Gear and jutsu that need ${primary} may stop working.`
                 : `Roll an element for ${ONE_COST} Fate Shards? The stone picks one at random. ${odds} You cannot choose the result.`,
@@ -600,7 +648,7 @@ export function CentralHub({
     }
 
     async function awakeningPaidBothRoll() {
-        const owned = getCharacterElements(character);
+        const owned = awakenedElements;
         if (owned.length < 2) {
             setAwakeningMsg("Error: Awaken your second element before rerolling both elements.");
             return;
@@ -610,7 +658,7 @@ export function CentralHub({
             return;
         }
         if (awakeningRequestRef.current || ritualBusy) return;
-        if (!(await gameConfirm(
+        if (!(await confirmShardSpend(
             `Reroll your ${owned[0]} and ${owned[1]} elements for ${BOTH_COST} Fate Shards? The stone picks a new pair of elements; you never get the same pair back. ${awakeningRerollOddsText(owned, "both")} You cannot choose the result. Gear and jutsu that need ${owned[0]} or ${owned[1]} may stop working.`,
             { title: "Reroll both elements", confirmLabel: "Reroll both", danger: true },
         ))) return;
@@ -628,8 +676,8 @@ export function CentralHub({
         setBloodlineForgeBusy(true);
         try {
             const result = await purchaseBloodlineForge(character.name, rank, resumeOnly);
+            if (!isCurrentSession()) return;
             if (!result.ok || !result.character) throw new Error(result.error || "The Bloodline Awakening ritual rejected this purchase.");
-            if (result.rank !== rank) throw new Error("The Bloodline Awakening ritual returned a mismatched grade. No builder was opened.");
             // Paid even if this commit is refused as stale (see completeCraft).
             commitServerCharacter(result.character, result._saveVersion);
             closeAwakening();
@@ -643,13 +691,11 @@ export function CentralHub({
         }
     }
 
-    const hasFreeRoll = freeAwakeningKind !== null;
-    const weeklyBossOverrideAi = sharedWeeklyBossAiIdCache ? playableAis.find(ai => ai.id === sharedWeeklyBossAiIdCache) ?? null : null;
-    // Surface the current server-wide hunt in the hub so players can tell whether
-    // the destination is live before committing to the route.
-    const weeklyBoss = weeklyBossSchedule(character, Date.now(), weeklyBossOverrideAi);
+    const hasFreeRoll = !allElementsOwned && freeAwakeningKind !== null;
+    const weeklyBoss = useSyncExternalStore(subscribeWeeklyBossCard, weeklyBossCardSnapshot);
+    const weeklyBossAi = weeklyBoss.bossId ? playableAis.find(ai => ai.id === weeklyBoss.bossId) : undefined;
     const [failedBossPortrait, setFailedBossPortrait] = useState<string>();
-    const customBossPortrait = weeklyBossOverrideAi?.image;
+    const customBossPortrait = weeklyBoss.bossId ? sharedImages["ai:" + weeklyBoss.bossId] || weeklyBossAi?.image : undefined;
     const useCustomBossPortrait = customBossPortrait && customBossPortrait !== failedBossPortrait;
     const weeklyBossArtwork = useCustomBossPortrait
         ? customBossPortrait
@@ -677,10 +723,6 @@ export function CentralHub({
     );
     const ownedCount = (itemId: string) => ownedItemCounts.get(itemId) ?? 0;
 
-    // Rewards are auto-distributed by the weekly-boss API at the 24h
-    // despawn (top 10 → core, top 25 → key, all contributors → ryo/xp
-    // share with MVP 2× bonus). No client-side claim handler is needed.
-
     // All workshop tabs use the server's material-specific recipe definitions.
     // Fees live in shared/craft-fees.ts, the table the server charges from.
     const craftRyoForRarity = gearCraftRyo;
@@ -704,20 +746,53 @@ export function CentralHub({
     function recipeProgress(id: string, quantity = 1): number {
         return craftIngredientProgress(recipeIngredients(id), ownedCount, quantity);
     }
-    function selectCraftMaterials(kind: CraftPickerRecipe['kind'], id: string, name: string, quantity: number, opener: HTMLElement) {
+    function selectCraftMaterials(kind: CraftPickerRecipe['kind'], id: string, name: string, quantity: number, opener: HTMLElement, retry?: SupplyOrder) {
         const item = hubItemsById.get(id);
-        const craft = { kind, recipeId: id, name, quantity, opener, ingredients: recipeIngredients(id), image: itemImage(id),
+        const craft = { kind, recipeId: id, name, quantity, opener, retry, ingredients: recipeIngredients(id), image: itemImage(id),
             materialImages: Object.fromEntries(recipeIngredients(id).flatMap(group => group.ids).map(material =>
                 [material, itemImage(material)])),
-            output: (SUPPLY_CRAFT_RECIPES[id]?.count ?? SUPPLY_CRAFT_RECIPES[id]?.amount ?? 1) * quantity,
+            output: supplyCraftOutput(SUPPLY_CRAFT_RECIPES[id], quantity),
             ryo: (kind === 'supply' ? supplyFeeFor(id) : craftRyoForRarity(item?.rarity ?? 'rare')) * quantity };
         setPendingCraft(craft);
+    }
+    async function craftHollowGateKey(payment: "dungeonKeys" | "fateShards") {
+        if (!requireServerSettlement("creatorItemCraft")) return;
+        const owner = craftOwnerRef.current;
+        if (!owner.active || owner.name !== character.name) return;
+        if (payment === "fateShards") {
+            const retry = hasPendingGateForge(owner.name, payment);
+            if (!(await confirmShardSpend(
+                retry
+                    ? `Retry the key forge for ${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards? If the first request went through, this will confirm it.`
+                    : `Forge 1 Hollow Gate Key for ${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards? The shards are spent immediately.`,
+                { title: "Forge Hollow Gate Key", confirmLabel: "Forge Key" },
+            ))) return;
+        }
+        if (!beginCraft()) return;
+        try {
+            const result = await forgeHollowGateKeyServer(owner.name, payment);
+            if (!owner.active || owner !== craftOwnerRef.current || !isCurrentSession()) return;
+            if (!result.character) return alert(result.error || "The Hollow Gate Key forge failed.");
+            if (result.character.name !== owner.name || !Number.isSafeInteger(result._saveVersion) || (result._saveVersion ?? 0) <= 0) {
+                return alert("Refresh your inventory to check this craft.");
+            }
+            // Realtime can deliver a newer inventory before this receipt.
+            commitServerCharacter(result.character, result._saveVersion);
+            const cost = payment === "dungeonKeys"
+                ? `${HOLLOW_GATE_KEY_DUNGEON_KEY_COST} Dungeon Keys`
+                : `${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards`;
+            gameToast(result.replayed
+                ? `Hollow Gate Key confirmed. No additional ${payment === "dungeonKeys" ? "Dungeon Keys" : "Fate Shards"} were spent.`
+                : `You forged a Hollow Gate Key from ${cost}.`);
+        } finally {
+            endCraft();
+        }
     }
     async function completeCraft(materials: CraftMaterialSelection): Promise<string | undefined> {
         if (!pendingCraft || !requireServerSettlement("creatorItemCraft") || !beginCraft()) return 'The forge is unavailable.';
         const owner = craftOwnerRef.current;
         try {
-            const result = await forgeServer(character.name, pendingCraft.kind, pendingCraft.recipeId, pendingCraft.quantity, materials);
+            const result = await forgeServer(character.name, pendingCraft.kind, pendingCraft.recipeId, pendingCraft.quantity, materials, pendingCraft.retry?.requestId);
             if (!result.character) return result.error || 'The forge could not complete this craft.';
             if (!owner.active || owner !== craftOwnerRef.current) return 'Check the inventory of the character who submitted this craft.';
             if (!Number.isSafeInteger(result._saveVersion) || (result._saveVersion ?? 0) <= 0 || result.character.name !== owner.name) return 'Refresh your inventory to check this craft.';
@@ -730,16 +805,8 @@ export function CentralHub({
         }
     }
 
-    const awakenedElements = getCharacterElements(character);
     const dungeonKeyCount = totalDungeonKeys(character);
     const dailyMissionCount = dailyMissionsCompleted(character);
-    const weeklyBossBadge = weeklyBoss.status === "active"
-        ? "Live now"
-        : weeklyBoss.status === "defeated"
-            ? "Cleared this week"
-            : weeklyBoss.status === "escaped"
-                ? "Returns next week"
-                : "Approaching";
     const [villageView, changeView] = useState(getVillageView);
     const walking = villageView === 'walk';
     const centralDistricts = [
@@ -822,7 +889,9 @@ export function CentralHub({
                     badge: hasFreeRoll ? "Free awakening ready" : awakenedElements.length ? awakenedElements.join(" · ") : "Elemental path",
                     art: awakeningStoneArt,
                     artPosition: "center 35%",
-                    text: awakenedElements.length
+                    text: allElementsOwned
+                            ? "All five elements are awakened. Bring ancient materials to begin a Bloodline Awakening."
+                            : awakenedElements.length
                                 ? "Reroll your elemental nature or begin a Bloodline Awakening with ancient materials."
                                 : "Reveal your elemental nature and open the path to Bloodline Awakening.",
                     action: () => {
@@ -868,18 +937,18 @@ export function CentralHub({
                     art: relicDungeonArt,
                     artPosition: "center 36%",
                     text: "Spend a Dungeon Key to breach one of five relic vaults with equal strength curves.",
-                    action: () => { setRelayCode(''); setShowDungeonPanel(true); },
+                    action: () => { setRelay(undefined); setShowDungeonPanel(true); },
                 },
                 {
                     id: "world-boss-clearing",
                     name: "World Bosses",
                     kicker: "Rally",
-                    badge: weeklyBossBadge,
+                    badge: weeklyBoss.badge,
                     art: weeklyBossArtwork,
                     bossPortrait: true,
                     text: "Choose the weekly hunt or the roaming Hollow Beast, then follow each contribution board.",
                     action: () => setScreen("weeklyBoss"),
-                    featured: weeklyBoss.status === "active",
+                    featured: weeklyBoss.active,
                 },
                 {
                     id: "celestial-tower",
@@ -900,7 +969,7 @@ export function CentralHub({
                     onFinished={() => {
                         const { rank, element } = bloodlineCinematic;
                         setBloodlineCinematic(null);
-                        onOpenBloodlineMaker(rank, element);
+                        if (isCurrentSession()) onOpenBloodlineMaker(rank, element);
                     }} />
             )}
             {awakeningCinematic && (
@@ -1104,13 +1173,16 @@ export function CentralHub({
                                 <span>Dungeon keys<strong>{dungeonKeyCount}</strong></span>
                             </div>
                         </header>
-                        {!character.activeDungeonRun?.token && <TrailInvite player={character.name} value={relayCode} change={setRelayCode} dungeon />}
+                        {!character.activeDungeonRun?.token && <TrailInvite key={character.name} player={character.name}
+                            value={selection?.room ?? ''} dungeon
+                            change={(room, element) => setRelay(room ? { room, element, player: character.name } : undefined)} />}
                         <div className="relic-command-grid">
                             {craftDungeonEvents.map((event) => {
                                 const element = dungeonElementForEvent(event.id);
                                 if (!element) return null;
                                 const keys = dungeonKeysFor(character, element);
                                 const hasKey = keys.elemental + keys.wildcard > 0;
+                                const otherDoor = !!selection?.element && selection.element !== element;
                                 return (
                                     <button
                                         key={event.id}
@@ -1119,9 +1191,9 @@ export function CentralHub({
                                         data-element={element.toLowerCase()}
                                         onClick={() => {
                                             setShowDungeonPanel(false);
-                                            onStartDungeon(event, relayCode || undefined);
+                                            onStartDungeon(event, selection?.room);
                                         }}
-                                        disabled={!hasKey || character.level < event.levelReq}
+                                        disabled={otherDoor || !hasKey || character.level < event.levelReq}
                                     >
                                         <span className="relic-command-card-icon"><GameArtIcon kind={`element${element}`} size={42} /></span>
                                         <span className="relic-command-card-copy">
@@ -1131,7 +1203,7 @@ export function CentralHub({
                                         </span>
                                         <span className="relic-command-card-footer">
                                             <span>Required level {event.levelReq}</span>
-                                            <b>{!hasKey ? "No key" : character.level < event.levelReq ? "Locked" : "Open the door →"}</b>
+                                            <b>{otherDoor ? "Different door" : !hasKey ? "No key" : character.level < event.levelReq ? "Locked" : "Open the door →"}</b>
                                         </span>
                                     </button>
                                 );
@@ -1259,7 +1331,7 @@ export function CentralHub({
                         {/* Current element status */}
                         <div className="aw-element-display">
                             {(() => {
-                                const ownedElements = getCharacterElements(character);
+                                const ownedElements = awakenedElements;
                                 return ownedElements.length ? (
                                     <>
                                         <div className="aw-element-badges">
@@ -1296,7 +1368,9 @@ export function CentralHub({
                                 ))}
                             </div>
                             <div className="aw-roll-row">
-                                {hasFreeRoll ? (
+                                {allElementsOwned ? (
+                                    <p className="aw-hint" role="status">You have awakened all five elements. There are no new elements to roll.</p>
+                                ) : hasFreeRoll ? (
                                     <button className="aw-free-btn" onClick={awakeningFreeRoll} disabled={ritualBusy}>
                                         <span className="aw-action-seal"><GiSparkles /></span>
                                         <span className="aw-action-copy">
@@ -1337,7 +1411,7 @@ export function CentralHub({
                                     </>
                                 )}
                             </div>
-                            {rerollPickOpen && awakenedElements[1] && (
+                            {!allElementsOwned && !hasFreeRoll && rerollPickOpen && awakenedElements[1] && (
                                 <div className="aw-roll-row" role="group" aria-label="Choose the element to reroll">
                                     {awakenedElements.map((element) => (
                                         <button key={element} className="aw-paid-btn" onClick={() => void awakeningPaidRoll(element)} disabled={ritualBusy}>
@@ -1348,7 +1422,7 @@ export function CentralHub({
                                 </div>
                             )}
                             {/* Why "Reroll Elements" is grey, in words a phone can show (no tooltip there). */}
-                            {!hasFreeRoll && (awakenedElements.length < 2 || character.fateShards < BOTH_COST) && (
+                            {!allElementsOwned && !hasFreeRoll && (awakenedElements.length < 2 || character.fateShards < BOTH_COST) && (
                                 <p className="aw-hint">{awakenedElements.length < 2
                                     ? "Awaken your second element before you reroll both."
                                     : `Rerolling both elements costs ${BOTH_COST} Fate Shards. You have ${character.fateShards}.`}</p>
@@ -1357,7 +1431,7 @@ export function CentralHub({
                             {hasFreeRoll && (
                                 <p className="aw-hint aw-free-odds">{awakeningFreeRollOddsText(awakenedElements)}</p>
                             )}
-                            {!hasFreeRoll && (
+                            {!allElementsOwned && !hasFreeRoll && (
                                 <p className="aw-hint">{awakeningRerollOddsText(awakenedElements, "single")}{awakenedElements[1] && ` ${awakeningRerollOddsText(awakenedElements, "both")}`}</p>
                             )}
                         </div>
@@ -1486,7 +1560,7 @@ export function CentralHub({
                         per: 1,
                     })),
                 ].map(recipe => ({ ...recipe,
-                    per: SUPPLY_CRAFT_RECIPES[recipe.itemId]?.count ?? 1,
+                    per: supplyCraftOutput(SUPPLY_CRAFT_RECIPES[recipe.itemId]),
                     levelReq: SUPPLY_CRAFT_RECIPES[recipe.itemId]?.levelReq,
                 }));
 
@@ -1530,11 +1604,11 @@ export function CentralHub({
                 );
 
                 return (
-                    <Modal open={showCrafter} onClose={() => setShowCrafter(false)} returnFocusRef={districtOpener} bare ariaLabel="Crafter" size="lg" className="central-dialog-shell central-dialog-shell--crafter">
+                    <Modal open={showCrafter} onClose={closeCrafter} returnFocusRef={districtOpener} bare ariaLabel="Crafter" size="lg" className="central-dialog-shell central-dialog-shell--crafter">
                         <div className="cf-panel">
                             <div className="archives-header">
                                 <h2><GiBlacksmith style={HDR_ICON} />Crafter</h2>
-                                <button className="danger-button" onClick={() => setShowCrafter(false)}>✕ Close</button>
+                                <button className="danger-button" onClick={closeCrafter}>✕ Close</button>
                             </div>
                             <div className="cf-tabs">
                                 <button disabled={namedForgeAnimation !== null} aria-pressed={crafterTab === "supplies"} className={crafterTab === "supplies" ? "active" : ""} onClick={() => setCrafterTab("supplies")}><GiSwapBag />Supplies</button>
@@ -1554,60 +1628,29 @@ export function CentralHub({
                                 // Any mix of wildcard and elemental keys forges (api/hollow-gate/_forge-key.ts).
                                 const dungeonKeyCount = totalDungeonKeys(character);
                                 const fateShardCount = character.fateShards ?? 0;
-                                const canCraftWithKeys = dungeonKeyCount >= HOLLOW_GATE_KEY_DUNGEON_KEY_COST;
-                                const canCraftWithShards = fateShardCount >= HOLLOW_GATE_KEY_FATE_SHARD_COST;
-                                async function craftHollowGateKeyWithDungeonKeys() {
-                                    if (!requireServerSettlement("creatorItemCraft") || !beginCraft()) return;
-                                    try {
-                                        const result = await forgeHollowGateKeyServer(character.name, "dungeonKeys");
-                                        if (!result.character) return alert(result.error || "The Hollow Gate Key forge failed.");
-                                        // Forged even if refused as stale (see completeCraft).
-                                        commitServerCharacter(result.character, result._saveVersion);
-                                        gameToast(`You forged a Hollow Gate Key from ${HOLLOW_GATE_KEY_DUNGEON_KEY_COST} Dungeon Keys.`);
-                                    } finally {
-                                        endCraft();
-                                    }
-                                }
-
-                                async function craftHollowGateKeyWithFateShards() {
-                                    if (!requireServerSettlement("creatorItemCraft")) return;
-                                    // Fate Shards are the premium currency, and this sits right under the
-                                    // Dungeon Keys forge, so the shard path asks before it spends.
-                                    if (!(await gameConfirm(
-                                        `Forge 1 Hollow Gate Key for ${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards? The shards are spent immediately.`,
-                                        { title: "Forge Hollow Gate Key", confirmLabel: "Forge Key" },
-                                    ))) return;
-                                    if (!beginCraft()) return;
-                                    try {
-                                        const result = await forgeHollowGateKeyServer(character.name, "fateShards");
-                                        if (!result.character) return alert(result.error || "The Hollow Gate Key forge failed.");
-                                        // Forged even if refused as stale (see completeCraft).
-                                        commitServerCharacter(result.character, result._saveVersion);
-                                        gameToast(`You forged a Hollow Gate Key from ${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards.`);
-                                    } finally {
-                                        endCraft();
-                                    }
-                                }
-
+                                const retryKeys = hasPendingGateForge(character.name, "dungeonKeys");
+                                const retryShards = hasPendingGateForge(character.name, "fateShards");
+                                const canCraftWithKeys = retryKeys || dungeonKeyCount >= HOLLOW_GATE_KEY_DUNGEON_KEY_COST;
+                                const canCraftWithShards = retryShards || fateShardCount >= HOLLOW_GATE_KEY_FATE_SHARD_COST;
                                 const ownedKeys = countItem(character, HOLLOW_GATE_KEY_ID);
                                 return (
                                     <div className="cf-card cf-special" style={{ borderColor: "var(--purple-500)", boxShadow: "0 0 10px rgba(168,85,247,0.22)" }}>
                                         <strong><GiTempleGate style={COST_ICON} />Hollow Gate Key</strong>
-                                        <small>Shrine pass. Bypasses village unlock + 2/day cap.</small>
+                                        <small>One key per new standard dive. Requires an active village seal and a daily entry.</small>
                                         <small>You own: <strong>{ownedKeys}</strong></small>
                                         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginTop: "auto" }}>
-                                            <button onClick={craftHollowGateKeyWithDungeonKeys} disabled={!canCraftWithKeys || craftBusy}>
+                                            <button onClick={() => void craftHollowGateKey("dungeonKeys")} disabled={!canCraftWithKeys || craftBusy}>
                                                 {craftBusy
                                                     ? "Forging…"
                                                     : canCraftWithKeys
-                                                    ? `Forge (${HOLLOW_GATE_KEY_DUNGEON_KEY_COST} Dungeon Keys)`
+                                                    ? `${retryKeys ? "Retry" : "Forge"} (${HOLLOW_GATE_KEY_DUNGEON_KEY_COST} Dungeon Keys)`
                                                     : `Need ${HOLLOW_GATE_KEY_DUNGEON_KEY_COST} Keys (have ${dungeonKeyCount})`}
                                             </button>
-                                            <button onClick={() => void craftHollowGateKeyWithFateShards()} disabled={!canCraftWithShards || craftBusy}>
+                                            <button onClick={() => void craftHollowGateKey("fateShards")} disabled={!canCraftWithShards || craftBusy}>
                                                 {craftBusy
                                                     ? "Forging…"
                                                     : canCraftWithShards
-                                                    ? `Forge (${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards)`
+                                                    ? `${retryShards ? "Retry" : "Forge"} (${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards)`
                                                     : `Need ${HOLLOW_GATE_KEY_FATE_SHARD_COST} Shards (have ${fateShardCount})`}
                                             </button>
                                         </div>
@@ -1618,15 +1661,19 @@ export function CentralHub({
                                 const FRAGMENTS_PER_RELIC = 5;
                                 const fragmentCount = countItem(character, DUNGEON_LEGENDARY_FRAGMENT_ID);
                                 const relicCount = countItem(character, DUNGEON_LEGENDARY_RELIC_ID);
-                                const canForge = fragmentCount >= FRAGMENTS_PER_RELIC;
+                                const retryRelic = hasPendingForgeCraft(character.name, "relic", DUNGEON_LEGENDARY_RELIC_ID, 1);
+                                const canForge = retryRelic || fragmentCount >= FRAGMENTS_PER_RELIC;
                                 async function forgeRelicFromFragments() {
                                     if (!requireServerSettlement("creatorItemCraft") || !beginCraft()) return;
                                     try {
                                         const result = await forgeServer(character.name, "relic", DUNGEON_LEGENDARY_RELIC_ID, 1);
+                                        if (!isCurrentSession()) return;
                                         if (!result.character) return alert(result.error || "The relic forge failed.");
                                         // Forged even if refused as stale (see completeCraft).
                                         commitServerCharacter(result.character, result._saveVersion);
-                                        gameToast(`You forged a Dungeon Legendary Relic from ${FRAGMENTS_PER_RELIC} Fragments.`);
+                                        gameToast(result.replayed
+                                            ? "Dungeon Legendary Relic confirmed. No additional Fragments were spent."
+                                            : `You forged a Dungeon Legendary Relic from ${FRAGMENTS_PER_RELIC} Fragments.`);
                                     } finally {
                                         endCraft();
                                     }
@@ -1641,7 +1688,7 @@ export function CentralHub({
                                             {craftBusy
                                                 ? "Forging…"
                                                 : canForge
-                                                ? `Forge (${FRAGMENTS_PER_RELIC} Fragments)`
+                                                ? `${retryRelic ? "Retry" : "Forge"} (${FRAGMENTS_PER_RELIC} Fragments)`
                                                 : `Need ${FRAGMENTS_PER_RELIC} Fragments (have ${fragmentCount})`}
                                         </button>
                                     </div>
@@ -1650,32 +1697,29 @@ export function CentralHub({
                             {(() => {
                                 const shardCount = countItem(character, ELEMENTAL_SHARD_ID);
                                 const coreCount = countItem(character, ELEMENTAL_CORE_ID);
-                                const canForge = shardCount >= ELEMENTAL_SHARDS_PER_CORE;
+                                const retryCore = hasPendingGateForge(character.name, "elementalCore");
+                                const canForge = retryCore || shardCount >= ELEMENTAL_SHARDS_PER_CORE;
                                 async function forgeCoreFromShards() {
-                                    if (elementalCoreBusy) return;
-                                    if (shardCount < ELEMENTAL_SHARDS_PER_CORE) {
+                                    if (!requireServerSettlement("creatorItemCraft")) return;
+                                    if (!canForge) {
                                         alert(`You need ${ELEMENTAL_SHARDS_PER_CORE} Elemental Shards. You have ${shardCount}.`);
                                         return;
                                     }
-                                    setElementalCoreBusy(true);
+                                    if (!beginCraft()) return;
                                     try {
-                                        const response = await fetch('/api/weapon/forge-elemental-core', {
-                                            method: 'POST',
-                                            headers: { 'Content-Type': 'application/json' },
-                                            body: JSON.stringify({ playerName: character.name }),
-                                        });
-                                        const data = await response.json().catch(() => ({})) as { character?: Character; error?: string; _saveVersion?: number };
-                                        if (!response.ok || !data.character) {
+                                        const data = await forgeElementalCoreServer(character.name);
+                                        if (!isCurrentSession()) return;
+                                        if (!data.character) {
                                             alert(data.error ?? 'Elemental Core could not be forged.');
                                             return;
                                         }
                                         // Forged even if refused as stale (see completeCraft).
                                         commitServerCharacter(data.character, data._saveVersion);
-                                        gameToast(`You forged an Elemental Core from ${ELEMENTAL_SHARDS_PER_CORE} Elemental Shards.`);
-                                    } catch {
-                                        alert('The forge response was lost. Refresh before trying again.');
+                                        gameToast(data.replayed
+                                            ? "Elemental Core confirmed. No additional Elemental Shards were spent."
+                                            : `You forged an Elemental Core from ${ELEMENTAL_SHARDS_PER_CORE} Elemental Shards.`);
                                     } finally {
-                                        setElementalCoreBusy(false);
+                                        endCraft();
                                     }
                                 }
                                 return (
@@ -1683,11 +1727,11 @@ export function CentralHub({
                                         <strong><GameIcon name="shard" size={14} style={COST_ICON} />Elemental Core</strong>
                                         <small>Fuse Hollow Gate elemental shards into a core that attunes a legendary or mythic weapon to one of your awakened elements.</small>
                                         <small>Shards: <strong>{shardCount}</strong> · Cores: <strong>{coreCount}</strong></small>
-                                        <button style={{ marginTop: "auto" }} onClick={() => void forgeCoreFromShards()} disabled={!canForge || elementalCoreBusy}>
-                                            {elementalCoreBusy
+                                        <button style={{ marginTop: "auto" }} onClick={() => void forgeCoreFromShards()} disabled={!canForge || craftBusy}>
+                                            {craftBusy
                                                 ? "Forging…"
                                                 : canForge
-                                                ? `Forge (${ELEMENTAL_SHARDS_PER_CORE} Shards)`
+                                                ? `${retryCore ? "Retry" : "Forge"} (${ELEMENTAL_SHARDS_PER_CORE} Shards)`
                                                 : `Need ${ELEMENTAL_SHARDS_PER_CORE} Shards (have ${shardCount})`}
                                         </button>
                                     </div>
@@ -1695,6 +1739,16 @@ export function CentralHub({
                             })()}
                             </div>
 
+                            {supplyOrders.length > 0 && <section className="cf-orders" aria-label="Unconfirmed supply orders">
+                                <strong>Unconfirmed orders</strong>
+                                {supplyOrders.map(order => {
+                                    const recipe = recipes.find(item => item.itemId === order.recipeId);
+                                    return recipe && <button key={order.requestId} type="button" onClick={event =>
+                                        selectCraftMaterials('supply', recipe.itemId, recipe.name, order.quantity, event.currentTarget, order)}>
+                                        Review {recipe.name} · Batch ×{order.quantity}
+                                    </button>;
+                                })}
+                            </section>}
                             <div className="cf-batch" style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 10px", flexWrap: "wrap" }}>
                                 <strong>Batch:</strong>
                                 {[1, 5, 20].map((q) => (

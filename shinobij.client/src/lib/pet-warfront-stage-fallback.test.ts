@@ -101,3 +101,11 @@ test("a restored context cancels the deadline before it fires", () => {
     assert.equal(expired, 0);
     assert.equal(harness.intervals.size, 0);
 });
+
+test("a known absence of WebGL2 takes precedence over a preference or missing Canvas image", () => {
+    for (const prefer of [true, false]) {
+        assert.equal(warfrontStageRoute(prefer, { webgl: false, canvas: false }, false), "canvas");
+        assert.equal(warfrontStageRoute(prefer, { webgl: false, canvas: true }, false), "reduced");
+        assert.equal(warfrontStageRoute(prefer, { webgl: false, canvas: true }, true), "webgl");
+    }
+});

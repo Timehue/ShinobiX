@@ -1,4 +1,7 @@
 import { BannerRewards } from "../components/BannerRewards";
+import { hasPlayerSave } from "../lib/save-version";
+import { playerSlug } from "../lib/utils";
+import { weeklyBossAttemptMatches, weeklyBossReceiptMatches } from "../lib/weekly-boss-settlement";
 import { medallionName } from "../../../shared/model-medallions";
 import { WeeklyPracticeRoom } from "../components/WeeklyPracticeRoom";
 import type { TowerSession } from "../lib/towers-api";
@@ -9,14 +12,14 @@ import type { ReactNode } from "react";
 import { GiOgre, GiTrophy, GiTombstone, GiPadlock, GiCrossedSwords } from "../components/icons/LightweightGameIcons";
 const nativePresentationStyle0 = { background: "rgba(15,23,42,0.55)", border: "1px solid rgba(148,163,184,0.35)", borderRadius: 6, padding: "0.55rem 0.75rem", margin: "0.5rem 0", fontSize: "0.84rem", color: "var(--slate-300)" } satisfies import('react').CSSProperties;
 const WB_ICON = { verticalAlign: "-0.12em", marginRight: "0.3rem" } as const;
-// A thrown request never reached the server; show this, not the browser's wording.
+// An interrupted reply can leave an accepted attempt on the server.
 const WEEKLY_BOSS_UNREACHABLE = "The Weekly Boss could not be reached. Check your connection and try again.";
 import { visiblePoll } from "../lib/poll";
 import { isWeeklyBossRoamEnabled, weeklyBossBackoff, weeklyBossRoamState } from "../lib/weekly-boss-roam";
 import { serverNow } from "../lib/server-clock";
 import { weeklyBossFigure } from "../lib/weekly-boss-art";
 import { weeklyBossScoreView } from "../lib/weekly-boss-hp";
-import { weeklyBossRewardConfirmed } from "../lib/weekly-boss-reward-presentation";
+import { weeklyBossRewardConfirmed, weeklyBossExpiry, weeklyBossStandings, validWeeklyBossStatus } from "../lib/weekly-boss-reward-presentation";
 import type { Character, PlayerRecord, VersionedCharacterCommit } from "../types/character";
 import type { CreatorAi } from "../types/creator-ai";
 import type { Screen } from "../types/core";
@@ -76,6 +79,7 @@ export function WeeklyBossArena({
     // `loadError` belongs to the status poll and clears on its next success.
     const [error, setError] = useState("");
     const [loadError, setLoadError] = useState(false);
+    const statusRequest = useRef(0);
     const [startingFight, setStartingFight] = useState(false);
     const [fight, setFight] = useState<{ runId: string; session: SoloPveSession } | null>(null);
     // "Stand & Fight" on the World Map stages a launch (lib/weekly-boss-launch).
@@ -100,19 +104,22 @@ export function WeeklyBossArena({
         // This return sits before the try/finally below, so it must settle the
         // spinner itself or a closed capability gate leaves "loading" stuck on.
         if (!capabilityAdmissionAllowed(viewAvailability())) { setLoading(false); return; }
+        const request = ++statusRequest.current;
         try {
-            const r = await fetch("/api/weekly-boss", { method: "GET" });
+            const r = await fetch("/api/weekly-boss", { method: "GET", signal: AbortSignal.timeout(12_000) });
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
             const data = await r.json();
-            setBossState(data.boss ?? null);
+            if (statusRequest.current !== request) return;
+            if (!validWeeklyBossStatus(data?.boss)) throw new Error("Incomplete boss status.");
+            setBossState(data.boss);
             setFightEnabled(data.fightEnabled !== false);
             setFightDisabledReason(typeof data.fightDisabledReason === "string" ? data.fightDisabledReason : null);
             setLoadError(false);
         } catch {
             // The poll retries on its own; the banner says so instead of an HTTP code.
-            setLoadError(true);
+            if (statusRequest.current === request) setLoadError(true);
         } finally {
-            setLoading(false);
+            if (statusRequest.current === request) setLoading(false);
         }
     }, [viewAvailability]);
 
@@ -132,18 +139,19 @@ export function WeeklyBossArena({
         try {
             const response = await fetch("/api/weekly-boss", {
                 method: "POST",
+                signal: AbortSignal.timeout(20_000),
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ kind: "startFight", weekKey: bossState?.weekKey, spawnId: launch?.spawnId ?? bossState?.spawnId }),
             });
             const data = await response.json().catch(() => ({})) as { runId?: string; session?: SoloPveSession; character?: Character; _saveVersion?: number; error?: string };
-            if (!response.ok || !data?.runId || !data?.session) {
+            if (!response.ok || !weeklyBossAttemptMatches(data, character.name, bossState)) {
                 setError(data?.error ?? "The Weekly Boss fight could not be started.");
                 return;
             }
             // The attempt and stamina are spent even if a newer save was adopted
             // first and this commit is refused as stale (the coordinator then reads
             // the stored save back), so open the fight that was paid for.
-            if (data.character) onVersionedCharacter(data.character, data._saveVersion);
+            if (hasPlayerSave(data, character.name)) onVersionedCharacter(data.character, data._saveVersion);
             setFight({ runId: data.runId, session: data.session });
         } catch {
             setError(WEEKLY_BOSS_UNREACHABLE);
@@ -168,6 +176,7 @@ export function WeeklyBossArena({
         try {
             let response = await fetch(`/api/weekly-boss?recoverFight=1&weekKey=${encodeURIComponent(weekKey)}`, {
                 method: "GET",
+                signal: AbortSignal.timeout(12_000),
                 cache: "no-store",
                 headers: { Accept: "application/json" },
             });
@@ -180,6 +189,7 @@ export function WeeklyBossArena({
                 error?: string;
             };
 
+            const discoveredId = data?.runId;
             // A process can fail after persisting a prepared session but before
             // its idempotent attempt/stamina saga reaches ready. Discovery above
             // remains read-only; this separately named mutation may finish only
@@ -193,18 +203,19 @@ export function WeeklyBossArena({
                 }
                 response = await fetch("/api/weekly-boss", {
                     method: "POST",
+                    signal: AbortSignal.timeout(20_000),
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ kind: "resumeFight", weekKey, runId: data.runId }),
                 });
                 data = await response.json().catch(() => ({})) as typeof data;
             }
 
-            if (!response.ok || !data.runId || !data.session) {
-                setError(data.error ?? "No interrupted Weekly Boss fight is available.");
+            if (!response.ok || !weeklyBossAttemptMatches(data, character.name, bossState, discoveredId)) {
+                setError(data?.error ?? "No interrupted Weekly Boss fight is available.");
                 return;
             }
             // Open the recovered fight even if refused as stale (see launchAuthoritativeFight).
-            if (data.character) onVersionedCharacter(data.character, data._saveVersion);
+            if (hasPlayerSave(data, character.name)) onVersionedCharacter(data.character, data._saveVersion);
             setFight({ runId: data.runId, session: data.session });
         } catch {
             setError(WEEKLY_BOSS_UNREACHABLE);
@@ -219,14 +230,25 @@ export function WeeklyBossArena({
         }
         const response = await fetch("/api/weekly-boss", {
             method: "POST",
+            signal: AbortSignal.timeout(9_500),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ kind: "logFight", runId }),
         });
-        const data = await response.json().catch(() => ({})) as { ok?: boolean; dealt?: number; boss?: WeeklyBossState; character?: Character; _saveVersion?: number; error?: string };
-        if (!response.ok || data.ok !== true || !Number.isFinite(data.dealt)) throw new Error(data?.error ?? "Your Weekly Boss result is not confirmed yet. Try again to finish saving this attempt.");
-        if (data?.boss) setBossState(data.boss);
+        const data = await response.json().catch(() => ({})) as { ok?: boolean; code?: string; runId?: string; dealt?: number; boss?: WeeklyBossState; character?: Character; _saveVersion?: number; error?: string };
+        // This exact run was refused at the deadline. Retrying cannot add its score.
+        if (response.status === 409 && data?.code === "weekly-boss-score-expired" && data.runId === runId) {
+            void refresh();
+            return { scoreExpired: true };
+        }
+        if (!response.ok || !weeklyBossReceiptMatches(data, runId, character.name)) throw new Error(data?.error ?? "Your Weekly Boss result is not confirmed yet. Try again to finish saving this attempt.");
+        if (data?.boss && validWeeklyBossStatus(data.boss)) {
+            // An older poll must not roll back damage already recorded on the server.
+            statusRequest.current++;
+            setBossState(data.boss);
+            setLoadError(false);
+        }
         // Logged even if refused as stale; throwing reported a paid fight as failed.
-        if (data.character) onVersionedCharacter(data.character, data._saveVersion);
+        if (hasPlayerSave(data, character.name)) onVersionedCharacter(data.character, data._saveVersion);
         return data;
     }
 
@@ -325,19 +347,16 @@ export function WeeklyBossArena({
     }
 
     const nowMs = serverNow();
-    // Fallback window mirrors api/weekly-boss.ts WEEKLY_BOSS_LIFETIME_MS (72h, M-3).
-    const expiresAt = bossState.expiresAt ?? ((bossState.startedAt ?? nowMs) + 72 * 60 * 60 * 1000);
+    const expiresAt = weeklyBossExpiry(bossState, nowMs);
     const msToDespawn = Math.max(0, expiresAt - nowMs);
     const expired = bossState.rewardsDistributed || msToDespawn <= 0;
-    const myKey = character.name.toLowerCase();
-    const myDamage = bossState.damageByPlayer?.[myKey] ?? 0;
+    const myKey = playerSlug(character.name);
     const { totalDamage } = weeklyBossScoreView(bossState);
-    const sortedEntries = Object.entries(bossState.damageByPlayer ?? {})
-        .sort(([, a], [, b]) => (b as number) - (a as number));
-    const top25 = sortedEntries.slice(0, 25);
-    const myRank = sortedEntries.findIndex(([n]) => n === myKey);
+    const { ranked, top25, staffDamage } = weeklyBossStandings(bossState.damageByPlayer ?? {});
+    const myRank = ranked.findIndex(([name]) => playerSlug(name) === myKey);
+    const myDamage = ranked[myRank]?.[1] ?? 0;
     const myRankDisplay = myRank >= 0 ? myRank + 1 : null;
-    const mySummary = bossState.distributionSummary?.find(e => e.name === myKey);
+    const mySummary = bossState.distributionSummary?.find(e => playerSlug(e.name) === myKey);
     const medallion = medallionName(mySummary?.medallionId);
     // The server sends its live per-contributor ryo caps (api/weekly-boss.ts
     // publicWeeklyBossState), so the copy quotes what the payout will apply.
@@ -359,7 +378,7 @@ export function WeeklyBossArena({
     // When local guards or the global mutation freeze block the ordinary
     // button, expose the server's read-only accepted-run probe. The probe cannot
     // turn stale local state into a fresh attempt or stamina debit.
-    const acceptedFightRecoveryNeeded = lockedOut || staminaBlocked || !weeklyBossActionsAvailable;
+    const acceptedFightRecoveryNeeded = lockedOut || staminaBlocked || !weeklyBossActionsAvailable || expired;
     const contributionDisabled = !fightEnabled;
     const contributionDisabledCopy = fightDisabledReason === "weekly_boss_server_authority_required"
         ? "Weekly Boss fights are paused for now. You can still check the leaderboard here, or switch to the Roaming Boss tab above."
@@ -380,7 +399,8 @@ export function WeeklyBossArena({
     // leaderboard + your attempts — rather than a menu fight-launcher. Flag off →
     // this screen behaves exactly as before.
     const roaming = isWeeklyBossRoamEnabled();
-    const roam = roaming ? weeklyBossRoamState(bossState, nowMs) : null;
+    const roam = roaming && !expired ? weeklyBossRoamState(bossState, nowMs) : null;
+    const practiceEnabled = weeklyBossActionsAvailable && !!roam?.active && !startingFight && fightEnabled;
     const backoff = weeklyBossBackoff(bossState, character.name, character.wandererCooldowns, nowMs);
 
     return (
@@ -437,8 +457,8 @@ export function WeeklyBossArena({
                     <span style={{ color: "var(--text-dim)" }}> {backoff ?? "Find it there on the World Map to challenge it."}</span>
                 </div>
             )}
-            <WeeklyPracticeRoom key={bossState.spawnId} spawnId={bossState.spawnId} aiId={bossState.aiId}
-                player={character.name} enabled={weeklyBossActionsAvailable && !!roam?.active && !startingFight && fightEnabled}
+            <WeeklyPracticeRoom key={JSON.stringify([bossState.spawnId, character.name, practiceEnabled])} spawnId={bossState.spawnId} aiId={bossState.aiId}
+                player={character.name} enabled={practiceEnabled}
                 onEnter={onPractice} />
             <p>
                 Your damage: <strong style={{ color: "var(--gold)" }}>{myDamage.toLocaleString()}</strong>
@@ -481,14 +501,14 @@ export function WeeklyBossArena({
             {/* Roaming mode has no fight button on this screen, so a fight a reload
                 interrupted would otherwise be reachable only by finding the boss
                 on the map again. The probe is read-only and resumes, never starts. */}
-            {!expired && (roaming || acceptedFightRecoveryNeeded) && (
+            {(!expired || attemptsUsed > 0) && (roaming || acceptedFightRecoveryNeeded) && (
                 <button
                     type="button"
                     disabled={startingFight || !weeklyBossViewOpen}
                     style={{ width: "100%", padding: "0.65rem", opacity: weeklyBossViewOpen ? 1 : 0.6 }}
                     onClick={() => { void recoverAuthoritativeFight(); }}
                 >
-                    {startingFight ? "Checking for interrupted fight…" : "Check for interrupted fight"}
+                    {startingFight ? "Checking for interrupted fight…" : expired ? "Check for an interrupted result" : "Check for interrupted fight"}
                 </button>
             )}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginTop: "0.6rem" }}>
@@ -533,15 +553,15 @@ export function WeeklyBossArena({
             </div>
             <h3 style={{ marginTop: "1.2rem" }}>Top 25 Contributors</h3>
             <div style={{ display: "grid", gap: 4 }}>
-                {top25.length === 0 && <em style={{ color: "var(--text-muted)" }}>No damage dealt yet.</em>}
+                {top25.length === 0 && <em style={{ color: "var(--text-muted)" }}>No ranked damage yet.</em>}
                 {top25.map(([name, dmg], i) => {
-                    const player = playerRoster.find(p => p.name.toLowerCase() === name);
+                    const player = playerRoster.find(p => playerSlug(p.name) === playerSlug(name));
                     // Tier coloring: MVP gold (rank 1), top-10 core tier (ranks 2-10),
                     // top-25 key tier (ranks 11-25). Self gets a subtle outline.
                     const isMvp = i === 0;
                     const inCoreTier = i < 10;
                     const inKeyTier = i < 25;
-                    const isMe = name === myKey;
+                    const isMe = playerSlug(name) === myKey;
                     const bg = isMvp
                         ? "rgba(230, 196, 119, 0.18)"
                         : inCoreTier
@@ -577,6 +597,7 @@ export function WeeklyBossArena({
                         </div>
                     );
                 })}
+                {staffDamage > 0 && <small>Staff damage {staffDamage.toLocaleString()} · Unranked</small>}
             </div>
             {expired && mySummary && (
                 <div style={{ background: "rgba(15,118,110,0.18)", border: "1px solid rgba(74,222,128,0.4)", borderRadius: 6, padding: "0.6rem 0.8rem", margin: "0.8rem 0 0.4rem", fontSize: "0.85rem" }}>

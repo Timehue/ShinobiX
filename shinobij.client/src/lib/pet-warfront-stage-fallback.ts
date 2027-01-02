@@ -23,7 +23,12 @@ export type WarfrontStageFailures = Readonly<{ webgl: boolean; canvas: boolean }
 
 /** Which presentation a clash uses. `preferWebGl` is the hardware/atlas routing
  * decision made before the first clash; failures override it. */
-export function warfrontStageRoute(preferWebGl: boolean, failures: WarfrontStageFailures): WarfrontStageRoute {
+export function warfrontStageRoute(
+    preferWebGl: boolean, failures: WarfrontStageFailures, webGlAvailable = true,
+): WarfrontStageRoute {
+    // A slow GPU can still rescue a missing atlas. A missing WebGL2 context
+    // cannot, and waiting on its renderer would stall the sealed replay.
+    if (!webGlAvailable) return failures.canvas ? "reduced" : "canvas";
     if (failures.webgl && failures.canvas) return "reduced";
     if (failures.webgl) return "canvas";
     return preferWebGl || failures.canvas ? "webgl" : "canvas";

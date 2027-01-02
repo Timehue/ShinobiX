@@ -108,6 +108,12 @@ test("target forecast accounts for target shield before HP damage", () => {
     assert.ok(result.rawDamage > 150);
     assert.equal(result.shieldAbsorbed, 150);
     assert.equal(result.hpDamage, result.rawDamage - 150);
+    const oversized = estimateTowerActionDamage({
+        attacker: { hp: 1000, maxHp: 1000, character: { stats } },
+        target: { hp: 80, maxHp: 80, shield: 9000, character: { stats } },
+        effectPower: 10, type: "Taijutsu", actionId: "basic-attack",
+    });
+    assert.equal(oversized.shieldAbsorbed, 80, "the live shield cannot exceed maximum HP");
 });
 
 test('Raid Guard preview reduces direct hits before shields while Pierce retains its bypass', () => {
@@ -179,4 +185,50 @@ test("weapon forecast honors element ownership and canonical combat items", () =
     const pillAttacker = { ...attacker, statuses: [{ name: "Increase Damage Given", source: "item-attack-pill", percent: 15 }] };
     const pillTarget = { ...target, statuses: [{ name: "Decrease Damage Taken", source: "item-defense-pill", percent: 15 }] };
     assert.equal(estimateTowerActionDamage({ ...input, pierce: true, weaponElement: "Fire", attacker: pillAttacker, target: pillTarget }).rawDamage, pierce.rawDamage);
+});
+
+test("a stored technique above the combat rank cannot overstate its preview", () => {
+    const input = {
+        actionId: "river", type: "Ninjutsu", effectPower: 30, ap: 60,
+        target: { hp: 2000, maxHp: 2000, character: { level: 20 } },
+    };
+    const forecast = (level: number, offense: number, mastery: number, pierce = false) =>
+        estimateTowerActionDamage({ ...input, pierce, attacker: { hp: 2000, maxHp: 2000,
+            character: { level, stats: { ninjutsuOffense: offense }, jutsuMastery: [{ jutsuId: "river", level: mastery }] } } });
+    for (const pierce of [false, true]) {
+        assert.deepEqual(forecast(20, 700, 50, pierce), forecast(20, 700, 20, pierce), 'Genin mastery');
+        assert.deepEqual(forecast(20, 2300, 20, pierce), forecast(20, 700, 20, pierce), 'Genin offense');
+        assert.ok(forecast(85, 2300, 50, pierce).rawDamage > forecast(20, 700, 20, pierce).rawDamage);
+    }
+});
+
+test("an adaptive strike finds each fighter's strongest discipline independently", () => {
+    const attacker = { hp: 1000, maxHp: 1000, character: { level: 85, stats: { genjutsuOffense: 1950, intelligence: 1000 } } };
+    const target = { hp: 1000, maxHp: 1000, character: { level: 85, stats: { bukijutsuDefense: 700, strength: 400 } } };
+    const input = { attacker, target, type: "Any", actionId: "iris", effectPower: 28, ap: 60 };
+    const expected = Math.floor(38 * 0.3 * 32 * (1 + (2950 - 1100) / 5000 * 0.85));
+    assert.equal(estimateTowerActionDamage(input).rawDamage, expected);
+    assert.equal(estimateTowerActionDamage({ ...input, pierce: true }).rawDamage, 900);
+});
+
+test("damage estimates distinguish support moves from attacks with the same AP cost", () => {
+    const actor = { hp: 1000, maxHp: 1000, character: { level: 85 } };
+    const input = { attacker: actor, target: actor, actionId: "iris", effectPower: 30, ap: 40 };
+    assert.equal(estimateTowerActionDamage(input).rawDamage, 0);
+    assert.ok(estimateTowerActionDamage({ ...input, isUtility: false }).rawDamage > 0);
+    assert.ok(estimateTowerActionDamage({ ...input, actionId: "weapon" }).rawDamage > 0);
+    assert.ok(estimateTowerActionDamage({ ...input, actionId: "basic-attack" }).rawDamage > 0);
+    assert.equal(estimateTowerActionDamage({ ...input, isUtility: true, ap: 60 }).rawDamage, 0);
+});
+
+test("the tower honors active status timing, bloodline suppression and the guard before shield", () => {
+    const attacker = { hp: 2000, maxHp: 2000, character: { level: 85, bloodlineMult: 1.25 },
+        statuses: [{ name: "Increase Generals", percent: 50, activeRound: 3 }, { name: "Bloodline Seal", activeRound: 4 }] };
+    const target = { hp: 2000, maxHp: 2000, shield: 250, character: { level: 85, guardDefensePct: 25 } };
+    const input = { attacker, target, type: "Genjutsu", actionId: "iris", effectPower: 25, ap: 60 };
+    const at = (round: number) => estimateTowerActionDamage({ ...input, round });
+    assert.ok(at(3).rawDamage > at(2).rawDamage);
+    assert.ok(at(4).rawDamage < at(2).rawDamage);
+    assert.equal(at(4).rawDamage, 252);
+    assert.equal(at(4).hpDamage, 2);
 });

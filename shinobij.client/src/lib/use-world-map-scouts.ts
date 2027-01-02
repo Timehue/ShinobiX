@@ -1,41 +1,54 @@
-// Existing WorldMap behavior moved verbatim: clear on clan departure and filter
-// presence against wall time when its roster changes.
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/purity */
 import { useEffect, useMemo, useState } from "react";
 import type { PlayerRecord } from "../types/character";
 import { villageOutskirtsSectorNumber } from "../data/sectors";
-import { cwListWars } from "./clan-war-api";
+import { cwPollWars, onClanWarList, type CwWar } from "./clan-war-read-api";
 import { fetchClanData } from "./clan-api";
 import { scoutIntelTier } from "./clan-upgrades";
 import { clanRecordBuildingLevel } from "../../../shared/beast-seal";
 
+type ScoutInfo = { clan: string; tier: 0 | 1 | 2 | 3; enemyClans: string[] };
+const inactive: ScoutInfo = { clan: '', tier: 0, enemyClans: [] };
+
+/** The map can stay open across a declaration or ceasefire. Use the full lists
+ * already read by the game and shrine, including successful empty responses. */
+export function watchWorldMapScouts(clan: string, notify: (info: ScoutInfo) => void) {
+    let cancelled = false;
+    let latest: CwWar[] = [];
+    let record: Awaited<ReturnType<typeof fetchClanData>>;
+    const mine = clan.toLowerCase();
+    const publish = () => {
+        if (!record) return;
+        // A beast seal can expire while the atlas stays open.
+        const tier = scoutIntelTier(clanRecordBuildingLevel(record, "scoutNetwork", Date.now()));
+        if (!tier) return notify(inactive);
+        const enemyClans = latest
+            .filter(w => !w.endedAt && Array.isArray(w.clans) && w.clans.some(c => c.toLowerCase() === mine))
+            .map(w => w.clans.find(c => c.toLowerCase() !== mine) ?? "")
+            .filter(Boolean);
+        notify({ clan, tier, enemyClans });
+    };
+    const stop = onClanWarList(wars => {
+        if (latest === wars) return;
+        latest = wars;
+        publish();
+    });
+    void cwPollWars();
+    void fetchClanData(clan).then(result => {
+        if (cancelled) return;
+        record = result;
+        publish();
+    });
+    return () => { cancelled = true; stop(); };
+}
+
 export function useWorldMapScouts(clanName: string | undefined, playerRoster: PlayerRecord[]) {
-    // ── Scout Network (clan upgrade) ──────────────────────────────────────
-    // During the viewer clan's active clan war, surface enemy-clan members who
-    // are out in the world (hidden while they sit safe at their own village).
-    // The Scout Network building level gates how much detail each dot shows.
-    const [scoutInfo, setScoutInfo] = useState<{ tier: 0 | 1 | 2 | 3; enemyClans: string[] }>({ tier: 0, enemyClans: [] });
+    const [snapshot, setSnapshot] = useState(inactive);
     useEffect(() => {
-        let cancelled = false;
-        const clan = clanName;
-        if (!clan) { setScoutInfo({ tier: 0, enemyClans: [] }); return; }
-        void (async () => {
-            const [clanRec, wars] = await Promise.all([
-                fetchClanData(clan) as Promise<{ upgrades?: Record<string, number>; beastSeal?: unknown } | null>,
-                cwListWars(),
-            ]);
-            if (cancelled) return;
-            // A sealed beast lifts the Scout Network in wars too.
-            const tier = scoutIntelTier(clanRecordBuildingLevel(clanRec, "scoutNetwork", Date.now()));
-            const mine = clan.toLowerCase();
-            const enemyClans = wars
-                .filter((w) => !w.endedAt && w.clans.some((c) => c.toLowerCase() === mine))
-                .map((w) => w.clans.find((c) => c.toLowerCase() !== mine) ?? "")
-                .filter(Boolean);
-            setScoutInfo({ tier, enemyClans });
-        })();
-        return () => { cancelled = true; };
+        setSnapshot(inactive);
+        if (clanName) return watchWorldMapScouts(clanName, setSnapshot);
     }, [clanName]);
+    const scoutInfo = snapshot.clan === clanName ? snapshot : inactive;
     const scoutedSectors = useMemo(() => {
         const map = new Map<number, PlayerRecord[]>();
         if (scoutInfo.tier < 1 || scoutInfo.enemyClans.length === 0) return map;

@@ -259,10 +259,17 @@ async function doHire(req: VercelRequest, res: VercelResponse, identity: Identit
         // Fail closed rather than evict a live war's receipt (its allowance).
         if (hires.length >= MERC_HIRE_RECEIPTS_MAX) return { kind: 'full' as const };
         const cost = mercHireCost(tierId, sectorsHeld, record, preparationLevels(record, mercContextKey(context), commitNow).barracks);
-        if (record.warResources < cost) return { kind: 'poor' as const, cost };
         // The treasury ryo the hire also costs (2026-10 rebalance, #6): WR
         // actually charged x the dial, so a free comeback hire stays free.
         const treasuryRyo = mercHireTreasuryRyo(cost);
+        // Older clients send no quote. When present it can only veto this
+        // purchase. The server still chooses the war and computes both costs.
+        const quote = body.quote as Record<string, unknown> | undefined;
+        if (quote !== undefined && (quote?.key !== mercContextKey(context)
+            || quote.cost !== cost || quote.treasuryRyo !== treasuryRyo)) {
+            return { kind: 'closed' as const, status: 409, error: 'The war or hire price changed. Refresh the War Map before hiring.' };
+        }
+        if (record.warResources < cost) return { kind: 'poor' as const, cost };
         // Spending the communal treasury is the seated Kage's power (the
         // occupation tax rests on it, api/_war-tax-apply.ts): an Elder may
         // still hire a band that costs the treasury nothing.
@@ -440,6 +447,10 @@ async function doList(res: VercelResponse, identity: Identity, playerName: strin
         contexts: contexts.map(c => ({ ...c, tiers: WR_MERC_TIERS.map(t => tierView(t, preparationLevels(record, c.key, now).barracks)) })),
         attacking,
         leases,
+        // Once the war leaves the menu the player cannot retry its hire button.
+        // Return just the identifiers needed to reconcile their own pending orders.
+        closedHires: hires.filter(h => h.player === playerName && !contexts.some(c => c.key === h.context))
+            .map(h => ({ hireId: h.id, tierId: h.tierId, context: h.context })),
         viewer: {
             role: leader.role, seats: leader.seats, canHire: leader.seats.length > 0, canDeploy: leader.seats.length > 0,
             // Only the seated Kage spends the treasury; an Elder hires bands that cost it nothing.

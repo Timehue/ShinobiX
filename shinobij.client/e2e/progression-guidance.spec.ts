@@ -62,7 +62,7 @@ test('a completed first assignment offers a concrete next goal and follows its d
         const character = { ...save.character, firstContract: { ...firstContract, acknowledgedAt: Date.now() } };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(character, version);
-        await route.fulfill({ json: { character, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, action: 'contract-acknowledge', replayed: false, character, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'village');
     await page.locator('.fc-ribbon button').click();
@@ -86,7 +86,7 @@ test('the return journal opens its saved next goal on the right Mission Hall tab
         const character = { ...save.character, firstContract: { ...firstContract, returnedAt: Date.now() } };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(character, version);
-        await route.fulfill({ json: { character, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, action: 'contract-return', replayed: false, character, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'village');
     await page.locator('.fc-ribbon').getByRole('button', { name: 'Continue' }).click();

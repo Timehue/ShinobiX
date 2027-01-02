@@ -28,21 +28,17 @@ import {
 /*
  * /api/clan/mission/claim
  *
- *   GET  ?clan=<name>            → { claimed: ClanMissionKey[] }  (open, like clan reads)
- *   POST { playerName, clan, missionKey } → claim a completed clan mission once
+ *   GET  ?clan=<name> → week, progress, paid and resumable missions
+ *   POST { playerName, clan, missionKey, weekKey? } → finish one weekly claim
  *
  * Server-authoritative: the client never sends progress or reward amounts. The
  * server recomputes the mission's progress from the trusted clan record
- * (member contributions, treasury) + the canonical world:territory:* sectors,
+ * (current roster counters and previous claims) and the clan's territories,
  * verifies it meets the target, then credits the SHARED clan treasury + clan XP
  * under the clan-save lock. A weekly server reservation seals the grant;
- * shared credit and its protected proof share a CAS write, so interrupted
- * claims can resume personal credit without applying the shared grant twice.
- *
- * Gated at clan MEMBERSHIP (same model as treasury/donate + territory/collect-
- * supply): the reward lands in the shared pool, not personal inventory, so a
- * non-leader who crafts the request can only help their own clan. The UI shows
- * the Claim button to leadership only.
+ * shared credit and its proof share a write. Another member can finish
+ * interrupted payments. Contributors and the claimant keep their own points
+ * regardless of who retries. Only the caller's save can appear in the reply.
  */
 
 const TERRITORY_KEY_PREFIX = 'world:territory:';
@@ -69,16 +65,26 @@ function cleanBaseline(value: unknown): ClaimBaseline | null {
     return { week: raw.week, totals: { battle: n(raw.totals.battle), mission: n(raw.totals.mission), event: n(raw.totals.event) } };
 }
 
-/** Counter missions whose new progress since their last claim this month is still short of the target. */
-async function awaitingNewProgress(slug: string, clan: Record<string, unknown> | null, now: number): Promise<ClanMissionKey[]> {
-    if (!clan) return [];
-    const month = clanRosterMonthKey(now);
-    const keys = COUNTER_CLAN_MISSIONS.filter((key) => key !== 'hush'); // hush also reads territory guards
-    const rows = await kv.mget<unknown[]>(...keys.map((key) => baselineKey(slug, month, key))).catch(() => [] as unknown[]);
-    return keys.filter((key, i) => {
-        const baseline = cleanBaseline(rows[i]);
-        return !!baseline && clanMissionProgressServer(clan, String(clan.name ?? ''), [], key, now, baseline.totals) < CLAN_MISSION_TARGETS[key];
-    });
+/** Use the same clan roster and claim baselines as settlement. Show capped
+ * progress only. The client adds the standing sector guards to guard and
+ * recon. No player's individual contribution or baseline leaves the server. */
+async function progressAfterClaim(slug: string, clan: Record<string, unknown> | null, weekKey: string, now: number) {
+    const progressSinceClaim: Partial<Record<ClanMissionKey, number>> = {};
+    const awaiting: ClanMissionKey[] = [];
+    if (clan) {
+        const month = clanRosterMonthKey(now);
+        const rows = await kv.mget<unknown[]>(...COUNTER_CLAN_MISSIONS.map(key => baselineKey(slug, month, key)));
+        const name = String(clan.name ?? '');
+        progressSinceClaim.guard = clanMissionProgressServer(clan, name, [], 'guard', now);
+        COUNTER_CLAN_MISSIONS.forEach((key, i) => {
+            const baseline = cleanBaseline(rows[i]);
+            const used = baseline?.week === weekKey ? undefined : baseline?.totals;
+            const progress = clanMissionProgressServer(clan, name, [], key, now, used);
+            progressSinceClaim[key] = Math.min(CLAN_MISSION_TARGETS[key], progress);
+            if (used && key !== 'hush' && progress < CLAN_MISSION_TARGETS[key]) awaiting.push(key);
+        });
+    }
+    return { progressSinceClaim, awaiting };
 }
 
 type ClanMissionMember = {
@@ -137,26 +143,34 @@ function pointEligibleMembers(
     return names;
 }
 
-async function readClaimed(slug: string, weekKey: string): Promise<ClanMissionKey[]> {
+async function readMissionBoard(slug: string, weekKey: string, now: number, settling = false) {
     // Two plain reads with no dependency between them, so run them together.
     // A failed listing read still counts as empty; a failed clan read throws.
     const [raw, clan] = await Promise.all([
         kv.get<unknown>(claimedSetKey(slug, weekKey)).catch(() => null),
         kv.get<Record<string, unknown>>(clanRecordKey(slug)),
     ]);
-    const claimed = Array.isArray(raw) ? raw.filter(isClanMissionKey) : [];
-    // A mission paid in an earlier week stays "claimed" until new progress
-    // reaches its target again, so the Claim button shows exactly when it pays.
-    for (const key of await awaitingNewProgress(slug, clan, Date.now())) if (!claimed.includes(key)) claimed.push(key);
-    // The listing is a projection. Repair a missed listing write from positive
-    // shared credit plus the final receipt, never from a pending intent alone.
+    const paidThisWeek = Array.isArray(raw) ? raw.filter(isClanMissionKey) : [];
+    const pending: ClanMissionKey[] = [];
+    const { progressSinceClaim, awaiting } = await progressAfterClaim(slug, clan, weekKey, now).catch(error => {
+        // A display-only read must not interrupt a payment in progress.
+        if (!settling) throw error;
+        return { progressSinceClaim: {}, awaiting: [] as ClanMissionKey[] };
+    });
+    // A shared grant may have landed before its individual awards. Only
+    // matching receipt and clan evidence can offer recovery or show payment.
     for (const proof of clan ? missionProofs(clan) : []) {
-        if (proof.weekKey !== weekKey || !isClanMissionKey(proof.missionKey) || claimed.includes(proof.missionKey)) continue;
+        if (proof.weekKey !== weekKey || !isClanMissionKey(proof.missionKey) || paidThisWeek.includes(proof.missionKey)) continue;
         const receipt = await kv.get<{state?: string; fingerprint?: string; ownerId?: string; metadata?: {protocol?: number}}>(proof.key);
-        if (receipt?.state === 'committed' && receipt.metadata?.protocol === 2
-            && receipt.fingerprint === proof.fingerprint && proof.ownerId && receipt.ownerId === proof.ownerId) claimed.push(proof.missionKey);
+        if (receipt?.metadata?.protocol !== 2 || receipt.fingerprint !== proof.fingerprint
+            || !proof.ownerId || receipt.ownerId !== proof.ownerId) continue;
+        if (receipt.state === 'committed') paidThisWeek.push(proof.missionKey);
+        else if (receipt.state === 'pending') pending.push(proof.missionKey);
     }
-    return claimed;
+    // Older clients expect "claimed" to hide goals awaiting new progress.
+    // Only actual payments belong in the persisted weekly listing.
+    const claimed = [...new Set([...paidThisWeek, ...awaiting.filter(key => !pending.includes(key))])];
+    return { claimed, paidThisWeek, pending, progressSinceClaim };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -169,8 +183,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const clan = typeof req.query.clan === 'string' ? req.query.clan.trim() : '';
             const slug = clanBareSlug(clan);
             if (!slug) return res.status(400).json({ error: 'Missing clan.' });
-            const weekKey = clanPointWeekKey(new Date(Date.now()));
-            return res.status(200).json({ ok: true, weekKey, claimed: await readClaimed(slug, weekKey) });
+            const now = Date.now();
+            const weekKey = clanPointWeekKey(new Date(now));
+            return res.status(200).json({ ok: true, weekKey, ...await readMissionBoard(slug, weekKey, now) });
         }
 
         if (req.method !== 'POST') return res.status(405).end();
@@ -195,6 +210,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!slug) return res.status(400).json({ error: 'Invalid clan name.' });
         const clanSaveKey = clanRecordKey(clan);
         const weekKey = clanPointWeekKey(new Date(Date.now()));
+        const weekChanged = 'The clan mission week changed. Check this week’s progress before claiming.';
+        if (body.weekKey !== undefined && body.weekKey !== weekKey) {
+            return res.status(409).json({ error: weekChanged });
+        }
 
         // Membership check (admin exempt) — the caller must belong to this clan.
         if (!identity.admin) {
@@ -221,11 +240,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const clanRec = await kv.get<Record<string, unknown>>(clanSaveKey);
             if (!clanRec) return { ok: false as const, status: 404, error: 'Clan not found.' };
             const now = Date.now();
+            if (clanPointWeekKey(new Date(now)) !== weekKey) {
+                return { ok: false as const, status: 409, error: weekChanged };
+            }
             const counterMission = COUNTER_CLAN_MISSIONS.includes(missionKey);
             const bKey = baselineKey(slug, clanRosterMonthKey(now), missionKey);
-            const baseline = counterMission ? cleanBaseline(await kv.get<unknown>(bKey)) : null;
+            const rawBaseline = counterMission ? await kv.get<unknown>(bKey) : null;
+            const baseline = cleanBaseline(rawBaseline);
 
-            const settled = await settleMissionCredit(clanRec, {
+            return settleMissionCredit(clanRec, {
+                now, claimant: playerName,
+                // A retry must leave any work done since the original claim intact.
+                baseline: counterMission && baseline?.week !== weekKey ? {
+                    op: 'cas', key: bKey, expected: rawBaseline, ex: BASELINE_TTL,
+                    value: { week: weekKey, totals: clanRosterTotals(clanRec, now) },
+                } : undefined,
                 clanKey: clanSaveKey, key: claimLatchKey(slug, weekKey, missionKey),
                 fingerprint: `clan-mission:${slug}:${weekKey}:${missionKey}`,
                 weekKey, missionKey, ttlSeconds: CLAIM_TTL,
@@ -239,33 +268,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         pointMembers: pointEligibleMembers(clanRec, String(clanRec.name ?? clan), land, missionKey)};
                 },
             });
-            // A new week's claim records what it used. A replay inside the same week
-            // keeps the first record, so it never erases progress made since.
-            if (settled.ok && counterMission && baseline?.week !== weekKey) {
-                await kv.set(bKey, { week: weekKey, totals: clanRosterTotals(clanRec, now) }, { ex: BASELINE_TTL })
-                    .catch((error) => console.error('[clan/mission/claim] baseline write failed', safeLogValue(String(error))));
-            }
-            return settled;
         }, { failClosed: true });
 
         if (!outcome.ok) return res.status(outcome.status).json({ error: outcome.error });
 
         // Maintain the per-week listing set + audit (best-effort, off the claim's lock).
-        const claimed = await readClaimed(slug, weekKey);
-        await kv.set(`${AUDIT_LOG_PREFIX}${slug}:${weekKey}:${missionKey}`, {
+        const { claimed, paidThisWeek } = await readMissionBoard(slug, weekKey, Date.now(), true);
+        const auditKey = `${AUDIT_LOG_PREFIX}${slug}:${weekKey}:${missionKey}`;
+        // Pending payments from earlier deployments may record the claimant only in the audit.
+        let claimant = outcome.claimant;
+        if (!claimant && !outcome.alreadyPaid) {
+            const prior = await kv.get<{actor?: string}>(auditKey);
+            claimant = prior?.actor && prior.actor !== 'admin' ? safeName(prior.actor) : playerName;
+        }
+        if (!outcome.alreadyPaid) await kv.set(auditKey, {
             ts: Date.now(),
-            actor: identity.admin ? 'admin' : identity.name,
+            actor: identity.admin ? 'admin' : claimant,
             clan,
             weekKey,
             missionKey,
             reward,
-        }, { ex: 90 * 24 * 60 * 60 }).catch(() => undefined);
+        }, { ex: 90 * 24 * 60 * 60, nx: true }).catch(() => undefined);
 
         let awardedCharacter: Record<string, unknown> | undefined;
         let awardedSaveVersion: number | undefined;
         const pointAmount = Number(outcome.pointAmount ?? 0) || 0;
         const pointMembers = Array.isArray(outcome.pointMembers) ? outcome.pointMembers : [];
-        if (pointAmount > 0 && pointMembers.length > 0) {
+        // Replaying a complete payment only refreshes the caller's own save.
+        if (outcome.alreadyPaid && pointAmount > 0 && (claimant === playerName || pointMembers.includes(playerName))) {
+            const caller = await kv.get<{character?: Record<string, unknown>; _saveVersion?: number}>(`save:${playerName}`);
+            if (caller?.character && Number.isSafeInteger(caller._saveVersion)) {
+                awardedCharacter = caller.character;
+                awardedSaveVersion = caller._saveVersion;
+            }
+        }
+        if (!outcome.alreadyPaid && pointAmount > 0 && pointMembers.length > 0) {
             const actor = playerName;
             const others = pointMembers.filter((name) => name !== actor);
             await Promise.all(others.map((member) => awardClanPointsToPlayerSave(member, 'clanMissionContribution', pointAmount, {
@@ -287,29 +324,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
             }
         }
-        if (pointAmount > 0) {
-            const claimAward = await awardClanPointsToPlayerSave(playerName, 'clanMissionClaim', 25, {
-                eventId: `mission:${slug}:${weekKey}:${missionKey}:claim:${playerName}`,
+        if (!outcome.alreadyPaid && pointAmount > 0 && claimant) {
+            const claimAward = await awardClanPointsToPlayerSave(claimant, 'clanMissionClaim', 25, {
+                eventId: `mission:${slug}:${weekKey}:${missionKey}:claim:${claimant}`,
                 clan,
                 missionKey,
                 missionReceiptVersion: outcome.newProtocol ? 1 : undefined,
             });
-            if (claimAward.found) {
+            if (claimAward.found && claimant === playerName) {
                 awardedCharacter = claimAward.character;
                 awardedSaveVersion = claimAward._saveVersion;
             }
         }
 
-        if (outcome.newProtocol) await finishMissionReceipt(claimLatchKey(slug, weekKey, missionKey), `clan-mission:${slug}:${weekKey}:${missionKey}`, CLAIM_TTL);
-        if (!claimed.includes(missionKey)) {
-            await kv.set(claimedSetKey(slug, weekKey), [...claimed, missionKey], { ex: CLAIM_TTL }).catch(() => undefined);
-        }
-        // Clan objective bars: the claim settled above, so the claimer's mission
-        // counts once. Keyed by the weekly claim latch, so a replayed claim (a
-        // lost response retried) credits nothing twice. It never throws.
-        const clanObjectiveCredit = identity.admin ? null : await creditClanObjective({
-            player: playerName, activity: 'mission', eventId: `clan-mission:${slug}:${weekKey}:${missionKey}`,
+        // Clan objective bars: the shared grant and the points settled above, so
+        // the claimer's mission counts once. It runs while the receipt is still
+        // pending: a finished receipt never credits again, so a claim that died
+        // between the two would lose the credit for good. Keyed by the weekly
+        // claim latch, so finishing a pending claim credits nothing twice. It
+        // never throws.
+        const objective = identity.admin || outcome.alreadyPaid || !claimant ? null : await creditClanObjective({
+            player: claimant, activity: 'mission', eventId: `clan-mission:${slug}:${weekKey}:${missionKey}`, clan,
         });
+        const clanObjectiveCredit = claimant === playerName ? objective : null;
+        if (outcome.newProtocol && !outcome.alreadyPaid) await finishMissionReceipt(claimLatchKey(slug, weekKey, missionKey), `clan-mission:${slug}:${weekKey}:${missionKey}`, CLAIM_TTL);
+        if (!paidThisWeek.includes(missionKey)) {
+            paidThisWeek.push(missionKey);
+            await kv.set(claimedSetKey(slug, weekKey), paidThisWeek, { ex: CLAIM_TTL }).catch(() => undefined);
+        }
         return res.status(200).json({
             ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             ok: true,
@@ -320,6 +362,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             treasury: outcome.treasury,
             character: awardedCharacter,
             ...(awardedSaveVersion !== undefined ? { _saveVersion: awardedSaveVersion } : {}),
+            weekKey,
+            paidThisWeek,
             claimed: claimed.includes(missionKey) ? claimed : [...claimed, missionKey],
         });
     } catch (err) {

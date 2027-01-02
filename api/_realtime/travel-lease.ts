@@ -294,10 +294,13 @@ export async function settleMaturedTravelForAction(
         : null;
 }
 
-export async function settleTravelLeases(...names: string[]): Promise<void> {
-    await Promise.all([...new Set(names.map(safeName).filter(Boolean))].map(async (name) => {
-        await settleTravelLease(name).catch(() => false);
+/** A roster snapshot may recover only the journeys it actually read. */
+export async function settleTravelLeases(leases: ReadonlyMap<string, TravelLease>, now: number): Promise<Set<string>> {
+    const committed = new Set<string>();
+    await Promise.all([...leases].map(async ([name, lease]) => {
+        if (await settleTravelLease(name, lease, now).catch(() => false)) committed.add(name);
     }));
+    return committed;
 }
 
 export async function clearTravelLeases(...names: string[]): Promise<void> {

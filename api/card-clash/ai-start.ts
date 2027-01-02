@@ -4,7 +4,7 @@ import { kv } from "../_storage.js";
 import { authedPlayerOrAdmin } from "../_auth.js";
 import { enforceRateLimitKv } from "../_ratelimit.js";
 import { cors, safeName } from "../_utils.js";
-import { withKvLock } from "../_lock.js";
+import { withKvLock, LockContendedError } from "../_lock.js";
 import { mutatePlayerSave } from "../save/_mutate-player-save.js";
 import {
   CHRONICLE_AI_DIFFICULTIES,
@@ -106,6 +106,32 @@ async function authoritativePlayerSnapshot(playerName: string): Promise<{
 }
 
 /** Starts a current-rules, server-authoritative AI duel. */
+type PreviousMatch = ReturnType<typeof createAiMatch>;
+
+function isLiveShowdown(match: PreviousMatch | null, playerName: string): match is PreviousMatch {
+  return !!match && match.playerName === playerName && !match.settledAt && match.settlementMode !== "external"
+    && match.rulesVersion === CHRONICLE_RULES_VERSION && match.state?.rulesVersion === CHRONICLE_RULES_VERSION;
+}
+
+async function readKeeperRun(playerName: string) {
+  const save = await kv.get<Record<string, unknown>>(`save:${playerName}`);
+  const character = save?.character as Record<string, unknown> | undefined;
+  return character ? keeperPathOf(character).run : undefined;
+}
+
+// A lost write must not turn into a new playable table. Existing receipts
+// and retired matches can safely give up the slot without another loss.
+async function resolvePreviousShowdown(previous: string | null, playerName: string) {
+  if (!previous) return "none";
+  if (await forfeitAbandonedAiMatch(previous, playerName)) return "settled";
+  const pending = await kv.get<PreviousMatch>(cardClashAiTokenKey(previous));
+  if (!pending || (!pending.settledAt && pending.rulesVersion === CHRONICLE_RULES_VERSION
+    && pending.state?.rulesVersion === CHRONICLE_RULES_VERSION)) return "pending";
+  return "none";
+}
+
+const previousPending = { error: "The previous showdown is still being recorded. Please retry." };
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   cors(res, req);
   if (req.method === "OPTIONS") return res.status(200).end();
@@ -230,38 +256,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // fight; it chooses none of those. One start at a time per player, so a
       // double click cannot deal two playable duels for the same node.
       const out = await withKvLock(`cc-keeper-start:${playerName}`, async () => {
-        const readRun = async () => {
-          const save = await kv.get<Record<string, unknown>>(`save:${playerName}`);
-          const character = save?.character as Record<string, unknown> | undefined;
-          return character ? keeperPathOf(character).run : undefined;
-        };
-        const before = await readRun();
+        const before = await readKeeperRun(playerName);
         if (before === undefined) return { status: 404, body: { error: "Character not found." } };
-        // The same one-live-showdown rule as Card Hall: a duel walked away from
-        // is forfeited (a loss, which costs Resolve) before the next is dealt.
-        const previous = await kv.get<string>(cardClashAiActiveKey(playerName)).catch(() => null);
-        // ...unless it is this node's duel, still being played: a new tab or a
-        // restarted browser has lost the match id, not walked away. Hand the
-        // live duel back instead of charging Resolve for it.
-        if (typeof previous === "string" && previous && before?.status === "active") {
-          const live = await kv.get<ReturnType<typeof createAiMatch>>(cardClashAiTokenKey(previous)).catch(() => null);
-          if (live && live.playerName.toLowerCase() === playerName.toLowerCase() && live.state.status !== "complete"
-            && live.keeperRun?.runId === before.runId && live.keeperRun.nodeId === before.current) {
-            return {
-              status: 200,
-              body: { ok: true, matchId: previous, session: projectAiMatch(live), keeperRun: live.keeperRun, resumed: true },
-            };
+        // Choosing a node is required even if there is a previous table.
+        // An invalid request must never turn a practice game into a loss.
+        if (!before || before.status !== "active" || !keeperNode(before, before.current)?.opponent) {
+          return { status: 409, body: { error: before && before.status !== "active" ? "This Keeper's Path run has ended." : "Choose a Keeper on the path before the duel begins." } };
+        }
+        const previous = await kv.get<string>(cardClashAiActiveKey(playerName));
+        if (previous) {
+          const live = await kv.get<PreviousMatch>(cardClashAiTokenKey(previous));
+          if (isLiveShowdown(live, playerName) && live.state.status !== "complete") {
+            if (live.keeperRun?.runId === before.runId && live.keeperRun.nodeId === before.current) {
+              return {
+                status: 200,
+                body: { ok: true, matchId: previous, session: projectAiMatch(live), keeperRun: live.keeperRun, resumed: true },
+              };
+            }
+            if (!live.keeperRun) {
+              return { status: 409, body: {
+                error: "Finish your interrupted Card Hall showdown before facing the Keeper.",
+                interruptedMatchId: previous,
+              } };
+            }
           }
         }
-        let settledPrevious = false;
-        if (typeof previous === "string" && previous) {
-          settledPrevious = await forfeitAbandonedAiMatch(previous, playerName).catch((error) => {
-            console.error("[card-clash/ai-start] could not resolve the previous showdown", error);
-            return false;
-          });
-        }
+        const settlement = await resolvePreviousShowdown(previous, playerName);
+        if (settlement === "pending") return { status: 503, body: previousPending };
+        const settledPrevious = settlement === "settled";
         // Re-read: that forfeit may have cost the last Resolve and ended the run.
-        const run = settledPrevious ? await readRun() : before;
+        const run = settledPrevious ? await readKeeperRun(playerName) : before;
         const node = run && run.status === "active" ? keeperNode(run, run.current) : null;
         const opponentDeck = node?.opponent ? keeperOpponentDeck(node.opponent.key) : null;
         const snapshot = settledPrevious ? await authoritativePlayerSnapshot(playerName) : {};
@@ -613,108 +637,127 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // AI and PvP share one locked server resolver: starter grants, ownership,
-    // copy limits, migration and saved-deck persistence cannot drift apart.
-    const resolved = await resolveChronicleDeckWithSave(
-      playerName,
-      requested,
-      identity.admin,
-    );
-    if (!resolved)
-      return res
-        .status(400)
-        .json({ error: "No legal 40-card Chronicle deck is available." });
-    const resolvedDeck = resolved.deck;
-
-    // A ladder bout opens once every bout before it is won. Checked before the
-    // previous showdown is forfeited, so a refused start costs nothing. The
-    // settle re-checks the frontier inside its save mutation, so a race here
-    // can at most deal a duel that moves nothing.
-    let ladderDeck: string[] | null = null;
-    if (ladderBout) {
-      const save = await kv.get<Record<string, unknown>>(
-        `save:${playerName.trim().toLowerCase()}`,
+    const settlementMode = body.externalStakes === true ? "external" : "standard";
+    const deal = async () => {
+      // Check before persisting a submitted deck. A lost start reply or a second
+      // tab may have left a different live match than the one the player saw.
+      const previous = settlementMode === "standard"
+        ? await kv.get<string>(cardClashAiActiveKey(playerName)) : null;
+      const guarded = Object.prototype.hasOwnProperty.call(body, "replaceMatchId");
+      if (previous && guarded) {
+        const live = await kv.get<PreviousMatch>(cardClashAiTokenKey(previous));
+        if (isLiveShowdown(live, playerName)) {
+          if (live.keeperRun) {
+            const run = await readKeeperRun(playerName);
+            if (run?.status === "active" && run.runId === live.keeperRun.runId && run.current === live.keeperRun.nodeId) {
+              return res.status(409).json({ error: "Return to Keeper's Path to finish your current showdown before starting another." });
+            }
+            // An abandoned run can no longer resume through the Path.
+          } else if (previous !== body.replaceMatchId) {
+            return res.status(409).json({
+              error: "You have an interrupted showdown. Resume it or confirm starting over.",
+              interruptedMatchId: previous,
+            });
+          }
+        }
+      }
+      // AI and PvP share one locked server resolver: starter grants, ownership,
+      // copy limits, migration and saved-deck persistence cannot drift apart.
+      const resolved = await resolveChronicleDeckWithSave(
+        playerName,
+        requested,
+        identity.admin,
       );
-      const character = (save?.character ?? null) as Record<string, unknown> | null;
-      if (!identity.admin && !hallLadderBoutOpen(hallLadderOf(character), ladderBout.index)) {
+      if (!resolved)
         return res
-          .status(409)
-          .json({ error: "Win the bout before this one first." });
-      }
-      ladderDeck = hallLadderOpponentDeck(ladderBout.duelist.id);
-      if (!ladderDeck) {
-        return res.status(500).json({ error: "That duelist has no deck." });
-      }
-    }
+          .status(400)
+          .json({ error: "No legal 40-card Chronicle deck is available." });
+      const resolvedDeck = resolved.deck;
 
-    const requestedDifficulty = String(body.difficulty ?? "medium");
-    const difficulty: ChronicleAiDifficulty = ladderBout
-      ? ladderBout.bout.difficulty
-      : CHRONICLE_AI_DIFFICULTIES.includes(
-            requestedDifficulty as ChronicleAiDifficulty,
-          )
-        ? (requestedDifficulty as ChronicleAiDifficulty)
-        : "medium";
-    const matchId = randomUUID();
-    // Dungeon/event callers own their encounter stakes. Allowing a client to
-    // opt out of Card Hall rewards cannot grant value or alter duel rules.
-    const settlementMode =
-      body.externalStakes === true ? "external" : "standard";
-    // One live Card Hall showdown per player. Leaving forfeits from the client,
-    // but a closed tab or a lost request can't; whatever the last showdown left
-    // unresolved is forfeited here first (a loss on the record), so no match is
-    // ever abandoned without a result. A failure never blocks the new showdown.
-    let settledPrevious = false;
-    if (settlementMode === "standard") {
-      const previous = await kv.get<string>(cardClashAiActiveKey(playerName)).catch(() => null);
-      if (typeof previous === "string" && previous) {
-        settledPrevious = await forfeitAbandonedAiMatch(previous, playerName).catch((error) => {
-          console.error("[card-clash/ai-start] could not resolve the previous showdown", error);
-          return false;
+      // A ladder bout opens once every bout before it is won. Checked before the
+      // previous showdown is forfeited, so a refused start costs nothing. The
+      // settle re-checks the frontier inside its save mutation, so a race here
+      // can at most deal a duel that moves nothing.
+      let ladderDeck: string[] | null = null;
+      if (ladderBout) {
+        const save = await kv.get<Record<string, unknown>>(
+          `save:${playerName.trim().toLowerCase()}`,
+        );
+        const character = (save?.character ?? null) as Record<string, unknown> | null;
+        if (!identity.admin && !hallLadderBoutOpen(hallLadderOf(character), ladderBout.index)) {
+          return res
+            .status(409)
+            .json({ error: "Win the bout before this one first." });
+        }
+        ladderDeck = hallLadderOpponentDeck(ladderBout.duelist.id);
+        if (!ladderDeck) {
+          return res.status(500).json({ error: "That duelist has no deck." });
+        }
+      }
+
+      const requestedDifficulty = String(body.difficulty ?? "medium");
+      const difficulty: ChronicleAiDifficulty = ladderBout
+        ? ladderBout.bout.difficulty
+        : CHRONICLE_AI_DIFFICULTIES.includes(
+              requestedDifficulty as ChronicleAiDifficulty,
+            )
+          ? (requestedDifficulty as ChronicleAiDifficulty)
+          : "medium";
+      const matchId = randomUUID();
+      // A confirmed replacement still records the loss. Keep the old pointer
+      // if settlement fails so a retry can finish that same result.
+      const settlement = await resolvePreviousShowdown(previous, playerName);
+      if (settlement === "pending") return res.status(503).json(previousPending);
+      const settledPrevious = settlement === "settled";
+      const aiSteps: ChronicleProjection[] = [];
+      const session = createAiMatch(
+        matchId,
+        playerName,
+        resolvedDeck,
+        difficulty,
+        Date.now(),
+        Math.random,
+        settlementMode,
+        (state) => captureAiStep(aiSteps, state),
+        ladderBout && ladderDeck
+          ? { name: ladderBout.duelist.name, deck: ladderDeck, deckName: HALL_LADDER_DECK_NAMES[ladderBout.duelist.id] }
+          : undefined,
+        ladderBout ? (state) => applyHallLadderBout(state, ladderBout.bout) : undefined,
+      );
+      if (ladderBout) session.hallLadder = { bout: ladderBout.index };
+      await kv.set(cardClashAiTokenKey(matchId), session, {
+        ex: CARD_CLASH_AI_TOKEN_TTL_SECONDS,
+      });
+      if (settlementMode === "standard") {
+        await kv.set(cardClashAiActiveKey(playerName), matchId, {
+          ex: CARD_CLASH_AI_ACTIVE_TTL_SECONDS,
         });
       }
-    }
-    const aiSteps: ChronicleProjection[] = [];
-    const session = createAiMatch(
-      matchId,
-      playerName,
-      resolvedDeck,
-      difficulty,
-      Date.now(),
-      Math.random,
-      settlementMode,
-      (state) => captureAiStep(aiSteps, state),
-      ladderBout && ladderDeck
-        ? { name: ladderBout.duelist.name, deck: ladderDeck, deckName: HALL_LADDER_DECK_NAMES[ladderBout.duelist.id] }
-        : undefined,
-      ladderBout ? (state) => applyHallLadderBout(state, ladderBout.bout) : undefined,
-    );
-    if (ladderBout) session.hallLadder = { bout: ladderBout.index };
-    await kv.set(cardClashAiTokenKey(matchId), session, {
-      ex: CARD_CLASH_AI_TOKEN_TTL_SECONDS,
-    });
-    if (settlementMode === "standard") {
-      await kv.set(cardClashAiActiveKey(playerName), matchId, {
-        ex: CARD_CLASH_AI_ACTIVE_TTL_SECONDS,
-      });
-    }
-    // Settling the previous showdown wrote the save after the deck resolution
-    // did, so hand back the record and version as they stand now.
-    const settledSnapshot = settledPrevious ? await authoritativePlayerSnapshot(playerName) : {};
-    return res
-      .status(200)
-      .json({
-        ok: true,
-        matchId,
-        session: projectAiMatch(session),
-        ...(aiSteps.length ? { aiSteps } : {}),
-        migratedDeck: resolved.usedRequested ? undefined : resolvedDeck,
-        ...(resolved.saveVersion === undefined
-          ? {}
-          : { _saveVersion: resolved.saveVersion }),
-        ...settledSnapshot,
-      });
+      // Settling the previous showdown wrote the save after the deck resolution
+      // did, so hand back the record and version as they stand now.
+      const settledSnapshot = settledPrevious ? await authoritativePlayerSnapshot(playerName) : {};
+      return res
+        .status(200)
+        .json({
+          ok: true,
+          matchId,
+          session: projectAiMatch(session),
+          ...(aiSteps.length ? { aiSteps } : {}),
+          migratedDeck: resolved.usedRequested ? undefined : resolvedDeck,
+          ...(resolved.saveVersion === undefined
+            ? {}
+            : { _saveVersion: resolved.saveVersion }),
+          ...settledSnapshot,
+        });
+    };
+    // Keeper's Path and ordinary Hall games share the same active slot.
+    return settlementMode === "standard"
+      ? await withKvLock(`cc-keeper-start:${playerName}`, deal, { failClosed: true })
+      : await deal();
   } catch (err) {
+    // A second start for the same player while the first still holds the
+    // table lock. Nothing was dealt, and the same request succeeds on a retry.
+    if (err instanceof LockContendedError) return res.status(503).json({ error: "The Card Hall is busy. Please retry." });
     console.error("[card-clash/ai-start]", err);
     return res.status(500).json({ error: "Internal server error." });
   }

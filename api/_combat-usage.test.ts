@@ -309,3 +309,39 @@ test('admin endpoint: either tier reads, only full admin resets', async () => {
     assert.equal((await request('DELETE', { mode: 'ranked' }, { 'x-admin-password': 'usage-test-full' })).status, 200);
     assert.equal((await request('GET', { mode: 'ranked' }, { 'x-admin-password': 'usage-test-full' })).body.usage, null);
 });
+
+test('a content id always owns its usage counts, even when a table inherits the same name', () => {
+    const agg = usage.emptyAggregate('ranked', 0);
+    const inherited = { equipped: 11, used: 3, win: 2, loss: 6, draw: 2, fled: 1 };
+    agg.jutsu = Object.create({ shoreline: inherited });
+    const fighter = { outcome: 'fled' as const, equippedJutsu: ['shoreline'], usedJutsu: ['shoreline'], weapons: [] };
+    usage.applyFighterUsage(agg, fighter);
+    assert.equal(inherited.equipped, 11);
+    assert.equal(Object.hasOwn(agg.jutsu, 'shoreline'), true);
+    assert.deepEqual(agg.jutsu.shoreline, { equipped: 1, used: 1, win: 0, loss: 0, draw: 0, fled: 1 });
+    const roundTrip = JSON.parse(JSON.stringify(agg)) as typeof agg;
+    usage.applyFighterUsage(roundTrip, fighter);
+    assert.equal(roundTrip.jutsu.shoreline.equipped, 2);
+});
+
+test('an incomplete usage row can count the next fight without distorting other rows', async () => {
+    const agg = usage.emptyAggregate('pve', 5);
+    const valid = { equipped: 10, used: 3, win: 4, loss: 2, draw: 2, fled: 2 };
+    agg.jutsu.drift = { equipped: 7 } as typeof valid;
+    agg.jutsu.wisp = valid;
+    await kv.set(usage.usageKey('pve'), agg);
+    await usage.recordCombatUsage('pve', [{ outcome: 'draw', equippedJutsu: ['drift', 'wisp'], usedJutsu: [], weapons: [] }], kv, 20);
+    const updated = await usage.readCombatUsage('pve');
+    assert.deepEqual(updated?.jutsu.drift, { equipped: 1, used: 0, win: 0, loss: 0, draw: 1, fled: 0 });
+    assert.deepEqual(updated?.jutsu.wisp, { ...valid, equipped: 11, draw: 3 });
+});
+
+test('ordinary object property names round trip as independent combat content', () => {
+    const agg = usage.emptyAggregate('tower', 0);
+    const names = ['constructor', 'toString', '__proto__'];
+    usage.applyFighterUsage(agg, { outcome: 'win', equippedJutsu: names, usedJutsu: names, weapons: [] });
+    const stored = JSON.parse(JSON.stringify(agg.jutsu));
+    assert.deepEqual(Object.keys(stored), names);
+    for (const name of names) assert.deepEqual(stored[name], { equipped: 1, used: 1, win: 1, loss: 0, draw: 0, fled: 0 });
+    assert.equal(Object.getPrototypeOf(agg.jutsu), Object.prototype);
+});

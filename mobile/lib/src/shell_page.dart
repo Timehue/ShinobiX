@@ -45,6 +45,8 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
   InAppWebViewController? _controller;
   final List<Map<String, String>> _queuedPlayRewardPurchases = [];
   bool _gameDocumentReady = false;
+  int _documentNumber = 0;
+  int? _deliveringTo;
   bool _tabletopMode = false;
   bool _bookMode = false;
   bool _foldNavigationAvailable = false;
@@ -276,11 +278,21 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
     }
   }
 
+  void _invalidateDocument() {
+    _gameDocumentReady = false;
+    _documentNumber++;
+  }
+
+  void _onLoadStart(InAppWebViewController c, WebUri? url) {
+    if (mounted && identical(c, _controller)) _invalidateDocument();
+  }
+
   void _onLoadStop(InAppWebViewController c, WebUri? url) {
-    if (!mounted || !identical(c, _controller)) return;
+    // Android can finish loading its own error document after a network failure.
+    // Only a retry can make the game eligible to receive events again.
+    if (!mounted || !identical(c, _controller) || _offline) return;
     _onUpdateVisitedHistory(c, url, false);
     _gameDocumentReady = true;
-    if (_offline) setState(() => _offline = false);
     unawaited(_flushPlayRewardPurchases());
     unawaited(_syncFoldNavigation());
     _hideSplash();
@@ -292,13 +304,16 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
     bool? isReload,
   ) {
     final launch = _launchUri;
-    if (launch == null || !mounted || !identical(c, _controller)) return;
+    if (launch == null || !mounted || _offline || !identical(c, _controller)) {
+      return;
+    }
     _recoveryUri = gameRecoveryUri(launch, url, _recoveryUri ?? launch);
   }
 
   Future<void> _resumeGame() async {
     final c = _controller;
     if (c == null || !_gameDocumentReady || _offline) return;
+    unawaited(_flushPlayRewardPurchases());
     try {
       // Reconcile through the client's existing visibility/focus listeners.
       // Keep the document, live encounter and sign-in nonce intact.
@@ -318,7 +333,7 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
 
   void _onWebViewCreated(InAppWebViewController controller) {
     _controller = controller;
-    _gameDocumentReady = false;
+    _invalidateDocument();
     // The browser game can request only the small Play Games surface exposed
     // here. A website error, unavailable Play Services, or missing Console IDs
     // never blocks gameplay or the game's own account sign-in.
@@ -565,22 +580,38 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
 
   Future<void> _flushPlayRewardPurchases() async {
     final controller = _controller;
+    final document = _documentNumber;
     if (!_gameDocumentReady ||
         controller == null ||
-        _queuedPlayRewardPurchases.isEmpty) {
+        _queuedPlayRewardPurchases.isEmpty ||
+        _deliveringTo == document) {
       return;
     }
-    final payload = jsonEncode(
-      List<Map<String, String>>.of(_queuedPlayRewardPurchases),
-    );
+
+    // A load or renderer replacement may start a new flight while the previous
+    // platform call is outstanding. Only the current page can retire its batch.
+    bool current() =>
+        mounted &&
+        _gameDocumentReady &&
+        identical(controller, _controller) &&
+        document == _documentNumber;
+
+    _deliveringTo = document;
     try {
-      await controller.evaluateJavascript(
-        source:
-            'window.dispatchEvent(new CustomEvent("shinobiPlayRewardPurchases", { detail: $payload }));',
-      );
-      _queuedPlayRewardPurchases.clear();
+      while (current() && _queuedPlayRewardPurchases.isNotEmpty) {
+        final count = _queuedPlayRewardPurchases.length;
+        final payload = jsonEncode(_queuedPlayRewardPurchases);
+        await controller.evaluateJavascript(
+          source:
+              'window.dispatchEvent(new CustomEvent("shinobiPlayRewardPurchases", { detail: $payload }));',
+        );
+        if (!current()) return;
+        _queuedPlayRewardPurchases.removeRange(0, count);
+      }
     } catch (_) {
-      // Keep the receipts queued; the next page load or app foreground retries.
+      // Keep the receipts queued for the next page load or app foreground.
+    } finally {
+      if (_deliveringTo == document) _deliveringTo = null;
     }
   }
 
@@ -647,7 +678,7 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
     if (!mounted || !identical(c, _controller)) return;
     setState(() {
       _offline = true;
-      _gameDocumentReady = false;
+      _invalidateDocument();
       _splash = false;
     });
   }
@@ -664,7 +695,7 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
       _webViewKey = UniqueKey();
       _splash = true;
       _offline = false;
-      _gameDocumentReady = false;
+      _invalidateDocument();
     });
     _splashTimeout?.cancel();
     _splashTimeout = Timer(ShellConfig.splashTimeout, _hideSplash);
@@ -692,7 +723,7 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
     setState(() {
       _offline = false;
       _splash = true;
-      _gameDocumentReady = false;
+      _invalidateDocument();
     });
     _splashTimeout?.cancel();
     _splashTimeout = Timer(ShellConfig.splashTimeout, _hideSplash);
@@ -876,6 +907,7 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
                                         onWebViewCreated: _onWebViewCreated,
                                         shouldOverrideUrlLoading: _onNavigation,
                                         onCreateWindow: _onCreateWindow,
+                                        onLoadStart: _onLoadStart,
                                         onLoadStop: _onLoadStop,
                                         onUpdateVisitedHistory:
                                             _onUpdateVisitedHistory,

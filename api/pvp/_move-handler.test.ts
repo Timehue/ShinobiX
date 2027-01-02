@@ -2539,3 +2539,60 @@ test('a buff tile on a 60 AP jutsu is refused', async () => {
     assert.equal(after.groundEffects?.length ?? 0, 0);
     assert.ok(after.log.some((line) => line.includes('can only make a buff tile as a 40 AP jutsu')));
 });
+
+
+test('a delayed move cannot spend AP on a later turn, even when the same fighter is active again', async () => {
+    const battleId = 'delayed-round';
+    seed(session(battleId, { stateRevision: 7, p1: fighter('briar', 0), p2: fighter('cairn', 1, { shield: 700 }) }));
+    const first = { battleId, role: 'p1', action: 'wait', moveToken: 'original-wait', expectedRevision: 7 };
+    assert.equal((await postMove('briar', first)).statusCode, 200);
+    assert.equal(storedSession(battleId).activePlayer, 'p2');
+    await postMove('cairn', {
+        battleId, role: 'p2', action: 'wait', moveToken: 'opponent-wait', expectedRevision: 8,
+    });
+    const current = storedSession(battleId);
+    assert.equal(current.activePlayer, 'p1');
+    assert.equal(current.stateRevision, 9);
+
+    // Retrieving a known result must take precedence over checking its original revision.
+    const replay = await postMove('briar', first);
+    assert.equal(replay.statusCode, 200);
+    assert.equal((replay.body as PvpSession).rejected, undefined);
+    assert.deepEqual(storedSession(battleId), current);
+
+    const attempt = { battleId, role: 'p1', action: 'clear', moveToken: 'old-shield', expectedRevision: 7 };
+    const late = await postMove('briar', attempt);
+    assert.equal(late.statusCode, 200);
+    assert.deepEqual(storedSession(battleId), current, 'stale inputs cannot modify AP, shield, cooldowns or turn history');
+    const rejected = (late.body as PvpSession).rejected;
+    assert.equal(rejected?.applied, false);
+    assert.equal(rejected?.serverRound, current.round);
+    assert.equal(rejected?.activePlayer, 'p1');
+    assert.match(rejected?.reason ?? '', /battle advanced/i);
+
+    const chosen = { ...attempt, moveToken: 'new-shield', expectedRevision: current.stateRevision };
+    const fresh = await postMove('briar', chosen);
+    assert.equal(fresh.statusCode, 200);
+    assert.equal(storedSession(battleId).ap.p1, 40);
+    assert.equal(storedSession(battleId).p2.shield, 0);
+    assert.equal(storedSession(battleId).stateRevision, 10);
+    await postMove('briar', chosen);
+    assert.equal(storedSession(battleId).stateRevision, 10);
+});
+
+test('an unrevisioned duel can accept a first move but cannot reuse its old screen state', async () => {
+    const battleId = 'first-move-revision';
+    seed(session(battleId, { p1: fighter('briar', 0), p2: fighter('cairn', 1, { shield: 700 }) }));
+    const first = { battleId, role: 'p1', action: 'clear', moveToken: 'first-shield', expectedRevision: 0 };
+    const start = await postMove('briar', first);
+    assert.equal(start.statusCode, 200);
+    const after = storedSession(battleId);
+    assert.equal(after.stateRevision, 1);
+    assert.equal(after.ap.p1, 40);
+    const late = await postMove('briar', { ...first, moveToken: 'old-wait', action: 'wait' });
+    assert.equal((late.body as PvpSession).rejected?.applied, false);
+    assert.deepEqual(storedSession(battleId), after);
+    // Existing clients can still send a move without the optional precondition.
+    await postMove('briar', { battleId, role: 'p1', action: 'wait', moveToken: 'legacy-wait' });
+    assert.equal(storedSession(battleId).activePlayer, 'p2');
+});

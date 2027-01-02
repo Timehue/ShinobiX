@@ -7,9 +7,13 @@
 import type { DuelChallenge } from "../App";
 import type { Character } from "../types/character";
 import { AMBIGUOUS_ACTION_MESSAGE } from "./ambiguous-action";
+import { playerSlug } from "./utils";
+import { hasPlayerSave } from "./save-version";
+import { CLAN_UPGRADE_MAX_LEVEL } from "../constants/clan";
+import { clanSlug } from "./clan-api";
 import { abortableDelay } from "./pvp-session-runtime";
 import { pendingClanExchangeIntent, readPendingClanExchangeIntent } from "./clan-exchange-intent";
-import { economyIntentSettled, pendingEconomyIntent, readPendingEconomyIntent } from "./economy-request-intent";
+import { confirmedEconomySave, economyCharacterMatches, economyIntentSettled, pendingEconomyIntent, readPendingEconomyIntent } from "./economy-request-intent";
 
 export type PlayerChallengeNoticeOptions = {
     /** Stops retries and rejects an in-flight success when its owning UI session has retired. */
@@ -18,9 +22,15 @@ export type PlayerChallengeNoticeOptions = {
     requestTimeoutMs?: number;
 };
 
+async function challengeConfirmed(response: Response, id: string) {
+    const receipt = await response.json().catch(() => null);
+    return receipt?.ok === true && !receipt.error
+        && (receipt.challengeId === undefined || receipt.challengeId === id);
+}
+
 export async function postPlayerChallengeNotice(
     targetName: string,
-    challenge: DuelChallenge,
+    challenge: DuelChallenge | Pick<DuelChallenge, "id" | "fromName" | "toName" | "battleId" | "mode" | "sectorAttack" | "accepted">,
     options: PlayerChallengeNoticeOptions = {},
 ) {
     const shouldContinue = options.shouldContinue ?? (() => true);
@@ -35,7 +45,8 @@ export async function postPlayerChallengeNotice(
                 body: JSON.stringify({ targetName, challenge }),
                 signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
             });
-            if (res.ok) return shouldContinue() && !options.signal?.aborted;
+            if (!shouldContinue() || options.signal?.aborted) return false;
+            if (res.ok && await challengeConfirmed(res, challenge.id)) return shouldContinue() && !options.signal?.aborted;
         } catch {
             // retry below
         }
@@ -44,6 +55,42 @@ export async function postPlayerChallengeNotice(
         if (!shouldContinue() || options.signal?.aborted) return false;
     }
     return false;
+}
+
+/** The server resolves the original invitation and removes it from the inbox.
+ * A separate DELETE can hide an unanswered invitation if this POST fails. */
+export async function declinePlayerChallenge(
+    { id, fromName, toName }: Pick<DuelChallenge, "id" | "fromName" | "toName">,
+    scope: { isCurrent: () => boolean; signal: AbortSignal },
+): Promise<"declined" | "expired" | "unconfirmed"> {
+    if (!scope.isCurrent() || scope.signal.aborted) return "unconfirmed";
+    try {
+        const response = await fetch("/api/player/challenge", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.any([scope.signal, AbortSignal.timeout(8_000)]),
+            body: JSON.stringify({
+                targetName: fromName,
+                challenge: { id, fromName: toName, toName: fromName, declined: true },
+            }),
+        });
+        if (!scope.isCurrent() || scope.signal.aborted) return "unconfirmed";
+        if (response.status === 404 || response.status === 409) return "expired";
+        if (response.ok && await challengeConfirmed(response, id) && scope.isCurrent() && !scope.signal.aborted) return "declined";
+    } catch { /* interrupted or malformed acknowledgement */ }
+    return "unconfirmed";
+}
+
+// The caller retains its request ID on an interrupted payment. Never retry a
+// write here. Each new attempt gets a fresh deadline, including the body read.
+function postGroupAction(url: string, body: object) {
+    return fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(20_000),
+    });
+}
+
+function wholeBalance(value: unknown): value is number {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
 function donationIntentParts(playerName: string, group: string, donation: TreasuryDonationBody) {
@@ -78,20 +125,15 @@ export type HollowGateUnlockReply = { character?: Character; hollowGateUnlockedU
 // whose outcome was unknown. Throws on a transport failure; the id stays.
 export async function postHollowGateUnlock(playerName: string, village: string): Promise<{ ok: boolean; data: HollowGateUnlockReply | null }> {
     const intent = pendingEconomyIntent("hollow-gate-unlock", stakeIntentParts(playerName, village));
-    const res = await fetch("/api/village/hollow-gate-unlock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerName, requestId: intent.requestId }),
-    });
+    const res = await postGroupAction("/api/village/hollow-gate-unlock", { playerName, requestId: intent.requestId });
     const data = await res.json().catch(() => null) as HollowGateUnlockReply | null;
     // A 2xx with a truncated/missing body may already have charged the
     // treasury. Keep its id until the UI can confirm the unlock result.
-    const confirmed = !!data?.character && typeof data.character === "object" && !Array.isArray(data.character)
+    const confirmed = !!data && economyCharacterMatches(data.character, playerName)
         && typeof data.hollowGateUnlockedUntil === "number"
         && Number.isFinite(data.hollowGateUnlockedUntil) && data.hollowGateUnlockedUntil > 0;
-    if (!res.ok || confirmed) {
-        if (economyIntentSettled(res.status, data)) intent.complete();
-    }
+    if (res.ok && !confirmed) return { ok: false, data: { error: AMBIGUOUS_ACTION_MESSAGE } };
+    if (economyIntentSettled(res.status, data)) intent.complete();
     return { ok: res.ok, data };
 }
 
@@ -102,14 +144,21 @@ export type KageChallengeDeclareReply = { ok?: boolean; error?: string; challeng
 // lost answer finishes or replays the first declaration, never stakes twice.
 export async function postKageChallengeDeclare(playerName: string, village: string): Promise<{ ok: boolean; data: KageChallengeDeclareReply }> {
     const intent = pendingEconomyIntent("kage-challenge-declare", stakeIntentParts(playerName, village));
-    const res = await fetch("/api/village/kage-challenge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "declare", village, playerName, requestId: intent.requestId }),
-    });
-    const data = await res.json().catch(() => ({})) as KageChallengeDeclareReply;
+    const res = await postGroupAction("/api/village/kage-challenge", { action: "declare", village, playerName, requestId: intent.requestId });
+    const data = (await res.json().catch(() => null) ?? {}) as KageChallengeDeclareReply;
+    const challenge = data.challenge as { challengeId?: string; challenger?: string } | undefined;
+    if (res.ok && (data.ok !== true || !confirmedEconomySave(data, playerName)
+        || typeof challenge?.challengeId !== "string" || !challenge.challengeId.trim()
+        || !economyCharacterMatches({ name: challenge.challenger }, playerName))) {
+        return { ok: false, data: { error: AMBIGUOUS_ACTION_MESSAGE } };
+    }
     if (economyIntentSettled(res.status, data)) intent.complete();
     return { ok: res.ok && !!data.ok, data };
+}
+
+function confirmedDonation(data: { ok?: boolean; treasury?: unknown; character?: Character; _saveVersion?: number } | null, player: string): boolean {
+    return data?.ok === true && !!data.treasury && typeof data.treasury === "object" && !Array.isArray(data.treasury)
+        && confirmedEconomySave(data, player);
 }
 
 // Atomic village-treasury donation — village twin of the clan helper above
@@ -124,14 +173,11 @@ export async function postKageChallengeDeclare(playerName: string, village: stri
 export async function postVillageTreasuryDonation(playerName: string, village: string, donation: TreasuryDonationBody): Promise<{ treasury: Record<string, unknown>; character: Character; _saveVersion?: number; stores?: { provisions?: number; materialPoints?: number } } | null> {
     const intent = pendingEconomyIntent("village-donate", donationIntentParts(playerName, village, donation));
     try {
-        const res = await fetch("/api/village/treasury/donate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, village, ...donation, requestId: intent.requestId }),
-        });
+        const res = await postGroupAction("/api/village/treasury/donate", { playerName, village, ...donation, requestId: intent.requestId });
         const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; treasury?: Record<string, unknown>; character?: Character; _saveVersion?: number; stores?: { provisions?: number; materialPoints?: number } };
+        if (res.ok && !confirmedDonation(data, playerName)) { alert(AMBIGUOUS_ACTION_MESSAGE); return null; }
         if (economyIntentSettled(res.status, data)) intent.complete();
-        if (!res.ok || !data.ok || !data.treasury || !data.character) { alert(data.error || AMBIGUOUS_ACTION_MESSAGE); return null; }
+        if (!res.ok || !data?.treasury || !data.character) { alert(data?.error || AMBIGUOUS_ACTION_MESSAGE); return null; }
         return { treasury: data.treasury, character: data.character, _saveVersion: data._saveVersion, ...(data.stores ? { stores: data.stores } : {}) };
     } catch {
         alert(AMBIGUOUS_ACTION_MESSAGE);
@@ -151,14 +197,11 @@ export async function postVillageTreasuryDonation(playerName: string, village: s
 export async function postClanTreasuryDonation(playerName: string, clan: string, donation: TreasuryDonationBody): Promise<{ treasury: Record<string, unknown>; character: Character; xp: number; level: number; _saveVersion?: number; stores?: { provisions?: number } } | null> {
     const intent = pendingEconomyIntent("clan-donate", donationIntentParts(playerName, clan, donation));
     try {
-        const res = await fetch("/api/clan/treasury/donate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, clan, ...donation, requestId: intent.requestId }),
-        });
+        const res = await postGroupAction("/api/clan/treasury/donate", { playerName, clan, ...donation, requestId: intent.requestId });
         const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; treasury?: Record<string, unknown>; character?: Character; xp?: number; level?: number; _saveVersion?: number; stores?: { provisions?: number } };
+        if (res.ok && !confirmedDonation(data, playerName)) { alert(AMBIGUOUS_ACTION_MESSAGE); return null; }
         if (economyIntentSettled(res.status, data)) intent.complete();
-        if (!res.ok || !data.ok || !data.treasury || !data.character) { alert(data.error || AMBIGUOUS_ACTION_MESSAGE); return null; }
+        if (!res.ok || !data?.treasury || !data.character) { alert(data?.error || AMBIGUOUS_ACTION_MESSAGE); return null; }
         return { treasury: data.treasury, character: data.character, xp: data.xp ?? 0, level: data.level ?? 1, _saveVersion: data._saveVersion, ...(data.stores ? { stores: data.stores } : {}) };
     } catch {
         alert(AMBIGUOUS_ACTION_MESSAGE);
@@ -175,15 +218,18 @@ export async function postClanUpgradePurchase(
     playerName: string,
     clan: string,
     upgradeKey: string,
+    expectedLevel?: number,
 ): Promise<{ upgrades: Record<string, number>; treasury: Record<string, unknown> } | null> {
     try {
-        const res = await fetch("/api/clan/upgrade/purchase", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, clan, upgradeKey }),
-        });
+        const res = await postGroupAction("/api/clan/upgrade/purchase", { playerName, clan, upgradeKey, expectedLevel });
         const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; upgrades?: Record<string, number>; treasury?: Record<string, unknown> };
-        if (!res.ok || !data.ok || !data.upgrades || !data.treasury) { alert(data.error || AMBIGUOUS_ACTION_MESSAGE); return null; }
+        if (!res.ok || data?.ok !== true || !data.upgrades || !data.treasury
+            || !wholeBalance(data.upgrades[upgradeKey]) || data.upgrades[upgradeKey] < 1 || data.upgrades[upgradeKey] > CLAN_UPGRADE_MAX_LEVEL
+            || (expectedLevel !== undefined && data.upgrades[upgradeKey] !== expectedLevel + 1)
+            || !wholeBalance(data.treasury.ryo) || !wholeBalance(data.treasury.warSupply)) {
+            alert(data?.error || AMBIGUOUS_ACTION_MESSAGE);
+            return null;
+        }
         return { upgrades: data.upgrades, treasury: data.treasury };
     } catch {
         alert(AMBIGUOUS_ACTION_MESSAGE);
@@ -196,27 +242,65 @@ export async function postClanUpgradePurchase(
 // verifies the target, and credits the shared treasury + clan XP under a lock
 // with a single-use latch. GET lists already-claimed missions so the UI can
 // hide the button.
-export async function fetchClaimedClanMissions(clan: string): Promise<string[]> {
+export type ClanMissionBoard = {
+    clan: string;
+    weekKey?: string;
+    claimed: string[];
+    paidThisWeek: string[];
+    pending: string[];
+    progressSinceClaim: Partial<Record<string, number>>;
+};
+
+const missionKeys = (value: unknown): value is string[] => Array.isArray(value) && value.every(key => typeof key === "string");
+
+export async function fetchClanMissionBoard(clan: string): Promise<ClanMissionBoard | null> {
     try {
-        const res = await fetch(`/api/clan/mission/claim?clan=${encodeURIComponent(clan)}`);
-        const data = await res.json().catch(() => ({})) as { claimed?: string[] };
-        return Array.isArray(data.claimed) ? data.claimed : [];
-    } catch { return []; }
+        const res = await fetch(`/api/clan/mission/claim?clan=${encodeURIComponent(clan)}`, { signal: AbortSignal.timeout(15_000) });
+        const data = await res.json() as Partial<ClanMissionBoard> & { ok?: boolean };
+        if (!res.ok || data?.ok !== true || !missionKeys(data.claimed)) return null;
+        // The older listing includes temporarily unavailable goals.
+        const { weekKey, claimed, paidThisWeek = claimed, pending = [], progressSinceClaim = {} } = data;
+        if (!missionKeys(paidThisWeek) || !missionKeys(pending)
+            || (weekKey !== undefined && (typeof weekKey !== "string" || !weekKey))
+            || !progressSinceClaim || typeof progressSinceClaim !== "object" || Array.isArray(progressSinceClaim)
+            || Object.values(progressSinceClaim).some(n => typeof n !== "number" || !Number.isSafeInteger(n) || n < 0)) return null;
+        return { clan, weekKey, claimed, paidThisWeek, pending, progressSinceClaim };
+    } catch { return null; }
 }
+
+export async function fetchClaimedClanMissions(clan: string): Promise<string[]> {
+    return (await fetchClanMissionBoard(clan))?.claimed ?? [];
+}
+
+type ClanMissionClaim = {
+    treasury: Record<string, unknown>;
+    xp: number;
+    level: number;
+    claimed: string[];
+    paidThisWeek: string[];
+    character?: Character;
+    _saveVersion?: number;
+};
+
 export async function postClanMissionClaim(
     playerName: string,
     clan: string,
     missionKey: string,
-): Promise<{ treasury: Record<string, unknown>; xp: number; level: number; claimed: string[]; character?: Character; _saveVersion?: number } | null> {
+    weekKey?: string,
+): Promise<ClanMissionClaim | null> {
     try {
-        const res = await fetch("/api/clan/mission/claim", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, clan, missionKey }),
-        });
-        const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; treasury?: Record<string, unknown>; xp?: number; level?: number; claimed?: string[]; character?: Character; _saveVersion?: number };
-        if (!res.ok || !data.ok || !data.treasury) { alert(data.error || AMBIGUOUS_ACTION_MESSAGE); return null; }
-        return { treasury: data.treasury, xp: data.xp ?? 0, level: data.level ?? 1, claimed: Array.isArray(data.claimed) ? data.claimed : [], character: data.character, _saveVersion: data._saveVersion };
+        const res = await postGroupAction("/api/clan/mission/claim", { playerName, clan, missionKey, weekKey });
+        const data = await res.json().catch(() => ({})) as ClanMissionClaim & { ok?: boolean; error?: string; missionKey?: string; weekKey?: string };
+        const paidThisWeek = data.paidThisWeek === undefined ? data.claimed : data.paidThisWeek;
+        if (!res.ok || data.ok !== true || data.missionKey !== missionKey || (weekKey && data.weekKey !== weekKey)
+            || !data.treasury || typeof data.treasury !== "object" || Array.isArray(data.treasury)
+            || !Number.isSafeInteger(data.level) || data.level < 1 || !Number.isSafeInteger(data.xp) || data.xp < 0
+            || !missionKeys(data.claimed) || !data.claimed.includes(missionKey) || !missionKeys(paidThisWeek) || !paidThisWeek.includes(missionKey)
+            || ((data.character !== undefined || data._saveVersion !== undefined) && !confirmedEconomySave(data, playerName))) {
+            alert(data.error || AMBIGUOUS_ACTION_MESSAGE);
+            return null;
+        }
+        return { treasury: data.treasury, xp: data.xp, level: data.level, claimed: data.claimed, paidThisWeek, character: data.character, _saveVersion: data._saveVersion };
     } catch {
         alert(AMBIGUOUS_ACTION_MESSAGE);
         return null;
@@ -246,26 +330,26 @@ export async function postClanExchangePurchase(
     // A background continuation may only submit the exact retained request.
     if (recoveryRequestId !== undefined && intent?.requestId !== recoveryRequestId) return null;
     try {
-        const res = await fetch("/api/clan/exchange/purchase", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, clan, itemId, ...(intent ? {requestId: intent.requestId} : {}) }),
-        });
+        const res = await postGroupAction("/api/clan/exchange/purchase", { playerName, clan, itemId, ...(intent ? {requestId: intent.requestId} : {}) });
         const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; code?: string } & Partial<ClanExchangePurchaseResponse>;
-        if (!res.ok || !data.ok || !data.character) {
-            if (data.code && ['REQUEST_EXPIRED','INVALID_REQUEST_ID','INTENT_CONFLICT'].includes(data.code)) intent?.complete();
-            if (recoveryRequestId === undefined) alert(data.error || AMBIGUOUS_ACTION_MESSAGE);
+        if (!res.ok || data?.ok !== true || !data.character || !confirmedEconomySave(data, playerName)
+            || !data.item || data.item.id !== itemId || !wholeBalance(data.purchaseCount) || !data.purchaseCount || !wholeBalance(data.remaining)) {
+            if (!res.ok && data?.code && ['REQUEST_EXPIRED','INVALID_REQUEST_ID','INTENT_CONFLICT'].includes(data.code)) intent?.complete();
+            if (recoveryRequestId === undefined) alert(data?.error || AMBIGUOUS_ACTION_MESSAGE);
             return null;
         }
         intent?.complete();
+        // The save pays the purchase. A damaged optional reveal must not reopen it.
+        const reveal = data.reveal;
         return {
             character: data.character,
             clan: data.clan,
-            item: data.item ?? {},
-            purchaseCount: data.purchaseCount ?? 0,
-            remaining: data.remaining ?? 0,
+            item: data.item,
+            purchaseCount: data.purchaseCount,
+            remaining: data.remaining,
             _saveVersion: data._saveVersion,
-            reveal: data.reveal,
+            reveal: reveal?.kind === "item" && [reveal.itemId, reveal.name, reveal.rarity, reveal.slot]
+                .every(value => typeof value === "string" && value.trim()) ? reveal : undefined,
         };
     } catch {
         if (recoveryRequestId === undefined) alert(AMBIGUOUS_ACTION_MESSAGE);
@@ -273,70 +357,44 @@ export async function postClanExchangePurchase(
     }
 }
 
-// Server-authoritative clan kick (api/clan/kick.ts): removes the member from the
-// shared clan record AND clears their character.clan on their own save (the
-// cross-save write the client can't do, which is why a blob-only "kick" doesn't
-// stick). Leadership-only, enforced server-side. Returns the updated member
-// list on success, or null on failure (alerts the actor).
-/**
- * Server-authoritative "leave clan". Replaces a two-write client flow whose
- * roster removal was best-effort (`.catch(() => {})`), so a failed write left a
- * ghost member on the roster. It also promotes a successor when the FOUNDER
- * leaves — otherwise the clan kept a founder who was no longer in it, and
- * dissolution, doctrine and seal-pool distribution became unreachable for
- * everyone still there.
- */
-export async function postClanLeave(
-    playerName: string,
-    clan: string,
-): Promise<{ members: Array<Record<string, unknown>>; newFounder: string | null; character: Record<string, unknown> | null; _saveVersion: number } | null> {
-    try {
-        const res = await fetch("/api/clan/leave", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, clan }),
-        });
-        const data = await res.json().catch(() => ({})) as {
-            ok?: boolean; error?: string;
-            members?: Array<Record<string, unknown>>;
-            newFounder?: string | null;
-            character?: Record<string, unknown> | null;
-            _saveVersion?: number;
-        };
-        if (!res.ok || !data.ok || !data.members) {
-            alert(data.error || "Couldn't leave the clan. Please try again.");
-            return null;
-        }
-        return {
-            members: data.members,
-            newFounder: data.newFounder ?? null,
-            character: data.character ?? null,
-            _saveVersion: Number(data._saveVersion ?? 0),
-        };
-    } catch {
-        alert("Couldn't leave the clan. Please try again.");
-        return null;
+// The requesting screen owns any error message. It can be closed or showing a
+// different character by the time the roster and save arrive.
+type ClanDeparture = {
+    ok?: boolean; error?: string; members?: Array<{ name: string }>;
+    character?: Character; _saveVersion?: number;
+    succession?: string; newFounder?: string | null;
+};
+
+async function removeClanMember(playerName: string, clan: string, targetName?: string) {
+    const fallback = "The clan server didn't confirm the change. Reopen the hall to check membership.";
+    const res = await postGroupAction(targetName ? "/api/clan/kick" : "/api/clan/leave", { playerName, clan, targetName }).catch(() => null);
+    const data = await res?.json().catch(() => null) as ClanDeparture | null;
+    const removed = playerSlug(targetName ?? playerName);
+    if (!res?.ok || data?.ok !== true || data.error || !Array.isArray(data.members)
+        || data.members.some(m => typeof m?.name !== "string" || !playerSlug(m.name) || playerSlug(m.name) === removed)) {
+        throw new Error(typeof data?.error === "string" && data.error || fallback);
     }
+    return { ...data, members: data.members };
 }
 
-export async function postClanKick(
-    playerName: string,
-    clan: string,
-    targetName: string,
-): Promise<{ members: Array<Record<string, unknown>> } | null> {
-    try {
-        const res = await fetch("/api/clan/kick", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, clan, targetName }),
-        });
-        const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; members?: Array<Record<string, unknown>> };
-        if (!res.ok || !data.ok || !data.members) { alert(data.error || "Couldn't remove that member. Please try again."); return null; }
-        return { members: data.members };
-    } catch {
-        alert("Couldn't remove that member. Please try again.");
-        return null;
+export async function postClanLeave(playerName: string, clan: string) {
+    const data = await removeClanMember(playerName, clan);
+    const founder = data.newFounder;
+    const validSuccession = data.succession === "succeeded"
+        ? typeof founder === "string" && data.members.some(m => m.name === founder)
+        : (data.succession === "clan-empty" || data.succession === "not-founder") && founder === null;
+    if (!validSuccession || !hasPlayerSave(data, playerName) || data._saveVersion <= 0
+        || (data.character.clan != null && (typeof data.character.clan !== "string" || clanSlug(data.character.clan) === clanSlug(clan)))) {
+        throw new Error("Could not confirm the saved membership. Refresh the game to check.");
     }
+    return { character: data.character, _saveVersion: data._saveVersion, newFounder: founder };
+}
+
+export async function postClanKick(playerName: string, clan: string, targetName: string) {
+    if (!playerSlug(targetName) || playerSlug(playerName) === playerSlug(targetName)) throw new Error("Select another clan member.");
+    const { members } = await removeClanMember(playerName, clan, targetName);
+    if (!members.some(m => playerSlug(m.name) === playerSlug(playerName))) throw new Error("Reopen the hall to check your membership.");
+    return { members };
 }
 
 type TreasuryDonationBody =

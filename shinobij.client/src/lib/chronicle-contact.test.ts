@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import { playChronicleMonsterClash } from "./chronicle-clash";
 import { callOnlySummonBlocker, CHRONICLE_CARD_CATALOG, getChronicleCard, projectMatchForViewer, tributeCountForLevel } from "../../../shared/chronicle-duel";
+import { playChronicleDirectStrike } from "./chronicle-direct-strike";
 import { cardPose } from "./chronicle-flight";
 import { departureFor } from "./chronicle-contact";
 import { drawChronicleFrame, type ChronicleFrame } from "./chronicle-choreography";
@@ -340,4 +342,110 @@ test("a later Flip Summon gets its own public entrance exactly once", () => {
     assert.deepEqual(beat.arrivals?.map(a => a.card.id), ["tc-01"]);
     assert.equal(beat.tone, "summon");
   }
+});
+
+function contactTable(t: TestContext) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const particles = new Set<object>();
+  function target() {
+    const classes = new Set<string>();
+    return {
+      classes, isConnected: true, offsetWidth: 600, offsetHeight: 480,
+      getBoundingClientRect: () => ({ left: 20, top: 40, width: 80, height: 100 }),
+      classList: { add: (key: string) => classes.add(key), remove: (key: string) => classes.delete(key) },
+      style: { setProperty() {} }, querySelector: (_: string): unknown => null,
+    };
+  }
+  const defender = target(), mat = target();
+  const table = { ...target(), appendChild: (node: object) => particles.add(node) };
+  table.querySelector = () => mat;
+  const source = { ...target(), dataset: {}, closest: () => table };
+  const view = { hidden: false, documentElement: { classList: { contains: () => false } },
+    createElement: () => ({ style: { setProperty() {} }, setAttribute() {}, append() {}, remove() { particles.delete(this); } }) };
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const oldDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { matchMedia: () => ({ matches: false }), setTimeout, clearTimeout } });
+  Object.defineProperty(globalThis, "document", { configurable: true, value: view });
+  t.after(() => {
+    if (oldWindow) Object.defineProperty(globalThis, "window", oldWindow); else Reflect.deleteProperty(globalThis, "window");
+    if (oldDocument) Object.defineProperty(globalThis, "document", oldDocument); else Reflect.deleteProperty(globalThis, "document");
+  });
+  const strike = (controller: AbortController) => playChronicleDirectStrike(
+    source as unknown as HTMLElement, defender as unknown as HTMLElement, controller.signal);
+  const clash = (controller: AbortController) => playChronicleMonsterClash(
+    source as unknown as HTMLElement, defender as unknown as HTMLElement, "Fire", "standard", controller.signal);
+  return { source, defender, mat, particles, view, strike, clash };
+}
+
+test("direct hits stop on cancellation and cannot interrupt a newer strike", t => {
+  const { source, defender, mat, particles, view, strike } = contactTable(t);
+  const first = new AbortController();
+  assert.equal(strike(first), 300);
+  assert.equal(particles.size, 1);
+  first.abort();
+  t.mock.timers.tick(301);
+  assert.equal(defender.classes.has("fx-direct-hit"), false);
+  assert.equal(mat.classes.has("impact"), false);
+  assert.equal(particles.size, 0);
+  assert.equal(strike(first), 0);
+
+  const old = new AbortController(), latest = new AbortController();
+  strike(old);
+  t.mock.timers.tick(120);
+  strike(latest);
+  old.abort();
+  assert.ok(source.classes.has("fx-direct-lunge"));
+  t.mock.timers.tick(299);
+  assert.equal(defender.classes.size, 0);
+  t.mock.timers.tick(1);
+  assert.ok(defender.classes.has("fx-direct-hit"));
+  assert.ok(mat.classes.has("impact"));
+  t.mock.timers.tick(950);
+  assert.equal(particles.size + mat.classes.size + source.classes.size + defender.classes.size, 0);
+
+  strike(new AbortController());
+  source.isConnected = false;
+  t.mock.timers.tick(300);
+  assert.equal(particles.size + defender.classes.size + mat.classes.size, 0);
+  source.isConnected = true;
+  strike(new AbortController());
+  view.hidden = true;
+  t.mock.timers.tick(300);
+  assert.equal(particles.size + defender.classes.size + mat.classes.size, 0);
+  assert.equal(strike(new AbortController()), 0);
+});
+
+test("leaving a monster clash stops its lunge, impact, pulse and board shake", t => {
+  const { source, defender, mat, particles, clash } = contactTable(t);
+  const first = new AbortController();
+  const delay = clash(first);
+  assert.ok(delay > 0 && source.classes.has("fx-clash"));
+  first.abort();
+  assert.equal(source.classes.size, 0);
+  t.mock.timers.tick(delay);
+  assert.equal(particles.size, 0);
+  assert.equal(clash(first), 0);
+
+  const second = new AbortController();
+  t.mock.timers.tick(clash(second));
+  assert.equal(particles.size, 1);
+  assert.ok(defender.classes.has("fx-clash-hit"));
+  assert.ok(mat.classes.has("impact"));
+  second.abort();
+  assert.equal(particles.size + mat.classes.size + source.classes.size + defender.classes.size, 0);
+});
+
+test("a board shake lasts through the latest attack even when the previous one was a different kind", t => {
+  const { mat, particles, strike, clash } = contactTable(t);
+  const hit = new AbortController();
+  t.mock.timers.tick(strike(hit));
+  t.mock.timers.tick(clash(new AbortController()));
+  hit.abort();
+  assert.ok(mat.classes.has("impact"));
+  t.mock.timers.tick(449);
+  assert.ok(mat.classes.has("impact"));
+  t.mock.timers.tick(1);
+  assert.equal(mat.classes.size, 0);
+  t.mock.timers.tick(1500);
+  assert.equal(particles.size, 0);
 });

@@ -10,6 +10,9 @@ process.env.SESSION_SECRET = 'compact-story-preview-test-secret';
 
 test('a private versioned Compact case can extract once through real combat and state handlers', async () => {
     type Handler = (req: ApiRequest, res: ApiResponse) => Promise<unknown>;
+    // Load the browser validator at test time without adding the client to the server build.
+    const specifier = '../../shinobij.client/src/features/compact/compact-client.js';
+    const { isCompactReply }: { isCompactReply(value: unknown, name: string, command: boolean): boolean } = await import(specifier);
     const { default: compactHandler, parseCompactCommand } = await import('./compact.js');
     const compact = compactHandler as unknown as Handler;
     const combat = (await import('../solo-pve/action.js')).default as unknown as Handler;
@@ -49,10 +52,12 @@ test('a private versioned Compact case can extract once through real combat and 
     assert.equal(parseCompactCommand({ type: 'battle-ended', id: 'arbitrary', won: true }), null);
     const first = await send(compact, 'GET');
     assert.equal(first.status, 200);
+    assert.ok(isCompactReply(first.body, owner, false));
     let state = first.body.case;
     async function change(command: Record<string, unknown>, revision = state.revision) {
         const reply = await send(compact, 'POST', { command, revision });
         assert.equal(reply.status, 200, JSON.stringify(reply.body));
+        assert.ok(isCompactReply(reply.body, owner, true), 'The Logbook can confirm ' + command.type);
         state = reply.body.case;
         return reply.body;
     }

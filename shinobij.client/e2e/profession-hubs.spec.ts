@@ -158,8 +158,9 @@ test('hospital treatments identify each patient and distinguish waiting, success
         }
         await pending;
         const version = runtime.currentVersion() + 1;
-        runtime.commitServerCharacter({ ...character, professionXp: 3090 }, version);
-        await route.fulfill({ json: { xpGained: 90, professionXp: 3090, professionRank: 5, _saveVersion: version } });
+        runtime.commitServerCharacter({ ...character, chakra: 8980, professionXp: 3090 }, version);
+        // The ward only shows a receipt for the server's full reply to this request.
+        await route.fulfill({ json: { ok: true, kind: 'healer', requestId: route.request().postDataJSON().requestId, xpGained: 90, chakraCost: 20, professionXp: 3090, professionRank: 5, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'hospital');
     const ward = page.locator('.hospital-roster-panel');
@@ -229,7 +230,7 @@ test('healer can treat a worldwide patient and receives a visible receipt', asyn
         await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter({ ...character, chakra: 8980, professionXp: 100090 }, version);
-        await route.fulfill({ json: { xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, kind: 'healer', requestId: route.request().postDataJSON().requestId, xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'professions');
     const action = page.getByRole('button', { name: 'Heal ally', exact: true });
@@ -329,7 +330,7 @@ test('healer retries a failed request with the same receipt ID and clears pendin
         await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter({ ...character, chakra: 8980, professionXp: 100090 }, version);
-        await route.fulfill({ json: { xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, kind: 'healer', requestId: route.request().postDataJSON().requestId, xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'professions');
     await page.getByRole('button', { name: 'Heal ally', exact: true }).click();
@@ -348,16 +349,78 @@ test('healer retries a failed request with the same receipt ID and clears pendin
     await expect(page.locator('.ph-metric').filter({ hasText: 'Chakra available' }).locator('dd')).toHaveText('8,980');
 });
 
+test('a new injury returns to the worldwide list and an uncertain heal keeps its receipt', async ({ page }) => {
+    await page.clock.install();
+    const { runtime, character } = await boot(page, 'healer', { professionRank: 10, professionXp: 100_000 });
+    let hp = 100;
+    await page.route('**/api/player/injured-villagers?*', route => route.fulfill({ json: {
+        injured: [{ name: 'WoundedAlly', level: 25, hp, maxHp: 1000, hospitalized: false }],
+    } }));
+    const ids: string[] = [];
+    await page.route('**/api/player/heal', async route => {
+        const { requestId } = route.request().postDataJSON();
+        ids.push(requestId);
+        if (ids.length === 1) return route.fulfill({ json: {} });
+        const version = runtime.currentVersion() + 1;
+        runtime.commitServerCharacter({ ...character, chakra: 8980, professionXp: 100090 }, version);
+        await route.fulfill({ json: { ok: true, kind: 'healer', requestId, xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: version } });
+    });
+    await expectUiAuditBoot(page, runtime, 'professions');
+    const heal = page.getByRole('button', { name: 'Heal ally', exact: true });
+    await heal.click();
+    await expect(page.getByText(/Your heal could not be confirmed/)).toBeVisible();
+    await expect(page.locator('.ph-heal-receipt')).toHaveCount(0);
+    await heal.click();
+    await expect(page.locator('.ph-heal-receipt')).toContainText('Healed WoundedAlly');
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+    await expect(heal).toHaveCount(0);
+    hp = 250;
+    await page.clock.fastForward(25_000);
+    await expect(heal).toBeEnabled();
+});
+
 test('a stale healing response cannot overwrite current progress or leave a stuck spinner', async ({ page }) => {
     const { runtime } = await boot(page, 'healer', { professionRank: 10, professionXp: 100_000 });
     await page.route('**/api/player/injured-villagers?*', route => route.fulfill({ json: { injured: [{ name: 'WoundedAlly', level: 25, hp: 100, maxHp: 1000, hospitalized: false }] } }));
-    await page.route('**/api/player/heal', route => route.fulfill({ json: { xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: 0 } }));
+    await page.route('**/api/player/heal', route => route.fulfill({ json: { ok: true, kind: 'healer', requestId: route.request().postDataJSON().requestId, xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: 0 } }));
     await expectUiAuditBoot(page, runtime, 'professions');
     await page.getByRole('button', { name: 'Heal ally', exact: true }).click();
     await expectWardReply(page.getByText('A newer save is already active. Reopen the ward to refresh.'));
     await expect(page.getByRole('button', { name: 'Heal ally', exact: true })).toBeEnabled();
     await expect(page.locator('.ph-metric').filter({ hasText: 'Chakra available' }).locator('dd')).toHaveText('9,000');
     await expect(page.locator('.ph-heal-receipt')).toHaveCount(0);
+});
+
+test('clan escort recovers its status without repeating a trade on a damaged reply', async ({ page }) => {
+    const { runtime } = await boot(page, 'petTamer', { clan: 'Dawn Guard' });
+    let offline = true, offered = false, offers = 0;
+    await page.route('**/api/clan/pet-escort/list?*', route => route.fulfill(offline
+        ? { status: 503, json: {} }
+        : { json: { clanName: 'Dawn Guard', escorters: offered ? ['auditninja'] : [] } }));
+    await page.route('**/api/clan/pet-escort/offer', route => {
+        offers++;
+        offered = true;
+        return route.fulfill({ json: {} });
+    });
+    await page.route('**/api/clan/pet-escort/cancel', route => {
+        offered = false;
+        return route.fulfill({ json: { ok: true } });
+    });
+    await expectUiAuditBoot(page, runtime, 'pets');
+    await page.getByRole('button', { name: /Growth & training/ }).click();
+    const retry = page.getByRole('button', { name: 'Check escort status' });
+    const offer = page.getByRole('button', { name: 'Offer escort (1h)' });
+    await expect(retry).toBeVisible();
+    offline = false;
+    await retry.click();
+    await offer.click();
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await page.getByRole('button', { name: 'Cancel escort offer' }).click();
+    await expect(offer).toBeEnabled();
+    expect(offers).toBe(1);
 });
 
 test('daily orders recover cleanly after a temporary server failure', async ({ page }) => {

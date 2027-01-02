@@ -5,9 +5,10 @@ import { kv } from '../_storage.js';
 import { resolveNaturalWanderer } from '../sector/_wanderer-encounter.js';
 import { QUEST_BOOK, finalStageIndex, parseQuestbookSeal, questStage, stageTimerMs } from '../sector/_questbook.js';
 import { STORY_RECKONINGS, ownedItemCount, parseStoryReckoningSeal } from '../sector/_story-reckoning.js';
-import { findBounty, normalizeBoard } from '../pvp/_bounty.js';
+import { bountyExpired, findBounty, normalizeBoard } from '../pvp/_bounty.js';
 import { CONTRACT_HUNTER_COOLDOWN_MS, contractHunterCooldownKey, deriveContractHunter } from '../../shared/contract-hunter.js';
 import { huntMissionById } from './_mission-catalog.js';
+import { clampHuntQuality, huntQualityTier } from '../../shared/hunt-opening.js';
 import { huntFormationFor } from './_hunt-trail.js';
 import { savedCurrentSector } from './_mission-progress-receipt.js';
 import { loadAiFightProfile, type AiFightProfile } from './_ai-fight-encounter.js';
@@ -35,7 +36,7 @@ import { holdoutFightStart } from '../world/_bandit-holdout.js';
 import { masterFightStart } from '../world/_wandering-master.js';
 import { weeklyOpFightStart } from '../world/_weekly-operation.js';
 import { coastPatrolFightStart, coastPatrolName, coastPatrolStanding } from '../coast/_patrols.js';
-import { ordinaryWandererEncounter, parseWandererId, WANDERER_MAX_INDEX, WANDERER_NIGHT_INDEX } from '../../shared/wanderer-roster.js';
+import { banditAmbushReady, ordinaryWandererEncounter, parseWandererId, WANDERER_MAX_INDEX, WANDERER_NIGHT_INDEX } from '../../shared/wanderer-roster.js';
 import { ROAD_NEMESIS_NAME, roadNemesisPresentAt, roadNemesisTier, roadNemesisTitle } from '../../shared/road-nemesis.js';
 import { riftSealOf, riftSpawnCombatLevel, type RiftSealView } from '../../shared/wanderer-extra-slots.js';
 import { parseRiftQuestSeal } from '../sector/_rift-quest.js';
@@ -47,6 +48,7 @@ import { narrativeGroupFor } from '../../shared/narrative-groups.js';
 import { worldModePortrait } from '../../shared/world-mode-portrait.js';
 import {
     isWorldAiFightKind,
+    worldContextWinProofCount,
     type WorldAiFightActivePointer,
     type WorldAiFightContext,
     type WorldAiFightPendingChain,
@@ -235,17 +237,7 @@ export function sameWorldAiFightRequest(a: WorldAiFightRequest, b: WorldAiFightR
         && (a.encounterId ?? '') === (b.encounterId ?? '');
 }
 
-export function worldContextWinProofCount(
-    character: Record<string, unknown>,
-    expected: { kind: 'questbook-boss' | 'story-reckoning'; sourceId: string; stage: number; sealVersion: string },
-): number {
-    const wins = Array.isArray(character.worldAiContextWins) ? character.worldAiContextWins as Array<Record<string, unknown>> : [];
-    return wins.filter((entry) => entry.kind === expected.kind
-        && entry.sourceId === expected.sourceId
-        && Number(entry.stage) === expected.stage
-        && String(entry.sealVersion ?? '') === expected.sealVersion
-        && typeof entry.proofId === 'string' && entry.proofId.length > 0).length;
-}
+export { worldContextWinProofCount };
 
 /** Advance the durable Quest Book / Story Reckoning seal from the exact sealed
  * world-boss proof. Called inside report-ai-fight's payout save mutation so a
@@ -340,6 +332,13 @@ export function worldAiChainKey(playerName: string, kind: string, sourceId: stri
     return `world-ai-chain:${playerName}:${kind}:${sourceId}`;
 }
 
+/** Both the map and the encounter gate use the original receipt time, even after a delayed retry. */
+export function worldAiBountyWindow(settledAt: number, now = Date.now()): { until: number; ex: number } | null {
+    const until = settledAt + CONTRACT_HUNTER_COOLDOWN_MS;
+    if (!Number.isSafeInteger(until) || until <= now) return null;
+    return { until, ex: Math.ceil((until - now) / 1000) };
+}
+
 export function worldAiBountyCooldownKey(playerName: string, sourceId: string): string {
     return contractHunterCooldownKey(playerName, sourceId);
 }
@@ -358,7 +357,15 @@ export async function reserveWorldAiChainStage(playerName: string, context: Worl
     const key = worldAiChainKey(playerName, context.kind, context.sourceId);
     const existing = cleanWorldAiChainLease(await store.get(key));
     if (context.stage === 0) {
-        if (existing?.status === 'active') throw new Error('world-chain-already-active');
+        if (existing?.status === 'active') {
+            // The first encounter can expire while its longer-lived wave marker remains.
+            // No completed or extended fight may be replaced by this cleanup.
+            const abandoned = existing.nextStage === 0 && existing.inFlightStage === 0 && !existing.lastProofId
+                && Number.isSafeInteger(existing.createdAt)
+                && Date.now() - existing.createdAt >= WORLD_AI_ACTIVE_TTL_SECONDS * 1000
+                && !await store.get(worldAiActiveKey(playerName));
+            if (!abandoned) throw new Error('world-chain-already-active');
+        }
         const lease: WorldAiChainLease = {
             playerName, chainId: context.chainId, kind: context.kind, sourceId: context.sourceId,
             sector: context.sector, nextStage: 0, inFlightStage: 0, status: 'active', createdAt: Date.now(),
@@ -396,8 +403,9 @@ export async function repairWorldAiChainForPending(
 ): Promise<void> {
     const request = pending.request;
     const stage = request.stage;
+    const priorWin = worldChainWin(character, request, request.chainId, stage - 1);
     if ((request.kind !== 'wanderer-ambush' && request.kind !== 'hunt-pack')
-        || stage <= 0 || !chainWinExists(character, request, request.chainId, stage - 1)) {
+        || stage <= 0 || !priorWin) {
         throw new Error('world-chain-proof-missing');
     }
     const key = worldAiChainKey(playerName, request.kind, request.sourceId);
@@ -406,9 +414,6 @@ export async function repairWorldAiChainForPending(
         || existing.sourceId !== request.sourceId || existing.sector !== request.sector)) {
         throw new Error('world-chain-cursor-mismatch');
     }
-    const priorWin = (Array.isArray(character.worldAiChainWins) ? character.worldAiChainWins as Array<Record<string, unknown>> : [])
-        .find((entry) => entry.chainId === request.chainId && Number(entry.stage) === stage - 1
-            && entry.kind === request.kind && entry.sourceId === request.sourceId && Number(entry.sector) === request.sector);
     const repaired: WorldAiChainLease = {
         playerName,
         chainId: request.chainId,
@@ -418,7 +423,7 @@ export async function repairWorldAiChainForPending(
         nextStage: stage,
         inFlightStage: null,
         status: 'active',
-        lastProofId: typeof priorWin?.proofId === 'string' ? priorWin.proofId : existing?.lastProofId,
+        lastProofId: typeof priorWin.proofId === 'string' ? priorWin.proofId : existing?.lastProofId,
         createdAt: existing?.createdAt ?? pending.createdAt,
     };
     if (!existing || existing.status !== 'active' || existing.nextStage !== stage || existing.inFlightStage !== null) {
@@ -432,11 +437,16 @@ export async function settleWorldAiChainStage(
     outcome: 'win' | 'loss' | 'draw' | 'forfeit' | 'unknown',
     proofId: string,
     store: WorldAiChainStore = kv,
+    replayed = false,
 ): Promise<void> {
     if ((context.kind !== 'wanderer-ambush' && context.kind !== 'hunt-pack') || !context.chainId) return;
     const key = worldAiChainKey(playerName, context.kind, context.sourceId);
     const existing = cleanWorldAiChainLease(await store.get(key));
     if (existing?.lastProofId === proofId) return;
+    // Only a server-confirmed save receipt may acknowledge a superseded wave.
+    // If this wave is still in flight, finish the interrupted settlement below.
+    if (replayed && (!existing || existing.chainId !== context.chainId
+        || existing.status === 'closed' || existing.nextStage > context.stage)) return;
     if (!existing || existing.status !== 'active' || existing.chainId !== context.chainId
         || existing.sector !== context.sector || existing.inFlightStage !== context.stage) {
         throw new Error('world-chain-settlement-cursor-mismatch');
@@ -532,15 +542,44 @@ function questChoiceBonus(id: string, choices?: Record<string, string>): number 
     return total;
 }
 
-function chainWinExists(character: Record<string, unknown>, request: Pick<WorldAiFightRequest, 'kind' | 'sourceId' | 'sector'>, chainId: string, stage: number): boolean {
-    const wins = Array.isArray(character.worldAiChainWins) ? character.worldAiChainWins : [];
-    return wins.some((raw) => {
-        const value = raw as Record<string, unknown>;
-        return value?.chainId === chainId
-            && Number(value.stage) === stage
-            && value.kind === request.kind
-            && value.sourceId === request.sourceId
-            && Number(value.sector) === request.sector;
+type ChainLocation = Pick<WorldAiFightRequest, 'kind' | 'sourceId' | 'sector'>;
+
+function worldChainWin(character: Record<string, unknown>, request: ChainLocation, chainId: string, stage: number) {
+    const wins = Array.isArray(character.worldAiChainWins) ? character.worldAiChainWins as Record<string, unknown>[] : [];
+    return wins.find(entry => entry?.chainId === chainId
+        && (entry.stage === stage || entry.stage === String(stage))
+        && entry.kind === request.kind && entry.sourceId === request.sourceId
+        && Number(entry.sector) === request.sector);
+}
+
+// Recovery and the reward claim must agree about the stages actually won.
+// In particular, a missing stage cannot count as the first (zero) wave.
+export function completedWorldChain(character: Record<string, unknown>, request: ChainLocation, chainId: string): boolean {
+    const stages = request.kind === 'wanderer-ambush' ? 4 : request.kind === 'hunt-pack' ? 3 : 0;
+    for (let stage = 0; stage < stages; stage++) {
+        if (!worldChainWin(character, request, chainId, stage)) return false;
+    }
+    return stages > 0;
+}
+
+// Daily-capped ambush rewards can stay pending until tomorrow. Later hunts
+// share this 40-win history and must leave the four outstanding proofs intact.
+function winsBeforeNextWave(character: Record<string, unknown>): Record<string, unknown>[] {
+    const wins = Array.isArray(character.worldAiChainWins) ? character.worldAiChainWins as Record<string, unknown>[] : [];
+    if (wins.length < 40) return wins;
+    const pending = cleanWorldAiPendingOutcome(character.worldAiPendingOutcome);
+    if (!pending) return wins.slice(-39);
+    const ambush = { kind: 'wanderer-ambush' as const, sourceId: pending.sourceId, sector: pending.sector };
+    const reserved = new Set<Record<string, unknown>>();
+    for (let stage = 0; stage < 4; stage++) {
+        const win = worldChainWin(character, ambush, pending.chainId, stage);
+        if (win) reserved.add(win);
+    }
+    let drop = wins.length - 39;
+    return wins.filter(win => {
+        if (drop <= 0 || reserved.has(win)) return true;
+        drop--;
+        return false;
     });
 }
 
@@ -551,9 +590,7 @@ export function clearCompletedWorldAiPendingChain(character: Record<string, unkn
     const pending = cleanWorldAiPendingChain(character.worldAiPendingChain);
     if (!pending) return character;
     const request = pending.request;
-    const stages = request.kind === 'wanderer-ambush' ? 4 : request.kind === 'hunt-pack' ? 3 : 0;
-    if (!stages || !Array.from({ length: stages }, (_, stage) => stage)
-        .every((stage) => chainWinExists(character, request, request.chainId, stage))) return character;
+    if (!completedWorldChain(character, request, request.chainId)) return character;
     return { ...character, worldAiPendingChain: null };
 }
 
@@ -564,7 +601,7 @@ function requireChain(request: WorldAiFightRequest, character: Record<string, un
         if (request.chainId) throw new Error('world-chain-unexpected-id');
         return { stage, chainId: generatedChainId };
     }
-    if (!request.chainId || !chainWinExists(character, request, request.chainId, stage - 1)) throw new Error('world-chain-proof-missing');
+    if (!request.chainId || !worldChainWin(character, request, request.chainId, stage - 1)) throw new Error('world-chain-proof-missing');
     return { stage, chainId: request.chainId };
 }
 
@@ -834,7 +871,7 @@ export async function buildWorldAiFightSpec(params: {
         if (Number(cooldown?.until) > now) throw new Error('world-bounty-cooldown');
         const board = normalizeBoard(await kv.get('pvp:bounties'));
         const bounty = findBounty(board, String(character.name ?? params.playerName));
-        if (!bounty) throw new Error('world-bounty-missing');
+        if (!bounty || bountyExpired(bounty, now)) throw new Error('world-bounty-missing');
         // The hunter is derived from the SHARED bounty record + this player's
         // validated level / settled sector (shared/contract-hunter.ts — the same
         // function every client in the sector renders from). Nothing in the
@@ -848,7 +885,10 @@ export async function buildWorldAiFightSpec(params: {
     }
 
     if (request.kind === 'wanderer-ambush') {
-        if (request.sourceId !== 'wanderer-ambush' || Math.floor(Number(character.robberStreak) || 0) < 5) throw new Error('world-ambush-ineligible');
+        if (request.sourceId !== 'wanderer-ambush' || !banditAmbushReady(character.robberStreak)) throw new Error('world-ambush-ineligible');
+        if (!request.stage && cleanWorldAiPendingOutcome(character.worldAiPendingOutcome)) {
+            throw new Error('Reopen the World Map to collect your previous ambush reward first. If you reached the daily limit, return after midnight UTC.');
+        }
         const chain = requireChain(request, character, 4, generatedChainId);
         const boss = chain.stage === 3;
         const name = boss ? 'Bandit Warlord' : 'Road Bandit';
@@ -889,15 +929,11 @@ export async function buildWorldAiFightSpec(params: {
         if (request.sector !== mission.targetSector) throw new Error('world-hunt-wrong-sector');
         const base = await loadAiFightProfile(mission.aiProfileId);
         if (!base) throw new Error('world-hunt-profile-missing');
-        const quality = Math.max(-3, Math.min(3, Math.floor(Number(trail.quality) || 0)));
-        const opening = quality >= 2 ? 'cornered' : quality <= -2 ? 'enraged' : 'even';
-        let profile = relevelAiProfile(base as unknown as RelevelableProfile, level, 0) as unknown as AiFightProfile;
-        if (opening === 'cornered') profile = { ...profile, hp: Math.max(1, Math.floor(Number(profile.hp) * .8)), hpFloorExempt: true };
-        if (opening === 'enraged') {
-            const stats = { ...(profile.stats as Record<string, number>) };
-            for (const key of Object.keys(stats)) stats[key] = Number(stats[key] ?? 0) + 6;
-            profile = { ...profile, stats };
-        }
+        const quality = clampHuntQuality(trail.quality);
+        const opening = huntQualityTier(quality);
+        // This template supplies proportions, not the final fighter's HP or
+        // stats. Apply the trail once to the finished target in attachHuntCombat.
+        const profile = relevelAiProfile(base as unknown as RelevelableProfile, level, 0) as unknown as AiFightProfile;
         return { profile, environment, context: { kind: request.kind, sourceId: mission.id, missionId: mission.id, huntRunId: trail.runId, sector: request.sector, stage: 0, displayName: String(profile.name ?? mission.id), finalStage: true, huntQuality: quality, huntOpening: opening, huntFormation: huntFormationFor(trail.runId, request.kind) } };
     }
 
@@ -908,15 +944,13 @@ export async function buildWorldAiFightSpec(params: {
         const stage = questStage(seal.id, seal.stage);
         const boss = stage?.bossId ? QUEST_BOSSES[stage.bossId] : null;
         if (!stage || stage.metric !== 'totalAiKills' || !stage.bossId || !boss) throw new Error('world-questbook-stage-not-fight');
-        if (worldContextWinProofCount(character, {
-            kind: 'questbook-boss', sourceId: seal.id, stage: seal.stage, sealVersion,
-        }) >= Math.max(1, Math.floor(Number(stage.count) || 1))) throw new Error('world-context-already-won');
         let levelOffset = boss.levelOffset;
         let statBonus = boss.statBonus + questChoiceBonus(seal.id, seal.choices);
         let name = boss.name;
         const completedWaves = worldContextWinProofCount(character, {
             kind: 'questbook-boss', sourceId: seal.id, stage: seal.stage, sealVersion,
         });
+        if (completedWaves >= Math.max(1, Math.floor(Number(stage.count) || 1))) throw new Error('world-context-already-won');
         if (stage.count > 1) {
             // Multi-wave authored stages (the Hollow Caravan) stay on the same
             // durable seal until every exact boss win exists. Each newly sealed
@@ -965,10 +999,10 @@ export function worldChainHealRequired(request: WorldAiFightRequest): { chainId:
 export function applyWorldChainHeal(character: Record<string, unknown>, request: WorldAiFightRequest): Record<string, unknown> {
     const required = worldChainHealRequired(request);
     if (!required) return character;
-    if (!chainWinExists(character, request, required.chainId, required.priorStage)) throw new Error('world-chain-proof-missing');
+    if (!worldChainWin(character, request, required.chainId, required.priorStage)) throw new Error('world-chain-proof-missing');
     const receipts = Array.isArray(character.worldAiChainHeals) ? character.worldAiChainHeals as Array<Record<string, unknown>> : [];
     const id = `${required.chainId}:${request.stage}`;
-    if (receipts.some((entry) => entry.id === id)) return character;
+    if (receipts.some((entry) => entry?.id === id)) return character;
     const maxHp = Math.max(1, Math.floor(Number(character.maxHp) || 1));
     const hp = Math.max(0, Math.min(maxHp, Math.floor(Number(character.hp) || 0) + Math.floor(maxHp / 3)));
     return { ...character, hp, worldAiChainHeals: [...receipts.slice(-39), { id, at: Date.now() }] };
@@ -986,6 +1020,7 @@ export function applyWorldAiFightSettlement(
     context: WorldAiFightContext,
     outcome: 'win' | 'loss' | 'draw' | 'forfeit' | 'unknown',
     proofId: string,
+    settledAt = Date.now(),
 ): Record<string, unknown> {
     const won = outcome === 'win';
     if (context.kind === 'hunt-pack' || context.kind === 'hunt-target') {
@@ -998,12 +1033,11 @@ export function applyWorldAiFightSettlement(
     // character so the World Map removes this hunter as soon as settlement ACKs
     // and still keeps it hidden after a reload.
     if (context.kind === 'bounty-hunter') {
-        const now = Date.now();
         const cooldowns = character.wandererCooldowns && typeof character.wandererCooldowns === 'object' && !Array.isArray(character.wandererCooldowns)
             ? character.wandererCooldowns as Record<string, unknown>
             : {};
         const currentUntil = Number(cooldowns[context.sourceId]) || 0;
-        next = { ...next, wandererCooldowns: { ...cooldowns, [context.sourceId]: Math.max(currentUntil, now + CONTRACT_HUNTER_COOLDOWN_MS) } };
+        next = { ...next, wandererCooldowns: { ...cooldowns, [context.sourceId]: Math.max(currentUntil, settledAt + CONTRACT_HUNTER_COOLDOWN_MS) } };
     }
 
     // The robber streak (-> bandit ambush gauntlet) belongs to the bandit gang:
@@ -1050,10 +1084,12 @@ export function applyWorldAiFightSettlement(
     }
 
     if (won && context.chainId) {
-        const wins = Array.isArray(next.worldAiChainWins) ? next.worldAiChainWins as Array<Record<string, unknown>> : [];
-        const id = `${context.chainId}:${context.stage}`;
-        if (!wins.some((entry) => entry.id === id)) {
-            next = { ...next, worldAiChainWins: [...wins.slice(-39), { id, chainId: context.chainId, stage: context.stage, kind: context.kind, sourceId: context.sourceId, sector: context.sector, proofId, at: Date.now() }] };
+        if (!worldChainWin(next, context, context.chainId, context.stage)) {
+            const win = {
+                id: `${context.chainId}:${context.stage}`, chainId: context.chainId, stage: context.stage,
+                kind: context.kind, sourceId: context.sourceId, sector: context.sector, proofId, at: Date.now(),
+            };
+            next = { ...next, worldAiChainWins: [...winsBeforeNextWave(next), win] };
         }
     }
 
@@ -1093,7 +1129,7 @@ export function applyWorldAiFightSettlement(
                 const delta = terminalWin ? 1 : -1;
                 trails[context.missionId] = {
                     ...trail,
-                    quality: Math.max(-3, Math.min(3, Math.floor(Number(trail.quality) || 0) + delta)),
+                    quality: clampHuntQuality(Math.floor(Number(trail.quality) || 0) + delta),
                     // Pack combat is a terminal detour on either outcome. A loss
                     // worsens the eventual target opening but does not strand the
                     // contract behind an unintended pack rematch.
@@ -1120,7 +1156,7 @@ export function applyWorldAiFightSettlement(
         const wins = Array.isArray(next.worldAiContextWins) ? next.worldAiContextWins as Array<Record<string, unknown>> : [];
         const sealVersion = context.sealVersion ?? '';
         const id = `${context.kind}:${context.sourceId}:${context.stage}:${sealVersion}:${proofId}`;
-        if (!wins.some((entry) => entry.proofId === proofId)) {
+        if (!wins.some((entry) => entry?.proofId === proofId)) {
             next = { ...next, worldAiContextWins: [...wins.slice(-39), { id, kind: context.kind, sourceId: context.sourceId, stage: context.stage, sealVersion, proofId, at: Date.now() }] };
         }
     }

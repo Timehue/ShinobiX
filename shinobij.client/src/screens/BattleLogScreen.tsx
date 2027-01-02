@@ -8,14 +8,14 @@
  * Nothing here polls: a finished battle does not change. The live fight keeps
  * its own low-latency log in PvpBattleScreen; this screen is the archive.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "../styles/battle-skin.css";
 import { BattleActionTimeline, type TimelineActorFilter } from "../components/BattleActionTimeline";
 import { BattleActionDetails } from "../components/BattleActionDetails";
 import { DurableBattleRoundLog } from "../components/DurableBattleRoundLog";
 import { BattleLogLine } from "../components/BattleLogLine";
-import { fetchBattleLog, isAbort, type ApiFailureKind } from "../lib/pvp-combat-log-api";
-import type { DurableActionReceipt, DurableBattleReceipt } from "../types/battle-log";
+import { fetchBattleLog, type ApiFailureKind } from "../lib/pvp-combat-log-api";
+import { battleLogParticipants, type DurableActionReceipt, type DurableBattleReceipt } from "../types/battle-log";
 
 const OUTCOME_COPY: Record<string, string> = {
     win: "Victory",
@@ -29,15 +29,6 @@ function formatWhen(ts: number): string {
     return new Date(ts).toLocaleString([], {
         month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     });
-}
-
-/** Which side the viewer fought on, derived from the receipt (never trusted input). */
-function resolveMyRole(battle: DurableBattleReceipt | null, myName: string): "p1" | "p2" | null {
-    if (!battle || !myName) return null;
-    const me = myName.trim().toLowerCase();
-    if (String(battle.p1?.name ?? "").trim().toLowerCase() === me) return "p1";
-    if (String(battle.p2?.name ?? "").trim().toLowerCase() === me) return "p2";
-    return null;
 }
 
 export function BattleLogScreen({
@@ -58,12 +49,9 @@ export function BattleLogScreen({
     const [actorFilter, setActorFilter] = useState<TimelineActorFilter>("all");
     const [hideBasic, setHideBasic] = useState(false);
     const [reloadNonce, setReloadNonce] = useState(0);
-    const abortRef = useRef<AbortController | null>(null);
 
     useEffect(() => {
-        abortRef.current?.abort();
         const ac = new AbortController();
-        abortRef.current = ac;
         // No synchronous setState here: `loading` starts true and retry() flips it
         // in its own handler, so every state write below happens after an await.
         (async () => {
@@ -81,10 +69,11 @@ export function BattleLogScreen({
                 setBattle(res.battle);
                 setEntries(res.entries);
                 setLegacyLog(res.source === "legacy-final-log" ? (res.legacyLog ?? []) : null);
-                setSelectedSeq((prev) => prev ?? res.entries[res.entries.length - 1]?.seq ?? null);
+                setSelectedSeq(prev => res.entries.some(entry => entry.seq === prev)
+                    ? prev : res.entries[res.entries.length - 1]?.seq ?? null);
                 setLoading(false);
-            } catch (err) {
-                if (isAbort(err)) return;
+            } catch {
+                if (ac.signal.aborted) return;
                 setError({ kind: "network", message: "Could not load this battle. Try again." });
                 setLoading(false);
             }
@@ -92,12 +81,12 @@ export function BattleLogScreen({
         return () => ac.abort();
     }, [battleId, reloadNonce]);
 
-    const myRole = useMemo(() => resolveMyRole(battle, playerName), [battle, playerName]);
-    const selfName = myRole === "p2" ? (battle?.p2?.name ?? playerName) : (battle?.p1?.name ?? playerName);
-    const oppName = myRole === "p2" ? (battle?.p1?.name ?? "") : (battle?.p2?.name ?? "");
+    const { myRole, selfName, oppName } = useMemo(
+        () => battleLogParticipants(battle, entries, playerName), [battle, entries, playerName],
+    );
 
     const outcome = useMemo(() => {
-        if (!battle) return "";
+        if (!battle || !myRole) return "";
         if (battle.fleedBy && battle.fleedBy === myRole) return "flee";
         if (!battle.winner || battle.winner === "draw") return "draw";
         return battle.winner === myRole ? "win" : "loss";
@@ -120,7 +109,7 @@ export function BattleLogScreen({
                     </h1>
                     {battle && (
                         <p className="bls-subtitle">
-                            vs <strong>{oppName || "—"}</strong>
+                            {myRole ? <>vs <strong>{oppName || "—"}</strong></> : <strong>{battle.p1.name} vs {battle.p2.name}</strong>}
                             <span className="bls-dot">·</span>
                             {battle.ranked ? "Ranked" : "PvP"}
                             <span className="bls-dot">·</span>

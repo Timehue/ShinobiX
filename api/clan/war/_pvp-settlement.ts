@@ -5,6 +5,8 @@ import { safeName } from '../../_utils.js';
 import { pvpSessionMayScoreClanWar, type PvpSession } from '../../pvp/session.js';
 import {
     applyFinalResult,
+    challengeEndedClanWar,
+    withChallengeLists,
     CLAN_WAR_KEY_PREFIX,
     CLAN_WAR_REMATCH_COOLDOWN_SEC,
     clanWarCooldownKey,
@@ -175,18 +177,23 @@ export async function cancelUnjoinedClanWarChallenge(session: PvpSession): Promi
     if (!session.clanWarId || !session.clanWarChallengeId) return false;
     const warKey = `${CLAN_WAR_KEY_PREFIX}${session.clanWarId}`;
     return withKvLock(warKey, async () => {
-        const war = await kv.get<ClanWar>(warKey);
-        if (!war || war.id !== session.clanWarId) return false;
-        const challenge = war.pendingChallenges.find((entry) => entry.id === session.clanWarChallengeId);
-        if (!challenge || challenge.battleId !== session.battleId || challenge.status !== 'accepted' || challenge.campaignMatchId) return false;
-        const now = Date.now();
-        await kv.set(warKey, {
-            ...war,
-            pendingChallenges: war.pendingChallenges.filter((entry) => entry.id !== challenge.id),
-            completedChallenges: [{ ...challenge, status: 'cancelled' as const, completedAt: now }, ...war.completedChallenges].slice(0, 200),
-            updatedAt: now,
-        });
-        return true;
+        for (let attempt = 0; attempt < 8; attempt++) {
+            const stored = await kv.get<ClanWar>(warKey);
+            if (!stored || stored.id !== session.clanWarId) return false;
+            const war = withChallengeLists(stored);
+            const challenge = war.pendingChallenges.find((entry) => entry.id === session.clanWarChallengeId);
+            if (!challenge || challenge.battleId !== session.battleId || challenge.status !== 'accepted'
+                || challenge.mode !== 'pvp1v1' || challenge.campaignMatchId) return false;
+            const now = Date.now();
+            // A campaign sweep or replacement duel can publish between the read and this cancellation.
+            if (await kv.compareSet(warKey, stored, {
+                ...war,
+                pendingChallenges: war.pendingChallenges.filter((entry) => entry.id !== challenge.id),
+                completedChallenges: [{ ...challenge, status: 'cancelled' as const, completedAt: now }, ...war.completedChallenges].slice(0, 200),
+                updatedAt: Math.max(Number(war.updatedAt) || 0, now),
+            })) return true;
+        }
+        throw new Error('pvp-clan-war-publication-busy');
     }, { failClosed: true });
 }
 
@@ -215,8 +222,9 @@ export async function settlePvpClanWarContinuation(
     const warKey = `${CLAN_WAR_KEY_PREFIX}${session.clanWarId}`;
     const prior = parseReceipt(await kv.get<unknown>(receiptKey(session.battleId)), session);
     if (prior) {
-        const war = await kv.get<ClanWar>(warKey);
-        if (!war || war.id !== session.clanWarId) throw new Error('pvp-clan-war-receipt-row-missing');
+        const stored = await kv.get<ClanWar>(warKey);
+        if (!stored || stored.id !== session.clanWarId) throw new Error('pvp-clan-war-receipt-row-missing');
+        const war = withChallengeLists(stored);
         const challenge = war.completedChallenges.find((entry) => entry.id === session.clanWarChallengeId)
             ?? war.pendingChallenges.find((entry) => entry.id === session.clanWarChallengeId);
         if (!challenge || challenge.battleId !== session.battleId) {
@@ -231,7 +239,7 @@ export async function settlePvpClanWarContinuation(
         const settlementBody = {
             war,
             challenge,
-            warEnded: Number.isSafeInteger(war.endedAt),
+            warEnded: challengeEndedClanWar(war, challenge),
             tentative: false,
         };
         return {
@@ -246,10 +254,11 @@ export async function settlePvpClanWarContinuation(
 
     const publication = await withKvLock(warKey, async () => {
         for (let attempt = 0; attempt < 8; attempt += 1) {
-            const current = await kv.get<ClanWar>(warKey);
-            if (!current || current.id !== session.clanWarId) {
+            const stored = await kv.get<ClanWar>(warKey);
+            if (!stored || stored.id !== session.clanWarId) {
                 throw new Error('pvp-clan-war-row-missing');
             }
+            const current = withChallengeLists(stored);
             const completed = current.completedChallenges.find((entry) => (
                 entry.id === session.clanWarChallengeId
             ));
@@ -282,7 +291,7 @@ export async function settlePvpClanWarContinuation(
                         challenge: completed,
                         result,
                         outcome: 'superseded' as const,
-                        warEnded: Number.isSafeInteger(current.endedAt),
+                        warEnded: challengeEndedClanWar(current, completed),
                     };
                 }
                 return {
@@ -290,7 +299,7 @@ export async function settlePvpClanWarContinuation(
                     challenge: completed,
                     result,
                     outcome: 'applied' as const,
-                    warEnded: Number.isSafeInteger(current.endedAt),
+                    warEnded: challengeEndedClanWar(current, completed),
                 };
             }
             const challenge = current.pendingChallenges.find((entry) => (
@@ -321,7 +330,7 @@ export async function settlePvpClanWarContinuation(
                 updatedAt: Math.max(Number(current.updatedAt) || 0, terminalAt),
             };
             try {
-                if (await kv.compareSet(warKey, current, candidate)) {
+                if (await kv.compareSet(warKey, stored, candidate)) {
                     return {
                         war: candidate,
                         challenge: projected.completed,
@@ -331,7 +340,8 @@ export async function settlePvpClanWarContinuation(
                     };
                 }
             } catch (error) {
-                const recovered = await kv.get<ClanWar>(warKey).catch(() => null);
+                const saved = await kv.get<ClanWar>(warKey).catch(() => null);
+                const recovered = saved && withChallengeLists(saved);
                 const recoveredChallenge = recovered?.completedChallenges.find((entry) => (
                     entry.id === session.clanWarChallengeId
                         && entry.battleId === session.battleId
@@ -345,7 +355,7 @@ export async function settlePvpClanWarContinuation(
                         outcome: recoveredChallenge.pvpSettlementVersion === 1
                             ? 'applied' as const
                             : 'superseded' as const,
-                        warEnded: Number.isSafeInteger(recovered.endedAt),
+                        warEnded: challengeEndedClanWar(recovered, recoveredChallenge),
                     };
                 }
                 throw error;

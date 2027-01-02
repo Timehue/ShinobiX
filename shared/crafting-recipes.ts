@@ -56,9 +56,9 @@ const iron = (count: number, grade: ResourceGrade = 0) => gradedCraftMaterial('g
 // 2026-10 rebalance, item-use pass. Each substitute stands in 1:1 and comes
 // LAST in its row, so the planner keeps spending the original material first
 // while preserving the row's 1:1 substitutions.
-// Forge fuel: Common Ember Ore and Ember Scale burn like Heartwood Bark
+// Common Ember Ore, Ember Scale and Pine Timber burn like Heartwood Bark
 // (shared/cooking-recipes.ts FUEL_IDS, the same row the Noodle Den uses).
-const fuel = (count: number) => choice(FUEL_IDS, count, 'Heartwood Bark or Ember fuel');
+const fuel = (count: number) => choice(FUEL_IDS, count);
 // Shadow Pelt (two per Moon Serpent hunt, and the hide row spends Torn Hide
 // first) stands in for the trace-only Shadow Thread.
 const threadOrPelt = (count: number) => choice(['gather-shadow-thread', 'hunt-shadow-pelt'], count, 'Shadow Thread / Shadow Pelt');
@@ -117,6 +117,11 @@ export const SUPPLY_CRAFT_RECIPES: Readonly<Record<string, SupplyCraftRecipe>> =
     'consum-lifeline-elixir': { ingredients: [herb(8), gradedCraftMaterial('gather-rime-crystal', 0, 2), bark(1)] },
     'consum-second-wind': { ingredients: [herb(8), trophy(1), feather(3)] },
 };
+
+/** Units awarded by a supply order. A currency recipe credits its amount. */
+export function supplyCraftOutput(recipe: SupplyCraftRecipe | undefined, quantity = 1): number {
+    return (recipe?.currency ? recipe.amount ?? 0 : recipe?.count ?? 1) * quantity;
+}
 
 /*
  * NPC buy-back cap for crafted goods (2026-10 economy rebalance, framework 2.11 /

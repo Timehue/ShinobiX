@@ -170,3 +170,80 @@ test('a mastery respec logs its 50,000-ryo fee as a sink', async () => {
         { txnId: `profession-respec:${player}:${out.body._saveVersion}`, currency: 'ryo', delta: -50_000, source: 'profession.respec' },
     ]);
 });
+
+test('replaying a relic forge with enough fragments for two spends only the original five', async () => {
+    const player = 'relicretry';
+    await seedFor(player, [], { itemStacks: [{ itemId: 'dungeon-legendary-fragment', count: 10 }] });
+    const recipe = { requestId: 'relic-forge-retry-01', kind: 'relic', recipeId: 'dungeon-legendary-relic', quantity: 1 };
+    const first = await call(forge, player, recipe);
+    const replay = await call(forge, player, recipe);
+    assert.equal(first.status, 200);
+    assert.equal(replay.body.replayed, true);
+    assert.equal(replay.body._saveVersion, first.body._saveVersion);
+    assert.deepEqual((replay.body.character as Json).itemStacks, [
+        { itemId: 'dungeon-legendary-fragment', count: 5 }, { itemId: 'dungeon-legendary-relic', count: 1 },
+    ]);
+});
+
+test('each key payment and the elemental core keep their own receipt without crediting extra crafts', async () => {
+    const key = (await import('../hollow-gate/forge-key.js')).default as unknown as Handler;
+    const core = (await import('../weapon/forge-elemental-core.js')).default as unknown as Handler;
+    const player = 'recoverforge';
+    await seedFor(player, [], { hollowShards: 240, fateShards: 30, hollowGateAttunement: { 'key-forge': 1 },
+        itemStacks: [{ itemId: 'dungeon-key', count: 10 }, { itemId: 'elemental-shard', count: 20 }] });
+    const recipes = ['dungeonKeys', 'fateShards', 'hollowShards', 'core'];
+    for (const [index, source] of recipes.entries()) {
+        const endpoint = source === 'core' ? core : key;
+        const body = { requestId: 'recover-forge-recipe-' + index, ...(source === 'core' ? {} : { source }) };
+        const first = await call(endpoint, player, body);
+        assert.equal(first.status, 200, JSON.stringify(first.body));
+        const replay = await call(endpoint, player, body);
+        assert.equal(replay.status, 200);
+        assert.equal(replay.body.replayed, true);
+        assert.equal(replay.body._saveVersion, index + 2);
+        assert.deepEqual(replay.body.character, first.body.character);
+        if (source === 'core') {
+            assert.equal(replay.body.shardsSpent, 10);
+            assert.equal(replay.body.coresForged, 1);
+        }
+    }
+    const retry = { requestId: 'recover-forge-recipe-0' };
+    assert.equal((await call(core, player, retry)).status, 409);
+    assert.equal((await call(key, player, { ...retry, source: 'fateShards' })).status, 409);
+    assert.equal((await call(core, player, { requestId: 'short' })).status, 400);
+    const last = await call(key, player, { ...retry, source: 'dungeonKeys' });
+    assert.equal(last.body._saveVersion, 5);
+    const saved = last.body.character as Json;
+    assert.equal(saved.fateShards, 15);
+    assert.equal(saved.hollowShards, 120);
+    assert.equal(saved.redeemedCrafts, undefined);
+    const items = Object.fromEntries((saved.itemStacks as { itemId: string; count: number }[]).map(s => [s.itemId, s.count]));
+    assert.deepEqual(items, { 'dungeon-key': 5, 'elemental-shard': 10, 'hollow-gate-key': 3, 'elemental-core': 1 });
+    assert.equal((await txns(player)).filter(t => t.source === 'hollowgate.key-forge').length, 2);
+    // Older clients omit a request id.
+    assert.equal((await call(core, player, {})).status, 200);
+    assert.equal((await call(key, player, { source: 'fateShards' })).status, 200);
+});
+
+test('a repeated attunement confirms the intended rank without a second save or currency sink', async () => {
+    const buy = (await import('../hollow-gate/attune.js')).default as unknown as Handler;
+    const player = 'rankretry';
+    await seedFor(player, [], { hollowShards: 135 });
+    const rank = { id: 'greedy-hands', intendedRank: 1 };
+    const first = await call(buy, player, rank);
+    assert.equal(first.status, 200);
+    assert.equal(first.body.cost, 45);
+    const retry = await call(buy, player, rank);
+    assert.equal(retry.body.replayed, true);
+    assert.equal(retry.body._saveVersion, first.body._saveVersion);
+    assert.deepEqual(retry.body.character, first.body.character);
+    assert.equal((await call(buy, player, { ...rank, intendedRank: 3 })).status, 409);
+    const second = await call(buy, player, { ...rank, intendedRank: 2 });
+    assert.equal(second.body.cost, 90);
+    assert.equal((second.body.character as Json).hollowShards, 0);
+    const late = await call(buy, player, rank);
+    assert.equal(late.body.rank, 2);
+    assert.equal(late.body.cost, 0);
+    assert.equal(late.body._saveVersion, second.body._saveVersion);
+    assert.deepEqual((await txns(player)).map(t => t.delta).sort((a, b) => a - b), [-90, -45]);
+});

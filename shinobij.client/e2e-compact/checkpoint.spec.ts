@@ -6,7 +6,7 @@ import { dismissStartupNotices } from '../e2e-live/helpers/mission-hall-entry';
 import { CONTINUOUS_WORLD_SPACE } from '../../shared/continuous-world-layout';
 import { arrivalStandTile } from '../../shared/sector-links';
 import { sectorPositionModel } from '../../api/_coast-walk-space';
-import { compactCycleOf } from '../../shared/compact-world';
+import { compactCutoff, compactCycleOf, type CompactCheckpoint } from '../../shared/compact-world';
 import { emptyCompactCampaign, type CompactCampaign } from '../../shared/compact-case';
 import { COMPACT_CHAPTERS } from '../../shared/compact-story';
 
@@ -99,11 +99,19 @@ test('painted checkpoint handover keeps both touch crossings clear and old opera
         expect(response.status(), await response.text()).toBe(200);
         return (await response.json()).case as CompactCampaign;
     };
-    const ruler = async () => (await (await request.get(api + query + '&view=checkpoint', { headers: actor.headers })).json()).ruler;
+    const checkpoint = async (): Promise<CompactCheckpoint> => {
+        const reply = await request.get(api + query + '&view=checkpoint', { headers: actor.headers });
+        expect(reply.status()).toBe(200);
+        return reply.json();
+    };
+    const ruler = async () => (await checkpoint()).ruler;
     await openWorld(page);
     await dismissStartupNotices(page);
     const canvas = page.locator('.continuous-world-map > canvas[tabindex]');
-    expect(await ruler()).toBe('caldera');
+    const outgoing = await checkpoint();
+    expect(outgoing).toMatchObject({ ruler: 'caldera', cycle: week });
+    const untilReview = compactCutoff(outgoing.cycle) - outgoing.serverNow;
+    expect(untilReview).toBeGreaterThan(0);
     const old = (await act({ type: 'world-breach', route: 'service' })).operation!;
     expect(old).toMatchObject({ clan: 'caldera', commander: 'kuroto', route: 'service', cycle: week });
     // An early solo contact must not replace or hide the shared watch.
@@ -146,7 +154,7 @@ test('painted checkpoint handover keeps both touch crossings clear and old opera
             if (attempts === 2) return; // the client must abort its own stalled GET
             return route.continue();
         });
-        await other.clock.fastForward(241_000);
+        await other.clock.fastForward(untilReview + 1_000);
         await expect.poll(() => attempts).toBe(1);
         await expect(sign).toHaveCount(0);
         await expect(solo).toHaveCount(1);

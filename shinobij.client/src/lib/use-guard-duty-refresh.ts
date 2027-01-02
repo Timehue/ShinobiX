@@ -1,6 +1,6 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import type { Character } from "../types/character";
-import { postGuardQueue } from "./clan-api";
+import { applyGuardDuty, postGuardQueue } from "./clan-api";
 import { getTownDefenseGuardBonus } from "./village-upgrades";
 
 /**
@@ -51,17 +51,17 @@ export function useGuardDutyRefresh(
         let cancelled = false;
         const refresh = async () => {
             const current = characterRef.current;
-            if (!current?.guardQueued || current.name !== name) return;
+            if (!current?.guardQueued || current.name !== name || current.village !== village) return;
             try {
                 await postGuardQueue("queue", {
                     name,
                     village,
                     level: current.level,
                     defenseBonusPercent: getTownDefenseGuardBonus(current),
-                });
+                }, { refresh: true });
             } catch (error) {
                 if (cancelled || !guardRefusalEndsDuty(error)) return;
-                setCharacter((prev) => prev && prev.name === name ? { ...prev, guardQueued: false } : prev);
+                setCharacter((prev) => applyGuardDuty(prev, { name, village }, false));
                 notifyRef.current?.(`You left Village Guard duty: ${error instanceof Error ? error.message : "the post was refused."}`);
             }
         };

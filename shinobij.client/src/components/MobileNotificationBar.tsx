@@ -19,12 +19,14 @@ const NOTIFICATION_ART: Record<string, GameArtIconKind> = {
 
 export function MobileNotificationBar({
     navigate,
+    characterName,
     screen,
     clan,
     village,
     savedRun = null,
 }: {
     navigate: (screen: Screen) => void;
+    characterName: string;
     screen: Screen;
     clan: string;
     village: string;
@@ -43,7 +45,7 @@ export function MobileNotificationBar({
                     className={`notif-chip tone-${n.tone}${n.screen ? "" : " static"}`}
                     title={n.title ?? (n.screen ? `Go to ${n.label}` : n.label)}
                     aria-label={n.label}
-                    onClick={n.screen ? () => activateGameNotification(n, navigate) : undefined}
+                    onClick={n.screen ? () => activateGameNotification(n, navigate, characterName) : undefined}
                 >
                     <span className="notif-chip-icon" aria-hidden="true"><GameArtIcon kind={NOTIFICATION_ART[n.id] ?? "mission"} size={18} /></span>
                     <span className="notif-chip-label">{n.label}</span>

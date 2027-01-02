@@ -1,3 +1,4 @@
+import { hollowGateBossCleared } from '../../shared/hollow-gate-depth.js';
 import { hollowGateSavedTokenMismatch, loadHollowGateRunForAction, readHollowGatePendingProof } from './_pending-operation.js';
 import { repairHollowGateFloorProjection } from './_floor-projection.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
@@ -125,7 +126,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const resolved = Array.isArray(run.resolvedEncounterIds) ? run.resolvedEncounterIds : [];
             const encounterKey = hollowGateEncounterKey(floor, kind, nodeId);
             if (resolved.includes(encounterKey)) return { status: 409, body: { error: 'That encounter was already resolved.' } };
-            if (kind === 'boss' && resolved.some((entry) => entry.startsWith(`${floor}:boss:`))) {
+            if (kind === 'boss' && hollowGateBossCleared(resolved, floor)) {
                 return { status: 409, body: { error: 'The floor boss was already resolved.' } };
             }
             if (resolved.filter((entry) => entry.startsWith(`${floor}:`)).length >= HOLLOW_GATE_MAX_COMBATS_PER_FLOOR) {

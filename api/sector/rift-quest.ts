@@ -1,16 +1,14 @@
 import { riftConditionBonusRyo } from '../../shared/rift-conditions.js';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
-import { kv } from '../_storage.js';
+import { kv, type KvCasOp } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { LockContendedError } from '../_lock.js';
 import { mutatePlayerSave, type PlayerSaveMutationResult } from '../save/_mutate-player-save.js';
 import { isPlayerSaveVersionConflict } from '../save/_projected-write.js';
-import { saveUnchangedSince } from '../save/_save-unchanged.js';
-import { setCountedItem } from '../hollow-gate/_ledger.js';
-import { itemStackCount } from '../hollow-gate/_run-token.js';
+import { grantCountedLoot } from '../../shared/stacked-materials.js';
 import {
     RIFT_QUESTS, RIFT_DAILY_CAP, RIFT_COOLDOWN_MS, RIFT_COMPLETION_VEILS,
     isRiftQuestId, riftQuestRyo, riftTargetSector,
@@ -92,10 +90,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (surge && !surge.ok) return res.status(200).json({ ok: false, reason: surge.reason });
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
                 const answer = (reply: Record<string, unknown>) => ({ ok: true as const, write: false, character: char, value: { body: reply } });
-                // Busy if a seal exists in EITHER store — the durable one still marks
-                // an active rift after the KV seal's 7d TTL lapses (or a migration).
-                if (parseRiftQuestSeal(rec.activeRiftQuestSeal) ?? parseRiftQuestSeal(await kv.get(questKey))) {
-                    return answer({ ok: false, reason: 'busy' });
+                // Only a save from before the durable seal can need its cached copy.
+                if (rec.activeRiftQuestSeal !== null && (parseRiftQuestSeal(rec.activeRiftQuestSeal) ?? parseRiftQuestSeal(await kv.get(questKey)))) {
+                    return { ok: true, write: false, character: char,
+                        value: { body: { ok: false, reason: 'busy' }, echo: true, withCharacter: true } };
                 }
                 if (num(char.level) < def.levelReq) return answer({ ok: false, reason: 'level' });
                 if (!surge && Date.now() < num(char.riftCooldownUntil)) return answer({ ok: false, reason: 'cooldown' });
@@ -131,12 +129,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (action === 'complete' && def) {
             const today = utcDateKey();
             const report = { run: '' };
-            const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char, saveKey }) => {
+            const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
                 const answer = (reply: Record<string, unknown>) => ({ ok: true as const, write: false, character: char, value: { body: reply } });
                 // Durable seal first, KV fallback — a legit rift accepted before the KV
                 // TTL lapsed (or before the cutover) still pays out from the durable seal.
                 const durable = parseRiftQuestSeal(rec.activeRiftQuestSeal);
-                const sealed = durable ?? parseRiftQuestSeal(await kv.get(questKey));
+                const cached = await kv.get(questKey);
+                const sealed = durable ?? (rec.activeRiftQuestSeal === null ? null : parseRiftQuestSeal(cached));
                 if (!sealed) {
                     // No seal in either store: the display mirror is stranded (7d TTL
                     // expiry, or a pre-durable-seal rift lost in the cutover). Without
@@ -171,31 +170,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // counted item to its entry + ledger, which would take the Veil back.
                 if (char.hollowGateRun) return answer({ ok: false, reason: 'run-open' });
                 const countKey = `rift-quest-count:${playerName}:${today}`;
-                if (num(await kv.get<number>(countKey)) >= RIFT_DAILY_CAP) {
+                const priorCount = await kv.get<number>(countKey);
+                if (num(priorCount) >= RIFT_DAILY_CAP) {
                     return answer({ ok: false, reason: 'daily-cap' });
                 }
                 // A rift taken at a surge is counted there first. The run counts once, so a
                 // claim that fails below and is sent again adds nothing.
                 const surgeCounted = sealed.surge ? await surgeRiftReported(playerName, sealed.surge, { run: bossReceipt!.runToken, conditionKept: bossReceipt!.conditionMet === true }) : false;
-                // Burn the single-use seal only now that it is verified, before payout.
-                // The KV del is the single-use guard ONLY when the KV seal is the source
-                // of truth; when we're paying from the durable seal, the seal-clear in
-                // the success write below (under this same save lock) is the guard, so a
-                // KV seal that already lapsed (consumed<=0) must NOT block the payout.
-                const consumed = await kv.del(questKey);
-                if (!durable && consumed <= 0) return answer({ ok: false, reason: 'none' });
-                const countAfter = await kv.incr(countKey, { ex: 25 * 60 * 60 });
-                // Put back what the payout spent ahead of its write: the KV seal
-                // (for a KV-only rift it is the only proof of the run) and the
-                // daily slot. Only this path writes either key, always under this
-                // save lock.
-                const handBack = async () => {
-                    if (consumed > 0 && !(await kv.get(questKey))) {
-                        const remaining = QUEST_TTL_SECONDS - Math.floor((Date.now() - num(sealed.at)) / 1000);
-                        if (remaining > 0) await kv.set(questKey, sealed, { ex: remaining });
-                    }
-                    if (await kv.get<number>(countKey) === countAfter) await kv.set(countKey, countAfter - 1, { ex: 25 * 60 * 60 });
-                };
+                // The cache can be the only surviving proof for a legacy save.
+                // Consume it and the daily slot in the same transaction as the reward.
+                const slot = { key: countKey, expected: priorCount ?? null, value: num(priorCount) + 1, ex: 25 * 60 * 60 };
+                const clearCache: KvCasOp[] = cached == null ? [] : [{ op: 'delete', key: questKey, expected: cached }];
 
                 const ryo = riftQuestRyo(num(char.level) || 1, def.weight);
                 // A breach condition kept on the run pays on top; `ryo` stays the report's own pay.
@@ -222,26 +207,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     }
                     : priorFirstClears;
 
-                const itemStacks = setCountedItem(char.itemStacks, 'veil-of-the-hollow',
-                    itemStackCount(char.itemStacks, 'veil-of-the-hollow') + RIFT_COMPLETION_VEILS);
+                const rewarded = grantCountedLoot(char, 'veil-of-the-hollow', RIFT_COMPLETION_VEILS);
                 const updated = {
-                    ...char, ryo: totalRyo, fateShards: totalFateShards, boneCharms: totalBoneCharms, itemStacks,
+                    ...rewarded, ryo: totalRyo, fateShards: totalFateShards, boneCharms: totalBoneCharms,
                     activeRiftQuest: null, riftCooldownUntil: cooldownUntil,
                     riftQuestBossReceipt: null,
                     riftFirstClears,
                 };
+                const activity = await legacyActivityCommit(playerName, char, { riftQuests: 1 });
                 report.run = bossReceipt!.combatRunId;
                 return {
                     ok: true,
                     character: updated,
-                    ...await legacyActivityCommit(playerName, char, { riftQuests: 1 }),
+                    ...activity,
+                    atomicProof: activity.atomicProof
+                        ? { ...activity.atomicProof, additionalOps: [{ op: 'cas', ...slot }, ...clearCache] }
+                        : { ...slot, additionalOps: clearCache },
                     recordPatch: { activeRiftQuestSeal: null },
                     value: {
                         body: {
                             ok: true, ryo, totalRyo,
                             fateShards: def.fateShards, totalFateShards,
                             boneCharms: def.boneCharms, totalBoneCharms,
-                            veils: RIFT_COMPLETION_VEILS, itemStacks,
+                            veils: RIFT_COMPLETION_VEILS, itemStacks: rewarded.itemStacks,
                             cooldownUntil,
                             firstClear,
                             firstClearAt,
@@ -251,19 +239,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         },
                         echo: true,
                         withCharacter: true,
-                    },
-                    // A payout that loses its compare-and-set paid nothing. Put back
-                    // what it spent ahead of the write: the KV seal (for a KV-only
-                    // rift it is the only proof of the run) and the daily slot. Only
-                    // this path writes either key, always under this save lock.
-                    onConflict: handBack,
-                    // A write that failed without a confirmed commit may still have
-                    // landed. Hand the seal and the slot back only when the stored
-                    // save provably still holds the version this read, so a payout
-                    // that DID land is never paid a second time; an unreadable or
-                    // moved save keeps both spent.
-                    onUnconfirmedWrite: async () => {
-                        if (await saveUnchangedSince(saveKey, rec)) await handBack();
                     },
                 };
             });
@@ -281,15 +256,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // ── ABANDON: clear the sealed rift ───────────────────────────────────
         if (action === 'abandon') {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
-                await kv.del(questKey).catch(() => undefined);
-                if (!char.activeRiftQuest && rec.activeRiftQuestSeal == null) {
-                    return { ok: true, write: false, character: char, value: { body: { ok: true }, echo: true } };
+                const active = rec.activeRiftQuestSeal === null ? null : parseRiftQuestSeal(rec.activeRiftQuestSeal)
+                    ?? parseRiftQuestSeal(await kv.get(questKey));
+                // A departure scene can outlive the quest. An encounter or a
+                // boss win since it opened must also survive the late choice.
+                const seen = body.expectedQuest as Record<string, unknown> | undefined;
+                const changed = active && seen !== undefined && (!seen || seen.id !== active.id
+                    || seen.baseline !== active.baseline || seen.targetSector !== active.targetSector);
+                if (active && (changed || char.hollowGateRun
+                    || riftBossReceiptMatches(active, parseRiftQuestBossReceipt(char.riftQuestBossReceipt)))) {
+                    return { ok: true, write: false, character: char,
+                        value: { body: { ok: false, reason: 'changed' }, echo: true, withCharacter: true } };
+                }
+                const value = { body: { ok: true }, echo: true, withCharacter: true };
+                if (!active && !char.activeRiftQuest && !char.riftQuestBossReceipt && rec.activeRiftQuestSeal == null) {
+                    return { ok: true, write: false, character: char, value };
                 }
                 return {
                     ok: true,
                     character: { ...char, activeRiftQuest: null, riftQuestBossReceipt: null },
                     recordPatch: { activeRiftQuestSeal: null },
-                    value: { body: { ok: true }, echo: true },
+                    value,
+                    afterCommit: () => kv.del(questKey).then(() => undefined, () => undefined),
                 };
             });
             // Abandoning with no save at all has nothing to clear.

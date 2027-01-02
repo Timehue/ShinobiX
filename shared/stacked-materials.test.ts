@@ -5,7 +5,7 @@ import { CRAFT_POINTS } from '../api/craft/_forge.js';
 import { stackableItemIds } from '../api/_pet-sim/pet-config.js';
 import {
     ITEM_STACK_KEY_CAP, ITEM_STACK_MAX, STACKED_MATERIAL_IDS, WEEKLY_BOSS_CORE_ID,
-    foldStackedMaterials, grantItemIds, heldUnits, isStackedMaterialId,
+    creditItemStack, foldStackedMaterials, grantItemIds, heldUnits, isStackedMaterialId, spendStoredItems,
 } from './stacked-materials.js';
 
 const copies = (id: string, n: number) => Array.from({ length: n }, () => id);
@@ -79,4 +79,60 @@ describe('stacked materials (owner ruling A12)', () => {
         const untouched = { level: 3 };
         assert.equal(grantItemIds(untouched, []), untouched);
     });
+});
+
+describe('counted item transactions', () => {
+    it('requires a whole, affordable amount and never partially spends a short balance', () => {
+        const character = { inventory: ['ore', 'ore', 'map'], itemStacks: [{ itemId: 'ore', count: 2, tag: 'kept' }] };
+        const before = structuredClone(character);
+        for (const amount of [0, -1, 1.5, 5, NaN, Infinity]) assert.equal(spendStoredItems(character, 'ore', amount), null);
+        assert.deepEqual(spendStoredItems(character, 'ore', 3), { inventory: ['ore', 'map'], itemStacks: [] });
+        assert.deepEqual(spendStoredItems(character, 'ore', 4), { inventory: ['map'], itemStacks: [] });
+        assert.deepEqual(character, before);
+    });
+
+    it('counts, grants and spends the same whole units across malformed, split and loose rows', () => {
+        const itemId = 'ingredient';
+        for (const count of [0, '3', 2.5, -5, undefined, null, 'broken', Infinity, true, [7]]) {
+            const first = count === '3' ? 3 : count === 2.5 ? 2 : 0;
+            for (const stacked of [0, 2]) for (const loose of [0, 1]) {
+                const other = { itemId: 'map', count: 4, label: 'keep' };
+                const base = { itemStacks: [{ itemId, count }, other, { itemId, count: stacked }], inventory: copies(itemId, loose) };
+                const snapshot = structuredClone(base);
+                const units = first + stacked + loose;
+                assert.equal(heldUnits(base, itemId), units);
+                const granted = { ...base, itemStacks: creditItemStack(base.itemStacks, itemId, 3) };
+                assert.equal(heldUnits(granted, itemId), units + 3);
+                let next = granted;
+                for (let remaining = units + 2; remaining >= 0; remaining--) {
+                    const updated = spendStoredItems(next, itemId);
+                    assert.ok(updated);
+                    assert.equal(heldUnits(updated, itemId), remaining);
+                    assert.ok(updated.itemStacks.includes(other));
+                    next = updated;
+                }
+                assert.equal(spendStoredItems(next, itemId), null);
+                assert.deepEqual(base, snapshot);
+            }
+        }
+    });
+
+    it('refuses a malformed store without losing any of its contents', () => {
+        const stack = { itemId: 'key', count: 1 };
+        assert.equal(spendStoredItems({ inventory: 'opaque', itemStacks: [stack] }, 'key'), null);
+        assert.equal(spendStoredItems({ inventory: ['key'], itemStacks: stack }, 'key'), null);
+        assert.deepEqual(creditItemStack([], 'key', 1), [stack]);
+        assert.deepEqual(creditItemStack([stack], 'key', Infinity), [stack]);
+    });
+});
+
+it('material folding respects the combined limit before a save merges old rows', () => {
+    const itemId = WEEKLY_BOSS_CORE_ID;
+    const old = { inventory: [itemId, itemId, 'map'], itemStacks: [
+        { itemId, count: 5000 }, { itemId, count: ITEM_STACK_MAX - 5001 },
+    ] };
+    const folded = foldStackedMaterials(old);
+    assert.deepEqual(folded.inventory, [itemId, 'map']);
+    assert.equal(heldUnits(folded, itemId), ITEM_STACK_MAX + 1);
+    assert.equal(foldStackedMaterials(folded), folded);
 });

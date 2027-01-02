@@ -38,6 +38,13 @@ export type CardChroniclePointsRules = {
     minTurn: number;
 };
 
+/** Minimum participation for Legacy and Chronicle Points in a player duel. */
+export const CARD_DUEL_PARTICIPATION = Object.freeze({
+    minSeconds: 45,
+    minActionsPerSide: 3,
+    minTurn: 3,
+} satisfies CardChroniclePointsRules);
+
 /** What one finished card battle paid the player viewing it. */
 export type CardChroniclePointsView = {
     /** Chronicle Points credited (or sealed and still being credited) to this player. */

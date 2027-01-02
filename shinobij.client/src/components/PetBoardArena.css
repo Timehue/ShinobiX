@@ -361,6 +361,29 @@
     font-size: 13px;
 }
 
+.gauntlet-board-delay {
+    position: absolute;
+    z-index: 8;
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    inset-inline: 0;
+    margin-inline: auto;
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    background: rgba(5, 7, 17, 0.94);
+    border: 1px solid #735f3c;
+    border-radius: 14px;
+    text-align: center;
+    font-size: 14px;
+}
+
+.gauntlet-board-delay button,
 .gauntlet-board-result__card button {
     min-height: 44px;
     padding: 10px 20px;
@@ -374,12 +397,14 @@
 }
 
 @media (hover: hover) {
+    .gauntlet-board-delay button:hover,
     .gauntlet-board-result__card button:hover {
         filter: brightness(1.08);
         transform: translateY(-1px);
     }
 }
 
+.gauntlet-board-delay button:focus-visible,
 .gauntlet-board-result__card button:focus-visible {
     outline: 3px solid #b8975a;
     outline-offset: 3px;

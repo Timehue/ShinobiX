@@ -1,5 +1,5 @@
 import { gainXp } from "../lib/character-level-projection";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type React from "react";
 import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { CreatorAi } from "../types/creator-ai";
@@ -13,17 +13,20 @@ import { rewardSummary, statPointNote } from "../lib/currency";
 import { ClaimImpactNotice } from "../components/ClaimImpactNotice";
 import { boostAmount, getMissionRewardBonus } from "../lib/village-upgrades";
 import { dailyHuntsCompleted, hasDailyHuntSlot, dailyHuntCap } from "../lib/character-progress";
-import { postClaimMission, applyServerMissionReward, claimReasonMessage, claimHttpFailureMessage } from "../lib/claim-mission";
+import { postClaimMission, recoverMissionClaim, applyServerMissionReward, claimReasonMessage, claimHttpFailureMessage } from "../lib/claim-mission";
 import { missionClaimActionScope } from "../lib/action-deadline-store";
+import { useMissionBoardSignal } from "../lib/use-mission-board-signal";
 import { useLiveActionDeadline } from "../lib/use-action-deadline";
 import { SharedClockLeaf } from "../components/SharedClockLeaf";
+import { serverNow } from "../lib/server-clock";
 import { commitAuthoritativeMissionClaim } from "../lib/versioned-mission-claim";
 import { getActiveAuraSphereBonuses } from "../lib/aura-sphere";
 import { starterItems } from "../data/starter-items";
 import { builtinHuntMissions } from "../data/missions";
 import { beastPortrait, huntMaterialIcon, hunterRankBadge, HUNTER_GUILD_BACKDROP, APEX_CONTRACT_BANNER } from "../data/hunter-art";
-import { huntTrailSector } from "../lib/hunt-trail";
+import { huntDirections, huntTrailSector, nextHuntAction } from "../lib/hunt-trail";
 import { postWorldHunt, type WorldHuntTrailView } from "../lib/world-hunt-api";
+import { useHuntTrails } from "../lib/use-hunt-trails";
 import {
     APEX_FATE_SHARDS,
     APEX_RYO,
@@ -70,7 +73,11 @@ export function HunterBoard({
     const hunterRank = Math.max(0, Math.min(5, Math.floor(character.hunterRank ?? 0)));
     const huntCap = dailyHuntCap(character);
     const missionRewardBonus = getMissionRewardBonus(character) + getActiveAuraSphereBonuses(character).missionRewardPercent;
-    const [authoritativeHuntStates, setAuthoritativeHuntStates] = useState<Record<string, WorldHuntTrailView>>({});
+    const { authoritativeHuntStates, adoptHuntTrail, clearHuntTrail } = useHuntTrails({
+        playerName: character.name, acceptedMissionIds, setAcceptedMissionIds, setMissionProgress,
+        onVersionedCharacter, onServerVersion,
+    });
+    const board = useMissionBoardSignal(character.name);
     const huntClaimInFlight = useRef(false);
     const [claimingHuntId, setClaimingHuntId] = useState<string | null>(null);
     // Live only while a claim cooldown runs. The board's other render-time clock
@@ -84,49 +91,6 @@ export function HunterBoard({
     const guildActionRef = useRef<string | null>(null);
     const [guildAction, setGuildAction] = useState<string | null>(null);
     const guildBusy = guildAction !== null || claimingHuntId !== null;
-    const acceptedHuntKey = builtinHuntMissions
-        .filter((mission) => acceptedMissionIds.includes(mission.id))
-        .map((mission) => mission.id)
-        .sort()
-        .join("|");
-
-    // The Guild can be opened directly after a refresh, including while a pack
-    // is pending at the sign's decision sector. Reconcile the same durable state
-    // the World Map uses so the displayed lead and Claim never depend on a stale
-    // local progress hash.
-    // App passes fresh onVersionedCharacter/onServerVersion functions every
-    // render; read them through a ref so a re-render doesn't re-sync every
-    // accepted hunt (spending the rate limit) and cancel the sync in flight.
-    const commitRef = useRef({ onVersionedCharacter, onServerVersion });
-    useEffect(() => { commitRef.current = { onVersionedCharacter, onServerVersion }; }, [onVersionedCharacter, onServerVersion]);
-    useEffect(() => {
-        let cancelled = false;
-        const missionIds = acceptedHuntKey ? acceptedHuntKey.split("|") : [];
-        void (async () => {
-            const next: Record<string, WorldHuntTrailView> = {};
-            for (const missionId of missionIds) {
-                const result = await postWorldHunt({ playerName: character.name, action: "state", missionId });
-                if (cancelled || !result.ok) continue;
-                if (result.character) {
-                    if (!commitRef.current.onVersionedCharacter(result.character, result._saveVersion)) continue;
-                } else if (!commitRef.current.onServerVersion(result._saveVersion)) {
-                    continue;
-                }
-                if (result.acceptedMissionIds) setAcceptedMissionIds(result.acceptedMissionIds);
-                if (result.state) next[missionId] = result.state;
-                setMissionProgress((current) => {
-                    const progress = result.missionProgress ? { ...result.missionProgress } : { ...current };
-                    const mission = builtinHuntMissions.find((entry) => entry.id === missionId);
-                    if (mission && (result.state?.claimable || result.state?.targetDefeated)) {
-                        progress[missionId] = mission.exploreCount;
-                    }
-                    return progress;
-                });
-            }
-            if (!cancelled) setAuthoritativeHuntStates(next);
-        })();
-        return () => { cancelled = true; };
-    }, [acceptedHuntKey, character.name, setAcceptedMissionIds, setMissionProgress]);
 
     function invCount(itemId: string) {
         return countItem(character, itemId);
@@ -134,11 +98,13 @@ export function HunterBoard({
 
     /** Runs one Guild request; resolves null without sending while another is in flight. */
     async function guildRequest<T>(key: string, request: () => Promise<T>): Promise<T | null> {
-        if (guildActionRef.current !== null || huntClaimInFlight.current) return null;
+        const signal = board.current;
+        if (!signal || signal.aborted || guildActionRef.current !== null || huntClaimInFlight.current) return null;
         guildActionRef.current = key;
         setGuildAction(key);
         try {
-            return await request();
+            const result = await request();
+            return signal.aborted ? null : result;
         } finally {
             guildActionRef.current = null;
             setGuildAction(null);
@@ -152,13 +118,17 @@ export function HunterBoard({
         if (invCount(req.itemId) < req.qty) {
             return alert(`You need ${req.qty}x ${HUNT_MATERIAL_NAMES[req.itemId]} to advance your Hunter Rank.`);
         }
+        const signal = board.current;
         try {
             const result = await guildRequest("rank", () => rankUpHunterServer(character.name));
             if (!result) return;
             if (!onVersionedCharacter(result.character, result._saveVersion)) return;
-            alert(`Hunter Rank advanced! You are now a ${HUNTER_RANK_LABELS[hunterRank + 1]}.`);
+            const confirmed = result.character.hunterRank ?? hunterRank;
+            alert(confirmed > hunterRank
+                ? `Hunter Rank advanced! You are now a ${HUNTER_RANK_LABELS[confirmed]}.`
+                : `Hunter Rank confirmed. You are a ${HUNTER_RANK_LABELS[confirmed]}.`);
         } catch (error) {
-            alert(error instanceof Error ? error.message : "Hunter Rank advancement failed.");
+            if (!signal?.aborted) alert(error instanceof Error ? error.message : "Hunter Rank advancement failed.");
         }
     }
 
@@ -171,37 +141,14 @@ export function HunterBoard({
         const result = await guildRequest(`accept:${mission.id}`, () => postWorldHunt({ playerName: character.name, action: "accept", missionId: mission.id }));
         if (!result) return;
         if (!result.ok) {
-            // Claimed-today/stale cross-device cards return a cleaned snapshot
-            // even with a conflict status. Adopt it before explaining why this
-            // exact contract cannot be reaccepted.
-            if (result.character) {
-                if (!onVersionedCharacter(result.character, result._saveVersion)) return;
-            } else if (result._saveVersion !== undefined && !onServerVersion(result._saveVersion)) return;
-            if (result.acceptedMissionIds) setAcceptedMissionIds(result.acceptedMissionIds);
-            if (result.missionProgress) setMissionProgress(result.missionProgress);
-            setAuthoritativeHuntStates((current) => {
-                const next = { ...current };
-                if (result.state) next[mission.id] = result.state;
-                else delete next[mission.id];
-                return next;
-            });
+            if (result.reason === "already-claimed-today") adoptHuntTrail(mission.id, result);
             return alert(result.error ?? "The Guild could not seal this contract. Try again.");
         }
-        if (result.character) {
-            if (!onVersionedCharacter(result.character, result._saveVersion)) return;
-        } else if (!onServerVersion(result._saveVersion)) return;
-        setAcceptedMissionIds(result.acceptedMissionIds ?? ((prev) => prev.includes(mission.id) ? prev : [...prev, mission.id]));
-        setMissionProgress(result.missionProgress ?? ((prev) => ({ ...prev, [mission.id]: result.progress ?? 0 })));
+        if (!adoptHuntTrail(mission.id, result)) return;
         if (result.reason === "already-claimed-today") {
-            setAuthoritativeHuntStates((current) => {
-                const next = { ...current };
-                delete next[mission.id];
-                return next;
-            });
             return alert("That hunt was already claimed today. The Guild refreshed your ledger instead of accepting it again.");
         }
         if (!result.state) return alert("The Guild did not issue an active trail. Reopen the board before hunting this target.");
-        setAuthoritativeHuntStates((current) => ({ ...current, [mission.id]: result.state! }));
         // First lead sits where the world-map paw marker starts (the trail roams
         // inward toward targetSector), so point the player there, not at the beast's
         // final ground.
@@ -234,71 +181,61 @@ export function HunterBoard({
     }
 
     async function claimHuntOnce(mission: CreatorMission) {
-        if (claimCooldownMs > 0) return;
+        const signal = board.current;
+        if (!signal || signal.aborted || claimCooldownMs > 0) return;
         if (!requireServerSettlement("fieldHuntMissions")) return;
         let progress = missionProgress[mission.id] ?? 0;
-        let liveLead: number | undefined;
+        let liveTrail: WorldHuntTrailView | null | undefined;
         // A target WIN receipt may have committed just before a refresh while
         // the local presentation mirror was still required-1. Probe the durable
         // trail before refusing the normal explicit turn-in.
         if (progress < mission.exploreCount) {
             const trail = await postWorldHunt({ playerName: character.name, action: "state", missionId: mission.id });
+            if (signal.aborted) return;
             if (trail.ok) {
-                if (trail.character) {
-                    if (!onVersionedCharacter(trail.character, trail._saveVersion)) return;
-                } else if (!onServerVersion(trail._saveVersion)) {
-                    return;
-                }
-                if (trail.acceptedMissionIds) setAcceptedMissionIds(trail.acceptedMissionIds);
-                if (trail.state) setAuthoritativeHuntStates((current) => ({ ...current, [mission.id]: trail.state! }));
-                liveLead = trail.state?.sector;
-                progress = trail.state?.claimable || trail.state?.targetDefeated
-                    ? mission.exploreCount
-                    : trail.missionProgress?.[mission.id] ?? trail.state?.progress ?? progress;
-                setMissionProgress((current) => ({
-                    ...(trail.missionProgress ?? current),
-                    [mission.id]: progress,
-                }));
-            }
+                if (!adoptHuntTrail(mission.id, trail)) return;
+                if (!trail.state) return alert("This contract is no longer active. The Guild refreshed your board.");
+                liveTrail = trail.state;
+                progress = liveTrail.claimable || liveTrail.targetDefeated ? mission.exploreCount : liveTrail.progress;
+            } else return alert(trail.error || "Could not check this hunt. Try again.");
         }
-        if (progress < mission.exploreCount) return alert(`Hunt the beast ${mission.exploreCount - progress} more time(s). Your current lead is in Sector ${liveLead ?? huntTrailSector(mission, progress, playerSlug(character.name))}.`);
-        if (!hasDailyHuntSlot(character)) return alert(`Daily hunt limit reached (${huntCap}/${huntCap}). Resets at midnight UTC.`);
+        if (progress < mission.exploreCount) {
+            const sector = liveTrail?.sector ?? huntTrailSector(mission, progress, playerSlug(character.name));
+            return alert(huntDirections(nextHuntAction(progress, mission.exploreCount, liveTrail), sector));
+        }
+        if (!hasDailyHuntSlot(character)) return alert(claimReasonMessage("daily-cap", undefined, huntCap));
 
         // Server-authoritative for built-in hunts (audit M-1): the server resolves
         // the reward from its trusted catalog, enforces the daily hunt cap, and
         // grants the material drops so none of it can be minted client-side.
         // Unknown/creator-authored hunt ids are rejected instead of paid locally.
         const result = await postClaimMission(character.name, "hunt", mission.id);
+        if (signal.aborted) return;
         if (result === null) return alert("Could not reach the server. Try again.");
+        recoverMissionClaim(result, onVersionedCharacter);
         if (result.ok === false) return alert(claimHttpFailureMessage(result));
         if (result.applied === true) {
             applySuccessfulMissionClaim(result);
+            clearHuntTrail(mission.id);
             setAcceptedMissionIds((prev) => prev.filter((id) => id !== mission.id));
             setMissionProgress((prev) => ({ ...prev, [mission.id]: 0 }));
             setLastClaim({ title: mission.name, reward: `${statPointNote(result.reward.statPoints)}${rewardSummary(result.reward.ryo, result.reward.stamina, result.reward.currency, character, { items: materialNames(result.reward.items ?? []) })}${result.statBudget ? ` · Stat points today: ${result.statBudget.spent} / ${result.statBudget.cap}` : ""}` });
             return;
         }
         if (result.applied === false) {
-            if (result.reason === "already-claimed-today" || result.reason === "already-claimed") {
-                // Server already paid this hunt today — reconcile the local board so a
-                // desynced client stops showing a dead Claim button on a done contract.
+            if (result.reason === "daily-cap") {
+                return alert(claimReasonMessage(result.reason, result, dailyHuntCap(result.character ?? character)));
+            }
+            if (result.reason === "already-claimed-today" || result.reason === "already-claimed" || result.reason === "not-accepted") {
+                // Reconcile a lost payment reply or a contract ended on another device.
                 const trail = await postWorldHunt({ playerName: character.name, action: "state", missionId: mission.id });
+                if (signal.aborted) return;
                 if (!trail.ok) {
-                    return alert("The reward is paid, but the Guild is still updating your board. Press Claim again to finish.");
+                    return alert(result.reason === "not-accepted"
+                        ? "The Guild could not refresh this contract. Reopen the board to check it."
+                        : "The reward is paid, but the Guild is still updating your board. Press Claim again to finish.");
                 }
-                if (trail.character) {
-                    if (!onVersionedCharacter(trail.character, trail._saveVersion)) return;
-                } else if (!onServerVersion(trail._saveVersion)) {
-                    return;
-                }
-                if (trail.acceptedMissionIds) setAcceptedMissionIds(trail.acceptedMissionIds);
-                if (trail.missionProgress) setMissionProgress(trail.missionProgress);
-                setAuthoritativeHuntStates((current) => {
-                    const next = { ...current };
-                    if (trail.state) next[mission.id] = trail.state;
-                    else delete next[mission.id];
-                    return next;
-                });
+                if (!adoptHuntTrail(mission.id, trail)) return;
                 return alert(claimReasonMessage(result.reason, result));
             }
             if (
@@ -315,6 +252,7 @@ export function HunterBoard({
                 // can re-fight it and re-earn the kill receipt. (missing-server-
                 // evidence can no longer fire for hunts on a current server, but a
                 // rolling deploy might still return it, so we heal it here too.)
+                clearHuntTrail(mission.id);
                 setMissionProgress((prev) => ({
                     ...prev,
                     [mission.id]: Math.max(0, (mission.exploreCount ?? 1) - 1),
@@ -330,15 +268,19 @@ export function HunterBoard({
     // chrome over the game and skips the focus trap / scroll lock the themed one has.
     // Marked danger — abandoning discards tracking progress.
     async function abandonHunt(mission: CreatorMission) {
-        if (!await gameConfirm(`Abandon "${mission.name}"? You'll lose your tracking progress on this contract.`, { title: "Abandon contract", confirmLabel: "Abandon", danger: true })) return;
-        const result = await guildRequest(`abandon:${mission.id}`, () => postWorldHunt({ playerName: character.name, action: "abandon", missionId: mission.id }));
+        if (!requireServerSettlement("fieldHuntMissions")) return;
+        const signal = board.current;
+        if (!signal || signal.aborted) return;
+        const result = await guildRequest(`abandon:${mission.id}`, async () => {
+            const confirmed = await gameConfirm(`Abandon "${mission.name}"? You'll lose your tracking progress on this contract.`, {
+                title: "Abandon contract", confirmLabel: "Abandon", danger: true, signal,
+            });
+            if (!confirmed || signal.aborted) return null;
+            return postWorldHunt({ playerName: character.name, action: "abandon", missionId: mission.id });
+        });
         if (!result) return;
         if (!result.ok) return alert(result.error ?? "The Guild could not release this contract. Try again.");
-        if (result.character) {
-            if (!onVersionedCharacter(result.character, result._saveVersion)) return;
-        } else if (!onServerVersion(result._saveVersion)) return;
-        setAcceptedMissionIds(result.acceptedMissionIds ?? ((prev) => prev.filter((id) => id !== mission.id)));
-        setMissionProgress(result.missionProgress ?? ((prev) => ({ ...prev, [mission.id]: result.progress ?? 0 })));
+        adoptHuntTrail(mission.id, result);
     }
 
     // ── Apex Contract ───────────────────────────────────────────────────────
@@ -348,7 +290,7 @@ export function HunterBoard({
     /** Straight to the fight: the Apex is already found, there is no trail. */
     function faceApex(apexWeek: string) {
         if (!requireServerSettlement("fieldHuntMissions")) return;
-        if (!canTakeApex(character)) return;
+        if (!canTakeApex(character) || guildActionRef.current !== null || huntClaimInFlight.current) return;
         // apex-ai-* profiles are real builtins (lib/combat-ai.ts), so both the
         // Arena and the server's profile catalog resolve them by id with no
         // registration step — and, unlike a tracked hunt, the Apex has no trail,
@@ -376,15 +318,22 @@ export function HunterBoard({
         if (!requireServerSettlement("fieldHuntMissions")) return;
         // Checked here so the null below can only mean the claim never reached the server.
         if (claimCooldownMs > 0 || guildActionRef.current !== null || huntClaimInFlight.current) return;
+        const signal = board.current;
         const result = await guildRequest("apex", () => postClaimMission(character.name, "apex", "apex-weekly"));
+        if (signal?.aborted) return;
         if (result === null) return alert("Could not reach the server. Try again.");
+        recoverMissionClaim(result, onVersionedCharacter);
         if (result.ok === false) return alert(claimHttpFailureMessage(result));
         if (result.applied === true) {
             applySuccessfulMissionClaim(result);
             alert(`Apex Contract complete! ${statPointNote(result.reward.statPoints)}${rewardSummary(result.reward.ryo, result.reward.stamina, result.reward.currency, character, { items: materialNames(result.reward.items ?? []) })}.`);
             return;
         }
-        if (result.applied === false) alert(claimReasonMessage(result.reason, result));
+        if (result.reason === "missing-hunt-kill-receipt") {
+            if (result.character) onVersionedCharacter(result.character, result._saveVersion);
+            return alert("The Guild found no unpaid Apex victory from this week or last week.");
+        }
+        alert(claimReasonMessage(result.reason, result));
     }
 
     const missionRanks: MissionRank[] = ["D Rank", "C Rank", "B Rank", "A Rank", "S Rank"];
@@ -444,9 +393,12 @@ export function HunterBoard({
             {/* Apex Contract — the Rank 5 capstone. Hidden entirely below max
                 rank so it reads as something to climb toward, not a locked row. */}
             {canTakeApex(character) && <SharedClockLeaf>{() => {
-                const apexWeek = isoWeekKey(new Date());
+                const now = serverNow();
+                const apexWeek = isoWeekKey(new Date(now));
+                const previous = isoWeekKey(new Date(now - 7 * 86_400_000));
                 const beast = apexBeastForWeek(apexWeek);
                 const claimed = apexClaimedThisWeek(character, apexWeek);
+                const checkPrevious = claimed && !apexClaimedThisWeek(character, previous);
                 const portrait = beastPortrait(beast.apexAiId);
                 return (
                     <div
@@ -468,14 +420,14 @@ export function HunterBoard({
                         <div className="apex-actions">
                             {claimed
                                 ? <span className="apex-done">Claimed this week</span>
-                                : <>
-                                    <button type="button" className="apex-fight" onClick={() => faceApex(apexWeek)}>
-                                        Face the Apex
-                                    </button>
-                                    <button type="button" className="apex-claim" disabled={claimCooldownMs > 0 || guildBusy} aria-busy={guildAction === "apex"} onClick={claimApex}>
-                                        {guildAction === "apex" ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim purse"}
-                                    </button>
-                                </>}
+                                : <button type="button" className="apex-fight" disabled={guildBusy} onClick={() => faceApex(apexWeek)}>
+                                    Face the Apex
+                                </button>}
+                            {(!claimed || checkPrevious) && (
+                                <button type="button" className="apex-claim" disabled={claimCooldownMs > 0 || guildBusy} aria-busy={guildAction === "apex"} onClick={claimApex}>
+                                    {guildAction === "apex" ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : checkPrevious ? "Check last week" : "Claim purse"}
+                                </button>
+                            )}
                         </div>
                     </div>
                 );
@@ -495,7 +447,7 @@ export function HunterBoard({
                             <div className="hunt-contract-grid">
                                 {missions.map((mission) => {
                                     const accepted = acceptedMissionIds.includes(mission.id);
-                                    const authoritative = authoritativeHuntStates[mission.id];
+                                    const authoritative = accepted ? authoritativeHuntStates[mission.id] : undefined;
                                     const progress = authoritative?.claimable || authoritative?.targetDefeated
                                         ? mission.exploreCount
                                         : authoritative?.progress ?? missionProgress[mission.id] ?? 0;
@@ -506,6 +458,7 @@ export function HunterBoard({
                                     // NOT the final targetSector until the last track. Direct the
                                     // player to the current lead shown by the world-map paw marker,
                                     // not the final destination where the trail is not yet active.
+                                    const step = nextHuntAction(progress, mission.exploreCount, authoritative);
                                     const leadSector = authoritative?.sector ?? huntTrailSector(mission, progress, playerSlug(character.name));
                                     const beastAi = creatorAis.find((a) => a.id === mission.aiProfileId);
                                     return (
@@ -538,8 +491,11 @@ export function HunterBoard({
                                                     <div className="hunt-progress-bar">
                                                         <div className="hunt-progress-fill" style={{ width: `${Math.min(100, (progress / mission.exploreCount) * 100)}%` }} />
                                                     </div>
-                                                    <span className="hunt-progress-label">Hunted {progress}/{mission.exploreCount}</span>
-                                                    {!complete && <p className="hunt-sector-guidance">World Map → Sector {leadSector} → Hunt Trail marker.</p>}
+                                                    <span className="hunt-progress-label">
+                                                        {complete ? "Target defeated" : step === "pack" ? "Pack ambush"
+                                                            : step === "target" ? "Target found" : `Signs read ${progress}/${mission.exploreCount - 1}`}
+                                                    </span>
+                                                    {!complete && <p className="hunt-sector-guidance">{huntDirections(step, leadSector)}</p>}
                                                 </>
                                             )}
                                             <div className="menu">
@@ -548,7 +504,7 @@ export function HunterBoard({
                                                     : <>
                                                         {complete
                                                             ? <button aria-busy={claimingHuntId === mission.id} disabled={guildBusy || claimCooldownMs > 0} onClick={() => { void claimHunt(mission); }}>{claimingHuntId === mission.id ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim reward"}</button>
-                                                            : null
+                                                            : <button type="button" disabled={guildBusy} onClick={() => setScreen("worldMap")}>Open World Map</button>
                                                         }
                                                         <button className="danger-button" disabled={guildBusy} aria-busy={guildAction === `abandon:${mission.id}`} onClick={() => void abandonHunt(mission)}>{guildAction === `abandon:${mission.id}` ? "Giving up…" : "Give up"}</button>
                                                     </>

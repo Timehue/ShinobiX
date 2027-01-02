@@ -233,11 +233,15 @@ describe("save-persistence wiring through the App coordinator", () => {
             /detail\.source !== "full-save"[\s\S]{0,140}acceptExternalSaveVersion\(version, detail\.accountName\)/,
             "version-only mutation events must use the account-scoped monotonic adopter",
         );
+        assert.match(appSource, /const recordMissionExplore = createFieldExploreRecorder\(\{\s*characterRef, commitVersionedCharacter, setAcceptedMissionIds, setMissionProgress,/);
+        const exploration = readFileSync(new URL("./field-exploration.ts", import.meta.url), "utf8");
         assert.match(
-            appSource,
-            /if \(!commitVersionedCharacter\(state\.character, state\._saveVersion\)\) return false;/,
-            "mission state receipts must adopt their character and save version atomically",
+            exploration,
+            /if \(!commitVersionedCharacter\(state\.character, state\._saveVersion\)\) return false;\s*if \(state\.acceptedMissionIds\) setAcceptedMissionIds\(state\.acceptedMissionIds\);\s*if \(state\.missionProgress\) setMissionProgress\(state\.missionProgress\);/,
+            "mission state receipts must adopt their character and save version before showing progress",
         );
+        assert.match(appSource, /if \(state\.character && !commitVersionedCharacter\(state\.character, state\._saveVersion\)\) \{\s*if \(continuation\) throw new Error\([^\n]+\);\s*continue;\s*\}/,
+            "a refused raid snapshot must not install its mission credits");
         const persistenceSource = readFileSync(new URL("./save-persistence.ts", import.meta.url), "utf8");
         assert.match(
             persistenceSource,

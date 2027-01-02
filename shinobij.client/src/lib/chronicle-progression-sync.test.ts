@@ -31,3 +31,15 @@ describe("Living Chronicle progression sync client", () => {
     await assert.rejects(syncChronicleProgression("alpha", offline as typeof fetch), /could not be reached/i);
   });
 });
+
+it("rejects mismatched or unversioned grant receipts", async () => {
+  for (const invalid of [
+    { character: { name: "Beta" }, _saveVersion: 5 },
+    { character: { name: "Alpha" } },
+    { character: { name: "Alpha" }, _saveVersion: -2 },
+    { character: { name: "Alpha" }, _saveVersion: 1, ok: false },
+  ]) {
+    const fetcher = async () => Response.json({ ok: true, ...invalid });
+    await assert.rejects(syncChronicleProgression("alpha", fetcher), /refreshed/);
+  }
+});

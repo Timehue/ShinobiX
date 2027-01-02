@@ -4,6 +4,7 @@ import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { withKvLock, LockContendedError } from '../_lock.js';
+import { activeFreePlay, freePlayHandoff } from './_freeplay-handoff.js';
 import { randomUUID } from 'node:crypto';
 import { chronicleUnlocked, CHRONICLE_LOCKED_ERROR } from './_starter-cards.js';
 
@@ -23,7 +24,7 @@ import { chronicleUnlocked, CHRONICLE_LOCKED_ERROR } from './_starter-cards.js';
  * participation, reciprocal-win and per-pair day rules (api/card-clash/_card-cp.ts),
  * so trading wins with one partner stops paying within a day.
  *
- * Body: { name, action: 'join' | 'leave' | 'poll' }
+ * Body: { name, action: 'join' | 'leave' | 'poll', searchOnly?: boolean }
  */
 
 type QueueEntry = {
@@ -89,26 +90,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const active = activeQueue(queue);
                 const slug = safeName(name);
 
+                const myMatch = await kv.get<Record<string, unknown>>(matchKey(slug));
+                const id = typeof myMatch?.matchId === 'string' ? myMatch.matchId : '';
+                const opponent = typeof myMatch?.opponent === 'string' ? safeName(myMatch.opponent) : '';
+
                 if (action === 'leave') {
                     const filtered = active.filter(e => e.name !== slug);
-                    // Cancellation may race the poll that paired this player. Tear
-                    // down that still-pending handoff for BOTH sides so the opponent
-                    // cannot be sent into a match whose other player navigated away.
-                    // Only remove the opponent's handoff when it still names the same
-                    // match; they may already have canceled and joined a newer queue.
-                    const myMatch = await kv.get<Record<string, unknown>>(matchKey(slug));
-                    const pendingMatchId = typeof myMatch?.matchId === 'string' ? myMatch.matchId : '';
-                    const opponent = typeof myMatch?.opponent === 'string' ? safeName(myMatch.opponent) : '';
-                    const deleteKeys = [matchKey(slug)];
-                    if (pendingMatchId) deleteKeys.push(pairKey(pendingMatchId));
-                    if (pendingMatchId && opponent) {
-                        const opponentMatch = await kv.get<Record<string, unknown>>(matchKey(opponent));
-                        if (opponentMatch?.matchId === pendingMatchId) deleteKeys.push(matchKey(opponent));
-                    }
-                    await Promise.all([
-                        kv.set(QUEUE_KEY, filtered, { ex: KV_TTL_SECONDS }),
-                        kv.del(...deleteKeys),
-                    ]);
+                    // Queue cleanup can arrive after a separate spar was
+                    // accepted. An explicit leave may still cancel either kind
+                    // of unclaimed pairing. Taking a seat ends both windows.
+                    const canceled = id && opponent && await withKvLock(`cc-freeplay:${id}`, async () => {
+                        const state = await freePlayHandoff(id, slug, opponent);
+                        if (!state) {
+                            await kv.del(matchKey(slug));
+                            return false;
+                        }
+                        if (state === 'seated') return false;
+                        if (body.searchOnly === true) {
+                            const offer = await kv.get<{ status: string; matchId?: string }>(`cc-challenge:${id}`);
+                            if (offer?.status === 'accepted' && offer.matchId === id) return false;
+                        }
+                        const opposite = await kv.get<Record<string, unknown>>(matchKey(opponent));
+                        const keys = [matchKey(slug), pairKey(id)];
+                        if (opposite?.matchId === id) keys.push(matchKey(opponent));
+                        await kv.del(...keys);
+                        return true;
+                    }, { failClosed: true });
+                    await kv.set(QUEUE_KEY, filtered, { ex: KV_TTL_SECONDS });
                     return {
                         status: 200,
                         body: {
@@ -116,28 +124,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             queueSize: filtered.length,
                             match: null,
                             reason: 'left',
-                            ...(pendingMatchId ? { canceledMatchId: pendingMatchId } : {}),
+                            ...(canceled ? { canceledMatchId: id } : {}),
                         },
                     };
+                }
+
+                if (action === 'join' || (action === 'poll' && myMatch)) {
+                    // Check for a long-running duel on entry, never on the regular
+                    // waiting poll. Only the match handler can admit a player.
+                    const current = myMatch && await freePlayHandoff(id, slug, opponent)
+                        ? myMatch : action === 'join' ? await activeFreePlay(slug) : null;
+                    if (current) {
+                        const filtered = active.filter(entry => entry.name !== slug);
+                        if (filtered.length !== active.length) await kv.set(QUEUE_KEY, filtered, { ex: KV_TTL_SECONDS });
+                        return { status: 200, body: { inQueue: false, queueSize: filtered.length, match: current, reason: 'matched' } };
+                    }
+                    if (myMatch) await kv.del(matchKey(slug));
                 }
 
                 if (action === 'join') {
                     const filtered = active.filter(e => e.name !== slug);
                     const now = Date.now();
                     filtered.push({ name: slug, level: serverLevel, joinedAt: now, lastSeen: now });
-                    await Promise.all([
-                        kv.set(QUEUE_KEY, filtered, { ex: KV_TTL_SECONDS }),
-                        kv.del(matchKey(slug)),   // clear any stale prior pairing
-                    ]);
+                    await kv.set(QUEUE_KEY, filtered, { ex: KV_TTL_SECONDS });
                     return { status: 200, body: { inQueue: true, queueSize: filtered.length, match: null, reason: 'joined' } };
                 }
 
                 if (action === 'poll') {
-                    // If a prior poll (mine OR the opponent's) already paired me, return
-                    // that durable match so the side that didn't pair first still gets it.
-                    const myMatch = await kv.get<Record<string, unknown>>(matchKey(slug));
-                    if (myMatch) return { status: 200, body: { inQueue: false, queueSize: active.length, match: myMatch, reason: 'matched' } };
-
                     const me = active.find(e => e.name === slug);
                     if (!me) return { status: 200, body: { inQueue: false, queueSize: active.length, match: null, reason: 'not-queued' } };
 

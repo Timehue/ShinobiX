@@ -329,57 +329,65 @@ export function gamePasswordPrompt(message: string, opts?: GamePasswordPromptOpt
     });
 }
 
+// A state updater can be discarded during unmount. Keep outstanding requests
+// outside React's render queue so every caller receives a cancellation and an
+// old button or Escape event cannot settle the next dialog.
+function useDialogQueue<T extends { restoreFocus: HTMLElement | null }>() {
+    const live = useRef(new Set<T>());
+    const [queue, setQueue] = useState<T[]>([]);
+    const restoreFocusRef = useRef<HTMLElement | null>(null);
+    const add = useCallback((request: T) => {
+        if (!live.current.size) restoreFocusRef.current = request.restoreFocus;
+        live.current.add(request);
+        setQueue([...live.current]);
+    }, []);
+    const remove = useCallback((request: T) => {
+        if (!live.current.delete(request)) return false;
+        setQueue([...live.current]);
+        return true;
+    }, []);
+    const drain = useCallback((cancel: (request: T) => void) => {
+        live.current.forEach(cancel);
+        live.current.clear();
+    }, []);
+    return { queue, add, remove, drain, restoreFocusRef };
+}
+
 export function GamePasswordPromptHost() {
-    const [queue, setQueue] = useState<PasswordRequest[]>([]);
+    const { queue, add, remove, drain, restoreFocusRef } = useDialogQueue<PasswordRequest>();
     const [value, setValue] = useState("");
     const cardRef = useRef<HTMLDivElement>(null);
-    const restoreFocusRef = useRef<HTMLElement | null>(null);
+    const current = queue[0];
 
     useEffect(() => {
-        activePasswordListener = (req) => setQueue((q) => {
-            if (q.length === 0) restoreFocusRef.current = req.restoreFocus;
-            return [...q, req];
-        });
-        if (pendingPasswords.length > 0) {
-            const pending = pendingPasswords;
-            pendingPasswords = [];
-            setQueue((q) => {
-                if (q.length === 0) restoreFocusRef.current = pending[0]?.restoreFocus ?? null;
-                return [...q, ...pending];
-            });
-        }
+        activePasswordListener = add;
+        pendingPasswords.forEach(add);
+        pendingPasswords = [];
         return () => {
             activePasswordListener = null;
-            setQueue((q) => { q.forEach((r) => r.resolve(null)); return []; });
+            drain(request => request.resolve(null));
         };
-    }, []);
+    }, [add, drain]);
 
-    // Always clear the field on settle so a typed password never lingers in state
-    // for the next request in the queue.
-    const settle = (result: string | null) => {
+    const settle = useCallback((result: string | null) => {
+        if (!current || !remove(current)) return;
         setValue("");
-        setQueue((q) => {
-            if (q.length === 0) return q;
-            q[0].resolve(result);
-            return q.slice(1);
-        });
-    };
+        current.resolve(result);
+    }, [current, remove]);
 
-    useEffect(() => {
-        if (queue.length === 0) return;
+    useLayoutEffect(() => {
+        if (!current) return;
         function onKey(e: KeyboardEvent) {
             if (e.key === "Escape") { e.preventDefault(); settle(null); }
         }
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [queue.length]);
+    }, [current, settle]);
 
     useBodyScrollLock(queue.length > 0);
     useDialogFocusTrap(queue.length > 0, cardRef, restoreFocusRef);
 
-    if (queue.length === 0) return null;
-
-    const current = queue[0];
+    if (!current) return null;
     const opts = current.opts ?? {};
 
     return createPortal(
@@ -504,9 +512,8 @@ export function usePanelConfirm(target: unknown) {
 }
 
 export function GameConfirmHost() {
-    const [queue, setQueue] = useState<ConfirmRequest[]>([]);
+    const { queue, add, remove, drain, restoreFocusRef } = useDialogQueue<ConfirmRequest>();
     const cardRef = useRef<HTMLDivElement>(null);
-    const restoreFocusRef = useRef<HTMLElement | null>(null);
     const cancelRef = useRef<HTMLButtonElement>(null);
     const confirmRef = useRef<HTMLButtonElement>(null);
     const descriptionId = useId();
@@ -520,34 +527,20 @@ export function GameConfirmHost() {
     }, [current]);
 
     useEffect(() => {
-        cancelConfirmListener = (req) => setQueue(q => q.filter(request => request !== req));
-        activeConfirmListener = (req) => setQueue((q) => {
-            if (q.length === 0) restoreFocusRef.current = req.restoreFocus;
-            return [...q, req];
-        });
-        if (pendingConfirms.length > 0) {
-            const pending = pendingConfirms;
-            pendingConfirms = [];
-            setQueue((q) => {
-                if (q.length === 0) restoreFocusRef.current = pending[0]?.restoreFocus ?? null;
-                return [...q, ...pending];
-            });
-        }
+        activeConfirmListener = add;
+        cancelConfirmListener = remove;
+        pendingConfirms.forEach(add);
+        pendingConfirms = [];
         return () => {
             activeConfirmListener = null;
             cancelConfirmListener = null;
-            // Resolve anything still open as cancelled so awaiting callers unblock.
-            setQueue((q) => { q.forEach((r) => r.resolve(false)); return []; });
+            drain(request => request.resolve(false));
         };
-    }, []);
+    }, [add, remove, drain]);
 
-    const settle = useCallback((ok: boolean) =>
-        setQueue((q) => {
-            // A cancelled dialog's old click/keydown must not accept its successor.
-            if (!current || q[0] !== current) return q;
-            current.resolve(ok);
-            return q.slice(1);
-        }), [current]);
+    const settle = useCallback((ok: boolean) => {
+        if (current && remove(current)) current.resolve(ok);
+    }, [current, remove]);
 
     useLayoutEffect(() => {
         if (!current) return;

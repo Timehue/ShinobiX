@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { liveE2ePort } from './e2e-ports';
 
 const port = liveE2ePort();
+const modelAccounts = Boolean(process.env.SECTOR_MODEL_LIVE_RECEIPT) || process.env.SECTOR_MODEL_OUTCOME_QA === '1';
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
@@ -25,7 +26,7 @@ export default defineConfig({
     },
     webServer: {
         command: process.env.SECTOR_MODEL_CREATION_QA ? 'node ../scripts/sector-model-creation-qa.mjs'
-            : process.env.SECTOR_MODEL_DETAIL_QA ? 'node ../scripts/sector-model-detail-qa.mjs' : process.env.SECTOR_MODEL_LIVE_RECEIPT
+            : process.env.SECTOR_MODEL_DETAIL_QA ? 'node ../scripts/sector-model-detail-qa.mjs' : modelAccounts
             ? 'node ../scripts/sector-model-account-qa.mjs'
             : 'node ../dist/server.js',
         url: `${baseURL}/health`,

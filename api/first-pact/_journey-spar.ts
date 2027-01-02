@@ -4,7 +4,7 @@ import { withKvLock } from '../_lock.js';
 import { safeName } from '../_utils.js';
 import { arriveInWildArea, firstPactStateKey, readFirstPactProgress } from './_state.js';
 import { normalizeFirstPactProgress, type FirstPactProgress } from '../../shared/first-pact-contract.js';
-import { journeyChallengeLocation, journeyOccupied } from './_journey-presence.js';
+import { journeyChallengeLocation, journeyOccupied, passedRoadInvitation } from './_journey-presence.js';
 import { JOURNEY_PARTY_SIZE, validJourneyPartySize } from '../../shared/first-pact-journey.js';
 import { healJourney } from '../../shared/first-pact-health.js';
 import { JourneyError, journeyTeam } from './_journey-party.js';
@@ -21,7 +21,13 @@ async function commit(ops:KvCasOp[]){
 }
 export async function roadInvitation(name:string){
     const invitation=await kv.get<Invitation>(invitationKey(name));
-    if(!invitation||invitation.expires<Date.now()||journeyChallengeLocation(invitation.from,name)!=='allowed')return null;
+    if(!invitation||invitation.expires<=Date.now())return null;
+    if(passedRoadInvitation([invitation.from,name],invitation.revisions)){
+        // A replacement can arrive while the heartbeat is still in flight.
+        await kv.delIfEqual(invitationKey(name),invitation);
+        return null;
+    }
+    if(journeyChallengeLocation(invitation.from,name)!=='allowed')return null;
     return {from:invitation.from,expires:invitation.expires};
 }
 export async function inviteOnRoad(from:string,raw:unknown){
@@ -35,10 +41,11 @@ export async function inviteOnRoad(from:string,raw:unknown){
     if(!await kv.set(invitationKey(to),{from,to,area:journeys[0]!.position.area,revisions:journeys.map(j=>j!.revision),expires},{nx:true,ex:45}))
         throw new JourneyError('That traveler is considering another invitation.');
 }
-export async function answerRoadInvite(name:string,from:string,accept:boolean){
+export async function answerRoadInvite(name:string,from:string,accept:boolean,expires?:unknown){
     return withKvLock('pet:tactics:admission',async()=>{
         const key=invitationKey(name),invitation=await kv.get<Invitation>(key);
         if(!invitation||invitation.from!==from||invitation.to!==name)throw new JourneyError('This invitation has closed.');
+        if(expires!==undefined&&invitation.expires!==expires)throw new JourneyError('The invitation has changed. Check the new challenge.');
         const consume:KvCasOp={op:'delete',key,expected:invitation};
         if(!accept){await commit([consume]);return;}
         const roomId=randomBytes(4).toString('hex');
@@ -60,7 +67,7 @@ export async function answerRoadInvite(name:string,from:string,accept:boolean){
             ops.push(...storedCompanionAsserts(player,traveler,j.party));
             return sealArenaTeam(journeyTeam(j,j.party,traveler,true),i===0?'a':'b',JOURNEY_PARTY_SIZE);
         }));
-        if(invitation.expires<Date.now()||journeyChallengeLocation(from,name)!=='allowed')throw new JourneyError('The travelers are no longer available here.');
+        if(invitation.expires<=Date.now()||journeyChallengeLocation(from,name)!=='allowed')throw new JourneyError('The travelers are no longer available here.');
         const room=createArenaSession(roomId,from,teams[0],randomInt(0x7fffffff),Date.now());
         joinArenaSession(room,name,teams[1],Date.now());room.revision++;
         ops.push({op:'cas',key:tacticsRoomKey(roomId),expected:null,value:room,ex:TACTICS_SESSION_TTL_SECONDS});

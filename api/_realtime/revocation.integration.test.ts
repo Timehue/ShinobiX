@@ -5,9 +5,8 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-// Module loading happens here, outside the test's 15 s budget. Under the full
-// parallel suite, transpiling these imports alone could use most of it and the
-// test timed out before any socket work ran.
+// Warm the module cache outside the socket test. The suite shares the CPU
+// across workers, so the test budget covers all five real handshakes.
 let issuePlayerToken: typeof import('../_auth.js').issuePlayerToken;
 let rotatePlayerSessionEpoch: typeof import('../_auth.js').rotatePlayerSessionEpoch;
 let sockets: typeof import('./socket.js');
@@ -31,7 +30,7 @@ before(async () => {
     ({ io } = createRequire(resolve('shinobij.client/package.json'))('socket.io-client'));
 });
 
-test('epoch rotation reconnects the current device and rejects an old token over real Socket.IO', { timeout: 15_000 }, async (t) => {
+test('epoch rotation reconnects the current device and rejects an old token over real Socket.IO', { timeout: 60_000 }, async (t) => {
     const server = createServer();
     const clients: Array<{ close(): void }> = [];
     t.after(async () => {
@@ -62,30 +61,33 @@ test('epoch rotation reconnects the current device and rejects an old token over
     };
     const current = makeClient(() => currentToken);
     const stale = makeClient(() => oldToken);
-    for (const client of [current, stale]) {
-        await new Promise<void>((done, fail) => {
-            client.once('connect', done); client.once('connect_error', fail); client.connect();
-        });
-    }
+    // Observe the first outcome of each handshake. A successful connection on
+    // either rejected path is a failure even if a later attempt is refused.
+    const nextHandshake = (client: ReturnType<typeof makeClient>) => new Promise<string>(done => {
+        const connected = () => { client.off('connect_error', refused); done('connected'); };
+        const refused = (error: Error) => { client.off('connect', connected); done(error.message); };
+        client.once('connect', connected);
+        client.once('connect_error', refused);
+    });
+    const opened = Promise.all([nextHandshake(current), nextHandshake(stale)]);
+    current.connect();
+    stale.connect();
+    assert.deepEqual(await opened, ['connected', 'connected']);
+    assert.equal(sockets.getIo()!.sockets.adapter.rooms.get('user:revokeddevice')?.size, 2);
+
     let currentDisconnect = '';
-    let reconnected = false;
-    let staleError = '';
     current.once('disconnect', (reason: string) => { currentDisconnect = reason; });
-    current.once('connect', () => { reconnected = true; });
-    stale.once('connect_error', (error: Error) => { staleError = error.message; });
+    const renewed = Promise.all([nextHandshake(current), nextHandshake(stale)]);
     const epoch = await rotatePlayerSessionEpoch('revokeddevice');
     currentToken = issuePlayerToken('revokeddevice', undefined, epoch)!;
-    for (let i = 0; (!reconnected || !staleError) && i < 200; i++) await delay(10);
-    assert.equal(reconnected, true, `valid device must reconnect automatically; disconnect reason: ${currentDisconnect}`);
+    assert.deepEqual(await renewed, ['connected', 'unauthorized'], `disconnect reason: ${currentDisconnect}`);
+    assert.ok(currentDisconnect);
     assert.equal(current.connected, true);
     assert.equal(stale.connected, false);
-    assert.equal(staleError, 'unauthorized');
     assert.equal(sockets.getIo()!.sockets.adapter.rooms.get('user:revokeddevice')?.size, 1);
     await kv.set('mod:ban:revokeddevice', { until: Date.now() + 60_000, reason: 'test', by: 'test', at: Date.now() });
-    let bannedError = '';
-    current.once('connect_error', (error: Error) => { bannedError = error.message; });
+    const banned = nextHandshake(current);
     disconnectPlayerSockets('revokeddevice');
-    for (let i = 0; !bannedError && i < 200; i++) await delay(10);
-    assert.equal(bannedError, 'unauthorized');
+    assert.equal(await banned, 'unauthorized');
     assert.equal(current.connected, false, 'a valid token cannot reconnect after a ban');
 });

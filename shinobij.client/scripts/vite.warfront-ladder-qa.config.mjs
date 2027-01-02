@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { jutsuFxFrames } from "./jutsu-fx-frames.ts";
 import { fileURLToPath } from "node:url";
 import { resolve, sep } from "node:path";
 import { createReadStream, existsSync, statSync } from "node:fs";
@@ -7,7 +8,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 const clientRoot = fileURLToPath(new URL("../", import.meta.url));
 export default defineConfig({
     root: clientRoot,
-    plugins: [react(), {
+    plugins: [react(), jutsuFxFrames(clientRoot), {
         name: "ladder-qa-shipped-public-assets",
         configurePreviewServer(server) {
             server.middlewares.use((request, response, next) => {

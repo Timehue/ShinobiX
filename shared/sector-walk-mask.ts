@@ -1,10 +1,10 @@
 import { sectorArtKey } from './sector-geo';
+import { SECTOR_GRID_WIDTH as WIDTH, SECTOR_TILE_COUNT as TILE_COUNT } from './sector-grid.js';
 import { FLOOR_WALK_MASKS } from './sector-floor-layouts';
 
 export type WalkMask = readonly string[];
 export { FLOOR_ART_SHA256 } from './sector-floor-layouts';
-export const SECTOR_GRID_WIDTH = 12;
-const TILE_COUNT = 144;
+export { WIDTH as SECTOR_GRID_WIDTH };
 const validTile = (tile: number) => Number.isInteger(tile) && tile >= 0 && tile < TILE_COUNT;
 
 export function sectorWalkMask(sector: number, enabled = true): WalkMask | undefined {
@@ -12,7 +12,7 @@ export function sectorWalkMask(sector: number, enabled = true): WalkMask | undef
 }
 
 export function walkableInMask(mask: WalkMask | undefined, tile: number): boolean {
-    return validTile(tile) && (!mask || '.='.includes(mask[Math.floor(tile / 12)]?.[tile % 12] ?? '#'));
+    return validTile(tile) && (!mask || '.='.includes(mask[Math.floor(tile / WIDTH)]?.[tile % WIDTH] ?? '#'));
 }
 
 export function isWalkableTile(sector: number, tile: number, enabled = true): boolean {
@@ -21,19 +21,19 @@ export function isWalkableTile(sector: number, tile: number, enabled = true): bo
 
 export function tileNeighbors(tile: number): number[] {
     if (!validTile(tile)) return [];
-    return [tile - 12, tile % 12 > 0 ? tile - 1 : -1,
-        tile % 12 < 11 ? tile + 1 : -1, tile + 12].filter(validTile);
+    return [tile - WIDTH, tile % WIDTH > 0 ? tile - 1 : -1,
+        tile % WIDTH < WIDTH - 1 ? tile + 1 : -1, tile + WIDTH].filter(validTile);
 }
 
 /** Manhattan distance, then lowest tile id: stable across client and server. */
 export function nearestInMask(mask: WalkMask | undefined, tile: number, occupied?: ReadonlySet<number>): number {
-    const origin = Math.max(0, Math.min(143, Math.floor(Number.isFinite(tile) ? tile : 78)));
+    const origin = Math.max(0, Math.min(TILE_COUNT - 1, Math.floor(Number.isFinite(tile) ? tile : 78)));
     if (walkableInMask(mask, origin) && !occupied?.has(origin)) return origin;
-    const x = origin % 12, y = Math.floor(origin / 12);
+    const x = origin % WIDTH, y = Math.floor(origin / WIDTH);
     let best = origin, distance = Infinity;
     for (let candidate = 0; candidate < TILE_COUNT; candidate++) {
         if (!walkableInMask(mask, candidate) || occupied?.has(candidate)) continue;
-        const d = Math.abs(candidate % 12 - x) + Math.abs(Math.floor(candidate / 12) - y);
+        const d = Math.abs(candidate % WIDTH - x) + Math.abs(Math.floor(candidate / WIDTH) - y);
         if (d < distance) { best = candidate; distance = d; }
     }
     return distance === Infinity && occupied?.size ? nearestInMask(mask, origin) : best;

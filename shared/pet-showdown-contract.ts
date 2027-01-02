@@ -250,27 +250,9 @@ export const SHOWDOWN_PRIORITY_SUPER = 0.75;   // signatures swing last
 export const SHOWDOWN_HOLD_HEAVY = 1;   // power > 220
 export const SHOWDOWN_HOLD_SUPER = 2;   // signatures
 
-/*
- * NO ROUND LIMIT. A fight ends when a team is knocked out — never on a timer,
- * and there is no judge scoring HP% at a cap.
- *
- * But "delete the cap" cannot ship on its own. Measured with the cap lifted:
- * two pets that both Rest are a FIXED POINT (Rest heals 4% of max HP and costs
- * nothing at 0 stamina, so neither bar ever moves) — 20,000 rounds, still
- * unfinished. And it is not a degenerate case: an all-in-HP pet holding any of
- * the catalog's 40 heal moves out-sustains incoming damage outright above
- * ~1,700 x (atk/def) max HP, which never terminated in 87 of 100 real matchups
- * over 600 rounds. Stamina pressure cannot fix it either, because Guard and
- * Rest are the two actions that still work at an empty pool.
- *
- * ATTRITION is the replacement: from SHOWDOWN_ATTRITION_START, every living pet
- * bleeds a share of its own max HP at end of round, ramping each round, while
- * healing decays to nothing. It hits both sides equally, so it never picks the
- * winner — it just guarantees someone falls, and the fight is still decided by
- * who was ahead. It begins at the exact round the old cap used to fire, so the
- * 95.7% of fights that finish sooner play out completely unchanged; what used
- * to be an arbitrary ending is now the point where the fight starts closing.
- */
+/** Beginning here, fielded pets on both sides lose an increasing share of
+ * max HP at the end of the round. Healing also fades. Reserves avoid the
+ * bleed until they take the field. A surviving fight is judged at the cap. */
 export const SHOWDOWN_ATTRITION_START = 14;
 /** Bleed per attrition round, as a share of max HP, multiplied by how many
  *  rounds attrition has been running (round 14 = 2%, 15 = 4%, 16 = 6%, ...).
@@ -440,12 +422,9 @@ export const SHOWDOWN_STATUS_CANCELS: Readonly<Record<string, readonly string[]>
  *  the number — all from here, so the three can never disagree. */
 export const SHOWDOWN_DAILY_WIN_CAP = 100;
 
-/** The competitive turn cap, back by owner ruling (it replaced "no round
- *  limit" when full reference parity was ordered). A fight that reaches the end
- *  of this round is judged on the reference ladder: surviving pets, then combined
- *  HP%, then combined stamina%, then the speed arrow (a seeded coin). Attrition
- *  still bleeds from SHOWDOWN_ATTRITION_START, so the last stretch before the
- *  judge is a closing fight, not a stall. */
+/** Judges count survivors, then sum their individual HP fractions and
+ * stamina fractions. The "speed" reason on the wire denotes the seeded
+ * tiebreak draw. It is independent of the pets' Speed stats. */
 export const SHOWDOWN_TURN_CAP = 25;
 export type ShowdownJudgeReason = "pets" | "hp" | "stamina" | "speed";
 

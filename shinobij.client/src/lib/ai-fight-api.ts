@@ -1,8 +1,13 @@
 import type { Character } from "../types/character";
-import type { SoloPveSession } from "./solo-pve-api";
+import { capturePlayerSession } from "../authFetch";
+import { isWorldAiFightKind } from "../../../shared/world-ai-fight";
+import { readableBattle, type SoloPveSession } from "./solo-pve-api";
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 import { setSharedDailyStatBudget } from "./progression-dials-store";
 import { combatInvite } from './trail-invite';
+import { hasPlayerSave } from './save-version';
+import { runSingleFlight } from './single-flight';
+import { ambushRewardFailureMessage } from './ambush-reward-feedback';
 import type {
     WorldAiFightContext,
     WorldAiFightPendingChain,
@@ -40,11 +45,54 @@ export type AiFightWorldResume = AiFightStart | AiFightPendingWorldChain | AiFig
 
 export type RecoveredWorldOutcome = {
     ok: true;
+    claimId: string;
     replayed?: boolean;
     reward: { ryo: number; fateShards: number; boneCharms: number };
     character: Character;
     _saveVersion: number;
 };
+
+type FightReply = Partial<AiFightStart> & {
+    ok?: boolean; error?: string; mode?: string; resumable?: boolean;
+    pendingWorldChain?: WorldAiFightPendingChain;
+    pendingWorldOutcome?: AiFightPendingWorldOutcome["pendingWorldOutcome"];
+};
+
+const named = (value: unknown): value is string => typeof value === "string" && !!value.trim();
+
+/** The active fight can differ from the one just clicked. Check the server's
+ * own session and context together before the arena reads either fighter. */
+function confirmedFight(data: FightReply, player: string, resume?: "world" | "generic"): AiFightStart {
+    const { token, sessionId, session, worldContext: world, opponentId, opponentName, battleKind } = data;
+    if ((data.ok !== undefined && data.ok !== true) || data.error || !named(token) || !named(sessionId)
+        || !readableBattle(session, sessionId, player, !!session?.huntCombat)
+        || !session.enemy?.character || !session.player?.character || !named(session.encounter?.kind)) {
+        throw new Error("The battle could not be confirmed. Reopen the encounter to try again.");
+    }
+    const encounter = session.encounter;
+    if (world) {
+        if (resume === "generic" || !isWorldAiFightKind(world.kind) || !named(world.sourceId) || !named(world.displayName)
+            || !Number.isSafeInteger(world.sector) || !Number.isSafeInteger(world.stage) || world.stage < 0
+            || encounter.kind !== "world-ai" || encounter.id !== world.kind || encounter.sourceId !== world.sourceId
+            || encounter.metadata?.sector !== world.sector || encounter.metadata?.stage !== world.stage
+            || encounter.bindingId !== (world.chainId ?? world.decisionId)) {
+            throw new Error("The encounter does not match this battle. Reopen the map to retry.");
+        }
+    } else if (resume === "world" || encounter.kind === "world-ai" || !named(opponentId) || !named(opponentName)
+        || !battleKind || !["practice", "mission", "raidAi", "defense", "explore", "endless", "dungeon"].includes(battleKind)) {
+        throw new Error("The combat server did not seal the AI encounter identity.");
+    }
+    return {
+        token, sessionId, session,
+        ...(world ? { worldContext: world } : { opponentId, opponentName, battleKind }),
+        ...(resume || data.resumed === true ? { resumed: true } : {}),
+        ...(typeof data.sector === "number" ? { sector: data.sector } : {}),
+        ...(data.worldExploreRequestId ? { worldExploreRequestId: data.worldExploreRequestId } : {}),
+        ...(data.raidToken ? { raidToken: data.raidToken } : {}),
+        ...(data.dungeonRunToken ? { dungeonRunToken: data.dungeonRunToken } : {}),
+        ...(data.encounter ? { encounter: data.encounter } : {}),
+    };
+}
 
 /** Start a mandatory server-owned generic AI encounter. */
 export async function startAiFight(params: {
@@ -60,10 +108,11 @@ export async function startAiFight(params: {
     worldEncounter?: WorldAiFightRequest;
     encounterId?: string;
 }): Promise<AiFightWorldResume> {
+    const currentSession = capturePlayerSession();
     let response: Response;
     try {
         response = await fetch("/api/missions/ai-fight-start", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(25_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 playerName: params.playerName,
@@ -83,11 +132,12 @@ export async function startAiFight(params: {
             }),
         });
     } catch (error) {
+        if (!currentSession()) throw error;
         if (params.worldEncounter) {
             try {
                 const resumed = await resumeWorldAiFight(params.playerName);
                 if (resumed) return resumed;
-                if (resumed === null) {
+                if (resumed === null && currentSession()) {
                     const generic = await resumeGenericAiFight(params.playerName).catch(() => null);
                     if (generic) return generic;
                 }
@@ -96,9 +146,11 @@ export async function startAiFight(params: {
             const resumed = await resumeGenericAiFight(params.playerName).catch(() => null);
             if (resumed) return resumed;
         }
+        if (error instanceof Error && error.name === "TimeoutError") throw new Error("The battle took too long to open. Retry to check your encounter.", { cause: error });
         throw error;
     }
-    const data = await response.json().catch(() => ({})) as Partial<AiFightStart> & { error?: string; resumable?: boolean; mode?: string };
+    const data = (await response.json().catch(() => null) ?? {}) as FightReply;
+    if (!currentSession()) throw new Error("The player session changed.");
     if (!response.ok && (response.status === 409 || response.status === 503) && data.resumable === true) {
         if (data.mode === "generic") {
             const resumed = await resumeGenericAiFight(params.playerName).catch(() => null);
@@ -112,90 +164,134 @@ export async function startAiFight(params: {
         }
     }
     if (!response.ok) throw new Error(data.error ?? `The fight could not be started. Reopen the encounter to check for an active fight.`);
-    if (!data.token || !data.sessionId || !data.session || data.session.runtime !== "solo-pve") {
-        throw new Error("The combat server returned an incomplete solo-PvE session.");
-    }
-    if (!data.worldContext && (!data.opponentId || !data.opponentName || !data.battleKind)) {
-        throw new Error("The combat server did not seal the AI encounter identity.");
-    }
-    return {
-        token: data.token,
-        sessionId: data.sessionId,
-        session: data.session,
-        ...(data.worldContext ? { worldContext: data.worldContext } : {}),
-        ...(data.resumed ? { resumed: true } : {}),
-        ...(data.opponentId ? { opponentId: data.opponentId } : {}),
-        ...(data.opponentName ? { opponentName: data.opponentName } : {}),
-        ...(data.battleKind ? { battleKind: data.battleKind } : {}),
-        ...(typeof data.sector === "number" ? { sector: data.sector } : {}),
-        ...(data.worldExploreRequestId ? { worldExploreRequestId: data.worldExploreRequestId } : {}),
-        ...(data.raidToken ? { raidToken: data.raidToken } : {}),
-        ...(data.dungeonRunToken ? { dungeonRunToken: data.dungeonRunToken } : {}),
-        ...(data.encounter ? { encounter: data.encounter } : {}),
-    };
+    return confirmedFight(data, params.playerName);
 }
 
 /** Resume the server's single active World Map encounter after refresh. */
 export async function resumeWorldAiFight(playerName: string): Promise<AiFightWorldResume | null> {
     const response = await fetch("/api/missions/ai-fight-start", {
-        method: "POST",
+        method: "POST", signal: AbortSignal.timeout(12_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerName, resumeWorldFight: true, recoveryProbeVersion: 2 }),
     });
     // 204 is the current probe contract. Keep 404 for compatibility while an
     // older function deployment and a newer client bundle overlap.
     if (response.status === 204 || response.status === 404) return null;
-    const data = await response.json().catch(() => ({})) as Partial<AiFightStart & AiFightPendingWorldChain & AiFightPendingWorldOutcome> & { error?: string; mode?: string };
+    const data = (await response.json().catch(() => null) ?? {}) as FightReply;
     // The server uses an explicit 409 handoff when the single active pointer is
     // generic. Treat it like "no World fight" so the host probes resumeAiFight.
     if (response.status === 409 && data.mode === "generic") return null;
     if (!response.ok) throw new Error(data.error ?? `Your World Map fight could not be recovered. Reopen the map to retry.`);
-    if (data.resumed === true && data.pendingWorldChain?.request) {
-        return { resumed: true, pendingWorldChain: data.pendingWorldChain };
+    const chain = data.pendingWorldChain, outcome = data.pendingWorldOutcome;
+    if ((chain || outcome) && data.resumed === true && !data.error && (data.ok === undefined || data.ok === true)) {
+        const request = chain?.request;
+        if (chain && request && !outcome && named(chain.displayName) && named(request.sourceId) && named(request.chainId)
+            && (request.kind === "wanderer-ambush" || (request.kind === "hunt-pack" && named(request.decisionId)))
+            && Number.isSafeInteger(request.stage) && request.stage > 0 && Number.isSafeInteger(request.sector) && request.sector > 0) {
+            return { resumed: true, pendingWorldChain: chain };
+        }
+        if (outcome && !chain && isAmbushClaim(outcome)) return { resumed: true, pendingWorldOutcome: outcome };
+        throw new Error("The next encounter could not be confirmed. Reopen the map to retry.");
     }
-    if (data.resumed === true
-        && data.pendingWorldOutcome?.kind === "wanderer-ambush-reward"
-        && data.pendingWorldOutcome.action === "claim"
-        && data.pendingWorldOutcome.endpoint === "/api/sector/wanderer-ambush") {
-        return { resumed: true, pendingWorldOutcome: data.pendingWorldOutcome };
-    }
-    if (!data.token || !data.sessionId || !data.session || data.session.runtime !== "solo-pve" || !data.worldContext) {
-        throw new Error("The combat server returned an incomplete resumed encounter.");
-    }
-    return { token: data.token, sessionId: data.sessionId, session: data.session, worldContext: data.worldContext, resumed: true,
-        ...(data.encounter ? { encounter: data.encounter } : {}) };
+    return confirmedFight(data, playerName, "world");
 }
 
 /** Resume a non-World sealed AI encounter (raid, explore, or practice). */
 export async function resumeGenericAiFight(playerName: string): Promise<AiFightStart | null> {
     const response = await fetch("/api/missions/ai-fight-start", {
-        method: "POST",
+        method: "POST", signal: AbortSignal.timeout(12_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerName, resumeAiFight: true, recoveryProbeVersion: 2 }),
     });
     // 204 is the current probe contract. Keep 404 for compatibility while an
     // older function deployment and a newer client bundle overlap.
     if (response.status === 204 || response.status === 404) return null;
-    const data = await response.json().catch(() => ({})) as Partial<AiFightStart> & { error?: string };
+    const data = (await response.json().catch(() => null) ?? {}) as FightReply;
     if (!response.ok) throw new Error(data.error ?? `Your fight could not be recovered. Reopen the encounter to retry.`);
-    if (!data.token || !data.sessionId || !data.session || data.session.runtime !== "solo-pve"
-        || !data.opponentId || !data.opponentName || !data.battleKind) {
-        throw new Error("The combat server returned an incomplete resumed AI encounter.");
+    return confirmedFight(data, playerName, "generic");
+}
+
+export class DeferredAmbushReward extends Error {
+    readonly retryAfterMs: number;
+
+    constructor(retryAfterMs: number) {
+        super(ambushRewardFailureMessage({ reason: "daily-cap" }));
+        this.retryAfterMs = retryAfterMs;
     }
-    return {
-        token: data.token,
-        sessionId: data.sessionId,
-        session: data.session,
-        resumed: true,
-        opponentId: data.opponentId,
-        opponentName: data.opponentName,
-        battleKind: data.battleKind,
-        ...(typeof data.sector === "number" ? { sector: data.sector } : {}),
-        ...(data.worldExploreRequestId ? { worldExploreRequestId: data.worldExploreRequestId } : {}),
-        ...(data.raidToken ? { raidToken: data.raidToken } : {}),
-        ...(data.dungeonRunToken ? { dungeonRunToken: data.dungeonRunToken } : {}),
-        ...(data.encounter ? { encounter: data.encounter } : {}),
-    };
+}
+
+const pendingRewards = new Map<string, Promise<RecoveredWorldOutcome>>();
+const presented = new WeakSet<RecoveredWorldOutcome>();
+let lastAmbush: { player: string; claimId: string } | undefined;
+
+/** Watch for an answer while a resume probe or a map callback is queued.
+ * The server has one pending handoff per player. A later recovery gets a
+ * fresh starting point and can still refresh its save from the server. */
+export function watchAmbushRecovery(playerName: string) {
+    const before = lastAmbush;
+    return ({ sector, chainId }: { sector?: number; chainId?: string }) =>
+        lastAmbush !== before && lastAmbush?.player === playerName.trim().toLowerCase()
+        && lastAmbush.claimId === `ambush:${chainId}:${sector}`;
+}
+
+/** A shared reply needs a single owner for the wallet and the notice.
+ * Only a still-mounted screen for the initiating player can take it. */
+export function takeAmbushResult(result: RecoveredWorldOutcome): boolean {
+    if (presented.has(result)) return false;
+    presented.add(result);
+    lastAmbush = { player: result.character.name.trim().toLowerCase(), claimId: result.claimId };
+    return true;
+}
+
+/** Both the map and the combat host can discover the same payout on reload. */
+export async function collectAmbushReward(
+    playerName: string,
+    { chainId, sector }: { chainId?: string; sector: number },
+): Promise<RecoveredWorldOutcome> {
+    if (typeof chainId !== "string" || !/^[A-Za-z0-9_-]{8,96}$/.test(chainId)
+        || !Number.isSafeInteger(sector) || sector < 1 || !playerName.trim()) {
+        throw new Error(ambushRewardFailureMessage());
+    }
+    const claimId = `ambush:${chainId}:${sector}`;
+    return runSingleFlight(pendingRewards, `${playerName}:${claimId}`, async () => {
+        const response = await fetch("/api/sector/wanderer-ambush", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "claim", playerName, claimId }),
+            signal: AbortSignal.timeout(30_000),
+        });
+        const data = await response.json().catch(() => null) as (Partial<Omit<RecoveredWorldOutcome, 'ok'>> & {
+            ok?: boolean; error?: string; reason?: string; retryAfterMs?: number;
+        }) | null;
+        if (response.ok && data?.ok === false && data.reason === "daily-cap") {
+            const ms = data.retryAfterMs;
+            throw new DeferredAmbushReward(ms && Number.isSafeInteger(ms) && ms > 0 && ms <= 86_400_000
+                ? ms : 86_400_000 - Date.now() % 86_400_000);
+        }
+        const reward = data?.reward;
+        if (!response.ok || data?.ok !== true || data.claimId !== claimId
+            || !hasPlayerSave(data, playerName) || data._saveVersion < 1
+            || (data.replayed !== undefined && typeof data.replayed !== "boolean")
+            || !reward || ![reward.ryo, reward.fateShards, reward.boneCharms].every(n => Number.isSafeInteger(n) && n >= 0)) {
+            throw new Error(ambushRewardFailureMessage(data, response.status));
+        }
+        return {
+            ok: true as const,
+            claimId,
+            ...(data.replayed ? { replayed: true } : {}),
+            reward,
+            character: data.character,
+            _saveVersion: data._saveVersion,
+        };
+    });
+}
+
+function isAmbushClaim(pending: AiFightPendingWorldOutcome["pendingWorldOutcome"]): boolean {
+    return pending.kind === "wanderer-ambush-reward" && pending.action === "claim"
+        && pending.sourceId === "wanderer-ambush" && named(pending.chainId)
+        && Number.isSafeInteger(pending.sector) && pending.sector > 0
+        && pending.claimId === `ambush:${pending.chainId}:${pending.sector}`
+        && pending.endpoint === "/api/sector/wanderer-ambush";
 }
 
 /** Consume the only currently supported durable post-World-combat handoff. */
@@ -203,27 +299,10 @@ export async function recoverPendingWorldOutcome(
     playerName: string,
     pending: AiFightPendingWorldOutcome["pendingWorldOutcome"],
 ): Promise<RecoveredWorldOutcome> {
-    if (pending.kind !== "wanderer-ambush-reward"
-        || pending.action !== "claim"
-        || pending.endpoint !== "/api/sector/wanderer-ambush") {
+    if (!isAmbushClaim(pending)) {
         throw new Error("Unsupported World encounter recovery handoff.");
     }
-    const response = await fetch(pending.endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: pending.action, playerName }),
-    });
-    const data = await response.json().catch(() => ({})) as Partial<RecoveredWorldOutcome> & { error?: string; reason?: string };
-    if (!response.ok || data.ok !== true || !data.character || !Number.isFinite(data._saveVersion)) {
-        throw new Error(data.error ?? data.reason ?? "The ambush reward is still awaiting recovery.");
-    }
-    return {
-        ok: true,
-        ...(data.replayed ? { replayed: true } : {}),
-        reward: data.reward ?? { ryo: 0, fateShards: 0, boneCharms: 0 },
-        character: data.character,
-        _saveVersion: Number(data._saveVersion),
-    };
+    return collectAmbushReward(playerName, pending);
 }
 
 export type AiFightReportResult = {
@@ -259,17 +338,25 @@ export type AiFightReportResult = {
 
 /** Redeem a token whose outcome and costs come only from its sealed session. */
 export async function reportAiFightWin(playerName: string, token: string): Promise<AiFightReportResult | null> {
-    if (!token) return null;
+    if (!named(token)) return null;
+    const currentSession = capturePlayerSession();
     try {
         const response = await fetch("/api/missions/report-ai-fight", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(30_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerName, aiFightToken: token }),
         });
         if (!response.ok) return null;
         const data = await response.json().catch(() => null) as AiFightReportResult | null;
-        if (data?.ok) setSharedDailyStatBudget(playerName, data.statBudget);
-        return data?.ok ? data : null;
+        // A partial reply must leave the arena's existing settlement retry available.
+        if (!currentSession() || data?.ok !== true || ("error" in data && data.error)
+            || !hasPlayerSave(data, playerName) || data._saveVersion < 1
+            || !data.outcome || !["win", "loss", "draw", "forfeit"].includes(data.outcome)
+            || ![data.xp, data.ryo, data.statPoints].every(n => Number.isSafeInteger(n) && n >= 0)
+            || (data.replayed !== undefined && typeof data.replayed !== "boolean")
+            || !Array.isArray(data.raidProgression?.fetchMissionsCredited ?? data.fetchMissionsCredited ?? [])) return null;
+        setSharedDailyStatBudget(playerName, data.statBudget);
+        return data;
     } catch {
         return null;
     }

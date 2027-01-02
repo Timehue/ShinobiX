@@ -10,12 +10,12 @@
  * were missing from the .dockerignore allowlist (scripts/pet-model-shipping.test.ts
  * now guards the shipping side).
  *
- * IntroCompanion3D solves this by wrapping its whole <Canvas>. The Coliseum
+ * IntroCompanion3D can wrap its single model and Canvas together. The Coliseum
  * cannot: every fighter shares ONE canvas, so a canvas-level boundary would
- * still blank the entire arena over one bad pet. This boundary therefore lives
- * INSIDE the r3f tree, around a single combatant's model.
+ * still blank the entire arena over one bad pet. The Coliseum therefore puts
+ * a boundary inside the r3f tree around each individual model.
  *
- * Because it renders inside the canvas, `fallback` must be an r3f node or null —
+ * Inside the canvas, `fallback` must be an r3f node or null —
  * never DOM. It defaults to null: the caller is expected to use `onFail` to fall
  * back to its own 2D standee path, which is the same path pets with no approved
  * model already take.

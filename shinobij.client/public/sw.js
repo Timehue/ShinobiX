@@ -43,7 +43,12 @@ function shouldRefreshCachedImage(url, cacheKey) {
     const now = Date.now();
     const last = staticImageRefreshedAt.get(cacheKey);
     if (last !== undefined && now - last < STATIC_IMAGE_REFRESH_MS) return false;
+    // The two image stores evict old entries. Retire their refresh clocks too.
+    staticImageRefreshedAt.delete(cacheKey);
     staticImageRefreshedAt.set(cacheKey, now);
+    if (staticImageRefreshedAt.size > 2 * MAX_IMAGE_ENTRIES) {
+        staticImageRefreshedAt.delete(staticImageRefreshedAt.keys().next().value);
+    }
     return true;
 }
 
@@ -95,10 +100,17 @@ function withoutRetryParam(rawUrl) {
     return url.href;
 }
 
-function isCacheableHashedAssetResponse(response, pathname) {
-    if (!response.ok) return false;
-    if (!pathname.endsWith('.json')) return true;
-    return (response.headers.get('content-type') || '').toLowerCase().includes('application/json');
+// A missing release file may return the app shell with a 200 status. Check
+// existing entries as well as writes so one bad response cannot stick around.
+function isCacheableStaticFile(response, pathname) {
+    if (!response.ok || response.status !== 200) return false;
+    if (/\b(?:no-store|private)\b/i.test(response.headers.get('cache-control') || '')) return false;
+    const type = (response.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
+    if (type === 'text/html' || type === 'application/xhtml+xml') return false;
+    if (pathname.endsWith('.json')) return type === 'application/json';
+    if (pathname.endsWith('.css')) return type === 'text/css';
+    if (/\.m?js$/.test(pathname)) return /^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(type);
+    return true;
 }
 
 function isImageResponse(response) {
@@ -181,6 +193,8 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    if (url.pathname.startsWith('/api/') && request.destination !== 'image') return;
+    if (request.headers?.has('range')) return;
     if (HASHED_ASSET_RE.test(url.pathname)) {
         event.respondWith((async () => {
             const cache = await openCache(ASSET_CACHE);
@@ -189,9 +203,9 @@ self.addEventListener('fetch', (event) => {
             // entry, then replaces its canonical key so the repair survives a
             // later reload. Ordinary content-addressed assets remain cache-first.
             const cached = url.searchParams.has('story-retry') ? undefined : await matchCache(cache, cacheKey);
-            if (cached) return cached;
+            if (cached && isCacheableStaticFile(cached, url.pathname)) return cached;
             const response = await fetch(request);
-            if (cache && isCacheableHashedAssetResponse(response, url.pathname)) {
+            if (cache && isCacheableStaticFile(response, url.pathname)) {
                 const copy = response.clone();
                 event.waitUntil(cache.put(cacheKey, copy).then(() => trimCache(cache, MAX_ASSET_ENTRIES)).catch(() => undefined));
             }
@@ -206,9 +220,9 @@ self.addEventListener('fetch', (event) => {
         event.respondWith((async () => {
             const cache = await openCache(MODEL_CACHE);
             const cached = await matchCache(cache, url.href);
-            if (cached) return cached;
+            if (cached && isCacheableStaticFile(cached, url.pathname)) return cached;
             const response = await fetch(request);
-            if (cache && response.ok) {
+            if (cache && isCacheableStaticFile(response, url.pathname)) {
                 const copy = response.clone();
                 event.waitUntil(cache.put(url.href, copy).then(() => trimCache(cache, MAX_MODEL_ENTRIES)).catch(() => undefined));
             }

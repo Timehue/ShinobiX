@@ -454,3 +454,94 @@ test('a target who slipped onto the cooldown between the snapshot and the claim 
     assert.equal(r, null);
     assert.equal(bandCount(store), 3);
 });
+
+test('the target reservation holds the save lock until the cooldown is durable', async () => {
+    const store = mercStore(2);
+    const held = new Set<string>();
+    let stamped = false;
+    const result = await claimAndResolveMerc(mercArgs, {
+        store,
+        lock: async (key, fn) => {
+            assert.ok(!held.has(key));
+            held.add(key);
+            try { return await fn(); } finally { held.delete(key); }
+        },
+        isOnCooldown: async () => stamped,
+        stampCooldown: async name => {
+            assert.ok(held.has(`save:${name}`));
+            stamped = true;
+        },
+        prepareFighter: async () => ({ sealed: true }),
+        runFight: () => {
+            assert.equal(held.size, 0, 'the battle runs outside both locks');
+            assert.ok(stamped);
+            return { winner: 'player', mercWon: false, playerWon: true, rounds: 3, log: [] };
+        },
+    });
+    assert.equal(result?.mercsRemaining, 1);
+});
+
+test('an interrupted target cooldown returns even the last band member before any combat', async () => {
+    for (const initial of [1, 3]) {
+        const store = mercStore(initial);
+        await assert.rejects(claimAndResolveMerc(mercArgs, {
+            store, lock: (_key, fn) => fn(), isOnCooldown: async () => false,
+            stampCooldown: async () => { throw new Error('dispatch interrupted'); },
+            prepareFighter: async () => ({ sealed: true }),
+            runFight: () => { throw new Error('cannot fight without a reservation'); },
+        }), /dispatch interrupted/);
+        assert.equal(bandCount(store), initial);
+    }
+});
+
+test('a rejected band update never launches combat or starts a cooldown', async () => {
+    const store = mercStore(3);
+    await assert.rejects(claimAndResolveMerc(mercArgs, {
+        store: { get: store.get, set: async () => null },
+        lock: (_key, fn) => fn(), isOnCooldown: async () => false,
+        stampCooldown: async () => { throw new Error('unexpected cooldown'); },
+        prepareFighter: async () => ({ sealed: true }),
+        runFight: () => { throw new Error('unexpected fight'); },
+    }), /band.*write/i);
+    assert.equal(bandCount(store), 3);
+});
+
+test('a lost acknowledgement of the band debit still resolves exactly one fight', async () => {
+    const store = mercStore(3);
+    let fights = 0;
+    let stamps = 0;
+    const result = await claimAndResolveMerc(mercArgs, {
+        store: { get: store.get, set: async (key, value) => {
+            await store.set(key, value);
+            throw new Error('reply lost after commit');
+        } },
+        lock: (_key, fn) => fn(), isOnCooldown: async () => false,
+        stampCooldown: async () => { stamps++; },
+        prepareFighter: async () => ({ sealed: true }),
+        runFight: () => {
+            fights++;
+            return { winner: 'stall', mercWon: false, playerWon: false, rounds: 26, log: [] };
+        },
+    });
+    assert.equal(result?.mercsRemaining, 2);
+    assert.equal(bandCount(store), 2);
+    assert.equal(stamps, 1);
+    assert.equal(fights, 1);
+});
+
+test('a bound squad refuses a dispatch with no war identity', async () => {
+    const store = mercStore(1);
+    const key = villageWarKey(MERC_VILLAGE);
+    const band = defaultVillageWarRecord(MERC_VILLAGE);
+    band.mercLeases = [{ id: 'ward', context: { kind: 'village', warId: 'village-war', generation: 1 },
+        player: mercArgs.hirer, tierId: mercArgs.tierId, count: 1, expiresAt: MERC_NOW + 60_000 }];
+    await store.set(key, band);
+    const result = await claimAndResolveMerc({ ...mercArgs, bandKey: 'id:ward' }, {
+        store, lock: (_key, fn) => fn(), isOnCooldown: async () => false,
+        stampCooldown: async () => { throw new Error('unexpected cooldown'); },
+        prepareFighter: async () => ({ sealed: true }),
+        runFight: () => { throw new Error('unexpected fight'); },
+    });
+    assert.equal(result, null);
+    assert.equal(bandCount(store), 1);
+});

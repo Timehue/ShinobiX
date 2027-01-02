@@ -6,10 +6,8 @@ import type { ActivitySpineItem } from '../../../shared/activity-spine';
 
 /*
  * An activity recommendation that promises to open a clan goal has to land on
- * it. A fresh Clan Hall opens on the Exchange, so "Review your clan's next
- * goal" used to drop the player on the trading tab with no sign of the goal it
- * had just described. Source-level for the screen itself, which cannot be
- * rendered in node without its whole App graph.
+ * it. The overview is the usual landing tab. A goal hint should open the
+ * missions tab and show progress only once that clan's board is ready.
  */
 const screen = readFileSync(new URL('./ClanHall.tsx', import.meta.url), 'utf8');
 
@@ -21,8 +19,10 @@ test('the Clan Hall opens on the goal board when an activity asks for it', () =>
     // Ordinary entry now opens on the shared-goal overview. Explicit activity hints still win.
     assert.match(screen, /} catch \{ return "overview"; \}/);
     // The goal board is a real tab with the clan's objectives, progress and rewards.
-    assert.match(screen, /view === "missions" && \(?\s*<div className="clan-mission-grid">/);
-    assert.match(screen, /clanMissionProgress\(clanData, mission\.key\)/);
+    const goals = screen.slice(screen.indexOf('{view === "missions" &&'), screen.indexOf('className="clan-mission-heading"'));
+    assert.match(goals, /missionBoard === null[\s\S]*?Retry[\s\S]*?!missionStatus[\s\S]*?<div className="clan-mission-grid">/);
+    assert.match(goals, /clanMissionProgress\(clanData, mission\.key, storesNow, missionStatus\.progressSinceClaim\[mission\.key\]\)/);
+    assert.match(screen, /missionBoard\?\.clan === clanData\?\.name \? missionBoard : undefined/);
 });
 
 test('a hint is consumed once, so a manual tab choice is never overridden later', () => {

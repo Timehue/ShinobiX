@@ -404,7 +404,7 @@ export async function reportMissionEvent(opts: {
 
         const receiptId = typeof opts.receiptId === 'string' ? opts.receiptId.trim().slice(0, 160) : '';
         const eventReceipts = Array.isArray(state.eventReceipts)
-            ? state.eventReceipts.filter((entry) => entry && typeof entry.id === 'string').slice(-127)
+            ? state.eventReceipts.filter((entry) => entry && typeof entry.id === 'string')
             : [];
         const prior = receiptId ? eventReceipts.find((entry) => entry.id === receiptId && entry.kind === kind) : undefined;
         if (prior) return {
@@ -468,7 +468,7 @@ export async function reportMissionEvent(opts: {
             const nextState: DailyMissionsState = {
                 ...state,
                 missions: next,
-                ...(eventReceipt ? { eventReceipts: [...eventReceipts, eventReceipt] } : {}),
+                ...(eventReceipt ? { eventReceipts: [...eventReceipts, eventReceipt].slice(-128) } : {}),
                 ...(grant ? { pendingXpGrants: [...owed, grant] } : {}),
             };
             await kv.set(dKey, nextState, dailyWriteOptions(nextState));

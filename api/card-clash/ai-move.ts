@@ -564,7 +564,7 @@ export async function forfeitAbandonedAiMatch(matchId: string, playerName: strin
         // Only a standard Card Hall start writes the pointer, so this was one.
         // A Keeper's Path duel left its run binding beside it (ai-start), so an
         // expired one still costs the run its Resolve.
-        const keeperRun = await kv.get<{ runId: string; nodeId: string }>(keeperMatchBindingKey(matchId)).catch(() => null);
+        const keeperRun = await kv.get<{ runId: string; nodeId: string }>(keeperMatchBindingKey(matchId));
         const expired = await settle(
           {
             playerName, createdAt: 0, winner: "opponent", endedBy: "forfeit", state: { events: [] },
@@ -642,7 +642,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         )
           return {
             status: 409 as const,
-            body: { error: "This duel used retired rules; start a new duel." },
+            body: { error: "This duel used retired rules; start a new duel.", retired: true },
           };
         if (action === "state") {
           if (session.settledAt) await repairCircuitCredit(session, key);

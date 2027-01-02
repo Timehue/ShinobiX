@@ -48,3 +48,24 @@ test('developing ordinary builds can use visible legal counters at level20 hunts
         assert.ok(result.playerCounters!.clear>0,'the visible shield has a legal, accessible counter');
     }
 });
+
+for (const effect of ['Elemental Seal', 'Lag']) {
+    test(`hunt comparisons keep a legal adjacent attack during ${effect}`, () => {
+        const session = encounter(17, 'balanced-nin', 'hunt-frost-wolf', 1, false);
+        const battle = session.huntCombat!.battle;
+        const player = battle.actors.find(actor => actor.id === 'player')!;
+        const enemy = battle.actors.find(actor => actor.side === 'enemy')!;
+        enemy.hp = 1;
+        enemy.shield = 0;
+        enemy.pos = player.pos + 1;
+        // The first attack in the real loadout costs 60 AP before Lag.
+        const attack = (player.character.jutsu as SoloPveJutsu[]).find(j => Number(j.effectPower) > 0 && j.ap === 60);
+        assert.ok(attack?.element);
+        player.character.jutsu = [attack];
+        battle.activeAp = 60;
+        player.statuses.push({ name: effect, kind: 'negative', rounds: 1, activeRound: battle.round });
+        const result = simulateBalance(session, false);
+        assert.equal(result.outcome, 'win');
+        assert.equal(result.actions, 1);
+    });
+}

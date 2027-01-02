@@ -10,10 +10,13 @@ import {inventoryItemStacks} from '../lib/items';
 import {GameArtIcon} from './GameArtIcon';
 import {ClanObjectiveCard} from './clan/ClanObjectiveCard';
 import {gameConfirm} from './GameAlert';
+import {newIntentId} from '../lib/economy-request-intent';
+import {playerSlug} from '../lib/utils';
+import {retainedClanFund,confirmedClanFund,validClanGoals,type PendingFund} from '../lib/clan-project';
 import '../styles/clan-overview.css';
 
 type OverviewTab='wars'|'boss'|'mentor'|'missions'|'notices'|'treasury';
-type PendingFund={clan:string;itemId:string;count:number;requestId:string};
+
 export function ClanOverview({character,clan,mentor,bossAvailable,onOpen,onVersionedCharacter,onClanChanged,canManage,fight}:{
     character:Character;clan:EnhancedClanData;mentor:MentorView|null;bossAvailable:boolean;onOpen:(tab:OverviewTab)=>void;
     onVersionedCharacter:VersionedCharacterCommit;onClanChanged:()=>Promise<void>;canManage:boolean;
@@ -23,55 +26,84 @@ export function ClanOverview({character,clan,mentor,bossAvailable,onOpen,onVersi
     const [view,setView]=useState<ClanProgramView|null>(null),[war,setWar]=useState<CwWar|null>(null);
     const [error,setError]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false);
     const [itemId,setItemId]=useState<string>(COMMON_GATHER_IDS[0]),[count,setCount]=useState(1),[member,setMember]=useState(character.name);
-    const [pending,setPending]=useState<PendingFund|null>(()=>{
-        try{const value=JSON.parse(localStorage.getItem(`clan.project.pending:${character.name}`)??'null') as PendingFund|null;
-            return value&&typeof value.requestId==='string'&&COMMON_GATHER_IDS.some(id=>id===value.itemId)&&Number.isInteger(value.count)?value:null;
-        }catch{return null;}
+    const pendingKey = `clan.project.pending:${character.name}`;
+    const [pending,setPending]=useState<PendingFund|null>(() => {
+        try { return retainedClanFund(localStorage.getItem(pendingKey)); } catch { return null; }
     });
     const alive=useRef(true),inFlight=useRef(false),generation=useRef(0);
     const reload=useCallback(async()=>{
+        if(inFlight.current)return;
         const stamp=++generation.current;
         try{
-            const res=await fetch('/api/clan/program',{cache:'no-store'}),data=await res.json();
-            if(!res.ok)throw new Error(data.error??'Shared goals could not load.');
+            const res=await fetch('/api/clan/program',{cache:'no-store',signal:AbortSignal.timeout(12_000)}),data=await res.json();
+            if(!res.ok||!validClanGoals(data?.view,clan.name))throw new Error(data?.error??'Shared goals could not load.');
             if(alive.current&&stamp===generation.current){setView(data.view);setReady(true);setError('');}
         }catch(error){if(alive.current&&stamp===generation.current){setReady(true);setError(error instanceof Error?error.message:'Shared goals could not load.');}}
-    },[]);
+    },[clan.name]);
     useEffect(()=>{
         alive.current=true;let active=true;
         const start=window.setTimeout(()=>void reload(),0);
         void cwListWars().then(wars=>{if(active)setWar(wars.find(entry=>entry.clans.includes(clan.name)&&!entry.endedAt)??null);});
         return()=>{active=false;alive.current=false;generation.current+=1;window.clearTimeout(start);};
     },[clan.name,reload]);
-    async function act(input:Record<string,unknown>){
-        if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');generation.current+=1;
+
+    function finishPayment(payment:PendingFund) {
+        // A later contribution in another tab owns its own retry.
+        let newer:PendingFund|null=null;
+        try {
+            const current=retainedClanFund(localStorage.getItem(pendingKey));
+            if(current?.requestId===payment.requestId)localStorage.removeItem(pendingKey);
+            else newer=current;
+        } catch { /* Any retained id replays safely on the next visit. */ }
+        setPending(newer);
+    }
+
+    async function act(input:Record<string,unknown>,payment?:PendingFund){
+        if(inFlight.current||!alive.current||!view)return;
+        inFlight.current=true;setBusy(true);setError('');
+        const stamp=++generation.current;
         try{
-            const res=await fetch('/api/clan/program',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+            const body=payment ? {action:'fund',...payment} : {...input,clan:clan.name,weekKey:view.weekKey};
+            const res=await fetch('/api/clan/program',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify(body),signal:AbortSignal.timeout(15_000)});
             const data=await res.json();
+            if(!alive.current||stamp!==generation.current)return;
             if(!res.ok){
-                if(input.action==='fund'&&data.refunded){localStorage.removeItem(`clan.project.pending:${character.name}`);if(alive.current)setPending(null);}
-                throw new Error(data.error??'The clan action could not finish.');
+                if(payment&&(data?.refunded===true||data?.contributionDeclined===true))finishPayment(payment);
+                throw new Error(data?.error??'The clan action could not finish.');
             }
-            if(data.character&&Number.isFinite(data._saveVersion))onVersionedCharacter(data.character,data._saveVersion);
-            if(input.action==='fund'){localStorage.removeItem(`clan.project.pending:${character.name}`);if(alive.current)setPending(null);}
-            if(alive.current&&data.view)setView(data.view);await onClanChanged();
-        }catch(error){if(alive.current)setError(error instanceof Error?error.message:'The clan action could not finish.');}
-        finally{inFlight.current=false;if(alive.current)setBusy(false);}
+            if(payment){
+                if(!confirmedClanFund(data,character.name,payment))throw new Error('Your contribution is unconfirmed. Retry the recorded contribution.');
+                onVersionedCharacter(data.character,data._saveVersion);
+                finishPayment(payment);
+            }
+            if(!validClanGoals(data?.view,clan.name))throw new Error('Refresh goals to see the current Hall.');
+            setView(data.view);
+            await onClanChanged();
+        }catch(error){
+            if(alive.current&&stamp===generation.current)setError(error instanceof Error?error.message:'Refresh the Hall and retry.');
+        }finally{inFlight.current=false;if(alive.current)setBusy(false);}
     }
     async function fund(){
-        if(inFlight.current)return;
+        if(inFlight.current||!view)return;
         let payment=pending;
         if(!payment){
-            if(!await gameConfirm(`Use ${count} ${GATHER_NAMES[itemId]} for the shared Hall project? These materials are consumed.`,{title:'Contribute to the Hall'}))return;
-            payment={clan:clan.name,itemId,count,requestId:`clan-project-${crypto.randomUUID().replaceAll('-','')}`};
-            try{localStorage.setItem(`clan.project.pending:${character.name}`,JSON.stringify(payment));}catch{setError('The contribution request could not be retained. Enable storage and retry.');return;}
-            setPending(payment);
+            inFlight.current=true;
+            try {
+                if(!await gameConfirm(`Use ${count} ${GATHER_NAMES[itemId]} for the shared Hall project? These materials are consumed.`,{title:'Contribute to the Hall'})||!alive.current)return;
+                const existing=retainedClanFund(localStorage.getItem(pendingKey));
+                if(existing){setPending(existing);return;}
+                payment={clan:clan.name,itemId,count,weekKey:view.weekKey,requestId:`clan-project-${newIntentId().replaceAll('-','')}`};
+                localStorage.setItem(pendingKey,JSON.stringify(payment));
+                setPending(payment);
+            }catch{setError('The contribution request could not be retained. Enable storage and retry.');return;}
+            finally{inFlight.current=false;}
         }
-        await act({action:'fund',...payment});
+        await act({},payment);
     }
     const owned=inventoryItemStacks(character,[]).find(stack=>stack.itemId===itemId)?.count??0;
     const allowance=view?Math.max(0,Math.min(CLAN_PROJECT.memberLimit-view.project.memberUsed,CLAN_PROJECT.target-view.project.progress)):0;
-    const memberKey=member.trim().toLowerCase();
+    const memberKey=playerSlug(member);
     const assigned=view&&Object.hasOwn(view.assignments,memberKey)?view.assignments[memberKey]:'';
     const nextShrine=war?.campaignView?.shrines.find(shrine=>shrine.state!=='closed');
     const students=mentor?.asSensei.students??[],claimable=students.filter(student=>student.claimable.length>0).length;
@@ -91,7 +123,7 @@ export function ClanOverview({character,clan,mentor,bossAvailable,onOpen,onVersi
                 <div className="clan-overview-goals">{view.contracts.map(contract=>{const terms=CLAN_CONTRACTS[contract.id];return <article key={contract.id}>
                     <h4>{terms.name}</h4><p>{terms.description}</p><progress aria-label={`${terms.name} progress`} value={contract.progress} max={terms.target}/>
                     <p>{contract.progress} / {terms.target} · {terms.clanXp} Clan XP</p>
-                    <div className="menu"><button disabled={busy||contract.claimed||contract.progress<terms.target} onClick={()=>void act({action:'claim',contractId:contract.id})}>{contract.claimed?'Reward collected':'Collect clan reward'}</button><button onClick={()=>onOpen(contract.id==='campaign'?'wars':'boss')} disabled={contract.id==='operation'&&!bossAvailable}>Join activity</button></div>
+                    <div className="menu"><button disabled={busy||contract.claimed||contract.progress<terms.target} onClick={()=>void act({action:'claim',contractId:contract.id})}>{contract.claimed?'Reward collected':'Collect clan reward'}</button><button onClick={()=>onOpen(contract.id==='campaign'?'wars':'boss')} disabled={!contract.available||(contract.id==='operation'&&!bossAvailable)}>Join activity</button></div>
                     {contract.contributors.length>0&&<small>Contributors · {contract.contributors.join(', ')}</small>}
                 </article>;})}</div>
             </div>
@@ -106,7 +138,7 @@ export function ClanOverview({character,clan,mentor,bossAvailable,onOpen,onVersi
                 {view.project.completed&&<p className="clan-overview-earned" role="status"><GameArtIcon kind="clanHall" size={20}/> This week’s Hall project is complete.</p>}
             </div>
             <div className="clan-overview-section"><h3>Member assignments</h3><p className="hint">Volunteer for a specialty. Assignments grant recognition; clan rank continues to control permissions.</p>
-                <div className="clan-project-form"><label>Member<select value={member} onChange={event=>setMember(event.target.value)}>{clan.members.filter(entry=>canManage||entry.name===character.name).map(entry=><option key={entry.name} value={entry.name}>{displayPlayerName(entry.name)}</option>)}</select></label>
+                <div className="clan-project-form"><label>Member<select value={member} disabled={busy} onChange={event=>setMember(event.target.value)}>{clan.members.filter(entry=>canManage||playerSlug(entry.name)===playerSlug(character.name)).map(entry=><option key={entry.name} value={playerSlug(entry.name)===playerSlug(character.name)?character.name:entry.name}>{displayPlayerName(entry.name)}</option>)}</select></label>
                     <label>Assignment<select value={assigned} disabled={busy} onChange={event=>void act({action:'assign',member,assignment:event.target.value||null})}><option value="">No assignment</option>{Object.entries(CLAN_ASSIGNMENTS).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div>
                 <ul className="clan-assignment-list">{Object.entries(view.assignments).map(([name,role])=><li key={name}><strong>{displayPlayerName(name)}</strong><span>{CLAN_ASSIGNMENTS[role as ClanAssignment]}</span></li>)}</ul>
             </div>

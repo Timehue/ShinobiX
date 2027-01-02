@@ -13,7 +13,7 @@ import {
     type WorldRewardRecoveryStorage,
 } from "./world-reward-recovery";
 import { drainPendingWorldRewardOperations, type WorldRewardDrainCallbacks } from "./world-reward-drain";
-import { readSavePreview, writeSavePreview } from "./save-preview";
+import { clearSavePreview, readSavePreview, writeSavePreview } from "./save-preview";
 
 const CHEST_ID = "26a49bdd-6eaf-47ed-9ce0-998681fbcd0f";
 const staleSnapshot = () => [{ kind: "explore", requestId: CHEST_ID, sector: 18, createdAt: Date.now() - 60_000 }];
@@ -127,14 +127,14 @@ test("concurrent stale imports around a drain never process the chest twice", as
         mergeServerPendingWorldRewards(player, staleSnapshot()); // arrives mid-settlement: local id wins
         return settle(operation);
     });
-    beginWorldChestOperation(player, 18, CHEST_ID);
+    const chest = beginWorldChestOperation(player, 18, CHEST_ID);
     mergeServerPendingWorldRewards(player, staleSnapshot());
-    assert.equal(readPendingWorldRewards(player).length, 2, "explore mirror row and parked chest operation");
-    await drainPendingWorldRewardOperations(player, callbacks);
+    assert.deepEqual(readPendingWorldRewards(player), [chest], "the local chest already identifies the discovery");
+    assert.equal((await drainPendingWorldRewardOperations(player, callbacks)).state, "recovered");
     assert.equal((await drainPendingWorldRewardOperations(player, callbacks)).state, "none");
     assert.deepEqual(readPendingWorldRewards(player), []);
     assert.deepEqual(paid, [CHEST_ID]);
-    assert.ok(settles >= 1);
+    assert.equal(settles, 1);
 });
 
 const globals = globalThis as { localStorage?: unknown };
@@ -148,4 +148,34 @@ test("the save preview never carries the pending list across a reload", () => {
     writeSavePreview("Buster", { character, pendingWorldRewards: staleSnapshot() }, memory);
     assert.equal(readSavePreview("Buster")?.pendingWorldRewards, undefined);
     assert.deepEqual(readSavePreview("Buster")?.character, character);
+});
+
+test("a preview only paints its own named character and clearing it leaves other accounts intact", () => {
+    const memory = storage();
+    globals.localStorage = memory;
+    writeSavePreview("Moss", { character: { name: "Moss", portrait: "data:image/png;base64,AAAA" } }, memory);
+    writeSavePreview("Hill", { character: { name: "Hill" } }, memory);
+    assert.deepEqual(readSavePreview("  mOSS ")?.character, { name: "Moss", portrait: "" });
+    clearSavePreview("MOSS");
+    assert.equal(readSavePreview("Moss"), null);
+    assert.deepEqual(readSavePreview("Hill")?.character, { name: "Hill" });
+    for (const name of [undefined, ["Moss"], 456, false, "Hill", "  "]) {
+        writeSavePreview("Moss", { character: { name } }, memory);
+        assert.equal(readSavePreview("Moss"), null);
+    }
+    writeSavePreview("456", { character: { name: 456 } }, memory);
+    assert.equal(readSavePreview("456"), null);
+    globals.localStorage = { removeItem: () => { throw new Error("unavailable"); } };
+    assert.doesNotThrow(() => clearSavePreview("Hill"));
+});
+
+test("a readable store that refuses updates cannot resurrect an old settled list", () => {
+    const memory = storage();
+    const player = "Settled quota";
+    rememberSettledWorldDiscovery(player, "olderdiscovery01", memory);
+    const persist = memory.setItem;
+    memory.setItem = () => { throw new Error("quota"); };
+    rememberSettledWorldDiscovery(player, CHEST_ID, memory);
+    memory.setItem = persist;
+    assert.deepEqual(mergeServerPendingWorldRewards(player, staleSnapshot(), memory), []);
 });

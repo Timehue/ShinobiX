@@ -87,3 +87,14 @@ test('an uncertain toll response explains that retrying checks the same payment 
         assert.match(result.ok ? '' : result.error, /without paying twice/);
     });
 });
+
+test('malformed flee confirmations cannot replace HP or ryo or confirm a different choice', async () => {
+    const accepted = { ok: true, fleeId: 'flee_001', cost: { hp: 50, ryo: 10 }, totals: { hp: 50, ryo: 90 }, _saveVersion: 4 };
+    for (const patch of [{ totals: {} }, { totals: { hp: 0, ryo: -1 } }, { cost: { hp: '50', ryo: 10 } },
+        { _saveVersion: 3.2 }, { fleeId: 'flee_002' }, { cost: [] }, { totals: { hp: null, ryo: 90 } }]) {
+        await withFetch(async () => Response.json({ ...accepted, ...patch }), async () => {
+            const result = await fleeRoadAmbush('kira', accepted.fleeId, { kind: 'road' });
+            assert.equal(result.ok, false);
+        });
+    }
+});

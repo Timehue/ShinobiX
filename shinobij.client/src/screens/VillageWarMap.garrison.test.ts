@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { resolveGarrisonAssault } from '../lib/sector-war-garrison-api';
 
 /*
  * Replaces VillageWarMap.garrison-retired.test.ts (deleted). That file pinned
@@ -25,7 +26,7 @@ describe('Village War Map garrison UI contract', () => {
     });
 
     it('launches the garrison screen by stashing the sector, not by calling the old single-shot request directly', () => {
-        assert.match(screen, /sessionStorage\.setItem\("sectorWarGarrison\.v1", JSON\.stringify\(\{ sector \}\)\)/);
+        assert.match(screen, /writeGarrisonStash\(\{ sector \}\)/);
         assert.match(screen, /setScreen\("sectorGarrison"\)/);
         // The retired one-shot client wrapper (action: "garrison") must never
         // come back — the server 410s it, and it bypassed the Solo PvE fight
@@ -46,17 +47,20 @@ describe('Village War Map garrison UI contract', () => {
         assert.match(client, /export function garrisonAssaultable\(/);
     });
 
-    it('the garrison API wraps the real two-step actions, never a client-reported outcome', () => {
+    it('the garrison API wraps the real two-step actions, never a client-reported outcome', async t => {
         assert.match(garrisonApi, /action:\s*'garrison-start'/);
         assert.match(garrisonApi, /action:\s*'garrison-resolve'/);
         assert.match(garrisonApi, /ROUTE = '\/api\/village\/sector-war'/);
-        // The RESOLVE request body carries only the runId + playerName — no
-        // win/loss/outcome field the client could claim. (attackerWon/outcome
-        // only appear as RESPONSE-shape fields the server hands back.)
-        const resolveCallBody = garrisonApi.match(/return post\(\{ action: 'garrison-resolve'[^)]*\}\);/)?.[0];
-        assert.ok(resolveCallBody, 'expected to find the garrison-resolve request body');
-        assert.doesNotMatch(resolveCallBody!, /winner|attackerWon|outcome/);
-        assert.match(resolveCallBody!, /runId, playerName/);
+        const runId = 'assault-42', playerName = 'stonewalker';
+        const report = { ok: true, outcome: 'stall', attackerPoints: 2, defenderPoints: 1, character: { name: playerName }, _saveVersion: 4 };
+        const send = t.mock.method(globalThis, 'fetch', async (url, options) => {
+            assert.equal(url, '/api/village/sector-war');
+            assert.equal(options?.method, 'POST');
+            assert.deepEqual(JSON.parse(String(options?.body)), { action: 'garrison-resolve', runId, playerName });
+            return Response.json(report);
+        });
+        assert.deepEqual(await resolveGarrisonAssault(runId, playerName), report);
+        assert.equal(send.mock.callCount(), 1);
     });
 
     it('the garrison screen reuses the normal Solo PvE Arena shell, not a bespoke combat loop', () => {

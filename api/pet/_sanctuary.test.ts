@@ -6,6 +6,7 @@ import {
     listPetSanctuaryCore,
     PET_SANCTUARY_PAGE_SIZE,
     petSanctuaryItemKey,
+    petSanctuaryMetaKey,
     removePetFromSanctuaryCore,
     removePetFromSanctuaryGuardedCore,
     storePetInSanctuaryCore,
@@ -49,6 +50,82 @@ describe('pet sanctuary storage', () => {
         assert.equal(second.items[0].pet.id, `ember-fox:${count - 18}`);
     });
 
+    const full = PET_SANCTUARY_PAGE_SIZE;
+    for (const [deposits, releases] of [[full, 0], [full + 1, 0], [full + 1, 1], [2 * full - 1, 0], [2 * full + 3, 2]]) {
+        for (const operation of ['retry', 'withdraw', 'deposit another'] as const) {
+            it(`counts an interrupted legacy deposit after ${deposits} stores and ${releases} releases on ${operation}`, async () => {
+                const store = _makeMemoryKv();
+                const owner = 'Kiri';
+                for (let i = 0; i < deposits; i++) {
+                    await storePetInSanctuaryCore(store, owner, pet(i), 'roster', i);
+                }
+                for (let i = 0; i < releases; i++) {
+                    assert.ok(await removePetFromSanctuaryCore(store, owner, pet(i).id));
+                }
+                const metaKey = petSanctuaryMetaKey(owner);
+                const before = await store.get(metaKey);
+                const interrupted = pet(deposits);
+                await storePetInSanctuaryCore(store, owner, interrupted, 'wild', 100);
+                // Simulate an older three-write deposit that stopped after item and page.
+                await store.set(metaKey, before);
+
+                if (operation === 'withdraw') {
+                    assert.ok(await removePetFromSanctuaryCore(store, owner, interrupted.id));
+                } else if (operation === 'retry') {
+                    const repeat = await storePetInSanctuaryCore(store, owner, interrupted, 'wild', 200);
+                    assert.equal(repeat.replayed, true);
+                    assert.equal(repeat.item.storedAt, 100);
+                } else {
+                    await storePetInSanctuaryCore(store, owner, pet(deposits + 1), 'roster', 200);
+                }
+
+                const count = deposits - releases + (operation === 'withdraw' ? 0 : operation === 'retry' ? 1 : 2);
+                const ids = new Set<unknown>();
+                let cursor: string | undefined;
+                do {
+                    const page = await listPetSanctuaryCore(store, owner, { cursor, limit: 15 });
+                    assert.equal(page.total, count);
+                    for (const { pet: stored } of page.items) {
+                        assert.ok(!ids.has(stored.id));
+                        ids.add(stored.id);
+                    }
+                    cursor = page.nextCursor ?? undefined;
+                } while (cursor);
+                assert.equal(ids.size, count);
+                assert.equal(ids.has(interrupted.id), operation !== 'withdraw');
+                const after = pet(deposits + 2);
+                await storePetInSanctuaryCore(store, owner, after, 'wild', 300);
+                assert.equal((await listPetSanctuaryCore(store, owner)).total, count + 1);
+            });
+        }
+    }
+
+    it('keeps exact totals through sparse pages, full tails, replays and reuse', async () => {
+        const store = _makeMemoryKv();
+        const owner = 'Yui';
+        const ids: number[] = [];
+        let seed = 61;
+        let deposits = 0;
+        const check = async () => {
+            const listed = await listPetSanctuaryCore(store, owner, { limit: 1 });
+            assert.equal(listed.total, ids.length);
+        };
+        for (let step = 0; step < 520; step++) {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            if (ids.length && (step >= 400 || (step >= 80 && seed % 10 < 5))) {
+                const [removed] = ids.splice((seed >>> 8) % ids.length, 1);
+                assert.ok(await removePetFromSanctuaryCore(store, owner, pet(removed).id));
+            } else {
+                const incoming = pet(deposits);
+                ids.push(deposits++);
+                await storePetInSanctuaryCore(store, owner, incoming, 'wild', step);
+                const repeat = await storePetInSanctuaryCore(store, owner, incoming, 'wild', step);
+                assert.equal(repeat.replayed, true);
+            }
+            await check();
+        }
+    });
+
     it('filters index metadata and can hide carried duplicates during retry recovery', async () => {
         const store = _makeMemoryKv();
         await storePetInSanctuaryCore(store, 'Kaede', pet(1, { nickname: 'Cinder' }), 'wild', 1);
@@ -59,6 +136,20 @@ describe('pet sanctuary storage', () => {
         const excluded = await listPetSanctuaryCore(store, 'Kaede', { excludePetIds: ['ember-fox:3'] });
         assert.equal(excluded.total, 3);
         assert.deepEqual(excluded.items.map((item) => item.pet.id), ['ember-fox:2', 'ember-fox:1']);
+    });
+
+    it('keeps the pet, list, and count together on interrupted standalone writes', async () => {
+        const store = _makeMemoryKv();
+        const interrupted = { ...store, compareSetMany: async () => false };
+        await assert.rejects(storePetInSanctuaryCore(interrupted, 'Raiko', pet(1), 'wild', 1));
+        assert.equal((await listPetSanctuaryCore(store, 'Raiko')).total, 0);
+        assert.equal(await getPetFromSanctuaryCore(store, 'Raiko', 'ember-fox:1'), null);
+        await storePetInSanctuaryCore(store, 'Raiko', pet(1), 'wild', 1);
+        const before = await listPetSanctuaryCore(store, 'Raiko');
+        await assert.rejects(removePetFromSanctuaryCore(interrupted, 'Raiko', 'ember-fox:1'));
+        assert.deepEqual(await listPetSanctuaryCore(store, 'Raiko'), before);
+        assert.equal((await removePetFromSanctuaryCore(store, 'Raiko', 'ember-fox:1'))?.pet.id, 'ember-fox:1');
+        assert.equal((await listPetSanctuaryCore(store, 'Raiko')).total, 0);
     });
 
     it('removes a stored pet idempotently without disturbing its neighbors', async () => {

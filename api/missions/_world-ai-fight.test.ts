@@ -1,17 +1,28 @@
 import { before, describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import {
+    applyWorldAiDurableProgression,
     applyWorldAiFightSettlement,
+    cleanWorldAiActivePointer,
     applyWorldChainHeal,
     buildWorldAiFightSpec,
     cleanWorldAiFightRequest,
+    cleanWorldAiPendingChain,
+    sameWorldAiFightRequest,
+    releaseWorldAiChainStage,
+    repairWorldAiChainForPending,
     reserveWorldAiChainStage,
+    worldAiActiveKey,
+    worldAiBountyWindow,
+    WORLD_AI_BOUNTY_COOLDOWN_SECONDS,
+    worldAiChainKey,
     settleWorldAiChainStage,
     WORLD_AI_ACTIVE_TTL_SECONDS,
     WORLD_AI_FIGHT_TTL_SECONDS,
 } from './_world-ai-fight.js';
 import { SOLO_PVE_SESSION_TTL_SECONDS } from '../solo-pve/_session.js';
 import { buildSoloPveAiEncounter } from '../solo-pve/_ai-encounter.js';
+import { attachHuntCombat, projectHuntCombat } from '../solo-pve/_hunt-combat.js';
 import { STANDARD_PVE_AI_POLICY } from '../solo-pve/_ai-turn-policy.js';
 import { LOADOUT_CAP_BASE } from '../_entitlements.js';
 import type { WorldAiFightContext } from '../../shared/world-ai-fight.js';
@@ -141,6 +152,56 @@ describe('World AI fight authority', () => {
         assert.equal(spec.profile.id, 'hunt-ai-wild-boar');
     });
 
+    async function sealedHunt(quality: number, level: number) {
+        const save = huntSave({ level, stats: {}, equipment: {} });
+        save.character.serverHuntTrails['hunt-wild-boar'].quality = quality;
+        const now = 1_800_000_000_000;
+        const spec = await buildWorldAiFightSpec({
+            playerName: 'Hunter', save, now,
+            request: { kind: 'hunt-target', sourceId: 'hunt-wild-boar', sector: 25 },
+        });
+        const session = buildSoloPveAiEncounter({
+            sessionId: 'hunt-trail-battle', playerName: 'Hunter', save, now, admin: null,
+            profile: spec.profile, environment: spec.environment, aiTurnPolicy: STANDARD_PVE_AI_POLICY,
+            encounter: { kind: 'world-ai', id: spec.context.kind, sourceId: spec.context.sourceId },
+        });
+        attachHuntCombat(session, spec.context);
+        const target = session.huntCombat!.battle.actors.find(actor => actor.character.huntContractTarget === true)!;
+        assert.equal(session.enemy.maxHp, target.maxHp);
+        assert.deepEqual(session.enemy.character.stats, target.character.stats);
+        const restored = JSON.parse(JSON.stringify(session));
+        projectHuntCombat(restored);
+        assert.equal(restored.enemy.maxHp, target.maxHp);
+        assert.deepEqual(restored.enemy.character.stats, target.character.stats);
+        return { session, target, context: spec.context };
+    }
+
+    for (const level of [5, 20, 100]) {
+        it(`starts a cornered contract target at 80% health exactly once at level ${level}`, async () => {
+            const { target: even } = await sealedHunt(0, level);
+            const { session, target, context } = await sealedHunt(2, level);
+            assert.equal(target.maxHp, Math.floor(even.maxHp * .8));
+            assert.equal(target.hp, target.maxHp);
+            assert.equal(target.character.maxHp, target.maxHp);
+            assert.deepEqual(target.character.stats, even.character.stats);
+            assert.deepEqual(target.character.jutsu, even.character.jutsu);
+            attachHuntCombat(session, context);
+            assert.equal(session.enemy.maxHp, target.maxHp);
+        });
+
+        it(`gives an enraged contract target the displayed +6 to each final stat at level ${level}`, async () => {
+            const { target: even } = await sealedHunt(-1, level);
+            const { session, target, context } = await sealedHunt(-2, level);
+            assert.equal(target.maxHp, even.maxHp);
+            const stats = even.character.stats as Record<string, number>;
+            assert.ok(Object.keys(stats).length > 0);
+            const increased = Object.fromEntries(Object.entries(stats).map(([key, value]) => [key, value + 6]));
+            assert.deepEqual(target.character.stats, increased);
+            attachHuntCombat(session, context);
+            assert.deepEqual(session.enemy.character.stats, increased);
+        });
+    }
+
     it('derives a nonzero Quest Book boss stage from the durable seal when request omits stage', async () => {
         const spec = await buildWorldAiFightSpec({
             playerName: 'Hunter',
@@ -154,6 +215,37 @@ describe('World AI fight authority', () => {
         assert.equal(spec.context.stage, 3);
         assert.equal(spec.context.displayName, 'The Bell-Wraith');
         assert.equal(spec.context.sealVersion, 'qb-bell:3:12:1234');
+    });
+
+    it('carries all three caravan fights through actual recovery, proof and journal progression', async () => {
+        const seal = { id: 'qb-caravan', stage: 1, baseline: 2, at: 500, choices: {} };
+        const request = { kind: 'questbook-boss' as const, sector: 25, sourceId: seal.id };
+        const record = { activeQuestbookSeal: seal, currentSector: request.sector };
+        let character: Record<string, unknown> = {
+            name: 'Hunter', level: 30, totalAiKills: 50, activeQuestbook: { ...seal, target: 3 },
+        };
+        // Unrelated kills or a repeated report cannot advance a wave.
+        for (const wave of [1, 2, 3]) {
+            const spec = await buildWorldAiFightSpec({ playerName: 'Hunter', request, save: { ...record, character } });
+            assert.equal(spec.profile.narrativeGroupId, 'goro-wave-' + wave);
+            const pointer = { playerName: 'Hunter', token: 'proof-' + wave, sessionId: 'session-' + wave, context: spec.context, createdAt: 1_000 + wave };
+            const stored = cleanWorldAiActivePointer(JSON.parse(JSON.stringify(pointer)));
+            assert.ok(stored);
+            assert.equal(stored.context.sealVersion, 'qb-caravan:1:2:500');
+            assert.equal(applyWorldAiDurableProgression(record, character, stored.context, 'win').recordPatch, undefined);
+            const won = applyWorldAiFightSettlement(character, stored.context, 'win', stored.token);
+            character = applyWorldAiFightSettlement(won, stored.context, 'win', stored.token);
+            assert.equal((character.worldAiContextWins as unknown[]).length, wave);
+            const result = applyWorldAiDurableProgression(record, character, stored.context, 'win', 2_000);
+            if (wave < 3) {
+                assert.equal(result.recordPatch, undefined);
+                continue;
+            }
+            assert.deepEqual(result.recordPatch?.activeQuestbookSeal, { ...seal, stage: 2, baseline: 50, at: 2_000 });
+            assert.deepEqual(result.character.activeQuestbook, { id: seal.id, stage: 2, baseline: 50, target: 0, deadline: null, choices: {} });
+            assert.equal(applyWorldAiDurableProgression({ ...record, ...result.recordPatch }, result.character, stored.context, 'win').recordPatch, undefined);
+            await assert.rejects(buildWorldAiFightSpec({ playerName: 'Hunter', request, save: { ...record, character } }), /world-context-already-won/);
+        }
     });
 
     it('blocks a target while its sealed pack decision is unsettled', async () => {
@@ -219,6 +311,34 @@ describe('World AI fight authority', () => {
             buildWorldAiFightSpec({ playerName: 'Hunter', request, save: { ...earlySave, character: lost } }),
             /world-hunt-pack-not-pending/,
         );
+    });
+
+    it('keeps the four unpaid waves through fresh hunts and refuses a replacement ambush until collection', async () => {
+        const chainId = 'saved_four_waves';
+        const base = { kind: 'wanderer-ambush' as const, sourceId: 'wanderer-ambush', sector: 25 };
+        const pending = { kind: 'wanderer-ambush-reward', sourceId: base.sourceId, chainId, sector: 25,
+            claimId: 'ambush:' + chainId + ':25', createdAt: 10 };
+        const savedWins = [0, 1, 2, 3].map(stage => ({ ...base, chainId, stage, proofId: 'saved_' + stage }));
+        const ordinary = Array.from({ length: 36 }, (_, stage) => ({ id: 'older-' + stage }));
+        const save = huntSave({ robberStreak: 5, worldAiPendingOutcome: pending, worldAiChainWins: [...savedWins, ...ordinary] });
+        const wave: WorldAiFightContext = {
+            kind: 'hunt-pack', sourceId: 'hunt-wild-boar', missionId: 'hunt-wild-boar',
+            huntRunId: 'run1', sector: 25, stage: 0, chainId: 'fresh_hunt_pack', displayName: 'Boar Packmate', nextStage: 1,
+        };
+        const won = applyWorldAiFightSettlement(save.character, wave, 'win', 'hunt-proof');
+        const wins = won.worldAiChainWins as { proofId?: string }[];
+        assert.equal(wins.length, 40);
+        assert.deepEqual(wins.slice(0, 4), savedWins);
+        assert.equal(wins.at(-1)?.proofId, 'hunt-proof');
+        assert.deepEqual(won.worldAiPendingOutcome, pending);
+        await assert.rejects(buildWorldAiFightSpec({
+            playerName: 'Hunter', save, request: { ...base, stage: 0 },
+        }), /previous ambush reward/);
+        const resumed = await buildWorldAiFightSpec({
+            playerName: 'Hunter', save: { ...save, character: { ...save.character, worldAiPendingOutcome: null } },
+            request: { ...base, stage: 0 }, generatedChainId: 'second_ambush',
+        });
+        assert.equal(resumed.context.chainId, 'second_ambush');
     });
 
     it('settles the final pack win once and leaves the hunt trail ready to continue', () => {
@@ -320,6 +440,97 @@ describe('World AI fight authority', () => {
         assert.equal(once.hp, 200);
         assert.equal(twice.hp, 200);
         assert.throws(() => applyWorldChainHeal(character, { ...request, sourceId: 'forged-source' }), /world-chain-proof-missing/);
+    });
+
+    it('restores one interrupted wave only for the sealed source and permits release before publication', async () => {
+        const store = new MemoryStore();
+        const first: WorldAiFightContext = {
+            kind: 'wanderer-ambush', sourceId: 'wanderer-ambush', sector: 10,
+            stage: 0, chainId: 'chain1234', displayName: 'Road Bandit', nextStage: 1,
+        };
+        const key = worldAiChainKey('Hunter', first.kind, first.sourceId);
+        await reserveWorldAiChainStage('Hunter', first, store);
+        await releaseWorldAiChainStage('Hunter', first, store);
+        assert.equal(await store.get(key), null);
+        await reserveWorldAiChainStage('Hunter', first, store);
+        const saved = applyWorldAiFightSettlement({ hp: 21, maxHp: 300 }, first, 'win', 'proof0');
+        const pending = cleanWorldAiPendingChain(saved.worldAiPendingChain)!;
+        assert.ok(pending);
+        const next = { ...first, stage: 1, nextStage: 2 };
+        assert.equal(sameWorldAiFightRequest(next, pending.request), true);
+        for (const change of [{ sector: 11 }, { stage: 2 }, { chainId: 'other1234' }, { sourceId: 'other-ambush' }]) {
+            assert.equal(sameWorldAiFightRequest({ ...next, ...change }, pending.request), false);
+        }
+        for (const expired of [false, true]) {
+            if (expired) await store.del(key);
+            await assert.rejects(repairWorldAiChainForPending('Hunter', {}, pending, store), /proof-missing/);
+            await repairWorldAiChainForPending('Hunter', saved, pending, store);
+            await reserveWorldAiChainStage('Hunter', next, store);
+            await releaseWorldAiChainStage('Hunter', first, store);
+            await releaseWorldAiChainStage('Hunter', { ...next, chainId: 'other1234' }, store);
+            await assert.rejects(reserveWorldAiChainStage('Hunter', next, store), /cursor-mismatch/);
+            await releaseWorldAiChainStage('Hunter', next, store);
+            await reserveWorldAiChainStage('Hunter', next, store);
+            const current = await store.get<{ inFlightStage: number; lastProofId: string }>(key);
+            assert.equal(current?.lastProofId, 'proof0');
+            assert.equal(current?.inFlightStage, 1);
+        }
+    });
+
+    it('unblocks an abandoned first wave only after its authority expires and no active fight remains', async () => {
+        const store = new MemoryStore();
+        const first: WorldAiFightContext = { kind: 'wanderer-ambush', sourceId: 'wanderer-ambush', sector: 10,
+            stage: 0, chainId: 'chain1234', displayName: 'Road Bandit', nextStage: 1 };
+        const key = worldAiChainKey('Hunter', first.kind, first.sourceId);
+        const second = { ...first, chainId: 'chain5678' };
+        await reserveWorldAiChainStage('Hunter', first, store);
+        await assert.rejects(reserveWorldAiChainStage('Hunter', second, store), /already-active/);
+        const active = await store.get<Record<string, unknown>>(key);
+        const createdAt = Date.now() - (WORLD_AI_ACTIVE_TTL_SECONDS + 10) * 1000;
+        await store.set(key, { ...active, createdAt });
+        await store.set(worldAiActiveKey('Hunter'), {
+            playerName: 'Hunter', token: 'original', sessionId: 'held', context: first, createdAt,
+        });
+        await assert.rejects(reserveWorldAiChainStage('Hunter', second, store), /already-active/);
+        await store.del(worldAiActiveKey('Hunter'));
+        await store.set(key, { ...active, createdAt, nextStage: 1, inFlightStage: null });
+        await assert.rejects(reserveWorldAiChainStage('Hunter', second, store), /already-active/);
+        await store.set(key, { ...active, createdAt });
+        await reserveWorldAiChainStage('Hunter', second, store);
+        await releaseWorldAiChainStage('Hunter', first, store);
+        assert.equal((await store.get<{ chainId: string }>(key))?.chainId, second.chainId);
+    });
+
+    it('handles an older paid receipt after the following wave and leaves the new cursor untouched', async () => {
+        const store = new MemoryStore();
+        const first: WorldAiFightContext = { kind: 'wanderer-ambush', sourceId: 'wanderer-ambush', sector: 10,
+            stage: 0, chainId: 'chain1234', displayName: 'Road Bandit', nextStage: 1 };
+        const key = worldAiChainKey('Hunter', first.kind, first.sourceId);
+        await reserveWorldAiChainStage('Hunter', first, store);
+        await settleWorldAiChainStage('Hunter', first, 'win', 'proof0', store);
+        const second = { ...first, stage: 1, nextStage: 2 };
+        await reserveWorldAiChainStage('Hunter', second, store);
+        await settleWorldAiChainStage('Hunter', second, 'win', 'proof1', store, true);
+        const active = await store.get<{ nextStage: number; lastProofId: string }>(key);
+        assert.equal(active?.nextStage, 2);
+        await settleWorldAiChainStage('Hunter', first, 'win', 'proof0', store, true);
+        await assert.rejects(settleWorldAiChainStage('Hunter', first, 'win', 'unknown', store), /cursor-mismatch/);
+        assert.deepEqual(await store.get(key), active);
+    });
+
+    it('keeps the hunter off the map and off the board only until the first settlement deadline', () => {
+        const context: WorldAiFightContext = { kind: 'bounty-hunter', sourceId: 'contract-hunter-42',
+            sector: 12, stage: 0, displayName: 'Contract Hunter', finalStage: true };
+        const settledAt = 1_800_000_000_000;
+        const until = settledAt + WORLD_AI_BOUNTY_COOLDOWN_SECONDS * 1_000;
+        const saved = applyWorldAiFightSettlement({}, context, 'win', 'hunter-claim', settledAt);
+        assert.deepEqual(saved.wandererCooldowns, { [context.sourceId]: until });
+        assert.deepEqual(worldAiBountyWindow(settledAt, settledAt), { until, ex: WORLD_AI_BOUNTY_COOLDOWN_SECONDS });
+        assert.deepEqual(worldAiBountyWindow(settledAt, until - 3_500), { until, ex: 4 });
+        assert.equal(worldAiBountyWindow(settledAt, until), null);
+        assert.equal(worldAiBountyWindow(settledAt, until + 90_000), null);
+        const newer = { wandererCooldowns: { [context.sourceId]: until + 60_000 } };
+        assert.deepEqual(applyWorldAiFightSettlement(newer, context, 'loss', 'hunter-claim', settledAt), newer);
     });
 
     it('enforces a single-flight chain cursor and idempotent settlement', async () => {

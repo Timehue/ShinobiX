@@ -11,6 +11,9 @@ import {
 } from "../lib/pet";
 import { derivePetRole, ROLE_META } from "../lib/pet-roles";
 import { LoadingState } from "../components/ui/LoadingState";
+import { Modal } from "../components/ui/Modal";
+import { readPublicBoards } from "../lib/public-leaderboard";
+import { readPetLadderMode, rememberPetLadderMode } from "../lib/pet-ladder-mode";
 import { EmptyState } from "../components/ui/EmptyState";
 // Keep both battle renderers out of the ladder's initial load.
 const PetWarfrontRite = lazy(() => import("../components/PetWarfrontRite").then((m) => ({ default: m.PetWarfrontRite })));
@@ -24,7 +27,7 @@ import { GameArtIcon } from "../components/GameArtIcon";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
 import { activeCarriedPets } from "../lib/entitlements";
-import { activeClientBreedingParentIds } from "../lib/pet-breeding";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
 import type { ArenaSlot } from "../lib/pet-arena-sim";
 import {
     type Mode, type LadderView, type OfferOpponent, type ChallengeResult, type ChallengeReplay, type PetLite,
@@ -101,12 +104,11 @@ export function PetLadder(props: PetLadderProps) {
 }
 
 function PetLadderSession({ character, setScreen, sharedImages, onVersionedCharacter, onBattleActiveChange, onFullscreenActiveChange }: PetLadderProps) {
-    const breedingPetIds = activeClientBreedingParentIds(character);
-    const [mode, setMode] = useState<Mode>(() => (
-        sessionStorage.getItem("petLadder.mode") === "tactical"
-            ? "tactical"
-            : "coliseum"
-    ));
+    const breedingPetIds = useBreedingParentIds(character);
+    const [mode, setMode] = useState<Mode>(readPetLadderMode);
+    const [readStatus, setReadStatus] = useState<"loading" | "ready" | "failed">("loading");
+    const acting = useRef(false);
+    const challengeButton = useRef<HTMLButtonElement>(null);
     const [view, setView] = useState<LadderView | null>(null);
     const [err, setErr] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -125,65 +127,108 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
     }, []);
 
     const name = character.name;
-    const teamSize = mode === "tactical" ? 4 : 1;
+    const teamSize = TACTICAL_ARENA_PET_REQUIREMENT;
     // Admin-comped entitlements can expire while this screen remains mounted.
-    const available = activeCarriedPets<Pet>(character).filter((pet) => isPetAvailableForWarfront(pet, breedingPetIds));
+    const carried = activeCarriedPets<Pet>(character);
+    const available = carried.filter((pet) => isPetAvailableForWarfront(pet, breedingPetIds));
     const tacticalReady = available.length >= TACTICAL_ARENA_PET_REQUIREMENT;
-    const picks = picksEdit ?? view?.you.defensePetIds ?? available.slice(0, teamSize).map((pet) => pet.id);
+    const selection = picksEdit ?? view?.you.defensePetIds ?? available.slice(0, teamSize).map(pet => pet.id);
+    const picks = selection.filter(id => available.some(pet => pet.id === id));
+    const you = view?.you;
+    const defenseReady = !!you?.defensePetIds && you.defensePetIds.length === teamSize
+        && you.defensePetIds.every(id => available.some(pet => pet.id === id));
+    const stillCarried = defenseReady || !!you?.defensePetIds?.every(id => carried.some(pet => pet.id === id));
+    const hasUnsavedDefense = !!you?.hasDefense && (
+        JSON.stringify(picks) !== JSON.stringify(you.defensePetIds)
+        || JSON.stringify(defPlan) !== JSON.stringify(parseWarfrontLadderPlan(you.warfrontPlan) ?? defaultWarfrontLadderPlan())
+    );
+    const ready = readStatus === "ready" && !!view;
+    const canSave = ready && picks.length === teamSize && new Set(picks).size === teamSize;
+    const canChallenge = ready && !!you?.hasDefense && defenseReady && !hasUnsavedDefense && you.challengesLeft > 0;
+    // The roster can change during an offer request or while the dialog is open.
+    if (offer && !canChallenge) setOffer(null);
 
     const refresh = useCallback(async () => {
-        if (mode === "coliseum") return;
+        if (mode === "coliseum") return false;
         const id = ++refreshId.current;
+        setReadStatus("loading");
         try {
             const nextView = await fetchLadder(name, mode);
-            if (id === refreshId.current) { setErr(null); setView(nextView); }
+            if (id !== refreshId.current) return false;
+            setErr(null);
+            setView(nextView);
+            setReadStatus("ready");
+            return true;
         } catch (e) {
-            if (id === refreshId.current) setErr((e as Error).message);
+            if (id === refreshId.current) {
+                setErr((e as Error).message);
+                setReadStatus("failed");
+            }
+            return false;
         }
     }, [name, mode]);
 
     const selectMode = (nextMode: Mode) => {
-        if (nextMode === mode) return;
+        if (nextMode === mode || acting.current) return;
         refreshId.current += 1;
-        setView(null); setErr(null); setMode(nextMode);
+        setView(null); setErr(null); setMode(nextMode); setReadStatus("loading");
         setPicks(null); setPlanEdit(null); setOffer(null); setOutcome(null);
-        sessionStorage.setItem("petLadder.mode", nextMode);
+        rememberPetLadderMode(nextMode);
     };
 
     useEffect(() => { void refresh(); }, [refresh]); // eslint-disable-line react-hooks/set-state-in-effect
 
     const togglePick = (id: string) => {
-        if (teamSize === 1) { setPicks([id]); return; }
-        setPicks(picks.includes(id) ? picks.filter((x) => x !== id) : picks.length >= teamSize ? picks : [...picks, id]);
+        if (!ready || acting.current) return;
+        setPicks(picks.includes(id) ? picks.filter(x => x !== id) : picks.length >= teamSize ? picks : [...picks, id]);
     };
 
-    const saveDefense = async () => {
-        const availableIds = new Set(available.map((pet) => pet.id));
-        if (picks.length !== teamSize || new Set(picks).size !== teamSize || picks.some((id) => !availableIds.has(id))) return;
+    // A second activation can arrive before React disables the action. Never
+    // repeat a write automatically, especially one that spends a challenge.
+    const act = async (operation: () => Promise<void>, reloadOnFailure = false) => {
+        if (!ready || acting.current) return;
+        acting.current = true;
         setBusy(true);
-        try {
-            await setLadderDefense(name, mode, picks, mode === "tactical" ? { warfrontPlan: defPlan } : undefined);
-            if (!mounted.current) return;
-            await refresh();
-            if (mounted.current) { setPicks(null); setPlanEdit(null); }
-        } catch (e) { if (mounted.current) setErr((e as Error).message); }
-        finally { if (mounted.current) setBusy(false); }
+        setErr(null);
+        try { await operation(); }
+        catch (e) {
+            if (mounted.current) {
+                setOffer(null);
+                setErr((e as Error).message);
+                if (reloadOnFailure) setReadStatus("failed");
+            }
+        } finally {
+            acting.current = false;
+            if (mounted.current) setBusy(false);
+        }
     };
-    const openOffer = async () => {
-        setBusy(true);
-        try { const next = await getLadderOffer(name, mode); if (mounted.current) setOffer(next.offer); }
-        catch (e) { if (mounted.current) setErr((e as Error).message); }
-        finally { if (mounted.current) setBusy(false); }
+
+    const saveDefense = () => {
+        if (!canSave) return;
+        void act(async () => {
+            await setLadderDefense(name, mode, picks, { warfrontPlan: defPlan });
+            if (mounted.current && await refresh()) { setPicks(null); setPlanEdit(null); }
+        }, true);
     };
-    const doChallenge = async (targetId: string) => {
-        setBusy(true);
-        try {
+    const clearNotices = () => void act(async () => {
+        await clearLadderNotify(name);
+        if (mounted.current) await refresh();
+    });
+    const openOffer = () => {
+        if (!canChallenge) return;
+        void act(async () => {
+            const next = await getLadderOffer(name, mode);
+            if (mounted.current) setOffer(next.offer);
+        });
+    };
+    const doChallenge = (targetId: string) => {
+        if (!canChallenge || !offer?.some(o => o.id === targetId)) return;
+        void act(async () => {
+            setOutcome(null);
             const r = await challengeLadder(name, mode, targetId);
             if (!mounted.current) return;
             setOffer(null); setReplay(r); setOutcome({ won: r.won, rank: r.rank });
-        }
-        catch (e) { if (mounted.current) { setErr((e as Error).message); setOffer(null); } }
-        finally { if (mounted.current) setBusy(false); }
+        }, true);
     };
     const exitCinematic = () => { setReplay(null); void refresh(); };
 
@@ -196,13 +241,11 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
             // rank. Played through the normal Showdown arena in spectator mode.
             return <Suspense fallback={<LoadingState />}><PetShowdownReplay script={r.script} playerPets={[toClientPet(r.player)]} sharedImages={sharedImages} onExit={exitCinematic} /></Suspense>;
         }
-        if (r.kind === "coliseum" || r.kind === "tactical") {
-            // A row stored before the engine cutover. Its winner came from the
-            // retired sim, so re-deriving it on Showdown could contradict the
-            // recorded rank — the result stands, the fight is not replayable.
+        if (r.kind === "coliseum" || r.kind === "tactical" || r.kind === "unavailable") {
+            // A historical or incomplete replay must never replace the scored result.
             return (
                 <div className="card" style={{ maxWidth: 480, margin: "2rem auto", textAlign: "center" }}>
-                    <p>This challenge predates the new arena and cannot be replayed.</p>
+                    <p>{r.kind === "unavailable" ? "Result recorded. The replay could not be loaded." : "This challenge predates the new arena and cannot be replayed."}</p>
                     <button onClick={exitCinematic}>← Back to the ladder</button>
                 </div>
             );
@@ -240,18 +283,9 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
         </div>;
     }
 
-    const you = view?.you;
-    const hasUnsavedDefense = !!you?.hasDefense && (
-        JSON.stringify(picks) !== JSON.stringify(you.defensePetIds)
-        || (mode === "tactical" && JSON.stringify(defPlan) !== JSON.stringify(parseWarfrontLadderPlan(you.warfrontPlan) ?? defaultWarfrontLadderPlan()))
-    );
-    const defenseReady = !!you?.defensePetIds && you.defensePetIds.length === TACTICAL_ARENA_PET_REQUIREMENT
-        && you.defensePetIds.every((id) => available.some((pet) => pet.id === id));
-    const canChallenge = !!you?.hasDefense && defenseReady && !hasUnsavedDefense && (you?.challengesLeft ?? 0) > 0;
-
     return (
         <div className="pl-screen">
-            <button className="pl-back" onClick={() => setScreen("arenaDistrict")}>← Arena District</button>
+            <button className="pl-back" disabled={busy} onClick={() => setScreen("arenaDistrict")}>← Arena District</button>
 
             {/* Hero banner */}
             <div className="pl-hero">
@@ -276,7 +310,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 ))}
             </div>
 
-            {err && <div className="pl-err"><GameArtIcon kind="warning" size={16} /> {err} <button className="pl-btn" onClick={() => void refresh()}>Retry</button></div>}
+            {err && <div role="alert" className="pl-err"><GameArtIcon kind="warning" size={16} /> {err} <button className="pl-btn" disabled={busy || readStatus === "loading"} onClick={() => void refresh()}>Retry</button></div>}
 
             {/* Your standing (full width) */}
             <div className="pl-panel pl-standing">
@@ -301,7 +335,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 <div className="pl-notify">
                     <div className="pl-notify-head">
                         <b><GiChatBubble size={13} style={{ color: "var(--sj-gold)" }} /> While you were away</b>
-                        <button className="pl-link" onClick={async () => { try { await clearLadderNotify(name); if (mounted.current) await refresh(); } catch { /* ignore */ } }}>Clear</button>
+                        <button className="pl-link" disabled={busy || !ready} onClick={clearNotices}>Clear</button>
                     </div>
                     {view.notifications.slice().reverse().map((n, i) => (
                         <div key={i} className="pl-notify-row"><GameIcon name={n.won ? "hazard" : "shield"} size={13} style={{ color: n.won ? "var(--sj-danger)" : "var(--sj-success)" }} /> <b>{n.from}</b> {n.won ? "took your rank" : "failed to take your rank"} in {MODE_LABEL[n.mode]}.</div>
@@ -310,7 +344,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
             )}
 
             {outcome && (
-                <div className={`pl-outcome ${outcome.won ? "win" : "loss"}`}>
+                <div role="status" className={`pl-outcome ${outcome.won ? "win" : "loss"}`}>
                     <GameArtIcon kind={outcome.won ? "crown" : "warning"} size={18} /> {outcome.won ? "Victory!" : "Defeated."} {outcome.rank ? `You're now rank #${outcome.rank}.` : "Keep climbing."}
                 </div>
             )}
@@ -320,9 +354,9 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 <div>
                     {/* Set defense */}
                     <div className="pl-panel">
-                        <h3 className="pl-h"><GameIcon name="shield" size={15} /> Your defense{mode === "tactical" ? " team" : ""}</h3>
+                        <h3 className="pl-h"><GameIcon name="shield" size={15} /> Your defense team</h3>
                         <p className="pl-sub">
-                            {mode === "tactical" ? "Pick 4 pets to defend your rank. They fight for you even while you're offline. Trained stats, roles, and formation count. Warfront uses no gear or consumables." : "Pick the pet that defends your rank while you're away. Stats and PvP gear count."}
+                            Pick 4 pets to defend your rank, even while you're offline. Trained stats, roles and formation count. Warfront uses no gear or consumables.
                         </p>
                         {available.length < teamSize
                             ? <div className="pl-empty">You need {teamSize} available pet{teamSize > 1 ? "s" : ""} (not breeding or on expeditions) to set a defense.</div>
@@ -335,9 +369,8 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                                         const rm = ROLE_META[role];
                                         const img = petCardImage(pet, sharedImages);
                                         return (
-                                            <button key={pet.id} type="button" className={`pl-pet${sel ? " sel" : ""} ${petVisualVariantClass(pet)}`} onClick={() => togglePick(pet.id)} disabled={busy} title={petDisplayName(pet)}>
-                                                {sel && teamSize > 1 && <span className="pl-pet-order">{order + 1}</span>}
-                                                {sel && teamSize === 1 && <span className="pl-pet-check">✓</span>}
+                                            <button key={pet.id} type="button" className={`pl-pet${sel ? " sel" : ""} ${petVisualVariantClass(pet)}`} aria-pressed={sel} onClick={() => togglePick(pet.id)} disabled={busy || !ready} title={petDisplayName(pet)}>
+                                                {sel && <span className="pl-pet-order">{order + 1}</span>}
                                                 {img ? <img className="pl-pet-img" src={img} alt="" /> : <div className="pl-pet-img" />}
                                                 <div className="pl-pet-body">
                                                     <div className="pl-pet-name">{petDisplayName(pet)}</div>
@@ -348,30 +381,22 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                                         );
                                     })}
                                 </div>
-                                {mode === "tactical" && (
-                                    <WarfrontLadderFormation pets={picks.map((id) => available.find((pet) => pet.id === id))}
-                                        plan={defPlan} onChange={setPlanEdit} disabled={busy} />
-                                )}
-                                <button className="pl-btn pl-btn-gold" style={{ marginTop: 12 }} onClick={saveDefense} disabled={busy || picks.length !== teamSize || picks.some((id) => !available.some((pet) => pet.id === id))}>
+                                <WarfrontLadderFormation pets={picks.map((id) => available.find((pet) => pet.id === id))}
+                                    plan={defPlan} onChange={setPlanEdit} disabled={busy || !ready} />
+                                <button className="pl-btn pl-btn-gold" style={{ marginTop: 12 }} onClick={saveDefense} disabled={busy || !canSave}>
                                     {you?.hasDefense ? "Update defense" : "Set defense"} ({picks.length}/{teamSize})
                                 </button>
                             </>}
                     </div>
 
-                    {/* Challenge — TACTICAL ONLY. Coliseum rank is contested through the
-                        live queue above (plan §12): a ranked pet duel is fought by two
-                        present players, so the old "challenge a stored defense and watch
-                        the server resolve it" path would be a second, asynchronous way to
-                        move the same ladder. Tactical 4v4 still resolves server-side. */}
-                    {mode === "tactical" && (
                     <div className="pl-panel">
-                        <button className="pl-btn pl-btn-gold pl-cta" onClick={openOffer} disabled={busy || !canChallenge}><GameArtIcon kind="attack" size={17} /> Challenge for rank</button>
-                        {!you?.hasDefense && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Set a defense first to enter the ladder.</p>}
-                        {you?.hasDefense && !defenseReady && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Your sealed defense can still be challenged while its pets train or travel. Bring all four defense pets back before you challenge.</p>}
-                        {hasUnsavedDefense && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Save your changed team and formation before challenging.</p>}
+                        <button ref={challengeButton} className="pl-btn pl-btn-gold pl-cta" onClick={openOffer} disabled={busy || !canChallenge}><GameArtIcon kind="attack" size={17} /> Challenge for rank</button>
+                        {you && !you.hasDefense && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Set a defense first to enter the ladder.</p>}
+                        {you?.hasDefense && !defenseReady && stillCarried && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Your sealed defense can still be challenged while its pets train or travel. Bring your four pets back or save a new team to challenge.</p>}
+                        {you?.hasDefense && !stillCarried && <p className="pl-sub">You no longer carry every pet in your saved defense. Choose a replacement and save to defend your rank again.</p>}
+                        {defenseReady && hasUnsavedDefense && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Save your changed team and formation before challenging.</p>}
                         {you?.hasDefense && (you?.challengesLeft ?? 0) <= 0 && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>You're out of challenges today. Come back tomorrow.</p>}
                     </div>
-                    )}
                 </div>
 
                 {/* Ladder list */}
@@ -394,11 +419,12 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 </div>
             </div>
 
-            {offer && (
-                <div className="pl-modal-bg" onClick={() => { if (!busy) setOffer(null); }}>
-                    <div className="pl-modal" onClick={(e) => e.stopPropagation()}>
+            {offer && canChallenge && (
+                <Modal open bare size="lg" ariaLabel="Choose your opponent" returnFocusRef={challengeButton}
+                    onClose={() => { if (!acting.current) setOffer(null); }} disableEscapeClose={busy} disableBackdropClose={busy}>
+                    <div className="pl-modal">
                         <h3 className="pl-h" style={{ fontSize: 18 }}>Choose your opponent</h3>
-                        <p className="pl-sub">Rivals just above your rank. Beat one to take their spot. It uses 1 of your daily challenges.</p>
+                        <p className="pl-sub">Each fight costs one daily challenge. Beat a ranked player to take their spot. {you?.rank ? "AI fights change your record only." : "Beat an AI to join at the bottom of the ladder."}</p>
                         <div className="pl-offer-grid">
                             {offer.map((o) => (
                                 <button key={o.id} className="pl-opp" onClick={() => doChallenge(o.id)} disabled={busy}>
@@ -413,7 +439,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                         </div>
                         <button className="pl-btn" style={{ marginTop: 14 }} disabled={busy} onClick={() => setOffer(null)}>Cancel</button>
                     </div>
-                </div>
+                </Modal>
             )}
         </div>
     );
@@ -431,20 +457,24 @@ type PetRatingRow = { rank: number; name: string; value: number; village?: strin
 function ColosseumRatingBoard({ rating }: { rating: number }) {
     const [rows, setRows] = useState<PetRatingRow[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
     useEffect(() => {
-        let active = true;
-        void fetch("/api/player/leaderboards?limit=100")
-            .then(async (response) => {
-                if (!response.ok) throw new Error("Pet ratings could not be loaded.");
-                const data = await response.json() as { boards?: Array<{ id: string; rows: PetRatingRow[] }> };
-                if (active) { setRows(data.boards?.find((board) => board.id === "petRanked")?.rows ?? []); setError(null); }
+        const controller = new AbortController();
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+        void fetch("/api/player/leaderboards?limit=100", { signal })
+            .then(async response => {
+                if (!response.ok) throw new Error();
+                const board = readPublicBoards(await response.json()).get("petRanked");
+                if (!board) throw new Error();
+                if (!controller.signal.aborted) { setRows(board.rows); setError(null); }
             })
-            .catch((cause) => { if (active) setError(String((cause as Error).message ?? cause)); });
-        return () => { active = false; };
-    }, [rating]);
+            .catch(() => { if (!controller.signal.aborted) setError("Pet ratings could not be loaded."); });
+        return () => controller.abort();
+    }, [rating, attempt]);
+    const retry = () => { setRows(null); setError(null); setAttempt(n => n + 1); };
     return <div className="pl-panel">
         <h2 className="pl-h"><GameIcon name="medal" size={15} /> Pet Colosseum Elo leaderboard</h2>
-        {error ? <p role="alert" className="pl-err">{error}</p>
+        {error ? <p role="alert" className="pl-err">{error} <button type="button" className="pl-btn" onClick={retry}>Retry</button></p>
             : rows === null ? <LoadingState />
                 : rows.length === 0 ? <p className="pl-empty">No rated tamers yet.</p>
                     : <div className="pl-list">{rows.map((row) => <div key={row.name} className="pl-row">

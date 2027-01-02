@@ -90,12 +90,14 @@ function setPieceBoxes(track: (typeof RALLY_TRACKS)[number]): Box[] {
 test('no boulder cuts through a grandstand, pavilion, spectator or arch post', () => {
     for (const track of RALLY_TRACKS) {
         const offenders: string[] = [];
+        const boxes = setPieceBoxes(track);
         for (const [index, { surface }] of surfaces.get(track.id)!.entries()) {
-            for (const box of setPieceBoxes(track)) {
-                if (surface.some(p => {
-                    const point = rallyTrackCoordinates(track, p.x, p.z);
-                    return point.distance >= box.from && point.distance <= box.to && point.lateral >= box.minLateral && point.lateral <= box.maxLateral;
-                })) offenders.push(`#${index} in ${box.name}`);
+            const points = surface.map(p => rallyTrackCoordinates(track, p.x, p.z));
+            for (const box of boxes) {
+                if (points.some(point => point.distance >= box.from && point.distance <= box.to
+                    && point.lateral >= box.minLateral && point.lateral <= box.maxLateral)) {
+                    offenders.push(`#${index} in ${box.name}`);
+                }
             }
         }
         assert.deepEqual(offenders.slice(0, 8), [], `${track.name}: ${offenders.length} set-piece hits`);

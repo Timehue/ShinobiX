@@ -151,7 +151,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
             {
                 kicker: "Lesson 2 · Endgame",
                 title: "Know how the judges decide",
-                body: "Attrition begins late so endless healing cannot stall forever. After 25 rounds, the judges compare pets remaining, total health, total stamina, then the speed arrow. If you are ahead, keep your companions alive. If you are behind, look for a knockout before the last round.",
+                body: "From round 14, pets on the field lose HP and healing fades. After 25 rounds, judges count survivors, then add up their remaining HP percentages, then their stamina percentages. An exact tie goes to a draw of lots.",
                 points: [
                     "The judges compare surviving pets before remaining health or stamina. Keep your reserves alive.",
                     "Do not overdraft blindly near the judge limit.",

@@ -1,8 +1,12 @@
 import { FESTIVAL_SECTOR, WILD_SECTOR_IDS, isWildSector, sectorBiomeOf } from '../../shared/sector-geo.js';
 import type { FieldMissionDef } from './_mission-catalog.js';
 
-export const HUNT_QUALITY_MIN = -3;
-export const HUNT_QUALITY_MAX = 3;
+export { HUNT_QUALITY_MIN, HUNT_QUALITY_MAX, clampHuntQuality } from '../../shared/hunt-opening.js';
+
+// Older daily receipts lack a kill id. A new run can supersede one only
+// when its server-issued id belongs to the repeatable contract format.
+// Original run ids are hex UUIDs and can never have this prefix.
+export const REPEATABLE_HUNT_RUN_PREFIX = 'v2';
 
 export type ServerHuntChoice = {
     id: string;
@@ -88,10 +92,6 @@ export function deterministicHuntAmbush(
     const p = Math.max(0, Math.min(1, Number(chance) || 0));
     if (p <= 0) return false;
     return huntHash(`${playerName.toLowerCase()}:${runId}:${stage}:${choiceId}:ambush`) / 0x1_0000_0000 < p;
-}
-
-export function clampHuntQuality(value: unknown): number {
-    return Math.max(HUNT_QUALITY_MIN, Math.min(HUNT_QUALITY_MAX, Math.floor(Number(value) || 0)));
 }
 
 /**

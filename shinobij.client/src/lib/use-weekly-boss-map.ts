@@ -14,7 +14,7 @@ export function useWeeklyBossMap(available: boolean) {
         const controller = new AbortController();
         const load = async () => {
             try {
-                const response = await fetch("/api/weekly-boss", { signal: controller.signal, cache: "no-store" });
+                const response = await fetch("/api/weekly-boss", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]), cache: "no-store" });
                 if (!response.ok) return;
                 const data = await response.json();
                 const next: RoamingBoss | null = data?.boss?.aiId && !data.boss.rewardsDistributed ? data.boss : null;

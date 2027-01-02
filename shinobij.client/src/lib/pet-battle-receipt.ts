@@ -1,3 +1,5 @@
+import { hasPlayerSave } from "./save-version";
+
 export class PetSettlementRetryError extends Error {
     readonly retryAfterMs: number;
     constructor(message: string, retryAfterMs: number) {
@@ -7,7 +9,17 @@ export class PetSettlementRetryError extends Error {
     }
 }
 
-type Receipt = { error?: string; retryAfterMs?: number };
+type Receipt = {
+    ok?: boolean;
+    error?: string;
+    retryAfterMs?: number;
+    _saveVersion?: number;
+    character?: { name?: string; pets?: unknown };
+    outcome?: string;
+    reward?: number;
+    replayed?: boolean;
+    reason?: string;
+};
 
 /** Retrying must send the identical sealed token and command transcript. A
  * stalled connection is bounded so the result UI can always offer that retry. */
@@ -33,5 +45,23 @@ export async function postPetBattleReceipt<T extends Receipt>(
     }
     if (!response.ok) throw new Error(data?.error || "The arena could not record this pet battle.");
     if (!data) throw new Error("The arena returned an unreadable pet battle result. Press Try again.");
+    // Validate before a shared Warfront request can remember the reply.
+    // A name alone cannot restore a roster or acknowledge a save version.
+    const pets = data.character?.pets;
+    if (typeof body.playerName !== "string" || !hasPlayerSave(data, body.playerName)
+        || !Array.isArray(pets) || !pets.every(pet => typeof pet?.id === "string" && pet.id)) {
+        throw new Error("The arena did not return this player's recorded roster. Press Try again.");
+    }
+    // Recovered and expired tokens can return the current roster without a
+    // fresh verdict. A sealed duel already showed the player its outcome.
+    const recovered = data.reason === "already-recorded" || data.reason === "invalid-or-spent-pet-battle-token";
+    if (data.ok !== true || data.error !== undefined
+        || (data.replayed !== undefined && typeof data.replayed !== "boolean")
+        || (data.reward !== undefined && (!Number.isSafeInteger(data.reward) || data.reward < 0))
+        || (data.outcome !== undefined && !["win", "loss", "draw"].includes(data.outcome))
+        || (!body.warfrontPlan && body.outcome !== undefined && data.outcome !== body.outcome
+            && !(recovered && data.outcome === undefined))) {
+        throw new Error("The arena could not confirm this result. Press Try again.");
+    }
     return data;
 }

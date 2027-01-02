@@ -105,10 +105,10 @@ test('every shipped Hollow Gate shard relic uses the idempotent server run path'
     assert.doesNotMatch(client, /import[^\n]+applyShardConsumable/);
     assert.doesNotMatch(bar, /import[^\n]+applyShardConsumable/);
     assert.match(bar, /activateHollowGateConsumable\(id,/);
-    assert.match(client, /await requestHollowGateServerConsumable\(playerName, run\.runToken, action\)/);
+    assert.match(client, /await requestHollowGateServerConsumable\(playerName, run\.runToken, action, order\.requestId, run\.floor\)/);
     assert.match(api, /recentConsumableIds/);
     assert.match(api, /requestId/);
-    assert.match(fetcher, /JSON\.stringify\(\{ playerName, token, action, requestId \}\)/);
+    assert.match(fetcher, /JSON\.stringify\(\{ playerName, token, action, requestId, floor \}\)/);
     assert.equal(api.includes('consume-second-wind'), false);
 });
 

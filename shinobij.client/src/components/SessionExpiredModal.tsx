@@ -60,6 +60,8 @@ export function SessionExpiredModal({ password, error, busy, onPasswordChange, o
                 <input
                     aria-label="Password"
                     type="password"
+                    autoComplete="current-password"
+                    readOnly={busy}
                     value={password}
                     onChange={(e) => onPasswordChange(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !busy) onContinue(); }}
@@ -72,7 +74,7 @@ export function SessionExpiredModal({ password, error, busy, onPasswordChange, o
                     }}
                 />
                 {error && (
-                    <p style={{ color: "var(--red-300)", fontSize: "0.85rem", margin: "0 0 0.5rem" }}>{error}</p>
+                    <p role="alert" style={{ color: "var(--red-300)", fontSize: "0.85rem", margin: "0 0 0.5rem" }}>{error}</p>
                 )}
                 <button
                     onClick={() => { if (!busy) onContinue(); }}

@@ -227,3 +227,46 @@ test('a recovery-only probe does not settle travel without returning a save vers
     assert.equal(save?._saveVersion, 1);
     assert.ok(await getTravelLease(playerName));
 });
+
+test('a resumed ambush heals exactly once and only starts its sealed next wave with older receipt gaps', async () => {
+    const playerName = 'wavehandoff';
+    const request = { kind: 'wanderer-ambush', sourceId: 'wanderer-ambush', sector: 60, chainId: 'saved_chain_001', stage: 1 };
+    const proof = { ...request, stage: 0, id: request.chainId + ':0', proofId: 'prior_win_000' };
+    const key = `save:${playerName}`;
+    await kv.set(key, {
+        _saveVersion: 1, _regenAt: Date.now(), currentSector: request.sector,
+        character: {
+            name: playerName, level: 20, rankTitle: 'Genin', specialty: 'Ninjutsu', robberStreak: 5,
+            hp: 300, maxHp: 600, chakra: 300, maxChakra: 300, stamina: 300, maxStamina: 300,
+            inventory: [], itemStacks: [], stats: { ninjutsuOffense: 150, ninjutsuDefense: 100 },
+            equippedJutsuIds: ['starter-universal-flicker'],
+            worldAiPendingChain: { request, displayName: 'Road Bandit', createdAt: Date.now() },
+            worldAiChainWins: [null, proof], worldAiChainHeals: [null],
+        },
+    });
+    const start = async (worldEncounter: typeof request) => {
+        const output = response();
+        await startHandler({ method: 'POST', body: { playerName, worldEncounter },
+            headers: { 'x-player-token': issuePlayerToken(playerName) ?? '' },
+            socket: { remoteAddress: '127.5.0.61' },
+        } as never, output.res);
+        return output.out;
+    };
+    const wrong = await start({ ...request, stage: 2 });
+    assert.equal(wrong.statusCode, 409);
+    assert.deepEqual((wrong.body?.pendingWorldChain as { request: unknown }).request, request);
+    assert.equal((await kv.get<{character: {hp: number}}>(key))?.character.hp, 300);
+    const first = await start(request);
+    assert.equal(first.statusCode, 200, JSON.stringify(first.body));
+    assert.equal((first.body?.session as { player: { hp: number } }).player.hp, 500);
+    assert.ok(first.body?.sessionId);
+    for (const next of [await start(request), await probe(playerName, '127.5.0.62')]) {
+        assert.equal(next.statusCode, 200);
+        assert.equal(next.body?.resumed, true);
+        assert.equal(next.body?.sessionId, first.body.sessionId);
+        assert.equal(next.body?._saveVersion, first.body._saveVersion);
+    }
+    const saved = await kv.get<{character: { hp: number; worldAiChainHeals: ({id: string} | null)[] }}>(key);
+    assert.equal(saved?.character.hp, 500);
+    assert.deepEqual(saved?.character.worldAiChainHeals.filter(Boolean).map(row => row?.id), [request.chainId + ':1']);
+});

@@ -67,10 +67,12 @@ test('every retry-safe economy call sends its retained id and settles it only on
         ['shinobij.client/src/lib/clan-war-actions.ts', 'export async function cwDeclareWar', '"clan-war-declare"'],
     ] as const;
     for (const [file, start, scope] of wrappers) {
-        const source = readFileSync(file, 'utf8');
+        const source = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
         const at = source.indexOf(start);
         assert.ok(at >= 0, `${start} must stay discoverable in ${file}`);
-        const body = source.slice(at, source.indexOf('\n}\n', at));
+        const end = source.indexOf('\n}\n', at);
+        assert.ok(end > at, `${start} must be checked separately`);
+        const body = source.slice(at, end);
         assert.match(body, new RegExp(`pendingEconomyIntent\\(${scope}`), `${start} must retain one id per action`);
         assert.match(body, /requestId: intent\.requestId/, `${start} must send it`);
         assert.match(body, /if \(economyIntentSettled\(res\.status, data\)\) intent\.complete\(\)/, `${start} must release it only on a final answer`);
@@ -80,8 +82,8 @@ test('every retry-safe economy call sends its retained id and settles it only on
         ['shinobij.client/src/components/BountyBoardPanel.tsx', /< bountyAmount && !hasPendingBountyPlacement\(/],
         ['shinobij.client/src/screens/TownHall.tsx', /character\.ryo < amount && !hasPendingTreasuryDonation\("village"/],
         ['shinobij.client/src/screens/ClanHall.tsx', /character\.ryo < amount && !hasPendingTreasuryDonation\("clan"/],
-        ['shinobij.client/src/screens/ClanSealPool.tsx', /donateAmount > remainingToday && !donationPending/],
-        ['shinobij.client/src/screens/ClanSealPool.tsx', /< distributeAmount && !distributionPending/],
+        ['shinobij.client/src/screens/ClanSealPool.tsx', /canDonate = [^\n]+\s+&& \(donationPending \|\| donateAmount <= remainingToday\)/],
+        ['shinobij.client/src/screens/ClanSealPool.tsx', /canGive = [^\n]+\s+&& \(distributionPending \|\| distributeAmount <= \(pool\?\.balance \?\? 0\)\)/],
         ['shinobij.client/src/screens/TownHall.tsx', /< cost && !hollowGateUnlockPending/],
         ['shinobij.client/src/screens/TownHall.tsx', /< HOLLOW_GATE_UNLOCK_COST && !hollowGateUnlockPending/],
     ] as const;

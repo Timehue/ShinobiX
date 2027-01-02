@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { afterEach } from "node:test";
-import { deleteServerAccount } from "./mission-combat-claim";
+import { confirmedDeletionStatus, deleteServerAccount } from "./account-deletion-client";
+import { setActivePlayer } from "../authFetch";
 
 const realFetch = globalThis.fetch;
 
@@ -72,4 +73,67 @@ test("the profile flow only prompts when the server reports a password", () => {
     assert.match(flow, /accountStatus\.name !== accountKey\(accountName\)/);
     assert.match(flow, /if \(accountStatus\.hasPassword\) \{[\s\S]*gamePasswordPrompt\(/);
     assert.match(flow, /let password = "";/, "passwordless accounts must reach token-backed deletion without a fabricated password");
+});
+
+test("interrupted or unconfirmed deletion keeps the local session intact", async () => {
+    const calls: string[] = [];
+    let result: () => Response;
+    globalThis.fetch = async url => {
+        calls.push(String(url));
+        return result();
+    };
+    for (result of [
+        () => Response.json({ ok: false, error: "retry" }),
+        () => Response.json({}),
+        () => new Response("unavailable"),
+        () => new Response("missing", { status: 404 }),
+    ]) {
+        calls.length = 0;
+        assert.deepEqual(await deleteServerAccount("Kaya"), { ok: false, reason: "server" });
+        assert.deepEqual(calls, ["/api/save/kaya"]);
+    }
+    let save = true;
+    const bounded: boolean[] = [];
+    globalThis.fetch = async (_url, init) => {
+        bounded.push(init?.signal instanceof AbortSignal);
+        if (save) {
+            save = false;
+            return Response.json({ ok: true });
+        }
+        return Response.json({ ok: false });
+    };
+    assert.deepEqual(await deleteServerAccount("Kaya"), { ok: false, reason: "server" });
+    assert.deepEqual(bounded, [true, true]);
+});
+
+test("a previous sign-in cannot continue past a late deletion response", async () => {
+    const calls: string[] = [];
+    globalThis.fetch = async url => {
+        calls.push(String(url));
+        setActivePlayer(null);
+        return Response.json({ ok: true });
+    };
+    assert.equal((await deleteServerAccount("Kaya")).ok, false);
+    assert.deepEqual(calls, ["/api/save/kaya"]);
+});
+
+test("deletion status must match the player, requested operation and server clock", () => {
+    const start = 1_800_000_000_000;
+    const idle = { ok: true, name: "kaya", serverNow: start, requestedAt: null, availableAt: null, ready: false };
+    const waiting = { ...idle, requestedAt: start, availableAt: start + 86_400_000 };
+    const ready = { ...waiting, serverNow: waiting.availableAt, ready: true };
+    assert.equal(confirmedDeletionStatus(idle, "Kaya", "cancel"), true);
+    assert.equal(confirmedDeletionStatus(waiting, "Kaya", "request"), true);
+    assert.equal(confirmedDeletionStatus(ready, "Kaya"), true);
+    assert.equal(confirmedDeletionStatus(ready, "Rill"), false);
+    // The server names the account by slug, so a name with a space still matches.
+    assert.equal(confirmedDeletionStatus({ ...ready, name: "darkwolf" }, "Dark Wolf"), true);
+    assert.equal(confirmedDeletionStatus({ ...ready, name: "darkwolf" }, "Dark Fox"), false);
+    assert.equal(confirmedDeletionStatus(idle, "Kaya", "request"), false);
+    assert.equal(confirmedDeletionStatus(waiting, "Kaya", "cancel"), false);
+    for (const invalid of [null, {}, { ...waiting, ready: true }, { ...ready, ready: false },
+        { ...waiting, availableAt: start + 1000 }, { ...ready, availableAt: "yesterday" },
+        { ...idle, ready: true }, { ...waiting, serverNow: NaN }, { ...ready, error: "offline" }]) {
+        assert.equal(confirmedDeletionStatus(invalid, "Kaya"), false);
+    }
 });

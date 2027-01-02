@@ -117,6 +117,16 @@ async function installPilotResidents(page: Page, sector: number, now: () => numb
         await route.fulfill({ json: { ok: true, serverNow, view: { ...scene, actors } } });
     });
 }
+async function pauseWorldClock(page: Page) {
+    // The page clock keeps running until it is paused, so on a loaded WebKit
+    // runner more than the one-second margin could pass between reading it
+    // and pausing ("Cannot fast-forward to the past"). Take a fresh reading.
+    for (let attempt = 1; ; attempt++) {
+        try { await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000)); break; }
+        catch (error) { if (attempt >= 5 || !/past/i.test(String(error))) throw error; }
+    }
+}
+
 async function returnToTerrain(back: Locator) {
     if (!await back.isVisible()) return;
     try { await back.click({timeout:15000}); }
@@ -675,6 +685,8 @@ test("the bottom-left run button expires and refills automatically", async ({pag
     const disclosure = journal.locator('.story-field-journal-disclosure');
     await disclosure.locator('summary').first().click();
     await expect(disclosure).toHaveAttribute('open', '');
+    // Rendering the active and refill screenshots must not spend either timer.
+    await pauseWorldClock(page);
     await run.click();
     await expect(run).toHaveAttribute('data-run-state','running');
     await expect(run).toHaveAttribute('aria-pressed','true');
@@ -761,7 +773,7 @@ test("Profile switches between both saved Supporter slots", async ({page}) => {
     const runtime = await installUiAuditRuntime(page, save);
     const origin = 'https://models.test/sector-models';
     await page.route(origin + '/**', route => route.abort());
-    await page.route('**/api/world/sector-layout', route => route.fulfill({json:{modelArtBase:origin}}));
+    await page.route('**/api/world/sector-layout', route => route.fulfill({json:{obstaclesEnabled:false,modelArtBase:origin}}));
     await page.route(/\/api\/avatar-model\/models(?:\?.*)?$/, route => route.fulfill({json:{models:[],before:null}}));
     await page.route('**/api/avatar-model/equip?snapshot=1', route => {
         expect(route.request().postDataJSON()).toEqual({assetId:second.assetId,slot:2});
@@ -778,7 +790,9 @@ test("Profile switches between both saved Supporter slots", async ({page}) => {
     await slot.click();
     await expect(dialog.getByRole('combobox')).toHaveValue(second.assetId);
     await dialog.getByRole('button',{name:'Equip',exact:true}).click();
-    await expect(dialog.getByRole('status')).toHaveText('World model equipped.');
+    await expect(dialog.getByRole('status')).toHaveText(['World model equipped.']);
+    await expect(dialog.getByRole('button', { name: 'Preview walk' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Equip', exact: true })).toBeDisabled();
     await page.reload();
     await opener.click();
     await expect(slot).toHaveAttribute('aria-pressed','true');
@@ -854,13 +868,23 @@ test("Profile previews an owned model, equips it after a lapse and restores the 
         await expect(sprite).toHaveAttribute("data-facing","2");
     }
     await dialog.getByRole("button",{name:"Equip",exact:true}).click();
-    await expect(dialog.getByRole("status")).toHaveText("World model equipped.");
+    // The preview can announce its own loading status while equip completes.
+    // Wait for exactly one final status, including on a cold preview import.
+    await expect(dialog.getByRole("status")).toHaveText(["World model equipped."]);
+    await expect(dialog.getByRole("button", { name: "Preview walk" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Equip", exact: true })).toBeDisabled();
     await page.reload();
     await opener.click();
     await expect(select).toHaveValue(ref.assetId);
     await select.selectOption('');
     await dialog.getByRole("button",{name:"Equip",exact:true}).click();
-    await expect(dialog.getByRole("status")).toHaveText("Default character equipped.");
+    await expect(dialog.getByRole("status")).toHaveText(["Default character equipped."]);
+    await expect(dialog.getByRole("img", { name: "World model standing" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Equip", exact: true })).toBeDisabled();
+    await page.reload();
+    await opener.click();
+    await expect(select).toHaveValue("");
+    await expect(dialog.getByRole("button", { name: "Equip", exact: true })).toBeDisabled();
     await dialog.getByRole("button",{name:/close/i}).click();
     await expect(dialog).toHaveCount(0);
     expect(choices).toEqual([ref.assetId,null]);
@@ -931,13 +955,7 @@ test.describe("equipped player upload", () => {
         await expect(marker).not.toHaveClass(/has-sector-model/);
         const run = page.getByRole('button', { name: 'Run', exact: true });
         await expect(run).toBeEnabled();
-        // The page clock keeps running until it is paused, so on a loaded WebKit
-        // runner more than the one-second margin could pass between reading it
-        // and pausing ("Cannot fast-forward to the past"). Take a fresh reading.
-        for (let attempt = 1; ; attempt++) {
-            try { await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000)); break; }
-            catch (error) { if (attempt >= 5 || !/past/i.test(String(error))) throw error; }
-        }
+        await pauseWorldClock(page);
         // The walker paces itself on the answers to its world-move updates
         // (lib/world-move-pacing.ts): a slow answer lowers its rate, and too many
         // unanswered tiles hold it still. Those answers arrive over the real

@@ -62,3 +62,30 @@ describe("Free-Play queue client", () => {
     assert.deepEqual(JSON.parse(String(captured?.body)), { name: "alpha", action: "leave" });
   });
 });
+
+it("a queue reply must confirm the current search, an exit or a complete match link", async () => {
+  const reply = (value: unknown) => async () => Response.json(value);
+  for (const raw of [null, {}, { inQueue: "true" }, { match: {} }, { inQueue: false, match: { matchId: " " } },
+    { inQueue: false, match: { matchId: "bad-link" } }, { inQueue: true, error: "Refused" }]) {
+    await assert.rejects(requestFreePlayQueue("Rill", "poll", {}, reply(raw)), FreePlayQueueError);
+  }
+  await assert.rejects(requestFreePlayQueue("Rill", "leave", {}, reply({ inQueue: true })), FreePlayQueueError);
+  await assert.rejects(requestFreePlayQueue("Rill", "join", {}, reply({ inQueue: false })), FreePlayQueueError);
+  const paired = { inQueue: false, match: { matchId: "6fd0a7b3-5663-4b5c-99d3-0646e851a170" } };
+  assert.deepEqual(await requestFreePlayQueue("Rill", "join", {}, reply(paired)), paired);
+});
+
+it("queue cleanup is scoped to a random search and each attempt has its own deadline", async () => {
+  const signals: AbortSignal[] = [];
+  const controller = new AbortController();
+  for (const action of ["join", "poll", "leave"] as const) {
+    await requestFreePlayQueue("Rill", action, { searchOnly: true, signal: controller.signal }, async (_, init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)), { name: "Rill", action, ...(action === "leave" ? { searchOnly: true } : {}) });
+      if (init?.signal) signals.push(init.signal);
+      return Response.json({ inQueue: action !== "leave" });
+    });
+  }
+  assert.equal(new Set(signals).size, 3);
+  controller.abort();
+  assert.ok(signals.every(signal => signal.aborted));
+});

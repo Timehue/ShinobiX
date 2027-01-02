@@ -50,6 +50,7 @@ export function Fixture() {
         <button onClick={() => { preview.onEncounterActiveChange(false); setEncounter(false); setCombat(false); setScreen('worldMap'); }}>Return to map</button>
         <button onClick={() => { void gameConfirm('An unrelated confirmation', { title: 'Other action' }); }}>Other prompt</button>
         <output data-testid="entry-finished">{finished}</output>
+        <output data-testid="entry-day">{character.lastDailyReset}</output>
         <output data-testid="entry-count">{character.dailyHollowGateRuns ?? 0}</output>
         <output data-testid="entry-intro">{String(introPage)}</output>
         <output data-testid="entry-intro-updates">{introUpdates}</output>

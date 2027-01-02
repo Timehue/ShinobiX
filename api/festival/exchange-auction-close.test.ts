@@ -135,3 +135,31 @@ it('a withdrawn bidder is never a close-time fallback', async () => {
     assert.equal((await kv.get<Obj>(exchange.exchangeListingKey(listing.id)))!.state, 'cancelled');
     assert.equal((await character('buyer')).ryo, 10_000);
 });
+
+it('replaying a bid checks the quoted currency before confirming the highest bidder', async () => {
+    const listing = await auction();
+    await exchange.actOnExchangeListing('buyer', listing.id, 'bid', 900, 'ryo');
+    await assert.rejects(exchange.actOnExchangeListing('buyer', listing.id, 'bid', 900, 'fateShards'), /currency/);
+    const repeat = await exchange.actOnExchangeListing('buyer', listing.id, 'bid', 900);
+    assert.equal(repeat.bidCount, 1);
+    assert.equal(repeat.highestBid?.amount, 900);
+});
+
+it('replaying an accepted bid repairs an interrupted bidder index without placing a second bid', async () => {
+    const listing = await auction();
+    const index = 'sunscar-exchange:player:buyer';
+    const hset = kv.hset;
+    kv.hset = async (key, fields) => {
+        if (key === index) throw new Error('bidder index unavailable');
+        return hset(key, fields);
+    };
+    try {
+        await assert.rejects(exchange.actOnExchangeListing('buyer', listing.id, 'bid', 900, 'ryo'), /index unavailable/);
+    } finally { kv.hset = hset; }
+    const repeat = await exchange.actOnExchangeListing('buyer', listing.id, 'bid', 900, 'ryo');
+    assert.equal(repeat.bidCount, 1);
+    assert.equal((await kv.hgetall<Record<string, number>>(index))?.[listing.id], listing.createdAt);
+    assert.equal((await character('buyer')).ryo, 10_000);
+    assert.deepEqual(await expire(listing.id), { closed: 1 });
+    assert.equal((await character('buyer')).ryo, 9_100);
+});

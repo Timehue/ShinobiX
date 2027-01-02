@@ -22,41 +22,14 @@
 import type { CreatorAi } from "../types/creator-ai";
 import type { CreatorMission } from "../types/missions";
 
-// ── Hunt Quality ────────────────────────────────────────────────────────────
-/** Quality is clamped to this range so a long hunt can't stack an extreme opening. */
-export const HUNT_QUALITY_MIN = -3;
-export const HUNT_QUALITY_MAX = 3;
-/** At or beyond these, the fight opens in the player's / the beast's favour. */
-export const HUNT_QUALITY_CORNERED_AT = 2;
-export const HUNT_QUALITY_ENRAGED_AT = -2;
-
-export type HuntQualityTier = "cornered" | "even" | "enraged";
-
-export function clampHuntQuality(quality: number): number {
-    const n = Math.trunc(Number(quality) || 0);
-    return Math.max(HUNT_QUALITY_MIN, Math.min(HUNT_QUALITY_MAX, n));
-}
-
-export function huntQualityTier(quality: number): HuntQualityTier {
-    const q = clampHuntQuality(quality);
-    if (q >= HUNT_QUALITY_CORNERED_AT) return "cornered";
-    if (q <= HUNT_QUALITY_ENRAGED_AT) return "enraged";
-    return "even";
-}
-
-/*
- * ⚖ BALANCE KNOBS — the ONLY combat-affecting numbers this feature introduces.
- * PvE only. Rewards are untouched (see the module header).
- *
- *   cornered : beast max HP x0.80 (-20%)  — you ran it down; it is bleeding.
- *   even     : untouched.
- *   enraged  : +6 to every stat           — it heard you coming and is waiting.
- *
- * A stat bonus is used for `enraged` rather than bonus HP so the fight gets
- * sharper, not longer — matching the "no HP-sponge bosses" direction.
- */
-export const HUNT_CORNERED_HP_MULT = 0.80;
-export const HUNT_ENRAGED_STAT_BONUS = 6;
+import {
+    HUNT_CORNERED_HP_MULT, HUNT_ENRAGED_STAT_BONUS, corneredHuntHp, enragedHuntStats,
+    huntQualityTier, type HuntQualityTier,
+} from "../../../shared/hunt-opening";
+export {
+    HUNT_QUALITY_MIN, HUNT_QUALITY_MAX, HUNT_QUALITY_CORNERED_AT, HUNT_QUALITY_ENRAGED_AT,
+    HUNT_CORNERED_HP_MULT, HUNT_ENRAGED_STAT_BONUS, clampHuntQuality, huntQualityTier, type HuntQualityTier,
+} from "../../../shared/hunt-opening";
 
 export type HuntOpening = {
     tier: HuntQualityTier;
@@ -109,17 +82,12 @@ export function applyHuntOpening(base: CreatorAi, quality: number): CreatorAi {
     if (tier === "cornered") {
         return {
             ...base,
-            hp: Math.max(1, Math.floor(base.hp * HUNT_CORNERED_HP_MULT)),
+            hp: corneredHuntHp(base.hp),
             hpFloorExempt: true,
         };
     }
     if (tier === "enraged") {
-        const stats = { ...base.stats };
-        for (const key of Object.keys(stats) as (keyof typeof stats)[]) {
-            const value = Number(stats[key]);
-            if (Number.isFinite(value)) stats[key] = (value + HUNT_ENRAGED_STAT_BONUS) as typeof stats[typeof key];
-        }
-        return { ...base, stats };
+        return { ...base, stats: enragedHuntStats(base.stats) };
     }
     return base;
 }

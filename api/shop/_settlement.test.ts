@@ -91,6 +91,22 @@ test('settlement accepts a 99-seal order and counts an existing seal toward the 
     assert.equal(applyItemPurchase(character(), item({ id: 'pill', slot: 'item', stackable: true, weaponEffect: 'damage' }), 51, 'regularbulkquantity51', 100).ok, false);
 });
 
+test('the first pack can initialize an absent collection but must leave invalid saved cards intact', () => {
+    const cards = new Map<string, SettlementCard>([['common-a', { id: 'common-a', rarity: 'common' }]]);
+    for (const tileCards of [undefined, null]) {
+        const opened = applyCardPackPurchase(character({ tileCards }), cards, 'standard', 'first-pack-legacy-01', 100, () => 0);
+        assert.equal(opened.ok, true);
+        assert.deepEqual(opened.character.tileCards, ['common-a', 'common-a', 'common-a']);
+    }
+    for (const tileCards of ['common-a', [null], { id: 'common-a' }]) {
+        const input = character({ tileCards });
+        const result = applyCardPackPurchase(input, cards, 'standard', 'first-pack-invalid-1', 100, () => assert.fail('invalid collection drew cards'));
+        assert.equal(result.ok, false);
+        assert.equal(result.status, 409);
+        assert.deepEqual(input, character({ tileCards }));
+    }
+});
+
 test('card packs draw only from the server rarity pool and debit only once', () => {
     const cards = new Map<string, SettlementCard>([
         ['common-a', { id: 'common-a', rarity: 'common' }],
@@ -266,4 +282,16 @@ test('a pre-rounding five-shard receipt replays at its original price, while a n
     const rejected = applyCardPackPurchase(short, cards, 'epic', 'legacy-new-elite-price', 102, () => assert.fail('unfunded purchase must not draw'));
     assert.equal(rejected.ok, false);
     assert.equal(short.fateShards, 5);
+});
+
+test('a shop purchase needs a saved stack key and can still extend the final existing one', () => {
+    const rows = Array.from({ length: 200 }, (_, i) => ({ itemId: 'older-' + i, count: 1 }));
+    const input = character({ itemStacks: rows });
+    const stack = item({ id: 'roll', slot: 'item', stackable: true, weaponEffect: 'damage' });
+    assert.equal(applyItemPurchase(input, stack, 1, 'boundary-stack-01', 100).ok, false);
+    assert.equal(input.ryo, 1000);
+    rows[0]!.itemId = 'roll';
+    const ok = applyItemPurchase(input, stack, 1, 'boundary-stack-02', 100);
+    assert.ok(ok.ok);
+    assert.deepEqual((ok.character.itemStacks as typeof rows)[0], { itemId: 'roll', count: 2 });
 });

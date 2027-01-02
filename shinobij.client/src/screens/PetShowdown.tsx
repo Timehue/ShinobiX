@@ -21,13 +21,15 @@ import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
 import type { Screen } from "../types/core";
 import type { PetArenaOpponent } from "../data/pet-arena-opponents";
-import { colosseumPetBusyReason, isPetAvailableForColosseum } from "../lib/pet";
+import { colosseumBlocker, isPetAvailableForColosseum } from "../lib/pet";
 import { activeCarriedPetIds } from "../lib/entitlements";
 import { adoptShowdownEntrySnapshot, showdownEntryRoster } from "../lib/showdown-entry-roster";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { petPvpGearById } from "../data/pet-config";
 import { clearPetColosseumPetHint, readPetColosseumPetHint } from "../lib/pet-arena-navigation";
-import { activeClientBreedingParentIds } from "../lib/pet-breeding";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
+import { useDailyPetWins } from "../lib/use-daily-pet-wins";
+import { SHOWDOWN_ATTRITION_START, SHOWDOWN_DAILY_WIN_CAP, SHOWDOWN_TURN_CAP } from "../../../shared/pet-showdown-contract";
 import { prepareShowdown, preloadPetColiseumModels, warmShowdownModels } from "../lib/showdown-entry";
 import {
     startShowdown,
@@ -134,7 +136,9 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
     onBattleActiveChange?: (active: boolean) => void;
     onFullscreenActiveChange?: (active: boolean) => void;
 }) {
-    const breedingPetIds = useMemo(() => activeClientBreedingParentIds(character), [character]);
+    const breedingPetIds = useBreedingParentIds(character);
+    const paidWins = useDailyPetWins(character);
+    const atLimit = bout === "arena" && paidWins >= SHOWDOWN_DAILY_WIN_CAP;
     const carriedPetIds = useMemo(() => new Set(activeCarriedPetIds(character)), [character]);
     // Default to a format the roster can actually FIELD. The starter grants
     // exactly one pet, so an unconditional "2v2" default meant a brand-new
@@ -147,7 +151,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
         return ready >= 2 ? "2v2" : "1v1";
     });
     const [tier, setTier] = useState<ShowdownOpposition>("sparring");
-    const [selected, setSelected] = useState<string[]>(() => {
+    const [rosterIds, setSelected] = useState<string[]>(() => {
         if (bout !== "arena") return [];
         const hintedPetId = readPetColosseumPetHint();
         const hintedPet = character.pets.find((pet) => pet.id === hintedPetId);
@@ -164,6 +168,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
      * their models loading. A single spinner across both makes the second look
      * like the first has hung. */
     const [starting, setStarting] = useState<false | "matching" | "fielding">(false);
+    const launching = useRef(false);
     const [error, setError] = useState<string | null>(null);
     const [battle, setBattle] = useState<{ state: ShowdownStateView; key: number } | null>(null);
     const [recovery, setRecovery] = useState<true | string | null>(() => !pendingWanderer?.wanderer && readSessionBreadcrumb(character.name) ? true : null);
@@ -187,15 +192,18 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
 
     const busyReason = useCallback((pet: Pet): string | null => {
         if (!carriedPetIds.has(pet.id)) return "Resting in Sanctuary";
-        switch (colosseumPetBusyReason(pet, breedingPetIds)) {
-            case "expedition": return "On expedition";
-            case "breeding": return "Shinobi Hatchery";
-            default: return null;
-        }
+        return colosseumBlocker(pet, breedingPetIds);
     }, [breedingPetIds, carriedPetIds]);
 
     /** Pets available for combat; training continues while they fight. */
     const available = useMemo(() => pets.filter((p) => !busyReason(p)), [pets, busyReason]);
+
+    // Only the picker follows current availability. A sealed battle must keep
+    // its own lineup, including when a fresh save changes the carried roster.
+    const selected = useMemo(() => battle || starting
+        ? rosterIds
+        : rosterIds.filter(id => available.some(pet => pet.id === id)).slice(0, maxTeam),
+    [available, battle, maxTeam, rosterIds, starting]);
 
     const selectedPets = useMemo(
         () => selected.map((id) => pets.find((p) => p.id === id)).filter(Boolean) as Pet[],
@@ -280,51 +288,58 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
     }, [recoveryAttempt]);
 
     const togglePet = (pet: Pet) => {
-        if (busyReason(pet)) return;
+        if (starting || launching.current || busyReason(pet)) return;
         setError(null);
-        setSelected((ids) => ids.includes(pet.id)
-            ? ids.filter((id) => id !== pet.id)
-            : ids.length < maxTeam ? [...ids, pet.id] : ids);
+        if (selected.includes(pet.id)) setSelected(selected.filter(id => id !== pet.id));
+        else if (selected.length < maxTeam) setSelected([...selected, pet.id]);
     };
 
     const launch = useCallback(async () => {
-        if (starting || selected.length < size) return;
-        prepareShowdown();
-        setStarting("matching");
-        setError(null);
-        const result = bout === "arena"
-            ? await startArenaBout(character.name, format, selected)
-            : await startShowdown(character.name, format, tier, selected);
-        if ("error" in result) {
-            if (!mounted.current) return;
-            setStarting(false);
-            setError(result.error);
+        if (launching.current || starting || selected.length < size) return;
+        if (selected.some(id => !available.some(pet => pet.id === id))) {
+            setError("A teammate is unavailable. Check your roster before the next bout.");
             return;
         }
-        // Preserve a real session for resume if navigation wins the request,
-        // but do not warm/mount its arena or reactivate fullscreen after exit.
-        const sealedRoster = showdownEntryRoster(result.state, character.pets);
-        writeSessionBreadcrumb({ sessionId: result.state.sessionId, petIds: sealedRoster.petIds, playerName: character.name, bout });
-        // Admission can consume a one-use item. Adopt its committed save before
-        // model loading or another autosave can display the pre-entry loadout.
-        if ('character' in result) adoptShowdownEntrySnapshot(result, onVersionedCharacter);
-        if (!mounted.current) return;
-        setSelected(sealedRoster.petIds);
-        setFormat(result.state.format);
-        // The opponent is only known now, so its models can only be warmed now.
-        // Hold the lobby rather than mount into a fight whose other side has no
-        // body yet — the CTA names this beat, so the wait is legible.
-        setStarting("fielding");
-        // A paid retry can recover an older sealed roster. Warm the pets in
-        // that response rather than the lobby's new selection.
-        await warmShowdownModels(result.state, sealedRoster.pets);
-        if (!mounted.current) return;
-        setStarting(false);
-        setForfeitStatus({ pending: false, error: null });
-        setRecoveryNotice(null);
-        setBattle({ state: result.state, key: battleKey.current++ });
-        setSignals(true, true);
-    }, [starting, selected, size, character.name, character.pets, format, tier, bout, setSignals, onVersionedCharacter]);
+        launching.current = true;
+        try {
+            prepareShowdown();
+            setStarting("matching");
+            setError(null);
+            const result = bout === "arena"
+                ? await startArenaBout(character.name, format, selected)
+                : await startShowdown(character.name, format, tier, selected);
+            if ("error" in result) {
+                if (!mounted.current) return;
+                setError(result.error);
+                return;
+            }
+            // Preserve a real session for resume if navigation wins the request,
+            // but do not warm/mount its arena or reactivate fullscreen after exit.
+            const sealedRoster = showdownEntryRoster(result.state, character.pets);
+            writeSessionBreadcrumb({ sessionId: result.state.sessionId, petIds: sealedRoster.petIds, playerName: character.name, bout });
+            // Admission can consume a one-use item. Adopt its committed save before
+            // model loading or another autosave can display the pre-entry loadout.
+            if ('character' in result) adoptShowdownEntrySnapshot(result, onVersionedCharacter);
+            if (!mounted.current) return;
+            setSelected(sealedRoster.petIds);
+            setFormat(result.state.format);
+            // The opponent is only known now, so its models can only be warmed now.
+            // Hold the lobby rather than mount into a fight whose other side has no
+            // body yet — the CTA names this beat, so the wait is legible.
+            setStarting("fielding");
+            // A paid retry can recover an older sealed roster. Warm the pets in
+            // that response rather than the lobby's new selection.
+            await warmShowdownModels(result.state, sealedRoster.pets);
+            if (!mounted.current) return;
+            setForfeitStatus({ pending: false, error: null });
+            setRecoveryNotice(null);
+            setBattle({ state: result.state, key: battleKey.current++ });
+            setSignals(true, true);
+        } finally {
+            launching.current = false;
+            if (mounted.current) setStarting(false);
+        }
+    }, [starting, selected, available, size, character.name, character.pets, format, tier, bout, setSignals, onVersionedCharacter]);
 
     const launchRoadChallenge = async () => {
         const ref = pendingWanderer?.wanderer;
@@ -462,7 +477,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                     somewhere else. */}
                 <h1><GameLettering text={bout === "arena" ? "The Colosseum" : "Training Grounds"} /></h1>
                 <p className="showdown-tagline">{bout === "arena"
-                    ? "The arena picks your opponent. Equipped battle items are used up when the bout begins."
+                    ? `The arena picks your opponent. Equipped battle items are used up when the bout begins. Paid wins today ${paidWins}/${SHOWDOWN_DAILY_WIN_CAP}.`
                     : "Practice with your companions as often as you like. Sparring has no entry cost or rewards."}</p>
             </header>
 
@@ -474,13 +489,12 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                             <button
                                 key={f.id}
                                 type="button"
+                                disabled={!!starting}
                                 aria-pressed={format === f.id}
                                 className={`showdown-choice ${format === f.id ? "active" : ""}`}
                                 onClick={() => {
                                     setFormat(f.id);
-                                    // Trim the pick to the new team size right here
-                                    // (handler, not an effect) so it never overflows.
-                                    setSelected((ids) => ids.slice(0, f.size));
+                                    setSelected(selected.slice(0, showdownTeamSize(f.id)));
                                 }}
                             >
                                 <span className="showdown-choice-label">{f.label}</span>
@@ -500,6 +514,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                             <button
                                 key={t.id}
                                 type="button"
+                                disabled={!!starting}
                                 aria-pressed={tier === t.id}
                                 className={`showdown-choice ${t.id === "sparring" ? "featured" : ""} ${tier === t.id ? "active" : ""}`}
                                 onClick={() => setTier(t.id)}
@@ -565,10 +580,10 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                     <li><b>Sealed rules:</b> your roster, level, equipment and earned moves are
                         fixed when you enter. Happiness affects adventure summons and training,
                         while Colosseum stats do not use it.</li>
-                    <li><b>25 rounds, then the judges:</b> most fights end well before that. From
-                        round 14 <b>attrition</b> bleeds both sides and healing fades; a fight
-                        still standing after round 25 is judged by pets remaining, total
-                        HP, total stamina, then speed.</li>
+                    <li><b>Judging after {SHOWDOWN_TURN_CAP} rounds.</b> From round {SHOWDOWN_ATTRITION_START},
+                        fielded pets lose HP each round and healing fades. Reserves avoid this damage.
+                        Judges count surviving pets first, then add up their remaining HP percentages,
+                        then their stamina percentages. If still tied, the judges draw lots to pick the winner.</li>
                 </ul>
             </details>
 
@@ -588,7 +603,8 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                             <button
                                 key={pet.id}
                                 type="button"
-                                disabled={!!busy}
+                                disabled={!!starting || !!busy || (order < 0 && selected.length >= maxTeam)}
+                                aria-pressed={order >= 0}
                                 className={`showdown-roster-card ${order >= 0 ? "picked" : ""} ${busy ? "busy" : ""}`}
                                 onClick={() => togglePet(pet)}
                             >
@@ -624,6 +640,14 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                 )}
             </div>
 
+            {atLimit && (
+                <p className="showdown-launch-hint" role="status">
+                    Paid wins reset at 00:00 UTC. You can resume an existing bout or{" "}
+                    <button type="button" disabled={!!starting} className="showdown-linkish" onClick={() => setScreen("petShowdown")}>
+                        practice in Training Grounds
+                    </button>.
+                </p>
+            )}
             {error && <div className="showdown-error" role="alert">{error}</div>}
             {recoveryNotice && <p role="status">{recoveryNotice}</p>}
 

@@ -422,11 +422,15 @@ export async function actOnExchangeListing(player: string, id: string, action: '
         if (action === 'bid') {
             if (listing.state !== 'active' || listing.listingType !== 'auction' || (listing.auctionEndsAt ?? 0) <= Date.now()) throw new ExchangeError('This auction is no longer accepting bids.');
             if (listing.seller === player) throw new ExchangeError('You cannot bid on your own auction.', 400);
-            // A retry after a lost response confirms the already accepted bid.
-            if (listing.highestBid?.player === player && listing.highestBid.amount === expectedPrice) return publicListing(listing);
+            if (parseCurrency(expectedCurrency) !== exchangeCurrency(listing)) throw new ExchangeError('The bid currency does not match this auction.');
+            // The bid can be committed just before the bidder index write fails.
+            // Repair that pointer without raising the bid count or recharging it.
+            if (listing.highestBid?.player === player && listing.highestBid.amount === expectedPrice) {
+                await kv.hset(playerIndex(player), { [id]: listing.createdAt });
+                return publicListing(listing);
+            }
             await refuseSameConnection(player, listing.seller);
             if (!Number.isSafeInteger(expectedPrice) || expectedPrice! <= Math.max(listing.price, listing.highestBid?.amount ?? 0) || expectedPrice! > EXCHANGE_MAX_PRICE) throw new ExchangeError(`Your bid must be higher than ${(listing.highestBid?.amount ?? listing.price).toLocaleString()}.`, 400);
-            if (parseCurrency(expectedCurrency) !== exchangeCurrency(listing)) throw new ExchangeError('The bid currency does not match this auction.');
             const record = await kv.get<Obj>(`save:${player}`);
             const character = record?.character as Obj | undefined;
             if (!character || balance(character[exchangeCurrency(listing)] ?? 0) < expectedPrice!) throw new ExchangeError(`You need ${expectedPrice!.toLocaleString()} ${EXCHANGE_CURRENCIES[exchangeCurrency(listing)]} available to bid.`);

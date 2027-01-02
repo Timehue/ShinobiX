@@ -8,7 +8,7 @@ import { LockContendedError } from '../_lock.js';
 import { mutatePlayerSave, type PlayerSaveMutationResult } from '../save/_mutate-player-save.js';
 import { isPlayerSaveVersionConflict } from '../save/_projected-write.js';
 import {
-    claimWandererUseCooldown,
+    prepareWandererUse,
     currentWandererCooldownUntil,
     naturalWandererOffers,
     resolveNaturalWanderer,
@@ -27,9 +27,9 @@ import { sectorPresenceBlock } from '../_sector-presence-gate.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { MAX_WILD_SECTOR, playableFieldObjectiveSector } from '../../shared/sector-geo.js';
 import { randomUUID } from 'node:crypto';
-import { TRACKER_TRAIL_TTL_MS, trackerTrailSectors, type TrackerTrail } from '../../shared/tracker-trail.js';
+import { cleanTrackerTrail, TRACKER_TRAIL_TTL_MS, trackerTrailSectors, type TrackerTrail } from '../../shared/tracker-trail.js';
 import type { WandererVerb } from '../../shared/wanderer-roster.js';
-import { loadTrackerTrail, saveTrackerTrail, trackerTrailEncounterLive, trackerTrailInProgress, trackerTrailKey } from './_tracker-trail.js';
+import { loadTrackerTrail, trackerTrailEncounterLive, trackerTrailInProgress, trackerTrailKey } from './_tracker-trail.js';
 import { linkLifeTracking } from './_life-tracking.js';
 import { lifeStorageKey,parseLifeState } from '../../shared/sector-life.js';
 import { LIFE_HUNT_LINES } from '../../shared/sector-life-tracking.js';
@@ -81,14 +81,18 @@ function sectorFrom(v: unknown): number {
 /** A service reply, and whether it acknowledges the save version it reflects. */
 type Reply = { body: Record<string, unknown>; echo?: boolean };
 
-function replyFor(committed: PlayerSaveMutationResult<Reply>): { status: number; body: Record<string, unknown> } {
+function replyFor(committed: PlayerSaveMutationResult<Reply>, request: Record<string, string>): { status: number; body: Record<string, unknown> } {
     if (!committed.ok) {
         return committed.status === 404
             ? { status: 404, body: { error: 'Your save was not found.' } }
             : { status: committed.status, body: { error: committed.error } };
     }
     const { body, echo } = committed.value;
-    return { status: 200, body: echo ? { ...body, _saveVersion: committed._saveVersion } : body };
+    if (!echo && body.reason !== 'cooldown') return { status: 200, body };
+    return {
+        status: 200,
+        body: { ...body, ...request, character: committed.character, _saveVersion: committed._saveVersion },
+    };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -159,19 +163,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return answer({ ok: false, reason: 'invalid-wanderer' });
                 }
 
-                // Every service below claims the wanderer's hard cooldown row
-                // ahead of its save write. A write that loses its compare-and-set
-                // committed nothing, so each one hands that row back (and undoes
-                // whatever else it wrote first) for the player's retry.
-                const releaseCooldown = (cooldownUntil: number | undefined) =>
-                    kv.delIfEqual(wandererUseCooldownKey(playerName, wandererId), { cooldownUntil }).then(() => undefined);
-
                 if (action === 'merchant') {
                     const offer = wandererMerchantOffer(char.level, wandererId);
                     if (num(char.ryo) < offer.cost) {
                         return answer({ ok: false, reason: 'no-ryo', offer });
                     }
-                    const hardCooldown = await claimWandererUseCooldown(kv, playerName, wandererId, now);
+                    const hardCooldown = await prepareWandererUse(kv, playerName, wandererId, now);
                     if (!hardCooldown.ok) {
                         return answer({ ok: false, reason: hardCooldown.reason, cooldownUntil: hardCooldown.cooldownUntil });
                     }
@@ -194,7 +191,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             },
                             echo: true,
                         },
-                        onConflict: () => releaseCooldown(hardCooldown.cooldownUntil),
+                        atomicProof: hardCooldown.proof,
                     };
                 }
 
@@ -206,7 +203,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (num(char.ryo) < offer.cost) {
                         return answer({ ok: false, reason: 'no-ryo', offer });
                     }
-                    const hardCooldown = await claimWandererUseCooldown(kv, playerName, wandererId, now);
+                    const hardCooldown = await prepareWandererUse(kv, playerName, wandererId, now);
                     if (!hardCooldown.ok) {
                         return answer({ ok: false, reason: hardCooldown.reason, cooldownUntil: hardCooldown.cooldownUntil });
                     }
@@ -236,7 +233,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             },
                             echo: true,
                         },
-                        onConflict: () => releaseCooldown(hardCooldown.cooldownUntil),
+                        atomicProof: hardCooldown.proof,
                     };
                 }
 
@@ -247,11 +244,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (tracker?.verb !== 'tracker') {
                         return answer({ ok: false, reason: 'invalid-wanderer' });
                     }
-                    const existingTrail = await loadTrackerTrail(playerName);
+                    const key = trackerTrailKey(playerName);
+                    const expected = await kv.get(key);
+                    const existingTrail = cleanTrackerTrail(expected);
                     if (existingTrail && await trackerTrailInProgress(playerName, existingTrail, now)) {
                         return answer({ ok: false, reason: 'busy', trail: existingTrail });
                     }
-                    const hardCooldown = await claimWandererUseCooldown(kv, playerName, wandererId, now);
+                    const hardCooldown = await prepareWandererUse(kv, playerName, wandererId, now);
                     if (!hardCooldown.ok) {
                         return answer({ ok: false, reason: hardCooldown.reason, cooldownUntil: hardCooldown.cooldownUntil });
                     }
@@ -265,7 +264,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         step: 0,
                         expiresAt: now + TRACKER_TRAIL_TTL_MS,
                     };
-                    await saveTrackerTrail(playerName, trail, now);
                     const used = withWandererUseState({ ...char, activeTrackerTrail: trail }, wandererId, now, sector);
                     return {
                         ok: true,
@@ -279,9 +277,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             },
                             echo: true,
                         },
-                        onConflict: async () => {
-                            await releaseCooldown(hardCooldown.cooldownUntil);
-                            if ((await loadTrackerTrail(playerName))?.id === trail.id) await kv.del(trackerTrailKey(playerName));
+                        atomicProof: {
+                            ...hardCooldown.proof,
+                            additionalOps: [{ op: 'cas', key, expected, value: trail, ex: Math.ceil(TRACKER_TRAIL_TTL_MS / 1000) }],
                         },
                     };
                 }
@@ -291,9 +289,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (existing && num(existing.expiresAt) > now) {
                     return answer({ ok: false, reason: 'busy', favor: { ...existing, targetSector: playableFieldObjectiveSector(existing.targetSector) } });
                 }
-                if (existing) await kv.del(favorKey).catch(() => undefined);
 
-                const hardCooldown = await claimWandererUseCooldown(kv, playerName, wandererId, now);
+                const hardCooldown = await prepareWandererUse(kv, playerName, wandererId, now);
                 if (!hardCooldown.ok) {
                     return answer({ ok: false, reason: hardCooldown.reason, cooldownUntil: hardCooldown.cooldownUntil });
                 }
@@ -304,7 +301,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     giver: cleanShortText(body.wandererName, 'road courier'),
                     expiresAt: now + FAVOR_TTL_SECONDS * 1000,
                 };
-                await kv.set(favorKey, favor, { ex: FAVOR_TTL_SECONDS });
                 const used = withWandererUseState({ ...char, activeWandererFavor: favor }, wandererId, now, sector);
                 return {
                     ok: true,
@@ -318,14 +314,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         },
                         echo: true,
                     },
-                    onConflict: async () => {
-                        await releaseCooldown(hardCooldown.cooldownUntil);
-                        await kv.delIfEqual(favorKey, favor);
+                    atomicProof: {
+                        ...hardCooldown.proof,
+                        additionalOps: [{ op: 'cas', key: favorKey, expected: existing, value: favor, ex: FAVOR_TTL_SECONDS }],
                     },
                 };
             });
             if (committed.ok && committed.value.body.ok === true) legacyWandererId = wandererId;
-            const out = replyFor(committed);
+            const out = replyFor(committed, { action, wandererId });
 
             // Telemetry (I-19) for the two road services that move currency, once
             // the save has committed. The cooldown stamp makes each txn id unique.
@@ -356,7 +352,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if(out.body.reason==='cooldown'){
                     const hunt=parseLifeState(await kv.get(lifeStorageKey(sector)),Date.now()).hunt,trail=await loadTrackerTrail(playerName);
                     if(hunt?.owner===playerName&&!hunt.result&&hunt.trailId===trail?.id&&await trackerTrailInProgress(playerName,trail)){
-                        const saved=await kv.get<{_saveVersion?:number}>(`save:${playerName}`);out.body={...out.body,ok:true,trail,_saveVersion:Number(saved?._saveVersion??committed._saveVersion)};
+                        const saved = await kv.get<{ character?: Record<string, unknown>; _saveVersion?: number }>(`save:${playerName}`);
+                        if (cleanTrackerTrail(saved?.character?.activeTrackerTrail)?.id === trail.id) {
+                            out.body = { ok: true, action, wandererId, trail, character: saved?.character, _saveVersion: saved?._saveVersion };
+                        }
                     }
                 }
                 if(out.body.ok===true&&out.body.trail)await linkLifeTracking(playerName,out.body.trail,wandererId);
@@ -374,19 +373,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const now = Date.now();
                 const favorKey = favorKeyFor(playerName);
                 const favor = await kv.get<FavorRecord>(favorKey);
-                if (!favor || favor.id !== favorId) {
-                    if (!char.activeWandererFavor) return answer({ ok: false, reason: 'none' }, true);
-                    return { ok: true, character: { ...char, activeWandererFavor: null }, value: { body: { ok: false, reason: 'none' }, echo: true } };
+                const active = (char.activeWandererFavor as { id?: unknown } | null)?.id;
+                if ((favor && favor.id !== favorId) || (active && active !== favorId)) {
+                    return answer({ ok: false, reason: 'changed', error: 'Your delivery changed. Check your current package.' }, true);
                 }
-                if (num(favor.expiresAt) <= now) {
-                    await kv.del(favorKey).catch(() => undefined);
-                    return { ok: true, character: { ...char, activeWandererFavor: null }, value: { body: { ok: false, reason: 'expired' }, echo: true } };
+                if (!favor && !active) return answer({ ok: false, reason: 'none' }, true);
+                const atomicProof = favor
+                    ? { key: favorKey, expected: favor, consume: true as const }
+                    : { key: favorKey, expected: null, assertOnly: true as const };
+                if (!favor || num(favor.expiresAt) <= now) {
+                    return {
+                        ok: true, atomicProof,
+                        character: { ...char, activeWandererFavor: null },
+                        value: { body: { ok: false, reason: favor ? 'expired' : 'none' }, echo: true },
+                    };
                 }
                 if (sector !== playableFieldObjectiveSector(favor.targetSector)) {
                     return answer({ ok: false, reason: 'wrong-sector', favor: { ...favor, targetSector: playableFieldObjectiveSector(favor.targetSector) } });
                 }
                 const reward = wandererFavorReward(char.level, favor.id);
-                await kv.del(favorKey).catch(() => undefined);
                 const updated = {
                     ...char,
                     ryo: num(char.ryo) + reward.ryo,
@@ -407,13 +412,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // The favor row was consumed ahead of the payout. A payout
                     // that loses its compare-and-set paid nothing, so the favor
                     // goes back for the player's retry.
-                    onConflict: async () => {
-                        const ttlSeconds = Math.ceil((num(favor.expiresAt) - Date.now()) / 1000);
-                        if (ttlSeconds > 0 && !(await kv.get(favorKey))) await kv.set(favorKey, favor, { ex: ttlSeconds });
-                    },
+                    atomicProof,
                 };
             });
-            const out = replyFor(committed);
+            const out = replyFor(committed, { action, favorId });
             if (committed.ok && committed.value.body.ok === true) {
                 const reward = committed.value.body.reward as { ryo?: unknown; boneCharms?: unknown };
                 const totals = committed.value.body.totals as Record<string, unknown>;
@@ -434,48 +436,49 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ character: char }) => {
                 const answer = (reply: Record<string, unknown>, echo = false) => ({ ok: true as const, write: false, character: char, value: { body: reply, echo } });
                 const now = Date.now();
-                const trail = await loadTrackerTrail(playerName);
-                // Clears the display mirror (and the row, when it is this one).
-                // A cleared mirror that loses its compare-and-set self-heals: the
-                // retry finds no row and clears it then.
-                const clear = async (reason: string, deleteRow: boolean) => {
-                    if (deleteRow) await kv.del(trackerTrailKey(playerName)).catch(() => undefined);
+                const key = trackerTrailKey(playerName);
+                const expected = await kv.get(key);
+                const trail = cleanTrackerTrail(expected);
+                const active = (char.activeTrackerTrail as { id?: unknown } | null)?.id;
+                if ((trail && trail.id !== trailId) || (active && active !== trailId)) {
+                    return answer({ ok: false, reason: 'changed', error: 'This trail changed. Check the current tracks.' }, true);
+                }
+                const clear = (reason: string) => {
                     const reply = { ok: action === 'tracker-trail-abandon', reason };
-                    if (!char.activeTrackerTrail) return answer(reply, true);
-                    return { ok: true as const, character: { ...char, activeTrackerTrail: null }, value: { body: reply, echo: true } };
+                    if (!trail && !active) return answer(reply, true);
+                    const atomicProof = trail
+                        ? { key, expected, consume: true as const }
+                        : { key, expected, assertOnly: true as const };
+                    return {
+                        ok: true as const, atomicProof,
+                        character: { ...char, activeTrackerTrail: null },
+                        value: { body: reply, echo: true },
+                    };
                 };
-
-                if (!trail || trail.id !== trailId) return clear('none', false);
+                if (!trail) return clear('none');
 
                 if (action === 'tracker-trail-abandon') {
                     // Never pull the proof out from under a live capture battle.
                     if (await trackerTrailEncounterLive(playerName, trail)) {
                         return answer({ ok: false, reason: 'in-battle', trail });
                     }
-                    return clear('abandoned', true);
+                    return clear('abandoned');
                 }
 
-                if (!trail.flushedAt && trail.expiresAt <= now) return clear('expired', true);
-                if (trail.step === 1) return answer({ ok: true, trail });
+                if (!trail.flushedAt && trail.expiresAt <= now) return clear('expired');
+                if (trail.step === 1) return answer({ ok: true, trail }, true);
                 if (sectorFrom(body.sector) !== trail.sectors[0]) {
                     return answer({ ok: false, reason: 'wrong-sector', trail });
                 }
                 const advanced: TrackerTrail = { ...trail, step: 1 };
-                await saveTrackerTrail(playerName, advanced, now);
                 return {
                     ok: true,
                     character: { ...char, activeTrackerTrail: advanced },
                     value: { body: { ok: true, trail: advanced }, echo: true },
-                    // The row advanced ahead of the mirror. A mirror write that
-                    // loses its compare-and-set leaves the row a step ahead, so
-                    // the retry would never write the mirror; step the row back.
-                    onConflict: async () => {
-                        const current = await loadTrackerTrail(playerName);
-                        if (current?.id === trail.id && current.step === 1) await saveTrackerTrail(playerName, trail, Date.now());
-                    },
+                    atomicProof: { key, expected, value: advanced, ex: Math.max(60, Math.ceil((trail.expiresAt - now) / 1000)) },
                 };
             });
-            const out = replyFor(committed);
+            const out = replyFor(committed, { action, trailId });
             return res.status(out.status).json(out.body);
         }
 

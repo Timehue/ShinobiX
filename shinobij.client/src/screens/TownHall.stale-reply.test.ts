@@ -47,9 +47,15 @@ test("Clan Hall finishes a settled action when its reply is refused as stale", (
     // A stale claim reply marks the mission claimed without dropping a newer claim,
     // and leaves the clan totals already shown (the Clan Exchange precedent).
     const claim = handler(clanHall, "claimClanMission");
-    assert.match(claim, /setClaimedClanMissions\(\(prev\) => current \? result\.claimed : Array\.from\(new Set\(\[\.\.\.prev, \.\.\.result\.claimed\]\)\)\)/);
+    assert.match(claim, /setMissionBoard\(prev => \{[\s\S]*?prev\.clan !== clanData\.name \|\| prev\.weekKey !== missionStatus\.weekKey\) return prev;/);
+    assert.match(claim, /Array\.from\(new Set\(\[\.\.\.prev\.paidThisWeek, \.\.\.result\.paidThisWeek\]\)\)/);
+    assert.match(claim, /pending: prev\.pending\.filter\(key => !paidThisWeek\.includes\(key\)\)/);
     assert.match(claim, /if \(current\) setClanData\(/);
     assert.match(claim, /gameToast\(`Clan mission reward claimed\./);
-    // Leaving clears the local clan whatever the commit returns.
-    assert.match(handler(clanHall, "leaveClan"), /if \(left\.character\) onVersionedCharacter\([\s\S]*?setClanData\(null\);/);
+    // A rejoin may have landed first. Acknowledge the settled departure even
+    // when the coordinator keeps the newer membership.
+    const leave = handler(clanHall, "leaveClan");
+    assert.match(leave, /const current = onVersionedCharacter\(left.character, left._saveVersion\);\s*if \(current\) setClanData\(null\);/);
+    assert.match(leave, /if \(current && left\.newFounder\)[^\n]*\n\s*else gameToast\(\x60Departure from /);
+    assert.doesNotMatch(leave, /updateCharacter\(/);
 });

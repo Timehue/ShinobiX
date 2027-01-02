@@ -4,7 +4,8 @@ import type { BattleHistoryEntry, Character, VersionedCharacterCommit } from '..
 import type { TowerHostLoadout } from '../lib/towers-api';
 import { BattleTowerFight } from './BattleTowerFight';
 import {
-    fetchWorldBossEvent,
+    createWorldBossReader,
+    readyWorldBossFight,
     mutateWorldBossQueue,
     settleWorldBossEvent,
     type WorldBossEventClientState,
@@ -45,6 +46,7 @@ export function WorldBossQueueDialog({
     const [fight, setFight] = useState<{ runId: string; session: NonNullable<NonNullable<WorldBossEventClientState['queue']>['match']>['session'] } | null>(null);
     const [dismissedRunId, setDismissedRunId] = useState('');
     const [busy, setBusy] = useState(false);
+    const [unavailable, setUnavailable] = useState(false);
     const [message, setMessage] = useState('');
     const [now, setNow] = useState(() => Date.now());
     const [serverOffset, setServerOffset] = useState(0);
@@ -52,9 +54,11 @@ export function WorldBossQueueDialog({
     const commitRef = useRef(onVersionedCharacter);
     useEffect(() => { commitRef.current = onVersionedCharacter; }, [onVersionedCharacter]);
 
+    const [reader] = useState(createWorldBossReader);
     const refresh = useCallback(async () => {
-        const next = await fetchWorldBossEvent(character.name);
+        const next = await reader.read(character.name, () => setUnavailable(true));
         if (!next) return;
+        setUnavailable(false);
         if (next.character && Number.isSafeInteger(next._saveVersion)
             && Number(next._saveVersion) > appliedCacheSaveVersion.current) {
             const version = Number(next._saveVersion);
@@ -64,13 +68,11 @@ export function WorldBossQueueDialog({
         setView(next);
         setNow(receivedAt);
         setServerOffset((next.serverNow || receivedAt) - receivedAt);
-        const match = next.queue?.match;
-        if (!fight && match?.status === 'active' && match.session && match.runId !== dismissedRunId) {
-            setFight({ runId: match.runId, session: match.session });
-        }
-    }, [character.name, dismissedRunId, fight]);
+        const ready = readyWorldBossFight(next, character.name);
+        if (!fight && ready && ready.runId !== dismissedRunId) setFight(ready);
+    }, [character.name, dismissedRunId, fight, reader]);
 
-    useEffect(() => { void refresh(); }, [refresh]);
+    useEffect(() => { void refresh(); return reader.invalidate; }, [refresh, reader]);
     useEffect(() => visiblePoll(() => refresh(), fight ? 6_000 : 2_000, 0.08), [fight, refresh]);
     // The queue clock only feeds the dialog. While <BattleTowerFight/> is up
     // nothing here reads it, so stop the 300ms re-render for the whole fight
@@ -106,21 +108,21 @@ export function WorldBossQueueDialog({
     const rejoinRemaining = queue?.rejoinAfter == null ? 0 : Math.max(0, queue.rejoinAfter - serverNow);
     const rejoinCooldownMinutes = Math.ceil(WORLD_BOSS_QUEUE_REJOIN_COOLDOWN_MS / 60_000);
     const hpPercent = event ? Math.max(0, Math.min(100, event.hp / Math.max(1, event.hpMax) * 100)) : 0;
-    const activeMatch = match?.status === 'active' && match.session ? match : null;
+    const activeMatch = readyWorldBossFight(view, character.name);
+    const waitingForBoard = match?.status === 'active' && !activeMatch;
     const rewardText = worldBossRewardLine(match?.reward);
 
     async function changeQueue(action: 'join' | 'leave') {
-        if (busy) return;
+        if (busy || !event?.eventId || (action === 'join' && unavailable)) return;
         setBusy(true);
         setMessage('');
-        const result = await mutateWorldBossQueue({ playerName: character.name, action, hostLoadout });
+        const result = await reader.change(() => mutateWorldBossQueue({ playerName: character.name, eventId: event.eventId, action, hostLoadout }));
+        if (!result) return;
         if (!result.ok) setMessage(result.error ?? 'The queue could not be changed.');
-        if (result.queue) setView(current => current ? { ...current, queue: result.queue, serverNow: result.serverNow ?? current.serverNow } : current);
+        if (result.queue) setView(current => current?.event?.eventId === event?.eventId && current ? { ...current, queue: result.queue, serverNow: result.serverNow ?? current.serverNow } : current);
         await refresh();
         setBusy(false);
     }
-
-    const settle = useCallback((runId: string, playerName: string) => settleWorldBossEvent(runId, playerName), []);
 
     if (fight?.session) {
         return <BattleTowerFight
@@ -136,7 +138,7 @@ export function WorldBossQueueDialog({
             onExit={() => { setDismissedRunId(fight.runId); setFight(null); }}
             onLeaveActive={() => { setDismissedRunId(fight.runId); setFight(null); }}
             onRecordBattle={onRecordBattle}
-            settleFn={settle}
+            settleFn={settleWorldBossEvent}
             settleOnAnyDone
             variant="world-boss"
             worldBossReturnLabel="Return to boss queue"
@@ -154,7 +156,11 @@ export function WorldBossQueueDialog({
             </header>
 
             <div className="world-boss-queue-body">
-                {!event && <div className="world-boss-queue-empty"><strong>Checking the world signal…</strong><span>Queue status will appear here.</span></div>}
+                {unavailable && <div className="world-boss-queue-message" role="status">Queue updates are unavailable. {event ? 'Showing the last confirmed report. ' : ''}Retrying automatically…</div>}
+                {!event && !unavailable && <div className="world-boss-queue-empty" role="status">
+                    {view ? <><strong>No active World Boss event</strong><span>There is no team queue right now.</span></>
+                        : <><strong>Checking the world signal…</strong><span>Queue status will appear here.</span></>}
+                </div>}
                 {event && <>
                     <div className="world-boss-queue-vitals">
                         <div><span>SHARED BOSS HEALTH</span><strong>{event.hp.toLocaleString()} <small>/ {event.hpMax.toLocaleString()} HP</small></strong></div>
@@ -183,14 +189,16 @@ export function WorldBossQueueDialog({
 
                     {queue?.queued
                         ? <button type="button" className="world-boss-queue-leave" disabled={busy} onClick={() => void changeQueue('leave')}>{busy ? 'Updating…' : 'Leave queue'}</button>
+                        : waitingForBoard
+                            ? <button type="button" className="world-boss-queue-join" disabled>Waiting for your raid…</button>
                         : match?.status === 'preparing'
                             ? <button type="button" className="world-boss-queue-join" disabled>Preparing your team…</button>
                         : activeMatch && activeMatch.runId === dismissedRunId
-                            ? <button type="button" className="world-boss-queue-join" onClick={() => setFight({ runId: activeMatch.runId, session: activeMatch.session! })}>Resume team fight <span>→</span></button>
+                            ? <button type="button" className="world-boss-queue-join" onClick={() => setFight(activeMatch)}>Resume team fight <span>→</span></button>
                             : activeMatch
-                                ? <button type="button" className="world-boss-queue-join" onClick={() => setFight({ runId: activeMatch.runId, session: activeMatch.session! })}>Enter team fight <span>→</span></button>
+                                ? <button type="button" className="world-boss-queue-join" onClick={() => setFight(activeMatch)}>Enter team fight <span>→</span></button>
                                 : event.active
-                                    ? <button type="button" className="world-boss-queue-join" disabled={!atBoss || busy || rejoinRemaining > 0} onClick={() => void changeQueue('join')}>{busy ? 'Joining…' : rejoinRemaining > 0 ? `Rejoin in ${formatQueueClock(rejoinRemaining)}` : atBoss ? 'Join the team queue' : 'Travel to the boss'} <span>→</span></button>
+                                    ? <button type="button" className="world-boss-queue-join" disabled={!atBoss || busy || unavailable || rejoinRemaining > 0} onClick={() => void changeQueue('join')}>{busy ? 'Joining…' : rejoinRemaining > 0 ? `Rejoin in ${formatQueueClock(rejoinRemaining)}` : atBoss ? 'Join the team queue' : 'Travel to the boss'} <span>→</span></button>
                                     : <div className="world-boss-queue-closed">This boss is no longer accepting new teams.</div>}
 
                     <p className="world-boss-queue-footnote">Closing this popup keeps your place in line. Leaving cancels the ticket, ends PvP protection, and starts a {rejoinCooldownMinutes}-minute rejoin cooldown.</p>

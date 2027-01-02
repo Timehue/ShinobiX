@@ -142,3 +142,169 @@ test('specialty goods are for the pledged: kept goods are carried, Blind Stock d
     // Nobody else's stock: the Banner's pills are not in a Veil-and-Wild pool.
     assert.equal(pool.has('item-defense-pill'), false);
 });
+
+// A refused update must leave the player and the corresponding limit together.
+async function refuseWrite<T>(key: string, run: () => Promise<T>) {
+    const originalSet = kv.set;
+    const originalMany = kv.compareSetMany!;
+    let refused = 0;
+    kv.set = async (target, value, options) => {
+        if (target === key) { refused++; return null; }
+        return originalSet(target, value, options);
+    };
+    kv.compareSetMany = async ops => {
+        if (ops.some(op => op.key === key && op.op === 'cas')) { refused++; return false; }
+        return originalMany(ops);
+    };
+    try {
+        const reply = await run();
+        assert.ok(refused > 0, 'the target write must have been attempted');
+        return reply;
+    } finally {
+        kv.set = originalSet;
+        kv.compareSetMany = originalMany;
+    }
+}
+
+for (const action of ['buy', 'bracket-pick'] as const) {
+    test(`${action} receipt checks only read the matching payment, including the last allowance`, async () => {
+        const { coastBrokerCountKey, coastBrokerWeekOf } = await import('./_broker-shop.js');
+        const { coastBracketPrizeKey } = await import('./_bracket-prize.js');
+        const week = coastBrokerWeekOf(Date.now());
+        const [good, other] = catalog.coastBrokerOffers('wild', week);
+        const name = await seed({ tideCoins: good.price, coastStanding: { wild: 100 } });
+        const countKey = coastBrokerCountKey(name, week);
+        const prizeKey = coastBracketPrizeKey(name);
+        await kv.set(prizeKey, { picks: 1, claimed: [], awarded: ['coast-finals'] });
+        await kv.set(countKey, { [good.id]: good.weekly - 1 });
+        const snapshot = () => Promise.all([kv.get(`save:${name}`), kv.get(countKey), kv.get(prizeKey)]);
+        const order = { action, good: good.id, requestId: 'coast-receipt-0001' };
+        const check = { ...order, action: `check-${action}` };
+        const before = await snapshot();
+        assert.equal((await call(name, check)).body.errorCode, 'receipt-missing');
+        assert.deepEqual(await snapshot(), before);
+        const first = await call(name, order);
+        assert.equal(first.status, 200);
+        assert.equal(first.body.replayed, false);
+        assert.equal(action === 'buy' ? first.body.tideCoins : first.body.bracket.picks, 0);
+        if (action === 'buy') assert.equal(first.body.remaining, 0);
+        const after = await snapshot();
+        assert.equal((await call(name, { ...check, good: other.id })).body.errorCode, 'request-conflict');
+        assert.equal((await call(name, { ...check, requestId: 'coast-receipt-0002' })).body.errorCode, 'receipt-missing');
+        const receipt = await call(name, check);
+        assert.equal(receipt.status, 200);
+        assert.equal(receipt.body.replayed, true);
+        for (const reply of [receipt, first]) {
+            assert.equal(reply.body.requestId, order.requestId);
+            assert.equal(reply.body.goodId, good.id);
+            assert.equal(reply.body.order, action);
+            assert.equal(held(reply.body.character, good.itemId), good.count);
+            assert.equal(reply.body._saveVersion, first.body._saveVersion);
+        }
+        assert.deepEqual(await snapshot(), after);
+    });
+
+    test(`${action} and its allowance commit together through a refused write and retry`, async () => {
+        const { coastBrokerCountKey, coastBrokerWeekOf } = await import('./_broker-shop.js');
+        const { coastBracketPrizeKey } = await import('./_bracket-prize.js');
+        const name = await seed({ tideCoins: 2_000, coastStanding: { wild: 100 } });
+        const countKey = coastBrokerCountKey(name, coastBrokerWeekOf(Date.now()));
+        const prizeKey = coastBracketPrizeKey(name);
+        const target = action === 'buy' ? countKey : prizeKey;
+        await kv.set(prizeKey, { picks: 2, claimed: [], awarded: ['spring-final'] });
+        const shelf = (await call(name, { action: 'brokers' })).body.brokers.brokers.find((x: Json) => x.faction === 'wild');
+        const good = shelf.goods[0];
+        const order = { action, good: good.id, requestId: 'shop-confirm-0001' };
+        const saved = () => kv.get<Json>(`save:${name}`);
+        const before = await saved(), remaining = await kv.get(target);
+        const denied = await refuseWrite(target, () => call(name, order));
+        assert.deepEqual(await saved(), before);
+        assert.deepEqual(await kv.get(target), remaining);
+        assert.notEqual(denied.status, 200);
+        const first = await call(name, order);
+        assert.equal(first.status, 200);
+        assert.equal(first.body.replayed, false);
+        const after = await saved();
+        assert.equal(held(after!.character, good.itemId), good.count);
+        assert.equal(after!.character.tideCoins, action === 'buy' ? 2_000 - good.price : 2_000);
+        const again = await call(name, order);
+        assert.equal(again.body.replayed, true);
+        assert.deepEqual(await saved(), after);
+        assert.equal((await kv.get<Json>(prizeKey))!.picks, action === 'buy' ? 2 : 1);
+        assert.equal((await kv.get<Json>(countKey))?.[good.id] ?? 0, action === 'buy' ? 1 : 0);
+    });
+}
+
+test('last free pick stays verifiable when a new week rotates the item off the shelf', async () => {
+    const { coastBrokerWeekOf } = await import('./_broker-shop.js');
+    const { coastBracketPrizeKey, claimCoastBracketPick } = await import('./_bracket-prize.js');
+    const start = Date.UTC(2026, 9, 6, 12);
+    const later = start + 7 * 86_400_000;
+    const nextIds = new Set(catalog.coastBrokerOffers('wild', coastBrokerWeekOf(later)).map(g => g.id));
+    const old = catalog.coastBrokerOffers('wild', coastBrokerWeekOf(start)).find(g => !nextIds.has(g.id));
+    assert.ok(old);
+    const slug = await seed();
+    const prizeKey = coastBracketPrizeKey(slug);
+    await kv.set(prizeKey, { picks: 1, claimed: [], awarded: ['coast-finals'] });
+    const order = { slug, goodId: old.id, requestId: 'old-shelf-last-pick' };
+    const first = await claimCoastBracketPick(order, start);
+    assert.ok(first.ok);
+    assert.equal(first.picks, 0);
+    const after = await kv.get(`save:${slug}`);
+    for (const checkOnly of [true, false]) {
+        const again = await claimCoastBracketPick({ ...order, checkOnly }, later);
+        assert.ok(again.ok);
+        assert.equal(again.replayed, true);
+        assert.equal(again.itemId, old.itemId);
+        assert.equal(again._saveVersion, first._saveVersion);
+    }
+    const refused = await claimCoastBracketPick({ ...order, requestId: 'new-shelf-next-pick' }, later);
+    assert.ok(!refused.ok);
+    assert.equal(refused.code, 'not-on-offer');
+    assert.deepEqual(await kv.get(`save:${slug}`), after);
+    assert.equal((await kv.get<Json>(prizeKey))!.picks, 0);
+});
+
+test('a refused restock leaves the free restock usable and a retry resets only that faction', async () => {
+    const { coastBrokerCountKey, coastBrokerWeekOf } = await import('./_broker-shop.js');
+    const { coastBracketRestockKey } = await import('./_bracket-prize.js');
+    const name = await seed({ coastPledge: { faction: 'wild', at: 1 }, coastStanding: { wild: 400 } });
+    const now = Date.now();
+    const week = coastBrokerWeekOf(now), key = coastBrokerCountKey(name, week);
+    const wild = catalog.coastBrokerOffers('wild', week)[0]!;
+    const other = catalog.coastBrokerOffers('veil', week)[0]!;
+    const counts = { [wild.id]: 1, [other.id]: 2 };
+    await kv.set(key, counts);
+    await kv.set(coastBracketRestockKey('wild'), { startedAt: now - 1000, until: now + 3600_000 });
+    const restock = () => call(name, { action: 'bracket-restock' });
+    const refused = await refuseWrite(key, restock);
+    assert.deepEqual(await kv.get(key), counts);
+    assert.equal((await call(name, { action: 'brokers' })).body.bracket.restock.used, false);
+    assert.notEqual(refused.status, 200);
+    assert.equal((await restock()).status, 200);
+    assert.deepEqual(await kv.get(key), { [other.id]: 2 });
+    assert.equal((await restock()).body.errorCode, 'restock-used');
+});
+
+test('a refused runner-up award cannot mark the whole bracket as paid or deliver only part of it', async () => {
+    const { awardCoastBracket, coastBracketPrizeKey, coastBracketRestockKey } = await import('./_bracket-prize.js');
+    const now = Date.now();
+    const event: Parameters<typeof awardCoastBracket>[0] = {
+        id: "summer-finals", name: "Summer", mode: "pet", notes: "", coast: true,
+        createdAt: now - 3_600_000, signupEndsAt: now - 3_300_000, endsAt: now, status: "complete",
+        maxEntries: 8, readySeconds: 30, petFormat: "1v1", round: 2, rounds: 2, champion: "first",
+        entries: ["first", "second"].map(id => ({ id, members: [{ id, name: id, faction: "wild", accepted: true }] })),
+        matches: [{ id: "last", round: 2, a: "first", b: "second", ready: ["first", "second"], readyEndsAt: now - 1,
+            endsAt: now, battleId: "last-match", status: "done", winner: "first" }],
+    };
+    const first = coastBracketPrizeKey("first"), second = coastBracketPrizeKey("second");
+    const shared = coastBracketRestockKey("wild"), award = `coast:bracket-award:${event.id}`;
+    await refuseWrite(second, () => awardCoastBracket(event, now));
+    for (const key of [first, second, shared, award]) assert.equal(await kv.get(key), null, key);
+    await awardCoastBracket(event, now);
+    await awardCoastBracket(event, now + 60000);
+    assert.equal((await kv.get<Json>(first))?.picks, 2);
+    assert.equal((await kv.get<Json>(second))?.picks, 1);
+    assert.deepEqual(await kv.get(shared), { startedAt: now, until: now + 86_400_000 });
+    assert.deepEqual(await kv.get(award), { champion: true, runnerUp: true, restock: true });
+});

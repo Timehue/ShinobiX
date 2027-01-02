@@ -38,6 +38,7 @@ import {
   advanceAi,
   applyPlayerAction,
   captureAiStep,
+  chooseAiIntents,
   createAiMatch,
   forfeit,
   generateAiServerDeck,
@@ -416,6 +417,36 @@ function keeperTurn(hand: string[], turnNumber = 2) {
   state.p1.magicTrapZones = state.p1.magicTrapZones.map(() => null);
   return session;
 }
+
+for (const difficulty of CHRONICLE_AI_DIFFICULTIES) {
+  test(`${difficulty} Keeper gives the turn back instead of trading two Chakra Ledgers forever`, () => {
+    const ledger = "chronicle-chakra-ledger";
+    const session = keeperTurn([ledger]);
+    session.difficulty = difficulty;
+    session.state.p2.graveyard = [ledger];
+    let steps = 0;
+    advanceAi(session, 2_000, () => { steps++; });
+    assert.equal(session.state.activePlayer, "p1");
+    assert.equal(session.state.turnNumber, 3);
+    assert.ok(steps < 10, "a pass must finish well before the decision limit");
+    assert.deepEqual(session.state.p2.hand, [ledger]);
+    assert.deepEqual(session.state.p2.graveyard, [ledger]);
+  });
+}
+
+test("the Keeper looks beyond another Ledger to recover a different Jutsu", () => {
+  const ledger = "chronicle-chakra-ledger";
+  const recall = "chronicle-second-wind-recall";
+  const session = keeperTurn([ledger]);
+  session.state.p2.graveyard = [ledger, recall];
+  assert.deepEqual(chooseAiIntents(session.state, session.difficulty)?.[0], {
+    action: "activate-magic", handIndex: 0, graveyardIndex: 1,
+  });
+  advanceAi(session, 2_000);
+  assert.deepEqual(session.state.p2.hand, [recall]);
+  assert.deepEqual(session.state.p2.graveyard, [ledger, ledger]);
+  assert.equal(session.state.activePlayer, "p1");
+});
 
 test("the Keeper casts a Summoning Call when it holds both halves", () => {
   const call = CHRONICLE_CARD_CATALOG.find(

@@ -347,6 +347,8 @@ test('the Tower opens the historical map, walks on input and restores the same t
     expect((await state()).position).toEqual({area:'home',x:6,y:7});
     await page.getByRole('button',{name:/Interact/}).click();
     await answer(page,'Open the front door');
+    await expect.poll(async()=>(await state()).position).toEqual({area:'home-bank',x:20,y:32});
+    expect((await state()).scene?.id).toBe('doorstep');
     await expect(skip).toBeVisible();await skip.click();await expect(skip).toBeHidden();
     await expect(page.getByRole('heading',{name:'Home Bank'})).toBeVisible();
     const harbor=await canvas.boundingBox();

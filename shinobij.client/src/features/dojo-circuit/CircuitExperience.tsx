@@ -3,6 +3,7 @@ import type { Character } from '../../types/character';
 import { CIRCUIT_DISCIPLINES, circuitPhase, circuitFeatured, type CircuitDiscipline, type CircuitResponse } from '../../../../shared/dojo-circuit';
 import { cardGameLockStatus } from '../../lib/chronicle-lock';
 import { CircuitMark } from './CircuitMark';
+import { circuitPlayer } from './client';
 import { CircuitBoard, CircuitHonours } from './CircuitBoard';
 import { DISCIPLINES, PHASE_LABELS, circuitTime, eventDate, villageTone } from './presentation';
 import hero from '../../assets/dojo-circuit/dojo-hero.webp';
@@ -52,7 +53,7 @@ function CircuitExperienceContent({ character, data, busy = false, error = '', a
     }, [brief]);
     const event = data?.event ? { ...data.event, featured: circuitFeatured(data.event, now) } : null;
     const phase = circuitPhase(archive || !!data?.enabled, event, now);
-    const mine = event?.entrants.find(e => e.name.toLowerCase() === character.name.toLowerCase());
+    const mine = circuitPlayer(event, character.name);
     const seals = mine?.seals ?? [];
     const active = phase === 'live' && !archive;
     const finished = phase === 'results';
@@ -107,7 +108,18 @@ function CircuitExperienceContent({ character, data, busy = false, error = '', a
                     {brief && <section className="dc-brief dc-panel" id="dc-brief" aria-label={`${DISCIPLINES[brief].title} briefing`}><CircuitMark discipline={brief} /><div><span className="dc-eyebrow">Your trial briefing</span><h2>{DISCIPLINES[brief].seal}</h2><p>{DISCIPLINES[brief].detail}</p><strong>{DISCIPLINES[brief].objective}</strong>{lockedReason(brief) && <p className="dc-requirement">{lockedReason(brief)}</p>}</div><div className="dc-brief-actions"><button className="dc-primary" disabled={!active || busy || preview || !!lockedReason(brief) || seals.some(s => s.discipline === brief) || (!!data.attempt && data.attempt.discipline !== brief)} onClick={() => mine ? onLaunch(brief) : act('join')}>{seals.some(s => s.discipline === brief) ? 'Seal earned' : !mine ? 'Join to participate' : data.attempt?.discipline === brief ? 'Resume trial' : 'Enter this trial'} <span aria-hidden="true">↗</span></button><button className="dc-text-button" onClick={() => setBrief(null)}>Close briefing</button></div></section>}
                     <div className="dc-lower-grid">
                         <section className="dc-passport dc-panel"><div className="dc-section-heading"><div><span className="dc-eyebrow">Your Circuit passport</span><h2>{mine ? character.name : 'Not joined yet'}</h2></div><span className="dc-passport-count">{seals.length}<small> / 3 seals</small></span></div><div className="dc-passport-seals">{CIRCUIT_DISCIPLINES.map(d => <div key={d} className={seals.some(s => s.discipline === d) ? 'earned' : ''}><CircuitMark discipline={d} /><strong>{DISCIPLINES[d].seal.replace('Seal of ', '')}</strong><small>{seals.some(s => s.discipline === d) ? 'Recorded' : 'Not earned yet'}</small></div>)}</div>
-                            {data.attempt && active ? <div className="dc-check-in"><p><strong>{DISCIPLINES[data.attempt.discipline].title}</strong> is in progress. {data.attempt.discipline === 'combat' ? 'Your seal is recorded when the verified fight settles.' : 'Return after your victory to have the scribe record your seal.'}</p><div><button className="dc-primary" disabled={busy || preview} onClick={() => act('check')}>Record my victory</button><button className="dc-text-button" disabled={busy || preview} onClick={() => act('leaveTrial')}>Leave trial</button></div></div> : <p className="dc-muted">{seals.length === 3 ? 'Your three-seal honour is recorded. Check the world board to see who finishes next.' : 'Earn one seal per discipline. Your passport stays with this Circuit, across visits and villages.'}</p>}
+                            {data.attempt && active ? <div className="dc-check-in">
+                                <p><strong>{DISCIPLINES[data.attempt.discipline].title}</strong> {data.attempt.discipline === 'combat'
+                                    ? 'is in progress. Your seal is recorded automatically when the verified fight settles.'
+                                    : data.attempt.verifiedVictory ? 'victory verified. Record your seal before the Circuit closes.'
+                                        : 'is in progress. Return after your victory to have the scribe record your seal.'}</p>
+                                <div>
+                                    {data.attempt.discipline === 'combat'
+                                        ? <button className="dc-primary" disabled={busy || preview} onClick={onRefresh}>Refresh passport</button>
+                                        : <button className="dc-primary" disabled={busy || preview} onClick={() => act('check')}>Record my victory</button>}
+                                    <button className="dc-text-button" disabled={busy || preview} onClick={() => act('leaveTrial')}>Leave trial</button>
+                                </div>
+                            </div> : <p className="dc-muted">{seals.length === 3 ? 'Your three-seal honour is recorded. Check the world board to see who finishes next.' : 'Earn one seal per discipline. Your passport stays with this Circuit, across visits and villages.'}</p>}
                         </section>
                         <aside className="dc-panel dc-how"><span className="dc-eyebrow">How it works</span><h2>Open to all four villages.</h2><p>Join from your own village. Every seal joins the same world record.</p><ol><li><span>01</span><div><strong>Enter the Circuit</strong><p>Choose a discipline and read its briefing.</p></div></li><li><span>02</span><div><strong>Earn your three seals</strong><p>Play on your schedule. Each discipline counts once.</p></div></li><li><span>03</span><div><strong>Join the archive</strong><p>All finishers receive a place in the event archive.</p></div></li></ol></aside>
                     </div>

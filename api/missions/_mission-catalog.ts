@@ -14,8 +14,7 @@
 // and scripts/mission-reward-parity.test.ts against the real client modules; a
 // drift on either side must change both (that's the point).
 import { economyDial } from '../_economy-dials.js';
-import { advanceLastDailyReset } from '../_daily-reset-stamp.js';
-import { addClanContrib, nextMissionTotal } from '../_clan-contrib-month.js';
+export { markHuntCompletedFields, markMissionCompletedFields } from '../../shared/mission-counters.js';
 import { grantItemIds } from '../../shared/stacked-materials.js';
 
 export const AURA_SPHERE_ITEM_ID = 'aura-sphere';
@@ -327,32 +326,6 @@ export function dailyHuntCap(char: CatalogChar): number {
 
 export function hasDailyHuntSlot(char: CatalogChar, todayKey: string): boolean {
     return dailyHuntsCompleted(char, todayKey) < dailyHuntCap(char);
-}
-
-// Mirror of character-progress.markHuntCompleted â€” caller spreads these onto the
-// char. Bumps the clan/lifetime aggregates like a mission, plus the hunt counter.
-export function markHuntCompletedFields(char: CatalogChar, todayKey: string, monthKey: string) {
-    return {
-        ...addClanContrib(char, 'clanMissionContrib', monthKey),
-        totalMissionsCompleted: nextMissionTotal(char),
-        dailyHuntsCompleted: dailyHuntsCompleted(char, todayKey) + 1,
-        lastHuntReset: todayKey,
-    };
-}
-
-// Returns the character fields that markMissionCompleted bumps (mirror of
-// character-progress.markMissionCompleted) â€” caller spreads these onto the char.
-// A claim that rolls the day also zeroes the other counters keyed to
-// lastDailyReset (api/_daily-reset-stamp.ts), or yesterday's arena wins would
-// read as today's.
-export function markMissionCompletedFields(char: CatalogChar, todayKey: string, monthKey: string) {
-    return {
-        ...advanceLastDailyReset(char, todayKey),
-        ...addClanContrib(char, 'clanMissionContrib', monthKey),
-        totalMissionsCompleted: nextMissionTotal(char),
-        dailyMissionsCompleted: dailyMissionsCompleted(char, todayKey) + 1,
-        lastDailyReset: todayKey,
-    };
 }
 
 // Apply currency rewards onto a character (mirror of currency.applyCurrencyRewards).

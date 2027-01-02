@@ -4,12 +4,16 @@ import { visiblePageSize } from './helpers/visible-page-size';
 async function setup(page: Page, query = '', failFirstTransfer = false) {
     const purchases: Record<string, unknown>[] = [];
     const transfers: Record<string, unknown>[] = [];
-    // Reloads also send a performance beacon. Only scroll operations carry these payloads.
-    await page.route('**/api/perf-beacon', route => route.fulfill({ status: 204 }));
-    await page.route(/\/api\/(?:shop\/purchase|village\/transfer)$/, async route => {
+    await page.route('**/api/**', async route => {
+        const endpoint = new URL(route.request().url()).pathname;
+        // Reloads and navigating away on a slow device also send a performance
+        // beacon. A beacon has no transfer payload and its document may already
+        // be gone. Only scroll operations carry these payloads.
+        if (endpoint === '/api/perf-beacon') return route.fulfill({ status: 204 });
+        expect(['/api/shop/purchase', '/api/village/transfer']).toContain(endpoint);
         const body = route.request().postDataJSON();
         const current = JSON.parse((await page.getByTestId('transfer-state').textContent())!);
-        if (route.request().url().endsWith('/shop/purchase')) {
+        if (endpoint === '/api/shop/purchase') {
             purchases.push(body);
             return route.fulfill({ json: { ok: true, replayed: false, purchase: { id: body.itemId, qty: 1, currency: 'fateShards', unitCost: 250, totalCost: 250 }, character: { ...current, fateShards: current.fateShards - 250, inventory: [...current.inventory, 'village-transfer-scroll'] }, _saveVersion: 2 } });
         }
@@ -22,13 +26,14 @@ async function setup(page: Page, query = '', failFirstTransfer = false) {
     return { purchases, transfers };
 }
 
-test('both progression gates and sufficient shards are required', async ({ page }) => {
-    for (const query of ['?level=99', '?story=8', '?shards=249']) {
+for (const query of ['?level=99', '?story=8', '?shards=249']) {
+    test(`both progression gates and sufficient shards are required · ${query}`, async ({ page }) => {
         const requests = await setup(page, query);
         await expect(page.getByRole('button', { name: 'Buy scroll · 250 Fate Shards' })).toBeDisabled();
         expect(requests.purchases).toHaveLength(0);
-    }
-});
+        expect(requests.transfers).toHaveLength(0);
+    });
+}
 
 test('buy, cancel without consumption, reopen, and confirm a new home', async ({ page }, info) => {
     const { purchases, transfers } = await setup(page);

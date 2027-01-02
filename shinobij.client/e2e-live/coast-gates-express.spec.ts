@@ -71,7 +71,9 @@ for (const [index, def] of gates.entries()) {
         expect(new Set(titles).size).toBe(3);
         expect(await state()).toMatchObject({ runsLeft: 1, run: null });
         await button('Set out on an expedition').click();
-        await expect(sheet.locator('.cr-itinerary li span')).toHaveText(titles);
+        await expect(sheet.locator('.cr-itinerary li span')).toHaveText(
+            titles.map((title, index) => 'Act ' + ['I', 'II', 'III'][index] + title),
+        );
         await expect(sheet.locator('.cr-banner')).toContainText(def.champion.name);
         await button('Set out alone').click();
         await expect(field).toHaveAttribute('data-expedition', def.id);

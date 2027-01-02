@@ -12,8 +12,10 @@ import { getAllJutsus } from "../lib/jutsu-loadout";
  * (training timers, costs, durations, XP/stat formulas unchanged).
  */
 import type React from "react";
-import { serverNow } from "../lib/server-clock";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { requestJutsuSpeedup } from "../lib/jutsu-speedup";
+import { jutsuHighRyoTrainingCost as highRyoCost, jutsuRyoFinishCost, jutsuRyoTrainingCost as jutsuTrainingCost, jutsuRyoTrainingDuration } from "../../../shared/jutsu-lesson";
+import { observeServerDeadline, serverNow } from "../lib/server-clock";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useLiveVitals } from "../lib/idle-vitals-store";
 import "../styles/training-skin.css";
 import "../styles/hub-screens-skin.css";
@@ -27,7 +29,8 @@ import { Modal } from "../components/ui/Modal";
 import { GameArtIcon } from "../components/GameArtIcon";
 // Compact local stat and duration glyphs shared with the rest of the game.
 import { GiFastForwardButton } from "../components/icons/LightweightGameIcons";
-import { getJutsuMastery, jutsuXpNeeded, scaleJutsuByLevel, jutsuResourceDisplay } from "../lib/jutsu-scaling";
+import { getJutsuMastery, jutsuXpNeeded, jutsuResourceDisplay } from "../lib/jutsu-scaling";
+import { battlePower } from "../lib/battle-jutsu-display";
 import { jutsuRyoTrainCap } from "../lib/jutsu-training-queue";
 import { describeJutsuEffects, jutsuDetailDescription, jutsuDisplayAtLevel, jutsuTargetingLabel } from "../lib/jutsu-effects";
 import { getJutsuTrainingSpeedBonus, getTrainingXpBonus } from "../lib/village-upgrades";
@@ -53,6 +56,26 @@ import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { Jutsu, JutsuMastery, Stats, SavedBloodline, ActiveTraining, ActiveJutsuTraining } from "../types/combat";
 
 // "2h 14m 03s" / "14m 03s" countdown for the Active Training box.
+// A training prompt can outlive its screen, lesson or player.
+function useLessonConfirm(player: string, token?: string, endsAt?: number, queuedToken?: string) {
+    const prompt = useRef<AbortController | null>(null);
+    useLayoutEffect(() => () => {
+        prompt.current?.abort();
+        prompt.current = null;
+    }, [player, token, endsAt, queuedToken]);
+
+    return async (message: string) => {
+        if (prompt.current) return false;
+        const controller = new AbortController();
+        prompt.current = controller;
+        try {
+            return await gameConfirm(message, { signal: controller.signal }) && !controller.signal.aborted;
+        } finally {
+            if (prompt.current === controller) prompt.current = null;
+        }
+    };
+}
+
 function formatTrainingRemaining(ms: number): string {
     const total = Math.max(0, Math.ceil(ms / 1000));
     const h = Math.floor(total / 3600);
@@ -71,6 +94,7 @@ export function Training({ character: committedCharacter, savedBloodlines = [], 
     tip?: React.ReactNode;
 }) {
     const character = useLiveVitals(committedCharacter); // idle regen ticks arrive here, not through an App render
+    const confirmLesson = useLessonConfirm(character.name, activeTraining?.token, activeTraining?.endsAt);
     const recommendation = trainingRecommendation(character, savedBloodlines);
     const [chosenStat, setSelectedStat] = useState<keyof Stats | null>(null);
     const selectedStat = chosenStat ?? recommendation.stat;
@@ -182,7 +206,7 @@ export function Training({ character: committedCharacter, savedBloodlines = [], 
         const progress = totalMs > 0 ? Math.min(1, Math.max(0, 1 - remaining / totalMs)) : 1;
         const proratedGain = Math.floor(activeTraining.statGain * progress);
         try {
-            if (!(await gameConfirm(`Cancel ${activeTraining.label}? You'll keep ${Math.round(progress * 100)}% of the progress (+${proratedGain} ${formatStatName(activeTraining.stat)}). Stamina already spent is not refunded.`))) return;
+            if (!(await confirmLesson(`Cancel ${activeTraining.label}? You'll keep ${Math.round(progress * 100)}% of the progress (+${proratedGain} ${formatStatName(activeTraining.stat)}). Stamina already spent is not refunded.`))) return;
             const res = await fetch('/api/training/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerName: character.name, token: activeTraining.token, legacy: !activeTraining.token, cancel: true }) });
             const data = await res.json().catch(() => ({})) as { granted?: boolean; character?: Character; activeTraining?: ActiveTraining | null; _saveVersion?: number; applied?: number; overflow?: number; error?: string };
             if (!res.ok || !data?.granted || !data?.character) return alert(trainingResponseError(res.status, data?.error, 'Training could not be cancelled.'));
@@ -403,8 +427,6 @@ function previewSealCost(fromLevel: number, character: Character): number {
 
 /** Seal lessons run from Lv 30 up to 40, never past the player's rank cap. */
 const SEAL_LESSON_MIN_LEVEL = 30;
-/** The same 30-40 lesson bought with ryo (server: jutsuHighRyoTrainingCost). */
-const highRyoCost = (fromLevel: number) => 45_000 + Math.max(0, fromLevel - SEAL_LESSON_MIN_LEVEL) * 6_000;
 function sealLessonCap(character: Character): number {
     return Math.min(40, jutsuLevelCapForLevel(Number(character.level) || 1));
 }
@@ -425,21 +447,26 @@ function lessonPrice(lesson: { currency?: string; ryoCost: number; sealCost?: nu
 
 function JutsuSealPanel({
     character,
-    updateCharacter,
+    onVersionedCharacter,
+    busy,
+    beginJutsuAction,
+    endJutsuAction,
     selectedJutsu,
     selectedMastery,
     activeJutsuTraining,
     setActiveJutsuTraining,
 }: {
     character: Character;
-    updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>;
+    onVersionedCharacter: VersionedCharacterCommit;
+    busy: boolean;
+    beginJutsuAction: (action: string) => boolean;
+    endJutsuAction: () => void;
     selectedJutsu: Jutsu | null;
     selectedMastery: JutsuMastery | null;
     activeJutsuTraining: ActiveJutsuTraining | null;
     setActiveJutsuTraining: (training: ActiveJutsuTraining | null) => void;
 }) {
-    const [busy, setBusy] = useState(false);
-    const busyRef = useRef(false);
+    const confirmLesson = useLessonConfirm(character.name, activeJutsuTraining?.serverToken, activeJutsuTraining?.endsAt, activeJutsuTraining?.next?.serverToken);
     const [msg, setMsg] = useState<string | null>(null);
     // A throttled speed-up gets a visible wait instead of a bare "Rate limit exceeded."
     const [speedUpReadyAt, setSpeedUpReadyAt] = useState(0);
@@ -483,107 +510,70 @@ function JutsuSealPanel({
     const [freeSpeedup, setFreeSpeedup] = useState<{ available: boolean; resetsAt: number } | null>(null);
     // Bumped after a refused free finish so the status is re-read from the server.
     const [freeCheck, setFreeCheck] = useState(0);
+    const [statusFailed, setStatusFailed] = useState(false);
     useEffect(() => {
         if (!ownsLogistician) return;
-        let cancelled = false;
-        void fetch(`/api/jutsu/speedup?playerName=${encodeURIComponent(character.name)}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((data: { logistician?: { available?: boolean; resetsAt?: number } } | null) => {
-                if (cancelled || !data?.logistician) return;
-                setFreeSpeedup({ available: data.logistician.available === true, resetsAt: Number(data.logistician.resetsAt) || 0 });
+        const controller = new AbortController();
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+        void fetch(`/api/jutsu/speedup?playerName=${encodeURIComponent(character.name)}`, { signal })
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+                if (controller.signal.aborted) return;
+                const free = data?.logistician;
+                if (typeof free?.available !== "boolean" || !Number.isSafeInteger(free.resetsAt) || free.resetsAt <= 0) throw new Error();
+                setStatusFailed(false);
+                setFreeSpeedup({ available: free.available, resetsAt: free.resetsAt });
             })
-            .catch(() => undefined);
-        return () => { cancelled = true; };
+            .catch(() => {
+                if (!controller.signal.aborted) { setFreeSpeedup(null); setStatusFailed(true); }
+            });
+        return () => controller.abort();
     }, [ownsLogistician, character.name, activeJutsuTraining?.serverToken, freeCheck]);
-    // Come back at the weekly reset (Monday 00:00 UTC) without leaving the screen.
-    useEffect(() => {
-        if (!ownsLogistician || !freeSpeedup?.resetsAt || freeSpeedup.available) return;
-        const wait = freeSpeedup.resetsAt - Date.now() + 1_000;
-        if (wait > 24 * 60 * 60 * 1000) return;
-        const id = window.setTimeout(() => setFreeCheck((n) => n + 1), Math.max(1_000, wait));
-        return () => window.clearTimeout(id);
-    }, [ownsLogistician, freeSpeedup]);
+    // Recheck on the server's Monday boundary even if the panel was opened
+    // days earlier. A repeated status with the same deadline cannot poll in a loop.
+    const weeklyRefreshAt = ownsLogistician && freeSpeedup && !freeSpeedup.available && freeSpeedup.resetsAt > 0
+        ? freeSpeedup.resetsAt + 1_000 : 0;
+    useEffect(() => observeServerDeadline(weeklyRefreshAt, due => {
+        if (due) setFreeCheck(n => n + 1);
+    }), [weeklyRefreshAt]);
 
-    // Replies patch the lesson the panel sees NOW, never the copy captured when
-    // the request left — a queue, advance or cancel may have landed meanwhile.
-    const lessonRef = useRef(activeJutsuTraining);
-    useEffect(() => { lessonRef.current = activeJutsuTraining; });
-    const patchLessonEndsAt = (serverToken: string | undefined, endsAt: number) => {
-        const latest = lessonRef.current;
-        if (!latest || latest.serverToken !== serverToken || !Number.isFinite(endsAt)) return;
-        setActiveJutsuTraining({ ...latest, endsAt: Math.min(latest.endsAt, endsAt) });
-    };
-
-    async function freeFinish() {
-        if (!activeJutsuTraining || busyRef.current || !freeSpeedup?.available) return;
-        const lessonToken = activeJutsuTraining.serverToken;
-        busyRef.current = true;
-        setBusy(true);
+    async function speedUp(spend: number | "free") {
+        const lesson = activeJutsuTraining;
+        if (!lesson || Date.now() < speedUpReadyAt || lesson.endsAt <= serverNow()) return;
+        if (spend === "free" && !freeSpeedup?.available) return;
+        if (!beginJutsuAction("speedup")) return;
         setMsg(null);
         try {
-            const res = await fetch('/api/jutsu/speedup', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ playerName: character.name, free: true }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                if (res.status === 409) setFreeSpeedup((prev) => prev ? { ...prev, available: false } : prev);
-                if (res.status === 403 || res.status === 409) setFreeCheck((n) => n + 1);
-                setMsg(res.status === 429 ? throttledMessage(data.retryAfterMs) : `Error: ${data.error ?? 'The free finish did not go through. Refresh to check your lesson, then try again.'}`);
+            const data = await requestJutsuSpeedup(character.name, lesson, spend);
+            if (!data.ok) {
+                if (spend === "free" && [0, 403, 409].includes(data.status)) {
+                    setFreeSpeedup(null);
+                    setFreeCheck(n => n + 1);
+                }
+                setMsg(data.status === 429 ? throttledMessage(data.retryAfterMs) : `Error: ${data.error}`);
                 return;
             }
-            patchLessonEndsAt(lessonToken, Number(data.newEndsAt));
-            setFreeSpeedup((prev) => ({ available: false, resetsAt: Number(data.freeResetsAt) || prev?.resetsAt || 0 }));
-            setMsg(`Success: Logistician lesson finished for free. Your next free speedup comes back next week.`);
-        } catch {
-            setMsg(`Error: ${AMBIGUOUS_ACTION_MESSAGE}`);
-        } finally {
-            busyRef.current = false;
-            setBusy(false);
-        }
-    }
 
-    async function speedUp(sealsRequested: number) {
-        if (!activeJutsuTraining || busyRef.current || Date.now() < speedUpReadyAt) return;
-        const lessonToken = activeJutsuTraining.serverToken;
-        busyRef.current = true;
-        setBusy(true);
-        setMsg(null);
-        try {
-            const res = await fetch('/api/jutsu/speedup', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ playerName: character.name, seals: sealsRequested }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (res.status === 429) {
-                setMsg(throttledMessage(data.retryAfterMs));
-                return;
+            // Adopt both fields from the same save. A response overtaken by a
+            // cancellation, queue promotion or a newer spend cannot roll it back.
+            if (onVersionedCharacter(data.character, data._saveVersion)) setActiveJutsuTraining(data.activeJutsuTraining);
+            if (spend === "free") {
+                setFreeSpeedup({ available: false, resetsAt: data.freeResetsAt! });
+                setMsg("Success: Lesson finished for free. Your next free speedup comes back next week.");
+            } else {
+                const { minutesReduced, sealsSpent } = data;
+                setMsg(`Success: ${lesson.label} shortened by ${minutesReduced} minute${minutesReduced === 1 ? "" : "s"} for ${sealsSpent} Honor Seal${sealsSpent === 1 ? "" : "s"}.`);
             }
-            if (!res.ok) {
-                setMsg(`Error: ${data.error ?? 'The speed-up did not go through. Refresh to check your Seals and lesson, then try again.'}`);
-                return;
-            }
-            const minutesReduced: number = Number(data.minutesReduced ?? 0);
-            // The server's own new end time, applied to the lesson as it is now.
-            patchLessonEndsAt(lessonToken, Number(data.newEndsAt));
-            updateCharacter(prev => prev ? ({ ...prev, honorSeals: Number(data.honorSealsRemaining) }) : prev);
-            const sealsSpent = Number(data.sealsSpent ?? 0);
-            setMsg(`Success: Lesson shortened by ${minutesReduced} minute${minutesReduced === 1 ? "" : "s"} for ${sealsSpent} Honor Seal${sealsSpent === 1 ? "" : "s"}.`);
-        } catch {
-            setMsg(`Error: ${AMBIGUOUS_ACTION_MESSAGE}`);
         } finally {
-            busyRef.current = false;
-            setBusy(false);
+            endJutsuAction();
         }
     }
 
     // "Finish now" spends a stack of Honor Seals in one tap, so it confirms the
     // way the ryo finish does (finishWithRyo).
     async function finishWithSeals() {
-        if (!activeJutsuTraining || busyRef.current) return;
-        if (!(await gameConfirm(`Finish ${activeJutsuTraining.label} training now for ${finishCost.toLocaleString()} Honor Seal${finishCost === 1 ? "" : "s"}?`))) return;
+        if (!activeJutsuTraining || busy) return;
+        if (!(await confirmLesson(`Finish ${activeJutsuTraining.label} training now for ${finishCost.toLocaleString()} Honor Seal${finishCost === 1 ? "" : "s"}?`))) return;
         await speedUp(finishSeals);
     }
 
@@ -621,15 +611,23 @@ function JutsuSealPanel({
                             {busy ? "Spending…" : `Finish now (${finishCost} Seal${finishCost === 1 ? "" : "s"})`}
                         </button>
                         {ownsLogistician && freeSpeedup?.available && remainingMinutes >= 2 && (
-                            <button onClick={() => void freeFinish()} disabled={busy} style={{ background: "#374835", borderColor: "#98b892" }}>
+                            <button onClick={() => void speedUp("free")} disabled={busy || cooling} style={{ background: "#374835", borderColor: "#98b892" }}>
                                 {busy ? "Finishing…" : "Finish now · free (Logistician, weekly)"}
                             </button>
                         )}
                     </>
                 )}
             </div>
+            {ownsLogistician && statusFailed && (
+                <p role="alert" className="hint">
+                    Weekly finish status unavailable.{" "}
+                    <button type="button" disabled={busy} onClick={() => { setStatusFailed(false); setFreeCheck(n => n + 1); }}>
+                        Retry weekly status
+                    </button>
+                </p>
+            )}
             {/* The prefix only picks the colour; the player reads the sentence. */}
-            {msg && <p className="hint" style={{ margin: "8px 0 0", color: msg.startsWith("Success:") ? "#e6c477" : "var(--red-300)" }}>{msg.replace(/^(Success|Error):\s*/, "")}</p>}
+            {msg && <p role={msg.startsWith("Success:") ? "status" : "alert"} className="hint" style={{ margin: "8px 0 0", color: msg.startsWith("Success:") ? "#e6c477" : "var(--red-300)" }}>{msg.replace(/^(Success|Error):\s*/, "")}</p>}
         </div>
     );
 }
@@ -645,7 +643,8 @@ export function JutsuTrainingHall({
     onBack,
 }: {
     character: Character;
-    updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>;
+    /** Only the hall's hint uses this, to remember it was read. Training results commit through onVersionedCharacter. */
+    updateCharacter: (character: Character) => void;
     onVersionedCharacter: VersionedCharacterCommit;
     savedBloodlines: SavedBloodline[];
     creatorJutsus: Jutsu[];
@@ -699,12 +698,14 @@ export function JutsuTrainingHall({
         return () => cancelAnimationFrame(frame);
     }, [jutsuNotice]);
     const [mobileJutsuInfoId, setMobileJutsuInfoId] = useState<string | null>(null);
+    const confirmLesson = useLessonConfirm(character.name, activeJutsuTraining?.serverToken, activeJutsuTraining?.endsAt, activeJutsuTraining?.next?.serverToken);
     const jutsuActionRef = useRef(false);
     // Village war morale, for DISPLAY only. The server applies it itself as a
     // separate duration multiplier (api/_war-morale.ts → api/training/jutsu-ryo.ts),
     // so it must NOT be folded into the bonus we send or it would count twice.
     const warMorale = useVillageWarMorale(character.village);
-    const jutsuTrainingBonus = getJutsuTrainingSpeedBonus(character) + getActiveAuraSphereBonuses(character).jutsuTrainingSpeedPercent + getActiveAuraSphereBonuses(character).jutsuXpPercent;
+    const aura = getActiveAuraSphereBonuses(character);
+    const jutsuTrainingBonus = getJutsuTrainingSpeedBonus(character) + aura.jutsuTrainingSpeedPercent;
     // Ryo training tops out at the Hall cap (30) but never above the player's rank
     // jutsu cap — Academy 10 / Genin 20 / Chunin+ 30 (= the Hall cap).
     const ryoTrainCap = jutsuRyoTrainCap(character.level);
@@ -726,25 +727,9 @@ export function JutsuTrainingHall({
     // time on the server (api/training/jutsu-ryo.ts), so the preview does too.
     const jutsuEventBoost = boostMultiplierAt(loadBoostEvent(), "jutsu", serverNow());
     function jutsuTrainingDuration(level: number) {
-        const base = level < 10 ? 10 * 60 * 1000 : 30 * 60 * 1000;
-        return Math.max(60_000, Math.floor(base / jutsuEventBoost));
+        return jutsuRyoTrainingDuration(level, jutsuTrainingBonus, warMorale.jutsuTimeMult / jutsuEventBoost);
     }
-    const lessonMinutes = (ms: number) => `${Math.round(ms / 60000)} min`;
-
-    function jutsuTrainingCost(level: number) {
-        return level < 10
-            ? 2500 + Math.max(0, level) * 500
-            : 8000 + Math.max(0, level - 10) * 1200;
-    }
-
-    // Ryo "finish now": 500 ryo per remaining minute (prorated, so a near-done
-    // training closes out cheap and a fresh 30-min one costs ~15k). A pure ryo
-    // sink — buys time, not power (the trained level is still rank-capped).
-    // Client-authoritative like the rest of ryo training; the Honor-Seal speedup
-    // stays the alternate currency path.
-    function jutsuRyoFinishCost(remainingMs: number) {
-        return Math.max(0, Math.ceil(remainingMs / 60000)) * 500;
-    }
+    const lessonMinutes = (ms: number) => ms % 60_000 === 0 ? `${ms / 60_000} min` : formatTrainingTime(ms);
 
     function formatTrainingTime(ms: number) {
         const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
@@ -772,18 +757,18 @@ export function JutsuTrainingHall({
 
     // `payRyo === true` buys a Lv 30-40 lesson with ryo instead of Seals (api/training/_jutsu-ryo.ts
     // jutsuHighRyoTrainingCost; owner 2026-11-29). A click event passed as the argument is not `true`.
-    async function startPaidJutsuTraining(payRyo?: unknown) {
+    async function startPaidJutsuTraining(payRyo?: unknown, techniqueId = selectedJutsuId) {
         const ryoPast = payRyo === true;
         if (!requireServerSettlement("timedJutsuTraining")) return;
         if (activeJutsuTraining) return alert("You are already training a jutsu.");
-        if (!selectedJutsuId) return alert("Pick a jutsu first.");
+        if (!techniqueId) return alert("Pick a jutsu first.");
 
-        const selectedJutsu = allJutsus.find((jutsu) => jutsu.id === selectedJutsuId);
+        const selectedJutsu = allJutsus.find((jutsu) => jutsu.id === techniqueId);
         if (!selectedJutsu || !canEquipElementJutsu(character, selectedJutsu, savedBloodlines)) {
             return alert(`You need the ${selectedJutsu?.element ?? "required"} element to train this jutsu.`);
         }
 
-        const mastery = getJutsuMastery(character, selectedJutsuId);
+        const mastery = getJutsuMastery(character, techniqueId);
         // Past the ryo cap, Lv 30→40 is the same timed lesson paid in Honor Seals.
         const sealLesson = mastery.level >= ryoTrainCap ? sealLessonFrom(mastery.level, character) : null;
         if (mastery.level >= ryoTrainCap && !sealLesson) {
@@ -800,7 +785,7 @@ export function JutsuTrainingHall({
         if (!beginJutsuAction("start")) return;
         try {
             const result = await mutateJutsuRyoTraining(character.name, 'start', {
-                jutsuId: selectedJutsu.id, label: selectedJutsu.name, bonusPct: jutsuTrainingBonus,
+                jutsuId: selectedJutsu.id, label: selectedJutsu.name, expectedFromLevel: mastery.level, bonusPct: jutsuTrainingBonus,
                 ...(ryoPast ? { payWith: "ryo" } : sealLesson ? { payWith: "honorSeals" } : {}),
             });
             if (!result.character) return rejectJutsuAction(result.error);
@@ -850,10 +835,10 @@ export function JutsuTrainingHall({
         if (!requireServerSettlement("timedJutsuTraining")) return;
         if (!activeJutsuTraining) return;
         const refund = lessonPrice(activeJutsuTraining, 0.5);
-        if (!(await gameConfirm(`Cancel ${activeJutsuTraining.label} training? You'll get ${refund} back (50% of ${lessonPrice(activeJutsuTraining)}) and forfeit the training progress.`))) return;
+        if (!(await confirmLesson(`Cancel ${activeJutsuTraining.label} training? You'll get ${refund} back (50% of ${lessonPrice(activeJutsuTraining)}) and forfeit the training progress.`))) return;
         if (!beginJutsuAction("cancel")) return;
         try {
-            const result = await mutateJutsuRyoTraining(character.name, 'cancel', { serverToken: activeJutsuTraining.serverToken ?? '' });
+            const result = await mutateJutsuRyoTraining(character.name, 'cancel', { serverToken: activeJutsuTraining.serverToken ?? '', queuedToken: '' });
             if (!result.character) return rejectJutsuAction(result.error);
             // Done even if refused as stale (see startPaidJutsuTraining).
             if (onVersionedCharacter(result.character, result._saveVersion)) setActiveJutsuTraining(result.activeJutsuTraining ?? null);
@@ -871,11 +856,11 @@ export function JutsuTrainingHall({
         if (remainingMs <= 0) return;
         const cost = jutsuRyoFinishCost(remainingMs);
         if (character.ryo < cost) return alert(`Not enough ryo. You need ${cost.toLocaleString()} ryo to finish instantly.`);
-        if (!(await gameConfirm(`Finish ${activeJutsuTraining.label} training now for ${cost.toLocaleString()} ryo?`))) return;
+        if (!(await confirmLesson(`Finish ${activeJutsuTraining.label} training now for ${cost.toLocaleString()} ryo?`))) return;
         if (!activeJutsuTraining.serverToken) return rejectJutsuAction('invalid-or-legacy-jutsu-training');
         if (!beginJutsuAction("finish")) return;
         try {
-            const result = await mutateJutsuRyoTraining(character.name, 'finish', { serverToken: activeJutsuTraining.serverToken });
+            const result = await mutateJutsuRyoTraining(character.name, 'finish', { serverToken: activeJutsuTraining.serverToken, queuedToken: activeJutsuTraining.next?.serverToken ?? '' });
             if (!result.character) return rejectJutsuAction(result.error);
             // Done even if refused as stale (see startPaidJutsuTraining).
             if (onVersionedCharacter(result.character, result._saveVersion)) setActiveJutsuTraining(result.activeJutsuTraining ?? null);
@@ -885,24 +870,30 @@ export function JutsuTrainingHall({
         }
     }
 
-    // Queue a 2nd jutsu training behind the active one. Ryo is paid + the duration
-    // locked NOW; the global runner (lib/jutsu-training-queue) promotes it the moment
-    // the active training completes. Stored on activeJutsuTraining.next.
-    async function queueNextJutsuTraining() {
+    const selectedJutsu = availableJutsus.find((jutsu) => jutsu.id === selectedJutsuId);
+    const selectedMastery = selectedJutsu ? getJutsuMastery(character, selectedJutsu.id) : null;
+    // Reserving the same technique buys the level AFTER the active lesson.
+    const queueLevel = selectedJutsu && activeJutsuTraining?.jutsuId === selectedJutsu.id
+        ? activeJutsuTraining.toLevel : selectedMastery?.level ?? 0;
+    const queueSeal = sealLessonFrom(queueLevel, character);
+    const queueCost = queueSeal?.cost ?? jutsuTrainingCost(queueLevel);
+    const queueBalance = queueSeal ? character.honorSeals ?? 0 : character.ryo;
+    const altQueuePrice = queueSeal ? highRyoCost(queueLevel) : null;
+    const queueHint = !activeJutsuTraining?.serverToken ? "Claim or cancel this older lesson before reserving another."
+        : !selectedJutsu ? "Choose a technique below."
+        : queueLevel === 0 ? "Unlock this technique for free after your current lesson."
+        : queueLevel >= 40 ? "Lessons stop at level 40."
+        : queueLevel >= ryoTrainCap && !queueSeal ? "No further lesson is available at your rank." : "";
+    const queuePrice = `${queueCost.toLocaleString()} ${queueSeal ? "Honor Seals" : "ryo"}`;
+
+    // Reservation locks the tuition and duration now. The global runner promotes
+    // the second lesson when the active one completes.
+    async function queueNextJutsuTraining(payRyo = false) {
         if (!requireServerSettlement("timedJutsuTrainingQueue")) return;
         if (!activeJutsuTraining) return alert("Start a training first, then queue the next one.");
         if (activeJutsuTraining.next) return alert("A 2nd jutsu is already queued.");
-        const selectedJutsu = allJutsus.find((jutsu) => jutsu.id === selectedJutsuId);
-        if (!selectedJutsu || !canEquipElementJutsu(character, selectedJutsu, savedBloodlines)) return alert("Choose an eligible jutsu first.");
-        const fromLevel = selectedJutsu.id === activeJutsuTraining.jutsuId
-            ? activeJutsuTraining.toLevel
-            : getJutsuMastery(character, selectedJutsu.id).level;
-        const sealLesson = fromLevel >= ryoTrainCap ? sealLessonFrom(fromLevel, character) : null;
-        if (fromLevel >= ryoTrainCap && !sealLesson) return alert("That jutsu has no further lesson to queue at your rank.");
-        if (fromLevel === 0) return alert("Train a level 0 jutsu directly to unlock it for free.");
-        if (sealLesson && (character.honorSeals ?? 0) < sealLesson.cost) return alert(`Not enough Honor Seals to queue. You need ${sealLesson.cost}.`);
-        const cost = jutsuTrainingCost(fromLevel);
-        if (!sealLesson && character.ryo < cost) return alert(`Not enough ryo to queue. You need ${cost}.`);
+        if (!selectedJutsu || queueHint) return;
+        if (payRyo ? altQueuePrice == null || character.ryo < altQueuePrice : queueBalance < queueCost) return;
         if (!activeJutsuTraining.serverToken) return rejectJutsuAction('invalid-or-legacy-jutsu-training');
         if (!beginJutsuAction("queue")) return;
         try {
@@ -910,8 +901,8 @@ export function JutsuTrainingHall({
                 serverToken: activeJutsuTraining.serverToken,
                 jutsuId: selectedJutsu.id,
                 label: selectedJutsu.name,
-                trainingBonusPct: jutsuTrainingBonus,
-                ...(sealLesson ? { payWith: "honorSeals" } : {}),
+                expectedFromLevel: queueLevel, trainingBonusPct: jutsuTrainingBonus,
+                ...(payRyo ? { payWith: "ryo" } : queueSeal ? { payWith: "honorSeals" } : {}),
             });
             if (!result.character) return rejectJutsuAction(result.error);
             // Done even if refused as stale (see startPaidJutsuTraining).
@@ -922,16 +913,16 @@ export function JutsuTrainingHall({
         }
     }
 
-    // Remove the queued 2nd training before it starts — full ryo refund (it never ran).
+    // Refund the prepaid lesson in its original currency.
     async function cancelQueuedJutsuTraining() {
         if (!requireServerSettlement("timedJutsuTrainingQueue")) return;
         if (!activeJutsuTraining?.next) return;
         const queued = activeJutsuTraining.next;
-        if (!(await gameConfirm(`Remove the queued ${queued.label} training? You'll get all ${lessonPrice(queued)} back, since it hasn't started.`))) return;
+        if (!(await confirmLesson(`Remove the queued ${queued.label} training? You'll get all ${lessonPrice(queued)} back, since it hasn't started.`))) return;
         if (!activeJutsuTraining.serverToken) return rejectJutsuAction('invalid-or-legacy-jutsu-training');
         if (!beginJutsuAction("cancel-queue")) return;
         try {
-            const result = await mutateJutsuRyoTraining(character.name, 'cancel-queue', { serverToken: activeJutsuTraining.serverToken });
+            const result = await mutateJutsuRyoTraining(character.name, 'cancel-queue', { serverToken: activeJutsuTraining.serverToken, queuedToken: queued.serverToken ?? '' });
             if (!result.character) return rejectJutsuAction(result.error);
             // Done even if refused as stale (see startPaidJutsuTraining).
             if (onVersionedCharacter(result.character, result._saveVersion)) setActiveJutsuTraining(result.activeJutsuTraining ?? null);
@@ -941,8 +932,6 @@ export function JutsuTrainingHall({
         }
     }
 
-    const selectedJutsu = allJutsus.find((jutsu) => jutsu.id === selectedJutsuId);
-    const selectedMastery = selectedJutsu ? getJutsuMastery(character, selectedJutsu.id) : null;
     const selectedCost = selectedMastery ? jutsuTrainingCost(selectedMastery.level) : 0;
     const selectedDuration = selectedMastery ? jutsuTrainingDuration(selectedMastery.level) : 0;
     const activeRemaining = activeJutsuTraining ? activeJutsuTraining.endsAt - now : 0;
@@ -964,7 +953,7 @@ export function JutsuTrainingHall({
 
     function renderJutsuDetails(jutsu: Jutsu) {
         const mastery = getJutsuMastery(character, jutsu.id);
-        const scaled = scaleJutsuByLevel(jutsu, mastery.level);
+        const power = battlePower(jutsu, mastery.level);
         const cost = jutsuTrainingCost(mastery.level);
         const duration = jutsuTrainingDuration(mastery.level);
         const displayJutsu = jutsuDisplayAtLevel(jutsu, mastery.level);
@@ -978,7 +967,7 @@ export function JutsuTrainingHall({
                     <span><small>Mastery XP</small><strong>{mastery.xp}/{mastery.level >= 50 ? "MAX" : jutsuXpNeeded(mastery.level)}</strong></span>
                     <span><small>Action points</small><strong>{jutsu.ap}</strong></span>
                     <span><small>Range</small><strong>{jutsu.range}</strong></span>
-                    <span><small>Effect power</small><strong>{scaled.scaledEffectPower}</strong></span>
+                    <span><small>Effect power</small><strong>{power.label}</strong></span>
                 </div>
                 <p><strong>Targeting · {targeting.short}</strong><br />{targeting.detail}</p>
                 <p><strong>Resource cost</strong><br />{jutsuResourceDisplay(jutsu, "chakra", character.level, character.specialty, mastery.level)} chakra · {jutsuResourceDisplay(jutsu, "stamina", character.level, character.specialty, mastery.level)} stamina</p>
@@ -988,16 +977,17 @@ export function JutsuTrainingHall({
                     : mastery.level < ryoTrainCap
                         ? `${cost.toLocaleString()} ryo · ${lessonMinutes(duration)} · +1 level`
                         : sealLessonFrom(mastery.level, character)
-                            ? `${sealLessonFrom(mastery.level, character)!.cost} Honor Seals · ${lessonMinutes(duration)} · +1 level`
+                            ? `${sealLessonFrom(mastery.level, character)!.cost} Honor Seals or ${highRyoCost(mastery.level).toLocaleString()} ryo · ${lessonMinutes(duration)} · +1 level`
                             : "Battle-earned mastery"}</p>
                 <p><strong>Effects</strong><br />{describeJutsuEffects(jutsu, mastery.level, tagLensDiscipline)}</p>
-                <JutsuEffectCards jutsu={jutsu} scaledEffectPower={scaled.scaledEffectPower} masteryLevel={mastery.level} lensDiscipline={tagLensDiscipline} />
+                <JutsuEffectCards jutsu={jutsu} scaledEffectPower={power.power} masteryLevel={mastery.level} lensDiscipline={tagLensDiscipline} />
             </div>
         );
     }
 
     const showAcademyJutsuHint = academyJutsuStep;
     const queued = activeJutsuTraining?.next ?? null;
+    const autoSettle = !!activeJutsuTraining?.serverToken && Boolean(queued || activeJutsuTraining.autoClaim);
     const moraleName = String(warMorale.morale);
     const moraleJutsuTimeMult = moraleName === "rallying" ? 0.9 : 1;
     const moralePercent = Math.max(0, Math.round(Math.abs(1 - moraleJutsuTimeMult) * 100));
@@ -1030,14 +1020,12 @@ export function JutsuTrainingHall({
             <p className="jutsu-session-message">
                 {activeRemaining > 0
                     ? "Your lesson is saved. You can leave this screen and return when it finishes."
-                    : queued
-                        ? "Complete. Starting the queued lesson."
-                        : activeJutsuTraining.autoClaim
-                            ? "Complete. Claiming your new level."
-                            : "Lesson complete. Claim the level when ready."}
+                    : autoSettle
+                        ? queued ? "Complete. Starting the queued lesson." : "Complete. Claiming your new level."
+                        : queued ? "Claim this level to start the queued lesson." : "Lesson complete. Claim the level when ready."}
             </p>
             <div className="jutsu-action-row">
-                {!queued && !activeJutsuTraining.autoClaim && (
+                {!autoSettle && (
                     <button className="jutsu-primary-action" type="button" onClick={completePaidJutsuTraining} disabled={activeRemaining > 0 || !!jutsuAction}>
                         {jutsuAction === "claim" ? "Claiming…" : activeRemaining > 0 ? "Claim when ready" : "Claim jutsu level"}
                     </button>
@@ -1045,7 +1033,7 @@ export function JutsuTrainingHall({
                 {activeRemaining > 0 && !queued && (
                     <button className="jutsu-secondary-action" type="button" onClick={cancelPaidJutsuTraining} disabled={!!jutsuAction}>Cancel · 50% refund</button>
                 )}
-                {activeRemaining > 0 && (
+                {activeRemaining > 0 && activeJutsuTraining.serverToken && (
                     <button className="jutsu-finish-action" type="button" onClick={finishWithRyo} disabled={!!jutsuAction || character.ryo < jutsuRyoFinishCost(activeRemaining)}>
                         {jutsuAction === "finish" ? "Finishing…" : `Finish now · ${jutsuRyoFinishCost(activeRemaining).toLocaleString()} ryo`}
                     </button>
@@ -1055,15 +1043,27 @@ export function JutsuTrainingHall({
                 <div className="jutsu-queue-card">
                     <div><span className="jutsu-eyebrow"><GiFastForwardButton /> Up next</span><strong>{queued.label}</strong></div>
                     <span>Lv {queued.fromLevel} → {queued.toLevel}</span>
-                    <span>{lessonPrice(queued)} paid · ~{Math.round(queued.durationMs / 60000)} min</span>
-                    <button type="button" onClick={cancelQueuedJutsuTraining} disabled={!!jutsuAction}>{jutsuAction === "cancel-queue" ? "Removing…" : "Remove · full refund"}</button>
+                    <span>{lessonPrice(queued)} paid · {lessonMinutes(queued.durationMs)}</span>
+                    {activeJutsuTraining.serverToken && <button type="button" onClick={cancelQueuedJutsuTraining} disabled={!!jutsuAction}>{jutsuAction === "cancel-queue" ? "Removing…" : "Remove · full refund"}</button>}
                 </div>
             ) : (
                 <div className="jutsu-queue-empty">
-                    <div><span className="jutsu-eyebrow">Queue slot</span><p>Select a technique below, then reserve its next lesson now.</p></div>
-                    <button type="button" onClick={queueNextJutsuTraining} disabled={!selectedJutsu || !!jutsuAction}>
-                        {jutsuAction === "queue" ? "Saving queue…" : `Queue ${selectedJutsu ? selectedJutsu.name : "selected jutsu"}`}
-                    </button>
+                    <div>
+                        <span className="jutsu-eyebrow">Queue slot{queueSeal && selectedJutsu ? ` · ${selectedJutsu.name}` : ""}</span>
+                        <p>{queueHint || `Lv ${queueLevel} → ${queueLevel + 1} · ${queuePrice} · ${lessonMinutes(jutsuTrainingDuration(queueLevel))}`}</p>
+                        {!queueHint && queueBalance < queueCost && (altQueuePrice == null || character.ryo < altQueuePrice) && <p>Insufficient funds for this lesson.</p>}
+                    </div>
+                    <div className="jutsu-queue-actions">
+                        <button type="button" onClick={() => void queueNextJutsuTraining()} disabled={!!queueHint || queueBalance < queueCost || !!jutsuAction}>
+                            {jutsuAction === "queue" ? "Saving queue…" : queueSeal
+                                ? `Queue for ${queuePrice}` : `Queue ${selectedJutsu ? selectedJutsu.name : "selected jutsu"}`}
+                        </button>
+                        {altQueuePrice != null && !queueHint && (
+                            <button type="button" onClick={() => void queueNextJutsuTraining(true)} disabled={character.ryo < altQueuePrice || !!jutsuAction}>
+                                Or queue for {altQueuePrice.toLocaleString()} ryo
+                            </button>
+                        )}
+                    </div>
                 </div>
             )}
         </section>
@@ -1139,7 +1139,7 @@ export function JutsuTrainingHall({
                                 <div>
                                     <span>{selectedJutsu.type} · {selectedJutsu.element}{bloodlineLabel(selectedJutsu) && <em className="jutsu-plan-bloodline"> · {bloodlineLabel(selectedJutsu)}</em>}</span>
                                     <strong>{selectedAtCap ? `Level ${selectedMastery.level}` : `Level ${selectedMastery.level} → ${selectedMastery.level + 1}`}</strong>
-                                    <small>{selectedRankCapped ? "Your rank caps this jutsu. Rank up to keep training" : selectedAtCap ? "Battle-earned mastery from here" : selectedSealLesson ? "Honor Seal lesson · one mastery level" : "One complete mastery level"}</small>
+                                    <small>{selectedRankCapped ? "Your rank caps this jutsu. Rank up to keep training" : selectedAtCap ? "Battle-earned mastery from here" : selectedSealLesson ? "Honor Seals or ryo · one mastery level" : "One complete mastery level"}</small>
                                 </div>
                             </div>
                             {!selectedAtCap && (
@@ -1186,7 +1186,9 @@ export function JutsuTrainingHall({
             </div>
 
             <div className="jutsu-seal-wrap">
-                <JutsuSealPanel character={character} updateCharacter={updateCharacter} selectedJutsu={selectedJutsu ?? null} selectedMastery={selectedMastery} activeJutsuTraining={activeJutsuTraining} setActiveJutsuTraining={setActiveJutsuTraining} />
+                <JutsuSealPanel character={character} onVersionedCharacter={onVersionedCharacter}
+                    busy={!!jutsuAction} beginJutsuAction={beginJutsuAction} endJutsuAction={endJutsuAction}
+                    selectedJutsu={selectedJutsu ?? null} selectedMastery={selectedMastery} activeJutsuTraining={activeJutsuTraining} setActiveJutsuTraining={setActiveJutsuTraining} />
             </div>
 
             <section className="jutsu-library" aria-labelledby="jutsu-library-title">
@@ -1232,7 +1234,7 @@ export function JutsuTrainingHall({
                             disabled={!!jutsuAction || !!activeJutsuTraining || mobileInfoAtCap || mobileInfoInsufficientRyo}
                             onClick={() => {
                                 setMobileJutsuInfoId(null);
-                                void startPaidJutsuTraining();
+                                void startPaidJutsuTraining(false, mobileInfoJutsu.id);
                             }}
                         >
                             {jutsuAction === "start"
@@ -1251,6 +1253,16 @@ export function JutsuTrainingHall({
                                                     ? "Unlock level 1 · free"
                                                     : `Train · ${mobileInfoCost.toLocaleString()} ryo`}
                         </button>
+                        {mobileInfoSealLesson && !activeJutsuTraining && (
+                            <button className="jutsu-mobile-train-action" type="button"
+                                disabled={!!jutsuAction || character.ryo < highRyoCost(mobileInfoMastery.level)}
+                                onClick={() => {
+                                    setMobileJutsuInfoId(null);
+                                    void startPaidJutsuTraining(true, mobileInfoJutsu.id);
+                                }}>
+                                Or train for {highRyoCost(mobileInfoMastery.level).toLocaleString()} ryo
+                            </button>
+                        )}
                     </div>
                 )}
             </Modal>

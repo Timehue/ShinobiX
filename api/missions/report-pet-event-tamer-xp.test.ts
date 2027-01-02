@@ -93,13 +93,14 @@ const SEAL = {
 };
 
 /** A player whose pet came home a minute ago from a sealed 45-minute Scout route. */
-async function seedReturnedExpedition(name: string, profession = 'petTamer'): Promise<void> {
+async function seedReturnedExpedition(name: string, profession = 'petTamer', escorted = false): Promise<void> {
+    const seal = escorted ? { ...SEAL, rewardVersion: 2, petXpReward: 20, ryoReward: 15 } : SEAL;
     const endsAt = Date.now() - 60_000;
     const startedAt = endsAt - 45 * 60_000;
     await kv.set(`save:${name}`, {
         _saveVersion: 1,
         character: {
-            name, level: 30, profession, professionXp: 0, professionRank: 1,
+            name, level: 30, profession, professionXp: 0, professionRank: 1, petEscortBonusReady: escorted,
             ryo: 0, boneCharms: 0, auraStones: 0, fateShards: 0,
             pets: [{
                 id: 'pet-1', name: 'Kumo', rarity: 'standard', level: 20, maxLevel: 100, xp: 0,
@@ -107,14 +108,14 @@ async function seedReturnedExpedition(name: string, profession = 'petTamer'): Pr
                 expedition: {
                     type: 'scout', token: TOKEN, startedAt, endsAt, durationMs: 45 * 60_000,
                     risk: 'safe', provision: 'none', sector: 23, place: 'Moongrotto', region: 'Moonshadow Wilds', biome: 'shadow',
-                    choiceVersion: 1, serverSeal: SEAL,
+                    choiceVersion: 1, serverSeal: seal,
                 },
             }],
         },
     });
     // The token cache expedition-start writes beside the lease.
     await kv.set(`pet-exp-token:${name}:${TOKEN}`, {
-        playerName: name, petId: 'pet-1', expType: 'scout', durationMinutes: 45, mintedAt: startedAt, endsAt, ...SEAL,
+        playerName: name, petId: 'pet-1', expType: 'scout', durationMinutes: 45, mintedAt: startedAt, endsAt, ...seal,
     }, { ex: 3600 });
     // Today's assignments are complete, so the expedition earns only its base Tamer XP.
     const date = new Date().toISOString().slice(0, 10);
@@ -322,6 +323,22 @@ describe('a pet expedition pays its Tamer XP exactly once', { concurrency: false
         assert.equal(saved.ryo, retry.body?.ryoEarned, 'and the expedition\'s ryo was paid once');
     });
 
+    it('reports the actual escort XP from the two rounded payouts on a scout route', async () => {
+        const name = `${PREFIX}escorted`;
+        await seedReturnedExpedition(name, 'petTamer', true);
+        const out = await collect(name, '127.0.0.71');
+        assert.equal(out.statusCode, 200, JSON.stringify(out.body));
+        const saved = await savedCharacter(name);
+        assert.equal(saved.professionXp, 135);
+        assert.equal(saved.petEscortBonusReady, false);
+        assert.equal(out.body?.expeditionXp, saved.professionXp);
+        assert.equal(out.body?.escortXp, 135 - 112);
+        const retry = await collect(name, '127.0.0.72');
+        assert.equal(retry.body?.replayed, true);
+        assert.equal(retry.body?.expeditionXp, 135);
+        assert.equal((await savedCharacter(name)).professionXp, 135);
+    });
+
     it('credits no Tamer XP to a player who stopped being a Pet Tamer before collecting', async () => {
         const name = `${PREFIX}switched`;
         await seedReturnedExpedition(name, 'healer');
@@ -329,6 +346,10 @@ describe('a pet expedition pays its Tamer XP exactly once', { concurrency: false
         const out = await collect(name, '127.0.0.69');
         assert.equal(out.statusCode, 200, JSON.stringify(out.body));
         assert.equal(out.body?.petTamer, false);
+        assert.equal(out.body?.expeditionXp, 0, 'the haul reports only credited Tamer XP');
+        const retry = await collect(name, '127.0.0.70');
+        assert.equal(retry.body?.replayed, true);
+        assert.equal(retry.body?.expeditionXp, 0, 'the recorded haul agrees with the first reply');
         const saved = await savedCharacter(name);
         assert.equal(saved.professionXp, 0, 'Tamer XP is never credited to another profession');
         assert.equal(saved.professionRank, 1);

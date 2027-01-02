@@ -52,7 +52,12 @@ export type ClanWar2v2Sides = {
  * four-player match to publish.
  */
 export function clanWar2v2Sides(challenge: ClanChallenge | undefined): ClanWar2v2Sides | null {
-    if (!challenge || challenge.mode !== 'pvp2v2' || challenge.status !== 'accepted') return null;
+    return challenge?.status === 'accepted' ? clanWar2v2Lineup(challenge) : null;
+}
+
+/** Published results keep the same two pairs after the challenge closes. */
+export function clanWar2v2Lineup(challenge: ClanChallenge): ClanWar2v2Sides | null {
+    if (challenge.mode !== 'pvp2v2') return null;
     const from = [safeName(challenge.fromPlayer ?? ''), safeName(challenge.fromPlayer2 ?? '')];
     const to = [safeName(challenge.acceptedPlayer ?? ''), safeName(challenge.acceptedPlayer2 ?? '')];
     const all = [...from, ...to];
@@ -62,8 +67,8 @@ export function clanWar2v2Sides(challenge: ClanChallenge | undefined): ClanWar2v
 }
 
 function findChallenge(war: ClanWar, challengeId: string): ClanChallenge | undefined {
-    return war.pendingChallenges.find(entry => entry.id === challengeId)
-        ?? war.completedChallenges.find(entry => entry.id === challengeId);
+    return war.pendingChallenges?.find(entry => entry.id === challengeId)
+        ?? war.completedChallenges?.find(entry => entry.id === challengeId);
 }
 
 async function loadPublishedMatch(challengeId: string): Promise<StoredTowerPvpMatch | null> {

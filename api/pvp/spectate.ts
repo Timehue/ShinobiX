@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
+import { withKvLock } from '../_lock.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 
@@ -44,7 +45,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 name?: string;
                 action?: 'join' | 'leave';
             };
-            if (!name || !action) return res.status(400).json({ error: 'Missing name or action.' });
+            if (typeof name !== 'string' || !name.trim() || (action !== 'join' && action !== 'leave')) {
+                return res.status(400).json({ error: 'Expected a spectator name and a join or leave action.' });
+            }
 
             // Require auth, and the body's `name` must match the authed identity.
             const identity = await authedPlayerOrAdmin(req, name);
@@ -53,17 +56,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return res.status(403).json({ error: 'Cannot spectate as another player.' });
             }
 
-            const existing = await kv.get<Spectator[]>(key) ?? [];
-            // Remove stale + the named spectator (for both join and leave)
-            const filtered = existing.filter(s =>
-                Date.now() - s.joinedAt < STALE_MS && s.name !== safeName(name)
-            );
-
-            if (action === 'join') {
-                filtered.push({ name: safeName(name), joinedAt: Date.now() });
-            }
-
-            await kv.set(key, filtered, { ex: KV_TTL_SECONDS });
+            // Joining, refreshing and leaving all replace the same list.
+            // Serialize the read with its write to keep other watchers intact.
+            const filtered = await withKvLock(key, async () => {
+                const existing = await kv.get<Spectator[]>(key) ?? [];
+                const now = Date.now();
+                const player = safeName(name);
+                const next = existing.filter(s => now - s.joinedAt < STALE_MS && s.name !== player);
+                if (action === 'join') next.push({ name: player, joinedAt: now });
+                await kv.set(key, next, { ex: KV_TTL_SECONDS });
+                return next;
+            });
             return res.status(200).json(filtered);
         } catch (err) {
             console.error('[pvp/spectate]', err);

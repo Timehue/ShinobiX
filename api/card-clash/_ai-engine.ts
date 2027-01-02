@@ -690,8 +690,10 @@ function chooseMainAction(
         )
           return { action: "activate-magic", handIndex, graveyardIndex };
       } else if (scope === "ownGraveyardMagic") {
+        // Trading two copies of the same recovery Jutsu repeats the turn
+        // forever. Keep looking for a different card, or move on.
         const graveyardIndex = side.graveyard.findIndex(
-          (id) => getChronicleCard(id)?.cardClass === "magic",
+          (id) => id !== card.id && getChronicleCard(id)?.cardClass === "magic",
         );
         if (graveyardIndex >= 0)
           return { action: "activate-magic", handIndex, graveyardIndex };

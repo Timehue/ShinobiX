@@ -220,21 +220,22 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         assert.deepEqual((resumed.body.wild as Json).winPreview,preview);
         assert.equal((await read()).members[0].xp,370);
         const order={action:'capture',sealId:'beast-seal-reinforced',token:binding.token,attemptId:'wild_road_training'};
-        // Lose the battle write after granting the capture. The next call
-        // must reconstruct the invitation from the pet already in the save.
-        const realSet = kv.set.bind(kv);
+        // The capture and its battle result commit together, so the write that
+        // can still be lost is the journey's. The next call must reconstruct
+        // the invitation from the pet already in the save.
+        const realCas = kv.compareSet;
         let interrupted = false;
-        kv.set = async (path, value, options) => {
-            if (!interrupted && path === 'pet:wild-binding:' + player + ':' + binding.token) {
+        kv.compareSet = (async (...args: Parameters<typeof realCas>) => {
+            if (!interrupted && args[0] === 'first-pact:' + player) {
                 interrupted = true;
-                throw new Error('simulated battle write failure');
+                throw new Error('simulated journey write failure');
             }
-            return realSet(path, value, options);
-        };
+            return realCas.apply(kv, args);
+        }) as typeof kv.compareSet;
         try {
             assert.equal((await post(wildHandler,order)).status,500);
         } finally {
-            kv.set = realSet;
+            kv.compareSet = realCas;
         }
         assert.ok(interrupted);
         assert.equal((await read()).members[0].level,4);
@@ -454,6 +455,71 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         }
     });
 
+    it('a lost battle write cannot leave a captured pet in a fight that can spend a second seal', async context => {
+        const key = `pet:wild-binding:${player}:${token}`;
+        const save = (await kv.get<{ character: Json }>(`save:${player}`))!;
+        save.character.itemStacks = [{ itemId: 'beast-seal-reinforced', count: 2 }];
+        await kv.set(`save:${player}`, save);
+        assert.equal((await post(wildHandler, { action: 'start', petId: 'owned-fox-001' })).status, 200);
+        const set = kv.set.bind(kv);
+        const commit = kv.compareSetMany!.bind(kv);
+        let lostReply = false;
+        context.mock.method(kv, 'set', async (...args: Parameters<typeof set>) => {
+            if (args[0] === key && (args[1] as Json).finished) throw new Error('interrupted standalone battle write');
+            return set(...args);
+        });
+        context.mock.method(kv as { compareSetMany: typeof commit }, 'compareSetMany', async (ops: Parameters<typeof commit>[0]) => {
+            const committed = await commit(ops);
+            if (committed && ops.some(op => op.key === key) && !lostReply) {
+                lostReply = true;
+                throw new Error('lost confirmation after capture commit');
+            }
+            return committed;
+        });
+        const command = { action: 'capture', sealId: 'beast-seal-reinforced', attemptId: 'lostcapturecommit' };
+        const captured = await post(wildHandler, command);
+        assert.equal(captured.status, 200, JSON.stringify(captured.body));
+        assert.equal(lostReply, true);
+        const after = await kv.get<{ character: Json }>(`save:${player}`);
+        assert.deepEqual(after?.character.itemStacks, [{ itemId: command.sealId, count: 1 }]);
+        assert.equal((after?.character.pets as Json[]).length, 2);
+        assert.equal((await kv.get<Json>(key))?.finished, true);
+        const retry = await post(wildHandler, command);
+        assert.equal((retry.body.capture as Json).replayed, true);
+        assert.equal(retry.body._saveVersion, captured.body._saveVersion);
+        assert.equal((await post(wildHandler, { ...command, attemptId: 'secondattemptafterreload' })).status, 409);
+        assert.deepEqual(await kv.get(`save:${player}`), after);
+    });
+
+    it('a failed full-roster capture leaves no Sanctuary entry and the seal is still usable', async context => {
+        const { listPetSanctuary } = await import('./_sanctuary.js');
+        const key = `save:${player}`;
+        const save = (await kv.get<{ character: Json }>(key))!;
+        save.character.pets = Array.from({ length: 5 }, (_, i) => ({
+            ...structuredClone(catalog['standard-0']), id: `occupied-${i}`, level: 20,
+        }));
+        await kv.set(key, save);
+        assert.equal((await post(wildHandler, { action: 'start', petId: 'occupied-0' })).status, 200);
+        const before = await kv.get(key);
+        let interrupted = false;
+        const stop = () => { interrupted = true; throw new Error('interrupted capture'); };
+        const one = kv.compareSet.bind(kv);
+        const many = kv.compareSetMany!.bind(kv);
+        context.mock.method(kv, 'compareSet', async (...args: Parameters<typeof one>) =>
+            args[0] === key && !interrupted ? stop() : one(...args));
+        context.mock.method(kv as { compareSetMany: typeof many }, 'compareSetMany', async (ops: Parameters<typeof many>[0]) =>
+            ops.some(op => op.key === key) && !interrupted ? stop() : many(ops));
+        const command = { action: 'capture', sealId: 'beast-seal-reinforced', attemptId: 'interruptedcapture' };
+        assert.equal((await post(wildHandler, command)).status, 500);
+        assert.equal(interrupted, true);
+        assert.deepEqual(await kv.get(key), before);
+        assert.equal((await listPetSanctuary(player)).total, 0);
+        const retry = await post(wildHandler, command);
+        assert.equal(retry.status, 200, JSON.stringify(retry.body));
+        assert.equal((retry.body.capture as Json).destination, 'sanctuary');
+        assert.equal((await listPetSanctuary(player)).total, 1);
+    });
+
     it('stores a scaled wild capture in Sanctuary at level 1 and returns that same pet on retry', async () => {
         const { getPetFromSanctuary, listPetSanctuary } = await import('./_sanctuary.js');
         const save = (await kv.get<{ character: { pets: Json[] } }>(`save:${player}`))!;
@@ -477,6 +543,9 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         const retry = await post(wildHandler, body);
         assert.equal(retry.status, 200);
         assert.deepEqual((retry.body.capture as { pet: Json }).pet, capture.pet);
+        const resumed = await post(wildHandler, { action: 'start', petId: 'owned-fox-001' });
+        assert.deepEqual(resumed.body.capture, retry.body.capture);
+        assert.equal(resumed.body._saveVersion, retry.body._saveVersion);
         assert.equal((await listPetSanctuary(player)).total, 1);
         const after = (await kv.get<typeof save>(`save:${player}`))!;
         assert.equal(after.character.pets.length, 5);
@@ -942,13 +1011,14 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         const road = await onTheRoad({ pets: ['ash', 'birch', 'cedar', 'dahlia', 'elm'].map(id => [id, 5] as [string, number]),
             character: { redeemedPetEncounters: [] }, journey: { party: ['owned:ash', 'owned:birch'] } });
         await road.start('ash');
-        // Lose the battle write after the grant, so the retry has to find the stored pet.
-        const realSet = kv.set.bind(kv);
-        kv.set = async (path, value, options) => {
-            if (path === 'pet:wild-binding:' + player + ':' + road.token) throw new Error('simulated battle write failure');
-            return realSet(path, value, options);
-        };
-        try { assert.equal((await road.capture('fullrosterroad1')).status, 500); } finally { kv.set = realSet; }
+        // The grant and its battle result commit together. Lose the journey write
+        // after them, so the retry has to find the stored pet.
+        const realCas = kv.compareSet;
+        kv.compareSet = (async (...args: Parameters<typeof realCas>) => {
+            if (args[0] === 'first-pact:' + player) throw new Error('simulated journey write failure');
+            return realCas.apply(kv, args);
+        }) as typeof kv.compareSet;
+        try { assert.equal((await road.capture('fullrosterroad1')).status, 500); } finally { kv.compareSet = realCas; }
         const caught = await road.capture('fullrosterroad1');
         assert.equal(caught.status, 200, JSON.stringify(caught.body));
         assert.equal((caught.body.capture as Json).destination, 'sanctuary');
@@ -1092,6 +1162,23 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         assert.deepEqual(stored.itemStacks, [{ itemId: 'beast-seal-reinforced', count: 9 }]);
     });
 
+    it('keeps the full binding history when settling an older direct discovery', async () => {
+        const record = await kv.get<Json>(`save:${player}`);
+        const prior = Array.from({ length: 256 }, (_, index) => `wb:prior:attempt${index}:0`);
+        await kv.set(`save:${player}`, { ...record, character: {
+            ...(record?.character as Json), redeemedPetEncounters: prior,
+        } });
+        const key = `pet-encounter:${player}:${token}`;
+        await kv.set(key, { ...await kv.get<Json>(key), battleRequired: false });
+        const result = await post(befriendHandler, {});
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        const saved = await kv.get<Json>(`save:${player}`);
+        assert.deepEqual((saved?.character as Json).redeemedPetEncounters, [...prior.slice(1), token]);
+        const replay = await post(befriendHandler, {});
+        assert.equal(replay.body.replayed, true);
+        assert.deepEqual(await kv.get(`save:${player}`), saved);
+    });
+
     it('requires battle for a newly rolled discovery and seals a single tutorial fight', async () => {
         const direct = await post(befriendHandler, {});
         assert.equal(direct.status, 409);
@@ -1123,9 +1210,26 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         assert.equal((retry.body.capture as Record<string, unknown>).replayed, true);
         assert.equal((retry.body.capture as Record<string, unknown>).destination, 'roster');
         assert.equal(((retry.body.capture as Record<string, unknown>).pet as Record<string, unknown>).id, 'standard-1-17500000');
+        // Another action may reach the server after a successful throw whose reply was lost.
+        for (const action of ['start', 'state', 'turn', 'forfeit']) {
+            const resumed = await post(wildHandler, { action, petId: 'owned-fox-001', expectedRound: 0 });
+            assert.equal(resumed.status, 200, action);
+            assert.deepEqual(resumed.body.capture, retry.body.capture, action);
+            assert.deepEqual(resumed.body.character, retry.body.character, action);
+            assert.equal(resumed.body._saveVersion, retry.body._saveVersion, action);
+        }
         const replaySave = (await kv.get<Record<string, unknown>>(`save:${player}`))?.character as Record<string, unknown>;
         assert.equal((replaySave.pets as unknown[]).length, 2);
         assert.deepEqual(replaySave.itemStacks, []);
+
+        // Reading an old win must not bring a released companion back.
+        const current = (await kv.get<Json>(`save:${player}`))!;
+        await kv.set(`save:${player}`, { ...current, _saveVersion: Number(current._saveVersion) + 1,
+            character: { ...replaySave, pets: (replaySave.pets as Json[]).filter(pet => pet.id !== 'standard-1-17500000') } });
+        const past = await post(wildHandler, { action: 'state' });
+        assert.equal((past.body.capture as Json).destination, null);
+        assert.equal((past.body.capture as Json).pet, null);
+        assert.equal(past.body._saveVersion, Number(current._saveVersion) + 1);
     });
 
     it('lends a battle companion when a new character has no pets yet', async () => {
@@ -1140,6 +1244,44 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         assert.equal((captured.body.capture as Record<string, unknown>).success, true);
         const stored = (await kv.get<Record<string, unknown>>(`save:${player}`))?.character as Record<string, unknown>;
         assert.equal((stored.pets as unknown[]).length, 1, 'the captured pet becomes the first owned companion');
+    });
+
+    it('an old failed throw cannot replace the latest receipt or be retried as a different seal', async () => {
+        const saveKey = `save:${player}`;
+        const battleKey = `pet:wild-binding:${player}:${token}`;
+        const save = (await kv.get<{ character: Json }>(saveKey))!;
+        const old = 'earlierthrow001';
+        const current = 'laterthrow00002';
+        save.character.redeemedPetEncounters = ['previous-wild-token', `wb:${token}:${old}:0`, `wb:${token}:${current}:0`];
+        await kv.set(saveKey, save);
+        const start = await post(wildHandler, { action: 'start', petId: 'owned-fox-001' });
+        assert.equal(start.status, 200);
+        const battle = (await kv.get<{ wild: Json }>(battleKey))!;
+        battle.wild.failedAttempts = 2;
+        const sealId = 'beast-seal-reinforced';
+        battle.wild.lastAttempt = { id: current, sealId, chance: 21, success: false };
+        await kv.set(battleKey, battle);
+
+        const late = await post(wildHandler, { action: 'capture', attemptId: old, sealId });
+        assert.equal(late.status, 409);
+        assert.deepEqual(await kv.get(battleKey), battle);
+        const wrong = await post(wildHandler, { action: 'capture', attemptId: current, sealId: 'beast-seal-worn' });
+        assert.equal(wrong.status, 409);
+        const retry = await post(wildHandler, { action: 'capture', attemptId: current, sealId });
+        assert.equal(retry.status, 200);
+        assert.equal((retry.body.capture as Json).replayed, true);
+        assert.equal((retry.body.capture as Json).chance, 21);
+        assert.deepEqual(await kv.get(battleKey), battle);
+        assert.deepEqual(await kv.get(saveKey), save);
+        // A failed throw with a lost response also needs its inventory debit.
+        const turn = await post(wildHandler, { action: 'turn', expectedRound: 0,
+            pendingAttemptId: current, commands: [{ kind: 'guard', petId: 'owned-fox-001' }] });
+        assert.deepEqual(turn.body.character, retry.body.character);
+        assert.equal(turn.body._saveVersion, retry.body._saveVersion);
+        assert.equal(turn.body.capture, undefined);
+        const exit = await post(wildHandler, { action: 'forfeit', pendingAttemptId: current });
+        assert.deepEqual(exit.body.character, retry.body.character);
+        assert.equal(exit.body.capture, undefined);
     });
 
     it('keeps empty and full health distinct from the last and first hit', async () => {

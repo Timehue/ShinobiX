@@ -41,7 +41,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!item) return { ok: false as const, status: 400, error: 'Unknown shop item.' };
                 const settled = applyItemPurchase(character, item, Number(action.quantity), requestId, Date.now());
                 if (!settled.ok) return settled;
-                return { ok: true as const, character: settled.character, value: { ...settled.value, replayed: settled.replayed } };
+                return { ok: true as const, character: settled.character, write: !settled.replayed, value: { ...settled.value, replayed: settled.replayed } };
             }
             const packId = action.packId as ShopPackId;
             if (packId !== 'standard' && packId !== 'epic' && packId !== 'legendary') {
@@ -53,7 +53,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             const settled = applyCardPackPurchase(character, catalogs.cards, packId, requestId, Date.now(), randomInt);
             if (!settled.ok) return settled;
-            return { ok: true as const, character: settled.character, value: { ...settled.value, replayed: settled.replayed } };
+            return { ok: true as const, character: settled.character, write: !settled.replayed, value: { ...settled.value, replayed: settled.replayed } };
         });
         if (!out.ok) return res.status(out.status).json({ error: out.error });
 

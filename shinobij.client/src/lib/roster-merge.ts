@@ -1,10 +1,37 @@
-import type { Character, PlayerRecord } from "../types/character";
+import type { Character, PlayerRecord, ServerPlayerSummary } from "../types/character";
 import { playerSlug } from './utils';
 
 /** Updating the viewer must never evict other players from sector discovery. */
 export function mergeSelfRosterRow(current: PlayerRecord[], record: PlayerRecord): PlayerRecord[] {
     const self = playerSlug(record.name);
     return [record, ...current.filter(player => playerSlug(player.name) !== self)];
+}
+
+/** Only public profile fields belong on the character. A ranking exclusion
+ * stays with the roster record and survives the next presence update. */
+export function snapshotRosterRecords(
+    incoming: ServerPlayerSummary[],
+    normalize: (character: Character) => Character,
+    normalizePet: (pet: Character["pets"][number]) => Character["pets"][number],
+): PlayerRecord[] {
+    const records: PlayerRecord[] = [];
+    for (const row of incoming) {
+        if (!row.character) continue;
+        const character = normalize(row.character);
+        records.push({
+            name: row.name || character.name,
+            level: row.level ?? character.level,
+            village: row.village || character.village,
+            specialty: (row.specialty as PlayerRecord["specialty"] | undefined) ?? character.specialty,
+            character,
+            eligiblePets: Array.isArray(row.eligiblePets) ? row.eligiblePets.map(normalizePet) : [],
+            unrankedRoster: row.unrankedRoster === true,
+            currentSector: row.currentSector ?? 40,
+            lastSeenAt: row.lastSeenAt ?? Date.now(),
+            sleeping: row.sleeping === true,
+        });
+    }
+    return records;
 }
 
 /** Full public snapshots replace profile fields while preserving roster order. */

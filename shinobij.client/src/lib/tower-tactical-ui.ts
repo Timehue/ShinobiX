@@ -1,4 +1,9 @@
-import { jutsuLevelCapForLevel } from "../constants/game";
+import { JUTSU_MAX_LEVEL, MAX_STAT, jutsuLevelCapForLevel, statCapForLevel } from "../constants/game";
+import {
+    EP_MULTIPLIER_PVE, K_DR_PVE, disciplineBonusFromStatuses, generalsBonusFromStatuses, isZeroDamageFortyApJutsu,
+    masteryDamageFrac, pvpAmpMultiplier, pvpPierceTrueDamage, pvpStatusDr,
+} from "./combat-math";
+import { statusMatchesName } from "./tags";
 
 export type TowerPan = { x: number; y: number };
 
@@ -69,19 +74,28 @@ type PreviewActor = {
     hp: number;
     maxHp: number;
     shield?: number;
-    statuses?: Array<{ name: string; source?: string; percent?: number; rounds?: number; activeRound?: number; inactiveRound?: number }>;
+    statuses?: Array<{ name: string; discipline?: string; source?: string; percent?: number; rounds?: number; activeRound?: number; inactiveRound?: number }>;
     character?: Record<string, unknown>;
 };
 
-function combatComposite(stats: Record<string, unknown>, type: string, offense: boolean): number {
-    const number = (key: string) => Number(stats[key]) || 0;
+function combatLevel(character: Record<string, unknown>): number {
+    return character.rankedFormatCombat === true ? 100 : Number(character.level) || 1;
+}
+
+function combatComposite(character: Record<string, unknown>, type: string, offense: boolean): number {
+    if (type === "Any") {
+        return Math.max(...["Ninjutsu", "Taijutsu", "Bukijutsu", "Genjutsu"].map(style => combatComposite(character, style, offense)));
+    }
+    const stats = (character.stats as Record<string, unknown> | undefined) ?? {};
+    const cap = statCapForLevel(combatLevel(character));
+    const number = (key: string) => Math.min(cap, Number(stats[key]) || 0);
     const strength = number("strength");
     const speed = number("speed");
     const intelligence = number("intelligence");
     const willpower = number("willpower");
     const discipline = type === "Genjutsu" ? "genjutsu"
-        : type === "Ninjutsu" ? "ninjutsu"
-            : type === "Bukijutsu" ? "bukijutsu" : "taijutsu";
+        : type === "Taijutsu" ? "taijutsu"
+            : type === "Bukijutsu" ? "bukijutsu" : "ninjutsu";
     const general = discipline === "taijutsu" ? strength + speed
         : discipline === "bukijutsu" ? intelligence + strength
             : discipline === "genjutsu" ? intelligence + willpower
@@ -101,54 +115,35 @@ export function estimateTowerActionDamage(input: {
     round?: number;
     ap?: number;
     pierce?: boolean;
+    isUtility?: boolean;
     weaponElement?: string;
     bossIncomingMultiplier?: number;
 }): { rawDamage: number; hpDamage: number; shieldAbsorbed: number } {
     const effectPower = Math.max(0, Number(input.effectPower) || 0);
     const weaponSwing = input.actionId === "weapon";
-    if (effectPower <= 0 && !weaponSwing && !input.pierce) return { rawDamage: 0, hpDamage: 0, shieldAbsorbed: 0 };
+    const utility = !weaponSwing && isZeroDamageFortyApJutsu({
+        id: input.actionId ?? "", ap: input.ap ?? 0, isUtility: input.isUtility,
+    });
+    // A Pierce tag resolves its own hit even on a legacy 40 AP technique.
+    if (!input.pierce && (utility || (effectPower <= 0 && !weaponSwing))) {
+        return { rawDamage: 0, hpDamage: 0, shieldAbsorbed: 0 };
+    }
     const type = String(input.type || "Taijutsu");
     const attackerCharacter = input.attacker.character ?? {};
     const defenderCharacter = input.target.character ?? {};
-    const attackerStats = (attackerCharacter.stats as Record<string, unknown> | undefined) ?? {};
-    const defenderStats = (defenderCharacter.stats as Record<string, unknown> | undefined) ?? {};
-    const offense = combatComposite(attackerStats, type, true);
-    const defense = combatComposite(defenderStats, type, false);
-    const statFactor = Math.max(0.35, Math.min(1.85, 1 + ((offense - defense) / 5000) * 0.85));
+    const rankLevel = combatLevel(attackerCharacter);
     const masteryRows = Array.isArray(attackerCharacter.jutsuMastery)
         ? attackerCharacter.jutsuMastery as Array<{ jutsuId?: unknown; level?: unknown }>
         : [];
-    const masteryRow = masteryRows.find(row => String(row.jutsuId ?? "") === String(input.actionId ?? ""));
-    // A weapon cannot be trained, so the server resolves a swing's EP and Pierce
-    // at the highest mastery the wielder's rank allows (api/pvp/move.ts
-    // damageMasteryFor): EP means the same thing on a weapon and a jutsu.
-    const rankLevel = attackerCharacter.rankedFormatCombat === true ? 100 : Number(attackerCharacter.level) || 1;
-    const mastery = weaponSwing ? jutsuLevelCapForLevel(rankLevel)
-        : masteryRow ? Math.max(0, Math.min(50, Number(masteryRow.level) || 0)) : 0;
+    const masteryRow = masteryRows.find(row => row.jutsuId === input.actionId);
+    const cap = jutsuLevelCapForLevel(rankLevel);
+    const mastery = weaponSwing ? cap : Math.min(cap, Math.max(0, Number(masteryRow?.level) || 0));
+    const baseOffense = combatComposite(attackerCharacter, type, true);
+    // Pierce uses capped base offense, even while temporary buffs are active.
     if (input.pierce) {
-        // Pierce ignores every damage modifier, including guard.
-        const apFactor = Math.max(0.5, (Number(input.ap) || 60) / 60);
-        const masteryFactor = 1 + mastery * 0.005;
-        const rawDamage = Math.floor(Math.max(100, Math.min(900, offense * 0.35 * apFactor * masteryFactor)));
+        const rawDamage = pvpPierceTrueDamage(baseOffense, input.ap ?? 40, mastery);
         return { rawDamage, hpDamage: rawDamage, shieldAbsorbed: 0 };
     }
-    const masteryFraction = 0.3 + 0.7 * (mastery / 50);
-    const scaledEp = (effectPower + 10) * masteryFraction;
-    const ownedElements = [
-        ...(Array.isArray(attackerCharacter.elements) ? attackerCharacter.elements : []),
-        attackerCharacter.element,
-    ].map(element => String(element ?? "").trim().toLowerCase());
-    const weaponOwnsElement = Boolean(input.weaponElement)
-        && ownedElements.includes(String(input.weaponElement).trim().toLowerCase());
-    const bloodline = weaponSwing && !weaponOwnsElement
-        ? 1 : Math.max(0, Number(attackerCharacter.bloodlineMult) || 1);
-    const item = 1 + Math.max(0, Number(attackerCharacter.itemDamagePct) || 0) / 100;
-    const partyScale = Math.max(0, Number(attackerCharacter.towerDmgScale) || 1);
-    const biome = String(input.biome ?? "central");
-    const terrain = (biome === "forest" && type === "Taijutsu")
-        || (biome === "snow" && type === "Bukijutsu")
-        || (biome === "volcano" && type === "Ninjutsu")
-        || (biome === "shadow" && type === "Genjutsu") ? 1.1 : 1;
     const isActive = (status: { activeRound?: number; inactiveRound?: number }) => input.round === undefined
         || ((status.activeRound === undefined || status.activeRound <= input.round)
             && (status.inactiveRound === undefined || status.inactiveRound > input.round));
@@ -157,26 +152,49 @@ export function estimateTowerActionDamage(input: {
     if (attackerStatuses.some(status => status.source === "item-smoke-bomb")) {
         return { rawDamage: 0, hpDamage: 0, shieldAbsorbed: 0 };
     }
+    const offense = baseOffense + 2 * generalsBonusFromStatuses(attackerStatuses)
+        + (type === "Any" ? 0 : disciplineBonusFromStatuses(attackerStatuses, type));
+    const defense = combatComposite(defenderCharacter, type, false) + 2 * generalsBonusFromStatuses(targetStatuses);
+    const statFactor = Math.max(0.35, Math.min(1.85, 1 + ((offense - defense) / (2 * MAX_STAT)) * 0.85));
+    const scaledEp = (effectPower + JUTSU_MAX_LEVEL * 0.2) * masteryDamageFrac(mastery);
+    const ownedElements = [
+        ...(Array.isArray(attackerCharacter.elements) ? attackerCharacter.elements : []),
+        attackerCharacter.element,
+    ].map(element => String(element ?? "").trim().toLowerCase());
+    const weaponOwnsElement = Boolean(input.weaponElement)
+        && ownedElements.includes(String(input.weaponElement).trim().toLowerCase());
+    const sealed = attackerStatuses.some(status => statusMatchesName(status, "Bloodline Seal"));
+    const bloodline = sealed || (weaponSwing && !weaponOwnsElement)
+        ? 1 : Math.max(1, Number(attackerCharacter.bloodlineMult) || 1);
+    const item = 1 + Math.max(0, Number(attackerCharacter.itemDamagePct) || 0) / 100;
+    const partyScale = Math.max(0, Number(attackerCharacter.towerDmgScale ?? 1) || 0);
+    const biome = String(input.biome ?? "central");
+    const terrain = (biome === "forest" && type === "Taijutsu")
+        || (biome === "snow" && type === "Bukijutsu")
+        || (biome === "volcano" && type === "Ninjutsu")
+        || (biome === "shadow" && type === "Genjutsu") ? 1.1 : 1;
+    const home = attackerCharacter.homeTerrainType === type ? 1.1 : 1;
     const attackPill = attackerStatuses.some(status => status.source === "item-attack-pill") ? 1.15 : 1;
     const defensePill = targetStatuses.some(status => status.source === "item-defense-pill") ? 0.85 : 1;
-    const rawAmp = [...attackerStatuses.filter(status => status.name === "Increase Damage Given" && status.source !== "item-attack-pill"),
-        ...targetStatuses.filter(status => status.name === "Increase Damage Taken" || status.name === "Ignition")]
-        .reduce((total, status) => total + Math.max(0, Number(status.percent) || 0) / 100, 0);
-    const amp = rawAmp > 0 ? 1 + rawAmp / (rawAmp + 0.5) : 1;
+    const amp = pvpAmpMultiplier(attackerStatuses.filter(status => status.source !== "item-attack-pill"), targetStatuses);
     const authoredArmor = defenderCharacter.armorRawDR;
-    const armorFactor = Math.min(1, Math.max(0.25, Number(defenderCharacter.armorFactor) || 1));
+    const armorFactor = Math.min(1, Math.max(0.25, Number(defenderCharacter.armorFactor ?? 1)));
     const rawArmor = authoredArmor != null
         ? Math.min(1.5, Math.max(0, Number(authoredArmor) || 0))
         : Math.max(0, 1 - armorFactor);
-    const rawStatusDr = [...attackerStatuses.filter(status => status.name === "Decrease Damage Given" && status.source !== "item-smoke-bomb"),
-        ...targetStatuses.filter(status => status.name === "Decrease Damage Taken" && status.source !== "item-defense-pill")]
-        .reduce((total, status) => total + Math.max(0, Number(status.percent) || 0) / 100, 0);
-    const rawDr = rawArmor + rawStatusDr;
-    const effectiveDr = rawDr > 0 ? rawDr / (rawDr + 0.5) : 0;
+    const rawDr = rawArmor + Math.max(0, pvpStatusDr(attackerStatuses, targetStatuses.filter(status => status.source !== "item-defense-pill")));
+    const effectiveDr = rawDr > 0 ? rawDr / (rawDr + K_DR_PVE) : 0;
     const guardMitigation = Math.min(0.5, Math.max(0, Number(defenderCharacter.guardDefensePct) || 0) / 100);
-    // A weapon's strength is its EP; like the server, no extra per-swing multiplier.
-    const rawDamage = Math.max(0, Math.floor(scaledEp * 32 * statFactor * terrain * bloodline * item * partyScale * amp * (1 - effectiveDr) * (1 - guardMitigation) * attackPill * defensePill * (input.bossIncomingMultiplier ?? 1)));
-    const shieldAbsorbed = Math.min(Math.max(0, Number(input.target.shield) || 0), rawDamage);
+    const elderMitigation = Math.min(1, Math.max(0, Number(defenderCharacter.elderWarDefensePct) || 0)) / 100;
+    // Keep each integer step so even a one-point gap at the shield is visible.
+    const base = Math.floor(scaledEp * EP_MULTIPLIER_PVE * statFactor * (input.bossIncomingMultiplier ?? 1)
+        * terrain * home * bloodline * item * partyScale);
+    const hit = Math.floor(base * (1 - effectiveDr) * amp);
+    const guarded = Math.floor(hit * (1 - guardMitigation));
+    const reduced = Math.floor(guarded * (1 - elderMitigation));
+    const rawDamage = Math.max(0, Math.floor(reduced * attackPill * defensePill));
+    const availableShield = Math.max(0, Math.min(5_000, input.target.maxHp, Number(input.target.shield) || 0));
+    const shieldAbsorbed = Math.min(availableShield, rawDamage);
     return { rawDamage, hpDamage: Math.max(0, rawDamage - shieldAbsorbed), shieldAbsorbed };
 }
 

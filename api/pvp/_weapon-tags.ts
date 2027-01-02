@@ -20,7 +20,7 @@
 import { ITEM_CATALOG } from './_item-catalog.js';
 import { CAPPED_AMP_TAGS, TAG_ALIASES } from './_tags.js';
 import { isForgedNamedWeaponId } from '../../shared/named-forge-roll.js';
-import { parseMintedGearId, SCHEMATIC_WEAPONS } from '../../shared/schematic-roll.js';
+import { mintedWeaponShield } from '../../shared/schematic-roll.js';
 import {
     drainTick,
     healAmountForMastery,
@@ -50,13 +50,8 @@ export type CatalogWeaponFlat = Partial<Record<'Heal' | 'Shield', number>>;
 export function catalogWeaponFlatTags(itemId: unknown, definition?: { weaponEffect?: unknown; weaponEffectValue?: unknown } | null): CatalogWeaponFlat | undefined {
     // A schematic-built weapon is not in the catalog: its Shield is the amount
     // it rolled, held to its tier's range by the tier in its server-minted id.
-    const minted = parseMintedGearId(itemId);
-    if (minted) {
-        const range = minted.kind === 'weapon' ? SCHEMATIC_WEAPONS[minted.tier].shield : null;
-        const rolled = Number(definition?.weaponEffectValue);
-        if (!range || definition?.weaponEffect !== 'Shield' || !(rolled > 0)) return undefined;
-        return { Shield: Math.min(SHIELD_FLAT, range.max, Math.max(range.min, Math.floor(rolled))) };
-    }
+    const amount = mintedWeaponShield(itemId, definition?.weaponEffect, definition?.weaponEffectValue);
+    if (amount != null) return { Shield: Math.min(SHIELD_FLAT, amount) };
     const item = typeof itemId === 'string' ? ITEM_CATALOG[itemId] : undefined;
     const tag = item?.weaponEffect;
     const value = Number(item?.weaponEffectValue);

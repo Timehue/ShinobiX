@@ -1465,7 +1465,7 @@ function endTurn(session: PvpSession): PvpSession {
     if (dots.fighter.hp <= 0) {
         return checkWinner({ ...s, log: [...s.log, ...lines], ...fxPatch });
     }
-    if (roundAdvanced) lines.push(`--- Round ${newRound} ---`);
+    if (roundAdvanced && newRound <= MAX_ROUNDS) lines.push(`--- Round ${newRound} ---`);
 
     // The closer just consumed the match's 50th and final player-turn. Resolve
     // the timeout before granting the opener any round-26 ground pulse, regen,
@@ -1624,7 +1624,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // NOTE: biome and weather* are intentionally NOT read from the body —
         // they were a trust-the-client hole. We pull them from the session
         // that was sealed at create time.
-        const { battleId, role, action, tile, jutsuId, itemId, itemName, moveToken } = body as {
+        const { battleId, role, action, tile, jutsuId, itemId, itemName, moveToken, expectedRevision } = body as {
             battleId?: string;
             role?: string;
             action?: string;
@@ -1634,6 +1634,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             itemName?: string;
             auto?: boolean;  // true when the client's 45s round timer fired
             moveToken?: string;  // client-generated UUID for idempotency
+            expectedRevision?: number;  // turn state shown when the fighter chose this move
         };
         if (!battleId || !role || !action) return res.status(400).json({ error: 'Missing battleId, role, or action' });
         if (role !== 'p1' && role !== 'p2') return res.status(400).json({ error: 'Invalid PvP role.' });
@@ -1874,6 +1875,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return finishUnavailable(409, 'This ranked match ended as a season-close no-contest.');
                 }
                 if (session.status === 'done') return finishTerminal(session);
+                // A request can arrive a full turn late, with the same role
+                // active again. Known tokens were recovered above, under the
+                // lock. Reject a new move made against an older board without
+                // spending AP or recording that move. Older clients omit this.
+                if (expectedRevision !== undefined && expectedRevision !== (session.stateRevision ?? 0)) {
+                    return finish(withRejected(session, 'The battle advanced. Check the board and choose your action again.'));
+                }
             }
             if (session.activePlayer !== role && action !== 'claim-afk-win' && action !== 'join') {
                 return finish(withRejected(session, 'It is no longer your turn.'));

@@ -1,15 +1,16 @@
+import { playerSlug as accountSlug } from "../lib/utils";
 import type { ClanBossPartyEnvelope, ClanBossPartyView } from "../../../shared/clan-boss-operation";
 
 export type ClanBossPartyAction = (action: string, extras?: { target?: string; visibility?: "public" | "private"; ping?: string }) => void;
 
-function PartySummary({ party, actionLabel, onAction }: { party: ClanBossPartyView; actionLabel: string; onAction: () => void }) {
+function PartySummary({ party, actionLabel, busy, onAction }: { party: ClanBossPartyView; actionLabel: string; busy: boolean; onAction: () => void }) {
     return (
         <div className="operation-finder-row">
             <div>
                 <strong>{party.members.length}/4 shinobi</strong>
                 <span>{party.members.map((member) => member.displayName).join(", ")}</span>
             </div>
-            <button type="button" onClick={onAction}>{actionLabel}</button>
+            <button type="button" disabled={busy} onClick={onAction}>{actionLabel}</button>
         </div>
     );
 }
@@ -42,8 +43,8 @@ export function ClanBossPartyLobby({
                         <h5>Invitations</h5>
                         {envelope.invitations.map((invite) => (
                             <div className="operation-invite-row" key={invite.id}>
-                                <PartySummary party={invite} actionLabel="Accept" onAction={() => onAction("join", { target: invite.id })} />
-                                <button type="button" className="operation-link-button" onClick={() => onAction("decline", { target: invite.id })}>Decline</button>
+                                <PartySummary busy={busy} party={invite} actionLabel="Accept" onAction={() => onAction("join", { target: invite.id })} />
+                                <button type="button" className="operation-link-button" disabled={busy} onClick={() => onAction("decline", { target: invite.id })}>Decline</button>
                             </div>
                         ))}
                     </div>
@@ -51,7 +52,7 @@ export function ClanBossPartyLobby({
                 {envelope.publicParties.length > 0 ? (
                     <div className="operation-finder-list">
                         <h5>Clan Finder</h5>
-                        {envelope.publicParties.map((candidate) => <PartySummary key={candidate.id} party={candidate} actionLabel="Join" onAction={() => onAction("join", { target: candidate.id })} />)}
+                        {envelope.publicParties.map((candidate) => <PartySummary busy={busy} key={candidate.id} party={candidate} actionLabel="Join" onAction={() => onAction("join", { target: candidate.id })} />)}
                     </div>
                 ) : <p className="operation-empty">No public clan parties are waiting. Create a party or ask a clanmate to start one.</p>}
                 <div className="operation-create-actions">
@@ -67,8 +68,8 @@ export function ClanBossPartyLobby({
     const leader = party.members.find((member) => member.slug === party.leaderSlug);
     const isPreStart = party.status === "forming" || party.status === "queued";
     const availableInvites = clanmates.filter((name) => {
-        const slug = name.toLowerCase().replace(/[^a-z0-9]/g, "");
-        return !party.members.some((member) => member.slug === slug) && !party.invitedSlugs.includes(slug);
+        const slug = accountSlug(name);
+        return !!slug && !party.members.some((member) => member.slug === slug) && !party.invitedSlugs.includes(slug);
     }).slice(0, 12);
 
     return (
@@ -91,8 +92,8 @@ export function ClanBossPartyLobby({
                         <span className={`operation-ready is-${member.ready ? "ready" : "not-ready"}`}>{member.ready ? "Ready" : "Not ready"}</span>
                         {isLeader && member.slug !== playerSlug && isPreStart ? (
                             <div className="operation-member-actions">
-                                <button type="button" onClick={() => onAction("transfer", { target: member.slug })}>Make leader</button>
-                                <button type="button" onClick={() => onAction("kick", { target: member.slug })}>Remove</button>
+                                <button type="button" disabled={busy} onClick={() => onAction("transfer", { target: member.slug })}>Make leader</button>
+                                <button type="button" disabled={busy} onClick={() => onAction("kick", { target: member.slug })}>Remove</button>
                             </div>
                         ) : null}
                     </div>
@@ -103,7 +104,7 @@ export function ClanBossPartyLobby({
 
             {isLeader && party.members.length < 4 && party.status === "forming" && availableInvites.length > 0 ? (
                 <div className="operation-invite-grid" role="group" aria-label="Invite clanmates">
-                    {availableInvites.map((name) => <button type="button" key={name} onClick={() => onAction("invite", { target: name })}>Invite {name}</button>)}
+                    {availableInvites.map((name) => <button type="button" key={name} disabled={busy} onClick={() => onAction("invite", { target: name })}>Invite {name}</button>)}
                 </div>
             ) : null}
 

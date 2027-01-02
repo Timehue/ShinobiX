@@ -219,3 +219,50 @@ test("stashing an open battle tells a contest screen that is already showing to 
         delete (globalThis as { window?: unknown }).window;
     }
 });
+
+test("an unknown contest never opens an undefined battle screen", () => {
+    const unknown = contest({ winCondition: "unknown" as SectorWarContestView["winCondition"] });
+    assert.equal(attack({ contest: unknown }).kind, "combat");
+    assert.equal(viewerSectorContest(unknown, 12, "Leaf Village", NOW), null);
+    assert.equal(sectorContestEntryFor(unknown, 12, "Leaf Village", NOW).kind, "combat");
+});
+
+
+test("a full tab still opens the selected sector, and a late exit cannot erase the newer battle", async t => {
+    const { readSectorSelection, clearSectorSelection } = await import("./sector-selection");
+    const { stashedContestIsGarrison } = await import("./sector-war-engagement");
+    const key = "sectorWarCard.v1";
+    store.clear();
+    store.set(key, JSON.stringify({ sectorWarId: "old" }));
+    store.set(contestBackKey(key), "worldMap");
+    const failedWrite = t.mock.method(sessionStorage, "setItem", () => { throw new Error("full"); });
+    const failedClear = t.mock.method(sessionStorage, "removeItem", () => { throw new Error("read-only"); });
+    const entry = attack();
+    assert.ok(entry.kind === "contest");
+    assert.equal(beginSectorContest(entry, "villageWarMap", { garrison: true }), "sectorCard");
+    const old = readSectorSelection(key)!;
+    assert.deepEqual(JSON.parse(old), { sectorWarId: entry.contestId, garrison: true });
+    assert.equal(stashedContestBackScreen(key, "villageWarMap"), "villageWarMap");
+    assert.equal(stashedContestIsGarrison(key), true);
+    for (const kind of ["pet", "card"] as const) {
+        const stash = kind === "card" ? key : "sectorWarPet.v1";
+        beginOpenSectorBattle({ kind, sectorWarId: "new", engageId: ENGAGE_ID }, "worldMap");
+        clearSectorSelection(stash, old);
+        assert.deepEqual(JSON.parse(readSectorSelection(stash)!), { sectorWarId: "new", engageId: ENGAGE_ID });
+        assert.equal(stashedContestBackScreen(stash, "villageWarMap"), "worldMap");
+        assert.equal(stashedContestIsGarrison(stash), false);
+        assert.equal(stashedOpenBattleId(stash), ENGAGE_ID);
+        clearSectorSelection(stash, readSectorSelection(stash)!);
+        assert.equal(readSectorSelection(stash), null);
+        assert.equal(stashedOpenBattleId(stash), "");
+    }
+    failedWrite.mock.restore();
+    failedClear.mock.restore();
+    for (const kind of ["pet", "card"] as const) {
+        const stash = kind === "card" ? key : "sectorWarPet.v1";
+        beginOpenSectorBattle({ kind, sectorWarId: "restored", engageId: ENGAGE_ID }, "villageWarMap");
+        assert.equal(readSectorSelection(stash), store.get(stash));
+        assert.equal(JSON.parse(store.get(stash)!).sectorWarId, "restored");
+        assert.equal(stashedContestBackScreen(stash, "villageWarMap"), "villageWarMap");
+    }
+});

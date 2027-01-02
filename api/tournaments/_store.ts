@@ -4,7 +4,7 @@ import { kv } from '../_storage.js';
 import { isIncapacitated } from '../_elapsed-state.js';
 import { withKvLock, LockContendedError } from '../_lock.js';
 import type { Tournament, TournamentEntry, TournamentMatch } from '../../shared/tournaments.js';
-import { advanceBracket, matchSeed, openBracket, resolveNoShow } from './_bracket.js';
+import { TOURNAMENT_KEY, advanceBracket, matchSeed, openBracket, resolveNoShow } from './_bracket.js';
 import { createTowerPvpMatch, activateReadyTowerPvpMatch, bumpTowerPvpVersion, type TowerPvpFighterSeed, type StoredTowerPvpMatch } from '../towers/_pvp-session.js';
 import { readTowerPvpMatch, writeTowerPvpMatch, withTowerPvpMatchMutation, releaseTerminalTowerPvpLeases } from '../towers/_pvp-store.js';
 import { towerPvpState } from '../towers/_pvp-lifecycle.js';
@@ -13,9 +13,9 @@ import { resolvePvpPetDuel } from '../pet/_pvp-duel.js';
 import type { Pet } from '../_pet-sim/pet-types.js';
 import type { ShowdownReplayScript } from '../../shared/pet-showdown-contract.js';
 import { awardCoastBracket } from '../coast/_bracket-prize.js';
-import { openTournamentCardDuel, readTournamentCardDuel, tournamentCardMatchId } from '../card-clash/_tournament-duel.js';
+import { openTournamentCardDuel, publishedTournamentCardDuel, readTournamentCardDuel, tournamentCardMatchId } from '../card-clash/_tournament-duel.js';
 
-export const TOURNAMENT_KEY = 'game:tournaments:current';
+export { TOURNAMENT_KEY };
 export const loadoutKey = (eventId: string, playerId: string) => `game:tournaments:loadout:${eventId}:${playerId}`;
 export const replayKey = (id: string) => `game:tournaments:replay:${id}`;
 export const readTournament = () => kv.get<Tournament>(TOURNAMENT_KEY);
@@ -27,10 +27,19 @@ export function matchMembers(event: Tournament, match: TournamentMatch): string[
 }
 /** A tile-card round: the duel's winner, or at the round deadline more life points, a no-show, or the seed. */
 async function applyCardResult(event: Tournament, match: TournamentMatch, now: number): Promise<boolean> {
-    if (!match.cardMatchId) return false;
     const a = event.entries.find(e => e.id === match.a)?.members[0]?.id, b = event.entries.find(e => e.id === match.b)?.members[0]?.id;
+    if (match.status === 'waiting') {
+        // A stored pair can outlive an interrupted bracket write. Conversely a
+        // waiting row from an earlier release may name a duel that never opened.
+        if (!a || !b || !match.ready.includes(a) || !match.ready.includes(b)) return false;
+        const published = await publishedTournamentCardDuel({ eventId: event.id, bracketMatchId: match.id }, a, b);
+        if (!published) { delete match.cardMatchId; return false; }
+        match.cardMatchId = published;
+        match.status = 'active';
+    }
+    if (!match.cardMatchId) return false;
     const seeded = matchSeed(match.id) % 2 === 0 ? match.a : match.b;
-    const result = await readTournamentCardDuel(match.cardMatchId, now);
+    const result = await readTournamentCardDuel(match.cardMatchId, now, match.endsAt);
     if (result.status === 'done') {
         match.winner = result.winner === a ? match.a : result.winner === b ? match.b : seeded;
         match.status = 'done'; match.reason = result.winner === 'draw' ? 'Draw decided by bracket seed' : 'Duel result';
@@ -81,9 +90,10 @@ async function startMatch(event: Tournament, match: TournamentMatch, now: number
     }
     if (event.mode === 'card') {
         // The duel is a Chronicle showdown; the card screen opens it with this id.
-        match.cardMatchId = tournamentCardMatchId(match.id);
-        await openTournamentCardDuel({ matchId: match.cardMatchId, a: a.members[0]!.id, b: b.members[0]!.id,
+        const matchId = tournamentCardMatchId(match.id);
+        await openTournamentCardDuel({ matchId, a: a.members[0]!.id, b: b.members[0]!.id,
             binding: { eventId: event.id, bracketMatchId: match.id }, endsAt: match.endsAt, now });
+        match.cardMatchId = matchId;
         match.status = 'active';
         return;
     }

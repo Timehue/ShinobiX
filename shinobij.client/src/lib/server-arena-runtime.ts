@@ -117,6 +117,7 @@ export type ServerArenaSession = {
     expedition?: import('../../../shared/expedition-combat').ExpeditionCombat;
     hollowGateTelegraph?: import('../../../shared/hollow-gate-telegraph').HollowGateTelegraph;
     hollowGateRoundLimit?: number;
+    soloRoundLimit?: number;
     /** A transforming boss's sealed form state; the screen derives its view from it. */
     bossForms?: import('../../../shared/boss-transformations').BossTransformationState;
     /** A quest boss's Hold: it cannot fall until the quest tool breaks this. */

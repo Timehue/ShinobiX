@@ -71,7 +71,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     try {
         const isGet = req.method === 'GET';
-        const body = isGet ? {} : (typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {})) as Record<string, unknown>;
+        const body: Record<string, unknown> = isGet ? {} : (typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {})) as Record<string, unknown>;
         const playerName = safeName(String(isGet ? (req.query.playerName ?? '') : ((body as Record<string, unknown>).playerName ?? '')));
         if (!playerName) return res.status(400).json({ error: 'Missing playerName.' });
 
@@ -129,6 +129,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (req.method !== 'POST') return res.status(405).end();
         if (!identity.admin && !(await enforceRateLimitKv(req, res, 'weekly-board-claim', 30, 60_000, identity.name))) return;
 
+        const weekChanged = { reason: 'week-changed', error: 'A new week has started. Check the new board before claiming.' };
+        if (body.weekKey !== undefined && body.weekKey !== wk) {
+            return res.status(409).json(weekChanged);
+        }
         const missionId = typeof (body as Record<string, unknown>).missionId === 'string'
             ? (body as Record<string, unknown>).missionId as string
             : '';
@@ -142,6 +146,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             committed = await mutatePlayerSave<Reply>(playerName, async ({ character: char }) => {
                 const eligibilityContext = await missionEligibilityContextFor(char, now);
                 let record = await kv.get<WeeklyRecord>(key);
+                // A save lock or a slow board read can straddle the Monday reset.
+                if (weekKey(Date.now()) !== wk) return answer(char, { status: 409, body: weekChanged });
                 if (!record) record = { baseline: snapshotCounters(char), claimed: [] };
                 const board = resolveWeeklyBoardForRecord(wk, char, record, eligibilityContext);
                 const mission: WeeklyMission | undefined = board.find((m) => m.id === missionId);
@@ -207,7 +213,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(committed.status).json({ error: committed.error });
         }
         const out = committed.value;
-        if (out.status === 200) out.body._saveVersion = committed._saveVersion;
+        if (out.status === 200) {
+            out.body.weekKey = wk;
+            out.body.missionId = missionId;
+            out.body.character = committed.character;
+            out.body._saveVersion = committed._saveVersion;
+        }
 
         if (out.status === 200 && out.body.ok && !out.body.alreadyClaimed) {
             await kv.set(`audit:weekly-board:${now}`, { ts: now, player: playerName, wk, missionId: out.body.missionId, reward: out.body.reward }, { ex: 30 * 24 * 60 * 60 }).catch(() => undefined);

@@ -1,7 +1,7 @@
 import { creditElderWinDeltas } from '../../shared/elder-elections.js';
 import { recordFirstContractActivity } from '../../shared/first-contract.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
-import { addClanContrib, nextMissionTotal } from '../_clan-contrib-month.js';
+import { markLifetimeMissionFields } from '../../shared/mission-counters.js';
 import { kv } from '../_storage.js';
 import { safeName, mergePreservingImages, cors } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
@@ -9,7 +9,6 @@ import { enforceRateLimit } from '../_ratelimit.js';
 import { recordEraCampaignEvidence } from '../_era-campaign.js';
 import { withKvLock } from '../_lock.js';
 import { applyDerivedLevel } from '../_xp-engine.js';
-import { advanceLastDailyReset } from '../_daily-reset-stamp.js';
 import { randomInt } from 'node:crypto';
 import { ACADEMY_LEVEL_FLOORS, grantAcademyLevelFloor } from '../_tutorial-progression.js';
 import { combinedStatBoost } from '../_stat-growth.js';
@@ -23,6 +22,7 @@ import {
     reportNewbieEvent,
     utcDateKey,
 } from './_progress.js';
+import { markDailyAiKillFields } from '../_daily-reset-stamp.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
 import { clanBoostMultiplier, combineBoosts } from '../clan/_clan-boost.js';
@@ -38,7 +38,7 @@ import {
     bumpEraContributionOnce,
 } from '../_era.js';
 import {
-    cleanMissionProgressReceipt,
+    fieldProgressForRun,
     missionProgressReceiptKey,
     validateMissionProgressReceipt,
 } from './_mission-progress-receipt.js';
@@ -52,6 +52,8 @@ import {
     APEX_REWARD,
     APEX_STAT_POINTS,
     apexClaimableWeeks,
+    apexMissionReceipt,
+    appendMissionReceipt,
     apexClaimedThisWeek,
     apexKillReceiptKey,
     canTakeApex,
@@ -82,6 +84,7 @@ import {
     grantItemsToCharacter,
     type CurrencyKey,
 } from './_mission-catalog.js';
+import { REPEATABLE_HUNT_RUN_PREFIX } from './_hunt-trail.js';
 import {
     MISSION_COMBAT_SESSION_TTL_MS,
     missionCombatActiveKey,
@@ -147,8 +150,6 @@ import { serverFieldMissionRun, withoutServerFieldMissionRun } from './_field-tr
 // Unknown / creator-authored mission ids are not paid here. Rewarded missions
 // must be in the server catalog so eligibility and payout are authoritative.
 
-const monthKeyOf = (): string => new Date().toISOString().slice(0, 7);
-
 function betaEventForMissionType(missionType: string): BetaMetricEvent {
     if (missionType === 'hunt') return 'hunt.claimed';
     if (missionType === 'academy-trial') return 'academy.trial.claimed';
@@ -170,6 +171,7 @@ export function legacyMissionProgressSpec(
     missionId: string,
     todayKey: string,
     character: Record<string, unknown> | null | undefined,
+    settledReceipt?: string,
 ): LegacyMissionProgressSpec | null {
     if (!character) return null;
     if (missionType === 'field' || missionType === 'hunt') {
@@ -199,9 +201,15 @@ export function legacyMissionProgressSpec(
         };
     }
     if (missionType === 'apex') {
-        const week = typeof character.apexWeekClaimed === 'string'
+        // A grace payment can follow a newer payment, including on the same
+        // day. Use the exact saved receipt for delivery and the last on retry.
+        const proofs = Array.isArray(character.claimedServerMissions)
+            ? character.claimedServerMissions.filter((id): id is string => typeof id === 'string' && /^apex:\d{4}-W\d{2}$/.test(id))
+            : [];
+        const proof = settledReceipt && proofs.includes(settledReceipt) ? settledReceipt : proofs.at(-1);
+        const week = proof?.slice(5) ?? (typeof character.apexWeekClaimed === 'string'
             ? character.apexWeekClaimed.trim().slice(0, 32)
-            : '';
+            : '');
         if (!week) return null;
         return {
             receiptId: `mission:apex:${week}`,
@@ -253,6 +261,7 @@ type ClaimOutcome =
         clientFallback?: boolean;
         error?: string;
         requiredLevel?: number;
+        requiredRank?: string;
         playerLevel?: number;
         requiredSystem?: string;
         requiredProfession?: string;
@@ -344,6 +353,7 @@ function eligibilityFailure(check: MissionEligibilityResult): Extract<ClaimOutco
         reason: String(body.reason ?? 'not-yet-unlocked'),
         error: String(body.error ?? 'mission_not_eligible'),
         requiredLevel: body.requiredLevel,
+        requiredRank: body.requiredRank,
         playerLevel: body.playerLevel,
         requiredSystem: body.requiredSystem,
         requiredProfession: body.requiredProfession,
@@ -735,6 +745,7 @@ async function applyReservedCombatMissionPayout(params: {
         ...applyCurrencyRewardFields(next, reward.currency as Partial<Record<CurrencyKey, number>>),
     };
 
+    const settlementDay = utcDateKey(new Date(settlement.settledAt));
     const aiId = settlement.result.combat.aiProfileId;
     const defeated = Array.isArray(next.defeatedAiIds) ? next.defeatedAiIds as string[] : [];
     const aiKills = next.aiKills && typeof next.aiKills === 'object'
@@ -746,7 +757,7 @@ async function applyReservedCombatMissionPayout(params: {
     next = {
         ...next,
         totalAiKills: Number(next.totalAiKills ?? 0) + 1,
-        dailyAiKills: Number(next.dailyAiKills ?? 0) + 1,
+        ...markDailyAiKillFields(next, settlementDay),
         defeatedAiIds: defeated.includes(aiId) ? defeated : [...defeated, aiId],
         aiKills: { ...aiKills, [aiId]: Number(aiKills[aiId] ?? 0) + 1 },
         // The mission-scoped pending flag stays live until every run-bound post
@@ -756,33 +767,10 @@ async function applyReservedCombatMissionPayout(params: {
             ? pending
             : [...pending, settlement.missionId],
     };
-    const settlementDate = new Date(settlement.settledAt);
-    const settlementDay = utcDateKey(settlementDate);
-    const settlementMonth = settlementDate.toISOString().slice(0, 7);
-    const currentDailyDay = typeof next.lastDailyReset === 'string' ? next.lastDailyReset : '';
-    next = {
-        ...next,
-        totalMissionsCompleted: nextMissionTotal(next),
-        // A settlement from an earlier day than the stored stamp counts toward
-        // no day. Otherwise it may roll the day, and then the other counters
-        // keyed to lastDailyReset are zeroed with it (api/_daily-reset-stamp.ts).
-        ...(currentDailyDay > settlementDay
-            ? {}
-            : {
-                ...advanceLastDailyReset(next, settlementDay),
-                dailyMissionsCompleted: currentDailyDay === settlementDay
-                    ? Number(next.dailyMissionsCompleted ?? 0) + 1
-                    : 1,
-                lastDailyReset: settlementDay,
-            }),
-        // A settlement from an earlier month than the stored stamp counts toward
-        // no month (addClanContrib returns nothing); a newer month zeroes ALL
-        // three counters before adding (api/_clan-contrib-month.ts).
-        ...addClanContrib(next, 'clanMissionContrib', settlementMonth),
-    };
+    next = { ...next, ...markMissionCompletedFields(next, settlementDay) };
     next = recordPetBreedingProgress(next, {
         kind: 'mission-complete',
-        receipt: `mission:${settlementDay}:combat:${settlement.missionId}`,
+        receipt: `mission:combat:${settlement.runId}`,
     }).character as SaveChar;
     next = recordFirstContractActivity(next, 'combat', { kind: 'combat-claim' });
     next = appendCombatMissionClaimSettlement(next, settlement);
@@ -851,8 +839,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!enforceRateLimit(req, res, 'claim-mission', 5, 10_000, identity.admin ? playerName : identity.name)) return;
 
         const saveKey = `save:${playerName}`;
-        const todayKey = utcDateKey();
-        const monthKey = monthKeyOf();
         // Timed boost event (api/_boost-event.ts): read once, before the save
         // lock. Fails neutral (1) when no event is running or storage is down.
         const growthEventBoost = await boostMultiplier('growth');
@@ -864,8 +850,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // A lost commit race (writeSaveProjected) re-runs the whole block once:
         // it re-reads the save, and every receipt is deleted only after the
         // write, so the re-run claims exactly once.
+        let todayKey = '';
         const outcome = await retryOnSaveVersionConflict(() => withKvLock<ClaimOutcome>(saveKey, async () => {
             const record = await kv.get<Record<string, unknown>>(saveKey);
+            // A queued claim can cross midnight. Use the day of the locked read for
+            // the cap, receipt, budget and any follow-up on this successful attempt.
+            const claimAt = Date.now();
+            todayKey = utcDateKey(new Date(claimAt));
+            const monthKey = todayKey.slice(0, 7);
             if (!record?.character) return { applied: false, reason: 'no-save' };
             // The idle recovery earned since the last save settles here, as
             // mutatePlayerSave does: every write below builds on it and carries
@@ -1041,11 +1033,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             let missionReceipt = `${todayKey}:${missionType}:${missionId}`;
             const claimedServerMissions = Array.isArray(char.claimedServerMissions)
-                ? (char.claimedServerMissions as unknown[]).filter((entry): entry is string => typeof entry === 'string').slice(-99)
+                ? (char.claimedServerMissions as unknown[]).filter((entry): entry is string => typeof entry === 'string')
                 : [];
-            if (missionType === 'hunt' && claimedServerMissions.includes(missionReceipt)) {
-                return { applied: false, reason: 'already-claimed-today' };
-            }
 
             const bonusPct = missionRewardBonusPct(char);
 
@@ -1155,7 +1144,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!eligibility.ok) return eligibilityFailure(eligibility);
                 if (!hasDailyMissionSlot(char, todayKey)) return { applied: false, reason: 'daily-cap' };
                 const progressKey = missionProgressReceiptKey(playerName, missionId);
-                const receipt = cleanMissionProgressReceipt(await kv.get(progressKey).catch(() => null));
+                const receipt = fieldProgressForRun(await kv.get(progressKey), playerName, missionId, fieldRun.runId);
                 const progress = validateMissionProgressReceipt(
                     receipt,
                     { playerName, missionId, missionType: 'field', mission: def, runId: fieldRun.runId },
@@ -1178,7 +1167,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // A copy with this claim's server-rolled drops (fetch-S Fate
                 // Shard); the catalog object is never mutated.
                 currencyBase = withMissionDrops(def.currencyRewards, missionDropCurrency({
-                    char, missionType: 'field', missionId, now: Date.now(), roll: () => randomInt(DROP_ROLL_SCALE),
+                    char, missionType: 'field', missionId, now: claimAt, roll: () => randomInt(DROP_ROLL_SCALE),
                 }));
                 completion = 'daily';
             } else if (missionType === 'hunt') {
@@ -1198,6 +1187,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const trail = trails[missionId] && typeof trails[missionId] === 'object' && !Array.isArray(trails[missionId])
                     ? trails[missionId] as Record<string, unknown>
                     : null;
+                // Keep the old daily receipt for recovery and for old, possibly
+                // paid trails. A fresh run still needs its own sealed victory.
+                if (claimedServerMissions.includes(missionReceipt)
+                    && (typeof trail?.runId !== 'string' || !trail.runId.startsWith(REPEATABLE_HUNT_RUN_PREFIX))) {
+                    return { applied: false, reason: 'already-claimed-today' };
+                }
                 if (!trail || trail.targetDefeated !== true
                     || typeof trail.targetProofId !== 'string' || !trail.targetProofId) {
                     return { applied: false, reason: 'missing-hunt-kill-receipt' };
@@ -1205,8 +1200,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // A hunt contract can be repeated during the daily pool. Use
                 // this server-issued kill proof as the claim identity so retries
                 // remain idempotent without treating the mission id itself as a
-                // once-per-day lock. The legacy unsuffixed marker check above
-                // still protects claims written before repeatable hunts shipped.
+                // once-per-day lock.
                 missionReceipt = `${todayKey}:hunt:${missionId}:${trail.targetProofId}`;
                 if (claimedServerMissions.includes(missionReceipt)) {
                     return { applied: false, reason: 'already-claimed-today' };
@@ -1217,7 +1211,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // A copy with this claim's server-rolled Fate Shard / Aura Stone
                 // drops; the catalog object is never mutated.
                 currencyBase = withMissionDrops(def.currencyRewards, missionDropCurrency({
-                    char, missionType: 'hunt', missionId, now: Date.now(), roll: () => randomInt(DROP_ROLL_SCALE),
+                    char, missionType: 'hunt', missionId, now: claimAt, roll: () => randomInt(DROP_ROLL_SCALE),
                 }));
                 items = def.itemRewards ?? [];
                 completion = 'hunt';
@@ -1230,11 +1224,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Settle the newest unclaimed kill among {this week, last week}.
                 // The grace week exists so a Sunday-night kill isn't voided at
                 // 00:01 Monday when the beast rotates — see _apex-contract.ts.
-                const now = new Date();
+                const now = new Date(claimAt);
                 let settledWeek = '';
                 for (const week of apexClaimableWeeks(now)) {
                     if (apexClaimedThisWeek(char, week)) continue;
-                    const receipt = await kv.get(apexKillReceiptKey(playerName, week)).catch(() => null);
+                    const receipt = await kv.get(apexKillReceiptKey(playerName, week));
                     if (receipt) { settledWeek = week; break; }
                 }
                 if (!settledWeek) return { applied: false, reason: 'missing-hunt-kill-receipt' };
@@ -1242,7 +1236,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 baseStatPoints = APEX_STAT_POINTS; // weekly capstone — outside the daily checklist, unboosted
                 currencyBase = { fateShards: APEX_REWARD.fateShards };
                 completion = 'total';
-                apexWeekToStamp = settledWeek;
+                missionReceipt = apexMissionReceipt(settledWeek);
+                const [currentWeek] = apexClaimableWeeks(now);
+                apexWeekToStamp = apexClaimedThisWeek(char, currentWeek) ? currentWeek : settledWeek;
                 apexReceiptKeyToClear = apexKillReceiptKey(playerName, settledWeek);
             } else if (missionType === 'academy-trial') {
                 // academy-trial — one-time, off the daily cap. The sealed Academy
@@ -1272,7 +1268,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 academyChecklistClaimed = true;
             }
 
-            // Field/hunt idempotency is appended to claimedServerMissions in the
+            // Field, hunt and Apex proof is appended to claimedServerMissions in the
             // same character write as the payout below. This blocks replay
             // without an external pre-reservation that could strand a reward.
 
@@ -1301,7 +1297,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // run. Anchor retries to its authoritative win day so a
                     // retry across UTC midnight cannot reserve a second day.
                     receiptId: combatToken ? `mission-combat:${combatToken.runId}` : `mission:${missionReceipt}`,
-                    eventAt: combatToken ? combatToken.wonAt : Date.now(),
+                    eventAt: combatToken ? combatToken.wonAt : claimAt,
                     requested,
                 });
                 statPointsGranted = reserved.points;
@@ -1353,7 +1349,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 next = {
                     ...next,
                     totalAiKills: Number(next.totalAiKills ?? 0) + 1,
-                    dailyAiKills: Number(next.dailyAiKills ?? 0) + 1,
+                    ...markDailyAiKillFields(next, todayKey),
                     defeatedAiIds: defeated.includes(aiId) ? defeated : [...defeated, aiId],
                     aiKills: { ...aiKills, [aiId]: Number(aiKills[aiId] ?? 0) + 1 },
                     pendingCombatMissionClaims: pending,
@@ -1365,11 +1361,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             } else if (completion === 'hunt') {
                 next = { ...next, ...markHuntCompletedFields(next, todayKey, monthKey) };
             } else if (completion === 'total') {
-                next = {
-                    ...next,
-                    ...addClanContrib(next, 'clanMissionContrib', monthKey),
-                    totalMissionsCompleted: nextMissionTotal(next),
-                };
+                next = { ...next, ...markLifetimeMissionFields(next, monthKey) };
             }
             if (academyTrialClaimed) next = {
                 ...next,
@@ -1379,12 +1371,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ...(next.onboardingStep === 'firstMission' ? { onboardingStep: 'logbook' } : {}),
             };
             if (academyChecklistClaimed) next = { ...next, academyChecklistClaimed: true };
-            // Stamp the week this Apex settled. Written INSIDE the same character
-            // write as the payout, so the purse and the once-per-week lock land
-            // atomically — a crash between them can't pay twice.
+            // Keep the current-week display stamp when settling an earlier
+            // purse. Both receipts land with the reward, before kill cleanup.
             if (apexWeekToStamp) next = { ...next, apexWeekClaimed: apexWeekToStamp };
-            if (missionType === 'field' || missionType === 'hunt') {
-                next = { ...next, claimedServerMissions: [...claimedServerMissions, missionReceipt] };
+            if (missionType === 'field' || missionType === 'hunt' || missionType === 'apex') {
+                next = { ...next, claimedServerMissions: appendMissionReceipt(
+                    claimedServerMissions, missionReceipt, char.apexWeekClaimed, new Date(claimAt),
+                ) };
             }
             if (missionType === 'hunt' && next.serverHuntTrails && typeof next.serverHuntTrails === 'object' && !Array.isArray(next.serverHuntTrails)) {
                 const trails = { ...(next.serverHuntTrails as Record<string, unknown>) };
@@ -1407,7 +1400,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             };
             next = recordPetBreedingProgress(next, {
                 kind: 'mission-complete',
-                receipt: `mission:${missionReceipt}`,
+                receipt: combatToken ? `mission:combat:${combatToken.runId}` : `mission:${missionReceipt}`,
             }).character as SaveChar;
 
             let combatSettlement: CombatMissionClaimSettlement | null = null;
@@ -1420,7 +1413,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     runId: combatToken.runId,
                     missionId: combat.missionKey,
                     rewardFingerprint: combatRewardFingerprint,
-                    settledAt: Date.now(),
+                    settledAt: claimAt,
                     result,
                     effects: { version: 1 },
                 };
@@ -1476,9 +1469,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (progressReceiptKeyToClear) {
                 await kv.del(progressReceiptKeyToClear).catch(() => 0);
             }
-            // Burn the Apex kill receipt. apexWeekClaimed above is the real lock
-            // (it is server-owned and survives), so a failed delete here cannot
-            // pay twice — this just stops a spent receipt lingering for its TTL.
+            // Paid weeks are already recorded in the save. This only trims the kill log.
             if (apexReceiptKeyToClear) {
                 await kv.del(apexReceiptKeyToClear).catch(() => 0);
             }
@@ -1595,7 +1586,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             finalCharacter = (finalRecord?.character ?? null) as Record<string, unknown> | null;
             finalSaveVersion = Number(finalRecord?._saveVersion ?? finalSaveVersion);
             if (missionType !== 'combat') {
-                const spec = legacyMissionProgressSpec(missionType, missionId, todayKey, finalCharacter);
+                const spec = legacyMissionProgressSpec(missionType, missionId, todayKey, finalCharacter, outcome.missionReceipt);
                 const shouldDeliver = missionType !== 'academy-checklist';
                 if (shouldDeliver && (!spec || !finalCharacter
                     || !(await deliverLegacyMissionProgress(playerName, spec, finalCharacter)))) {

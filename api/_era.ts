@@ -14,7 +14,7 @@
  * milestones complete — the finisher keeps their credit either way.
  * Unlock state preserves first credit; receipt-backed effects retry to completion.
  */
-import { kv } from './_storage.js';
+import { kv, type KvCasOp } from './_storage.js';
 import { withKvLock } from './_lock.js';
 import { announce, addHallEntry, ANNOUNCEMENTS_KEY, type Announcement } from './_announce.js';
 import { legacyEnabled } from './_legacy-track.js';
@@ -106,6 +106,26 @@ function legacyReceiptTotal(value: unknown): number {
 const receiptRetryDelay = (attempt: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, 5 + Math.floor(Math.random() * 20 * (attempt + 1))));
 
+async function receiptOperations(metric: EraMetric, receiptId: string, amount: number): Promise<KvCasOp[]> {
+    const receipt = receiptKey(metric, receiptId);
+    if (await kv.get(receipt) !== null) return [];
+    const sum = receiptSumKey(metric, eraReceiptShard(receiptId));
+    const current = await kv.get<unknown>(sum);
+    return [
+        { op: 'cas', key: receipt, expected: null, value: amount, ex: ERA_RECEIPT_TTL_SECONDS },
+        { op: 'cas', key: sum, expected: current ?? null, value: parseReceiptSum(current) + amount },
+    ];
+}
+
+/** For a fresh discovery settled in the same transaction as its player save. */
+export async function eraDiscoveryOperations(playerName: string, receiptId: string): Promise<KvCasOp[]> {
+    if (!legacyEnabled()) return [];
+    const id = `discovery:${playerName}:${receiptId}`.trim().slice(0, 200);
+    const old = await kv.get<unknown>(legacyReceiptHashKey('discoveries'));
+    if (old && typeof old === 'object' && !Array.isArray(old) && Object.prototype.hasOwnProperty.call(old, id)) return [];
+    return receiptOperations('discoveries', id, 1);
+}
+
 /**
  * Count `amount` for `receiptId` exactly once. Returns true once the receipt
  * is counted, whether by this call or an earlier one. Throws if the
@@ -121,17 +141,10 @@ async function addReceiptContribution(metric: EraMetric, receiptId: string, amou
         return true;
     }
     const receipt = receiptKey(metric, receiptId);
-    const sum = receiptSumKey(metric, eraReceiptShard(receiptId));
     for (let attempt = 0; attempt < ERA_RECEIPT_WRITE_ATTEMPTS; attempt++) {
         if (attempt > 0) await receiptRetryDelay(attempt);
-        if (await kv.get(receipt) !== null) return true;
-        const current = await kv.get<unknown>(sum);
-        const total = parseReceiptSum(current);
-        const committed = await kv.compareSetMany([
-            { op: 'cas', key: receipt, expected: null, value: amount, ex: ERA_RECEIPT_TTL_SECONDS },
-            { op: 'cas', key: sum, expected: current ?? null, value: total + amount },
-        ]);
-        if (committed) return true;
+        const ops = await receiptOperations(metric, receiptId, amount);
+        if (!ops.length || await kv.compareSetMany(ops)) return true;
         // Refused: either this receipt landed meanwhile (the next check
         // returns true) or another settlement moved the counter (try again).
     }
@@ -532,6 +545,10 @@ function isGatedEra(def: EraDef): boolean {
     return def.milestones.length > 0 || !!def.trigger;
 }
 
+export class EraStatusChanged extends Error {
+    constructor() { super('The Era status changed. Refresh and review it again.'); }
+}
+
 /**
  * Flip an era to unlocked and drive its once-ever side effects to completion.
  * The STATE flip is idempotent and PRESERVES existing credit (an admin cycling
@@ -546,12 +563,14 @@ export async function unlockEra(
     def: EraDef,
     credited: EraTriggerRecord | null,
     _source: 'milestone' | 'admin',
+    expectedStatus?: unknown,
 ): Promise<boolean> {
     const now = Date.now();
     let transitioned = false;
     await withKvLock(ERA_STATE_KEY, async () => {
         const state = await getEraState();
         const override = state.overrides[def.id];
+        if (expectedStatus !== undefined && expectedStatus !== effectiveStatus(def, override)) throw new EraStatusChanged();
         // Guard on EFFECTIVE status: a launch-unlocked era (I–IV) has no
         // override but is already 'unlocked', so force-unlocking it is a no-op.
         if (effectiveStatus(def, override) === 'unlocked') return;

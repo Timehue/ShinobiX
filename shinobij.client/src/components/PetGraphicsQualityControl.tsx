@@ -41,14 +41,14 @@ export function PetGraphicsQualityControl({ value, onChange, compact = false }: 
                 value={value}
                 onChange={(event) => onChange(event.currentTarget.value as PetVisualQuality)}
                 style={{
-                    width: compact ? 104 : 120,
+                    width: compact ? 88 : 120,
+                    paddingInline: compact ? 2 : undefined,
                     border: 0,
-                    outline: 0,
                     background: "var(--sj-surface-low)",
                     color: value === "high" ? "var(--sj-gold-bright)" : "var(--sj-text-secondary)",
                     font: "inherit",
-                    letterSpacing: "inherit",
-                    textTransform: "inherit",
+                    letterSpacing: compact ? "normal" : "inherit",
+                    textTransform: compact ? "none" : "inherit",
                     cursor: "pointer",
                     colorScheme: "dark",
                 } as CSSProperties}

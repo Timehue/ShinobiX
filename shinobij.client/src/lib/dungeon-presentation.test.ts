@@ -45,7 +45,9 @@ test('only start requests send the cosmetic dungeon identity', async () => {
     const realFetch = globalThis.fetch, bodies: Record<string, unknown>[] = [];
     globalThis.fetch = async (_url, init) => {
         bodies.push(JSON.parse(String(init?.body)));
-        return new Response(JSON.stringify({ character: { name: 'QA' } as Character, token: 'run12345678', _saveVersion: 2 }));
+        const activeDungeonRun = bodies.at(-1)?.action === 'start' ? { token: 'run12345678', entry: 'key' } : null;
+        return new Response(JSON.stringify({ ok: true, character: { name: 'QA', activeDungeonRun } as Character,
+            token: 'run12345678', _saveVersion: 1 + bodies.length, alreadyApplied: false }));
     };
     try {
         await mutateDungeonRunServer('QA', 'start', '', 'relic-dungeon-water');

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { breedingOddsForPets, clientPetBreedingBlocker, formatBreedingDuration, BRED_APEX_TRAIT_CHANCE_PERCENT, PET_BREEDING_MIN_LEVEL } from "./pet-breeding";
+import { noteServerTime, resetServerClock } from "./server-clock";
+import { activeClientBreedingParentIds, breedingOddsForPets, clientPetBreedingBlocker, formatBreedingDuration, BRED_APEX_TRAIT_CHANCE_PERCENT, PET_BREEDING_MIN_LEVEL } from "./pet-breeding";
 import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
 
@@ -51,4 +52,26 @@ test("client blocker requires level 50 before a pet can breed", () => {
     const character = { pets: [pet] } as Character;
     assert.equal(clientPetBreedingBlocker(character, pet), "Requires level 50");
     assert.equal(clientPetBreedingBlocker(character, { ...pet, level: 50 }), null);
+});
+
+test("the Hatchery and battle roster release parents together on the server clock", t => {
+    let local = 1_800_000_000_000;
+    t.mock.method(Date, "now", () => local);
+    t.after(resetServerClock);
+    const pet = parent("p1", "standard-0");
+    const character = { pets: [pet] } as Character;
+    for (const drift of [-180_000, 180_000]) {
+        const stamp = local + drift;
+        noteServerTime(stamp, local, local);
+        character.petBreeding = {
+            sessionId: "pair", state: "breeding", parentIds: ["p1", "p2"], parentNames: ["One", "Two"],
+            parentElement: "Fire", startedAt: stamp - 3_000, readyAt: stamp + 1_000, rulesVersion: 1,
+        };
+        local += 999;
+        assert.deepEqual([...activeClientBreedingParentIds(character)], ["p1", "p2"]);
+        assert.equal(clientPetBreedingBlocker(character, pet), "Already in the hatchery");
+        local += 1;
+        assert.equal(activeClientBreedingParentIds(character).size, 0);
+        assert.equal(clientPetBreedingBlocker(character, pet), null);
+    }
 });

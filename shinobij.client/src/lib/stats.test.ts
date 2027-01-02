@@ -1,10 +1,10 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import {
-    reconcileCharacterStatBudget, allocatedStatPoints, normalizeStats, baseStats, STAT_KEYS,
+    reconcileCharacterStatBudget, allocatedStatPoints, normalizeStats, baseStats, applyStatGrowth, STAT_KEYS,
     earnedForLevel, levelForEarned, earnedStatPoints,
 } from './stats';
-import { statCapForLevel, perRankStatCap, FIELD_MISSION_STAT_POINTS } from '../constants/game';
+import { MAX_STAT, statCapForLevel, perRankStatCap, FIELD_MISSION_STAT_POINTS } from '../constants/game';
 import { DAILY_STAT_POINT_CAP, DAILY_PVP_STAT_CAP } from '../../../shared/combat-growth-rules';
 import { TRAINING_TIERS, sealedTrainingGain } from './training-config';
 import type { Character } from '../types/character';
@@ -31,6 +31,18 @@ describe('reconcile (two-axis) — normalizes stats + preserves the stored pool,
         }
         return { level, xp: 0, stats, unspentStats: unspent } as unknown as Character;
     };
+    it('counts only actual capped growth and keeps free points separate', () => {
+        const before = mk(91, 0, 6);
+        before.stats.strength = MAX_STAT - 2;
+        const after = applyStatGrowth(before, { strength: 8, speed: 3.9, willpower: -4 }, 2.8);
+        assert.equal(after.stats.strength, MAX_STAT);
+        assert.equal(after.stats.speed, 13);
+        assert.equal(after.stats.willpower, 10);
+        assert.equal(after.totalStatsTrained, 5);
+        assert.equal(after.unspentStats, 8);
+        assert.equal(before.stats.strength, MAX_STAT - 2);
+        assert.equal(before.unspentStats, 6);
+    });
     it('preserves level, spent stats, and the stored pool (points are NOT budget-derived)', () => {
         for (const L of [5, 20, 50, 80]) {
             const before = mk(L, 100, 42);

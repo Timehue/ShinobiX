@@ -10,7 +10,7 @@ import './coast-launch.css';
 
 type Props = {
     def: CoastRunBriefing; floors?: CoastFloor[]; state: CoastExpeditionState;
-    me: string; busy: boolean; note: string; room: CoastExpPartyState | null;
+    me: string; level: number; busy: boolean; note: string; room: CoastExpPartyState | null | undefined;
     roomAct: (action: string, extra?: Record<string, unknown>) => void;
     start: (picked: string[], party: CoastExpPartyState['party']) => void;
     leave: () => void;
@@ -41,7 +41,7 @@ function Crossing({ def }: { def: CoastRunBriefing }) {
     </>;
 }
 
-export function CoastLaunch({ def, floors, state, me, room, busy, note, roomAct, start, leave }: Props) {
+export function CoastLaunch({ def, floors, state, me, level, room, busy, note, roomAct, start, leave }: Props) {
     const [picked, setPicked] = useState<string[]>([]);
     const infamy = state.infamy.reduce((sum, option) => sum + (picked.includes(option.id) ? option.cost : 0), 0);
     const party = room?.party ?? null;
@@ -49,7 +49,7 @@ export function CoastLaunch({ def, floors, state, me, room, busy, note, roomAct,
     const minutes = coastRunDurationMs(picked) / 60_000;
     const percent = coastInfamySpoilsPct(infamy);
     const exhausted = !def.trial && state.runsLeft < 1;
-    const underLevel = !!room && room.entry.level < def.level;
+    const underLevel = (room?.entry.level ?? level) < def.level;
     const toggle = (id: string) => setPicked(current => current.includes(id) ? current.filter(entry => entry !== id) : [...current, id]);
     const allowance = def.trial ? 'No daily run required' : exhausted ? 'No runs left today' : state.runsLeft === 1 ? '1 run left today' : state.runsLeft + ' runs left today';
     return <div className="coast-site-body cr-depart expedition-ui">
@@ -68,7 +68,12 @@ export function CoastLaunch({ def, floors, state, me, room, busy, note, roomAct,
                     </li>)}
                 </ol>}
                 <Crossing def={def} />
-                {room && <CoastExpeditionParty me={me} state={room} busy={busy} trial={def.trial} act={roomAct} />}
+                {room === undefined ? <p role="status">Checking your party…</p>
+                    : room ? <CoastExpeditionParty me={me} state={room} busy={busy} trial={def.trial} act={roomAct} />
+                    : <section className="coast-room-duty">
+                        <p role="alert">Your party and invitations could not be loaded.</p>
+                        <button type="button" disabled={busy} onClick={() => roomAct("state")}>Retry party check</button>
+                    </section>}
             </section>
             <section>
                 {host ? <>
@@ -94,7 +99,7 @@ export function CoastLaunch({ def, floors, state, me, room, busy, note, roomAct,
                     {exhausted && <p className="hint">Return tomorrow, or explore the grounds for free.</p>}
                     {underLevel && <p className="hint">Reach level {def.level} to enter.</p>}
                     {note && <p role="alert">{note}</p>}
-                    {host && <button type="button" className="cr-start" disabled={busy || exhausted || underLevel || !!party && !party.canStart}
+                    {host && <button type="button" className="cr-start" disabled={busy || room === undefined || exhausted || underLevel || !!party && !party.canStart}
                         onClick={() => start(picked, party)}>
                         {!party ? 'Set out alone' : party.canStart ? 'Set out with the party'
                             : party.members.length < party.min ? 'Invite at least one ally' : 'Waiting for everyone to ready up'}

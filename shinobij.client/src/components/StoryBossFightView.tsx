@@ -4,7 +4,7 @@ import { companionCoachName, firstFightLessonForStory } from "../lib/first-fight
 import { aiFightLeftLabel } from "../lib/ai-fight-result";
 import type { SoloPveSession } from "../lib/solo-pve-api";
 import type { SavedBloodline, Jutsu, GameItem } from "../types/combat";
-import type { StoryBossSettleResult } from "../lib/story-combat-api";
+import type { AdoptStorySettlement, StoryBossSettleResult } from "../lib/story-combat-api";
 import type { StoryFightTheme } from "../lib/story-fight-theme";
 import type { StoryFightParts } from "./StoryBossFightHost";
 import { reportPveFightOutcome } from "../lib/pve-outcome-api";
@@ -192,7 +192,7 @@ export type StoryBossFightViewProps = {
     savedBloodlines?: SavedBloodline[];
     creatorJutsus?: Jutsu[];
     creatorItems?: GameItem[];
-    onSettled: (result: StoryBossSettleResult) => void;
+    onSettled: AdoptStorySettlement;
     onOutcome?: (character: Character, saveVersion?: number) => void;
     committedReward: { requestId: number; result: StoryBossSettleResult } | null;
     setCommittedReward: (reward: { requestId: number; result: StoryBossSettleResult } | null) => void;
@@ -218,7 +218,7 @@ export default function StoryBossFightView({
     // Settle the sealed run server-side (pays the chapter reward from the completed,
     // winning session — the client never attests the outcome). The resolved reward
     // row is handed back to MissionArenaFight's renderResult for the reward card.
-    async function settle(runId: string, _settlingPlayer: string): Promise<StoryBossSettleResult> {
+    async function settle(runId: string, _settlingPlayer: string, signal?: AbortSignal): Promise<StoryBossSettleResult> {
         const { settleAcademySparCombat, settleStoryBossCombat, StorySettlementDeliveryError } = await loadStoryCombatApi();
         if (activePlayerKeyRef.current !== originatingPlayerKey) {
             throw new Error("This story battle belongs to a previous account.");
@@ -227,11 +227,18 @@ export default function StoryBossFightView({
             const settled = isSpar
                 ? await settleAcademySparCombat({ playerName: originatingPlayerName, runId })
                 : await settleStoryBossCombat({ playerName: originatingPlayerName, runId });
+            signal?.throwIfAborted();
             if (mountedRef.current && activePlayerKeyRef.current === originatingPlayerKey
-                && startRequestIdRef.current === currentFight.requestId) onSettled(settled);
+                && startRequestIdRef.current === currentFight.requestId) {
+                const confirmVillage = onSettled(settled);
+                if (confirmVillage) {
+                    setCommittedReward({ requestId: currentFight.requestId, result: { ...settled, villageConfirmationPending: true } });
+                    await confirmVillage(signal);
+                }
+            }
             return settled;
         } catch (error) {
-            if (error instanceof StorySettlementDeliveryError && mountedRef.current
+            if (error instanceof StorySettlementDeliveryError && !signal?.aborted && mountedRef.current
                 && activePlayerKeyRef.current === originatingPlayerKey
                 && startRequestIdRef.current === currentFight.requestId) {
                 setCommittedReward({ requestId: currentFight.requestId, result: error.settlement });
@@ -315,7 +322,7 @@ export default function StoryBossFightView({
                                         ? (!result
                                             ? <p className="story-fight-complete-rewards">{settleState === "failed" ? "The sparring reward could not be verified. The fight ended in a win, but your Academy progress and reward are not confirmed yet. Press Retry reward." : "Saving your reward…"}</p>
                                             : <Suspense fallback={<p role="status">Reward received.</p>}><StoryRewardSummary result={result} /></Suspense>)
-                                        : <p className="story-fight-complete-boss">{draw ? "The spar ended in a draw." : left ? "You stepped out of the spar." : "The dummy won this spar."} There is no hospital stay for this practice fight. Try again when you are ready.</p>}
+                                        : <p className="story-fight-complete-boss">{draw ? "The spar ended in a draw." : left ? "You stepped out of the spar." : terminalReason === 'round-limit' ? "The spar reached its round limit." : "The dummy won this spar."} There is no hospital stay for this practice fight. Try again when you are ready.</p>}
                                     {/* escape-hatch-exempt — deliberate, unlike the PvP and AI-fight
                                         result screens. Those two keep a DURABLE handle on an unsettled
                                         reward (a 48h server receipt, or a retained token plus an active
@@ -367,7 +374,7 @@ export default function StoryBossFightView({
                             <div className="story-fight-complete-card">
                                 <p className="story-fight-complete-kicker">{draw ? "Draw" : left ?? "Defeat"}</p>
                                 <h2>{theme.chapterLabel ?? theme.bossName}</h2>
-                                <p className="story-fight-complete-boss">You did not defeat {theme.bossName}. This chapter is still open. Recover if needed, then try again.</p>
+                                <p className="story-fight-complete-boss">{terminalReason === 'round-limit' ? `The round limit ran out before you defeated ${theme.bossName}.` : `You did not defeat ${theme.bossName}.`} This chapter is still open. Recover if needed, then try again.</p>
                                 {pending && settleState === 'failed' && <p role="alert">Battle result not saved. Retry to continue.</p>}
                                 {pending && settleState !== 'failed' ? <p role="status">Saving battle result…</p>
                                     : <button onClick={pending ? retry : closeFight}>{pending ? 'Retry saving result' : 'Return to story'}</button>}

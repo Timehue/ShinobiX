@@ -136,7 +136,7 @@ export async function recordWarlordTrialClear(slug: string, trialId: string, run
     const requestId = titleReceipt(slug, def.id);
     const saved = await mutatePlayerSave(slug, ({ character }) => {
         const seen = inspectSettlementReceipt(character, requestId, requestId);
-        if (seen.status === 'replay') return { ok: true as const, character, value: null };
+        if (seen.status === 'replay') return { ok: true as const, write: false, character, value: null };
         if (seen.status !== 'fresh') return { ok: false as const, status: 409, error: 'The trial title receipt could not be read.' };
         const list = (field: string) => (Array.isArray(character[field]) ? (character[field] as unknown[]).filter((t): t is string => typeof t === 'string') : []);
         const serverTitles = list('serverTitles'), earnedTitles = list('earnedTitles'), coastBadges = list('coastBadges');
@@ -172,23 +172,27 @@ export type RegaliaClaim =
 export async function claimWarlordRegalia(slug: string, regaliaId: string, now = Date.now()): Promise<RegaliaClaim> {
     if (!WARLORDS_REGALIA_IDS.includes(regaliaId)) return { ok: false, status: 400, code: 'invalid-regalia', error: 'That Regalia is not known.' };
     return withKvLock(coastWarlordKey(slug), async (): Promise<RegaliaClaim> => {
-        const row = cleanRow(await kv.get(coastWarlordKey(slug)));
+        const key = coastWarlordKey(slug);
+        const expected = await kv.get(key);
+        const row = cleanRow(expected);
         if (row.regalia.includes(regaliaId)) return { ok: false, status: 409, code: 'regalia-owned', error: 'You already chose that Regalia.' };
         if (regaliaPicks(row) < 1) return { ok: false, status: 409, code: 'no-regalia-pick', error: 'Win the Throne of Exiles to choose a Regalia.' };
+        // Spend the pick in the same transaction as the item. A failed
+        // record write must never leave a different choice available.
+        const next: Row = { ...row, regalia: [...row.regalia, regaliaId] };
+        const atomicProof = { key, expected, value: next };
         const requestId = regaliaReceipt(slug, regaliaId);
         const saved = await mutatePlayerSave(slug, ({ character }) => {
             const seen = inspectSettlementReceipt(character, requestId, requestId);
-            if (seen.status === 'replay') return { ok: true as const, character, value: null };
+            if (seen.status === 'replay') return { ok: true as const, atomicProof, character, value: null };
             if (seen.status !== 'fresh') return { ok: false as const, status: 409, error: 'The Regalia receipt could not be read.' };
             // A Regalia the save already holds was given by an earlier attempt: record it, give nothing.
-            if (ownsRelic(character, regaliaId)) return { ok: true as const, character, value: null };
+            if (ownsRelic(character, regaliaId)) return { ok: true as const, atomicProof, character, value: null };
             const inventory = Array.isArray(character.inventory) ? character.inventory : [];
             const given = { ...character, inventory: [...inventory, regaliaId] };
-            return { ok: true as const, value: null, character: appendSettlementReceipt(given, seen.receipts, { requestId, fingerprint: requestId, value: { regalia: regaliaId }, settledAt: now }) };
+            return { ok: true as const, atomicProof, value: null, character: appendSettlementReceipt(given, seen.receipts, { requestId, fingerprint: requestId, value: { regalia: regaliaId }, settledAt: now }) };
         });
         if (!saved.ok) return { ok: false, status: saved.code === 'save-not-found' || saved.code === 'character-not-found' ? 404 : 409, code: 'regalia-not-saved', error: 'The Regalia could not be given. Try again.' };
-        const next: Row = { ...row, regalia: [...row.regalia, regaliaId] };
-        await kv.set(coastWarlordKey(slug), next);
         return { ok: true, regalia: regaliaId, picks: regaliaPicks(next), character: saved.character, _saveVersion: saved._saveVersion };
     }, { failClosed: true, maxAttempts: 10, baseBackoffMs: 30 });
 }

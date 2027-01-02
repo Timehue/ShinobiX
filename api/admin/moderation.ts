@@ -367,13 +367,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // failure here must not blank the rest of the panel.
             const paymentReversals = await listTebexReversals().catch((error) => {
                 console.error('[moderation] payment reversals unavailable', (error as Error)?.message);
-                return [];
+                return null;
             });
             return res.status(200).json({
                 bans,
                 silences,
                 audit: Array.isArray(audit) ? audit : [],
-                paymentReversals,
+                paymentReversals: paymentReversals ?? [],
+                ...(paymentReversals === null ? { paymentReversalsUnavailable: true } : {}),
             });
         }
 

@@ -5,14 +5,15 @@ import { settleJourneyTraining } from '../first-pact/_journey-training.js';
 import { withKvLock } from '../_lock.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { safeLogValue } from '../_safe-log.js';
-import { kv } from '../_storage.js';
+import { kv, type KvCasOp } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { carriedRegenCursor, settleIdleRecovery, writeVersionedPlayerSave } from '../save/_mutate-player-save.js';
 import { settlePetBreedingSession } from './_breeding-requirements.js';
 import { migrateCharacterOwnedPets, migrateOwnedPet } from './_owned-pet.js';
+import { companionReserved, returnPetConsumable, sealedFightOwesConsumable } from './_pet-equipment.js';
 import { petBusyReason, petBusyMessage } from './_pet-busy.js';
 import { liveHomeCharacter } from '../village/_home-visit.js';
-import { getPetFromSanctuary, removePetFromSanctuary, removePetFromSanctuaryGuarded, storePetInSanctuary, type PetSanctuaryItem } from './_sanctuary.js';
+import { getPetFromSanctuary, prepareSanctuaryDeposit, prepareSanctuaryWithdrawal, removePetFromSanctuary } from './_sanctuary.js';
 import { withoutUnbackedPetUnlocks } from './_pet-unlocks.js';
 import { normalizeFirstPactProgress } from '../../shared/first-pact-contract.js';
 import { battleStateKey, isBattleStateProjection } from '../_realtime/battle-projection.js';
@@ -21,26 +22,6 @@ type SanctuaryAction = 'to-sanctuary' | 'to-roster' | 'release';
 type TransferResult =
     | { ok: true; character: Record<string, unknown>; pet: Record<string, unknown>; version: number; action: SanctuaryAction; replayed: boolean }
     | { ok: false; status: number; error: string; message?: string };
-
-/**
- * True while this player's open pet battle sealed a consumable on this pet.
- * battle-result spends that item from the carried roster when the fight
- * settles, so a companion stored mid-fight would keep an item it already used.
- * Only that one pet waits; every other companion moves freely.
- */
-async function sealedFightOwesConsumable(playerName: string, petId: string): Promise<boolean> {
-    const activeToken = await kv.get<string>(`pet:battle-active:${playerName}`);
-    if (!activeToken) return false;
-    const battle = await kv.get<{ playerName?: string; casualPveSeal?: { playerPets?: unknown } }>(
-        `pet:battle-token:${playerName}:${activeToken}`,
-    );
-    if (!battle || String(battle.playerName ?? '').toLowerCase() !== playerName.toLowerCase()) return false;
-    const sealedPets = battle.casualPveSeal?.playerPets;
-    const sealed = Array.isArray(sealedPets) ? sealedPets as Array<Record<string, any>> : [];
-    return sealed.some((pet) => String(pet?.id ?? '') === petId
-        && typeof pet?.loadout?.consumable === 'string'
-        && pet.loadout.consumable.length > 0);
-}
 
 /** True while an open First Pact battle was sealed with this companion. A road
  *  battle holds the party still, but a Court sitting lets the player walk off
@@ -53,37 +34,32 @@ async function inOpenPactBattle(playerName: string, partyKey: string): Promise<b
 }
 
 /**
- * Release a stored companion, unless it is traveling in the First Pact.
+ * What a release of this stored companion owes the First Pact: a refusal while
+ * it is traveling, otherwise the journey row to commit with the removal.
  *
  * The party check and the removal commit together. The release also touches the
  * journey row (its visit time only), so a party save or battle admission racing
  * it fails its own compare-and-set, reads again and finds the companion gone.
  * The journey's lock is never taken here, so the two cannot deadlock.
+ * A player with no journey has nothing to guard.
  */
-async function releaseStoredPet(playerName: string, petId: string): Promise<{ removed: PetSanctuaryItem | null } | Extract<TransferResult, { ok: false }>> {
+async function firstPactReleaseGuard(playerName: string, petId: string, pet: Record<string, unknown>): Promise<{ guard: KvCasOp[] } | Extract<TransferResult, { ok: false }>> {
     // Imported on use: the journey state module reaches back into the pet save code.
     const { FIRST_PACT_STATE_TTL_SECONDS, firstPactStateKey } = await import('../first-pact/_state.js');
     const key = firstPactStateKey(playerName);
     const partyKey = 'owned:' + petId;
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const raw = await kv.get<Record<string, unknown>>(key);
-        const journey = normalizeFirstPactProgress(raw).journey;
-        if (!journey || !kv.compareSetMany) return { removed: await removePetFromSanctuary(playerName, petId) };
-        const traveling = journey.party.includes(partyKey) || !!journey.fight?.party.includes(partyKey);
-        if (traveling || await inOpenPactBattle(playerName, partyKey)) {
-            const item = await getPetFromSanctuary(playerName, petId);
-            if (!item?.pet) return { removed: null };
-            const name = String(item.pet.nickname || item.pet.name || 'This companion');
-            return { ok: false, status: 409, error: 'pet-is-traveling', message: traveling
-                ? `${name} is traveling with you in the First Pact. Let them rest at the bowls before you release them.`
-                : `${name} is still in a First Pact battle. Finish that battle before you release them.` };
-        }
-        const lastVisitedAt = Math.max(Date.now(), (Number(raw?.lastVisitedAt) || 0) + 1);
-        const removed = await removePetFromSanctuaryGuarded(playerName, petId, [
-            { op: 'cas', key, expected: raw, value: { ...raw, lastVisitedAt }, ex: FIRST_PACT_STATE_TTL_SECONDS }]);
-        if (removed !== 'changed') return { removed };
+    const raw = await kv.get<Record<string, unknown>>(key);
+    const journey = normalizeFirstPactProgress(raw).journey;
+    if (!journey) return { guard: [] };
+    const traveling = journey.party.includes(partyKey) || !!journey.fight?.party.includes(partyKey);
+    if (traveling || await inOpenPactBattle(playerName, partyKey)) {
+        const name = String(pet.nickname || pet.name || 'This companion');
+        return { ok: false, status: 409, error: 'pet-is-traveling', message: traveling
+            ? `${name} is traveling with you in the First Pact. Let them rest at the bowls before you release them.`
+            : `${name} is still in a First Pact battle. Finish that battle before you release them.` };
     }
-    return { ok: false, status: 409, error: 'journey-is-moving', message: 'Your First Pact journey was still moving. Try the release again.' };
+    const lastVisitedAt = Math.max(Date.now(), (Number(raw?.lastVisitedAt) || 0) + 1);
+    return { guard: [{ op: 'cas', key, expected: raw, value: { ...raw, lastVisitedAt }, ex: FIRST_PACT_STATE_TTL_SECONDS }] };
 }
 
 function defensePetIds(defense: unknown): string[] {
@@ -140,7 +116,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (activeBattle) {
                     return { ok: false, status: 409, error: 'pet-is-in-active-battle', message: 'Finish or resume your active battle before moving a companion to the Sanctuary.' };
                 }
-                if (await sealedFightOwesConsumable(playerName, petId)) {
+                if (await sealedFightOwesConsumable(playerName, petId) || await companionReserved(playerName, petId)) {
                     return { ok: false, status: 409, error: 'pet-is-in-active-battle', message: 'This companion is still in a pet battle. Finish that fight before moving it to the Sanctuary.' };
                 }
                 const assignmentIds = defensePetIds(tacticalDefense);
@@ -150,7 +126,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     assignmentIds,
                 });
                 if (busy) return { ok: false, status: 409, error: busy, message: petBusyMessage(busy).replace('before breeding', 'before moving it to the Sanctuary') };
-                await storePetInSanctuary(playerName, carriedPet, 'roster');
+                const deposit = await prepareSanctuaryDeposit(playerName, carriedPet, 'roster');
                 const nextCharacter = {
                     ...character,
                     pets: pets.filter((pet) => String(pet.id ?? '') !== petId),
@@ -158,6 +134,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ...(String(character.activePetId2v2 ?? '') === petId ? { activePetId2v2: undefined } : {}),
                 };
                 const written = await writeVersionedPlayerSave(`save:${playerName}`, record, nextCharacter, {}, {
+                    atomicProof: deposit.atomicProof,
                     regenAt: carriedRegenCursor(recovery.character, nextCharacter, recovery.regen),
                 });
                 return { ok: true, character: nextCharacter, pet: carriedPet, version: written._saveVersion, action, replayed: false };
@@ -171,27 +148,49 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (pets.length >= maxPets(character)) {
                     return { ok: false, status: 409, error: 'carried-roster-full', message: `Your carried roster is full (${pets.length}/${maxPets(character)}). Store another companion first.` };
                 }
-                const sanctuaryItem = await getPetFromSanctuary(playerName, petId);
-                if (!sanctuaryItem) return { ok: false, status: 404, error: 'pet-not-in-sanctuary' };
+                const withdrawal = await prepareSanctuaryWithdrawal(playerName, petId);
+                if (!withdrawal) return { ok: false, status: 404, error: 'pet-not-in-sanctuary' };
+                if (body.storedAt !== undefined && body.storedAt !== withdrawal.item.storedAt) {
+                    return { ok: false, status: 409, error: 'pet-habitat-changed', message: 'This habitat changed. Refresh the Sanctuary before moving this companion.' };
+                }
                 // A stored pet is outside the roster the sale, Exchange and donation
                 // checks read, so its collar or PvP gear may have been sold meanwhile.
                 // It comes back without the unlocks the backpack no longer holds.
                 const returning = migrateOwnedPet(playerName,
-                    withoutUnbackedPetUnlocks(sanctuaryItem.pet as Record<string, unknown>, character), pets.length).pet;
+                    withoutUnbackedPetUnlocks(withdrawal.item.pet as Record<string, unknown>, character), pets.length).pet;
                 const nextCharacter = settleJourneyTraining({ ...character, pets: [...pets, returning] });
                 const written = await writeVersionedPlayerSave(`save:${playerName}`, record, nextCharacter, {}, {
+                    atomicProof: withdrawal.atomicProof,
                     regenAt: carriedRegenCursor(recovery.character, nextCharacter, recovery.regen),
                 });
-                await removePetFromSanctuary(playerName, petId).catch((error) => console.error('[pet/sanctuary/transfer] withdraw cleanup', safeLogValue(error)));
                 return { ok: true, character: nextCharacter, pet: (nextCharacter.pets as Record<string,unknown>[])[pets.length], version: written._saveVersion, action, replayed: false };
             }
 
             if (carriedPet) return { ok: false, status: 409, error: 'pet-is-carried', message: 'Move this companion to the Sanctuary before releasing it.' };
-            const release = await releaseStoredPet(playerName, petId);
-            if ('ok' in release) return release;
-            const { removed } = release;
-            if (!removed) return { ok: false, status: 404, error: 'pet-not-in-sanctuary' };
-            return { ok: true, character, pet: removed.pet, version: Number(record._saveVersion ?? 0), action, replayed: false };
+            // The removal, the returned consumable and the First Pact guard commit
+            // in one transaction. When the journey row moved under it, nothing
+            // was written: plan again on the fresh rows.
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const release = await prepareSanctuaryWithdrawal(playerName, petId);
+                if (!release) return { ok: false, status: 404, error: 'pet-not-in-sanctuary' };
+                if (body.storedAt !== undefined && body.storedAt !== release.item.storedAt) {
+                    return { ok: false, status: 409, error: 'pet-habitat-changed', message: 'This companion returned after your last visit. Refresh before releasing it.' };
+                }
+                const pact = await firstPactReleaseGuard(playerName, petId, release.item.pet);
+                if ('ok' in pact) return pact;
+                const nextCharacter = returnPetConsumable(character, release.item.pet);
+                try {
+                    const written = await writeVersionedPlayerSave(`save:${playerName}`, record, nextCharacter, {}, {
+                        atomicProof: { ...release.atomicProof, additionalOps: [...(release.atomicProof.additionalOps ?? []), ...pact.guard] },
+                        regenAt: carriedRegenCursor(recovery.character, nextCharacter, recovery.regen),
+                    });
+                    return { ok: true, character: nextCharacter, pet: release.item.pet, version: written._saveVersion, action, replayed: false };
+                } catch (error) {
+                    // Without a journey row in the transaction there is nothing to read again.
+                    if (!pact.guard.length || !(error instanceof Error) || error.message !== 'player-save-version-conflict') throw error;
+                }
+            }
+            return { ok: false, status: 409, error: 'journey-is-moving', message: 'Your First Pact journey was still moving. Try the release again.' };
         }, { failClosed: true });
 
         if (!result.ok) return res.status(result.status).json({ error: result.error, ...(result.message ? { message: result.message } : {}) });

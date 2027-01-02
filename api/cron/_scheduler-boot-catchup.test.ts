@@ -4,7 +4,8 @@ import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kv } from '../_storage.js';
 import { SNAPSHOT_SUCCESS_KEY, type SnapshotSuccessMarker } from './snapshot-saves.js';
-import { fireSettlementReconciliation, logTickFailure, runBootSnapshotCatchUpCore, stopSnapshotCron } from './_scheduler.js';
+import { fireSettlementReconciliation as runRecoveryWorker } from './_settlement-tick.js';
+import { fireCoastHillTick, fireSettlementReconciliation, logTickFailure, runBootSnapshotCatchUpCore, stopSnapshotCron } from './_scheduler.js';
 import {
     beginDurableSettlement, DURABLE_SETTLEMENT_PENDING_PREFIX, durableSettlementKey, getDurableSettlement, settlementTransactionId,
 } from '../_durable-settlement.js';
@@ -103,4 +104,36 @@ test('a fresh marker still short-circuits the catch-up', async (t) => {
     assert.ok(lines.some((line) => line.includes('backup freshness ok')), lines.join('\n'));
     assert.ok(!lines.some((line) => line.includes('boot catch-up:')), 'no snapshot pass ran');
     assert.equal(keys.mock.callCount(), 0);
+});
+
+test('the scheduler and a fresh recovery worker share the same leased settlement pass', () => {
+    assert.equal(fireSettlementReconciliation, runRecoveryWorker);
+});
+
+
+test('hill ticks skip a slow scan across shutdown and resume after the read fails', async t => {
+    const get = kv.get.bind(kv);
+    let release!: () => void, reads = 0;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    t.mock.method(console, 'warn', () => {});
+    t.mock.method(kv, 'get', async (...args: Parameters<typeof kv.get>) => {
+        if (args[0] !== 'coast:hill:open') return get(...args);
+        if (++reads === 1) {
+            await pending;
+            throw new Error('hill list unavailable');
+        }
+        return [];
+    });
+    const first = fireCoastHillTick();
+    try {
+        await fireCoastHillTick();
+        stopSnapshotCron();
+        await fireCoastHillTick();
+        assert.equal(reads, 1);
+    } finally {
+        release();
+        await first;
+    }
+    await fireCoastHillTick();
+    assert.equal(reads, 2);
 });

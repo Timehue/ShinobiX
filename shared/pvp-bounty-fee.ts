@@ -4,6 +4,8 @@
  * sink rather than a pure transfer. Shared by the server (api/pvp/_bounty.ts)
  * and the Bounty Board panel so the quoted cost never drifts from the charge.
  */
+export const BOUNTY_MIN_PLACE = 1_000;
+export const BOUNTY_MAX_PLACE = 1_000_000;
 export const BOUNTY_PLACEMENT_FEE_RATE = 0.15;
 const FEE_PERCENT = 15;
 

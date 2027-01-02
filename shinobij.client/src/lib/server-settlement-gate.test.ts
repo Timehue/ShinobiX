@@ -112,25 +112,35 @@ describe("server settlement policy", () => {
         assertGuardBefore(hub, "rollNamedWeapon", "creatorItemCraft", "rollNamedForgeServer<");
         assertGuardBefore(hub, "rollNamedArmor", "creatorItemCraft", "rollNamedForgeServer<");
         assertGuardBefore(hub, "completeCraft", "creatorItemCraft", "forgeServer(");
-        assertGuardBefore(hub, "craftHollowGateKeyWithDungeonKeys", "creatorItemCraft", "forgeHollowGateKeyServer(");
-        assertGuardBefore(hub, "craftHollowGateKeyWithFateShards", "creatorItemCraft", "forgeHollowGateKeyServer(");
+        assertGuardBefore(hub, "craftHollowGateKey", "creatorItemCraft", "forgeHollowGateKeyServer(");
+        for (const payment of ["dungeonKeys", "fateShards"]) {
+            assert.ok(hub.includes(`onClick={() => void craftHollowGateKey("${payment}")}`));
+        }
+        const gate = functionSlice(hub, "craftHollowGateKey");
+        assert.match(gate, /if \(payment === "fateShards"\)[\s\S]*await confirmShardSpend\([\s\S]*forgeHollowGateKeyServer\(owner.name, payment\)/);
+        assert.equal(hub.match(/forgeHollowGateKeyServer\(/g)?.length, 1, "both payments must go through the guarded forge");
         assertGuardBefore(hub, "forgeRelicFromFragments", "creatorItemCraft", "forgeServer(");
+        assertGuardBefore(hub, "forgeCoreFromShards", "creatorItemCraft", "forgeElementalCoreServer(");
 
         const missions = source("../screens/Missions.tsx");
-        assertGuardBefore(missions, "acceptFetchMission", "fieldHuntMissions", "postFieldTrail(");
-        const fieldTrailAdoptionStart = missions.indexOf("const adoptFieldTrail = useCallback");
-        const fieldTrailAdoption = missions.slice(fieldTrailAdoptionStart, missions.indexOf("const acceptedFieldMissionKey", fieldTrailAdoptionStart));
+        const field = source("./use-field-contracts.ts");
+        for (const caller of [missions, source("../screens/Logbook.tsx")]) {
+            assert.match(caller, /const \{ acceptFetchMission, abandonFetchMission, claimFetchMission \} = useFieldContracts\(/);
+        }
+        assertGuardBefore(field, "acceptFetchMission", "fieldHuntMissions", "postFieldTrail(");
+        const fieldTrailAdoptionStart = field.indexOf("const adoptFieldTrail = useCallback");
+        const fieldTrailAdoption = field.slice(fieldTrailAdoptionStart, field.indexOf("const acceptedFieldMissionKey", fieldTrailAdoptionStart));
         assert.match(fieldTrailAdoption, /!result\.character \|\| !onVersionedCharacterRef\.current\(result\.character, result\._saveVersion\)/,
             "field contracts must adopt the versioned character before projecting acceptance");
         assert.match(fieldTrailAdoption, /result\.acceptedMissionIds[\s\S]*setAcceptedMissionIds\(result\.acceptedMissionIds\)/);
         assert.match(fieldTrailAdoption, /result\.missionProgress[\s\S]*setMissionProgress\(result\.missionProgress\)/);
-        const fieldAccept = functionSlice(missions, "acceptFetchMission");
+        const fieldAccept = functionSlice(field, "acceptFetchMission");
         const fieldAcceptRequest = fieldAccept.indexOf("await postFieldTrail(");
         const fieldAcceptAdoption = fieldAccept.indexOf("adoptFieldTrail(result)");
         const fieldAcceptSuccessBranches = fieldAccept.indexOf("if (!result.ok)");
         assert.ok(fieldAcceptRequest >= 0 && fieldAcceptAdoption > fieldAcceptRequest && fieldAcceptSuccessBranches > fieldAcceptAdoption,
             "field acceptance must adopt authoritative state before any success or reason branch");
-        assertGuardBefore(missions, "claimFetchMission", "fieldHuntMissions", "postClaimMission(");
+        assertGuardBefore(field, "claimFetchMission", "fieldHuntMissions", "postClaimMission(");
         const missionStart = functionSlice(missions, "startMissionBattle");
         const missionServerStart = missionStart.indexOf('fetch("/api/missions/combat-start"');
         const missionMount = missionStart.indexOf("setAuthoritativeFight(");
@@ -142,7 +152,13 @@ describe("server settlement policy", () => {
         assert.match(hunter, /onVersionedCharacter\(result\.character, result\._saveVersion\)/, "Hunter Rank must atomically adopt the versioned mutation");
         const hunterApi = source("./hunter-rank-api.ts");
         assert.match(hunterApi, /return \{ character: data\.character, _saveVersion: data\._saveVersion \}/, "the Hunter client must preserve the server save receipt");
-        assertGuardBefore(hunter, "acceptHunt", "fieldHuntMissions", "setAcceptedMissionIds(");
+        for (const action of ["acceptHunt", "abandonHunt"]) {
+            assertGuardBefore(hunter, action, "fieldHuntMissions", "guildRequest(");
+            assertGuardBefore(hunter, action, "fieldHuntMissions", "postWorldHunt(");
+            assertGuardBefore(hunter, action, "fieldHuntMissions", "adoptHuntTrail(");
+        }
+        const trails = source("./use-hunt-trails.ts");
+        assert.match(trails, /const adoptHuntTrail = useCallback\([\s\S]*?if \(!accepted\) return false;[\s\S]*?owner\.setAcceptedMissionIds\(ids\);/);
         assert.match(functionSlice(hunter, "claimHunt"), /await claimHuntOnce\(mission\)/,
             "the single-flight Claim button must delegate to the guarded settlement");
         assertGuardBefore(hunter, "claimHuntOnce", "fieldHuntMissions", "postClaimMission(");
@@ -238,7 +254,9 @@ describe("server settlement policy", () => {
         assert.match(claim, /if \(!r\.ok\) continue;/);
         // A crate is recorded only from an explicit granted reply — never on a
         // failed response or a thrown request.
-        assert.match(claim, /if \(res\?\.granted\) \{\s*result\.ids\.push\(warCrateId\)/);
+        assert.match(claim, /if \(res\?\.ok !== true \|\| typeof res\.granted !== "boolean"\) continue;/);
+        assert.match(claim, /if \(!hasPlayerSave\(res, character\.name\)\) continue;[\s\S]*?if \(res\.granted\) result\.ids\.push\(warCrateId\)/);
+        assert.equal(claim.match(/result\.ids\.push\(/g)?.length, 1);
         assert.doesNotMatch(claim, /if \(!r\.ok\)[^\n]*ids\.push/);
         assert.doesNotMatch(claim, /catch\s*\{[^}]*ids\.push/s);
         assert.match(world, /fetch\("\/api\/war\/claim-reward"/);

@@ -130,3 +130,16 @@ test("a player who broke away is never told they were beaten or robbed", () => {
     assert.doesNotMatch(roadFightAftermath({ sourceId: `w-12-5000-${WANDERER_RIFT_INDEX}`, won: false, brokeAway: true, nemesisTier: 1 })!, /bleeding/u);
     assert.match(roadFightAftermath({ sourceId: "nemesis", won: false, brokeAway: true, nemesisTier: 1 })!, /Kagero/u);
 });
+
+test('a bandit at five wins previews the first wave at the player level, while other slots keep their normal rolls', () => {
+    const bandit: Wanderer = { ...patrol, archetype: 'bandit', verb: 'attack', level: 1, avatarKey: 'bandit' };
+    const night: Wanderer = { ...bandit, archetype: 'nightblade' };
+    for (const level of [1, 25, 60, 99, 100]) {
+        const ordinary = ordinaryWandererEncounter(bandit, level, 12)!;
+        assert.equal(withOrdinaryPvePreview(bandit, level, 12, 4).level, ordinary.level);
+        for (const wins of [5, 8]) {
+            assert.equal(withOrdinaryPvePreview(bandit, level, 12, wins).level, level);
+            assert.deepEqual(withOrdinaryPvePreview(night, level, 12, wins), withOrdinaryPvePreview(night, level, 12));
+        }
+    }
+});

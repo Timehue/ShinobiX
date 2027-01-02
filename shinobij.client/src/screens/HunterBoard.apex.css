@@ -132,6 +132,6 @@
     .apex-contract { flex-wrap: wrap; gap: 12px; padding: 14px; }
     .apex-portrait { width: 64px; height: 64px; }
     .apex-name { font-size: 1.08rem; }
-    .apex-actions { flex-direction: row; width: 100%; }
+    .apex-actions { flex-direction: row; flex-wrap: wrap; align-items: center; width: 100%; }
     .apex-fight, .apex-claim { flex: 1; padding: 10px 8px; font-size: 0.78rem; }
 }

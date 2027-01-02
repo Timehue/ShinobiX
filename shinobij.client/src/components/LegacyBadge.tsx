@@ -22,11 +22,11 @@ export function LegacyBadge({ badge, name, size = 40, stage = 0, radius }: {
     /** Corner radius override; defaults to ~20% of size (a rounded square). */
     radius?: number;
 }) {
-    const [failed, setFailed] = useState(false);
+    const [failedBadge, setFailedBadge] = useState<string | null>(null);
     const r = radius ?? Math.round(size * 0.2);
     const auraClass = stage >= 2 ? `legacy-aura-s${Math.min(5, stage)}` : undefined;
     const initial = name.replace(/^Legacy of (the )?/i, "").trim().charAt(0).toUpperCase() || "◆";
-    const showFallback = !badge || failed;
+    const showFallback = !badge || failedBadge === badge;
     return (
         <span
             className={auraClass}
@@ -42,9 +42,10 @@ export function LegacyBadge({ badge, name, size = 40, stage = 0, radius }: {
             {showFallback
                 ? initial
                 : <img
+                    key={badge}
                     src={achievementBadgeSrc("legacy-" + badge)} alt=""
                     style={{ width: "100%", height: "100%", borderRadius: r, display: "block" }}
-                    onError={() => setFailed(true)}
+                    onError={() => setFailedBadge(badge ?? null)}
                 />}
         </span>
     );

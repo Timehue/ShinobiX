@@ -496,7 +496,17 @@ test("Tomoe provides a complete, responsive seven-chapter pet battle course", as
     const prologueArt = guide.getByRole("img", { name: /Tomoe and Kuro studying a fresh trail/i });
     await expectDecodedArtAtLeast(prologueArt, 1200, "the prologue chronicle art");
     await expect(guide.getByText("A trail found at blue hour")).toBeVisible();
-    await expect(guide.getByRole("button", { name: "Close Tomoe's field guide" })).toBeFocused();
+    const close = guide.getByRole("button", { name: "Close Tomoe's field guide" });
+    await expect(close).toBeFocused();
+    // The background is now outside the accessibility tree. Inspect its DOM
+    // and require the ordinary role query to disappear until the guide closes.
+    const backgroundOpener = page.getByRole("button", { name: "Open Tamer Tomoe's pet battle field guide", includeHidden: true });
+    await expect.poll(() => backgroundOpener.evaluate(button => !!button.closest('[inert]'))).toBe(true);
+    await expect(opener).toHaveCount(0);
+    await page.keyboard.press('Shift+Tab');
+    await expect(guide.getByRole('button', { name: /Next lesson page/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
     await expect(guide.getByRole("navigation", { name: "Pet battle lessons" }).getByRole("button")).toHaveCount(7);
     await expect(guide.getByText("0 / 7 lessons")).toBeVisible();
     await guide.getByRole("button", { name: "Page 2: Why Kuro carries two tails" }).click();
@@ -555,6 +565,7 @@ test("Tomoe provides a complete, responsive seven-chapter pet battle course", as
 
     await guide.getByRole("button", { name: "Close Tomoe's field guide" }).click();
     await expect(guide).toHaveCount(0);
+    await expect.poll(() => opener.evaluate(button => !!button.closest('[inert]'))).toBe(false);
     await expect(opener).toBeFocused();
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

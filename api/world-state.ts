@@ -78,6 +78,7 @@ import {
     stampEmbeddedWarBattleReplay,
     warBattleDeclineMessage,
     warBattleReceiptKey,
+    warMissionTarget,
     warMissionTokenKey,
     normalizeWarMissionToken,
     warMissionTokenAuthorizes,
@@ -271,6 +272,11 @@ function endZeroHpVillageWar(war: VillageWar, now: number): VillageWar | null {
  * dropped; every field a client or a settlement reads is kept as stored.
  */
 function publicVillageWar(war: VillageWar): VillageWar {
+    // Single-use ids and their request identities belong to the server.
+    if (war.warMissionTokenReceipts) {
+        const { warMissionTokenReceipts: _missionReceipts, ...visible } = war;
+        war = visible;
+    }
     if (war.campaign) {
         const { campaign, ...publicRow } = war;
         war = { ...publicRow, campaignVersion: campaign.version, campaignEndsAt: campaign.endsAt,
@@ -1072,11 +1078,15 @@ export async function applyMercVillageWarDamage(
     enemyVillage: string,
     damage: number,
     now: number = Date.now(),
+    expected?: { id: string; generation: number },
 ): Promise<{ enemyHp: number; enemyHpMax: number } | null> {
     const warKey = `${VILLAGE_WAR_KEY_PREFIX}${villageWarId(attackerVillage, enemyVillage)}`;
     return withKvLock(warKey, async () => {
         let war = await kv.get<VillageWar>(warKey);
         if (!warIsMutableGameplayActive(war) || war.endedAt || war.campaign) return null;
+        // A rematch reuses the village pair's key. Only the declaration that sent
+        // this band may take the hit, even when the old fight resolves late.
+        if (expected && (war.id !== expected.id || declarationGenerationOf(war) !== expected.generation)) return null;
         // Bring the war current first, like every other war writer: its 14-day
         // limit, any owed decay, a zero-HP ending. Decay alone let a merc chip a
         // war that had already timed out but that nobody had polled since.
@@ -1570,7 +1580,7 @@ async function applyVillageWarMissionToken(args: {
     if (!tokenId) {
         return { status: 403, body: { error: 'Village-war damage comes from real battles and war missions, so that update was not applied.' } };
     }
-    if (existing.warMissionTokenReceipts?.[tokenId]) {
+    if (Object.prototype.hasOwnProperty.call(existing.warMissionTokenReceipts ?? {}, tokenId)) {
         return { status: 200, body: { war: existing, replayed: true } };
     }
     if (warIsPending(existing)) {
@@ -2593,9 +2603,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // so a contended lock throws LockContendedError rather than
                 // racing unlocked; the outer catch turns that into a 500.
                 const warKey = `${VILLAGE_WAR_KEY_PREFIX}${war.id}`;
+                const mission = Object.prototype.hasOwnProperty.call(body, 'warMissionToken');
+                const tokenId = String((body as Record<string, unknown>).warMissionToken ?? '').trim();
                 const result = await withKvLock(warKey, async () => {
                     let existing = await kv.get<VillageWar>(warKey);
                     let expectedWarRow = existing;
+                    // A delayed mission must never become a declaration, fund
+                    // a rematch, or enter the administrative row editor.
+                    if (mission) {
+                        if (identity.admin || !tokenId) return { status: 403 as const, body: { error: 'A player mission token is required.' } };
+                        if (!warIsGameplayActive(existing)) return { status: 409 as const, body: { error: 'That war is no longer active.' } };
+                        const target = warMissionTarget(existing);
+                        if (tokenId.startsWith('mission@') && (!target || !tokenId.startsWith(target))) {
+                            return { status: 409 as const, body: { error: 'The mission belongs to a different war.' } };
+                        }
+                        if (existing.endedAt) {
+                            // The first request may have won the war and lost its reply.
+                            return Object.prototype.hasOwnProperty.call(existing.warMissionTokenReceipts ?? {}, tokenId)
+                                ? { status: 200 as const, body: { war: existing, replayed: true } }
+                                : { status: 409 as const, body: { error: 'War has already ended.', war: existing } };
+                        }
+                    }
                     if (existing && warHasMercenaryFundingField(existing)) {
                         return { status: 503 as const, body: { error: 'A mercenary strike is settling; retry.' } };
                     }
@@ -2734,7 +2762,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             actorName: identity.name,
                             actorDisplayName: String(actorChar?.name ?? identity.name),
                             actorVillage,
-                            tokenId: String((body as Record<string, unknown>)?.warMissionToken ?? '').trim(),
+                            tokenId,
                             now: Date.now(),
                         });
                     }

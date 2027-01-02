@@ -44,3 +44,40 @@ export function sectorMarkerBox(tilePx: number, scale = 1): { w: number; h: numb
     const t = Math.max(0, tilePx);
     return { w: t * SECTOR_MARKER_W * scale, h: t * SECTOR_MARKER_H * scale };
 }
+
+export type SectorMarker<T> = T & { fadeUntil: number };
+
+/** Keep stable slots for visible players, then fill vacancies. Only a player
+ * who was actually drawn can leave a fading marker. */
+export function sectorPeerMarkers<T extends { name: string; sleeping: boolean }>(
+    previous: readonly SectorMarker<T>[], peers: readonly T[], limit: number, now: number, reduceMotion: boolean,
+): SectorMarker<T>[] {
+    const incoming = new Map(peers.map(p => [p.name, p]));
+    const shown: SectorMarker<T>[] = [];
+    for (const sleeping of [false, true]) {
+        for (const old of previous) {
+            const peer = incoming.get(old.name);
+            if (peer?.sleeping === sleeping) {
+                shown.push({ ...peer, fadeUntil: 0 });
+                incoming.delete(old.name);
+                if (shown.length >= limit) return shown;
+            }
+        }
+        for (const peer of incoming.values()) {
+            if (peer.sleeping === sleeping) {
+                shown.push({ ...peer, fadeUntil: 0 });
+                incoming.delete(peer.name);
+                if (shown.length >= limit) return shown;
+            }
+        }
+    }
+    if (reduceMotion) return shown;
+    const current = new Set(shown.map(p => p.name));
+    for (const old of previous) {
+        if (current.has(old.name) || (old.fadeUntil && old.fadeUntil <= now)) continue;
+        // Allow the 360ms exit effect to finish even when animationend is lost.
+        shown.push(old.fadeUntil ? old : { ...old, fadeUntil: now + 500 });
+        if (shown.length >= limit) break;
+    }
+    return shown;
+}

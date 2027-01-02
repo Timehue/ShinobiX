@@ -14,11 +14,12 @@ async function prepare(page: Page) {
     let writes = 0;
     await page.route("**/api/pet/evolve", async route => {
         writes++;
+        expect(route.request().postDataJSON()).toMatchObject({ petId: pet.id, targetStage: writes });
         pet = evolvePet(pet, writes === 1 ? 1 : 2, evolutionLineFor(STARTER_PETS[0].pet.id)!) as typeof pet;
         save.character = { ...save.character, pets: [pet], inventory: writes === 1 ? [ASCENSION_STONE_ID] : [] };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(save.character, version);
-        await route.fulfill({ json: { pet, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, stage: writes, character: save.character, pet, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, "pets");
     await page.getByRole("navigation", { name: "Pet Yard activities" }).getByRole("button", { name: /Growth & training/ }).click();

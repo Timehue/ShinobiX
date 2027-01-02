@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Character, PlayerRecord, VersionedCharacterCommit } from '../types/character';
 import { HARVEST_NODES, RESOURCE_NODES, TIMBER_NODES, WORLD_BOSS_CRYSTAL_NODES, harvestNodeAs, harvestNodeAt, resourceNode, resourceNodeAtLevel, resourceNodeOffer, type ResourceNode } from '../../../shared/resource-nodes';
-import { readResourceGathering, resourceSkillLevel, resourceSuccessRate, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITY_INFO, RESOURCE_GRADES, TIMBER_WOODS, type ResourceReceipt } from '../../../shared/resource-gathering';
+import { readResourceGathering, resourceSkillLevel, resourceSuccessRate, resourceAttemptsToday, DAILY_SECTOR_EXPLORE_LIMIT, DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITY_INFO, RESOURCE_GRADES, TIMBER_WOODS, type ResourceReceipt } from '../../../shared/resource-gathering';
 import { GATHER_NAMES } from '../../../shared/gathering-materials';
 import { useSharedResourceNodes } from '../lib/use-shared-resource-nodes';
 import { ResourceNodeContest } from './ResourceNodeContest';
@@ -31,6 +31,21 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
     const [busy, setBusy] = useState(false), [error, setError] = useState(''), [receipt, setReceipt] = useState<ResourceReceipt | null>(null);
     const [worldBossHollowShard, setWorldBossHollowShard] = useState<ResourceResponse['worldBossHollowShard']>();
     const [locallyMinedCrystals, setLocallyMinedCrystals] = useState<Record<string, string[]>>({});
+    // The same receipt can arrive directly or during reconnect. Bind the
+    // marker to the event that paid it, even if a new event has since begun.
+    const showResult = useCallback((result: ResourceResponse, site: ResourceNode | null) => {
+        const settled = result.receipt;
+        if (!settled) return;
+        setSelected(site);
+        clearAttemptInput(settled.id);
+        setReceipt(settled);
+        setWorldBossHollowShard(result.worldBossHollowShard);
+        const eventId = settled.worldBossEventId;
+        if (site?.worldBossCrystal && settled.outcome === 'success' && eventId) {
+            setLocallyMinedCrystals(current => current[eventId]?.includes(site.id) ? current
+                : { ...current, [eventId]: [...(current[eventId] ?? []), site.id] });
+        }
+    }, []);
     // Server time on the shared 1s display clock, which pauses while the tab is
     // hidden and catches up when it returns.
     const now = useSharedNow() + serverClockOffsetMs();
@@ -55,18 +70,15 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
                 setError(result.error ?? 'A newer save arrived. Check gathering again to recover your attempt.');
                 return;
             }
-            if (result.receipt) {
-                setSelected(resourceNode(result.nodeId) ?? null);
-                clearAttemptInput(result.receipt.id);
-                setReceipt(result.receipt);
-            }
+            if (result.receipt) showResult(result, resourceNode(result.nodeId ?? recovered.target?.nodeId) ?? null);
+            else setReceipt(null);
             const restored = result.character.resourceGathering?.active;
             if (restored) setMode(restored.mode);
             recoveryTargetRef.current = null;
             setError(''); setRecovery({ name: character.name, status: 'ready' });
         });
         return () => { alive = false; };
-    }, [character.name, recoveryRetry]);
+    }, [character.name, recoveryRetry, showResult]);
     const state = readResourceGathering(character.resourceGathering), active = state.active;
     const node = active ? resourceNode(active.nodeId) : selected;
     const level = node ? resourceSkillLevel(state[`${node.activity}Xp`]) : 1;
@@ -95,6 +107,11 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
     }, [offerLevel, idle]);
     const charges = availability?.remaining ?? 0;
     const occupied = !!availability?.gatherer && availability.gatherer !== playerSlug(character.name);
+    const repeatBlocked = !node || sector !== node.sector || tile !== node.approach ? 'Return to the marked gathering spot to try again.'
+        : node.worldBossCrystal && receipt?.outcome === 'success' ? 'This crystal seam is finished for this event.'
+        : !availability ? shared.error || 'Checking shared node availability…'
+        : offer?.dormant ? 'These plants have gone to seed. Look for a new meadow.'
+        : occupied ? 'Another shinobi is gathering here.' : undefined;
     const canInspectOffer = ready && !receipt && !active && Boolean(offer);
     const today = resourceAttemptsToday(character, active?.activity ?? node?.activity ?? receipt?.activity ?? 'mining', now);
     async function request(action: 'start' | 'resolve' | 'cancel', input: Record<string, unknown> = {}) {
@@ -102,31 +119,20 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
         inFlight.current = true; setBusy(true); setError('');
         try {
             const result = await resourceRequest({ action, playerName: character.name, nodeId: node.id, mode, requestId: active?.id, ...input });
-            if (result.character && !commitRef.current(result.character, result._saveVersion)) {
+            if (result.unconfirmedAttemptId || (result.character && !commitRef.current(result.character, result._saveVersion))) {
                 // Preserve the requested attempt even if a newer snapshot has
                 // already cleared active. Status can then recover its receipt.
-                const id = result.receipt?.id ?? result.attempt?.id ?? result.character.resourceGathering?.active?.id ?? active?.id;
+                const id = result.unconfirmedAttemptId ?? result.receipt?.id ?? result.attempt?.id ?? result.character?.resourceGathering?.active?.id ?? active?.id;
                 if (id) recoveryTargetRef.current = { name: character.name, id, nodeId: node.id };
                 setRecovery({ name: character.name, status: 'failed' });
-                setError('A newer save arrived. Check gathering again to recover its result.');
+                setError(result.unconfirmedAttemptId
+                    ? 'The attempt could not be confirmed. Check gathering again to recover its result.'
+                    : 'A newer save arrived. Check gathering again to recover its result.');
                 return false;
             }
             if (!result.ok) { setError(result.error ?? 'Gathering is unavailable.'); return false; }
-            if (result.worldBossHollowShard) {
-                setWorldBossHollowShard(result.worldBossHollowShard);
-                const worldBossEventId = worldBossCrystals?.eventId;
-                if (worldBossEventId && node.worldBossCrystal) setLocallyMinedCrystals(current => ({
-                    ...current,
-                    [worldBossEventId]: [...new Set([...(current[worldBossEventId] ?? []), node.id])],
-                }));
-            }
-            if (result.receipt) {
-                // A restored attempt has no clicked selection. Keep its node for the
-                // receipt's remaining charges and repeat action after active clears.
-                setSelected(node);
-                clearAttemptInput(result.receipt.id);
-                setReceipt(result.receipt);
-            }
+            if (result.receipt) showResult(result, node);
+            else if (action === 'start') setReceipt(null);
             return true;
         } finally { inFlight.current = false; setBusy(false); shared.refresh(); }
     }
@@ -180,8 +186,8 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
             {!ready ? <div className="resource-node-intro">
                 <p role="status">{recovery.status === 'failed' ? 'Gathering could not be checked. Your attempt has not been restarted.' : 'Checking your gathering attempt…'}</p>
                 {recovery.status === 'failed' && <button type="button" className="resource-primary" onClick={() => { setRecovery({ name: character.name, status: 'checking' }); setError(''); setRecoveryRetry(value => value + 1); }}>Check gathering again</button>}
-            </div> : receipt ? <GatheringResult character={character} receipt={receipt} relaxed={mode === 'relaxed'} node={node} requiredSkill={availability?.difficulty} charges={charges} today={today} busy={busy || occupied || !availability}
-                onBack={close} onAgain={() => { void request('start').then(started => { if (started) setReceipt(null); }); }} /> : active ? <><div className="resource-attempt-strip"><span>Attempt spent · {today}/{DAILY_RESOURCE_ATTEMPT_LIMIT} today</span><span>{Math.max(0, Math.min(Math.ceil((active.expiresAt - active.startedAt) / 1000), Math.ceil((active.expiresAt - now) / 1000)))}s remaining</span></div>
+            </div> : receipt ? <GatheringResult character={character} receipt={receipt} relaxed={mode === 'relaxed'} node={node} requiredSkill={availability?.difficulty} charges={availability?.remaining} today={today} busy={busy} repeatBlocked={repeatBlocked}
+                onBack={close} onAgain={() => void request('start')} /> : active ? <><div className="resource-attempt-strip"><span>Attempt spent · {today}/{DAILY_RESOURCE_ATTEMPT_LIMIT} today</span><span>{Math.max(0, Math.min(Math.ceil((active.expiresAt - active.startedAt) / 1000), Math.ceil((active.expiresAt - now) / 1000)))}s remaining</span></div>
                 {now >= active.expiresAt && <p role="status">This attempt expired. Close it to return to the map.</p>}
                 <ResourceMinigame key={active.id} attempt={active} busy={busy || now >= active.expiresAt} fishingGold={toolId === 'tool-golden-fishing-pole'} resolve={input => void request('resolve', input)} />
                 <button type="button" className="resource-cancel" disabled={busy} onClick={() => void request('cancel')}>{now >= active.expiresAt ? 'Close expired attempt' : 'Abandon attempt (attempt stays spent)'}</button>
@@ -199,7 +205,7 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
                     <p>Gathering does not protect you from PvP. Fighting or leaving ends the attempt.</p>
                     <details className="resource-node-rules">
                         <summary>Attempt rules</summary>
-                        <p>Empty nodes replenish after 10 minutes{coastNode ? '.' : ', and every 10 minutes a site can change level.'} Each gathering skill allows {DAILY_RESOURCE_ATTEMPT_LIMIT} attempts per UTC day, separate from your 100 explores.</p>
+                        <p>Empty nodes replenish after 10 minutes{coastNode ? '.' : ', and every 10 minutes a site can change level.'} Each gathering skill allows {DAILY_RESOURCE_ATTEMPT_LIMIT} attempts per UTC day, separate from your {DAILY_SECTOR_EXPLORE_LIMIT} explores.</p>
                         <p>Failures and abandoned attempts count. A prolonged disconnection can end an attempt. Unfinished attempts grant no reward.</p>
                     </details>
                 </div>

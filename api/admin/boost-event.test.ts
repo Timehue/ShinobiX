@@ -196,3 +196,41 @@ test('a corrupt stored row boosts nothing', async () => {
     clearCache();
     assert.equal(await store.boostMultiplier('training'), 1);
 });
+
+test('two staff starts cannot overwrite the live boost by entering together', async () => {
+    const start = { action: 'start', multiplier: 2, targets: ['training'], hours: 6 };
+    const attempts = await Promise.all([request(start), request({ ...start, targets: ['jutsu'] })]);
+    assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
+    const first = attempts.find(r => r.status === 200)!.body.event;
+    assert.deepEqual((await request()).body.event, first);
+    assert.equal((await request(start)).status, 409);
+    assert.deepEqual((await request()).body.event, first);
+});
+
+test('a stale stop cannot remove a replacement, even in the same clock tick', async () => {
+    const start = { action: 'start', multiplier: 2, targets: ['training'], hours: 1 };
+    const first = (await request(start)).body.event;
+    const stop = { action: 'stop', eventId: first.id };
+    assert.deepEqual((await request(stop)).body.stopped, first);
+    assert.equal((await request(stop)).body.stopped, null);
+    const replacement = (await request(start)).body.event;
+    assert.notEqual(replacement.id, first.id);
+    for (const eventId of [first.id, '', null, 1]) {
+        const result = await request({ action: 'stop', eventId });
+        assert.ok(result.status === 409 || result.status === 400);
+        assert.deepEqual((await request()).body.event, replacement);
+    }
+    assert.equal(await store.boostMultiplier('training'), 2);
+    assert.deepEqual((await request({ action: 'stop', eventId: replacement.id })).body.stopped, replacement);
+});
+
+test('a timed-out event does not prevent a fresh start', async context => {
+    const intent = { action: 'start', multiplier: 2, targets: ['growth'], hours: 1 };
+    const old = (await request(intent)).body.event;
+    context.mock.timers.tick(3_600_000);
+    const next = await request(intent);
+    assert.equal(next.status, 200);
+    assert.equal(next.body.event.startsAt, old.endsAt);
+    assert.equal((await request({ action: 'stop', eventId: old.id })).status, 409);
+    assert.equal((await request()).body.active, true);
+});

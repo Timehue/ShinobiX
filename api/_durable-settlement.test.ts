@@ -254,3 +254,23 @@ test('frequent scans use pending pointers while a legacy scan repairs old journa
     assert.equal((await getDurableSettlement(transactionId, { kv }))?.state, 'reconciliation-required');
     assert.equal(await kv.get(`${DURABLE_SETTLEMENT_PENDING_PREFIX}${transactionId}`), transactionId);
 });
+
+test('only an unpaid heal can confirm its chakra price after idle recovery', async () => {
+    const kv = _makeMemoryKv();
+    const id = 'fresh-heal';
+    const operationType = 'healer-cross-heal';
+    const fingerprint = settlementFingerprint({ actor: 'medic', target: 'patient' });
+    const initial = { idempotencyKey: id, operationType, fingerprint, actorIds: ['medic', 'patient'], resource: 'chakra', amount: 20 };
+    const { record: { transactionId } } = await beginDurableSettlement(initial, { kv });
+    for (const amount of [-1, 1.2, NaN, Infinity]) {
+        await assert.rejects(updateDurableSettlement(transactionId, { state: 'reserved', amount }, { kv }), /price change/);
+    }
+    const priced = await updateDurableSettlement(transactionId, { state: 'reserved', amount: 13 }, { kv });
+    assert.equal(priced.amount, 13);
+    await updateDurableSettlement(transactionId, { state: 'debit-applied' }, { kv });
+    await assert.rejects(updateDurableSettlement(transactionId, { state: 'reserved', amount: 20 }, { kv }), /price change/);
+    assert.equal((await getDurableSettlement(transactionId, { kv }))?.amount, 13);
+    const other = await beginDurableSettlement({ ...initial, operationType: 'test-transfer', resource: 'ryo' }, { kv });
+    await assert.rejects(updateDurableSettlement(other.record.transactionId, { state: 'reserved', amount: 4 }, { kv }), /price change/);
+    assert.equal((await getDurableSettlement(other.record.transactionId, { kv }))?.amount, 20);
+});

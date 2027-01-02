@@ -1,4 +1,5 @@
 // Props and row shapes for WorldSectorCommandPanel.
+import type { HuntActionStep } from "../lib/hunt-trail";
 import type { SectorTracesView } from "../lib/sector-traces";
 import type { SectorPoolPlateView } from "../lib/sector-pool";
 import type { SectorContractStatus } from "../lib/sector-contract";
@@ -53,7 +54,7 @@ export type WorldSectorCommandHunt = Readonly<{
     targetName: string;
     progress: number;
     requiredTracks: number;
-    ready: boolean;
+    step: HuntActionStep;
 }>;
 export type WorldSectorCommandPanelProps = Readonly<{
     sector: number;

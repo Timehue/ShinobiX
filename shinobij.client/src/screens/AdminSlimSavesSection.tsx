@@ -1,22 +1,9 @@
-import { useState } from "react";
-import { gameConfirm } from "../components/GameAlert";
+import { useAdminMaintenance } from "./use-admin-maintenance";
 import { runSlimSaves } from "./admin-slim-saves";
 
 /** Admin Panel section: check every save, then slim the old ones after confirmation. */
 export default function AdminSlimSavesSection({ adminPw }: { adminPw: string }) {
-    const [message, setMessage] = useState("");
-    const [running, setRunning] = useState(false);
-
-    async function slimSaves() {
-        if (running) return;
-        setRunning(true);
-        try {
-            await runSlimSaves({ adminPw, setMessage, confirm: gameConfirm });
-        } finally {
-            setRunning(false);
-        }
-    }
-
+    const { run, running, message } = useAdminMaintenance(adminPw);
     return (
         <section className="summary-box">
             <h4>Slim Old Saves</h4>
@@ -24,11 +11,12 @@ export default function AdminSlimSavesSection({ adminPw }: { adminPw: string }) 
             <p className="hint">It checks every save first without writing, then asks you to confirm. A save whose fights would change is left alone.</p>
             <button
                 style={{ marginTop: 8, width: "100%", padding: "10px", opacity: adminPw && !running ? 1 : 0.5 }}
-                onClick={() => void slimSaves()}
+                onClick={() => void run(runSlimSaves)}
+                aria-busy={running}
                 disabled={!adminPw || running}
             >Check and slim old saves</button>
             {message && (
-                <p className="hint" style={{
+                <p className="hint" role="status" style={{
                     marginTop: 8,
                     color: message.startsWith("✅") ? "#4ade80" : message.startsWith("❌") ? "#f87171" : "#fbbf24",
                 }}>{message}</p>

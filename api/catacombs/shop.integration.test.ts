@@ -289,3 +289,104 @@ test('the Inscribed shelf sells the legendary effect the buyer picks, and nothin
     const save = await saveOf('shop-s3');
     assert.deepEqual([save.character.hollowShards, stackOf(save, 'schematic-legendary-armor-reflect'), stackOf(save, 'schematic-legendary-weapon-absorb')], [1_000, 1, 1]);
 });
+
+test('a missing count row cannot reopen a weekly shelf paid for in the saved receipts', async () => {
+    const slug = 'shop-count-recovery';
+    await seed(slug);
+    const order = { itemId: 'titan-bone', requestId: 'recover-bone-001' };
+    assert.equal((await call(slug, order)).status, 200);
+    const key = logic.catacombsShopCountKey(slug, logic.catacombsShopPeriodKey('weekly', Date.now()));
+    await kv.del(key);
+    const view = await logic.listCatacombsShop(slug);
+    assert.equal(view?.items.find(row => row.id === order.itemId)?.remaining, 0);
+    const replay = await call(slug, order);
+    assert.deepEqual([replay.status, replay.body?.replayed, replay.body?.bought], [200, true, 1]);
+    const second = await call(slug, { itemId: order.itemId });
+    assert.deepEqual([second.status, second.body?.errorCode], [409, 'limit-reached']);
+    const save = await saveOf(slug);
+    assert.deepEqual([save.character.hollowShards, stackOf(save, 'hunt-titan-bone')], [750, 1]);
+    // An earlier receipt must not use next week's allowance.
+    const next = await logic.listCatacombsShop(slug, { now: () => Date.now() + 8 * 86_400_000 });
+    assert.equal(next?.items.find(row => row.id === order.itemId)?.remaining, 1);
+});
+
+test('the last weekly allowance and the paid save survive together after earlier receipts roll off', async t => {
+    const slug = 'shop-last-slot';
+    await seed(slug);
+    const itemId = 'pristine-iron-sand';
+    const key = logic.catacombsShopCountKey(slug, logic.catacombsShopPeriodKey('weekly', Date.now()));
+    await kv.set(key, { [itemId]: 3, 'shadow-pelt': 1 });
+    const set = kv.set.bind(kv);
+    t.mock.method(kv, 'set', async (...args: Parameters<typeof set>) => {
+        if (args[0] === key) throw new Error('the secondary count write was interrupted');
+        return set(...args);
+    });
+    const order = { itemId, requestId: 'shop-final-iron-allowance' };
+    const last = await call(slug, order);
+    assert.deepEqual([last.status, last.body?.bought, last.body?.remaining], [200, 4, 0]);
+    assert.deepEqual(await countsOf(slug, 'weekly'), { [itemId]: 4, 'shadow-pelt': 1 });
+    const listing = await logic.listCatacombsShop(slug);
+    assert.equal(listing?.items.find(s => s.id === itemId)?.remaining, 0);
+    assert.equal((await call(slug, order)).body?.replayed, true);
+    assert.equal((await call(slug, { itemId })).body?.errorCode, 'limit-reached');
+    const saved = await saveOf(slug);
+    assert.deepEqual([saved.character.hollowShards, stackOf(saved, 'gather-iron-sand-pristine'), saved._saveVersion], [850, 5, 2]);
+});
+
+test('a replaced stock row refuses the order without a shard debit, item, receipt or reverted stock', async t => {
+    const slug = 'shop-stock-change';
+    await seed(slug);
+    const itemId = 'shuriken';
+    const key = logic.catacombsShopCountKey(slug, logic.catacombsShopPeriodKey('weekly', Date.now()));
+    const initial = await saveOf(slug);
+    const get = kv.get.bind(kv);
+    let replaced = false;
+    t.mock.method(kv, 'get', async (address: string) => {
+        const previous = await get(address);
+        if (address === key && !replaced) {
+            replaced = true;
+            await kv.set(key, { [itemId]: 10 });
+        }
+        return previous;
+    });
+    const order = { itemId, requestId: 'shop-stock-changed-01' };
+    const raced = await call(slug, order);
+    assert.ok(replaced);
+    assert.equal(raced.status, 503);
+    assert.equal((await call(slug, order)).body?.errorCode, 'limit-reached');
+    assert.deepEqual(await countsOf(slug, 'weekly'), { [itemId]: 10 });
+    assert.deepEqual(await saveOf(slug), initial);
+});
+
+test('a lost confirmation of the shop transaction cannot roll, charge or take a second slot', async t => {
+    const slug = 'shop-lost-reply';
+    await seed(slug);
+    const itemId = 'pristine-iron-sand';
+    const key = logic.catacombsShopCountKey(slug, logic.catacombsShopPeriodKey('weekly', Date.now()));
+    const order = { itemId, requestId: 'shop-lost-confirmation-01' };
+    function requireTransactions(store: typeof kv): asserts store is typeof kv & Required<Pick<typeof kv, 'compareSetMany'>> {
+        assert.equal(typeof store.compareSetMany, 'function');
+    }
+    requireTransactions(kv);
+    const write = kv.compareSetMany.bind(kv);
+    let dropped = false;
+    t.mock.method(kv, 'compareSetMany', async (ops: Parameters<typeof write>[0]) => {
+        const written = await write(ops);
+        if (written && !dropped && ops.some(op => op.key === key) && ops.some(op => op.key === `save:${slug}`)) {
+            dropped = true;
+            throw new Error('transaction acknowledgement lost');
+        }
+        return written;
+    });
+    const first = await call(slug, order);
+    assert.ok(dropped);
+    // The save coordinator can confirm the exact committed record by reading it back.
+    assert.deepEqual([first.status, first.body?.replayed, first.body?.bought], [200, false, 1]);
+    const retried = await call(slug, order);
+    assert.deepEqual([retried.status, retried.body?.replayed, retried.body?.bought], [200, true, 1]);
+    assert.deepEqual(retried.body?.reveal, first.body?.reveal);
+    assert.equal(retried.body?._saveVersion, first.body?._saveVersion);
+    assert.deepEqual(await countsOf(slug, 'weekly'), { [itemId]: 1 });
+    const saved = await saveOf(slug);
+    assert.deepEqual([saved.character.hollowShards, stackOf(saved, 'gather-iron-sand-pristine'), saved._saveVersion], [850, 5, 2]);
+});

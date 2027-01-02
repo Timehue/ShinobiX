@@ -102,7 +102,7 @@ export function WorldSectorCanvas(props: WorldSectorCanvasProps) { const {
     // made every stronghold exit reconnect, rebuild the renderer and decode the
     // sector maps again before the player could walk. Now leaving only
     // re-reads the position (continuous-world-controller resync).
-    if (isCurrent && roadExits.length && props.onWorldAuthority) return <ContinuousWorldSector {...props} />;
+    if (isCurrent && roadExits.length && props.onWorldAuthority) return <ContinuousWorldSector key={props.playerName} {...props} />;
     const mapMode = Boolean(mapImage);
     const markersByTile = new Map<number, WorldSectorCanvasPlayer[]>();
     if (!showLivePeers && !suspended) {

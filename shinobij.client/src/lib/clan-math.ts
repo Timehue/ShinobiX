@@ -1,15 +1,7 @@
-/*
- * Pure clan progression / treasury / upgrade math.
- *
- * Dependency-closed pure helpers extracted verbatim from App.tsx (formulas,
- * caps, and the roster-boost tier table — all behavior unchanged). The two
- * remaining impure clan helpers stay in App.tsx: clanRoleOf (calls
- * clanContribTotal) and clanMissionProgress (reads the territory caches via
- * loadAllSectorTerritories). enhanceClanData lives here now that its only
- * App-local dependency (normalizeNoticePosts) moved to ./clan-notices.
- */
+// Clan progression, contribution windows and treasury display.
+import { serverNow } from "./server-clock";
 
-import { clampNumber } from "./utils";
+import { clampNumber, playerSlug } from "./utils";
 import { clanUpgradeEffectPercent } from "./clan-upgrades";
 import { normalizeDoctrine } from "./clan-doctrines";
 import { loadAllSectorTerritories, territoryRewardsSuspended } from "./world-state";
@@ -62,12 +54,20 @@ export function clanHallTierFor(level: number, storedTier?: unknown) {
     const tier = Number.isInteger(stored) && stored >= 0 ? Math.min(stored, byLevel) : byLevel;
     return clanHallTier(HALL_TIER_LEVELS[Math.max(0, tier)]!);
 }
+// Display and sort the same monthly figures as the mission board. Keep the
+// original rows intact for edits that compare against the last server read.
+export function clanMonthlyRoster(members: ClanMemberEntry[], now = serverNow()): ClanMemberEntry[] {
+    return members.map(member => {
+        const { battle, event, mission } = memberMonthCounters(member, now);
+        return { ...member, battleContrib: battle, eventContrib: event, missionContrib: mission };
+    });
+}
 export function clanContribTotal(m: ClanMemberEntry): number {
     return m.battleContrib * 10 + m.eventContrib * 5 + m.missionContrib * 2;
 }
 export function clanRankOf(member: ClanMemberEntry, members: ClanMemberEntry[], founderName: string): string {
     if (member.name === founderName) return "Clan Head";
-    const sorted = [...members].filter(m => m.name !== founderName)
+    const sorted = clanMonthlyRoster(members).filter(m => m.name !== founderName)
         .sort((a, b) => clanContribTotal(b) - clanContribTotal(a));
     const idx = sorted.findIndex(m => m.name === member.name);
     if (idx < 0) return "Clan Initiate";
@@ -85,8 +85,10 @@ export function clanRankOf(member: ClanMemberEntry, members: ClanMemberEntry[], 
 // the client silently granted the top contributor "Leader" powers the server never
 // recognised.
 export function clanRoleOf(member: ClanMemberEntry, data: EnhancedClanData): ClanRole {
-    if (member.name === data.founderName || member.isFounder) return "Founder";
-    const override = data.roleOverrides?.[member.name];
+    const name = playerSlug(member.name);
+    if (!name || !data.members.some(m => playerSlug(m.name) === name)) return "Member";
+    if (name === playerSlug(data.founderName ?? "")) return "Founder";
+    const override = Object.entries(data.roleOverrides ?? {}).find(([key]) => playerSlug(key) === name)?.[1];
     if (override === "Leader" || override === "Officer") return override;
     return "Member";
 }
@@ -98,20 +100,35 @@ export function clanRoleOf(member: ClanMemberEntry, data: EnhancedClanData): Cla
 export const CLAN_DONATION_XP_WEEKLY_CAP = 2_000;
 export const CLAN_POINTS_WEEKLY_CAP = 1_000;
 /** "2026-W43" — MIRROR of clanPointWeekKey in api/_clan-points.ts (ISO week, UTC). */
-export function clanWeekKey(now: number = Date.now()): string { const date = new Date(now); const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())); const day = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - day); const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); const week = Math.ceil((((d.getTime() - yearStart.getTime()) / 86_400_000) + 1) / 7); return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`; }
+export function clanWeekKey(now: number = serverNow()): string { const date = new Date(now); const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())); const day = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - day); const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); const week = Math.ceil((((d.getTime() - yearStart.getTime()) / 86_400_000) + 1) / 7); return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`; }
 /** Clan XP this player's donations have already earned this ISO week (the server-stamped quota). */
-export function clanDonationXpThisWeek(character: object, now: number = Date.now()): number { const quota = (character as { clanDonationXp?: { week?: unknown; weekUsed?: unknown } }).clanDonationXp; return quota && quota.week === clanWeekKey(now) ? Math.max(0, Math.floor(Number(quota.weekUsed) || 0)) : 0; }
+export function clanDonationXpThisWeek(character: object, now: number = serverNow()): number { const quota = (character as { clanDonationXp?: { week?: unknown; weekUsed?: unknown } }).clanDonationXp; return quota && quota.week === clanWeekKey(now) ? Math.max(0, Math.floor(Number(quota.weekUsed) || 0)) : 0; }
 /** Clan Points earned toward this ISO week's cap. */
-export function clanPointsThisWeek(character: { weeklyClanPoints?: number; weeklyClanPointsWeek?: string }, now: number = Date.now()): number { return character.weeklyClanPointsWeek === clanWeekKey(now) ? Math.max(0, Math.floor(Number(character.weeklyClanPoints) || 0)) : 0; }
+export function clanPointsThisWeek(character: { weeklyClanPoints?: number; weeklyClanPointsWeek?: string }, now: number = serverNow()): number { return character.weeklyClanPointsWeek === clanWeekKey(now) ? Math.max(0, Math.floor(Number(character.weeklyClanPoints) || 0)) : 0; }
 // A roster row's counters count only in the month they were stamped — mirrors
 // memberMonthCounters in api/clan/_mission-catalog.ts (economy rebalance
 // 2026-10, I-15). An idle member's old month no longer feeds the missions.
-export function memberMonthCounters(m: Pick<ClanMemberEntry, "battleContrib" | "missionContrib" | "eventContrib" | "month">, now: number = Date.now()) { const current = m.month === new Date(now).toISOString().slice(0, 7); return { battle: current ? Math.max(0, Number(m.battleContrib) || 0) : 0, mission: current ? Math.max(0, Number(m.missionContrib) || 0) : 0, event: current ? Math.max(0, Number(m.eventContrib) || 0) : 0 }; }
-export function clanMissionProgress(data: EnhancedClanData, key: string, now: number = Date.now()) { const monthly = data.members.map(m => ({ member: m, ...memberMonthCounters(m, now) })); const battle = monthly.reduce((s, m) => s + m.battle, 0); const mission = monthly.reduce((s, m) => s + m.mission, 0); const event = monthly.reduce((s, m) => s + m.event, 0); const territories = loadAllSectorTerritories().filter(territory => territory.ownerClan === data.name && !territoryRewardsSuspended(territory)); if (key === "battle") return battle; if (key === "mission") return mission; if (key === "guard") return Math.min(10, territories.reduce((sum, territory) => sum + territory.guards.length, 0) + monthly.filter(m => m.member.level >= 5 && (m.battle > 0 || m.mission > 0)).length); if (key === "territory") return Math.min(1, territories.length); if (key === "hush") return Math.min(10, territories.reduce((sum, territory) => sum + territory.guards.length, 0) + Math.floor(battle / 5)); if (key === "donation") return event * 1000; if (key === "training") return Math.min(100, Math.floor((battle + mission + event) * 1.5)); if (key === "raid") return Math.min(5, Math.floor(event / 3)); return 0; }
-// addClanWarPoints removed — replaced by the server-managed Clan War
-// system (see api/clan/war/_storage.ts + autoReportClanWarBattleResult
-// on the client). The old point-based score tracking lived in
-// clanData.activeWar.ourScore and is no longer authoritative.
+export function memberMonthCounters(m: Pick<ClanMemberEntry, "battleContrib" | "missionContrib" | "eventContrib" | "month">, now: number = serverNow()) { const current = m.month === new Date(now).toISOString().slice(0, 7); return { battle: current ? Math.max(0, Number(m.battleContrib) || 0) : 0, mission: current ? Math.max(0, Number(m.missionContrib) || 0) : 0, event: current ? Math.max(0, Number(m.eventContrib) || 0) : 0 }; }
+export function clanMissionProgress(data: EnhancedClanData, key: string, now: number = serverNow(), sinceClaim?: number) {
+    // The server knows which contributions have already paid this mission.
+    // Standing guards add to the roster's active members and recon steps.
+    if (sinceClaim !== undefined && key !== "hush" && key !== "guard") return sinceClaim;
+    const monthly = data.members.map(m => ({ member: m, ...memberMonthCounters(m, now) }));
+    const battle = monthly.reduce((s, m) => s + m.battle, 0);
+    const mission = monthly.reduce((s, m) => s + m.mission, 0);
+    const event = monthly.reduce((s, m) => s + m.event, 0);
+    if (key === "battle") return battle;
+    if (key === "mission") return mission;
+    if (key === "donation") return event * 1000;
+    if (key === "training") return Math.min(100, Math.floor((battle + mission + event) * 1.5));
+    if (key === "raid") return Math.min(5, Math.floor(event / 3));
+    const territories = loadAllSectorTerritories().filter(territory => territory.ownerClan === data.name && !territoryRewardsSuspended(territory, now));
+    const guards = territories.reduce((sum, territory) => sum + territory.guards.length, 0);
+    if (key === "guard") return Math.min(10, guards + (sinceClaim ?? monthly.filter(m => m.member.level >= 5 && (m.battle > 0 || m.mission > 0)).length));
+    if (key === "territory") return Math.min(1, territories.length);
+    if (key === "hush") return Math.min(10, guards + (sinceClaim ?? Math.floor(battle / 5)));
+    return 0;
+}
 // Shared tutorial popover — rendered inside both the Clan Hall →
 // Wars tab and the Shinobi Council Hall → Clan Battles tab via a "?"
 // button next to the title. Keeps the rules in one place so any
