@@ -28,6 +28,12 @@ export type RiftResponse = {
     firstClear?: boolean;
     firstClearAt?: number;
     completedRiftId?: string;
+    /** The breach condition taken on the run, whether it was kept, and what it added. */
+    conditionId?: string;
+    conditionMet?: boolean;
+    conditionBonusRyo?: number;
+    /** For a rift taken at a surge: whether closing it helped shut the mouth. */
+    surgeCounted?: boolean;
     /** The committed save, on a paid claim or an already-closed one. */
     character?: Character;
 };
@@ -47,8 +53,8 @@ async function postRift(body: Record<string, unknown>): Promise<RiftResponse> {
 
 /** Seal the rift baseline + target sector (rejected if a rift is already active
  *  or on cooldown). */
-export function acceptRift(playerName: string, riftId: string): Promise<RiftResponse> {
-    return postRift({ action: "accept", playerName, riftId });
+export function acceptRift(playerName: string, riftId: string, surge = false): Promise<RiftResponse> {
+    return postRift({ action: "accept", playerName, riftId, ...(surge ? { surge: true } : {}) });
 }
 /** Complete: the server redeems the exact accepted-rift boss receipt and pays. */
 export function completeRift(playerName: string, riftId: string): Promise<RiftResponse> {
@@ -127,7 +133,9 @@ export async function completeRiftRun(
     if (resp.fateShards) parts.push(`${resp.fateShards} fate shard${resp.fateShards === 1 ? "" : "s"}`);
     if (resp.boneCharms) parts.push(`${resp.boneCharms} bone charm${resp.boneCharms === 1 ? "" : "s"}`);
     if (resp.veils) parts.push(`${resp.veils} Veil of the Hollow`);
-    log(`Rift sealed. Quest reward: ${parts.join(", ")}.`);
+    const condition = !resp.conditionId ? "" : resp.conditionMet ? ` Breach condition kept: +${resp.conditionBonusRyo ?? 0} ryo.` : " Breach condition broken: no extra pay.";
+    const surge = resp.surgeCounted === undefined ? "" : resp.surgeCounted ? " It helped to shut the surge's mouth." : " The surge was already over, so it did not count toward the mouth.";
+    log(`Rift sealed. Quest reward: ${parts.join(", ")}.${condition}${surge}`);
     return resp;
 }
 

@@ -16,6 +16,7 @@
  * (shinobij.client/src/data/hollow-rifts.ts) must stay in sync (colocated test).
  */
 
+import { isRiftConditionId, type RiftConditionId } from '../../shared/rift-conditions.js';
 import { CASTLE_SECTORS, CINDERHOLD_GATE_SECTOR, FESTIVAL_SECTOR, MAX_WILD_SECTOR, OUTSKIRTS_SECTORS, playableFieldObjectiveSector, remapLegacySector, WORLD_GEO_VERSION } from '../../shared/sector-geo.js';
 
 export const RIFT_DAILY_CAP = 3;                       // paid rift clears per UTC day
@@ -93,6 +94,8 @@ export interface RiftQuestSeal {
     geoV: number;
     /** Exact Hollow Gate run minted for this accepted quest. Added at start. */
     runToken?: string;
+    /** The rift surge it was taken at (api/world/_rift-surge.ts), and what closing it closes there. */
+    surge?: { id: string; points: number };
 }
 
 export interface RiftQuestBossReceipt {
@@ -101,6 +104,9 @@ export interface RiftQuestBossReceipt {
     combatRunId: string;
     acceptedAt: number;
     clearedAt: number;
+    /** The breach condition taken at entry, and whether the run kept it. Absent = none taken. */
+    conditionId?: RiftConditionId;
+    conditionMet?: boolean;
 }
 
 /** Validate a persisted rift seal from either store; returns null if malformed.
@@ -125,9 +131,13 @@ export function parseRiftQuestSeal(raw: unknown): RiftQuestSeal | null {
     const runToken = typeof value.runToken === 'string' && /^[A-Za-z0-9_-]{8,96}$/.test(value.runToken)
         ? value.runToken
         : undefined;
+    const taken = value.surge as Record<string, unknown> | undefined;
+    const surge = taken && typeof taken === 'object' && typeof taken.id === 'string' && /^[a-f0-9]{16}$/.test(taken.id) && Number.isInteger(taken.points) && Number(taken.points) >= 1
+        ? { id: taken.id, points: Number(taken.points) }
+        : undefined;
     // A pre-change travel-stage seal may still name Sunscar. Move only an
     // unstarted objective; a bound Gate run keeps its original sealed identity.
-    return { id, targetSector: runToken ? targetSector : playableFieldObjectiveSector(targetSector), baseline, at, geoV: WORLD_GEO_VERSION, ...(runToken ? { runToken } : {}) };
+    return { id, targetSector: runToken ? targetSector : playableFieldObjectiveSector(targetSector), baseline, at, geoV: WORLD_GEO_VERSION, ...(runToken ? { runToken } : {}), ...(surge ? { surge } : {}) };
 }
 
 export function parseRiftQuestBossReceipt(raw: unknown): RiftQuestBossReceipt | null {
@@ -143,7 +153,8 @@ export function parseRiftQuestBossReceipt(raw: unknown): RiftQuestBossReceipt | 
         || !/^[A-Za-z0-9:_-]{8,96}$/.test(combatRunId)
         || !Number.isSafeInteger(acceptedAt) || acceptedAt < 0
         || !Number.isSafeInteger(clearedAt) || clearedAt < acceptedAt) return null;
-    return { riftId, runToken, combatRunId, acceptedAt, clearedAt };
+    const condition = isRiftConditionId(value.conditionId) ? { conditionId: value.conditionId, conditionMet: value.conditionMet === true } : {};
+    return { riftId, runToken, combatRunId, acceptedAt, clearedAt, ...condition };
 }
 
 /** A generic Alpha kill cannot close a rift. The quest, Gate run and boss receipt

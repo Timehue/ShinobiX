@@ -87,19 +87,9 @@ html.lite-fx .ai-preset-card {
     background: rgba(2, 6, 23, 0.88) !important;
 }
 
-/* Cinematic VN scene caption — backing was rgba(5,8,11,.46) under .72-alpha
-   body text, the thinnest text surface in the set. */
-html.lite-fx .cvn-scene-caption {
-    background: rgba(5, 8, 11, 0.86) !important;
-}
-
 /* Landing page — a weak phone's first impression, so these matter. */
 html.lite-fx .landing-cta--ghost {
     background: rgba(2, 6, 23, 0.74) !important; /* was .42 */
-}
-
-html.lite-fx .landing-login-highlights span {
-    background: rgba(2, 6, 23, 0.78) !important; /* was .46 */
 }
 
 /* Chronicle card nameplate — the one genuinely transparent case. Its own

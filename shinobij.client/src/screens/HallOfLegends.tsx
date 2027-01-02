@@ -42,16 +42,27 @@ type WeeklyBossLb = {
 
 const LEGACY_HALL_TABS = new Set<LbTab>(["legends", "eras"]);
 
+function HolPlace({ rank }: { rank: number }) {
+    return (
+        <span className="hol-rank-num">
+            {rank <= 3 && <GameArtIcon kind="crown" size={18} />}
+            #{rank}
+        </span>
+    );
+}
+
 // One leaderboard row. Declared at module scope (it used to be a function
 // inside HallOfLegends) so its component identity is stable: a fresh inner
 // component type made React unmount and remount every row on every render.
 // `me` is the viewer's display name, which the inner version closed over.
 function HolRow({ me, rank, name, value, suffix = "", village, tier = false }: { me: string; rank: number; name: string; value: number | string; suffix?: string; village?: string; tier?: boolean }) {
     const isMe = name === me;
+    const badge = tier && typeof value === "number" ? <RankBadge rating={value} size="xs" /> : null;
     return (
         <div className={`hol-row ${isMe ? "hol-row-me" : ""}`}>
-            <span className="hol-rank-num">{rank <= 3 ? <GameArtIcon kind="crown" size={18} /> : `#${rank}`}</span>
-            <span className="hol-name">{name}{village ? <span className="hol-village"> · {village}</span> : null}{tier && typeof value === "number" ? <> <RankBadge rating={value} size="xs" /></> : null}</span>
+            <HolPlace rank={rank} />
+            <span className="hol-name">{name}</span>
+            {(village || badge) && <span className="hol-village">{village}{badge}</span>}
             <span className="hol-value">{typeof value === "number" ? value.toLocaleString() : value}{suffix}</span>
         </div>
     );
@@ -338,9 +349,9 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                 tone="gold"
             />
 
-            <div className="hol-tabs">
+            <div className="hol-tabs" role="group" aria-label="Hall of Legends boards">
                 {tabs.map(t => (
-                    <button key={t.id} className={`hol-tab ${tab === t.id ? "hol-tab-active" : ""}`} onClick={() => selectTab(t.id)}>
+                    <button type="button" key={t.id} className={`hol-tab ${tab === t.id ? "hol-tab-active" : ""}`} aria-pressed={tab === t.id} onClick={() => selectTab(t.id)}>
                         {t.icon} {t.label}
                     </button>
                 ))}
@@ -421,8 +432,9 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                             ? <p className="hol-empty">No clan data available yet.</p>
                             : topClans.map(([clan, data], i) => (
                                 <div key={clan} className={`hol-row ${character.clan === clan ? "hol-row-me" : ""}`}>
-                                    <span className="hol-rank-num">{i <= 2 ? <GameArtIcon kind="crown" size={18} /> : `#${i+1}`}</span>
-                                    <span className="hol-name">{clan}<span className="hol-village"> · {data.members} member{data.members !== 1 ? "s" : ""}</span></span>
+                                    <HolPlace rank={i + 1} />
+                                    <span className="hol-name">{clan}</span>
+                                    <span className="hol-village">{data.members} member{data.members !== 1 ? "s" : ""}</span>
                                     <span className="hol-value">{data.score.toLocaleString()} pts</span>
                                 </div>
                             ))

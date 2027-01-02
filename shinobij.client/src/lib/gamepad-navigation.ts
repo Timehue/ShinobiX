@@ -202,6 +202,15 @@ export function moveFocus(direction: Direction): void {
         ? centerOf(active)
         : { x: innerWidth / 2, y: innerHeight / 2 };
 
+    // In the opening's single row, left/right adjust volume. Give up/down
+    // different neighbors so the nearer Sound button cannot trap both.
+    if (active instanceof HTMLInputElement && active.type === 'range'
+        && active.closest('[data-gamepad-mode="visual-novel"]')
+        && (direction === 'up' || direction === 'down')
+        && candidates.every(el => Math.abs(centerOf(el).y - origin.y) <= 4)) {
+        direction = direction === 'up' ? 'left' : 'right';
+    }
+
     let best: HTMLElement | null = null;
     let bestScore = Number.POSITIVE_INFINITY;
     let bestFallback: HTMLElement | null = null;

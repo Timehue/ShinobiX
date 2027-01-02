@@ -1,4 +1,5 @@
 import { CombatHotkeyButton } from "../components/CombatHotkeys";
+import { BattleResultDialog } from "../components/BattleResultDialog";
 import { combatJutsuSlotIds, equipmentHotkey, jutsuHotkey } from "../lib/combat-hotkeys";
 import { HOLLOW_GATE_SHINOBI_ROUND_LIMIT, HOLLOW_GATE_LEGACY_SHINOBI_ROUND_LIMIT } from '../../../shared/hollow-gate-round-limit';
 import { playerLensDiscipline } from "../lib/player-lens-discipline";
@@ -125,6 +126,7 @@ import { ordinaryPvePortrait } from '../lib/ordinary-pve-presentation';
 import { aiFightHistoryOutcome, aiFightLeftLabel } from '../lib/ai-fight-result';
 import { canonicalBeastPortraitId } from '../lib/ai-fight-art';
 import { beastPortrait } from '../data/hunter-art';
+import { worldModePortrait } from '../../../shared/world-mode-portrait';
 import type { SoloPveTerminalReason } from '../../../shared/solo-pve-terminal';
 import { bossReadiness } from '../../../shared/expedition-combat';
 import { EncounterDifficultyBadge } from '../components/EncounterDifficultyBadge';
@@ -1359,7 +1361,7 @@ export function MissionArenaFight({
     // sprite, aura and phase replace the old ones (ahead of any authored override).
     const bossFormReveal = useBossFormReveal(session.sessionId, bossFormViewFor(session.bossForms, session.round, enemy?.hp));
     const bossForm = bossFormReveal.shown;
-    const enemyAvatar = mirrorTrial ? playerAvatar : bossForm?.portrait || (encounter && ordinaryPvePortrait(encounter)) || enemyAvatarOverride || sealedEnemyAvatar || sharedImages?.[`ai:${enemyVisual}`] || sharedImages?.[`ai:${canonicalBeastPortraitId(enemyVisual)}`] || beastPortrait(enemyVisual) || (enemyVisual === "builtin-ai-academy-sparring" ? academySparringPartnerImg : enemy?.name?.slice(0, 2).toUpperCase() || "");
+    const enemyAvatar = mirrorTrial ? playerAvatar : bossForm?.portrait || (encounter && ordinaryPvePortrait(encounter)) || enemyAvatarOverride || sealedEnemyAvatar || worldModePortrait(enemyVisual, enemy?.name) || sharedImages?.[`ai:${enemyVisual}`] || sharedImages?.[`ai:${canonicalBeastPortraitId(enemyVisual)}`] || beastPortrait(enemyVisual) || (enemyVisual === "builtin-ai-academy-sparring" ? academySparringPartnerImg : enemy?.name?.slice(0, 2).toUpperCase() || "");
     const enemyName = enemy?.name ?? "Enemy";
     const enemyIdentity = { name: enemyName, archetype: encounter?.archetype, portrait: enemyAvatar };
     const enemyFighterSprite = bundledFighterSprite(enemy?.character, enemyAvatar);
@@ -2203,32 +2205,26 @@ export function MissionArenaFight({
             {done && resultRevealed && (renderResult
                 ? renderResult({ won, draw: session.winner === "draw", partyVictory: session.expedition?.victory, terminalReason: session.terminalReason, settleState, settleResult, retry: () => { void runSettle(); }, onExit })
                 : (
-                    <div className="battle-ended-overlay">
-                        <div className="card battle-ended-card">
-                            <h2>{won ? "Victory!" : session.winner === "draw" ? "Draw" : aiFightLeftLabel(session.terminalReason, (myActor?.hp ?? 0) <= 0) ?? "Defeat"}</h2>
-                            <p>
-                                {!won
-                                    ? "The mission failed and paid no reward. You can try again from the Mission Hall."
-                                    : settleState === "settled"
-                                        ? `${missionName ?? "Mission"} cleared. Return to the Mission Hall to claim your reward.`
-                                        : settleState === "failed"
-                                                ? `${missionName ?? "Mission"} won, but the Mission Hall has not confirmed your reward. Press Retry to check it before leaving.`
-                                            : `${missionName ?? "Mission"} cleared. Registering your reward…`}
-                            </p>
-                            {won && settleState === "failed"
-                                ? (
-                                    // Retry stays primary, but never as the ONLY control: a
-                                    // persistently failing settle (spent run token, dead
-                                    // server) must not trap the player on this overlay. The
-                                    // copy above already warns the reward isn't registered.
-                                    <>
-                                        <button className="start-primary-btn" onClick={() => { void runSettle(); }}>Retry</button>
-                                        <button className="start-primary-btn start-primary-btn--muted" onClick={onExit}>Return to Mission Hall</button>
-                                    </>
-                                )
-                                : <button className="start-primary-btn" disabled={won && settleState === "pending"} onClick={onExit}>Return to Mission Hall</button>}
-                        </div>
-                    </div>
+                    <BattleResultDialog step={settleState} title={won ? "Victory!" : session.winner === "draw" ? "Draw" : aiFightLeftLabel(session.terminalReason, (myActor?.hp ?? 0) <= 0) ?? "Defeat"}>
+                        <p role="status">
+                            {!won
+                                ? "The mission failed and paid no reward. You can try again from the Mission Hall."
+                                : settleState === "settled"
+                                    ? `${missionName ?? "Mission"} cleared. Return to the Mission Hall to claim your reward.`
+                                    : settleState === "failed"
+                                        ? `${missionName ?? "Mission"} won, but the Mission Hall has not confirmed your reward. Press Retry to check it before leaving.`
+                                        : `${missionName ?? "Mission"} cleared. Registering your reward…`}
+                        </p>
+                        {won && settleState === "failed"
+                            ? (
+                                // Keep a way out even if registration keeps failing.
+                                <>
+                                    <button onClick={() => { void runSettle(); }}>Retry</button>
+                                    <button onClick={onExit}>Return to Mission Hall</button>
+                                </>
+                            )
+                            : <button disabled={won && settleState === "pending"} onClick={onExit}>Return to Mission Hall</button>}
+                    </BattleResultDialog>
                 )
             )}
         </ShinobiCombatShell>

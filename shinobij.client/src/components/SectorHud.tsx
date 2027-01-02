@@ -17,6 +17,7 @@ export function SectorHud(props: WorldSectorCommandPanelProps & {
     chatName?: string;
     /** Quest-line steps that can be done in this sector, shown at the top of Sector Info. */
     quest?: ReactNode;
+    roadNote?: ReactNode;
     contacts?: (close: () => void) => ReactNode;
     /** True when `quest` has something to do here, so the HUD can point at it. */
     questHere?: boolean;
@@ -55,6 +56,7 @@ export function SectorHud(props: WorldSectorCommandPanelProps & {
                     <span>{gatherDepleted ? 'Find richer ground' : dailyActions !== undefined ? `Explore · ${dailyActions}/100` : 'Explore'}</span>
                     <small aria-hidden="true">{gatherDepleted ? 'Follow a richer trail' : dailyCapped ? 'Daily limit reached' : props.exploreBusy ? 'Exploring…' : 'Search this sector'}</small></button>}
         context={<>
+            {props.roadNote}
             {props.gathering?.hydrated && <span className="sector-hud-summary">Shared sector pool: {gatherDepleted ? 'Gathering depleted' : `${Math.max(0, props.gathering.exploresCap - props.gathering.exploresUsed).toLocaleString()} explores left`}</span>}
             {territory?.isOwned && !territory.breached && <span className="sector-hud-summary">{territory.ownerLabel}</span>}
             {hunt && <button type="button" disabled={!present} onClick={onHunt}>
@@ -73,5 +75,5 @@ export function SectorHud(props: WorldSectorCommandPanelProps & {
             {dailyLabel && <p>{dailyLabel}</p>}
             <WorldSectorCommandPanel {...props} />
         </>} />
-        <SectorRoutes sector={sector} className="sector-stage-routes" /></>;
+        <SectorRoutes sector={sector} stage /></>;
 }

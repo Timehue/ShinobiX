@@ -5,7 +5,8 @@ import type { DistrictArt, Scenery } from './painted-districts';
 
 /** The mainland painted as one picture (2026-12 world canvas): ground sheets cut on an 8-tile grid,
  *  plus every upright object cut out of the same painting and foot-sorted at its 3D base, so walkers
- *  pass behind walls, houses and trees. A sheet is [x, y] (fully painted 8x8 tiles); a cut-out is
+ *  pass behind walls, houses and trees. A sheet is [x, y] (fully painted 8x8 tiles), or [x, y, 2] when
+ *  repainted: it then has a new file name (`v2-`), as browsers keep a sheet for a week. A cut-out is
  *  [left, top, width, height, footX, footY, version] in world tiles, its file `${cutoutFolder}occ-NNNN.webp`
  *  in list order. Loaded at runtime beside the world layout, so it costs the bundle nothing; until it
  *  arrives, or if it fails, the sector paintings show as before. */
@@ -23,7 +24,9 @@ export function loadWorldCanvas() {
 export function worldCanvasBands(): WorldBorderBands | undefined {
     if (!data) return undefined;
     const full = Array(data.tileSize).fill((1 << data.tileSize) - 1);
-    return { tileSize: data.tileSize, exits: [], imagePrefix: data.imagePrefix, sheets: data.sheets.map(([x, y]) => [x, y, ...full]) };
+    const layer = (imagePrefix: string, version?: number) => ({ imagePrefix,
+        sheets: data!.sheets.filter(row => row[2] === version).map(([x, y]) => [x!, y!, ...full]) });
+    return { ...layer(data.imagePrefix), tileSize: data.tileSize, exits: [], layers: [layer(data.imagePrefix + 'v2-', 2)] };
 }
 
 /** Sectors the canvas paints: `full` = their whole 12x12 floor (the old floor is not drawn at all);

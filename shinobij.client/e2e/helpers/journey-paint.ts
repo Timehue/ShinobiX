@@ -53,7 +53,7 @@ export async function observeJourneyPaint(page:Page){
             const pathname=new URL(url,location.href).pathname;
             const tile=/\/plates\/([^/]+)\/[^/]+\/(\d+)-(\d+)-(\d+)\.webp$/.exec(pathname);
             // A place painted whole reports under its own id at either size.
-            const whole=/\/first-pact-plates\/([a-z0-9-]+?)(?:-s)?\.avif$/.exec(pathname);
+            const whole=/\/first-pact-plates\/([a-z0-9-]+?)(?:-s)?\.avif(?:\.webp)?$/.exec(pathname);
             const key=tile?.[1]??whole?.[1]??names[pathname];
             if(!key)return result;
             if(key==='pear-gate-shut'||key==='pear-gate-open')canvas.dataset.pearGate=key.slice('pear-gate-'.length);

@@ -31,7 +31,7 @@ test("the Jutsu Hall library switches between grid and list and remembers the ch
     expect(thumb && name && name.y >= thumb.y + thumb.height - 1, "the name sits under the art").toBe(true);
     await library.screenshot({ path: testInfo.outputPath("library-grid.png") });
     expect(await sidewaysScroll(page), "grid view never scrolls the page sideways").toBeLessThanOrEqual(1);
-    expect(await longNameCollisions(page), "a long name stays clear of the AP badge and the ?").toEqual([]);
+    expect(await nameCollisions(page), "names stay clear of the AP badge and the info button").toEqual([]);
 
     await listButton.click();
     await expect(listButton).toHaveAttribute("aria-pressed", "true");
@@ -42,7 +42,7 @@ test("the Jutsu Hall library switches between grid and list and remembers the ch
     expect(rowThumb && rowName && rowName.x >= rowThumb.x + rowThumb.width - 1, "the name sits beside the art").toBe(true);
     await library.screenshot({ path: testInfo.outputPath("library-list.png") });
     expect(await sidewaysScroll(page), "list view never scrolls the page sideways").toBeLessThanOrEqual(1);
-    expect(await longNameCollisions(page), "a long name stays clear of the AP badge and the ?").toEqual([]);
+    expect(await nameCollisions(page), "names stay clear of the AP badge and the info button").toEqual([]);
 
     // The choice survives a reload. Both directions, because the first-visit
     // default differs by width (list on phones, grid wider), so a single
@@ -53,34 +53,50 @@ test("the Jutsu Hall library switches between grid and list and remembers the ch
     await pressed("Grid view").click();
     await page.reload();
     await expect(pressed("Grid view")).toHaveAttribute("aria-pressed", "true");
+
+    // At both sizes the last letters of a technique used to open its details.
+    for (const viewport of [{ width: 320, height: 568 }, { width: 768, height: 1024 }]) {
+        await page.setViewportSize(viewport);
+        await expect(library.locator(".technique-info-btn").first()).toBeVisible();
+        expect(await nameCollisions(page), `title hit areas at ${viewport.width}px`).toEqual([]);
+    }
 });
 
 const sidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/**
- * Gives the first card a long name and reports any overlap between the name's
- * text and the AP badge or the "?" circle. jutsu-frames.css's layered
- * !important padding defeats ordinary padding overrides, so this is measured,
- * not assumed.
- */
-function longNameCollisions(page: Page) {
+// The painted question mark only covers part of the button. Check its
+// entire hit area against every line, including a long name that wraps.
+function nameCollisions(page: Page) {
     return page.evaluate(() => {
-        const card = document.querySelector<HTMLElement>(".jutsu-training-screen .technique-card")!;
-        const name = card.querySelector<HTMLElement>(".technique-name")!;
-        const original = name.textContent;
-        name.textContent = "Thousand Crimson Mirror Hallucination Nightmare Rupture Technique";
-        const range = document.createRange();
-        range.selectNodeContents(name);
-        const lines = [...range.getClientRects()];
         const found: string[] = [];
-        const dot = card.closest(".technique-card-slot")?.querySelector<HTMLElement>(".technique-info-btn > span");
-        const targets: Array<[string, Element | null | undefined]> = [["AP badge", card.querySelector(".technique-cost")], ["?", dot]];
-        for (const [label, el] of targets) {
-            if (!el || getComputedStyle(el).display === "none" || el.getClientRects().length === 0) continue;
-            const b = el.getBoundingClientRect();
-            if (lines.some((r) => Math.min(r.right, b.right) > Math.max(r.left, b.left) && Math.min(r.bottom, b.bottom) > Math.max(r.top, b.top))) found.push(label);
+        const cards = document.querySelectorAll<HTMLElement>(".jutsu-training-screen .technique-card-slot");
+        for (const [index, slot] of Array.from(cards).entries()) {
+            const name = slot.querySelector<HTMLElement>(".technique-name")!;
+            const targets = [".technique-cost", ".technique-info-btn"];
+            const check = () => {
+                const range = document.createRange();
+                range.selectNodeContents(name);
+                const lines = Array.from(range.getClientRects());
+                for (const selector of targets) {
+                    const button = slot.querySelector<HTMLElement>(selector)!;
+                    if (!button.getClientRects().length) continue;
+                    const box = button.getBoundingClientRect();
+                    if (lines.some(line => line.right > box.left && line.left < box.right
+                        && line.bottom > box.top && line.top < box.bottom)) {
+                        found.push(`${name.textContent} overlaps ${selector}`);
+                    }
+                }
+            };
+            check();
+            if (index !== 0) continue;
+            const original = name.textContent;
+            try {
+                name.textContent = "Thousand Crimson Mirror Hallucination Nightmare Rupture Technique";
+                check();
+            } finally {
+                name.textContent = original;
+            }
         }
-        name.textContent = original;
         return found;
     });
 }

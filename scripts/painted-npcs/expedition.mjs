@@ -88,6 +88,7 @@ const actors = [
     'ashenleaf-defender', 'frostfang-defender', 'moonshadow-defender', 'stormveil-defender',
     'hollow-warden', 'underground-bandit', 'underground-medic', 'underground-night-ninja',
     'underground-patrol', 'underground-wayfarer', 'bell-wraith', 'hollow-hound',
+    'cellar-sentry',
 ];
 for (const kind of actors) {
     const single = kind === 'bell-wraith' || kind === 'hollow-hound';
@@ -100,7 +101,10 @@ for (const kind of actors) {
     }
     if (!packed.has(kind + '-step-v1.webp')) continue;
     const motion = await unpack('public/world-figures/painted/motion/' + kind + '.webp');
-    const rows = (single ? [1] : [1, 3]).map(view => [4, 6, 0, 2].map(phase => motion.cell(view * 16 + 8 + phase)));
+    // The sentry patrols at a walk. Sample alternating contacts and passing
+    // poses from the first eight cells of each heading, with no flight phase.
+    const offset = kind === 'cellar-sentry' ? 0 : 8;
+    const rows = (single ? [1] : [1, 3]).map(view => [4, 6, 0, 2].map(phase => motion.cell(view * 16 + offset + phase)));
     await pack(kind, 'step', rows, true, motion.source);
 }
 

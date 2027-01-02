@@ -72,13 +72,13 @@ function isTowerFloorList(value: unknown): value is TowerFloorMeta[] {
 const OBJECTIVE_LABEL: Record<string, string> = {
     "defeat-all": "Defeat all",
     "defeat-boss": "Defeat the boss",
-    "defeat-all-then-boss": "Clear, then the boss",
+    "defeat-all-then-boss": "Defeat the boss last",
     "protect-npc": "Timed ally hold",
     "kill-escort": "Escort",
     "reach-tile": "Reach the goal",
     "break-objective": "Break the objective",
     "survive": "Survive",
-    "kill-adds-first": "Kill the adds first",
+    "kill-adds-first": "Defeat the boss’s guards first",
 };
 const BIOME: Record<string, { color: string; icon: GameArtIconKind }> = {
     forest: { color: "var(--green-400)", icon: "biomeForest" },
@@ -163,7 +163,9 @@ function StoryFloorCard({
         : locked ? (levelEligible ? `Locked; clear through Floor ${Math.max(1, floor.id - 1)} first` : `Locked until level ${TOWER_MIN_LEVEL}`)
         : recommended ? "Next story floor"
         : "Available";
-    const detailsId = `tower-story-floor-${floor.id}-details`;
+    const objective = OBJECTIVE_LABEL[floor.objective] ?? readableTowerSlug(floor.objective);
+    const floorId = `tower-story-floor-${floor.id}`;
+    const detailsId = `${floorId}-details`;
     return (
         <div role="listitem" className="tower-story-floor-item">
             <button
@@ -171,6 +173,7 @@ function StoryFloorCard({
                 className={`tower-story-floor-card${selected ? " is-selected" : ""}${locked ? " is-locked" : ""}${recommended ? " is-recommended" : ""}`}
                 onClick={() => onSelect(floor.id)}
                 aria-pressed={selected}
+                aria-labelledby={`${floorId}-name ${floorId}-state`}
                 aria-describedby={detailsId}
                 title={locked || recommended ? status : undefined}
                 style={{ ["--tower-floor-accent" as string]: biome.color }}
@@ -183,17 +186,15 @@ function StoryFloorCard({
                         ? <><img src={floorArt.thumb} alt="" width={240} height={160} loading="lazy" decoding="async" /><span className="tower-story-floor-art-fallback"><GameArtIcon kind={floor.isBoss ? "crown" : biome.icon} size={60} /></span></>
                         : <GameArtIcon kind={floor.isBoss ? "crown" : biome.icon} size={60} />}
                 </span>
-                <span className="tower-story-floor-copy">
-                    <span className="tower-story-floor-name">
-                        <strong>F{floor.id}</strong>
-                        <b>{floor.name}</b>
-                        {floor.milestone ? <span title="Milestone" aria-label="Milestone floor" className="tower-story-milestone">MILESTONE</span> : null}
-                    </span>
-                    <span id={detailsId} className="tower-story-floor-details">
-                        {OBJECTIVE_LABEL[floor.objective] ?? readableTowerSlug(floor.objective)} · {readableTowerSlug(floor.biome)}{floor.isBoss ? " · Boss" : ""}
-                    </span>
+                <span id={`${floorId}-name`} className="tower-story-floor-name">
+                    <strong>F{floor.id}</strong>
+                    <b>{floor.name}</b>
+                    {floor.milestone && <span className="tower-story-milestone">Milestone</span>}
                 </span>
-                <span className={`tower-story-floor-state${cleared ? " is-cleared" : locked ? " is-locked" : recommended ? " is-next" : ""}`} aria-label={status}>
+                <span id={detailsId} className="tower-story-floor-details">
+                    {objective} · {readableTowerSlug(floor.biome)}{floor.isBoss && !/\bboss\b/i.test(objective) ? " · Boss" : ""}
+                </span>
+                <span id={`${floorId}-state`} className={`tower-story-floor-state${cleared ? " is-cleared" : locked ? " is-locked" : recommended ? " is-next" : ""}`} role="img" aria-label={status}>
                     {cleared ? "Cleared" : locked ? <><GameArtIcon kind="key" size={15} /> Locked</> : recommended ? "Next" : "Open"}
                 </span>
             </button>
@@ -372,6 +373,12 @@ export function BattleTowersLobby({
             : `Locked · clear through Floor ${Math.max(1, selFloor.id - 1)} to reach this encounter.`)
         : null;
 
+    function jumpToClimb(section: string) {
+        const heading = document.getElementById(`tower-${section}-title`);
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: "start" });
+    }
+
     function focusReadyRoom() {
         const openSpire = document.getElementById("tower-ready-room-open-spire") as HTMLButtonElement | null;
         const room = document.getElementById("tower-ready-room");
@@ -382,6 +389,14 @@ export function BattleTowersLobby({
 
     return (
         <div style={{ maxWidth: 880, margin: "1rem auto", padding: "0 0.8rem 1.5rem", color: "var(--slate-200)" }}>
+            <nav className="tower-lobby-nav" aria-label="Tower shortcuts">
+                <button type="button" className="back-btn" disabled={starting} onClick={onBack}>
+                    <span aria-hidden="true">←</span> Back{activeReadyRoom ? " · room stays open" : ""}
+                </button>
+                {onOpenEndless && <button type="button" onClick={() => jumpToClimb("endless")}>Solo</button>}
+                <button type="button" onClick={() => jumpToClimb("spire")}>Spire</button>
+                {!loading && orderedFloors.length > 0 && <button type="button" onClick={() => jumpToClimb("story-floors")}>Story</button>}
+            </nav>
             {/* Hero banner */}
             <section className="tower-lobby-hero" style={{ ["--tower-lobby-key-art" as string]: `url(${TOWER_KEY_ART})` }} aria-labelledby="tower-lobby-title">
                 <div className="tower-lobby-hero-copy">
@@ -427,7 +442,7 @@ export function BattleTowersLobby({
                 <section className="tower-route-picker" aria-labelledby="tower-endless-title">
                     <div className="tower-route-picker-heading">
                         <span>Solo climb</span>
-                        <h2 id="tower-endless-title">Endless Tower</h2>
+                        <h2 id="tower-endless-title" tabIndex={-1}>Endless Tower</h2>
                         <p>Fight one harder opponent per wave, alone. Retreat between waves to bank your ryo; a defeat loses what you have not banked. Milestone currencies stay yours.</p>
                     </div>
                     <div className="tower-route-options">
@@ -516,10 +531,10 @@ export function BattleTowersLobby({
                 </div>
             )}
 
-            {!loading && orderedFloors.length > 0 && <h2 id="tower-story-floors-title" className="tower-story-floors-title">Story Tower Campaign</h2>}
+            {!loading && orderedFloors.length > 0 && <h2 id="tower-story-floors-title" tabIndex={-1} className="tower-story-floors-title">Story Tower Campaign</h2>}
 
             {!loading && orderedFloors.length > 0 && (
-                <div className="tower-story-campaign" aria-labelledby="tower-story-floors-title">
+                <div className="tower-story-campaign" aria-labelledby="tower-story-floors-title" role="region">
                     {storyChapters.map(chapter => {
                         const chapterTitleId = `tower-story-chapter-${chapter.number}-title`;
                         const chapterCleared = chapter.floors.filter(floor => cleared.has(floor.id)).length;
@@ -537,7 +552,11 @@ export function BattleTowersLobby({
                                         {chapter.subtitle ? <p>{chapter.subtitle}</p> : null}
                                         {chapter.summary ? <small>{chapter.summary}</small> : null}
                                     </div>
-                                    <div className="tower-story-chapter-progress" aria-label={`${chapterCleared} of ${chapter.floors.length} chapter floors cleared`}>
+                                    <div className="tower-story-chapter-progress"
+                                        role="progressbar" aria-label="Chapter floors cleared"
+                                        aria-valuenow={chapterCleared} aria-valuemax={chapter.floors.length}
+                                        aria-valuetext={`${chapterCleared} of ${chapter.floors.length}`}
+                                    >
                                         <strong>{chapterCleared}/{chapter.floors.length}</strong>
                                         <span>cleared</span>
                                     </div>
@@ -650,7 +669,7 @@ export function BattleTowersLobby({
                 </button>
                 <button className="back-btn tower-lobby-back" onClick={onBack} disabled={starting}
                     title={activeReadyRoom ? "Your Ready Room remains open until you leave it or it expires." : undefined}>
-                    × Back to Central{activeReadyRoom ? " · room stays open" : ""}
+                    <span aria-hidden="true">←</span> Back{activeReadyRoom ? " · room stays open" : ""}
                 </button>
             </div>
         </div>
@@ -691,7 +710,7 @@ function SpireLadder({
             {/* Cinematic banner header — bespoke Endless Spire key art */}
             <div className="spire-banner" style={{ backgroundImage: `url(${spireKeyArt})` }}>
                 <div className="spire-banner-overlay">
-                    <span className="spire-title"><img src={spireKeyArt} width={20} height={20} alt="" aria-hidden="true" style={{ objectFit: "contain", borderRadius: 3, verticalAlign: "-5px" }} /> The Endless Spire</span>
+                    <h2 className="spire-title" id="tower-spire-title" tabIndex={-1}><img src={spireKeyArt} width={20} height={20} alt="" aria-hidden="true" style={{ objectFit: "contain", borderRadius: 3, verticalAlign: "-5px" }} /> The Endless Spire</h2>
                     <span className="spire-head-stats">
                         <b style={{ color: "#f4c48a" }}>{spireUnlocked}</b><span>/{SPIRE_MAX_TIER} cleared</span>
                         <span className="spire-head-dot">·</span>

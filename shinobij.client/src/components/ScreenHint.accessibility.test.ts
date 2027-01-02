@@ -34,11 +34,13 @@ test("expanded combat help uses the canonical trapped modal above the combat HUD
     assert.match(combatCss, /\.screen-hint-modal-backdrop\s*\{[\s\S]*?z-index:\s*9100\s*!important;/);
 });
 
-test("Mission Hall help occupies header space, never the floating action column", () => {
+test("Mission and Jutsu Hall help occupy header space away from actions and filters", () => {
     const missions = readFileSync(new URL("../screens/Missions.tsx", import.meta.url), "utf8");
-    assert.match(hint, /screen === "missions" && placement === "floating"\) return null/);
+    const training = readFileSync(new URL("../screens/Training.tsx", import.meta.url), "utf8");
+    assert.match(hint, /\(screen === "missions" \|\| screen === "jutsuTraining"\) && placement === "floating"\) return null/);
     assert.match(hint, /placement === "inline" \? content : createPortal\(content, document.body\)/);
     assert.match(missions, /className="mh-header-copy"[\s\S]*?<ScreenHint screen="missions"[^>]*placement="inline"/);
+    assert.match(training, /className="jutsu-hall-actions"[\s\S]*?<ScreenHint screen="jutsuTraining"[^>]*placement="inline"/);
 });
 
 test("ambient screen hints cannot block gameplay controls beneath the notice", () => {

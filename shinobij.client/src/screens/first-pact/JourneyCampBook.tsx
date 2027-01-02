@@ -44,7 +44,7 @@ export function JourneyCampBook({journey:j,choices,busy,mark,run,close,visit,can
     }
     return <section className="pact-camp">
         <header className="pact-heading"><span>{road?.road??'Six Shrines'}</span><h2>Road camp</h2></header>
-        <div className="camp-ledger" aria-label="Camp supplies">
+        <div className="camp-ledger" role="group" aria-label="Camp supplies">
             <span>Fish <b>{stock.fish}</b></span><span>Rubbings <b>{stock.paper}</b></span>
             <span>Meals <b>{stock.meals}</b></span><span>Charms <b>{stock.charms}</b></span>
         </div>

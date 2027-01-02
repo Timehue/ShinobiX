@@ -4957,6 +4957,10 @@ export default function App() {
 
     const showRestore = screen === "start" && restoringSession && gameplayViewAvailability !== "unavailable";
     const surfaceBlockerMode = playerSurfaceBlockerMode(Boolean(character), screen, gameplayViewAvailability);
+    const hasFacilityHeader = screen === "bank" || screen === "cafeteria" || screen === "hospital" || screen === "townHall" || screen === "training";
+    const screenHint = character && character.name !== "Admin 1" && character.name !== "Admin 2" && (
+        <Suspense fallback={null}><ScreenHint screen={screen} character={character} updateCharacter={setCharacter} placement={hasFacilityHeader ? "inline" : "floating"} /></Suspense>
+    );
     return (
         <MaintenanceOperatorBoundary mode={surfaceBlockerMode}>
         <AdaptiveGameShell
@@ -5127,18 +5131,18 @@ export default function App() {
                 {optimisticRestore && restoringSession && (
                     <div
                         className="restore-reconcile-overlay"
-                        aria-busy="true"
-                        aria-label="Syncing your save"
+                        aria-atomic="true"
+                        role="status"
                         onPointerDownCapture={(e) => { e.preventDefault(); e.stopPropagation(); }}
                         style={{
                             position: "fixed", inset: 0, zIndex: 99999,
-                            background: "rgba(8,12,24,0.18)",
+                            background: "rgb(12 11 11 / 18%)",
                             display: "flex", alignItems: "flex-end", justifyContent: "center",
                             pointerEvents: "auto", cursor: "progress",
                         }}
                     >
-                        <div style={{ marginBottom: "1.5rem", padding: "0.4rem 0.9rem", borderRadius: "999px", background: "rgba(15,23,42,0.85)", color: "#cbd5e1", fontSize: "0.8rem", border: "1px solid rgba(148,163,184,0.25)" }}>
-                            Syncing…
+                        <div style={{ marginBottom: "1.5rem", padding: "0.5rem 1rem", background: "var(--panel, #1a1919)", color: "var(--text, #f4efe4)", border: "1px solid var(--sj-gold, #d1a758)" }}>
+                            Syncing your save…
                         </div>
                     </div>
                 )}
@@ -5416,11 +5420,7 @@ export default function App() {
                 )}
 
                 {/* One-time contextual hints for free-roam systems (post-onboarding). */}
-                {character && character.name !== "Admin 1" && character.name !== "Admin 2" && (
-                    <Suspense fallback={null}>
-                    <ScreenHint screen={screen} character={character} updateCharacter={setCharacter} />
-                    </Suspense>
-                )}
+                {!hasFacilityHeader && screenHint}
 
                 {!activeTriggeredEvent && normalizeOnboardingStep(character?.onboardingStep) === "done" && ( /* no world herald over the Academy */
                     <Suspense fallback={null}>
@@ -5534,7 +5534,7 @@ export default function App() {
                         onResumeStory={() => { void resumeStoryFromHall(); }}
                     />
                 )}
-                {!activeTriggeredEvent && screen === "training" && character && <Training character={character} savedBloodlines={savedBloodlines} onVersionedCharacter={commitVersionedCharacter} activeTraining={activeTraining} setActiveTraining={setActiveTrainingNow} onBack={goBack} />}
+                {!activeTriggeredEvent && screen === "training" && character && <Training character={character} savedBloodlines={savedBloodlines} onVersionedCharacter={commitVersionedCharacter} activeTraining={activeTraining} setActiveTraining={setActiveTrainingNow} onBack={goBack} tip={screenHint} />}
                 {!activeTriggeredEvent && screen === "home" && character && <Home character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} beginCharacterSync={saveCoordinator.beginCharacterSync} onServerVersion={(version) => { acceptExternalSaveVersion(version, character.name); }} setScreen={navigate} onBack={leavePetHome} backLabel={petHomeReturnLabel(petHomeReturnScreen)} sharedImages={sharedImages} />}
                 {!activeTriggeredEvent && screen === "pets" && character && <PetYard key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} setScreen={navigate} onBack={leavePetHome} backLabel={petHomeReturnLabel(petHomeReturnScreen)} sharedImages={sharedImages} onImmediateSave={(char) => { void pushSaveToServer(char, currentAccountName).catch(() => {}); }} />}
                 {!activeTriggeredEvent && screen === "petArena" && character && <PetArena character={character} updateCharacter={setCharacter} allServerPlayers={allServerPlayers} setScreen={setScreen} returnScreen={petHomeReturnScreen} sharedImages={sharedImages} duelChallenges={duelChallenges} setDuelChallenges={setDuelChallenges} pendingPetBattleOpponent={pendingPetBattleOpponent?.wanderer ? null : pendingPetBattleOpponent} onPendingPetBattleStarted={() => setPendingPetBattleOpponent(null)} pendingArenaMatch={pendingArenaMatch} onPendingArenaMatchStarted={() => setPendingArenaMatch(null)} pendingArenaResponse={pendingArenaResponse} onArenaResponseHandled={() => { if (pendingArenaResponse) void clearChallengeOnServer(pendingArenaResponse); setPendingArenaResponse(null); }} onClanWarBattleEnd={autoReportClanWarBattleResult} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onServerVersion={acceptExternalSaveVersion} onVersionedCharacter={(next, version, origin) => saveConflictAccountKey(next.name) === saveConflictAccountKey(origin) ? (commitVersionedCharacter(next, version) ? "accepted" : "stale") : "foreign"} />}
@@ -5568,9 +5568,9 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "missions" && character && <Missions key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} creatorMissions={creatorMissions} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onBack={goBack} onMissionBattleStart={() => setMissionBattleActive(true)} onMissionBattleEnd={() => setMissionBattleActive(false)} sharedImages={sharedImages} creatorItems={creatorItems} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} />}
                 {!activeTriggeredEvent && screen === "hunting" && character && <HunterBoard character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} setScreen={navigate} />}
                 {!activeTriggeredEvent && screen === "logbook" && character && <Logbook beginCharacterSync={saveCoordinator.beginCharacterSync} onCompactSceneActive={onCompactSceneActive} onCompactBattleActive={setMissionBattleActive} character={character} updateCharacter={setCharacter} creatorAis={playableAis} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorMissions={creatorMissions} creatorEvents={creatorEvents} creatorRaids={creatorRaids} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
-                {!activeTriggeredEvent && screen === "townHall" && character && <TownHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorItems={creatorItems} setCreatorItems={setCreatorItems} allServerPlayers={allServerPlayers} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} sharedImages={sharedImages} setScreen={navigate} onBack={goBack} />}
+                {!activeTriggeredEvent && screen === "townHall" && character && <TownHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorItems={creatorItems} setCreatorItems={setCreatorItems} allServerPlayers={allServerPlayers} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} sharedImages={sharedImages} setScreen={navigate} onBack={goBack} tip={screenHint} />}
                 {!activeTriggeredEvent && screen === "clan" && character && <ClanHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} creatorItems={creatorItems} setCreatorItems={setCreatorItems} savedBloodlines={savedBloodlines} setScreen={navigateFacility} sharedImages={sharedImages} onRecordBattle={recordBattle} onLaunchClanWarBattle={launchClanWarBattle} />}
-                {!activeTriggeredEvent && screen === "bank" && character && <Bank character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} />}
+                {!activeTriggeredEvent && screen === "bank" && character && <Bank character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} tip={screenHint} />}
                 {!activeTriggeredEvent && screen === "shop" && character && <Shop character={character} creatorItems={creatorItems} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "premiumShop" && character && <PremiumShop character={character} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "grandMarketplace" && character && <GrandMarketplace character={character} creatorItems={creatorItems} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
@@ -5595,9 +5595,9 @@ export default function App() {
                         })}
                     />
                 )}
-                {!activeTriggeredEvent && screen === "hospital" && character && <Hospital town={visitingTownHospital} character={character} updateCharacter={setCharacter} setScreen={navigateFacility} playerRoster={playerRoster} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} onVersionedCharacter={commitVersionedCharacter} />}
+                {!activeTriggeredEvent && screen === "hospital" && character && <Hospital town={visitingTownHospital} character={character} updateCharacter={setCharacter} setScreen={navigateFacility} playerRoster={playerRoster} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} onVersionedCharacter={commitVersionedCharacter} tip={screenHint} />}
                 {!activeTriggeredEvent && screen === "professions" && character && <Professions sharedImages={sharedImages} character={character} updateCharacter={setCharacter} setScreen={navigate} onBack={goBack} playerRoster={playerRoster} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
-                {!activeTriggeredEvent && screen === "cafeteria" && character && <Cafeteria character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} />}
+                {!activeTriggeredEvent && screen === "cafeteria" && character && <Cafeteria character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} tip={screenHint} />}
                 {!activeTriggeredEvent && screen === "tavern" && character && <VillageTavern character={character} onNavigate={navigate} onBack={() => navigate("village")} sharedImages={sharedImages} onViewProfile={(name) => { setViewingUserName(name); navigate("userView"); }} playerRoster={playerRoster} />}
                 {!activeTriggeredEvent && screen === "messages" && character && <Messages character={character} onBack={goBack} initialWith={messageTarget} onConsumeInitialWith={setMessageTarget} />}
                 {!activeTriggeredEvent && screen === "hallOfLegends" && character && <HallOfLegends character={character} setScreen={navigate} playerRoster={playerRoster} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} />}

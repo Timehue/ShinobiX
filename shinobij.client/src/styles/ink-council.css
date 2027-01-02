@@ -7,7 +7,7 @@
   }
   .app-shell.screen-townHall .facility-hero .back-button { margin-bottom: 18px !important; }
   .app-shell.screen-townHall .facility-hero-metrics {
-    border-image: none !important;
+    border-image-source: none !important;
     background: rgb(23 21 20 / 89%) !important;
     border-color: var(--sj-border-soft) !important;
     padding: 12px 18px !important;
@@ -60,7 +60,7 @@
       margin: 0 0 6px !important;
       padding-bottom: 9px !important;
       font-size: 21px !important;
-      color: #78281e !important;
+      color: #2d1009 !important;
       border-bottom: 1px solid rgb(99 42 29 / 52%) !important;
     }
     background-color: #d3c7ac;
@@ -83,7 +83,7 @@
       border-bottom: 1px solid rgb(58 40 24 / 24%) !important;
     }
     & dt { display: flex !important; align-items: center !important; gap: 6px !important; font-weight: 600 !important; font-size: 15px !important; }
-    & dd { margin: 0 0 0 auto !important; font-size: 15px !important; font-variant-numeric: tabular-nums !important; font-weight: 700 !important; }
+    & dd { margin: 0 5px 0 auto !important; font-size: 15px !important; font-variant-numeric: tabular-nums !important; font-weight: 700 !important; }
   }
   .app-shell.screen-townHall .town-action-center { border: none !important; padding-inline: 0 !important; }
   .app-shell.screen-townHall .town-priority-card {

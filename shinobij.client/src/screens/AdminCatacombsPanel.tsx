@@ -4,6 +4,7 @@
  * Closing stops new parties and new runs. A run already open plays to its end.
  */
 import { useCallback, useEffect, useState } from "react";
+import { usePanelConfirm } from "../components/GameAlert";
 
 type View = {
     closed: boolean; overdue: number; generatedAt: number;
@@ -15,6 +16,7 @@ type View = {
 
 export function AdminCatacombsPanel({ adminPw, canSwitch }: { adminPw: string; canSwitch: boolean }) {
     const [view, setView] = useState<View | null>(null);
+    const ask = usePanelConfirm(canSwitch && view);
     const [status, setStatus] = useState("");
     const load = useCallback(async (closed?: boolean) => {
         try {
@@ -36,7 +38,12 @@ export function AdminCatacombsPanel({ adminPw, canSwitch }: { adminPw: string; c
         <div>
             <button onClick={() => void load()}>Refresh</button>{" "}
             {view && canSwitch && (
-                <button onClick={() => { if (window.confirm(view.closed ? "Reopen the Catacombs?" : "Close the Catacombs? Open runs play to their end.")) void load(!view.closed); }}>
+                <button type="button" onClick={async () => {
+                    const message = view.closed ? "Reopen the Catacombs?" : "Close the Catacombs? Open runs play to their end.";
+                    if (await ask(message, {
+                        title: "Catacombs", confirmLabel: view.closed ? "Reopen" : "Close mode", danger: !view.closed,
+                    })) void load(!view.closed);
+                }}>
                     {view.closed ? "Reopen" : "Close"} the Catacombs
                 </button>
             )}

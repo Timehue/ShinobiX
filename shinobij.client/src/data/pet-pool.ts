@@ -20,7 +20,7 @@
  * Extracted from App.tsx as part of the data-table extraction pass.
  */
 
-import type { Pet } from "../types/pet";
+import type { Pet, PetJutsu } from "../types/pet";
 
 /*
  * One line of field-note flavor per wild species, keyed by template name and
@@ -180,6 +180,12 @@ const wildPetFlavor: Record<string, string> = {
     "Worldroot Colossus": "Moves once a season, and the valleys adjust. Mapmakers gave up and started dating their maps instead.",
 };
 
+// Every template starts with its own ready move. Keep the field order
+// identical for built-in moves and the generated species kits.
+function move(name: string, power: number, cooldown: number, kind: PetJutsu["kind"]): PetJutsu {
+    return { name, power, cooldown, currentCooldown: 0, kind };
+}
+
 const templates: Pet[] = [
     // STANDARD PETS — damage + move. Simple kit, mobile enough to close the gap.
     ...[
@@ -207,13 +213,13 @@ const templates: Pet[] = [
         speed: 10 + index,
         unlockedForPve: false,
         jutsus: [
-            { name: `${name} Strike`, power: 35 + index, cooldown: 3, currentCooldown: 0, kind: "damage" as const },
+            move(`${name} Strike`, 35 + index, 3, "damage"),
             index % 3 === 0
-                ? { name: `${name} Guard`, power: 28 + index, cooldown: 5, currentCooldown: 0, kind: "barrier"  as const }
+                ? move(`${name} Guard`, 28 + index, 5, "barrier")
                 : index % 3 === 1
-                    ? { name: `${name} Bind`,  power: 0,          cooldown: 5, currentCooldown: 0, kind: "movelock" as const }
-                    : { name: `${name} Mend`,  power: 26 + index, cooldown: 5, currentCooldown: 0, kind: "heal"    as const },
-            { name: `${name} Dash`,   power: 0,           cooldown: 4, currentCooldown: 0, kind: "move"   as const },
+                    ? move(`${name} Bind`, 0, 5, "movelock")
+                    : move(`${name} Mend`, 26 + index, 5, "heal"),
+            move(`${name} Dash`, 0, 4, "move"),
         ],
     })),
 
@@ -243,16 +249,16 @@ const templates: Pet[] = [
         speed: 20 + index,
         unlockedForPve: false,
         jutsus: [
-            { name: `${name} Strike`,   power: 55 + index, cooldown: 2, currentCooldown: 0, kind: "damage" as const },
+            move(`${name} Strike`, 55 + index, 2, "damage"),
             index % 3 === 0
-                ? { name: `${name} Mend`,     power: 55 + index, cooldown: 4, currentCooldown: 0, kind: "heal"   as const }
+                ? move(`${name} Mend`, 55 + index, 4, "heal")
                 : index % 3 === 1
-                    ? { name: `${name} Instinct`, power: 10,         cooldown: 4, currentCooldown: 0, kind: "buff"   as const }
-                    : { name: `${name} Weaken`,   power: 42 + index, cooldown: 4, currentCooldown: 0, kind: "debuff" as const },
+                    ? move(`${name} Instinct`, 10, 4, "buff")
+                    : move(`${name} Weaken`, 42 + index, 4, "debuff"),
             index % 2 === 0
-                ? { name: `${name} Ward`,       power: 50 + index, cooldown: 5, currentCooldown: 0, kind: "barrier"  as const }
-                : { name: `${name} Trap Vines`, power: 0,          cooldown: 5, currentCooldown: 0, kind: "movelock" as const },
-            { name: `${name} Rush`,     power: 0,           cooldown: 4, currentCooldown: 0, kind: "move"   as const },
+                ? move(`${name} Ward`, 50 + index, 5, "barrier")
+                : move(`${name} Trap Vines`, 0, 5, "movelock"),
+            move(`${name} Rush`, 0, 4, "move"),
         ],
     })),
 
@@ -281,18 +287,18 @@ const templates: Pet[] = [
         speed: 35 + index,
         unlockedForPve: false,
         jutsus: [
-            { name: `${name} Battle Cry`, power: 12,              cooldown: 3, currentCooldown: 0, kind: "buff"   as const },
-            { name: `${name} Fang Art`,   power: 90 + index * 2,  cooldown: 3, currentCooldown: 0, kind: "damage" as const },
+            move(`${name} Battle Cry`, 12, 3, "buff"),
+            move(`${name} Fang Art`, 90 + index * 2, 3, "damage"),
             index % 5 === 0
-                ? { name: `${name} Life Pulse`,    power: 80 + index * 2, cooldown: 5, currentCooldown: 0, kind: "heal"     as const }
+                ? move(`${name} Life Pulse`, 80 + index * 2, 5, "heal")
                 : index % 5 === 1
-                    ? { name: `${name} Curse Mark`,  power: 60 + index * 2, cooldown: 5, currentCooldown: 0, kind: "debuff"   as const }
+                    ? move(`${name} Curse Mark`, 60 + index * 2, 5, "debuff")
                     : index % 5 === 2
-                        ? { name: `${name} Venom Seal`,  power: 60 + index * 2, cooldown: 5, currentCooldown: 0, kind: "dot"      as const }
+                        ? move(`${name} Venom Seal`, 60 + index * 2, 5, "dot")
                         : index % 5 === 3
-                            ? { name: `${name} Spirit Wall`, power: 70 + index * 2, cooldown: 5, currentCooldown: 0, kind: "barrier"  as const }
-                            : { name: `${name} Root Bind`,   power: 0,              cooldown: 5, currentCooldown: 0, kind: "movelock" as const },
-            { name: `${name} Lunge`,      power: 0,               cooldown: 3, currentCooldown: 0, kind: "move"   as const },
+                            ? move(`${name} Spirit Wall`, 70 + index * 2, 5, "barrier")
+                            : move(`${name} Root Bind`, 0, 5, "movelock"),
+            move(`${name} Lunge`, 0, 3, "move"),
         ],
     })),
 
@@ -313,12 +319,12 @@ const templates: Pet[] = [
         // Identity: moon-SAGE — shields and heals its ally, wards off damage, keeps a
         // single swift fang for offense, fastest dash. (Sage role: low attack, support kit.)
         jutsus: [
-            { name: "Nine Shadow Blessing", power: 25,  cooldown: 3, currentCooldown: 0, kind: "buff"    },
-            { name: "Eclipse Fang",         power: 180, cooldown: 3, currentCooldown: 0, kind: "damage"  },
-            { name: "Lunar Aegis",          power: 220, cooldown: 4, currentCooldown: 0, kind: "barrier" },
-            { name: "Moonlit Restoration",  power: 95,  cooldown: 5, currentCooldown: 0, kind: "heal"    },
-            { name: "Spirit Ward",          power: 150, cooldown: 4, currentCooldown: 0, kind: "absorb"  },
-            { name: "Phantom Phase",        power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"     },
+            move("Nine Shadow Blessing", 25, 3, "buff"),
+            move("Eclipse Fang", 180, 3, "damage"),
+            move("Lunar Aegis", 220, 4, "barrier"),
+            move("Moonlit Restoration", 95, 5, "heal"),
+            move("Spirit Ward", 150, 4, "absorb"),
+            move("Phantom Phase", 0, 3, "move"),
         ],
     },
     {
@@ -336,12 +342,12 @@ const templates: Pet[] = [
         element: "Lightning",
         // Identity: storm striker — fast heavy attacks, poison pressure, storm lunge
         jutsus: [
-            { name: "Storm King Aura",    power: 22,  cooldown: 3, currentCooldown: 0, kind: "buff"    },
-            { name: "Thunder Maw",        power: 200, cooldown: 2, currentCooldown: 0, kind: "damage"  },
-            { name: "Sky Rupture Beam",   power: 290, cooldown: 4, currentCooldown: 0, kind: "damage"  },
-            { name: "Storm Aegis",        power: 130, cooldown: 5, currentCooldown: 0, kind: "barrier" },
-            { name: "Thunderstorm Venom", power: 110, cooldown: 5, currentCooldown: 0, kind: "dot"    },
-            { name: "Stormrider Lunge",   power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"   },
+            move("Storm King Aura", 22, 3, "buff"),
+            move("Thunder Maw", 200, 2, "damage"),
+            move("Sky Rupture Beam", 290, 4, "damage"),
+            move("Storm Aegis", 130, 5, "barrier"),
+            move("Thunderstorm Venom", 110, 5, "dot"),
+            move("Stormrider Lunge", 0, 3, "move"),
         ],
     },
     {
@@ -359,11 +365,11 @@ const templates: Pet[] = [
         element: "Water",
         // Identity: immovable fortress — massive sustain, debuffs opponent, slowest dash (tank)
         jutsus: [
-            { name: "Absolute Zero Guard",  power: 30,  cooldown: 3, currentCooldown: 0, kind: "buff"   },
-            { name: "Glacier Crush",        power: 175, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Frozen World Slam",    power: 250, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Glacial Regeneration", power: 105, cooldown: 5, currentCooldown: 0, kind: "heal"   },
-            { name: "Permafrost Slide",     power: 0,   cooldown: 4, currentCooldown: 0, kind: "move"   },
+            move("Absolute Zero Guard", 30, 3, "buff"),
+            move("Glacier Crush", 175, 2, "damage"),
+            move("Frozen World Slam", 250, 4, "damage"),
+            move("Glacial Regeneration", 105, 5, "heal"),
+            move("Permafrost Slide", 0, 4, "move"),
         ],
     },
     {
@@ -381,11 +387,11 @@ const templates: Pet[] = [
         element: "Fire",
         // Identity: debuffer — strips enemy defense then punishes with heavy hits; fastest base speed
         jutsus: [
-            { name: "Solar Spirit Blessing", power: 35,  cooldown: 3, currentCooldown: 0, kind: "buff"   },
-            { name: "Radiant Horn",          power: 165, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Sunfall Judgment",      power: 245, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Blinding Flash",        power: 100, cooldown: 4, currentCooldown: 0, kind: "debuff" },
-            { name: "Solar Gallop",          power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"   },
+            move("Solar Spirit Blessing", 35, 3, "buff"),
+            move("Radiant Horn", 165, 2, "damage"),
+            move("Sunfall Judgment", 245, 4, "damage"),
+            move("Blinding Flash", 100, 4, "debuff"),
+            move("Solar Gallop", 0, 3, "move"),
         ],
     },
     {
@@ -403,11 +409,11 @@ const templates: Pet[] = [
         element: "Earth",
         // Identity: glass cannon brawler — highest attack, fast strikes, venom, no heal (all-in)
         jutsus: [
-            { name: "Oni Rage Howl",       power: 28,  cooldown: 3, currentCooldown: 0, kind: "buff"   },
-            { name: "Abyss Bite",          power: 210, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Hellhound Execution", power: 310, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Hellfire Corruption", power: 120, cooldown: 5, currentCooldown: 0, kind: "dot"    },
-            { name: "Demon Surge",         power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"   },
+            move("Oni Rage Howl", 28, 3, "buff"),
+            move("Abyss Bite", 210, 2, "damage"),
+            move("Hellhound Execution", 310, 4, "damage"),
+            move("Hellfire Corruption", 120, 5, "dot"),
+            move("Demon Surge", 0, 3, "move"),
         ],
     },
 
@@ -428,11 +434,11 @@ const templates: Pet[] = [
         element: "Fire",
         // Identity: reborn phoenix — heavy fire damage backed by strong self-heal
         jutsus: [
-            { name: "Vermillion Blessing", power: 30,  cooldown: 3, currentCooldown: 0, kind: "buff"   },
-            { name: "Searing Talon",       power: 175, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Phoenix Firestorm",   power: 260, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Rebirth Flame",       power: 120, cooldown: 5, currentCooldown: 0, kind: "heal"   },
-            { name: "Flame Glide",         power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"   },
+            move("Vermillion Blessing", 30, 3, "buff"),
+            move("Searing Talon", 175, 2, "damage"),
+            move("Phoenix Firestorm", 260, 4, "damage"),
+            move("Rebirth Flame", 120, 5, "heal"),
+            move("Flame Glide", 0, 3, "move"),
         ],
     },
     {
@@ -450,11 +456,11 @@ const templates: Pet[] = [
         element: "Water",
         // Identity: sea-dragon god — bulky control bruiser with a hard barrier
         jutsus: [
-            { name: "Dragon God Aura", power: 26,  cooldown: 3, currentCooldown: 0, kind: "buff"    },
-            { name: "Tide Fang",       power: 180, cooldown: 2, currentCooldown: 0, kind: "damage"  },
-            { name: "Tsunami Surge",   power: 255, cooldown: 4, currentCooldown: 0, kind: "damage"  },
-            { name: "Abyssal Barrier", power: 130, cooldown: 5, currentCooldown: 0, kind: "barrier" },
-            { name: "Current Slide",   power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"    },
+            move("Dragon God Aura", 26, 3, "buff"),
+            move("Tide Fang", 180, 2, "damage"),
+            move("Tsunami Surge", 255, 4, "damage"),
+            move("Abyssal Barrier", 130, 5, "barrier"),
+            move("Current Slide", 0, 3, "move"),
         ],
     },
     {
@@ -472,11 +478,11 @@ const templates: Pet[] = [
         element: "Wind",
         // Identity: trickster yokai — fastest, strips the foe then carves them up
         jutsus: [
-            { name: "Tengu Focus",       power: 28,  cooldown: 3, currentCooldown: 0, kind: "buff"   },
-            { name: "Gale Slash",        power: 165, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Heaven Crow Storm", power: 250, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Feather Hex",       power: 100, cooldown: 4, currentCooldown: 0, kind: "debuff" },
-            { name: "Wind Leap",         power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"   },
+            move("Tengu Focus", 28, 3, "buff"),
+            move("Gale Slash", 165, 2, "damage"),
+            move("Heaven Crow Storm", 250, 4, "damage"),
+            move("Feather Hex", 100, 4, "debuff"),
+            move("Wind Leap", 0, 3, "move"),
         ],
     },
     {
@@ -494,11 +500,11 @@ const templates: Pet[] = [
         element: "Lightning",
         // Identity: thunder god — explosive burst plus a lingering voltaic DoT
         jutsus: [
-            { name: "Thunder God Aura", power: 24,  cooldown: 3, currentCooldown: 0, kind: "buff"   },
-            { name: "Lightning Maw",    power: 195, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Heaven's Judgment",power: 285, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Voltaic Venom",    power: 110, cooldown: 5, currentCooldown: 0, kind: "dot"    },
-            { name: "Flash Step",       power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"   },
+            move("Thunder God Aura", 24, 3, "buff"),
+            move("Lightning Maw", 195, 2, "damage"),
+            move("Heaven's Judgment", 285, 4, "damage"),
+            move("Voltaic Venom", 110, 5, "dot"),
+            move("Flash Step", 0, 3, "move"),
         ],
     },
     {
@@ -516,11 +522,11 @@ const templates: Pet[] = [
         element: "Earth",
         // Identity: immovable titan — slowest, towering bulk with steady regen
         jutsus: [
-            { name: "Worldroot Aura",    power: 32,  cooldown: 3, currentCooldown: 0, kind: "buff"   },
-            { name: "Boulder Fist",      power: 170, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Continental Slam",  power: 250, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Stoneheart Regen",  power: 110, cooldown: 5, currentCooldown: 0, kind: "heal"   },
-            { name: "Tremor Step",       power: 0,   cooldown: 3, currentCooldown: 0, kind: "move"   },
+            move("Worldroot Aura", 32, 3, "buff"),
+            move("Boulder Fist", 170, 2, "damage"),
+            move("Continental Slam", 250, 4, "damage"),
+            move("Stoneheart Regen", 110, 5, "heal"),
+            move("Tremor Step", 0, 3, "move"),
         ],
     },
     // Breeding-only mythic candidates. They are intentionally not wild
@@ -542,11 +548,11 @@ const templates: Pet[] = [
         wildSpawnable: false,
         description: "A phoenix with a crown of smoldering ash. Every recorded specimen was bred in captivity.",
         jutsus: [
-            { name: "Ash Crown Aura", power: 28, cooldown: 3, currentCooldown: 0, kind: "buff" },
-            { name: "Crownfire Talon", power: 190, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Phoenix Ashfall", power: 275, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Ember Rebirth", power: 115, cooldown: 5, currentCooldown: 0, kind: "heal" },
-            { name: "Cinder Wing", power: 0, cooldown: 3, currentCooldown: 0, kind: "move" },
+            move("Ash Crown Aura", 28, 3, "buff"),
+            move("Crownfire Talon", 190, 2, "damage"),
+            move("Phoenix Ashfall", 275, 4, "damage"),
+            move("Ember Rebirth", 115, 5, "heal"),
+            move("Cinder Wing", 0, 3, "move"),
         ],
     },
     {
@@ -565,11 +571,11 @@ const templates: Pet[] = [
         wildSpawnable: false,
         description: "A leviathan raised in breeding pools. No wild specimen has been recorded.",
         jutsus: [
-            { name: "Moonwell Aura", power: 28, cooldown: 3, currentCooldown: 0, kind: "buff" },
-            { name: "Tidal Coil", power: 185, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Leviathan Deluge", power: 270, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Moonwell Barrier", power: 135, cooldown: 5, currentCooldown: 0, kind: "barrier" },
-            { name: "Undertow Slide", power: 0, cooldown: 3, currentCooldown: 0, kind: "move" },
+            move("Moonwell Aura", 28, 3, "buff"),
+            move("Tidal Coil", 185, 2, "damage"),
+            move("Leviathan Deluge", 270, 4, "damage"),
+            move("Moonwell Barrier", 135, 5, "barrier"),
+            move("Undertow Slide", 0, 3, "move"),
         ],
     },
     {
@@ -588,11 +594,11 @@ const templates: Pet[] = [
         wildSpawnable: false,
         description: "A kirin with glasslike hooves, known only from breeding records.",
         jutsus: [
-            { name: "Skyglass Focus", power: 28, cooldown: 3, currentCooldown: 0, kind: "buff" },
-            { name: "Kirin Gale", power: 180, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Skyglass Tempest", power: 268, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Horizon Mirage", power: 105, cooldown: 4, currentCooldown: 0, kind: "debuff" },
-            { name: "Cloudstep", power: 0, cooldown: 3, currentCooldown: 0, kind: "move" },
+            move("Skyglass Focus", 28, 3, "buff"),
+            move("Kirin Gale", 180, 2, "damage"),
+            move("Skyglass Tempest", 268, 4, "damage"),
+            move("Horizon Mirage", 105, 4, "debuff"),
+            move("Cloudstep", 0, 3, "move"),
         ],
     },
     {
@@ -611,11 +617,11 @@ const templates: Pet[] = [
         wildSpawnable: false,
         description: "A kirin whose techniques scatter branching bolts of lightning. Every recorded specimen was bred in captivity.",
         jutsus: [
-            { name: "Thunderbloom Aura", power: 26, cooldown: 3, currentCooldown: 0, kind: "buff" },
-            { name: "Blooming Bolt", power: 200, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Stormgarden Judgment", power: 290, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Static Thorn", power: 112, cooldown: 5, currentCooldown: 0, kind: "dot" },
-            { name: "Flash Bloom", power: 0, cooldown: 3, currentCooldown: 0, kind: "move" },
+            move("Thunderbloom Aura", 26, 3, "buff"),
+            move("Blooming Bolt", 200, 2, "damage"),
+            move("Stormgarden Judgment", 290, 4, "damage"),
+            move("Static Thorn", 112, 5, "dot"),
+            move("Flash Bloom", 0, 3, "move"),
         ],
     },
     {
@@ -634,11 +640,11 @@ const templates: Pet[] = [
         wildSpawnable: false,
         description: "A behemoth with powerful earth techniques, known only from breeding records.",
         jutsus: [
-            { name: "Gravepeak Aura", power: 30, cooldown: 3, currentCooldown: 0, kind: "buff" },
-            { name: "Basalt Fist", power: 176, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Mountainwake", power: 258, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Deepstone Regen", power: 118, cooldown: 5, currentCooldown: 0, kind: "heal" },
-            { name: "Faultstep", power: 0, cooldown: 3, currentCooldown: 0, kind: "move" },
+            move("Gravepeak Aura", 30, 3, "buff"),
+            move("Basalt Fist", 176, 2, "damage"),
+            move("Mountainwake", 258, 4, "damage"),
+            move("Deepstone Regen", 118, 5, "heal"),
+            move("Faultstep", 0, 3, "move"),
         ],
     },
     {
@@ -657,11 +663,11 @@ const templates: Pet[] = [
         wildSpawnable: true,
         description: "A white, winged lion with gold horns and a celestial mark above its eyes. Its wings shelter allies in a circling gale before it strikes.",
         jutsus: [
-            { name: "Zephyr Aegis", power: 116, cooldown: 4, currentCooldown: 0, kind: "barrier" },
-            { name: "Galeclaw Pounce", power: 185, cooldown: 2, currentCooldown: 0, kind: "damage" },
-            { name: "Tempest Roar", power: 265, cooldown: 4, currentCooldown: 0, kind: "damage" },
-            { name: "Cloudborne Mending", power: 106, cooldown: 5, currentCooldown: 0, kind: "heal" },
-            { name: "Skywing Leap", power: 0, cooldown: 3, currentCooldown: 0, kind: "move" },
+            move("Zephyr Aegis", 116, 4, "barrier"),
+            move("Galeclaw Pounce", 185, 2, "damage"),
+            move("Tempest Roar", 265, 4, "damage"),
+            move("Cloudborne Mending", 106, 5, "heal"),
+            move("Skywing Leap", 0, 3, "move"),
         ],
     },
 ];

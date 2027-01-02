@@ -175,9 +175,7 @@ test('travelArrivalTile is the ONE definition both trees arrive by', () => {
     for (const sector of [1, 9, 17, 26, 67]) {
         const arrival = travelArrivalTile(0, sector);
         assert.ok(arrival !== null && !lifeStandingTiles(sector).includes(arrival));
-        // Moonshadow's counter tile 102 and its neighbours 101/103 sit under the painted
-        // gatehouse, so the first clear ground is one step further, at 113.
-        assert.equal(walkPath(sector, 102, arrival)?.length, sector === 17 ? 3 : 2, `leave village ${sector} beside its gate`);
+        assert.equal(walkPath(sector, 102, arrival)?.length, 2, `leave village ${sector} beside its gate`);
     }
 });
 

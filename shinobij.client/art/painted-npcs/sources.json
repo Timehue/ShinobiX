@@ -165,7 +165,11 @@
     "first": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 6-row turnaround sheet with exactly 30 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. All faces exposed unless marked masked. \nPose layout is a strict rectangular regular 5 by 6 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands.",
     "6-rows": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 6-row turnaround sheet with exactly 30 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four to four and a half heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. Preserve any masks and hoods precisely. All rows have dark fitted gloves and shorter split coat panels over baggy trousers and wrapped boots. Keep all loose accessories close to the body. \nPose layout is a strict rectangular regular 5 by 6 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% vertically and horizontally between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands.",
     "5-rows": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 5-row turnaround sheet with exactly 25 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four to four and a half heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. Preserve any masks and hoods precisely. All rows have dark fitted gloves and shorter split coat panels over baggy trousers and wrapped boots. Keep all loose accessories close to the body. \nPose layout is a strict rectangular regular 5 by 5 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% vertically and horizontally between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands.",
-    "4-rows": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 4-row turnaround sheet with exactly 20 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four to four and a half heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. Preserve any masks and hoods precisely. All rows have dark fitted gloves and shorter split coat panels over baggy trousers and wrapped boots. Keep all loose accessories close to the body. \nPose layout is a strict rectangular regular 5 by 4 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% vertically and horizontally between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands."
+    "4-rows": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 4-row turnaround sheet with exactly 20 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four to four and a half heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. Preserve any masks and hoods precisely. All rows have dark fitted gloves and shorter split coat panels over baggy trousers and wrapped boots. Keep all loose accessories close to the body. \nPose layout is a strict rectangular regular 5 by 4 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% vertically and horizontally between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands.",
+    "event-runners": "Use case: style-transfer. Production sprite sheet, transparent background, landscape 5 columns × 3 rows. Paint exactly FIFTEEN full body figures. Image 1 is the brush, proportions and angle guide only. Images 2–4 show the exact characters to repaint, one per row top to bottom. Use precisely the miniature world sprite proportions of image 1 (compact adults only 3.8 heads high, enlarged heads, short limbs and stocky boots). Match its slight overhead camera, fine earthy gouache, dark soft contours, crisp detailed painted tufts of hair, layered weathered fabric, rich pigment with clear light/dark contrasts, neutral soft daylight from upper left. Lock each person's face, clothes and colours across the row. Keep small props close to body. \nStrict uniform grid without lines, THREE separate horizontal rows, FIVE views of same person in each row. Column 1 straight front looking at viewer, column 2 three-quarter front toward viewer and screen RIGHT, column 3 pure side profile looking directly screen RIGHT, column 4 back three-quarter turning AWAY toward top RIGHT with back visible, column 5 full back looking directly away. Stand at rest with both arms joined at the shoulder, both hands relaxed in light fists by sides, wrapped boots apart squarely planted. Match poses of image 1. Each figure isolated with ample clear gaps all round including between rows. All at same scale, no cropped hair, limbs or soles, no overlap. Only painted figures on clear alpha. NO scenery, floor, base, ground shadows, glow, highlights around edges, rim light, halos, labels, text, lettering, borders, grid marks or effects.",
+    "event-field": "Use case: style-transfer. Production sprite sheet, transparent background, slightly landscape 5 columns × 4 rows. Paint exactly TWENTY full body figures. Image 1 is the brush, proportions and angle guide only. Image 2 shows three people from left to right for the FIRST THREE ROWS in order. Paint a new character for the fourth row. Use precisely the miniature world sprite proportions of image 1 (compact adults only 3.6 heads high, enlarged heads, short limbs and stocky boots). Match its slight overhead camera, fine earthy gouache, dark soft contours, crisp detailed painted tufts of hair, layered weathered fabric, rich pigment with clear light/dark contrasts, neutral soft daylight from upper left. Lock each person's face, clothes and colours across the row. Keep small props close to body. \nStrict uniform grid without lines, FOUR separate horizontal rows, FIVE views of same person in each row. Column 1 straight front looking at viewer, column 2 three-quarter front toward viewer and screen RIGHT, column 3 pure side profile looking directly screen RIGHT, column 4 back three-quarter turning AWAY toward top RIGHT with back visible, column 5 full back looking directly away. Stand at rest with both arms joined at the shoulder, both hands relaxed in light fists by sides, wrapped boots apart squarely planted. Match poses of image 1. Each figure isolated with ample clear gaps all round including between rows. All at same scale, no cropped hair, limbs or soles, no overlap. Only painted figures on clear alpha. NO scenery, floor, base, ground shadows, glow, highlights around edges, rim light, halos, labels, text, lettering, borders, grid marks or effects.",
+    "event-masters": "Use case: style-transfer. Production sprite sheet, transparent background, slightly landscape 5 columns × 4 rows. Paint exactly TWENTY full body figures. Image 1 is the brush, proportions and angle guide only. Image 2 shows four people from left to right for the four rows in order. Keep each recognizable. The low resolution study at far right is the reference for the last row. Use precisely the miniature world sprite proportions of image 1 (compact adults only 3.6 heads high, enlarged heads, short limbs and stocky boots). Match its slight overhead camera, fine earthy gouache, dark soft contours, crisp detailed painted tufts of hair, layered weathered fabric, rich pigment with clear light/dark contrasts, neutral soft daylight from upper left. Lock each person's face, clothes and colours across the row. Keep small props close to body. \nStrict uniform grid without lines, FOUR separate horizontal rows, FIVE views of same person in each row. Column 1 straight front looking at viewer, column 2 three-quarter front toward viewer and screen RIGHT, column 3 pure side profile looking directly screen RIGHT, column 4 back three-quarter turning AWAY toward top RIGHT with back visible, column 5 full back looking directly away. Stand at rest with both arms joined at the shoulder, both hands relaxed in light fists by sides, wrapped boots apart squarely planted. Match poses of image 1. Each figure isolated with ample clear gaps all round including between rows. All at same scale, no cropped hair, limbs or soles, no overlap. Only painted figures on clear alpha. NO scenery, floor, base, ground shadows, glow, highlights around edges, rim light, halos, labels, text, lettering, borders, grid marks or effects.",
+    "event-protectors": "Use case: style-transfer. Production sprite sheet, transparent background, landscape 5 columns × 3 rows. Paint exactly FIFTEEN full body figures. Image 1 is the brush, proportions and angle guide only. Image 2 is the exact sentry to repaint for top row. Image 3 is the merchant wagon for the PATCHED BLUE CLOTH of row 2 guard only. Image 4 for the clothing of the courier company ONLY. Each row is a different person, original, honest sturdy guards in work clothes. Draw ONLY people. No wagon or animals. Use precisely the miniature world sprite proportions of image 1 (compact adults only 3.8 heads high, enlarged heads, short limbs and stocky boots). Match its slight overhead camera, fine earthy gouache, dark soft contours, crisp detailed painted tufts of hair, layered weathered fabric, rich pigment with clear light/dark contrasts, neutral soft daylight from upper left. Lock each person's face, clothes and colours across the row. Keep small props close to body. \nStrict uniform grid without lines, THREE separate horizontal rows, FIVE views of same person in each row. Column 1 straight front looking at viewer, column 2 three-quarter front toward viewer and screen RIGHT, column 3 pure side profile looking directly screen RIGHT, column 4 back three-quarter turning AWAY toward top RIGHT with back visible, column 5 full back looking directly away. Stand at rest with both arms joined at the shoulder, both hands relaxed in light fists by sides, wrapped boots apart squarely planted. Match poses of image 1. Each figure isolated with ample clear gaps all round including between rows. All at same scale, no cropped hair, limbs or soles, no overlap. Only painted figures on clear alpha. NO scenery, floor, base, ground shadows, glow, highlights around edges, rim light, halos, labels, text, lettering, borders, grid marks or effects."
   },
   "turns": [
     {
@@ -514,6 +518,81 @@
         "5 young female soldier with auburn red bob cut, black peaked cap, black military coat and brown leather bandolier.",
         "6 mysterious lean man with tousled black hair, white bandages wrapping his face except for one eye, flowing blue scarf and dark charcoal tunic."
       ]
+    },
+    {
+      "guideSha256": "5b7ff642246ae584f569b099e0d7ae9b366fef119f0e0dd3e6d2fc2a7a92e7fd",
+      "resultSha256": "ab16da062cf89ccdb257333eeb5d131d39bfa1ab02277518b67426ddbe14ad60",
+      "ids": [
+        "messenger-courier",
+        "messenger-courier-2",
+        "messenger-courier-3"
+      ],
+      "template": "event-runners",
+      "rows": [
+        "1 First courier, young woman with dark high tied hair falling in a braid behind, pale linen forehead band, short knotted light beige cape, smoky indigo crossover tunic, cream pants and deep brown wrapped boots. Distinct wide leather strap over her right shoulder to a brown satchel with bright red wax seal at her left hip, round gourd opposite.",
+        "2 Second courier, very broad muscular heavy man, tan skin, dark close-shaved buzzcut and black short beard, olive green hooded half cape with hood down, cinnamon brown robe, umber trousers, dark wrapped boots, leather shoulder strap and square satchel with red wax seal, gourd at belt.",
+        "3 Third courier, slim young man, tousled fox-red hair and short low ponytail, pale ash scarf, slate grey short cape, brick-red wrap coat over light linen pants, dark wrapped boots, leather shoulder strap and square satchel with red wax seal, gourd at belt."
+      ]
+    },
+    {
+      "guideSha256": "5b7ff642246ae584f569b099e0d7ae9b366fef119f0e0dd3e6d2fc2a7a92e7fd",
+      "referenceSheets": [
+        "2765e2a47c57aa8cd2a213c5f19fa2960ee92725bbde13f029eb9f3aa0125eb7"
+      ],
+      "resultSha256": "38f03ecb70648b7adeb6a54ebc5b5d1e13719391d655a17aaecd62e532e5502e",
+      "ids": [
+        "messenger-informant",
+        "road-lookout",
+        "manhunt-deserter",
+        "smuggler-buyer"
+      ],
+      "template": "event-field",
+      "rows": [
+        "1 Old kindly male informant with untidy brushed-back salt and pepper hair, beard stubble and knowing smile. Broad woven tan conical straw hat tilted back over his head, deep dusty plum quilted coat over honey-mustard robe and dark brown pants. Folded ivory paper tucked inside sash and little drawstring purse. Hat tips sit way above shoulders, face exposed. Keep the sly smile.",
+        "2 Woman road scout with dark braid over one shoulder, silver streak in her hair, stern green eyes. Hood down, patched dark leaf-green cloak fastened over walnut leather jerkin, cream sleeves, dark fitted gloves, brown boots. Short brass spyglass at chest, rolled map on belt. Strong green silhouette, no weapons.",
+        "3 Deserter. Severe gaunt young man with rough short dark hair, old grey cloth headband tied at back, frayed warm greige draped scarf, ragged smoke-brown short cloak with very distinct pale flax binding sewn along the entire torn hem. Dark charcoal trousers and patched leather underlayers, diagonal tan harness, pack with a clearly visible rolled blanket high across back. Wrapped boots.",
+        "4 Careful, well-dressed adult go-between at the end of the road. Original design. Poised clean-shaven man with thoughtful narrow eyes, warm medium skin. Neat, expensive petrol-teal hooded travelling coat with subtle ochre woven border, HOOD UP but face open, cream cravat, burgundy waistcoat with fine bronze toggle clasps, brown leather gloves and boots. Small oxblood bound ledger with pale paper edge secured at belt, brass clasp purse. Civil, discreet, respectable and scrupulously clean. No armor, weapons or mask."
+      ]
+    },
+    {
+      "guideSha256": "5b7ff642246ae584f569b099e0d7ae9b366fef119f0e0dd3e6d2fc2a7a92e7fd",
+      "referenceSheets": [
+        "921ad67e1504a7c5713fd0a81c8b6371e9d284dcea96020f4e618e613b4d4e1f"
+      ],
+      "resultSha256": "8456abe82f8f67e93427e4f13d2d3d2fb7148fcb11ac3d3887f0bf75218b6844",
+      "ids": [
+        "wandering-master",
+        "wandering-master-rokuro",
+        "wandering-master-toma",
+        "weekly-captain"
+      ],
+      "template": "event-masters",
+      "rows": [
+        "1 Genzo. Friendly elderly man with kind eyes, tan face, thin white goatee, compact silver topknot and layered navy blue worn outer robe, ecru inner wrap and rust sash. A large round conical tan straw hat lashed across his BACK with a rolled blanket. His knobbly wooden hiking staff is stowed diagonally across the back under the straw hat, its gnarled top clearly sticks up behind a shoulder. Hat NOT on head. Hands at sides.",
+        "2 Rokuro Ash-Hand. Gaunt and lean, stern lined face, wild tufts of thick swept-back grey hair, tied short at the back, and short uneven grey chin stubble. Rust red layered robe with rolled sleeves, ragged charcoal open vest, forearm wraps and rope tie. Narrow travel pack with brown bedroll. Keep red clear and rich.",
+        "3 Toma. Huge heavy, bald, elderly round man with a thick long pure white beard gathered into a second tied tuft. Very big belly under ivory wrap top criss-crossed with wide brown belt, broad dusty golden ochre patched outer coat with rolled sleeves and cream arm wraps. Large expedition pack with rolled rug high on shoulders, iron cooking pot hanging on the pack. Heavy wrapped boots.",
+        "4 Weekly captain. Imposing broad muscular middle aged commander with high tied dark topknot, full neatly cut dark beard, formidable brows and a cool stern gaze. Heavy grey-brown wolf fur collar over a dark oxblood red long split coat with dull antique brass piping. Dark warm steel plated armor over chest. Brown utility pouches and belt, vambraces, dark wrapped pants, tough boots. Strong red, grey and umber blocks. No insignia."
+      ]
+    },
+    {
+      "guideSha256": "5b7ff642246ae584f569b099e0d7ae9b366fef119f0e0dd3e6d2fc2a7a92e7fd",
+      "referenceSheets": [
+        "310d9f0f0fed309e3b6a7443166cd8cd04339c8c80fd4c9bc7f85a37418ffc08",
+        "6d0d19756d440eb11d959cda26319f3f6a95ebdbaa95abd585d2427a2f1576ff",
+        "7ecadf2e55d538434e81157eb05f4c4864dbb789fba621284c3b2693b5c6b1e5"
+      ],
+      "resultSha256": "bd5e5933491bec3e7e8fef4aa00d486c4a1129ea390166f82f295045743a4b3f",
+      "ids": [
+        "cellar-sentry",
+        "caravan-guard",
+        "messenger-guard"
+      ],
+      "template": "event-protectors",
+      "rows": [
+        "1 Cellar sentry. Heavyset, imposing man with entirely bald head, heavy brows, angular features, scar on brow, clean-shaven. Dark red rolled sleeves, dark leather buckled jerkin, dark neckerchief, brass ring of keys at belt, charcoal loose trousers and sturdy brown leather boots.",
+        "2 Caravan guard. Handsome stocky young man with walnut brown skin, thick wavy black hair tied up high in a short curly tail, slab jaw and clean shaven. A short PATCHED INDIGO BLUE mantle with one square ochre patch and pale visible repair stitches, the cloth of the wagon cover. Butterscotch scarf, sleeveless brown lamellar tunic over slate blue sleeves, deep umber pants and sturdy chestnut boots. Trustworthy. No weapon, no helmet.",
+        "3 Messenger guard. Athletic adult woman, warm brown skin, dark brown hair in a single thick long braid down her back, wine-red cloth headband. Pale cream short cape with burgundy border, stitched leather vest, wine-red sleeves, large diagonal brown crossbody strap leading to red sealed dispatch satchel, pale cloth trousers, sturdy dark brown boots. Serious, steady and trustworthy. No weapon or helmet."
+      ]
     }
   ],
   "creaturePoses": [
@@ -595,5 +674,60 @@
       "resultSha256": "796819011bbc338fa7d41ec7a8fe447796687159b55502a803e723e223280021",
       "prompt": "Edit this exact transparent pixel-painted game animation atlas for Shinobi Journey. Keep the input FOUR columns by FIVE rows in a 4:5 canvas, 20 complete full-body figures total. Each row is a single locked camera angle, top row straight toward us, next front-right 45 degrees, third exact right-facing profile, fourth 45 degrees away toward the right, last row straight away seen from behind. SAME species, proportions, scale, precise detail, ears, color and position. Each row is a four-frame STATIONARY, subtle idle cycle, left to right, tiny changes in the upper body only. Precisely pin feet. Preserve the transparent margins between every figure, each silhouette surrounded by transparent space. Never include floor shadows or extra effects. Smooth hand-painted tiny fur, crisp cool natural contour, restrained fantasy realism. Nothing beyond the 20 figures. Transparent background, no text, marks, lines or borders. Retain our Riftspawn, the grey stone-skinned bipedal beast with heavy hind feet, long dangling arms and violet dorsal crystal spikes, small lilac eyes. Preserve its menacing hunched anatomy, stance and scale. In each row the frames show a subtle breathing motion: frame one hold its starting pose. Frame two, slowly begin to lift the heavy shoulders, curling the fingers. Three: subtle chest expansion, head looks up a little and the violet crystals brighten gently. Four: relax the shoulders and let the long clawed arms hang again. Feet at the EXACT same marks every frame, never a step. Visible movement confined to the shoulders, arms, head and fingers. No added effects."
     }
-  ]
+  ],
+  "eventReferences": {
+    "messenger-courier": {
+      "likenessSha256": "ee58f912f12292977dd4b2663219ca493efef837b103178456b884ff0529de4b",
+      "turnSha256": "f4105973145fdc05b41668cb34656c62ad112cb6528f524fbe13afc932da7ee1"
+    },
+    "messenger-courier-2": {
+      "likenessSha256": "acd840d336acb8e320f27697dc388c5d499991c34babac2919fc9a8c4cdfe9e7",
+      "turnSha256": "4745cf51bd58adcea5f83b550c494c0347e2ed344c55a38f2c268041c82a0ca4"
+    },
+    "messenger-courier-3": {
+      "likenessSha256": "988ca3ecd2168b0896fa49e8c605c8bb8ee99a93cf9d9809b673b16435a37a71",
+      "turnSha256": "e01923b2c269aec0437380e59bfd178cb54cda81768fa1fd5b4e2980306e0856"
+    },
+    "messenger-informant": {
+      "likenessSha256": "51cbbbc530f0ea81ac443447fcc9c3b2b01bcf8ac5a13b6b1c315854c4fa231b",
+      "turnSha256": "8cbdfba705f8a78872d0c1453f8d1b629c5c5c609e99f2fa8d3fc59587b59980"
+    },
+    "road-lookout": {
+      "likenessSha256": "8fb862da97883822deb6f32fde0fb886046ee95487e5a37e66c1273c5476178e",
+      "turnSha256": "7f22c4af5f95fb830a1d4a2aa499c6b8fbefc6fa1d2e4b58ee6010d8c35c56f4"
+    },
+    "manhunt-deserter": {
+      "likenessSha256": "3eee21d3f0b07174952e76b5ce3a247ab9d5ee80e1d67d872076a2faaeafd841",
+      "turnSha256": "c4a5d343387f543699008acd57f3928348359a8b20b38cb9b9f5d120ffc2b0e8"
+    },
+    "smuggler-buyer": {
+      "turnSha256": "4afbb783bb948fafaabb028e9193a64646e1ba6cd0dc2e3cf550a367e507732c"
+    },
+    "wandering-master": {
+      "likenessSha256": "ad991d2c833de94ce79cf6f6833eecc44fe0276728355e39f11b30779f3706cf",
+      "turnSha256": "1ae1d5e939b2305ebcd8968d987b3ee96549ef6a746bbf485e5bb0d1b8147a91"
+    },
+    "wandering-master-rokuro": {
+      "likenessSha256": "5f5bf6fd898dc9959fb8da7e4207d259a5970a01489c0cbf68915fe1d59f8183",
+      "turnSha256": "452c1259fa596610d6d76b66d08b7714ea5d508ec69dc0084ce4a08495a93ff7"
+    },
+    "wandering-master-toma": {
+      "likenessSha256": "029d5559b19ba6ea66a8be4dc137340899c0aaff103dd64b210c7989b6785c79",
+      "turnSha256": "0c20f9991673aeb1efa538913d3631749bdf33c4d8b95c25e6d7e0ef68ed976b"
+    },
+    "weekly-captain": {
+      "likenessSha256": "47d3d93e10de0d7358c603553d8f120b366117d24846f7dc6ead751969d7f412",
+      "turnSha256": "fe760f1a8a1460628a1586f9d853cd45f819f4e71f08f741a45b0d4da9070978"
+    },
+    "cellar-sentry": {
+      "likenessSha256": "310d9f0f0fed309e3b6a7443166cd8cd04339c8c80fd4c9bc7f85a37418ffc08",
+      "turnSha256": "fd787a1699766456781c941ae4aea74dbe8b2327e0cf0e3c123aa9064b81e4cb"
+    },
+    "caravan-guard": {
+      "turnSha256": "c45a60a7c8210102c0fc6f7a3de4e62b063ad176b34451166b0f0f3c6224a145"
+    },
+    "messenger-guard": {
+      "turnSha256": "16248c25de3cd88dfb745ebd5241efd69ff8a7f8f846888f1ac56e86939dde83"
+    }
+  }
 }

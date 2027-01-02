@@ -72,8 +72,12 @@ test("logout uses the concise player-facing label while preserving the save-firs
 });
 
 test("desktop menu keeps the classic heading without the duplicate command card", () => {
-    assert.match(desktop, /<h3>Main Menu<\/h3>/);
-    assert.doesNotMatch(desktop, /right-menu-command-title|Field command|<h3>Shinobi Menu<\/h3>/);
+    assert.match(desktop, /aria-label="Game shortcuts"/);
+    assert.match(desktop, /<h2>Main Menu<\/h2>/);
+    assert.match(desktop, /<h3 id=[^>]+>\{group\.label\}<\/h3>/);
+    assert.match(desktop, /<h3 id="right-menu-support">Support<\/h3>/);
+    assert.match(desktop, /<h3 id="right-menu-system">System<\/h3>/);
+    assert.doesNotMatch(desktop, /right-menu-command-title|Field command|<h[1-6]>Shinobi Menu<\/h[1-6]>/);
     assert.doesNotMatch(themeCss, /\.right-menu-command-title/);
 });
 

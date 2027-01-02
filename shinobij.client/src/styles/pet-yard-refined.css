@@ -29,7 +29,7 @@
 .pet-yard-screen.pet-yard-refined .pet-yard-header .pet-yard-return { position: absolute; top: 22px; left: 28px; min-height: 50px !important; padding: 7px 12px !important; border-radius: 0 !important; background: transparent !important; color: #f4efe4 !important; font: 500 12px var(--font-body, sans-serif) !important; border: 0 !important; border-image: var(--ink-stroke) !important; box-shadow: none !important; text-shadow: none !important; }
 .pet-yard-screen.pet-yard-refined .pet-yard-header h2 { margin: 8px 0 !important; font: 400 clamp(2rem, 4.25vw, 3.8rem)/1.08 var(--font-display) !important; text-transform: none !important; color: #f4efe4 !important; }
 .pet-yard-refined .pet-yard-title p { margin: 0 !important; color: #cccabe !important; font: 400 13px/1.7 var(--font-body, sans-serif) !important; }
-.pet-yard-refined .pet-yard-kicker { color: var(--yard-gold) !important; font: 600 9px/1.6 var(--font-body, sans-serif) !important; letter-spacing: .17em !important; text-transform: uppercase !important; }
+.pet-yard-refined .pet-yard-kicker { color: var(--yard-gold) !important; font: 600 11px/1.5 var(--font-body, sans-serif) !important; letter-spacing: .12em !important; text-transform: uppercase !important; }
 .pet-yard-roster-count { display: grid !important; gap: 6px !important; text-align: right !important; color: #ddd7c8 !important; white-space: nowrap; }
 .pet-yard-roster-count > strong { font: 400 34px var(--font-display,serif) !important; color: #f2dfb4 !important; }
 .pet-yard-roster-count small { font-size: 19px; color: #aaa999 !important; }

@@ -249,7 +249,7 @@ test("the footprint geometry matches the CSS that paints the markers", () => {
 
     // The tile grid the gate/arrival boxes are computed from (GRID_PAD_PX, GRID_GAP_PX).
     const layout = readFileSync(new URL("../styles/layout/adaptive-stages.css", import.meta.url), "utf8");
-    const gridStart = layout.indexOf(".map-instance .instance-frame > main.tile-scene > .pixel-map {");
+    const gridStart = layout.indexOf(".map-instance .instance-frame > section.tile-scene > .pixel-map {");
     assert.ok(gridStart >= 0, "missing the sector grid rule in layout/adaptive-stages.css");
     const grid = layout.slice(gridStart, layout.indexOf("}", gridStart));
     assert.match(grid, /\bgap:\s*1px;/u, `sector grid gap is no longer ${GRID_GAP_PX}px`);

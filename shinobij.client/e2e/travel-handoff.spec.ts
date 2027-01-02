@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { quietRoadCooldowns } from '../e2e-live/helpers/quiet-road';
 import { nearestWalkableTile, isWalkableTile } from '../../shared/sector-walk-mask';
-import { wandererDayBucketFromMs, wandererPresenceGate } from '../../shared/wanderer-roster';
+import { riftPosts } from '../src/lib/world-posts';
 
 test('an origin autosave and stale heartbeat preserve an accepted arrival', async ({ page }) => {
     const save = uiAuditSave();
@@ -74,9 +74,9 @@ async function assertArrivalAndWalk(page: Page, sector: number, touch: boolean) 
 for (const refused of [false, true]) {
 test(refused ? 'Senna travel refusal keeps the original avatar and movement working'
     : 'Senna acceptance travels to sector 57, shows the avatar, and permits movement', async ({ page }, info) => {
-    const bucket = wandererDayBucketFromMs(Date.now());
-    const origin = Array.from({ length: 51 }, (_, i) => i + 1).find(sector =>
-        wandererPresenceGate(`rift#rift-legacy-echo#${sector}#${bucket}`, .1))!;
+    // At level 12 only the first rift is available. Start at its posted giver
+    // so the handoff runs from the same location players see in directions.
+    const origin = riftPosts['rift-legacy-echo'];
     const save = uiAuditSave(); save.currentSector = origin; save.currentTile = nearestWalkableTile(origin, 78); save.worldGeoV = 2;
     save.character = { ...save.character, level: 12, starterCardsClaimed: true,
         wandererCooldowns: quietRoadCooldowns(Array.from({ length: 65 }, (_, i) => i + 1)) };
@@ -141,4 +141,25 @@ test('the admin logbook raid destination survives map navigation and arrives pla
     await expect.poll(() => requests).toEqual([57]);
     await assertArrivalAndWalk(page, 57, info.project.name === 'mobile');
     await page.screenshot({ path: info.outputPath('logbook-sector-57-walking.png'), fullPage: true });
+});
+
+test('a compressed origin autosave preserves the accepted sector and rejects replay', async ({ page }) => {
+    const save = { ...uiAuditSave(), currentSector: 2, currentTile: 78 };
+    await installUiAuditRuntime(page, save);
+    await page.route('**/handoff-fixture', route => route.fulfill({ contentType: 'text/html', body: '<title>Travel fixture</title>' }));
+    await page.goto('/handoff-fixture');
+    const result = await page.evaluate(async origin => {
+        const path = '/api/save/auditninja';
+        const headers = { 'Content-Type': 'application/json' };
+        const json = JSON.stringify({ ...origin, _baseSaveVersion: 1 });
+        const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+        const body = await new Response(stream).arrayBuffer();
+        const post = () => fetch(path, { method: 'POST', body, headers: { ...headers, 'Content-Encoding': 'gzip' } });
+        const travel = await fetch('/api/player/travel', { method: 'POST', headers, body: JSON.stringify({ destinationSector: 57 }) });
+        const saved = await post();
+        const replay = await post();
+        const readBack = await (await fetch(path)).json();
+        return [travel.status, saved.status, replay.status, readBack.currentSector, readBack._saveVersion];
+    }, save);
+    expect(result).toEqual([200, 200, 409, 57, 2]);
 });

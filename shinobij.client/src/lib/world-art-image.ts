@@ -3,7 +3,7 @@
 export function setWorldArtSource(image: HTMLImageElement, source: string) {
     if (image.parentElement?.tagName === 'PICTURE') image.remove();
     const doc = image.ownerDocument;
-    if (!doc || !source.startsWith('/sector-map/') || !/\.avif(?:\?|$)/.test(source)) {
+    if (!doc || !/^\/(?:sector-map|first-pact-plates)\//.test(source) || !/\.avif(?:\?|$)/.test(source)) {
         image.src = source;
         return;
     }

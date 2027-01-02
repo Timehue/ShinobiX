@@ -250,44 +250,33 @@
 
 /* --------- Primary CTA button --------- */
 
-.start-primary-btn {
+.start-primary-btn,
+.battle-ended-card[role="dialog"] > button {
     display: block;
     width: 100%;
+    min-height: 48px;
     margin-top: 16px;
-    background: linear-gradient(180deg, rgba(146, 64, 14, 0.85), rgba(69, 26, 3, 0.92)) !important;
-    color: #fef3c7;
-    border: 1px solid rgba(230, 196, 119, 0.65) !important;
-    border-radius: 8px;
-    padding: 13px 24px !important;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: 0.22em;
+    /* Keep the label readable even in a portal or while the brush loads. */
+    background: linear-gradient(#dabc7b, #dabc7b) center / calc(100% - 32px) 78% no-repeat !important;
+    border: 0 solid transparent !important;
+    border-image: var(--sj-gold-brush) / 0 26px !important;
+    color: #17120e;
+    border-radius: 0;
+    padding: 11px 22px !important;
+    font: 600 16px/1.25 var(--font-display);
+    letter-spacing: 0.02em;
     cursor: pointer;
-    text-transform: uppercase;
+    text-transform: none;
+    text-shadow: none;
     position: relative;
-    box-shadow:
-        0 0 0 1px rgba(230, 196, 119, 0.12) inset,
-        0 8px 26px rgba(0,0,0,0.5),
-        0 0 22px rgba(230, 196, 119, 0.10);
-    transition: filter 0.15s, box-shadow 0.15s, transform 0.12s;
-}
-
-.start-primary-btn::before,
-.start-primary-btn::after {
-    content: "✦";
-    color: var(--sj-gold-bright);
-    margin: 0 14px;
-    filter: drop-shadow(0 0 6px rgba(230, 196, 119, 0.55));
+    box-shadow: none;
+    transition: filter 0.15s, transform 0.12s;
 }
 
 @media (hover: hover) {
-    .start-primary-btn:hover {
+    .start-primary-btn:enabled:hover,
+    .battle-ended-card[role="dialog"] > button:enabled:hover {
         filter: brightness(1.08);
-        box-shadow:
-            0 0 0 1px rgba(230, 196, 119, 0.22) inset,
-            0 10px 32px rgba(0,0,0,0.6),
-            0 0 30px rgba(230, 196, 119, 0.22);
     }
 }
 

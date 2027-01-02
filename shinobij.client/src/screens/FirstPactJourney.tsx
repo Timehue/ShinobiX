@@ -122,10 +122,11 @@ let sceneBook:ReturnType<typeof loadSceneBook>|undefined;
 function readSceneBook(){
     return sceneBook??=loadSceneBook().catch(error=>{sceneBook=undefined;throw error;});
 }
+const crossingUnavailable='The crossing could not be reached. Try again.';
 async function request<T>(url:string,body:Record<string,unknown>):Promise<T>{
     const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const data=await r.json().catch(()=>null);
-    if(!r.ok || data==null)throw new Error(typeof data?.error==='string' ? data.error : 'The crossing could not be reached. Try again.');
+    if(!r.ok || data==null)throw new Error(typeof data?.error==='string' ? data.error : crossingUnavailable);
     return data as T;
 }
 export function FirstPact(props:Props){
@@ -174,6 +175,8 @@ function JourneySheet({label,kind,onDismiss,children}:{
         // A press still held from the road must not close the sheet it has just opened, or leave the journey.
         (initial??(kind==='exit'?undefined:[...dialog.querySelectorAll<HTMLElement>('button:enabled,summary,input:enabled,select:enabled')]
             .find(control=>!control.matches('.journey-back')&&control.getClientRects().length))??dialog).focus({preventScroll:true});
+        // A long objective can push the returning command below the fold.
+        if(kind==='menu')initial?.scrollIntoView({block:'nearest',inline:'nearest'});
     },[kind]);
     return <dialog ref={ref} tabIndex={-1} className={'journey-sheet'+(kind?' journey-'+kind:'')} aria-label={label}
         data-gamepad-arrow-keys="true" onKeyDown={event=>handleJourneySheetKey(event,onDismiss)}
@@ -330,6 +333,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
                         ...(arrival.character&&{character:arrival.character,_saveVersion:arrival._saveVersion})}:arrival;
                 }
                 if(!current)return;
+                if(!data?.previousBattle&&!data?.progress?.journey)throw new Error(crossingUnavailable);
                 const seen=latest.current;
                 // The party may have walked on while this was being asked.
                 if(seen?.progress.journey&&data.progress.journey&&seen.progress.journey.revision>data.progress.journey.revision)
@@ -344,7 +348,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
                     else if(data.previousBattle)setRetry(n=>n+1);
                     else adopt(await post('state'));
                 }
-            }catch(e){if(current)setError((e as Error).message);}
+            }catch(e){if(current)setError(e instanceof Error && !(e instanceof TypeError) ? e.message : crossingUnavailable);}
         })();
         return()=>{current=false;alive.current=false;};
     },[adopt,character.level,character.name,openShowdown,post,retry]);
@@ -640,7 +644,19 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
         </JourneySpriteView>
         {error&&<p role="alert" className="journey-error">{error}</p>}
     </main>;
-    if(!j||!area||!reply||!events)return <main className="journey-screen journey-loading"><h1>The Six Shrines</h1><p role="status">{error||'Crossing into the past…'}</p>{error&&<button onClick={()=>{setError('');setRetry(n=>n+1);}}>Retry crossing</button>}<button onClick={onExit}>Return to the Tower</button></main>;
+    if(!j||!area||!reply||!events)return (
+        <main className="journey-screen journey-admission journey-loading">
+            <section className="journey-sheet">
+                <small>Celestial Tower</small>
+                <h1>The Six Shrines</h1>
+                <p role="status">{error||'Crossing into the past…'}</p>
+                <div className="journey-options">
+                    {error&&<button onClick={()=>{setError('');setRetry(n=>n+1);}}>Retry crossing</button>}
+                    <button onClick={onExit}>Return to the Tower</button>
+                </div>
+            </section>
+        </main>
+    );
     if(j.veteran&&!j.veteranEntryChosen&&j.scene?.id==='wake'&&!battle)return <main className="journey-screen journey-admission">
         <section className="journey-sheet" aria-label="Court admission"><small>Celestial Tower</small><h1>The Six Shrines</h1>
             <p>The registrar kept your place in Tournament City. The ferry family’s road begins at the slipway house.</p>

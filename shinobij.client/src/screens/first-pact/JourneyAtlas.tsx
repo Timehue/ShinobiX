@@ -48,7 +48,7 @@ export function JourneyAtlas({ journey, marked, mark, courier, busy }: AtlasProp
     const reached=(i:number)=>i===0||passed(i-1);
     return <>
         <h2>Atlas of the Sunken Court</h2>
-        <div className="journey-atlas-controls" aria-label="Atlas period">
+        <div className="journey-atlas-controls" role="group" aria-label="Atlas period">
             <button aria-pressed={!present} onClick={()=>setPresent(false)}>First Pact era</button>
             <button aria-pressed={present} onClick={()=>setPresent(true)}>Present day</button>
         </div>

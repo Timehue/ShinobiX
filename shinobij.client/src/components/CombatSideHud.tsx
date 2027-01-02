@@ -191,7 +191,8 @@ export function CombatSideHud({
             tabIndex={0}
         >
             <div className="combat-hud-header">
-                <h3>{name}</h3>
+                {/* A long title takes two smaller lines inside the same one-line box (battle-skin.css). */}
+                {name.length > 9 && name.includes(" ") ? <h3 className="combat-name-long"><span>{name}</span></h3> : <h3>{name}</h3>}
                 {village && <span className="combat-hud-village">{village}</span>}
                 <span className={`combat-hud-turn-badge${isActive ? " turn-badge-active" : " turn-badge-waiting"}`}>
                     {finished ? "Finished" : isActive ? "Acting" : "Waiting"}
@@ -298,7 +299,7 @@ export function PendingEffectsStrip({ statuses }: { statuses: readonly (CombatDi
     const grouped = groupStatuses(statuses);
     if (grouped.length === 0) return null;
     return (
-        <div className="combat-pending-effects" aria-label="Effects activating next round">
+        <div className="combat-pending-effects" role="group" aria-label="Effects activating next round">
             <strong>Next round</strong>
             <div>
                 {grouped.map((status) => (
@@ -381,7 +382,7 @@ export function MobileEffectsStrip({
     const shown = entries.slice(0, max);
     const overflow = entries.length - shown.length;
     return (
-        <div className="combat-mobile-effects" aria-label="Active effects">
+        <div className="combat-mobile-effects" role="group" aria-label="Active effects">
             {shown.map(({ g, tone }, i) => {
                 const value = statusValueText(g);
                 return (

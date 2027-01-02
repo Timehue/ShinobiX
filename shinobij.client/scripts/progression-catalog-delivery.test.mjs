@@ -111,6 +111,8 @@ test('literal packing refuses executable expressions and leaves unrelated module
     assert.throws(() => staticCatalogValue('const data = execute();', 'data'), /Non-literal/);
     assert.throws(() => staticCatalogValue('const shared = {}; const data = {shared};', 'data'), /Non-literal/);
     assert.throws(() => staticCatalogValue('const shared = {}; const data = {shared:shared};', 'data'), /Non-literal/);
+    assert.deepEqual(staticCatalogValue('const art = {a:"x.webp", n:[1]}; const data = {value:art.a};', 'data'), { value: 'x.webp' });
+    for (const source of ['const art = {a:"x"}; const data = {value:art.b};', 'const art = {n:[1]}; const data = {value:art.n};', 'let art = {a:"x"}; const data = {value:art.a};', 'const data = {value:art.a}; const art = {a:"x"};']) assert.throws(() => staticCatalogValue(source, 'data'), /Non-literal/);
     assert.throws(() => staticCatalogValue('let mutable = "before"; const data = {value:mutable};', 'data'), /Non-literal/);
     assert.throws(() => staticCatalogValue('const executable = execute(); const data = {value:executable};', 'data'), /Non-literal/);
     assert.throws(() => staticCatalogValue('const data = {value:future}; const future = "later";', 'data'), /Non-literal/);

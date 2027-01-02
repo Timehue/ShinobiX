@@ -286,8 +286,7 @@ test('Stand & Fight starts the roaming Weekly Boss fight, and leaving it returns
     // next action learns the terminal state from the server's stale-version reply.
     if (await flee.isEnabled().catch(() => false)) await flee.click();
 
-    // The primary button's decorative ✦ glyphs are part of its accessible name.
-    const back = page.getByRole('button', { name: /Return to the World Map/ });
+    const back = page.getByRole('button', { name: 'Return to the World Map', exact: true });
     await expect(back, 'the result sends the hunter back to the map, not the tracker').toBeVisible({ timeout: 45_000 });
     await back.click();
     await expect(page.locator('.app-shell[data-screen="worldMap"]')).toBeVisible();

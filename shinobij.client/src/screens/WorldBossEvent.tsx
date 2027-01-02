@@ -18,6 +18,18 @@ import { visiblePoll } from '../lib/poll';
 import { worldBossRewardLine as rewardLine } from '../lib/world-boss-raid-result';
 import '../styles/world-boss-event.css';
 
+function renderStanding(row: NonNullable<WorldBossEventClientState['standings']>['villages'][number]) {
+    return (
+        <p key={row.name}>
+            <span>
+                {row.rank.toString().padStart(2, '0')} · {row.name}
+                <small>{row.damage.toLocaleString()} damage · {row.crystalPoints.toLocaleString()} shard pts · {row.supportPoints.toLocaleString()} support pts</small>
+            </span>
+            <strong>{row.points.toLocaleString()} pts</strong>
+        </p>
+    );
+}
+
 function formatClock(ms: number): string {
     const seconds = Math.max(0, Math.ceil(ms / 1000));
     const days = Math.floor(seconds / 86_400);
@@ -201,7 +213,7 @@ export function WorldBossEvent({
         />;
     }
 
-    return <main className="world-boss-event-screen">
+    return <section className="world-boss-event-screen">
         <div className="world-boss-event-backdrop" aria-hidden="true" />
         <header className="world-boss-event-topbar">
             <button type="button" className="world-boss-back" onClick={onBack}>← {backLabel}</button>
@@ -297,7 +309,7 @@ export function WorldBossEvent({
                         <div className="world-boss-card-overline">FIELD PARTY · CROSS-VILLAGE</div>
                         <h2>Answer the call</h2>
                         <p>Join the public queue at the boss's current sector. The squad launches when three players are ready. If the queue stays quiet, its 30-second timer releases a team of one or two.</p>
-                        <div className="world-boss-party-slots" aria-label="Up to three players per team">
+                        <div className="world-boss-party-slots" role="img" aria-label={`${Math.min(3, queue?.waitingCount ?? 0)} of 3 players waiting`}>
                             {[0, 1, 2].map(index => <span key={index} className={index < Math.min(3, queue?.waitingCount ?? 0) ? 'filled' : ''}>{index + 1}</span>)}
                             <span className="world-boss-party-caption">MAX 3 PLAYERS</span>
                         </div>
@@ -337,12 +349,12 @@ export function WorldBossEvent({
                 {view?.standings && <section className="world-boss-standings">
                     <div className="world-boss-standings-title"><div><span className="world-boss-section-label">CONTRIBUTION LEADERBOARD</span><h2>Damage and Hollow Shard points</h2></div><span>{event.active ? 'LIVE STANDINGS' : 'FINAL RESULTS'}</span></div>
                     <div className="world-boss-standings-grid">
-                        <div><h3>Shinobi · {event.status === 'victory' ? event.topCachesPending ? 'cache ranking pending' : 'cache recipients' : event.active ? 'projected top 15' : 'final standings'}</h3>{view.standings.individual.length ? view.standings.individual.slice(0, 15).map(row => <p key={row.name}><span>{row.rank.toString().padStart(2, '0')} · {row.name}<small>{row.damage.toLocaleString()} damage · {row.crystalPoints.toLocaleString()} shard pts · {row.supportPoints.toLocaleString()} support pts</small></span><strong>{row.points.toLocaleString()} pts</strong></p>) : <p><span>No contributions yet</span></p>}</div>
-                        <div><h3>Villages</h3>{view.standings.villages.length ? view.standings.villages.map(row => <p key={row.name}><span>{row.rank.toString().padStart(2, '0')} · {row.name}<small>{row.damage.toLocaleString()} damage · {row.crystalPoints.toLocaleString()} shard pts · {row.supportPoints.toLocaleString()} support pts</small></span><strong>{row.points.toLocaleString()} pts</strong></p>) : <p><span>No village totals yet</span></p>}</div>
-                        <div><h3>Clans</h3>{view.standings.clans.length ? view.standings.clans.slice(0, 5).map(row => <p key={row.name}><span>{row.rank.toString().padStart(2, '0')} · {row.name}<small>{row.damage.toLocaleString()} damage · {row.crystalPoints.toLocaleString()} shard pts · {row.supportPoints.toLocaleString()} support pts</small></span><strong>{row.points.toLocaleString()} pts</strong></p>) : <p><span>No clan totals yet</span></p>}</div>
+                        <div><h3>Shinobi · {event.status === 'victory' ? event.topCachesPending ? 'cache ranking pending' : 'cache recipients' : event.active ? 'projected top 15' : 'final standings'}</h3>{view.standings.individual.length ? view.standings.individual.slice(0, 15).map(renderStanding) : <p><span>No contributions yet</span></p>}</div>
+                        <div><h3>Villages</h3>{view.standings.villages.length ? view.standings.villages.map(renderStanding) : <p><span>No village totals yet</span></p>}</div>
+                        <div><h3>Clans</h3>{view.standings.clans.length ? view.standings.clans.slice(0, 5).map(renderStanding) : <p><span>No clan totals yet</span></p>}</div>
                     </div>
                 </section>}
             </>}
         </div>
-    </main>;
+    </section>;
 }

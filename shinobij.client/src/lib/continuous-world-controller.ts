@@ -14,7 +14,7 @@ import { isRealtimePresenceLive } from './use-presence-socket';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
 import { createTapIndex, throughArch } from './world-tap';
 import { createWorldMovePacer } from './world-move-pacing';
-import { setLocalWorldPosition } from './world-seam-peers';
+import { getLocalWorldPosition, setLocalWorldPosition } from './world-seam-peers';
 import { playerGaitPace, playerGaitTilesPerSecond, type GroundStride } from '../../../shared/sector-model-motion';
 import { createGaitBrake } from './world-gait-brake';
 import { MOVEMENT_KEYS, heldDirection } from './held-direction';
@@ -90,7 +90,10 @@ export async function mountContinuousWorld(host: Host) {
     };
     // The arrival tile's ground is on screen while the server's position is on its way (one
     // round trip), instead of an empty canvas. Nothing moves or sends until it answers.
-    const expected = host.provisional && world.model.read(world.model.fallback(host.provisional.sector, host.provisional.tile));
+    // The last confirmed cursor is exact; it is used when it names that same tile.
+    const known = world.model.read(getLocalWorldPosition()), knownAt = known && world.model.location(known);
+    const expected = host.provisional && (knownAt?.sector === host.provisional.sector && knownAt.tile === host.provisional.tile ? known
+        : world.model.read(world.model.fallback(host.provisional.sector, host.provisional.tile)));
     // The player's zoom (scroll wheel, pinch), kept between visits. Drawn at its nearest step.
     let zoomWanted = storedWorldZoom(), storedStep = NaN;
     let preview = 0;

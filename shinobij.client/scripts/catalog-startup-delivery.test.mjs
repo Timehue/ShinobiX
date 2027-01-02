@@ -36,6 +36,8 @@ test('compact map delivery preserves roads, standing tiles, gathering sites and 
         ['../src/data/starter-pets.ts', ['STARTER_PETS']],
         ['../../shared/resource-node-terrain.ts', ['RESOURCE_MEADOW_TILES', 'RESOURCE_ROCK_TILES']],
         ['../src/lib/gathering-vn.ts', ['FIND_SCENES']],
+        ['../../shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
+        ['../../shared/compact-case.ts', ['COMPACT_LEADS']],
     ]) {
         const file = fileURLToPath(new URL(path, import.meta.url));
         const source = readFileSync(file, 'utf8');

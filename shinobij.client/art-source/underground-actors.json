@@ -2,8 +2,8 @@
   "set": "Underground expeditions. Three-quarter actors, travelling poses, guardians, vault seal and Blood Altar.",
   "paintedBy": "Original Shinobi Journey artwork made with image generation and registered to the projected floor with Sharp.",
   "delivered": "2026-12-14",
-  "totalBytes": 1974814,
-  "poses": 312,
+  "totalBytes": 2051924,
+  "poses": 328,
   "layout": "Square cells registered at bottom centre. Player runs have eight frames per row. Other clips use four. A second row shows the uphill view. The game mirrors the facing within each frame.",
   "files": [
     {
@@ -315,6 +315,22 @@
       "sha256": "2af746519ff4701a903fe837ebb8fdd7c0a9b9398e3e071f2f393ce29eca0fd6",
       "cell": 144,
       "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/cellar-sentry-idle-v1.webp",
+      "cell": 144,
+      "rows": 2,
+      "bytes": 41030,
+      "sha256": "922e62e19d32e9f95d46651eabc41396a312be396701b37cfa5c76b97da64217",
+      "source": "fd787a1699766456781c941ae4aea74dbe8b2327e0cf0e3c123aa9064b81e4cb"
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/cellar-sentry-step-v1.webp",
+      "cell": 144,
+      "rows": 2,
+      "bytes": 36080,
+      "sha256": "b2efa8104d2ed534ce458920fec6eb818a49fd88af616102767edb5c9a83436b",
+      "source": "329aafb990cbfae34f0bc59e15965eaadc404e59151bca94103b05f6d01ec8a0"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-bandit-idle-v1.webp",

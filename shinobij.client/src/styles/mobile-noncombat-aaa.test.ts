@@ -121,7 +121,7 @@ test("the Training Hall library offers the Profile's grid/list switch on every w
 
 test("accepted field missions keep their abandon action in mobile flow", () => {
     assert.match(missionCss, /\.mh-field-card\.mh-field-accepted \.mh-fetch-actions \{[\s\S]*display: contents;/);
-    assert.match(missionCss, /\.mh-field-secondary-action \{[\s\S]*min-height: 30px;/);
+    assert.match(missionCss, /\.mh-field-secondary-action \{[^}]*min-height: 48px;/);
 });
 
 test("portrait Mission Hall combat cards use full-width compact rows", () => {

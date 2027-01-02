@@ -128,6 +128,58 @@ describe('player travel — authoritative origin and durable-first admission', {
         assert.equal(await lease.getTravelLease(PLAYER), null);
     });
 
+    it('walking out of your own village gate is instant and lands in front of the gate', async () => {
+        const { VILLAGE_OUTSKIRTS } = await import('../../shared/sector-geo.js');
+        const { travelArrivalTile } = await import('../../shared/sector-links.js');
+        for (const [village, sector] of Object.entries(VILLAGE_OUTSKIRTS)) {
+            onlineStore.remove(PLAYER);
+            await kv.del(lease.travelLeaseKey(PLAYER));
+            onlineStore.upsert({ name: PLAYER, sector: 0, character: { level: 20, village } });
+            const out = await post(travelHandler, { destinationSector: sector });
+            assert.equal(out.statusCode, 200, JSON.stringify(out.body));
+            assert.equal(out.body?.travelMs, 0, village);
+            const tile = travelArrivalTile(0, sector, true, sector);
+            assert.equal(out.body?.arrivalTile, tile);
+            assert.equal(onlineStore.get(PLAYER)?.sector, sector);
+            assert.equal(onlineStore.get(PLAYER)?.tile, tile, 'everyone else sees the same spot');
+            // The doors are painted on the line between this tile and the one to its left,
+            // except Moonshadow's, a little right of this tile's centre.
+            const moonshadow = village === 'Moonshadow Village';
+            const position = onlineStore.get(PLAYER)?.worldPosition;
+            assert.deepEqual(out.body?.worldPosition, position);
+            assert.deepEqual([position?.from, position?.to], [`${sector}:${tile}`, `${sector}:${tile! + (moonshadow ? 1 : -1)}`], village);
+            const [low, high] = moonshadow ? [.05, .25] : [.45, .5];
+            assert.ok(position!.progress > low! && position!.progress < high!, 'in front of the doors, still on the arrival tile');
+
+            // The village screen's last beat can still be on the wire. It must
+            // not pull the player back inside.
+            const late = await post(heartbeatHandler, { name: PLAYER, sector: 0, enterTown: true, character: { level: 20, village } });
+            assert.equal(late.body?.sector, sector, 'a late town beat cannot undo the exit');
+            assert.equal(late.body?.traveling, false);
+            assert.deepEqual(onlineStore.get(PLAYER)?.worldPosition, position);
+        }
+    });
+
+    it('any other trip out of a village still takes three seconds, and a fight still blocks the gate', async () => {
+        const { VILLAGE_OUTSKIRTS } = await import('../../shared/sector-geo.js');
+        const own = VILLAGE_OUTSKIRTS['Frostfang Village']!, rival = VILLAGE_OUTSKIRTS['Moonshadow Village']!;
+        const inside = async () => {
+            onlineStore.remove(PLAYER);
+            await kv.del(lease.travelLeaseKey(PLAYER));
+            onlineStore.upsert({ name: PLAYER, sector: 0, character: { level: 20, village: 'Frostfang Village' } });
+        };
+        for (const destinationSector of [rival, exit.sector]) {
+            await inside();
+            assert.equal((await post(travelHandler, { destinationSector })).body?.travelMs, 3_000);
+        }
+        await place(rival, 114);
+        assert.equal((await post(travelHandler, { destinationSector: own })).body?.travelMs, 3_000, 'only the gate itself is instant');
+        await inside();
+        onlineStore.setInBattle(PLAYER, true);
+        assert.equal((await post(travelHandler, { destinationSector: own })).statusCode, 409);
+        assert.equal(onlineStore.get(PLAYER)?.sector, 0);
+    });
+
     it('missing or malformed destinations cannot be coerced into home travel', async () => {
         await place(exit.sector, exit.tile);
         for (const destinationSector of [undefined, null, '', false]) {

@@ -261,7 +261,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>Player Inspector</h4>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <input placeholder="player name" value={inspectName} onChange={(e) => setInspectName(e.target.value)} />
+                    <input aria-label="Player name" placeholder="player name" value={inspectName} onChange={(e) => setInspectName(e.target.value)} />
                     <button disabled={busy} onClick={() => void inspect()}>Inspect</button>
                     {view && <button disabled={busy} onClick={() => void forceSpawnSage()}>Force-Spawn Sage</button>}
                 </div>
@@ -310,7 +310,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
                                 <option value="">— emergency legacy —</option>
                                 {defs.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.rarity})</option>)}
                             </select>
-                            <input placeholder="reason (required, audited)" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} style={{ minWidth: 220 }} />
+                            <input aria-label="Change reason" placeholder="reason (required, audited)" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} style={{ minWidth: 220 }} />
                             <button className="danger-button" disabled={busy || !changeLegacyId} onClick={() => void emergencyChange(false)}>Emergency Set</button>
                             <button className="danger-button" disabled={busy} onClick={() => void emergencyChange(true)}>Emergency Clear</button>
                         </div>
@@ -321,7 +321,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
             {/* Suspects */}
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>Suspicion Queue <button style={legacyLeftGap} onClick={() => void loadSuspects()}>Refresh</button></h4>
-                <input placeholder="clear-suspicion reason (required, audited)" value={suspectReason} onChange={(e) => setSuspectReason(e.target.value)} style={legacyWideField} />
+                <input aria-label="Reason to clear suspicion" placeholder="clear-suspicion reason (required, audited)" value={suspectReason} onChange={(e) => setSuspectReason(e.target.value)} style={legacyWideField} />
                 {suspects.length === 0 ? <p style={legacyMutedNote}>No flagged players.</p>
                     : suspects.map((s) => (
                         <p key={s.player} style={legacyCompactNote}>
@@ -335,7 +335,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
             {/* Custom titles */}
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>Custom Titles <button style={legacyLeftGap} onClick={() => void loadTitleLog()}>Refresh</button></h4>
-                <input placeholder="revocation reason (required, audited)" value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} style={legacyWideField} />
+                <input aria-label="Revocation reason" placeholder="revocation reason (required, audited)" value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} style={legacyWideField} />
                 {titleLog.length === 0 ? <p style={legacyMutedNote}>No recent custom titles.</p>
                     : titleLog.slice(0, 30).map((t, i) => (
                         <p key={i} style={legacyCompactNote}>
@@ -344,8 +344,8 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
                         </p>
                     ))}
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, borderTop: '1px solid rgba(148,163,184,.15)', paddingTop: 8 }}>
-                    <input placeholder="player" value={grantPlayer} onChange={(e) => setGrantPlayer(e.target.value)} style={{ width: 130 }} />
-                    <input placeholder="registered earned title (exact)" value={grantTitle} onChange={(e) => setGrantTitle(e.target.value)} style={{ minWidth: 200 }} />
+                    <input aria-label="Player to receive title" placeholder="player" value={grantPlayer} onChange={(e) => setGrantPlayer(e.target.value)} style={{ width: 130 }} />
+                    <input aria-label="Registered title" placeholder="registered earned title (exact)" value={grantTitle} onChange={(e) => setGrantTitle(e.target.value)} style={{ minWidth: 200 }} />
                     <button onClick={() => void grantTitleAction()}>Grant Title</button>
                 </div>
             </section>
@@ -370,9 +370,9 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
                         <select aria-label="Announcement importance" value={annImportance} onChange={(e) => setAnnImportance(e.target.value)}>
                             {['low', 'medium', 'high', 'mythic'].map((i) => <option key={i} value={i}>{i}</option>)}
                         </select>
-                        <input placeholder="headline" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+                        <input aria-label="Announcement headline" placeholder="headline" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
                     </div>
-                    <textarea rows={2} placeholder="message" value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} />
+                    <textarea aria-label="Announcement message" rows={2} placeholder="message" value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} />
                     <button onClick={() => void createAnnouncement()}>Post to the World</button>
                 </div>
             </section>
@@ -380,7 +380,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
             {/* Eras */}
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>World Eras <button style={legacyLeftGap} onClick={() => void loadEras()}>Refresh</button></h4>
-                <input placeholder="era action reason (required for force-unlock)" value={eraReason} onChange={(e) => setEraReason(e.target.value)} style={legacyWideField} />
+                <input aria-label="Era action reason" placeholder="era action reason (required for force-unlock)" value={eraReason} onChange={(e) => setEraReason(e.target.value)} style={legacyWideField} />
                 {eras.length === 0 && (
                     <p style={legacyMutedNote}>Press <b>Refresh</b> to load the five world eras and their live milestone counters.</p>
                 )}
@@ -399,6 +399,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
                             <p key={m.metric} style={{ margin: '2px 0', color: m.done ? '#86efac' : '#cbd5e1' }}>
                                 {m.label}: {m.current.toLocaleString()} / {' '}
                                 <input
+                                    aria-label={`${e.name} target for ${m.label}`}
                                     key={`${e.id}:${m.metric}:${m.required}`}
                                     type="number" defaultValue={m.required} min={0}
                                     style={{ width: 90 }}
@@ -431,7 +432,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
             {/* Hall corrections */}
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>Hall of Legends Corrections <button style={legacyLeftGap} onClick={() => void loadHall()}>Refresh</button></h4>
-                <input placeholder="correction note / reason (required, shown publicly on revoked entries)" value={hallReason} onChange={(e) => setHallReason(e.target.value)} style={legacyWideField} />
+                <input aria-label="Correction note" placeholder="correction note / reason (required, shown publicly on revoked entries)" value={hallReason} onChange={(e) => setHallReason(e.target.value)} style={legacyWideField} />
                 {hallEntries.length === 0 ? <p style={legacyMutedNote}>No hall entries yet.</p>
                     : hallEntries.slice(0, 30).map((h) => (
                         <p key={h.id} style={legacyCompactNote}>

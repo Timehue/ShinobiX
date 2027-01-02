@@ -1048,7 +1048,8 @@ test('helping the winter courier brings them back to the staffed warming stop',a
     }
     await page.locator('.continuous-world-map').screenshot({path:`${evidence}/${info.project.name}-winter-courier-search.png`});
     await doRoadWork(page,lifeEventView(31,state,start),true);await expect.poll(()=>actions).toBe(1);
-    await expect(courier).toBeVisible();await courier.click();await expect(page.getByRole('dialog')).toContainText('twisted my ankle');await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
+    await expect(courier).toBeVisible();await walkUntilOnMap(page, courier, ms => page.clock.runFor(ms));
+    await courier.click();await expect(page.getByRole('dialog')).toContainText('twisted my ankle');await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     await doRoadWork(page,lifeEventView(31,state,await page.evaluate(()=>Date.now())),true,courier);await expect.poll(()=>actions).toBe(2);
     if(info.project.use.hasTouch)await expect(page.locator('.mthd-ryo')).toHaveAttribute('title','Ryo 1,550');
     else await expect(page.getByText('A missing road courier: +250 Ryō',{exact:true})).toBeVisible();
@@ -1221,6 +1222,7 @@ for(const mode of ['round','rain'] as const)test(`Ashen herbalist ${mode}: inspe
         expect(Math.min(name.x+name.width,box.x+box.width)<=Math.max(name.x,box.x)||Math.min(name.y+name.height,box.y+box.height)<=Math.max(name.y,box.y)).toBe(true);
     }
     await map.screenshot({path:`${evidence}/${info.project.name}-forager-${mode}-fern.png`});
+    await walkUntilOnMap(page, herbalist, ms => page.clock.runFor(ms));
     await herbalist.click();await expect(page.getByRole('dialog')).toContainText(FORAGER_LINES.inspect);
     await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     if(mode==='round'){

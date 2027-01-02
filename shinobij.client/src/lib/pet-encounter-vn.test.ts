@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import { defaultPetEncounterVn } from "../data/default-vn-events";
 import { rawPetPool } from "../data/pet-pool";
 import type { CreatorEvent } from "../types/vn";
-import { buildPetEncounterVn } from "./pet-encounter-vn";
+import { buildPetEncounterVn, petEncounterAt } from "./pet-encounter-vn";
+
+test("the animal stays out of sight until the line that brings it out", () => {
+    const event = buildPetEncounterVn(defaultPetEncounterVn, { name: "Wild Boar" }, "/pet-poses/standard-9-idle.webp");
+    const hidden = (page: number, line: number) => !!petEncounterAt(event, page, line).vnPages![page].offscreenVoices;
+    assert.match(event.vnPages![0].dialogue[2], /An animal steps out/);
+    assert.deepEqual([hidden(0, 0), hidden(0, 1), hidden(0, 2), hidden(1, 0), hidden(2, 2)], [true, true, false, false, false]);
+    assert.equal(event.vnPages![0].offscreenVoices, undefined);
+});
 
 function staleTemplate(): CreatorEvent {
     return {

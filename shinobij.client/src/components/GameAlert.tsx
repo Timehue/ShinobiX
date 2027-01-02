@@ -484,6 +484,25 @@ export function gameConfirm(message: string, opts?: GameConfirmOptions): Promise
     });
 }
 
+// A menu can close or receive a different record while a decision is open.
+// Only one confirmation may be pending for the current panel.
+export function usePanelConfirm(target: unknown) {
+    const pending = useRef<AbortController | null>(null);
+    useLayoutEffect(() => () => pending.current?.abort(), [target]);
+    return useCallback(async (message: string, options: Omit<GameConfirmOptions, "signal" | "initialFocus">) => {
+        if (pending.current) return false;
+        const request = new AbortController();
+        pending.current = request;
+        try {
+            return await gameConfirm(message, {
+                danger: true, ...options, initialFocus: "cancel", signal: request.signal,
+            });
+        } finally {
+            pending.current = null;
+        }
+    }, []);
+}
+
 export function GameConfirmHost() {
     const [queue, setQueue] = useState<ConfirmRequest[]>([]);
     const cardRef = useRef<HTMLDivElement>(null);

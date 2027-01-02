@@ -14,6 +14,8 @@ import { kv } from '../_storage.js';
 import { sectorObstaclesEnabled } from '../_release-flags.js';
 import { COAST_SECOND_DOCK, coastEntryRefusalFor, coastSecondDockOpenFor } from '../_coast-admission.js';
 import { coastArrivalTile, coastExitById, coastExitWalkable, coastSite } from '../../shared/coast-world.js';
+import { sectorPositionModel } from '../_coast-walk-space.js';
+import type { WorldPosition } from '../../shared/world-position.js';
 import type { CoastExit } from '../../shared/coast-world-rules.js';
 import { COAST_LANDING_SECTOR, HOME_HARBOR_SECTOR, isCoastSector, sectorMapOf } from '../../shared/world-maps.js';
 
@@ -37,6 +39,24 @@ const EDGE_MS_RAW = Number(process.env.WORLD_TRAVEL_EDGE_MS ?? 0);
 export const WORLD_TRAVEL_EDGE_MS = Number.isFinite(EDGE_MS_RAW)
     ? Math.min(WORLD_TRAVEL_MS, Math.max(0, Math.floor(EDGE_MS_RAW)))
     : 0;
+
+// Walking out of your own village through its gate is instant for the same
+// reason: the gate opens straight onto the outskirts road. The village here is
+// the presence display field, so a false one saves a client three seconds on a
+// trip it could make anyway; every other rule below still applies.
+export function stepsOutOfOwnGate(originSector: number, destinationSector: number, village: unknown): boolean {
+    return originSector === 0 && VILLAGE_OUTSKIRTS[String(village ?? '')] === destinationSector;
+}
+
+// The painted gates stand on the line between two tiles, so a tile centre is
+// half a step to the right of the doors. The cursor stays on the arrival tile's
+// side of that line. Moonshadow's doors are painted just right of the tile centre
+// instead. Null (no open tile on that side) keeps the tile centre.
+export function gateRoadPosition(sector: number, tile: number): WorldPosition | null {
+    const model = sectorPositionModel(sector), centre = model.fallback(sector, tile);
+    const [side, progress] = sector === VILLAGE_OUTSKIRTS['Moonshadow Village'] ? [1, .13] : [-1, .49];
+    return centre && model.read({ ...centre, from: `${sector}:${tile}`, to: `${sector}:${tile + side}`, progress });
+}
 
 // Walking through a road exit is instant, so searching neighboring sectors can
 // legitimately exceed the map's 30 trips/minute. Keep fast travel at its old
@@ -244,7 +264,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({ ok: true, destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile });
     }
 
-    const travelMs = mode === 'edge' ? WORLD_TRAVEL_EDGE_MS : WORLD_TRAVEL_MS;
+    const ownGate = mode === 'map' && stepsOutOfOwnGate(player.sector, destinationSector, player.character?.village);
+    const travelMs = mode === 'edge' ? WORLD_TRAVEL_EDGE_MS : ownGate ? 0 : WORLD_TRAVEL_MS;
+    const worldPosition = ownGate && arrivalTile !== undefined ? gateRoadPosition(destinationSector, arrivalTile) ?? undefined : undefined;
     const now = Date.now();
     const arrivalAt = now + travelMs;
     // Capture the origin BEFORE starting travel. An instant edge crossing has
@@ -276,6 +298,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         destinationSector,
         arrivalAt,
         ...(arrivalTile === undefined ? {} : { arrivalTile }),
+        ...(worldPosition ? { worldPosition } : {}),
         moveId: randomUUID().replace(/-/g, ''),
     };
     // Secure the durable lease FIRST, then publish the move to live memory.
@@ -294,7 +317,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(503).json({ error: 'Travel could not be secured. Please try again.' });
     }
     const pendingHomeAttack = destinationSector === 0 && onlineStore.get(identity.name)?.pendingAttacker;
-    const started = pendingHomeAttack ? null : onlineStore.startTravel(identity.name, destinationSector, arrivalAt, edgeOriginSector, arrivalTile);
+    const started = pendingHomeAttack ? null : onlineStore.startTravel(identity.name, destinationSector, arrivalAt, edgeOriginSector, arrivalTile, worldPosition);
     if (!started) {
         // Lost a race with another admission between the check and the start.
         // Compare-and-delete: only THIS journey's lease is removed, never the
@@ -307,5 +330,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         player: toPlayerRecord(started),
     });
 
-    return res.status(200).json({ ok: true, destinationSector, arrivalAt, travelMs, arrivalTile });
+    return res.status(200).json({ ok: true, destinationSector, arrivalAt, travelMs, arrivalTile, worldPosition });
 }

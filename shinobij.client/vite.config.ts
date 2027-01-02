@@ -136,15 +136,31 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/questbook.ts', ['QUEST_BOSSES', 'QUEST_BOOK']],
     ['/src/components/ChroniclePackGallery.tsx', ['BASIC_PACKS']],
     ['/src/components/ScreenHint.tsx', ['HINTS']],
+    // 2026-12-24 mission variety trim: the Compact's lazy tables and the coast cast.
+    ['/shared/compact-world.ts', ['WORLD_LEADS']],
+    ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
+    ['/shared/compact-case.ts', ['COMPACT_LEADS']],
+    ['/src/components/underground/coast-cast.ts', ['units']],
+    // 2026-12-25 travelling merchant trim.
+    ['/src/lib/post-actions.ts', ['duties']],
+    ['/src/lib/chronicle-techniques.ts', ['families']],
+    ['/src/lib/chronicle-choreography.ts', ['signatures']],
+    ['/src/lib/chronicle-effects.ts', ['chronicleGestures']],
+    ['/src/data/admin-icons.ts', ['adminIconOptions']],
+    // 2026-12-26, after main's schematics and story rewrite came in: more lazy tables.
+    ['/src/generated/story-content/manifest.ts', ['STORY_TRIGGER_GATES']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';
 import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
-import { compactJsxProps } from './scripts/compact-jsx-props.mjs';
+import { jsx as singleChild, jsxs as multipleChildren } from 'react/jsx-runtime';
+import { compactJsxProps, intrinsicBindings } from './scripts/compact-jsx-props.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
+import { CARAVAN_EVENTS } from '../shared/sunscar/caravan-events.ts';
+import { ECHOES_OPPONENTS } from './src/data/echoes-of-war.ts';
 import {
     MAJOR_STORY_DIRECTIONS, SIDE_STORY_ENVIRONMENTS, STORYWIDE_ACTORS, STORYWIDE_ACTOR_VARIANTS,
     STORYWIDE_CHARACTER_GENDERS, STORYWIDE_CLIMAX_ENVIRONMENTS, STORYWIDE_ENVIRONMENTS, STORYWIDE_ENVIRONMENT_VARIANTS,
@@ -753,6 +769,9 @@ export default defineConfig({
                         packStaticCatalog(code, name, value), source), map: null };
                 }
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
+                // 2026-12-27 mission art trim: two lazy screens' text tables, built by small helpers.
+                if (file.endsWith('/shared/sunscar/caravan-events.ts')) return { code: packStaticCatalog(source, 'CARAVAN_EVENTS', CARAVAN_EVENTS), map: null };
+                if (file.endsWith('/src/data/echoes-of-war.ts')) return { code: packStaticCatalog(source, 'ECHOES_OPPONENTS', ECHOES_OPPONENTS), map: null };
                 if (file.endsWith('/src/lib/vn-storywide-direction.ts')) {
                     // Portrait variants and scene directions reference other tables. Pack their
                     // resolved values while keeping the original pose selectors in the client.
@@ -787,9 +806,20 @@ export default defineConfig({
             // across the map, boss rooms and other TSX screens. Keep the actual
             // React runtime and development transform unchanged.
             name: 'jsx-runtime-bindings',
+            transform(source, id) {
+                if (id.replaceAll('\\', '/').endsWith('/src/lib/jsx-runtime.ts')) {
+                    return { code: source + '\n' + intrinsicBindings(), map: null };
+                }
+            },
             apply: 'build',
             enforce: 'pre',
             resolveId(source, importer) {
+                // Only application TS imports use the bridge. Its own .mjs
+                // import and the React renderer still resolve the real package.
+                if (source === 'react' && importer && /\.tsx?$/.test(importer)
+                    && importer.replaceAll('\\', '/').startsWith(CLIENT_ROOT.replaceAll('\\', '/') + 'src/')) {
+                    return path.resolve(CLIENT_ROOT, 'src/lib/react-bindings.mjs');
+                }
                 if (source === 'react/jsx-runtime' && importer?.endsWith('.tsx') && !importer.includes('node_modules/')) {
                     return path.resolve(CLIENT_ROOT, 'src/lib/jsx-runtime.ts');
                 }
@@ -801,7 +831,9 @@ export default defineConfig({
             enforce: 'post',
             transform(source, id) {
                 if (!id.endsWith('.tsx') || id.includes('node_modules/')) return;
-                const code = compactJsxProps(source, id);
+                // React production uses one factory for both forms. When they
+                // differ, keep the original calls and only compact props.
+                const code = compactJsxProps(source, id, singleChild === multipleChildren);
                 if (code) return { code, map: null };
             },
         },
@@ -1754,6 +1786,7 @@ export default defineConfig({
                         return 'preload-helper';
                     }
                     if (normalizedId.includes('node_modules/react-dom/') || normalizedId.includes('node_modules/react/')
+                        || normalizedId.endsWith('/src/lib/react-bindings.mjs')
                         || normalizedId.endsWith('/src/lib/jsx-runtime.ts')) {
                         return 'react-vendor';
                     }

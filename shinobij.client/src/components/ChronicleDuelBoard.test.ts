@@ -10,6 +10,7 @@ import {
   type ChronicleDisplayCard,
 } from "../lib/chronicle-duel";
 import { ChronicleDuelBoard } from "./ChronicleDuelBoard";
+import { ChronicleElementGuide } from "./ChronicleElementHelp";
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
 
@@ -57,11 +58,25 @@ test("duel board exposes mirrored zones, Health Points, and the active Field Car
   assert.match(html, /Ren portrait/);
   assert.match(html, /data-field="volcano"/);
   assert.match(html, /chronicle-atmosphere/);
+  assert.match(html, /aria-label="How elements work"/);
   // The reader is now a contextual drawer instead of a permanently occupied
   // desktop column. The Field card itself remains the inspect trigger.
   assert.doesNotMatch(html, /chronicle-card-detail-panel open/);
   assert.doesNotMatch(html, /Life Points|>LP</);
   assert.equal((html.match(/Face-down Shinobi Journey card/g) ?? []).length, 5);
+});
+
+test("the element guide lists every matchup and says which rule is live", () => {
+  const text = (activeFieldId?: "volcano") =>
+    renderToStaticMarkup(React.createElement(ChronicleElementGuide, { activeFieldId }))
+      .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const neutral = text();
+  for (const pair of ["Fire beats Wind", "Wind beats Lightning", "Lightning beats Earth", "Earth beats Water", "Water beats Fire"])
+    assert.ok(neutral.includes(pair), pair);
+  assert.match(neutral, /the element wheel is on/);
+  assert.match(neutral, /gets \+200 for that battle/);
+  assert.match(neutral, /Volcano Fire \+300 ATK Wind -200 ATK/);
+  assert.match(text("volcano"), /Volcano is active\. Fire Monsters have \+300 ATK and Wind Monsters have -200 ATK\. The element wheel is off/);
 });
 
 test("both Graveyard piles are buttons that open the pile reader", () => {

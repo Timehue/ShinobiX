@@ -5,6 +5,27 @@
     gap: 14px;
 }
 
+.clan-create-hero + p {
+    margin: 0;
+    padding-inline: 14px;
+}
+
+.clan-join-grid .summary-box h3 {
+    font-size: 18px !important;
+}
+
+.clan-browse-panel .clan-section-title {
+    flex-wrap: wrap;
+}
+
+.clan-browse-panel .clan-section-title > div {
+    flex: 1 1 14rem;
+}
+
+.clan-browse-panel .clan-section-title button {
+    flex: none;
+}
+
 .clan-create-hero,
 .clan-header {
     display: flex;
@@ -18,7 +39,6 @@
     border-left: 3px solid var(--sj-seal);
 }
 
-.clan-hall-big-icon,
 .clan-hall-tier-icon {
     font-size: 56px;
 }

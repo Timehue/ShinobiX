@@ -14,6 +14,8 @@ export interface WalkOptions {
     player: string;
     names: Record<string, string>;
     open: (destination: string) => void;
+    /** Called once, when the player first walks up to the gate. */
+    nearGate?: () => void;
     signal: AbortSignal;
     reduced: boolean;
     lite: boolean;

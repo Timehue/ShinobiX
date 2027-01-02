@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import type { Pet } from '../src/types/pet';
 
-test('a different retry presents and persists only the server-owned starter', async ({ page }) => {
+test('a different retry presents and persists only the server-owned starter', async ({ page }, info) => {
     test.setTimeout(120_000);
     const save = uiAuditSave();
     save.character = { ...save.character, level: 1, onboardingStep: 'academyIntro', pets: [], activePetId: undefined };
@@ -28,9 +28,31 @@ test('a different retry presents and persists only the server-owned starter', as
         return route.fulfill({ json: { character, _saveVersion: version } });
     });
     await page.goto('/#/village', { waitUntil: 'domcontentloaded' });
+    const stage = page.getByRole('dialog', { name: 'Shinobi Journey opening cinematic' });
+    const skip = stage.getByRole('button', { name: /^Skip/ });
+    const volume = stage.getByRole('slider', { name: 'Volume' });
+    await expect(stage).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(volume).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(skip).toBeFocused();
     await page.getByRole('button', { name: /^Skip/ }).click();
+    await expect(stage).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(stage.locator('.icx-vow-card').last()).toBeFocused();
     await page.getByRole('button', { name: /My Dream/ }).click();
     await page.getByRole('button', { name: /^Skip/ }).click();
+    if (info.project.name === 'chromium-mobile') {
+        const portrait = page.viewportSize()!;
+        await page.setViewportSize({ width: 844, height: 390 });
+        const choices = stage.locator('.icx-choose');
+        await expect(choices).toBeVisible();
+        await expect.poll(() => choices.evaluate(el => {
+            const sound = document.querySelector('.icx-sound-wrap')!.getBoundingClientRect();
+            return el.getBoundingClientRect().top >= sound.bottom;
+        })).toBe(true);
+        await page.setViewportSize(portrait);
+    }
     await page.locator('.icx-pet-card').first().click();
     await page.getByRole('button', { name: /^Take / }).click();
     await expect(page.locator('.game-alert-card')).toContainText('Your companion choice could not reach the server');

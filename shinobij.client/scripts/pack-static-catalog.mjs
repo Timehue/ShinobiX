@@ -27,7 +27,9 @@ function catalogPayload(initializer) {
 export function staticCatalogValue(source, name) {
     const { file, declaration } = catalogDeclaration(source, name);
     const scalars = new Map();
-    // Only earlier const primitives can be substituted. Object references,
+    const strings = new Map();
+    // Only earlier const primitives can be substituted, or one string read by name
+    // from an earlier const literal (`ENVIRONMENTS.ashen`). Whole-object references,
     // mutable bindings, getters and executable initializers stay unsupported.
     for (const statement of file.statements) {
         if (statement.getStart(file) >= declaration.getStart(file)) break;
@@ -38,6 +40,7 @@ export function staticCatalogValue(source, name) {
             try {
                 const primitive = value(binding.initializer);
                 if (primitive === null || ['string', 'number', 'boolean'].includes(typeof primitive)) scalars.set(binding.name.text, primitive);
+                else for (const [key, entry] of Object.entries(primitive)) if (typeof entry === 'string') strings.set(`${binding.name.text}.${key}`, entry);
             } catch { /* Non-literal bindings are not evaluated. */ }
         }
     }
@@ -49,6 +52,7 @@ export function staticCatalogValue(source, name) {
         if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
         if (node.kind === ts.SyntaxKind.NullKeyword) return null;
         if (ts.isIdentifier(node) && scalars.has(node.text)) return scalars.get(node.text);
+        if (ts.isPropertyAccessExpression(node) && !node.questionDotToken && ts.isIdentifier(node.expression) && strings.has(`${node.expression.text}.${node.name.text}`)) return strings.get(`${node.expression.text}.${node.name.text}`);
         if (ts.isPrefixUnaryExpression(node) && ts.isNumericLiteral(node.operand) && [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(node.operator)) return (node.operator === ts.SyntaxKind.MinusToken ? -1 : 1) * Number(node.operand.text);
         if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
             const left = value(node.left), right = value(node.right);

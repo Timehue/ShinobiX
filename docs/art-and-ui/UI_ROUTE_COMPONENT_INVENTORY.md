@@ -2,6 +2,9 @@
 
 Audit date: 2026-07-13.
 
+This inventory records the July review. The [December menu and interface audit](./MENU_UI_AUDIT.md)
+lists the 71 game screens, the player-facing changes and the checks to repeat before release.
+
 ## Frontend architecture
 
 - React 19 + TypeScript 6 + Vite 8.

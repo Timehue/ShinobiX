@@ -26,6 +26,14 @@ import { assertQuestClanStanding } from '../quests/_clan-facts.js';
 import { coastGarrisonFightStart, coastGarrisonGuard } from '../coast/_land.js';
 import { coastRematchFightStart } from '../coast/_rematch.js';
 import { tideRunFightStart } from '../coast/_tide-run.js';
+import { merchantFightStart } from '../world/_merchant-run.js';
+import { smugglerFightStart } from '../world/_smuggler-run.js';
+import { manhuntFightStart } from '../world/_manhunt.js';
+import { infilFightStart } from '../world/_infiltration.js';
+import { messengerFightStart } from '../world/_sealed-messenger.js';
+import { holdoutFightStart } from '../world/_bandit-holdout.js';
+import { masterFightStart } from '../world/_wandering-master.js';
+import { weeklyOpFightStart } from '../world/_weekly-operation.js';
 import { coastPatrolFightStart, coastPatrolName, coastPatrolStanding } from '../coast/_patrols.js';
 import { ordinaryWandererEncounter, parseWandererId, WANDERER_MAX_INDEX, WANDERER_NIGHT_INDEX } from '../../shared/wanderer-roster.js';
 import { ROAD_NEMESIS_NAME, roadNemesisPresentAt, roadNemesisTier, roadNemesisTitle } from '../../shared/road-nemesis.js';
@@ -36,6 +44,7 @@ import { getSectorOwnerVillage } from '../_sector-war-store.js';
 import { activeVillageWarEnemiesOf } from '../world-state.js';
 import { activeWorldCrisisEncounter } from '../world-crisis/_state.js';
 import { narrativeGroupFor } from '../../shared/narrative-groups.js';
+import { worldModePortrait } from '../../shared/world-mode-portrait.js';
 import {
     isWorldAiFightKind,
     type WorldAiFightActivePointer,
@@ -488,7 +497,12 @@ export function worldRuntimeAiProfile(id: string, name: string, level: number, s
     } as unknown as AiFightProfile;
 }
 
-const runtimeProfile = worldRuntimeAiProfile;
+/** The missions' and world events' fighters carry their own face. Display only: nothing in the fight reads it. */
+export const runtimeProfile: typeof worldRuntimeAiProfile = (id, name, ...rest) => {
+    const profile = worldRuntimeAiProfile(id, name, ...rest);
+    const avatarImage = worldModePortrait(id, name);
+    return avatarImage ? { ...profile, avatarImage } : profile;
+};
 
 function playerLevel(character: Record<string, unknown>): number {
     return Math.max(1, Math.min(100, Math.floor(Number(character.level) || 1)));
@@ -652,6 +666,98 @@ export async function buildWorldAiFightSpec(params: {
         const floor = COAST_GARRISON_LEVEL_FLOOR[coastRegionOf(request.sector) - 1] ?? COAST_MIN_LEVEL;
         return {
             profile: runtimeProfile(`world-coast-tide-${request.sector}`, fight.name, Math.min(100, Math.max(level, floor)), fight.statBonus, 'defender', false),
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'merchant-run') {
+        // A fight beside the walking merchant: his caravan guards for a raider, road bandits
+        // for a guard. Who may start it is read from the run's row, and starting it ties that foe up.
+        const fight = await merchantFightStart(params.save, request.sector, request.sourceId, now);
+        return {
+            profile: runtimeProfile(`world-merchant-${fight.foe}-${request.sector}`, fight.name, level, fight.statBonus, fight.foe === 'guard' ? 'defender' : 'bruiser', false),
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'weekly-op') {
+        // The next fight at the captain's camp in the player's weekly Operation: an outer guard, or the captain
+        // behind his Hold. Which one, and how hard, is read from the player's own row and from nothing they send.
+        const fight = await weeklyOpFightStart(params.save, request.sector, request.sourceId, now);
+        return {
+            profile: { ...runtimeProfile(`world-weekly-op-${fight.archetype}-${request.sector}`, fight.name, level + fight.levelOffset, fight.statBonus, fight.archetype, true),
+                ...(fight.forms ? { bossTransformation: fight.forms } : {}) },
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true,
+                ...(fight.hold ? { questHold: fight.hold } : {}) },
+        };
+    }
+
+    if (request.kind === 'holdout') {
+        // A cellar sentry, or the next fight of the player's assault, sealed from the holdout as it stands now.
+        const fight = await holdoutFightStart(params.save, request.sector, request.sourceId, now);
+        return {
+            profile: { ...runtimeProfile(`world-holdout-${fight.stage.kind}-${request.sector}`, fight.name, level + fight.levelOffset, fight.statBonus, fight.archetype, fight.challenge), openingHpShare: fight.hpShare,
+                ...(fight.bossTransformation ? { bossTransformation: fight.bossTransformation } : {}) },
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'master') {
+        // The Wandering Master, as hurt as this player has left him. Which part of the bout it is, his health and
+        // his forms are read from the player's own bout and from nothing they send.
+        const fight = await masterFightStart(params.save, request.sector, request.sourceId, now);
+        const base = runtimeProfile(`world-master-${fight.stage}-${request.sector}`, fight.name, level + fight.levelOffset, fight.statBonus, fight.archetype, true);
+        return {
+            profile: { ...base, openingHpShare: fight.hpShare,
+                ...(fight.bossTransformation ? { bossTransformation: fight.bossTransformation } : {}) },
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'messenger') {
+        // A courier's guard for a raider who has waylaid it, or the informant's minder. Who may start it is read from the event's row.
+        const fight = await messengerFightStart(params.save, request.sector, request.sourceId, now);
+        return {
+            profile: runtimeProfile(`world-messenger-${fight.foe}-${request.sector}`, fight.name, level, fight.statBonus, fight.foe === 'guard' ? 'defender' : 'bruiser', false),
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'infiltration') {
+        // The sentry who has caught the player in the cellars. Which sentry, and that one has them at all,
+        // is read from the player's own job and from nothing they send.
+        const fight = await infilFightStart(params.save, request.sector, request.sourceId, now);
+        return {
+            profile: runtimeProfile(`world-infiltration-${request.sector}`, fight.name, level, fight.statBonus, 'bruiser', true),
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'manhunt') {
+        // The deserter the player has tracked down. Whether he is in this sector, and how the fight opens
+        // (ambushed, cornered or ready), is read from the player's own hunt and from nothing they send.
+        const fight = await manhuntFightStart(params.save, request.sector, request.sourceId, now);
+        const base = runtimeProfile(`world-manhunt-${fight.opening}-${request.sector}`, fight.name, level + 1, fight.statBonus, 'burst', true);
+        return {
+            profile: { ...base, openingHpShare: fight.hpShare },
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'smuggler-run') {
+        // A fight for the road on the player's own smuggler's run: the bandits or the border patrol
+        // blocking the sector they have just walked into. Whether it is theirs to start is read from their row.
+        const fight = await smugglerFightStart(params.save, request.sector, request.sourceId, now);
+        return {
+            profile: runtimeProfile(`world-smuggler-${fight.hazard}-${request.sector}`, fight.name, level, fight.statBonus, fight.hazard === 'patrol' ? 'defender' : 'bruiser', false),
             environment,
             context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
         };

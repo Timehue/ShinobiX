@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { BeginCharacterSync, Character, VersionedCharacterCommit } from "../types/character";
-import { HOME_TIMEOUT_MS, HOME_UNIT, homeProgress, homeRate, homeRemaining, sameTarget, type HomeTarget } from "../../../shared/residence";
+import { HOME_TIMEOUT_MS, HOME_UNIT, homeProgress, homeRate, homeRemaining, latestHome, sameTarget, type HomeProgress, type HomeTarget } from "../../../shared/residence";
 
 type Action = "start" | "pulse" | "stop" | "pause" | "resume" | "wake";
 type Visit = { key: string; live: boolean; needsResume: boolean; due: number };
@@ -30,6 +30,9 @@ export function useResidence(character: Character, syncing: BeginCharacterSync, 
     const [message, setMessage] = useState("");
     const [busy, setBusy] = useState(false);
     const [connected, setConnected] = useState(false);
+    // The last Home reply. Any other save refresh replaces the character with
+    // the stored save, which does not hold a visit that has earned nothing yet.
+    const [reply, setReply] = useState<HomeProgress>();
     const send = useRef<(action: Action, target?: HomeTarget) => void>(() => {});
     const sync = useRef({ syncing, commit });
     useEffect(() => { sync.current = { syncing, commit }; }, [syncing, commit]);
@@ -77,7 +80,10 @@ export function useResidence(character: Character, syncing: BeginCharacterSync, 
                     if (action !== "start" || !visit.live) {
                         visit.live = false;
                         remember(name);
-                        if (!disposed) setConnected(false);
+                        if (!disposed) {
+                            setConnected(false);
+                            setReply(last => last && { ...last, active: null });
+                        }
                     }
                     if (!disposed) setMessage(data.error || "Unable to practice here.");
                     return;
@@ -100,6 +106,7 @@ export function useResidence(character: Character, syncing: BeginCharacterSync, 
                 remember(name, visit.live && !disposed && !stopping ? visit.key : undefined);
                 if (!disposed) {
                     serverOffset.current = data.serverNow - Date.now();
+                    setReply(confirmed);
                     setConnected(!stopping && visit.live && !visit.needsResume);
                     setMessage(data.message || "");
                     tick();
@@ -165,7 +172,7 @@ export function useResidence(character: Character, syncing: BeginCharacterSync, 
             });
         };
     }, [name, visit]);
-    const home = homeProgress(character.residence, clock);
+    const home = homeProgress(latestHome(character.residence, reply), clock);
     const active = connected && home.active && (home.active.hidden || clock - home.active.cursor <= HOME_TIMEOUT_MS) ? home.active : null;
     return { home, active, busy, message, clock,
         train: (target: HomeTarget) => send.current("start", target),

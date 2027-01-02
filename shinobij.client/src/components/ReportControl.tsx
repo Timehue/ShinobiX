@@ -1,4 +1,5 @@
-import { useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Button } from "./ui/Button";
 import { Modal } from "./ui/Modal";
 
 /*
@@ -38,33 +39,22 @@ const triggerBase: CSSProperties = {
     height: 32,
     background: "transparent",
     border: "none",
-    color: "#8b98ad",
+    color: "var(--sj-text-secondary)",
     cursor: "pointer",
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 1,
     padding: 0,
-    opacity: 0.65,
     flexShrink: 0,
 };
 const fieldLabel: CSSProperties = {
     display: "flex", flexDirection: "column", gap: 5,
     fontSize: 12, fontWeight: 700, letterSpacing: "0.04em",
-    textTransform: "uppercase", color: "#9fb0c8",
+    textTransform: "uppercase", color: "var(--sj-gold-bright)",
 };
 const inputStyle: CSSProperties = {
-    width: "100%", padding: "9px 10px", borderRadius: 8,
-    border: "1px solid rgba(148,163,184,0.3)", background: "var(--sj-surface-low)",
-    color: "var(--sj-text-primary)", font: "inherit",
-};
-const primaryBtn: CSSProperties = {
-    minHeight: 38, padding: "8px 16px", borderRadius: 8,
-    border: "1px solid rgba(230, 196, 119, 0.6)", background: "var(--sj-surface-high)",
-    color: "#fff7d6", fontWeight: 800, cursor: "pointer",
-};
-const secondaryBtn: CSSProperties = {
-    minHeight: 38, padding: "8px 16px", borderRadius: 8,
-    border: "1px solid rgba(148,163,184,0.3)", background: "var(--sj-surface-low)",
-    color: "var(--sj-text-secondary)", fontWeight: 700, cursor: "pointer",
+    width: "100%", minHeight: 48, padding: "9px 10px",
+    border: "1px solid var(--sj-border-strong)", background: "var(--sj-surface-low)",
+    color: "var(--sj-text-primary)", font: "400 16px/1.4 var(--font-body)", textTransform: "none",
 };
 
 export function ReportControl({
@@ -83,23 +73,37 @@ export function ReportControl({
     /** Merged onto the default muted-icon trigger style (e.g. marginLeft:"auto"). */
     style?: CSSProperties;
 }) {
+    const trigger = useRef<HTMLButtonElement>(null);
+    const actions = useRef<HTMLDivElement>(null);
+    const session = useRef(0);
     const [open, setOpen] = useState(false);
     const [category, setCategory] = useState("");
     const [note, setNote] = useState("");
     const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
     const [errorMsg, setErrorMsg] = useState("");
 
+    // The alert adds a line above the focused action in a short, scrolling dialog.
+    useLayoutEffect(() => {
+        const row = actions.current;
+        if (errorMsg && row?.contains(document.activeElement)) {
+            row.scrollIntoView({ block: "nearest", behavior: "instant" });
+        }
+    }, [errorMsg]);
+
     const model = targetType === "player-model";
     const label = targetName ? (model ? `${targetName}'s world model` : `"${targetName}"`) : "this content";
     const triggerLabel = `Report ${model ? label : targetName ?? "content"}`;
 
     function close() {
+        // A late response from a closed form must leave the next report alone.
+        session.current++;
         setOpen(false);
         setCategory(""); setNote(""); setStatus("idle"); setErrorMsg("");
     }
 
     async function submit() {
         if (!category || status === "sending") return;
+        const current = session.current;
         setStatus("sending"); setErrorMsg("");
         try {
             const r = await fetch("/api/report", {
@@ -107,6 +111,7 @@ export function ReportControl({
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ targetType, targetName, targetId, targetVersion, context, category, note }),
             });
+            if (current !== session.current) return;
             if (r.ok) { setStatus("done"); return; }
             setStatus("error");
             if (r.status === 429) setErrorMsg("You've filed several reports recently. Please try again later.");
@@ -114,6 +119,7 @@ export function ReportControl({
             else if (model && r.status === 404) setErrorMsg("This world model is no longer available to report.");
             else setErrorMsg("Could not submit your report. Please try again.");
         } catch {
+            if (current !== session.current) return;
             setStatus("error"); setErrorMsg("Network error. Please try again.");
         }
     }
@@ -121,8 +127,10 @@ export function ReportControl({
     return (
         <>
             <button
+                ref={trigger}
                 type="button"
                 onClick={() => setOpen(true)}
+                aria-haspopup="dialog"
                 title={triggerLabel}
                 aria-label={triggerLabel}
                 style={{ ...triggerBase, ...style }}
@@ -130,17 +138,25 @@ export function ReportControl({
                 ⚑
             </button>
 
-            <Modal open={open} onClose={close} size="sm" title="Report">
+            <Modal open={open} onClose={close} returnFocusRef={trigger} size="sm" title="Report">
                 {status === "done" ? (
                     <div style={{ textAlign: "center" }}>
-                        <p style={{ margin: "4px 0 16px", color: "#cdd5e3", lineHeight: 1.5 }}>
+                        <p role="status" style={{ margin: "4px 0 16px", lineHeight: 1.5 }}>
                             Thanks, our moderation team will review this.
                         </p>
-                        <button type="button" style={primaryBtn} onClick={close}>Close</button>
+                        <Button variant="primary" autoFocus onClick={close}>Close</Button>
                     </div>
                 ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                        <p style={{ margin: 0, color: "#cdd5e3", fontSize: 13.5, lineHeight: 1.5 }}>
+                    <div
+                        style={{ display: "flex", flexDirection: "column", gap: 12 }}
+                        onFocus={event => {
+                            const field = event.target;
+                            if (field.matches(":focus-visible")) {
+                                (field.closest("label") ?? field).scrollIntoView({ block: "nearest", behavior: "instant" });
+                            }
+                        }}
+                    >
+                        <p style={{ margin: 0, color: "var(--sj-text-secondary)", lineHeight: 1.5, overflowWrap: "anywhere" }}>
                             Reporting {label}. Reports are private and reviewed by staff. If someone is in
                             immediate danger, contact local emergency services.
                         </p>
@@ -162,17 +178,17 @@ export function ReportControl({
                                 style={{ ...inputStyle, resize: "vertical" }}
                             />
                         </label>
-                        {errorMsg && <p style={{ margin: 0, color: "var(--red-300)", fontSize: 13 }}>{errorMsg}</p>}
-                        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                            <button type="button" style={secondaryBtn} onClick={close}>Cancel</button>
-                            <button
-                                type="button"
-                                style={{ ...primaryBtn, opacity: !category || status === "sending" ? 0.6 : 1 }}
-                                disabled={!category || status === "sending"}
+                        {errorMsg && <p role="alert" style={{ margin: 0, color: "var(--red-300)" }}>{errorMsg}</p>}
+                        <div ref={actions} style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
+                            <Button onClick={close}>Cancel</Button>
+                            <Button
+                                variant="primary"
+                                aria-disabled={status === "sending" || undefined}
+                                disabled={!category}
                                 onClick={() => void submit()}
                             >
                                 {status === "sending" ? "Submitting…" : "Submit report"}
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 )}

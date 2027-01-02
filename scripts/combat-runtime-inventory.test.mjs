@@ -918,7 +918,7 @@ describe('current flat runtime-mode audit projection', () => {
         // 'quest-line' is a quest line's drop or boss fight, 'coast-garrison' a land-contest garrison
         // fight on the coast, 'coast-patrol' one of the coast's daily patrols and 'coast-rematch' a
         // rematch depot's guard or ambush: the same start, Solo engine and settlement.
-        worldKinds: ['wanderer', 'wanderer-ambush', 'patrol', 'bounty-hunter', 'questbook-boss', 'story-reckoning', 'quest-line', 'coast-garrison', 'coast-patrol', 'coast-rematch', 'tide-run'],
+        worldKinds: ['wanderer', 'wanderer-ambush', 'patrol', 'bounty-hunter', 'questbook-boss', 'story-reckoning', 'quest-line', 'coast-garrison', 'coast-patrol', 'coast-rematch', 'tide-run', 'merchant-run', 'smuggler-run', 'manhunt', 'infiltration', 'messenger', 'weekly-op', 'holdout', 'master'],
         requiredClients: ['screens/WorldMap.tsx'],
       }],
       ['World-context village crisis', {

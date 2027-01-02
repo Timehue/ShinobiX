@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { containDialogTab } from "../lib/useOverlayFocus";
 
 /**
  * The full-screen scrim behind an encounter dialog, carrying the dialog
@@ -17,11 +18,9 @@ import { useEffect, useRef, type ReactNode } from "react";
  * fought or fled, and fleeing has a price, so Escape never closes it; only the
  * Flee button does. A bandit that lets you pass in peace closes freely.
  *
- * Deliberately NOT using `inert` on the background. An earlier modal that
- * closed and navigated in the same click leaked `inert` onto #root and left the
- * whole app scrolling but unclickable; that failure is worse than the
- * background staying reachable by Tab, so this trades the focus trap for the
- * guarantee that nothing can be left behind.
+ * Keep Tab inside the encounter without changing the background. A choice
+ * may close and navigate in the same click, so the next screen must remain
+ * interactive even if the encounter unmounts immediately.
  */
 export function ModalDialogScrim({ label, onBackdrop, onEscape, children }: {
     /** Announced when the dialog opens. Name the encounter, not the widget. */
@@ -63,6 +62,7 @@ export function ModalDialogScrim({ label, onBackdrop, onEscape, children }: {
             aria-modal="true"
             aria-label={label}
             tabIndex={-1}
+            onKeyDown={containDialogTab}
             style={{ position: "fixed", inset: 0, zIndex: 9999, display: "grid", placeItems: "center", background: "rgba(0,0,0,.55)", outline: "none" }}
             onClick={onBackdrop}
         >

@@ -165,7 +165,7 @@ export function WorldBossQueueDialog({
 
                     <p className="world-boss-queue-instructions">Form a team of up to three. If fewer players are waiting, the 30-second timer launches a team of one or two.</p>
 
-                    <div className="world-boss-queue-slots" aria-label={`${Math.min(3, queue?.waitingCount ?? 0)} of 3 players waiting`}>
+                    <div className="world-boss-queue-slots" role="img" aria-label={`${Math.min(3, queue?.waitingCount ?? 0)} of 3 players waiting`}>
                         {[0, 1, 2].map(index => <span key={index} className={index < Math.min(3, queue?.waitingCount ?? 0) ? 'is-filled' : ''}>{index < Math.min(3, queue?.waitingCount ?? 0) ? '✓' : index + 1}</span>)}
                         <small>{queue?.waitingCount ?? 0} shinobi waiting · MAX 3</small>
                     </div>

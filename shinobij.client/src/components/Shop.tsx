@@ -225,6 +225,15 @@ function ShopBase({
     const shopDiscountPercent = currency === "ryo" ? getShopDiscountPercent(character) : (activeElderFocus(character) === "trade" ? 5 : 0);
     const getShopCost = (cost: number, id?: string) => gatheringTool(id)?.durability === null ? 50 : discountCost(cost, shopDiscountPercent);
 
+    function renderShopPrice(item: GameItem) {
+        return (
+            <p>
+                <strong>Shop Price:</strong> {currencyIcon} {getShopCost(item.cost).toLocaleString()} {currencyLabel}
+                {shopDiscountPercent > 0 ? ` (was ${item.cost.toLocaleString()})` : ""}
+            </p>
+        );
+    }
+
     async function buy(item: GameItem, qty = 1) {
         if (!requireServerSettlement("shopPurchase")) return;
         const finalCost = getShopCost(item.cost, item.id);
@@ -396,7 +405,7 @@ function ShopBase({
                                 {parseSchematicItemId(selectedItem.id) ? <>
                                     <div className="item-popup-detail-grid">
                                         <p><strong>Required Level:</strong> {effectiveItemLevelReq(selectedItem)}</p>
-                                        <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost).toLocaleString()} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost.toLocaleString()})` : ""}</p>
+                                        {renderShopPrice(selectedItem)}
                                     </div>
                                     <div className="item-popup-effect-box" data-testid="schematic-odds">
                                         <SchematicOdds {...parseSchematicItemId(selectedItem.id)!} />
@@ -412,7 +421,7 @@ function ShopBase({
                                     <p><strong>Best used:</strong> After you weaken the pet. Its odds rise as its HP falls.</p>
                                     <p><strong>Owned:</strong> {bagCount(selectedItem.id)} / {consumableHoldCap(selectedItem)}</p>
                                     <p><strong>Consumed:</strong> One per attempt</p>
-                                    <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost).toLocaleString()} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost.toLocaleString()})` : ""}</p>
+                                    {renderShopPrice(selectedItem)}
                                 </div> : <div className="item-popup-detail-grid">
                                     <p><strong>Battle Type:</strong> PvE / PvP</p>
                                     <p><strong>Rarity:</strong> {selectedItem.rarity}</p>
@@ -426,12 +435,12 @@ function ShopBase({
                                     <p><strong>Weapon:</strong> {normalizeEquipmentSlot(selectedItem.slot) === "hand" ? "yes" : "none"}</p>
                                     <p><strong>Equip:</strong> {!stackableItemIds.has(selectedItem.id) && ["head", "body", "waist", "legs", "feet", "hand", "aura", "relic", "thrown"].includes(normalizeEquipmentSlot(selectedItem.slot)) ? "yes" : "no"}</p>
                                     <p><strong>Required Level:</strong> {effectiveItemLevelReq(selectedItem)}</p>
-                                    <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost).toLocaleString()} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost.toLocaleString()})` : ""}</p>
+                                    {renderShopPrice(selectedItem)}
                                 </div>}
 
                                 {petFeedXpForItem(selectedItem.id) && (
                                     <div className="item-popup-effect-box">
-                                        <h4>Effect 1: Pet XP Food</h4>
+                                        <h3>Effect 1: Pet XP Food</h3>
                                         <div className="item-popup-effect-grid">
                                             <p><strong>Rounds:</strong> Instant</p>
                                             <p><strong>Calculation:</strong> flat</p>
@@ -445,7 +454,7 @@ function ShopBase({
 
                                 {selectedItem.armorQuality && (
                                     <div className="item-popup-effect-box">
-                                        <h4>Effect 1: Damage Reduction</h4>
+                                        <h3>Effect 1: Damage Reduction</h3>
                                         <div className="item-popup-effect-grid">
                                             <p><strong>Rounds:</strong> Passive</p>
                                             <p><strong>Calculation:</strong> percentage</p>
@@ -459,7 +468,7 @@ function ShopBase({
 
                                 {itemBonusLines(selectedItem).map((bonus, index) => (
                                     <div className="item-popup-effect-box" key={`${bonus.stat}-${index}`}>
-                                        <h4>Effect {selectedItem.armorQuality ? index + 2 : index + 1}: Increase {bonus.stat}</h4>
+                                        <h3>Effect {selectedItem.armorQuality ? index + 2 : index + 1}: Increase {bonus.stat}</h3>
                                         <div className="item-popup-effect-grid">
                                             <p><strong>Rounds:</strong> Passive</p>
                                             <p><strong>Calculation:</strong> flat</p>
@@ -473,7 +482,7 @@ function ShopBase({
 
                                 {selectedItem.weaponEffect && (
                                     <div className="item-popup-effect-box">
-                                        <h4>Weapon Effect: {selectedItem.weaponEffect}</h4>
+                                        <h3>Weapon Effect: {selectedItem.weaponEffect}</h3>
                                         <div className="item-popup-effect-grid">
                                             <p><strong>Trigger:</strong> On use</p>
                                             {["hand", "thrown"].includes(normalizeEquipmentSlot(selectedItem.slot)) ? (
@@ -549,6 +558,7 @@ function ShopBase({
                                                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                                                             <button type="button" aria-label="Less" onClick={() => setBuyQty(Math.max(1, qty - 1))} disabled={qty <= 1}>−</button>
                                                             <input
+                                                                aria-label="Quantity to buy"
                                                                 type="number"
                                                                 min={1}
                                                                 max={maxBuyable}

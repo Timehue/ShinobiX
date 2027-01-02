@@ -433,7 +433,7 @@ body:has(.ancient-chest-reveal-card) > .screen-hint-banner.screen-hint-worldMap.
 /* Sector-stage layout is owned by layout/adaptive-stages.css. */
 
 /* Desktop complement to the ≤980px tile-scene grid blocks above. Those give
-   .map-instance's <main.tile-scene> a `grid-template-rows: auto 1fr` layout so
+   .map-instance's <section.tile-scene> a `grid-template-rows: auto 1fr` layout so
    the 12×12 sector map sits in the 1fr row BELOW the .scene-title bar and never
    overflows the frame. On desktop (>980px) the tile-scene was left as the
    default display:block, so `.sector-image-map { height:100% }` resolved to 100%

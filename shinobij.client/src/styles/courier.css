@@ -27,7 +27,7 @@
     pointer-events: none;
 }
 .courier-hero > div,.courier-hero button { z-index: 1; }
-.courier-hero .courier-back { position: absolute; top: 10px; right: 10px; }
+.courier-hero .courier-back { position: absolute; top: 10px; right: 10px; z-index: 2; }
 .courier-desk .courier-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -72,7 +72,7 @@
 }
 :root .app-shell .courier-desk button:is(.courier-open,.courier-delete,.courier-back,.courier-block) {
     border: 0;
-    border-image: none!important;
+    border-image-source: none!important;
     border-radius: 0;
     background: transparent;
     box-shadow: none;

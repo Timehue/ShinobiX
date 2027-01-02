@@ -15,7 +15,23 @@ import type { OrdinaryPveEncounter } from './ordinary-pve-encounter.js';
 // (api/coast/_rematch.ts); its sourceId is `<rematch id>:<depot>`, and a win takes
 // that depot's mark and pays nothing. 'tide-run' is a payroll chest fight in the
 // week's Tide Run (api/coast/_tide-run.ts); its sourceId is `tide-<week>:<side>:<step>`,
-// and a win moves the chest and pays nothing. Keep comments out of the list itself: the
+// and a win moves the chest and pays nothing. 'merchant-run' is a fight beside the
+// walking merchant (api/world/_merchant-run.ts): his caravan guards for the raiding
+// village, road bandits for the guarding one; its sourceId is `mrun-<run id>:<hop>:<foe>`,
+// and it pays nothing itself, since the run pays on arrival. 'smuggler-run' is a fight for the
+// road on a player's own smuggler's run (api/world/_smuggler-run.ts); its sourceId is
+// `smug-<run id>:<hop>`, and it pays nothing itself either. 'manhunt' is the fight with the deserter a
+// player has tracked down (api/world/_manhunt.ts); its sourceId is `hunt-<hunt id>:<fights lost>`,
+// and the catch pays, not the fight. 'holdout' is a fight at the Bandit Holdout
+// (api/world/_bandit-holdout.ts): a cellar sentry, or one fight of an assault. The holdout pays,
+// not the fight. 'weekly-op' is the next fight at the captain's camp in a
+// player's weekly Operation (api/world/_weekly-operation.ts): an outer guard, or the captain behind
+// his Hold. The week pays, not the fight. 'messenger' is a fight in the sealed messenger event
+// (api/world/_sealed-messenger.ts): a courier's guard, or the informant's minder. The event pays,
+// not the fight. 'infiltration' is the fight with a sentry who has caught a
+// player in the storehouse cellars (api/world/_infiltration.ts); its sourceId is
+// `infil-<job id>:<fights so far>`, and the job pays, not the fight. 'master' is a fight with the Wandering Master (api/world/_wandering-master.ts); its
+// sourceId is `mast-<master id>:<fight number>`, and beating him pays, not the fight. Keep comments out of the list itself: the
 // runtime inventory test reads the kinds from this source by their quotes.
 export const WORLD_AI_FIGHT_KINDS = [
     'wanderer',
@@ -32,6 +48,14 @@ export const WORLD_AI_FIGHT_KINDS = [
     'coast-patrol',
     'coast-rematch',
     'tide-run',
+    'merchant-run',
+    'smuggler-run',
+    'manhunt',
+    'infiltration',
+    'messenger',
+    'weekly-op',
+    'holdout',
+    'master',
 ] as const;
 
 export type WorldAiFightKind = typeof WORLD_AI_FIGHT_KINDS[number];

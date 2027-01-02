@@ -20,7 +20,7 @@ import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract
  * round banners, actions, the verdict. Subsequent auto-submits (there are none
  * in practice, since the script ends the match) would receive an empty turn.
  */
-export function PetShowdownReplay({ script, playerPets, sharedImages = {}, onExit, exitLabel }: {
+export function PetShowdownReplay({ script, playerPets, sharedImages = {}, onExit, exitLabel, inputLocked = false }: {
     script: ShowdownReplayScript;
     /** The viewer's roster, for model/art resolution of any pets they own.
      *  Pets that are not theirs resolve from the state view like AI enemies. */
@@ -28,6 +28,8 @@ export function PetShowdownReplay({ script, playerPets, sharedImages = {}, onExi
     sharedImages?: Record<string, string>;
     onExit: () => void;
     exitLabel?: string;
+    /** A result over this replay owns keyboard input until dismissed. */
+    inputLocked?: boolean;
 }) {
     // "Watch again" is a remount (key) plus an explicit serving-flag reset in
     // onRematch — never a render-time ref write, which the compiler forbids.
@@ -94,7 +96,7 @@ export function PetShowdownReplay({ script, playerPets, sharedImages = {}, onExi
                     position: "fixed", inset: 0, zIndex: 1000000,
                     display: "grid", placeContent: "center", gap: "10px",
                     background: "var(--sj-surface-high)",
-                    color: "#c9b98d", font: "600 12px/1.6 'Source Sans 3', sans-serif",
+                    color: "#c9b98d", font: "600 12px/1.6 'SJ Sans', sans-serif",
                     letterSpacing: "0.22em", textTransform: "uppercase", textAlign: "center",
                 }}
             >
@@ -111,6 +113,7 @@ export function PetShowdownReplay({ script, playerPets, sharedImages = {}, onExi
             key={runKey}
             spectator
             recordedReplay
+            inputLocked={inputLocked}
             initialState={initialState}
             playerPets={playerPets}
             sharedImages={sharedImages}
