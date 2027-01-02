@@ -86,7 +86,9 @@ function harness(options: { sector?: number; tile?: number; ok?: boolean; travel
         setPendingTravel(pending: unknown) { state.pending = pending; },
         setTravelingUntil(until: number) { state.travelingUntil = until; },
         setTravelToast(toast: unknown) { state.toast = toast; },
-        setRouteHoverSector() {}, setSelectedVillageTerritory() {},
+        setRouteHoverSector() {}, setSelectedVillageTerritory() {}, setLocalWorldPosition() {},
+        openingTrip: options.destination !== undefined,
+        setOpeningTrip(opening: boolean) { state.openingTrip = opening; },
         setScreen(screen: string) { state.screens.push(screen); },
         window: { setTimeout(callback: () => void) { actions.push(callback); } },
         takeSectorReopen: () => { const next = reopen; reopen = null; return next; }, consumeReloadIntoSector: () => false,
@@ -444,6 +446,20 @@ test('creator events check level before travel and open only on confirmed arriva
     h.arrive();
     assert.equal(h.state.currentSector, 57);
     assert.equal(h.state.event.targetSector, 57);
+});
+
+test('a map opened for one trip holds the atlas back until that trip is answered', async () => {
+    for (const options of [{ travelMs: 0 }, { travelMs: 3000 }, { ok: false }]) {
+        const h = harness({ destination: 57, ...options });
+        h.call('enterWorldMap');
+        assert.equal(h.state.openingTrip, true, 'still waiting for the server');
+        await h.respond();
+        assert.equal(h.state.openingTrip, false, JSON.stringify(options));
+    }
+    const here = harness({ sector: 57, destination: 57 });
+    here.call('enterWorldMap');
+    await here.respond();
+    assert.equal(here.state.openingTrip, false, 'a trip that needs no request cannot leave the map held');
 });
 
 test('leaving the map retires a late travel response and its encounter action', async () => {

@@ -35,6 +35,13 @@ async function post(body: Record<string, unknown>,name=PLAYER,sessionToken=token
     return out.out;
 }
 
+/** The place on Slipway Road where its field note is read. */
+async function besideNote() {
+    const {journeyArea}=await import('../../shared/first-pact-journey-world.js');
+    const [x,y]=journeyArea('floodbell-road')!.sites.find(site=>site.id==='field-note')!.tile;
+    return {area:'floodbell-road',x,y};
+}
+
 before(async () => {
     ({ kv } = await import("../_storage.js"));
     token = (await import("../_auth.js")).issuePlayerToken(PLAYER)!;
@@ -49,6 +56,138 @@ beforeEach(async () => {
 after(() => {
     delete process.env.SHINOBIX_QA_MEMORY_KV;
     delete process.env.SESSION_SECRET;
+});
+
+test('a field art comes from the saved partner and rewards each site once',async()=>{
+    const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+    const {newJourney}=await import('../../shared/first-pact-journey.js');
+    const {createOwnedPet}=await import('../pet/_owned-pet.js');
+    const pet=createOwnedPet('starter-water',{origin:'starter',instanceId:'starter-water'});
+    const key='owned:'+pet.id;
+    const journey={...newJourney(),scene:null,party:[key],members:[{key,level:1}],position:await besideNote()};
+    await kv.set('save:'+PLAYER,{_saveVersion:1,character:{name:PLAYER,level:50,pets:[pet]}});
+    await kv.set('first-pact:'+PLAYER,{...createFirstPactProgress(),journey});
+    const body={action:'journey-field-art',site:'field-note',helper:key,element:'Fire',revision:0};
+    assert.equal((await post({...body,helper:'owned:missing'})).statusCode,409);
+    const result=await post(body);
+    assert.equal(result.statusCode,200,JSON.stringify(result.body?.error));
+    const saved=(result.body!.progress as ReturnType<typeof createFirstPactProgress>).journey!;
+    assert.equal(saved.fieldFinds?.['floodbell-road/field-note/Water']?.xp,25);
+    assert.equal(saved.members[0].xp,25);
+    assert.deepEqual(saved.notes,['floodbell']);
+    assert.equal(saved.roadNotes?.floodbell,'before');
+    assert.equal((await post({...body,revision:saved.revision})).statusCode,409);
+});
+
+test('camp checks casts, one-time materials, resting training and known techniques',async()=>{
+    const {newJourney,JOURNEY_ROADS}=await import('../../shared/first-pact-journey.js');
+    const {campAction}=await import('./_journey-camp.js');
+    const {campCipher,campStock}=await import('../../shared/first-pact-camp.js');
+    const {kunaiFish,kunaiFlightMs}=await import('../../shared/kunai-fishing.js');
+    const {createOwnedPet}=await import('../pet/_owned-pet.js');
+    const {journeyCompanionRecords}=await import('./_journey-battle.js');
+    const pets=['starter-water','standard-1'].map((id,i)=>createOwnedPet(id,{origin:'wild',instanceId:'camp-'+i}));
+    const character={name:PLAYER,level:50,pets};
+    const [a,b]=pets.map(p=>'owned:'+p.id);
+    const area='floodbell-road';
+    let j:ReturnType<typeof newJourney>={...newJourney(),scene:null,notes:['floodbell'],party:[a],
+        members:[{key:a,level:1},{key:b,level:1}],position:await besideNote()};
+    const run=(task:string,extra:Record<string,unknown>={},now=1000)=>campAction(j,character,{task,...extra},now);
+    assert.equal(new Set(JOURNEY_ROADS.map(r=>campCipher(r.id+'-road')!.order.join())).size,6);
+    assert.throws(()=>run('rub',{answer:[]}));
+    const answer=campCipher(area)!.order;
+    j=run('rub',{answer});
+    assert.throws(()=>run('rub',{answer}));
+    j=run('fold');
+    assert.throws(()=>run('fold'));
+    assert.throws(()=>run('teach',{key:a}));
+    j=run('teach',{key:b});
+    assert.equal(j.members[1].level,2);
+    assert.throws(()=>run('teach',{key:b}));
+    j=run('cast');
+    const seed=j.camp!.catch!.seed;
+    const shot={kind:'throw' as const,at:800,x:50,y:50};
+    for(let i=0;i<8;i++){
+        const {x,y}=kunaiFish(seed,0,shot.at+kunaiFlightMs(shot));
+        Object.assign(shot,{x,y});
+    }
+    const haul={seed,shots:[shot]};
+    assert.throws(()=>run('haul',haul));
+    assert.throws(()=>run('haul',{...haul,seed:seed+1},5000));
+    j=run('haul',haul,5000);
+    assert.throws(()=>run('haul',haul,5000));
+    assert.throws(()=>run('cast'));
+    j=run('cook');
+    assert.throws(()=>run('feed',{key:b}));
+    j=run('feed',{key:a});
+    assert.equal(j.members[0].xp,50);
+    assert.deepEqual(campStock(j.camp),{fish:0,paper:0,meals:0,charms:0});
+    j.members[0].level=20;
+    const art=journeyCompanionRecords(j,character)[0].arts.find(move=>!move.signature)!.name;
+    assert.throws(()=>run('arts',{key:a,order:['unknown']}));
+    assert.throws(()=>run('arts',{key:a,order:[art,art]}));
+    j=run('arts',{key:a,order:[art]});
+    assert.deepEqual(j.artOrder?.[a],[art]);
+    assert.deepEqual(run('arts',{key:a,order:[]}).artOrder?.[a],[]);
+});
+
+test('the slipway display only accepts earned honors and plays the closing scene once',async()=>{
+    const {newJourney,JOURNEY_ROADS,FIELD_ARTS}=await import('../../shared/first-pact-journey.js');
+    const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+    const {createOwnedPet}=await import('../pet/_owned-pet.js');
+    const pet=createOwnedPet('starter-water',{origin:'starter',instanceId:'home'});
+    const key='owned:'+pet.id;
+    const j={...newJourney(),scene:null,party:[key],members:[{key,level:100}],position:{area:'home',x:6,y:6},
+        finalists:[key],unbrokenClears:1,cleared:JOURNEY_ROADS.flatMap(r=>[r.id+'-habitat',r.id+'-spur-b'])};
+    await kv.set('save:'+PLAYER,{_saveVersion:1,character:{name:PLAYER,level:50,pets:[pet]}});
+    const state={...createFirstPactProgress(),journey:j};
+    await kv.set('first-pact:'+PLAYER,state);
+    const body={action:'journey-camp',task:'display',title:'Keeper of the Six Roads',revision:0};
+    assert.equal((await post(body)).statusCode,409);
+    const roads=JOURNEY_ROADS.map(r=>r.id+'-road');
+    j.camp={fish:Object.fromEntries(roads.map(id=>[id,'Carp'])),rubbings:roads};
+    j.fieldFinds=Object.fromEntries(roads.flatMap(id=>Object.keys(FIELD_ARTS).map(element=>
+        [id+'/field-note/'+element,{element:element as keyof typeof FIELD_ARTS,name:'Reed',xp:0}])));
+    await kv.set('first-pact:'+PLAYER,state);
+    const start=await post(body);
+    assert.equal(start.statusCode,200);
+    const progress=(start.body!.progress as typeof state).journey;
+    assert.equal(progress.camp?.display,body.title);
+    assert.deepEqual(progress.scene,{id:'last-knot',page:0});
+    const end=await post({action:'journey-page',revision:1,scene:'last-knot',page:0,skip:true});
+    assert.equal(end.statusCode,200);
+    const again=await post({...body,revision:2});
+    assert.equal(again.statusCode,200);
+    assert.equal((again.body!.progress as typeof state).journey.scene,null);
+});
+
+test('road gear follows the owned unlock and never transfers consumables or modifies the standard kit',async()=>{
+    const {newJourney}=await import('../../shared/first-pact-journey.js');
+    const {createOwnedPet}=await import('../pet/_owned-pet.js');
+    const {campAction}=await import('./_journey-camp.js');
+    const {journeyTeam}=await import('./_journey-party.js');
+    const {journeyCompanionRecords}=await import('./_journey-battle.js');
+    const gear='pvp-spiked-war-harness';
+    const pet={...createOwnedPet('starter-water',{origin:'starter',instanceId:'gear'}) as {id:string},trait:'Swift',
+        loadout:{pvp:gear,consumable:'unused'}};
+    const key='owned:'+pet.id;
+    const base={...newJourney(),scene:null,party:[key],members:[{key,level:30}]};
+    const character={name:PLAYER,level:50,pets:[pet],inventory:[gear]};
+    const kit={task:'kit',key,useGear:true,useTrait:true};
+    const equipped=campAction(base,character,kit,100);
+    const team=journeyTeam(equipped,[key],character);
+    assert.deepEqual(team[0].loadout,{pvp:gear});
+    assert.equal(team[0].trait,'Swift');
+    const standard=journeyTeam(equipped,[key],character,true)[0];
+    assert.equal(standard.trait,undefined);
+    assert.deepEqual(standard.loadout,{});
+    const stats=journeyCompanionRecords(equipped,character)[0];
+    assert.equal(stats.talent,'Swift');
+    assert.ok(stats.attack>journeyCompanionRecords(base,character)[0].attack);
+    const removed={...character,inventory:[]};
+    assert.throws(()=>campAction(base,removed,kit,100));
+    assert.deepEqual(journeyTeam(equipped,[key],removed)[0].loadout,{});
+    assert.throws(()=>campAction(base,character,{...kit,useGear:'yes'},100));
 });
 
 test('road traffic leaves the desk request allowance available',async()=>{
@@ -513,4 +652,220 @@ test('homecoming settles the sealed finalists once across refresh and a real San
     assert.deepEqual(saved!.character.pets.map(p=>p.level),[33,100,25,40]);
     assert.deepEqual(saved!.character.firstPactJourneyTraining.owed,[]);
     assert.deepEqual(saved!.character.firstPactJourneyTraining.receipts.map(r=>r.petId),['lead','capped','away']);
+});
+
+type GiftSave = { _saveVersion: number; character: Record<string, unknown> };
+type Journey = import('../../shared/first-pact-journey.js').JourneyProgress;
+const giftSave = async (name: string) => (await kv.get<GiftSave>('save:' + name))!;
+/** Seals held anywhere on the save, so a grant that lands in the wrong place is still counted. */
+function sealsOn(character: Record<string, unknown>) {
+    const loose = (character.inventory as unknown[] | undefined ?? []).filter(id => id === 'beast-seal-worn').length;
+    const stacks = (character.itemStacks as { itemId?: string; id?: string; count?: number; quantity?: number }[] | undefined ?? [])
+        .filter(row => (row.itemId ?? row.id) === 'beast-seal-worn');
+    return loose + stacks.reduce((sum, row) => sum + Number(row.count ?? row.quantity ?? 0), 0);
+}
+async function fenTraveler(name: string, patch: Partial<Journey> = {}, character: Record<string, unknown> = {}) {
+    const { createFirstPactProgress } = await import('../../shared/first-pact-contract.js');
+    const { newJourney, recordJourneyResult } = await import('../../shared/first-pact-journey.js');
+    const auth = (await import('../_auth.js')).issuePlayerToken(name)!;
+    const start: Journey = { ...newJourney(), scene: null, scenes: ['doorstep'], party: ['loan:rare-24'],
+        members: [{ key: 'loan:rare-24', level: 1 }], position: { area: 'home-bank', x: 24, y: 33 }, ...patch };
+    const put = (journey: Journey) => kv.set('first-pact:' + name, { ...createFirstPactProgress(), journey });
+    await put(start);
+    await kv.set('save:' + name, { _saveVersion: 1, character: { name, level: 50, pets: [], ...character } });
+    return {
+        start, put,
+        send: (action: string, fields: Record<string, unknown> = {}) => post({ action: 'journey-' + action, ...fields }, name, auth),
+        /** Fen's bout is over and settled, as the battle endpoint leaves it. */
+        async settle(won: boolean, sessionId = 'fen-bout', from = start) {
+            const journey = recordJourneyResult({ ...from, fight: { sessionId, encounter: 'fen-first', party: from.party } }, sessionId, won);
+            await put(journey);
+            return journey;
+        },
+    };
+}
+
+test("Fen's first bout gives three Worn Beast Seals, win or lose, and never before it", async () => {
+    for (const won of [true, false]) {
+        const name = won ? 'fengiftwin' : 'fengiftloss', fen = await fenTraveler(name, {}, { inventory: ['beast-seal-worn'], ryo: 40 });
+        for (const action of ['enter', 'state']) {
+            const early = await fen.send(action);
+            assert.equal(early.statusCode, 200);
+            assert.equal(early.body?.grantedSeals, undefined);
+            assert.equal(early.body?.character, undefined);
+        }
+        assert.equal(sealsOn((await giftSave(name)).character), 1);
+        const j = await fen.settle(won);
+        const reply = await fen.send('ack-result', { revision: j.revision, sessionId: 'fen-bout' });
+        assert.equal(reply.statusCode, 200, JSON.stringify(reply.body));
+        assert.equal(reply.body?.grantedSeals, 3);
+        const save = await giftSave(name);
+        assert.equal(sealsOn(save.character), 4);
+        assert.equal(save.character.firstPactSealGift, true);
+        assert.equal(save.character.ryo, 40);
+        assert.equal(save._saveVersion, 2);
+        assert.equal(reply.body?._saveVersion, 2, 'the character and its version arrive as one pair');
+        assert.deepEqual(reply.body?.character, save.character);
+    }
+});
+
+test('two tabs, a lost reply and a second loss still leave exactly three seals', async () => {
+    const name = 'fengifttabs', fen = await fenTraveler(name);
+    const j = await fen.settle(false);
+    const replies = await Promise.all([fen.send('state'), fen.send('enter'), fen.send('state'), fen.send('ack-result', { revision: j.revision, sessionId: 'fen-bout' })]);
+    assert.ok(replies.every(reply => reply.statusCode === 200), JSON.stringify(replies.map(r => r.body?.error)));
+    assert.equal(replies.reduce((sum, reply) => sum + Number(reply.body?.grantedSeals ?? 0), 0), 3, 'one reply announces them');
+    // Say every one of those replies was lost. The next read still hands over the save, without paying.
+    const later = await fen.send('state');
+    const save = await giftSave(name);
+    assert.equal(later.body?.grantedSeals, undefined);
+    assert.deepEqual([later.body?.character, later.body?._saveVersion], [save.character, save._saveVersion]);
+    assert.equal(sealsOn(save.character), 3);
+    assert.equal(save._saveVersion, 2);
+
+    const { createFirstPactProgress } = await import('../../shared/first-pact-contract.js');
+    const current = (await kv.get<ReturnType<typeof createFirstPactProgress>>('first-pact:' + name))!.journey!;
+    const again = await fen.settle(false, 'fen-again', current);
+    assert.equal((await fen.send('ack-result', { revision: again.revision, sessionId: 'fen-again' })).body?.grantedSeals, undefined);
+    assert.deepEqual(await giftSave(name), save, 'a second loss writes nothing');
+    // Once Tovin is beaten there is nothing left to catch up on.
+    await fen.put({ ...again, lastResult: null, cleared: ['floodbell-handler'] });
+    assert.equal((await fen.send('state')).body?.character, undefined);
+});
+
+test('a cleared journey pays no second gift when Fen is faced again', async () => {
+    const name = 'fengiftrestart', fen = await fenTraveler(name);
+    await fen.settle(true);
+    assert.equal((await fen.send('state')).body?.grantedSeals, 3);
+    await kv.del('first-pact:' + name);
+    const fresh = await fen.send('enter');
+    assert.equal((fresh.body?.progress as { journey: Journey }).journey.rival?.firstBout, 'due');
+    await fen.settle(false, 'fen-restart');
+    for (const action of ['enter', 'state']) assert.equal((await fen.send(action)).body?.grantedSeals, undefined);
+    assert.equal(sealsOn((await giftSave(name)).character), 3);
+});
+
+test('a gift that cannot be written never holds up the journey, and is paid on the next read', async () => {
+    const name = 'fengiftfailed', fen = await fenTraveler(name);
+    const j = await fen.settle(false);
+    const mutable = kv as typeof kv & { compareSet: typeof kv.compareSet; compareSetMany: typeof kv.compareSetMany };
+    const { compareSet, compareSetMany } = mutable, quiet = console.error;
+    const logged: unknown[] = [];
+    mutable.compareSet = async (...args: Parameters<typeof compareSet>) => {
+        if (args[0] === 'save:' + name) throw new Error('injected-save-write-failure');
+        return compareSet.apply(kv, args);
+    };
+    mutable.compareSetMany = compareSetMany && (async (...args: Parameters<NonNullable<typeof compareSetMany>>) => {
+        if (args[0].some(op => op.key === 'save:' + name && op.op === 'cas')) throw new Error('injected-save-write-failure');
+        return compareSetMany.apply(kv, args);
+    });
+    console.error = (...args: unknown[]) => { logged.push(args[0]); };
+    let failed: Out;
+    try { failed = await fen.send('ack-result', { revision: j.revision, sessionId: 'fen-bout' }); }
+    finally { mutable.compareSet = compareSet; mutable.compareSetMany = compareSetMany; console.error = quiet; }
+    assert.equal(failed.statusCode, 200);
+    assert.equal(failed.body?.grantedSeals, undefined);
+    assert.equal((failed.body?.progress as { journey: Journey }).journey.lastResult, null, 'the result was still acknowledged');
+    assert.ok(logged.some(line => /seals are still owed/.test(String(line))));
+    assert.equal((await giftSave(name)).character.firstPactSealGift, undefined);
+    assert.equal((await fen.send('state')).body?.grantedSeals, 3);
+    assert.equal(sealsOn((await giftSave(name)).character), 3);
+});
+
+test('a write that landed without an answer is not paid twice', async () => {
+    const name = 'fengiftunsure', fen = await fenTraveler(name);
+    await fen.settle(true);
+    const mutable = kv as typeof kv & { compareSet: typeof kv.compareSet };
+    const compareSet = mutable.compareSet;
+    let dropped = 0;
+    mutable.compareSet = async (...args: Parameters<typeof compareSet>) => {
+        const ok = await compareSet.apply(kv, args);
+        if (args[0] === 'save:' + name) { dropped++; throw new Error('injected-lost-acknowledgement'); }
+        return ok;
+    };
+    try { assert.equal((await fen.send('state')).statusCode, 200); }
+    finally { mutable.compareSet = compareSet; }
+    assert.equal(dropped, 1);
+    await fen.send('enter');
+    await fen.send('state');
+    assert.equal(sealsOn((await giftSave(name)).character), 3);
+});
+
+test('an older journey is owed nothing, and a browser cannot write the stamp or the seals', async () => {
+    const name = 'fengiftolder', fen = await fenTraveler(name, { rival: undefined, cleared: ['floodbell-handler'] });
+    for (const action of ['enter', 'state']) assert.equal((await fen.send(action, { grantedSeals: 3, firstPactSealGift: false })).body?.grantedSeals, undefined);
+    assert.equal(sealsOn((await giftSave(name)).character), 0);
+
+    const { sanitizeCharacterSave } = await import('../save/[name].js');
+    const base = { name, level: 50, pets: [], inventory: [], itemStacks: [] };
+    const clean = (incoming: Record<string, unknown>, stored: Record<string, unknown>) =>
+        (sanitizeCharacterSave({ character: { ...base, ...incoming } }, { character: { ...base, ...stored } }) as { character: Record<string, unknown> }).character;
+    assert.equal(clean({ firstPactSealGift: false }, { firstPactSealGift: true }).firstPactSealGift, true, 'a paid stamp cannot be cleared');
+    assert.equal(clean({}, { firstPactSealGift: true }).firstPactSealGift, true);
+    assert.notEqual(clean({ firstPactSealGift: true }, {}).firstPactSealGift, true, 'nor set by a browser');
+    assert.equal(sealsOn(clean({ inventory: Array(3).fill('beast-seal-worn') }, {})), 0);
+});
+
+test('the gift and the closing reward settle in one reply on the newest save', async () => {
+    const name = 'fengiftclosed', fen = await fenTraveler(name, { closed: true, rival: { element: 'Fire', firstBout: 'faced' } }, { auraStones: 0, serverTitles: [] });
+    const reply = await fen.send('state');
+    assert.equal(reply.statusCode, 200, JSON.stringify(reply.body));
+    assert.equal(reply.body?.grantedSeals, 3);
+    assert.deepEqual(reply.body?.grantedTitles, ['Pactbound']);
+    const save = await giftSave(name);
+    assert.deepEqual([reply.body?.character, reply.body?._saveVersion], [save.character, save._saveVersion]);
+    assert.equal(sealsOn(save.character), 3);
+    assert.equal(save.character.auraStones, reply.body?.grantedAuraStones);
+});
+
+test('the bowls can browse the Sanctuary from anywhere, read-only and only their own', async () => {
+    const { createOwnedPet } = await import('../pet/_owned-pet.js');
+    const { storePetInSanctuary } = await import('../pet/_sanctuary.js');
+    const name = 'browsebowls', resting = createOwnedPet('rare-24', { origin: 'wild', instanceId: 'browse' });
+    const fen = await fenTraveler(name, { position: await besideNote() });
+    await storePetInSanctuary(name, resting, 'roster');
+    const rows = async () => Object.fromEntries(await Promise.all((await kv.keys('*' + name + '*')).filter(key => !/rate|rl:/.test(key)).sort()
+        .map(async key => [key, await kv.get(key)] as const)));
+    const before = await rows();
+    const page = await fen.send('storage', { search: '', cursor: null });
+    assert.equal(page.statusCode, 200);
+    assert.deepEqual((page.body!.stored as { key: string }[]).map(row => row.key), ['owned:browse']);
+    assert.deepEqual([page.body!.total, page.body!.nextCursor], [1, null]);
+    assert.equal((await fen.send('party', { site: 'bowls', party: ['owned:browse'], revision: 0 })).statusCode, 409, 'choosing still needs the bowls');
+    assert.deepEqual(await rows(), before);
+    assert.equal((await post({ action: 'journey-storage' }, name, 'not-a-token')).statusCode, 401);
+    const denied = await post({ action: 'journey-storage' }, name, token);
+    assert.ok([401, 403].includes(denied.statusCode), 'another player is refused');
+    assert.equal(denied.body?.stored, undefined);
+});
+
+test('replies name a stored traveler while the character they carry never holds it', async () => {
+    const { createOwnedPet } = await import('../pet/_owned-pet.js');
+    const { storePetInSanctuary } = await import('../pet/_sanctuary.js');
+    const name = 'storedreply', key = 'owned:tide', resting = createOwnedPet('starter-water', { origin: 'starter', instanceId: 'tide' });
+    const fen = await fenTraveler(name, { party: [key], members: [{ key, level: 12, xp: 5 }], rival: { firstBout: 'faced' } });
+    await storePetInSanctuary(name, resting, 'roster');
+    type Choice = { key: string; stored?: boolean; look?: { id: string } };
+    const named = (out: Out, label: string) => {
+        assert.equal(out.statusCode, 200, label + JSON.stringify(out.body?.error));
+        const choice = (out.body!.journeyChoices as Choice[]).find(row => row.key === key);
+        assert.equal(choice?.stored, true, label);
+        assert.equal(choice?.look?.id, 'tide', label);
+        if (out.body!.character) assert.deepEqual((out.body!.character as { pets: unknown[] }).pets, [], label);
+    };
+    const enter = await fen.send('enter', { tab: 'one' });
+    named(enter, 'enter');
+    assert.equal(enter.body?.grantedSeals, 3, 'this reply does carry a character');
+    named(await fen.send('state', { tab: 'one' }), 'state');
+    const j = (enter.body!.progress as { journey: Journey }).journey;
+    const step = await fen.send('walk', { revision: j.revision, tiles: [[24, 34]] });
+    named(step, 'walk');
+    assert.ok((step.body!.progress as { journey: Journey }).journey.rival?.element, 'the first step settles Fen’s companion');
+    const records = await fen.send('companions');
+    assert.deepEqual((records.body!.companions as Choice[]).map(row => row.key), [key]);
+    const techniques = (await fen.send('records')).body!.techniques as unknown[];
+    assert.ok(techniques.length > 0);
+    const save = await giftSave(name);
+    assert.deepEqual(save.character.pets, []);
+    assert.ok(!JSON.stringify(save).includes('tide'));
 });

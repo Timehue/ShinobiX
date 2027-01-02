@@ -14,12 +14,6 @@
     --mobile-aaa-hairline: color-mix(in srgb, var(--sj-text-muted) 24%, transparent);
   }
 
-  html {
-    scroll-padding-block:
-      calc(var(--mobile-aaa-hud-height) + env(safe-area-inset-top, 0px) + 12px)
-      calc(var(--mobile-aaa-nav-height) + env(safe-area-inset-bottom, 0px) + 16px);
-  }
-
   .app-shell[data-shell="adaptive"][data-ui-mode="noncombat"]:not(.screen-start) {
     background-color: var(--sj-background);
   }
@@ -71,6 +65,10 @@
 
   .app-shell[data-ui-mode="noncombat"] .center-game h2 {
     font-size: clamp(1.55rem, 7vw, 2rem);
+  }
+
+  .app-shell[data-ui-mode="noncombat"] .center-game .vwm-screen h2 {
+    font-size: clamp(1.25rem, 5.2vw, 1.5rem);
   }
 
   .app-shell[data-ui-mode="noncombat"] .center-game h3 {
@@ -228,8 +226,6 @@
     .town-tabs,
     .clan-tabs,
     .hol-tabs,
-    .council-tabs,
-    .user-hub-tabs,
     .profile-mobile-tabs,
     .pet-home-tabs,
     .pet-arena-mode-toggle,
@@ -254,8 +250,6 @@
     .town-tabs,
     .clan-tabs,
     .hol-tabs,
-    .council-tabs,
-    .user-hub-tabs,
     .profile-mobile-tabs,
     .pet-home-tabs,
     .pet-arena-mode-toggle,
@@ -269,8 +263,6 @@
     .town-tabs,
     .clan-tabs,
     .hol-tabs,
-    .council-tabs,
-    .user-hub-tabs,
     .profile-mobile-tabs,
     .pet-home-tabs,
     .pet-arena-mode-toggle,
@@ -284,6 +276,19 @@
     padding-inline: 14px;
     scroll-snap-align: start;
     white-space: nowrap;
+  }
+
+  .app-shell[data-ui-mode="noncombat"] .center-game .user-hub-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-block: 6px;
+  }
+  .app-shell[data-ui-mode="noncombat"] .center-game .user-hub-tab {
+    min-width: 0;
+    min-height: 48px;
+    padding-inline: 4px;
+    white-space: normal;
+    text-wrap: balance;
   }
 
   /* Keep every companion destination visible in the same position. */
@@ -310,6 +315,17 @@
     box-shadow: 0 9px 22px rgba(0, 0, 0, 0.28);
   }
 
+  @media (max-height: 500px) {
+    /* Leave room for the selected weapon, its stats and the focus outline. */
+    .app-shell[data-ui-mode="noncombat"] .arena-lobby .clan-tabs {
+      position: static;
+    }
+
+    .app-shell[data-ui-mode="noncombat"] .ranked-format-weapon-picker > div {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important;
+    }
+  }
+
   /* Mission Hall owns a compact five-item rail. Keep it in normal flow: a
      generic sticky clan rail lets its tab panel paint over the tap targets. */
   .app-shell[data-ui-mode="noncombat"].screen-missions .center-game .mission-hall .clan-tabs.expanded-tabs {
@@ -320,19 +336,34 @@
     overflow: hidden !important;
   }
 
+  /* Daily Briefing can open the last section directly. Keep the label and
+     its neighbors visible when the player lands on Profile. */
   .app-shell[data-ui-mode="noncombat"].screen-profile .center-game .profile-page-card .profile-mobile-tabs {
     display: flex !important;
-    grid-template-columns: none !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     overflow-x: auto !important;
-  }
+    position: sticky !important;
+    inset-block-start: calc(var(--mobile-aaa-hud-height) + env(safe-area-inset-top, 0px)) !important;
+    z-index: calc(var(--z-sticky) + 1);
+    margin: 0 0 12px !important;
+    padding: 5px !important;
+    border-color: color-mix(in srgb, var(--sj-gold) 34%, var(--sj-border-soft)) !important;
+    background: var(--sj-surface-low) !important;
 
-  .app-shell[data-ui-mode="noncombat"].screen-profile .center-game .profile-page-card .profile-mobile-tabs > .pmtab {
-    flex: 0 0 auto !important;
-    inline-size: auto !important;
-    min-inline-size: 104px !important;
-    min-block-size: 48px !important;
-    white-space: nowrap;
+    & > .pmtab {
+      flex: 1 0 auto !important;
+      min-inline-size: 48px !important;
+      min-block-size: 48px !important;
+      padding-inline: 1px !important;
+      letter-spacing: normal !important;
+      font: 600 13px/1.25 var(--font-body) !important;
+    }
+
+    /* The second row needs to scroll away so it cannot cover a banner or title. */
+    @media (max-width: 420px) {
+      position: static !important;
+      & > .pmtab { flex-basis: 30% !important; }
+    }
   }
 
   .app-shell[data-ui-mode="noncombat"] .center-game :where(.clan-request-card, .clan-guard-row, .notice-post-head, .town-section-heading, .user-hub-header, .user-hub-section-header) {
@@ -393,6 +424,15 @@
     letter-spacing: 0.02em;
   }
 
+  @media (max-width: 359px) {
+    .app-shell[data-ui-mode="noncombat"] .mobile-nav-btn[data-tabletop-command="travel"] {
+      padding: 2px 1px;
+      font-size: 11px;
+      letter-spacing: 0;
+      line-height: 1.1;
+    }
+  }
+
   .app-shell[data-ui-mode="noncombat"] .mobile-nav-btn .mnb-icon {
     display: grid;
     min-block-size: 25px;
@@ -437,6 +477,7 @@
   }
 
   body:not(.in-battle) .mobile-menu-overlay {
+    scroll-padding-block: calc(80px + env(safe-area-inset-top, 0px)) 12px;
     padding:
       calc(12px + env(safe-area-inset-top, 0px))
       max(12px, env(safe-area-inset-right, 0px))
@@ -483,15 +524,6 @@
     margin-block: 0 14px;
   }
 
-  body:not(.in-battle) .mobile-menu-section > h2 {
-    margin: 0 0 7px;
-    color: var(--sj-text-secondary);
-    font-family: var(--font-body);
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
   body:not(.in-battle) .mobile-menu-grid {
     gap: 8px;
   }
@@ -516,43 +548,34 @@
   body:not(.in-battle) .mobile-profile-sheet-overlay {
     align-items: flex-end;
     padding: 0;
-    background: rgba(2, 5, 9, 0.76);
+    background: rgb(14 13 13 / 82%);
   }
 
   body:not(.in-battle) .mobile-profile-sheet {
     inline-size: min(100%, 560px);
     max-inline-size: 100%;
     max-block-size: min(88dvh, 780px);
-    border: 1px solid color-mix(in srgb, var(--sj-gold) 36%, var(--sj-border-soft));
+    margin: 0 auto;
+    border: 1px solid var(--sj-border-soft);
     border-block-end: 0;
-    border-radius: 16px 16px 0 0;
-    background: var(--sj-surface);
+    border-radius: 0;
+    background: var(--sj-surface-low);
     box-shadow: 0 -22px 54px rgba(0, 0, 0, 0.55);
-  }
-
-  body:not(.in-battle) .mobile-profile-sheet::before {
-    content: "";
-    display: block;
-    inline-size: 42px;
-    block-size: 4px;
-    margin: 8px auto 0;
-    border-radius: 99px;
-    background: color-mix(in srgb, var(--sj-text-muted) 52%, transparent);
   }
 
   body:not(.in-battle) .mobile-profile-sheet-header {
     position: sticky;
     inset-block-start: 0;
     z-index: 2;
-    padding: 8px 12px 10px 16px;
-    background: rgba(17, 25, 34, 0.96);
+    padding: 4px 12px 4px 16px;
+    background: var(--sj-surface-low);
   }
 
   body:not(.in-battle) .mobile-profile-sheet-title {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: var(--sj-text-primary);
+    color: var(--sj-gold-bright);
     font-family: var(--font-display);
     font-size: 16px;
     letter-spacing: 0.08em;
@@ -684,6 +707,12 @@
    wide Android display gets the same hit floor without inheriting phone chrome.
    Combat remains owned by its separate command/HUD system. */
 @media (pointer: coarse) and (min-width: 980px) {
+  /* Floating tips live outside the shell. Align with the Village button. */
+  body:not(.in-battle):not(:has(> .combat-instance)):has(.right-menu-panel.open) > .screen-hint-banner {
+    bottom: 12px !important;
+  }
+
+  body:not(.in-battle):not(:has(> .combat-instance)) > .screen-hint-banner > .screen-hint-battle-trigger,
   .app-shell[data-ui-mode="noncombat"] .center-game :where(button, [role="button"], input:not([type="hidden"]), select, textarea):not(.sector-avatar-figure, .scene-tile),
   .app-shell[data-ui-mode="noncombat"] .right-menu-panel :where(button, [role="button"], input:not([type="hidden"]), select, textarea):not(.sector-avatar-figure, .scene-tile),
   body:not(.in-battle) :where(.ui-modal-card, .mobile-menu-overlay, .mobile-profile-sheet) :where(button, [role="button"], input:not([type="hidden"]), select, textarea):not(.sector-avatar-figure, .scene-tile) {
@@ -733,26 +762,6 @@
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
-  }
-
-  .app-shell[data-ui-mode="noncombat"].screen-profile .profile-mobile-tabs {
-    position: sticky !important;
-    inset-block-start: calc(var(--mobile-aaa-hud-height) + env(safe-area-inset-top, 0px)) !important;
-    z-index: calc(var(--z-sticky) + 1);
-    margin: 0 0 12px !important;
-    padding: 5px 18px 5px 5px !important;
-    scroll-padding-inline: 5px 28px;
-    scroll-snap-type: inline mandatory;
-    overscroll-behavior-inline: contain;
-    border-color: color-mix(in srgb, var(--sj-gold) 34%, var(--sj-border-soft)) !important;
-    background: var(--sj-surface-low) !important;
-  }
-
-  .app-shell[data-ui-mode="noncombat"].screen-profile .profile-mobile-tabs > .pmtab {
-    scroll-snap-align: start;
-    min-inline-size: 96px !important;
-    min-block-size: 46px !important;
-    padding-inline: 12px !important;
   }
 
   .app-shell[data-ui-mode="noncombat"].screen-profile .shinobi-identity-card,
@@ -1028,6 +1037,9 @@
 }
 
 @media (max-width: 520px) {
+  .app-shell[data-ui-mode="noncombat"] .center-game .user-hub-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .app-shell[data-ui-mode="noncombat"] .center-game .pet-home-tabs {
     grid-template-columns: repeat(6,minmax(0,1fr));
   }

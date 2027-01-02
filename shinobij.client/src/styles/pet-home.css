@@ -33,13 +33,13 @@
 .pet-home-back { position: absolute; top: 1rem; left: 1rem; display: inline-flex; align-items: center; gap: .7rem; min-height: 48px; border: 0; border-radius: 0; color: #f4efe4; background: transparent; padding: .55rem .85rem; box-shadow: none; border-image: var(--ink-stroke); text-shadow: none; }
 .pet-home-back > span:first-child { display: grid; place-items: center; width: 28px; height: 28px; color: #d0b17b; font-weight: 900; }
 .pet-home-back > span:last-child { display: grid; gap: .08rem; text-align: left; }
-.pet-home-back small { color: #d0b17b; font-size: .55rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+.pet-home-back small { color: #d0b17b; font-size: 11px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
 .pet-home-back strong { max-width: 240px; overflow: hidden; color: inherit; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
 .pet-home-hero-ledger { display: grid; grid-template-columns: .75fr 1.35fr 1fr; gap: 1px; overflow: hidden; border: 1px solid rgba(230,189,112,.3); background: #171514; border-color: rgb(184 151 90 / 46%); color: #f4efe4; }
 .pet-home-hero-ledger > div { display: grid; align-content: center; min-width: 0; min-height: 104px; background: #171514; padding: .85rem .9rem; border-color: rgb(184 151 90 / 46%); color: #f4efe4; }
-.pet-home-hero-ledger span { color: #7f98a4; font-size: .58rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+.pet-home-hero-ledger span { color: #7f98a4; font-size: 11px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
 .pet-home-hero-ledger strong { margin-top: .25rem; overflow: hidden; color: #fff1c8; font: 400 clamp(.9rem,1.7vw,1.35rem)/1.08 var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
-.pet-home-hero-ledger small { margin-top: .25rem; color: #8fa7b5; font-size: .62rem; }
+.pet-home-hero-ledger small { margin-top: .25rem; color: #8fa7b5; font-size: 12px; }
 
 @container pet-home-screen (max-width: 760px) {
     .pet-home-hero {
@@ -69,9 +69,9 @@
 
 .pet-home-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-width: 0; min-height: 128px; border: 1px solid rgba(178, 210, 229, .1); color: #f4efe4; background: #26221d; padding: .55rem .4rem; text-align: center; transition: color .16s ease,background .16s ease,border-color .16s ease,transform .16s ease; border-color: rgb(184 151 90 / 46%); border-radius: 0; box-shadow: none; }
 .pet-home-tab-art { display: block; flex: 0 0 72px; width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 6px 7px rgba(0, 0, 0, .55)); transition: transform .2s ease, filter .2s ease; }
-.pet-home-tab-copy { display: grid; justify-items: center; min-width: 0; gap: .12rem; }
-.pet-home-tab-label { min-width: 0; color: inherit; font-size: .95rem; font-weight: 850; line-height: 1.15; }
-.pet-home-tab-detail { color: #cfc9c0; font-size: .69rem; line-height: 1.2; white-space: nowrap; }
+.pet-home-tab-copy { display: grid; justify-items: center; min-width: 0; max-width: 100%; gap: .12rem; }
+.pet-home-tab-label { min-width: 0; max-width: 100%; white-space: normal; color: inherit; font-size: .95rem; font-weight: 850; line-height: 1.15; }
+.pet-home-tab-detail { color: #cfc9c0; font-size: 12px; line-height: 1.2; white-space: normal; text-wrap: balance; }
 @media (hover: hover) {
     .pet-home-tabs button:hover { color: #fff1d0; border-color: rgba(230, 189, 112, .42); background: var(--sj-surface-high); transform: translateY(-2px); }
     .pet-home-tabs button:hover .pet-home-tab-art { transform: translateY(-3px) scale(1.05); filter: drop-shadow(0 9px 10px rgba(0, 0, 0, .65)); }
@@ -86,7 +86,7 @@
 .pet-yard-screen .pet-yard-header .pet-yard-return { display: inline-flex; align-items: center; gap: .65rem; min-height: 52px; border-radius: var(--r-sm) !important; padding: .48rem .75rem !important; }
 .pet-yard-return > span:first-child { display: grid; place-items: center; width: 30px; height: 30px; color: #d0b17b; font-size: 1rem; font-weight: 900; }
 .pet-yard-return > span:last-child { display: grid; gap: .08rem; text-align: left; }
-.pet-yard-return small { color: #778d9a; font-size: .54rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+.pet-yard-return small { color: #778d9a; font-size: 11px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
 .pet-yard-return strong { max-width: 180px; overflow: hidden; color: #f4e2b5; font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
 .pet-yard-screen .pet-yard-header { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; }
 .pet-yard-title { min-width: 0; }
@@ -172,7 +172,6 @@
 .egg-stage span { display: inline-flex; align-items: center; gap: .35rem; color: var(--home-gold); font-weight: 800; }
 @keyframes egg-breathe { 50% { transform: translateY(-6px) scale(1.02); filter: drop-shadow(0 0 34px rgba(117,217,190,.45)); } }
 .pet-home-message { width: fit-content; margin: .5rem auto; border: 1px solid rgba(240,143,115,.35); border-radius: var(--r-sm); color: #ffd2c4; background: rgba(93,37,31,.55); padding: .6rem .8rem; }
-.pet-yard-screen .pet-trait-tag--apex { border-color: rgba(246,211,123,.72); color: #fff1b7; background: var(--sj-surface); }
 .pet-yard-screen .pet-trait-display--apex { border-color: rgba(246,211,123,.5); background: var(--sj-surface); }
 .pet-yard-screen .pet-trait-display--apex strong { color: #ffe29a; }
 .pet-home-empty { display: grid; place-items: center; gap: .35rem; min-height: 250px; color: #f4efe4; }
@@ -311,8 +310,8 @@
     .pet-home-back strong { max-width: 230px; }
     .pet-home-hero-ledger { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .pet-home-hero-ledger > div { min-height: 68px; padding: .6rem .7rem; }
-    .pet-home-hero-ledger span { color: #a8bdc7; font-size: .65rem; }
-    .pet-home-hero-ledger small { color: #b1c2c9; font-size: .68rem; }
+    .pet-home-hero-ledger span { color: #a8bdc7; }
+    .pet-home-hero-ledger small { color: #b1c2c9; }
     .pet-home-hero-ledger > div:last-child { grid-column: 1 / -1; }
     .pet-home-tabs { grid-template-columns: repeat(5,minmax(0,1fr)); gap: .2rem; overflow: visible; width: calc(100% - 1rem); padding: .3rem; }
     .pet-home-tabs button { gap: .12rem; min-height: 76px; padding: .28rem .08rem; }

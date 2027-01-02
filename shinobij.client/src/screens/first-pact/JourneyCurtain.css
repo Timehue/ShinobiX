@@ -1,0 +1,30 @@
+/* It covers the map, the arena (2000) and the seal overlay (2201), and stays under sign-in. */
+.journey-curtain {
+    --ink-cover: 420ms; --ink-reveal: 420ms; --fade-cover: 160ms; --fade-reveal: 220ms;
+    /* The painting is 1536 by 720 with torn edges. Its solid heart is 910 by 390, centred on 843,379.
+       This wide, and placed by that heart, it leaves no gap on any screen. */
+    --sweep: max(169vw,394dvh);
+    position: fixed; inset: 0; z-index: 2210; display: none; overflow: hidden;
+    width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+    background: transparent;
+    &:is([data-step=ready],[data-step=covering],[data-step=covered],[data-step=lifting]) { display: block; }
+    &[data-kind=fade] {
+        background: #0f0c09; opacity: 0;
+        img { display: none; }
+        &:is([data-step=covering],[data-step=covered]) { opacity: 1; transition: opacity var(--fade-cover) ease-in; }
+        &[data-step=lifting] { transition: opacity var(--fade-reveal) ease-out; }
+    }
+    img {
+        position: absolute; top: 50%; left: 50%; width: var(--sweep); max-width: none; height: calc(var(--sweep)*.46875);
+        margin: calc(var(--sweep)*-.2467) 0 0 calc(var(--sweep)*-.5488);
+        /* Just off the left edge, so no time is lost sweeping in from further out. */
+        translate: calc(-45.2% - 50vw); will-change: translate;
+    }
+    &[data-kind=ink] {
+        &:is([data-step=covering],[data-step=covered]) img { translate: 0; transition: translate var(--ink-cover) ease-in; }
+        /* The ink is a little thin in places. Once it has landed, nothing may show through it. */
+        &[data-step=covered] { background: #0b0b0c; }
+        &[data-step=lifting] img { translate: calc(54.9% + 50vw); transition: translate var(--ink-reveal) ease-out; }
+    }
+}
+.journey-curtain::backdrop { display: none; }

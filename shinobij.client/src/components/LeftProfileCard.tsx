@@ -1,7 +1,7 @@
 import { AvatarBannerFrame } from "./AvatarBannerFrame";
 import { SmallPortrait } from "./SmallPortrait";
 import { useSharedNow } from "../lib/use-shared-now";
-import { exploreActionsToday, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT } from '../../../shared/resource-gathering';
+import { exploreActionsToday, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITIES, RESOURCE_ACTIVITY_INFO } from '../../../shared/resource-gathering';
 import { petTrainingOptions } from "../data/pet-config";
 import { getActiveAuraSphereBonuses } from "../lib/aura-sphere";
 import { dailyMissionsCompleted, dailyHuntsCompleted, dailyHuntCap } from "../lib/character-progress";
@@ -43,6 +43,7 @@ import { DAILY_MISSION_LIMIT, MAX_LEVEL } from "../constants/game";
 import { formatPetTimer } from "../lib/utils";
 import { petDisplayName } from "../lib/pet";
 import { GameIcon, ShinobiCurrencyIcon } from "./icons/GameIcon";
+import { GameArtIcon } from "./GameArtIcon";
 import type { ShinobiCurrencyIconName } from "./icons/GameIcon";
 import { DailyBriefingModal } from "./DailyBriefingModal";
 import { RankUpCelebration } from "./RankUpCelebration";
@@ -90,7 +91,7 @@ export const LeftProfileCard = memo(function LeftProfileCard({
     mobileShell = false,
 }: ProfileCardProps & { beginDailyLogin: DailyLoginCommitFactory; storyActive: boolean; mobileShell?: boolean }) {
     return (
-        <aside className="left-profile-card">
+        <aside className="left-profile-card" aria-label="Player status">
             {/* Daily Briefing — once-per-day login notice board. Self-gating
                 (level 5+, once per UTC day) and portal-rendered to <body>, so it
                 appears full-screen on desktop AND mobile even though this host
@@ -124,6 +125,16 @@ export const LeftProfileCard = memo(function LeftProfileCard({
         </aside>
     );
 });
+
+function ProfileVital({ label, value, max }: { label: "HP" | "Chakra" | "Stamina"; value: number; max: number }) {
+    const percent = Math.min(100, Math.max(0, value / Math.max(1, max) * 100));
+    return (
+        <div className="left-profile-stat" data-vital={label} title={`${label} ${formatExact(value)}/${formatExact(max)}`}>
+            <span>{label} </span><strong>{value}/{max}</strong>
+            <i aria-hidden="true" style={{ width: `${percent}%` }} />
+        </div>
+    );
+}
 
 // The card's visual body — avatar/name/rank/vitals/core currencies/daily-caps/XP/
 // timers. Shared verbatim between the desktop left rail (LeftProfileCard) and
@@ -164,6 +175,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                     <button
                         className={`left-profile-avatar ${getActiveAuraSphereBonuses(character).avatarAura ? "aura-sphere-avatar" : ""}`}
                         onClick={() => setScreen("profile")}
+                        aria-label="View character profile"
                         title="View character profile"
                     >
                         <SmallPortrait src={avatarSrc} name={character.accountName || character.name} loading="eager"
@@ -179,11 +191,11 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                     <RankBadge rating={character.rankedRating ?? 1000} showRating size="xs" />
                 </div>
             )}
-            <div className="left-profile-stat" title={`HP ${formatExact(shownHp)}/${formatExact(character.maxHp)}`}>HP {shownHp}/{character.maxHp}</div>
-            <div className="left-profile-stat">Chakra {character.chakra}/{character.maxChakra}</div>
-            <div className="left-profile-stat">Stamina {character.stamina}/{character.maxStamina}</div>
-            <div className="left-profile-stat">Sector {currentSector}</div>
-            {!isCoastSector(currentSector) && <div className="left-profile-stat">Weather <SectorSkyForecast sector={currentSector} biome={currentBiome} variant="name" /></div>}
+            <ProfileVital label="HP" value={shownHp} max={character.maxHp} />
+            <ProfileVital label="Chakra" value={character.chakra} max={character.maxChakra} />
+            <ProfileVital label="Stamina" value={character.stamina} max={character.maxStamina} />
+            <div className="left-profile-stat">Sector <strong>{currentSector}</strong></div>
+            {!isCoastSector(currentSector) && <div className="left-profile-stat">Weather <strong><SectorSkyForecast sector={currentSector} biome={currentBiome} variant="name" /></strong></div>}
 
             {/* Core currencies — bloodline materials live on the character page. */}
             <div className="left-currencies">
@@ -213,11 +225,10 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                         <span className="left-caps-label"><GameIcon name="scroll" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--gold-400)" }} />Missions</span>
                         <span className="left-caps-value" style={{ color: dailyMissionsCompleted(character) >= DAILY_MISSION_LIMIT ? "var(--danger)" : "var(--gold-400)" }}>{dailyMissionsCompleted(character)}/{DAILY_MISSION_LIMIT}</span>
                     </div>
-                    {(['mining', 'fishing', 'harvesting'] as const).map(activity => {
+                    {RESOURCE_ACTIVITIES.map(activity => {
                         const used = resourceAttemptsToday(character, activity, now);
-                        const label = activity === 'mining' ? 'Mining' : activity === 'fishing' ? 'Fishing' : 'Harvesting';
-                        return <div key={activity} className="left-caps-cell" style={activity === 'harvesting' ? { gridColumn: "1 / -1" } : undefined} title={`50 ${activity} attempts per UTC day`}>
-                            <span className="left-caps-label"><GameIcon name={activity === 'mining' ? 'pickaxe' : activity === 'fishing' ? 'fish' : 'kama'} size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--gold-400)" }} />{label}</span>
+                        return <div key={activity} className="left-caps-cell" title={`${DAILY_RESOURCE_ATTEMPT_LIMIT} ${activity} attempts per UTC day`}>
+                            <span className="left-caps-label"><GameArtIcon kind={activity} size={13} />{RESOURCE_ACTIVITY_INFO[activity].skill}</span>
                             <span className="left-caps-value" style={{ color: used >= DAILY_RESOURCE_ATTEMPT_LIMIT ? "var(--danger)" : "var(--gold-400)" }}>{used}/{DAILY_RESOURCE_ATTEMPT_LIMIT}</span>
                         </div>;
                     })}
@@ -229,9 +240,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                         <span className="left-caps-label"><GameIcon name="clock" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--text-dim)" }} />Reset In</span>
                         <span className="left-caps-value" style={{ color: "var(--text-dim)" }}>{(() => { const date = new Date(now); const ms = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1)).getTime() - now; const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); const s = Math.floor((ms % 60000) / 1000); return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`; })()}</span>
                     </div>
-                    {/* Last and full-width: the name is too long for a half-width
-                        cell in the desktop rail. */}
-                    <div className="left-caps-cell" style={{ gridColumn: "1 / -1" }} title="Sealed crates bought from the Broker at the Sunscar Festival today">
+                    <div className="left-caps-cell" title="Sealed crates bought from the Broker at the Sunscar Festival today">
                         <span className="left-caps-label"><GameIcon name="gift" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--sj-gold-bright)" }} />Sealed Crates</span>
                         <span className="left-caps-value" style={{ color: (sealedCrates ?? 0) >= BLACK_MARKET_DAILY_CAP ? "var(--danger)" : "var(--sj-gold-bright)" }}>{sealedCrates ?? "–"}/{BLACK_MARKET_DAILY_CAP}</span>
                     </div>

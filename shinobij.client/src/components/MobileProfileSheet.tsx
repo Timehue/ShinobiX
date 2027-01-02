@@ -25,6 +25,7 @@ import { GiNinjaHeroicStance } from "./icons/LightweightGameIcons";
 export const MobileProfileSheet = memo(function MobileProfileSheet({
     open,
     onClose,
+    triggerRef,
     character,
     updateCharacter,
     currentSector,
@@ -35,6 +36,7 @@ export const MobileProfileSheet = memo(function MobileProfileSheet({
 }: {
     open: boolean;
     onClose: () => void;
+    triggerRef: React.RefObject<HTMLButtonElement | null>;
     character: Character;
     updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>;
     currentSector: number;
@@ -44,13 +46,13 @@ export const MobileProfileSheet = memo(function MobileProfileSheet({
     activeJutsuTraining: ActiveJutsuTraining | null;
 }) {
     const dialogRef = useRef<HTMLDivElement>(null);
-    const previousFocusRef = useRef<HTMLElement | null>(null);
     // Lock the body scroll behind the sheet and close on Escape — mirrors the
     // bottom-menu overlay (MobileNav) and the GameAlert modal pattern.
     useBodyScrollLock(open);
     useEffect(() => {
         if (!open) return;
-        previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        // autoFocus has already moved focus into this portal by the time effects run.
+        const trigger = triggerRef.current;
         const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
             if (e.key !== "Tab") return;
@@ -64,15 +66,16 @@ export const MobileProfileSheet = memo(function MobileProfileSheet({
         document.addEventListener("keydown", onKey);
         return () => {
             document.removeEventListener("keydown", onKey);
-            previousFocusRef.current?.focus();
+            if (document.activeElement === document.body) trigger?.focus({ preventScroll: true });
         };
-    }, [open, onClose]);
+    }, [open, onClose, triggerRef]);
 
     if (!open) return null;
 
     return createPortal(
         <div
             className="mobile-profile-sheet-overlay"
+            data-village={character.village}
             role="dialog"
             aria-modal="true"
             aria-label="Your shinobi"

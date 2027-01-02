@@ -90,7 +90,7 @@ export function CreatorPanelSelect({ label, options, selectedId, onSelect, optio
     const [previewId, setPreviewId] = useState<string | null>(null);
     const openId = previewId ?? selectedId;
     return (
-        <div className={`cc-panels${tall ? " is-tall" : ""}`} aria-label={label} onMouseLeave={() => setPreviewId(null)}>
+        <div className={`cc-panels${tall ? " is-tall" : ""}`} role="group" aria-label={label} onMouseLeave={() => setPreviewId(null)}>
             {/* Warps the blood in a painting so its tendrils writhe. */}
             <svg className="cc-panel-defs" width="0" height="0" aria-hidden="true" focusable="false">
                 <filter id="cc-panel-warp" x="-5%" y="-5%" width="110%" height="110%">

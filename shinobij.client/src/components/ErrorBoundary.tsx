@@ -8,7 +8,7 @@
  *
  * Behaviour:
  *   • Render error  → themed "Something went wrong" card with a Reload button.
- *   • Chunk-load error (stale deploy) → ONE automatic reload to pull the fresh
+ *   • Chunk-load error (missing or interrupted download) → ONE automatic reload to pull the fresh
  *     index.html + hashed chunks, at most once per tab per few minutes (see
  *     lib/chunk-load-recovery) so it can never loop. If the reload doesn't
  *     help, the card is shown.
@@ -17,7 +17,8 @@
  * is the thing that failed to load.
  */
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { RecoveryActions } from "./RecoveryActions";
+import { JourneySeal } from "./JourneySeal";
+import { RecoveryActions, RecoveryMessage } from "./RecoveryActions";
 import { reportError } from "../lib/sentry";
 import {
     isChunkLoadError,
@@ -46,9 +47,8 @@ export class ErrorBoundary extends Component<Props, State> {
     componentDidCatch(error: Error, info: ErrorInfo): void {
         console.error("[ErrorBoundary]", error, info?.componentStack);
         if (isChunkLoadError(error)) {
-            // Benign: a stale deploy left this tab pointing at 404'd chunk URLs.
-            // Auto-reload once to pull the fresh build; do NOT report it — it's
-            // expected churn, not a bug, and would only burn the event quota.
+            // A fresh document can resolve an old asset URL. A failed request
+            // alone cannot tell us whether the game was updated.
             reloadOnceForChunkLoadError(error);
             return;
         }
@@ -78,58 +78,39 @@ export class ErrorBoundary extends Component<Props, State> {
                     inset: 0,
                     zIndex: 2147483647,
                     display: "flex",
-                    alignItems: "center",
+                    alignItems: "safe center",
                     justifyContent: "center",
-                    padding: "24px",
-                    background:
-                        "radial-gradient(ellipse at center, rgba(2,6,23,0.92), rgba(2,6,23,0.98))",
-                    color: "var(--slate-200)",
-                    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+                    overflowY: "auto",
+                    scrollPaddingBlock: 14,
+                    padding: "max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))",
+                    background: "radial-gradient(ellipse at center, #2c2117, #100e0c)",
+                    color: "var(--paper, #f8ead2)",
+                    fontFamily: "var(--font-body, system-ui, sans-serif)",
                 }}
             >
                 <div
+                    className="recovery-shell"
+                    onFocus={event => event.target.scrollIntoView({ block: "nearest", behavior: "instant" })}
                     style={{
                         maxWidth: 440,
                         width: "100%",
                         textAlign: "center",
-                        background: "#0b1120",
+                        boxSizing: "border-box",
+                        overflowWrap: "anywhere",
+                        background: "#1c1713",
                         border: "1px solid rgba(230, 196, 119, 0.35)",
-                        borderRadius: 14,
-                        padding: "28px 24px",
+                        padding: "clamp(16px, 4vw, 28px)",
                         boxShadow: "0 18px 60px rgba(0,0,0,0.6)",
                     }}
                 >
-                    <div style={{ fontSize: 34, marginBottom: 10 }} aria-hidden>
-                        忍
-                    </div>
-                    <h1 style={{ fontSize: 20, color: "var(--gold)", margin: "0 0 8px" }}>
-                        {chunk ? "A new version is available" : "Something went wrong"}
+                    <JourneySeal />
+                    <h1 style={{ font: "600 22px/1.25 var(--font-display, Georgia, serif)", color: "#f2d498", margin: "10px 0 8px" }}>
+                        {chunk ? "Loading interrupted" : "Something went wrong"}
                     </h1>
-                    <p style={{ fontSize: 14, lineHeight: 1.5, color: "var(--text-dim)", margin: "0 0 20px" }}>
-                        {/* Never claim progress is saved: this boundary cannot know
-                            whether the last autosave landed (see ScreenErrorBoundary). */}
-                        {chunk
-                            ? "The game was updated while you were playing. Reload to get the latest version. Anything since your last autosave may not have been stored."
-                            : "An unexpected error interrupted the game. Reloading usually fixes it. Anything since your last autosave may not have been stored."}
+                    <p style={{ fontSize: 15, lineHeight: 1.5, color: "var(--text-dim, #d8cdb9)", margin: "0 0 20px" }}>
+                        <RecoveryMessage loadFailed={chunk} />
                     </p>
-                    <RecoveryActions compact />
-                    <button
-                        type="button"
-                        onClick={this.reload}
-                        style={{
-                            cursor: "pointer",
-                            marginTop: 12,
-                            background: "transparent",
-                            color: "var(--slate-300)",
-                            fontWeight: 700,
-                            fontSize: 13,
-                            border: "1px solid rgba(148,163,184,0.35)",
-                            borderRadius: 10,
-                            padding: "9px 18px",
-                        }}
-                    >
-                        Reload the game
-                    </button>
+                    <RecoveryActions compact onReload={this.reload} />
                 </div>
             </div>
         );

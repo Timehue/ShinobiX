@@ -24,6 +24,11 @@ export function setSectorTravelIntent(playerName: string, sector: number) {
     pendingSectorTravel = owner && isPlayableWildSector(sector) ? { owner, sector } : null;
 }
 
+/** Whether a trip is waiting for the World Map to start it. Reads without consuming. */
+export function hasSectorTravelIntent(playerName: string): boolean {
+    return pendingSectorTravel !== null && pendingSectorTravel.owner === playerName.trim().toLowerCase();
+}
+
 export function takeSectorTravelIntent(playerName: string): number | null {
     const intent = pendingSectorTravel;
     pendingSectorTravel = null;

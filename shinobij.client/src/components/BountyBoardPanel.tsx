@@ -74,8 +74,8 @@ export function BountyBoardPanel({
 
             {!canPlaceBounty && <p className="hint">Placing bounties unlocks at Jonin rank. You can still view the board.</p>}
 
-            <label>Target Player</label>
-            <input
+            <label htmlFor="bounty-target">Target Player</label>
+            <input id="bounty-target"
                 list="arena-bounty-target-options"
                 value={bountyTarget}
                 onChange={(e) => setBountyTarget(e.target.value)}
@@ -87,8 +87,8 @@ export function BountyBoardPanel({
                     .map((p) => <option key={p.name} value={p.name} />)}
             </datalist>
 
-            <label>Bounty (ryo)</label>
-            <input
+            <label htmlFor="bounty-ryo">Bounty (ryo)</label>
+            <input id="bounty-ryo"
                 type="number"
                 min={1000}
                 step={1000}

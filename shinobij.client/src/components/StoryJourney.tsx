@@ -137,7 +137,7 @@ function StoryJourneyContent({ character, onReturnToVillage, onResumeStory, shar
                                 type="button"
                                 className="story-archive-toggle"
                                 aria-expanded={open}
-                                aria-controls={panelId}
+                                aria-controls={open ? panelId : undefined}
                                 onClick={() => setOpenId(open ? null : entry.id)}
                             >
                                 <span className="story-archive-icon" aria-hidden="true"><DataIcon value={entry.icon} size={18} /></span>

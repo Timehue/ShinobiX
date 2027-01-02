@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearSectorReopen, consumeReloadIntoSector, peekReloadIntoSector, setSectorReopen, setSectorTravelIntent, takeSectorReopen, takeSectorTravelIntent, worldMapReopenTarget } from "./sector-return";
+import { clearSectorReopen, consumeReloadIntoSector, peekReloadIntoSector, setSectorReopen, hasSectorTravelIntent, setSectorTravelIntent, takeSectorReopen, takeSectorTravelIntent, worldMapReopenTarget } from "./sector-return";
 
 test("the reload signal can be peeked without consuming it, and is gone once consumed", () => {
     // Under node there is no navigation timing entry, so both reads false —
@@ -42,7 +42,10 @@ test("an explicit raid destination survives App reopening the player's current s
     setSectorTravelIntent("Rill", 57);
     setSectorReopen(worldMapReopenTarget("logbook", 12));
     assert.equal(takeSectorReopen(), 12);
+    assert.equal(hasSectorTravelIntent("Other"), false);
+    assert.equal(hasSectorTravelIntent("rill"), true, "looking does not consume the trip");
     assert.equal(takeSectorTravelIntent("rill"), 57);
+    assert.equal(hasSectorTravelIntent("rill"), false);
     assert.equal(takeSectorTravelIntent("rill"), null, "travel is consumed once");
 });
 

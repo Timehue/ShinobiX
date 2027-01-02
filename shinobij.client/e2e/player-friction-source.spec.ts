@@ -39,6 +39,7 @@ test('ready Scorpion race keeps Start and Graphics reachable; clock starts and p
 });
 
 test('world toast expires despite 10 parent renders per second and has a keyboard close', async ({ page }, info) => {
+    await page.clock.install();
     await page.goto('/e2e/fixtures/player-friction.html?toast');
     await expect(page.getByRole('status')).toContainText('The trail closes');
     const dismiss = page.getByRole('button', { name: 'Dismiss world update' });
@@ -52,8 +53,20 @@ test('world toast expires despite 10 parent renders per second and has a keyboar
     await expect(dismiss).toHaveCount(0, { timeout: 8500 });
     await page.getByRole('button', { name: 'Show update' }).click();
     await dismiss.focus();
+    await page.clock.fastForward(8000);
+    await expect(dismiss).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(dismiss).toHaveCount(0);
+
+    if (info.project.name === 'chromium-desktop') {
+        await page.getByRole('button', { name: 'Show update' }).click();
+        await dismiss.hover();
+        await page.clock.fastForward(8000);
+        await expect(dismiss).toBeVisible();
+        await page.mouse.move(0, 0);
+        await page.clock.fastForward(8000);
+        await expect(dismiss).toHaveCount(0);
+    }
 });
 
 test('Guild gates level 30 contracts at level 16 and explains independent rank and quota', async ({ page }, info) => {

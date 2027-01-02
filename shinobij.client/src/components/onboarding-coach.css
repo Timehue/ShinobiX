@@ -4,6 +4,27 @@
    bar. The fixed-position wrapper keeps the .onboarding-coach-banner class so
    index.css's mobile bottom-nav clearance override still applies. */
 
+.ui-modal-card.academy-choice { max-width: 460px; text-align: center; }
+.ui-modal-card.academy-choice--skip { max-width: 380px; }
+.academy-choice .ui-modal-body { scrollbar-gutter: auto; }
+.academy-choice .card { margin: 0; }
+.academy-choice h2 { margin-top: 0; }
+.academy-choice p { line-height: 1.5; }
+.academy-choice .start-primary-btn { width: 100%; }
+.academy-choice .academy-choice-skip {
+    margin-top: 6px;
+    min-height: 36px;
+    background: none;
+    border: none;
+    color: var(--slate-300);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-size: 13px;
+}
+@media (any-pointer: coarse) {
+    .academy-choice .academy-choice-skip { min-height: 48px; }
+}
+
 .coach-guide {
     display: flex;
     align-items: flex-end;
@@ -223,7 +244,7 @@ body.coach-banner-open .game-toast-stack {
     border-radius: 999px;
     background: var(--sj-gold-bright);
     color: #111827;
-    font: 900 9px/1.15 "Source Sans 3", system-ui, sans-serif;
+    font: 900 9px/1.15 "SJ Sans", system-ui, sans-serif;
     letter-spacing: 0.75px;
     text-transform: uppercase;
     pointer-events: none;

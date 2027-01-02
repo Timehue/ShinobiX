@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { ELEMENT_TINT, elementCrest, KIND_FAMILY } from './presentation-tokens';
 import {
     type ShowdownIconName,
@@ -7,7 +8,7 @@ import {
     type ShowdownPetView,
 } from "../../lib/pet-showdown-api";
 import {
-    SHOWDOWN_ELEMENT_BEATS,
+    SHOWDOWN_ELEMENT_BEATS, showdownGaugePercent,
 } from "../../../../shared/pet-showdown-contract";
 
 const STATUS_GLYPH: Record<string, ShowdownIconName> = {
@@ -65,7 +66,7 @@ function Num({ cur, max, pct }: { cur: number; max: number; pct?: boolean }) {
     const safeMax = Math.max(1, Math.round(max));
     const safeCur = Math.max(0, Math.round(cur));
     if (pct) {
-        return <span className="sd-num pct">{Math.round((safeCur / safeMax) * 100)}<i>%</i></span>;
+        return <span className="sd-num pct">{showdownGaugePercent(safeCur, safeMax)}<i>%</i></span>;
     }
     return <span className="sd-num">{safeCur}<i>/{safeMax}</i></span>;
 }
@@ -123,7 +124,7 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
             </span>
             <span className="showdown-plate-body">
                 <span className="showdown-plate-title">
-                    <span className="showdown-plate-name">{pet.name}</span>
+                    <span className="showdown-plate-name" title={pet.name}>{pet.name}</span>
                     <span className="showdown-plate-lv">Lv{pet.level}</span>
                     <span className="showdown-plate-elem" style={{ color: tint }}>
                         <ShowdownIcon name={elementCrest(pet.element)} size={14} title={pet.element} />
@@ -190,7 +191,7 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
                         publishing it once spent, so no client bookkeeping. */}
                     {side === "player" && pet.consumableName && <span className="showdown-kit-chip consum" title="Battle item (one use)">{pet.consumableName}</span>}
                     {d.statuses.map((s) => (
-                        <span key={s.kind} className={`showdown-status-pip fam-${KIND_FAMILY[s.kind] ?? "ctl"}`} title={statusTitle(s)} aria-label={statusTitle(s)}>
+                        <span key={s.kind} className={`showdown-status-pip fam-${KIND_FAMILY[s.kind] ?? "ctl"}`} title={statusTitle(s)} role="img" aria-label={statusTitle(s)}>
                             <ShowdownIcon name={STATUS_GLYPH[s.kind] ?? "mark"} size={12} />
                             <span className="showdown-status-label">{(STATUS_TITLE[s.kind] ?? s.kind).split(":")[0]}</span>
                             <b>{s.rounds}</b>
@@ -230,8 +231,24 @@ function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, 
     // all the opponent has earned. The count survives as pips.
     const benchHidden = pets.filter((pet) => (benchedIds?.has(pet.id) ?? false)
         && !(benchPicking && side === "player"));
+    // Static plates normally skip Tab. When the team overflows, the row itself
+    // receives arrow keys so every companion can be inspected before targeting.
+    const rowRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const row = rowRef.current;
+        if (!row) return;
+        const sync = () => {
+            row.tabIndex = row.scrollWidth > row.clientWidth + 1 ? 0 : -1;
+        };
+        sync();
+        const observer = new ResizeObserver(sync);
+        observer.observe(row);
+        for (const plate of row.children) observer.observe(plate);
+        return () => observer.disconnect();
+    }, [pets.length, benchHidden.length, targeting, benchPicking]);
     return (
-        <div className={`showdown-team-panel ${side}`}>
+        <div ref={rowRef} className={`showdown-team-panel ${side}`} role="group"
+            aria-label={side === "player" ? "Your companions" : "Opposing companions"}>
             {pets.map((pet) => {
                 const d = display[pet.id] ?? { hp: pet.hp, stamina: pet.stamina, meter: pet.meter, ko: pet.ko, guarding: pet.guarding, statuses: pet.statuses };
                 const benched = benchedIds?.has(pet.id) ?? false;
@@ -259,7 +276,7 @@ function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, 
                 <span
                     className="showdown-reserve-pips"
                     title={side === "player" ? "Reserves. Press Switch to send one in." : "Enemy reserves"}
-                    aria-label={`${benchHidden.length} reserve${benchHidden.length > 1 ? "s" : ""} waiting`}
+                    role="img" aria-label={`${benchHidden.length} reserve${benchHidden.length > 1 ? "s" : ""} waiting`}
                 >
                     {benchHidden.map((pet) => <i key={pet.id} className={(display[pet.id]?.ko ?? pet.ko) ? "down" : ""} aria-hidden="true" />)}
                 </span>

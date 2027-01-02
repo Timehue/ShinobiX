@@ -86,8 +86,10 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
     }, [invite, code, send, battleId]);
 
     const self = room?.members.find(m => m.self);
-    const picking = (type: 'answer' | 'signal') => <div className="seal-relay-signs">
+    const picking = (type: 'answer' | 'signal') => <div className="seal-relay-signs" role="group"
+        aria-label={type === 'signal' ? 'Send your clue' : 'Answer the received sign'}>
         {SEAL_RING.map((label, i) => <button key={label} aria-label={(type === 'answer' ? 'Choose ' : 'Send ') + label}
+            data-received={type === 'answer' && room?.message === i}
             aria-pressed={type === 'signal' ? room?.sent === i : undefined} disabled={pending || (type === 'answer' && (room?.message == null || self?.ready))}
             onClick={() => void send(type, i)}>
             <img src={`/underground/seal-${label.toLowerCase()}-v1.webp`} alt="" width={40} height={40} />
@@ -142,13 +144,18 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
                 </> : <p>Waiting for the host to begin.</p>
             : room.round <= 3 ? <>
                 <strong>Seal {room.round} of 3</strong>
-                <p>Read the signs left to right, wrapping at the ends.</p>
+                <p>The signs form a ring. Right from Pine is Rain. Left from Rain is Pine.</p>
                 <p>Send to {room.to} · {room.clue}</p>
                 {picking('signal')}
                 {room.sent != null && <p>Sent {SEAL_RING[room.sent]} to {room.to}.</p>}
-                <p aria-live="polite">{room.message == null ? 'Waiting for ' + room.from : room.from + ' sent ' + SEAL_RING[room.message] + '. ' +
-                    (room.shift ? 'Move ' + Math.abs(room.shift) + (room.shift < 0 ? ' left.' : ' right.') : 'Match that sign.')}</p>
-                {self?.ready ? <p>Locked in. Waiting for the party.</p> : picking('answer')}
+                <p className="seal-relay-answer" aria-live="polite"><strong>Your answer</strong> · {self?.ready
+                    ? 'Locked in. Waiting for the party.'
+                    : room.message == null
+                    ? 'Waiting for ' + room.from + ' to send a sign.'
+                    : room.from + ' sent ' + SEAL_RING[room.message] + '. ' + (room.shift
+                        ? 'Count ' + Math.abs(room.shift) + (room.shift < 0 ? ' left' : ' right') + ' from the marked sign, starting with its neighbor.'
+                        : 'Choose that same sign below.')}</p>
+                {!self?.ready && picking('answer')}
             </> : room.claimed ? <p>Seal restored. {dungeon ? 'The passage is open.' : 'Your ward has been applied.'}</p>
                 : <button disabled={pending} onClick={() => void send('claim')}>{dungeon ? 'Open passage' : 'Ward off hunters'}</button>}
             {room.round < 4 && room.members.some(m => m.away) && <button disabled={pending} onClick={() => void send('reset')}>Release away seats</button>}

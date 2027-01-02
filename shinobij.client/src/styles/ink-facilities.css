@@ -45,7 +45,7 @@
   }
   .app-shell:not(.screen-start) .facility-hero::before { filter: saturate(.5) brightness(.85) !important; }
   .app-shell:not(.screen-start) .facility-hero--town-hall::before { background-image: url("/ui/menu-v1/townHall-896.webp") !important; filter: none !important; }
-  .app-shell:not(.screen-start) .facility-hero::after { background: rgb(14 13 13 / 48%) !important; }
+  .app-shell:not(.screen-start) .facility-hero::after { background: rgb(14 13 13 / 57%) !important; }
   .app-shell:not(.screen-start) :is(.central-destination-header, .mh-header, .jutsu-hall-hero, .clan-create-hero,
         .training-guide-panel, .story-hall-heading) {
     background: linear-gradient(98deg, #100e0def 2%, #110d09a8 55%, #13100c52),
@@ -59,7 +59,8 @@
     .app-shell:not(.screen-start) .training-guide-panel { --heading-art: url("/creator/gate.webp"); }
   .app-shell:not(.screen-start) .clan-create-hero { --heading-art: url("/landing/card-clan.webp"); }
   .app-shell:not(.screen-start) .story-hall-heading { --heading-art: url("/ui/menu-v1/fieldManual-896.webp"); }
-  .app-shell:not(.screen-start) :is(.ph-hero-art, .central-card-art, .echoes-hero-art) { filter: saturate(.4) !important; }
+  .app-shell:not(.screen-start) :is(.central-card-art, .echoes-hero-art) { filter: saturate(.4) !important; }
+  .app-shell:not(.screen-start) .ph-hero-art { filter: saturate(.4) brightness(.72) !important; }
 
   .app-shell:not(.screen-start) :is(.facility-hero:not(.facility-hero--tavern) > .facility-hero-metrics, .jutsu-hall-stats, .bank-balance-rail, .bloodline-awakening-hero-stats) {
     background: #dac8a4 content-box !important;
@@ -75,7 +76,7 @@
       background: transparent !important;
       text-shadow: none;
     }
-    & :is(dt, small) { color: #70291d !important; font-weight: 700 !important; }
+    & :is(dt, small) { color: #511b12 !important; font-weight: 700 !important; }
   }
   .app-shell:not(.screen-start) :is(.facility-panel, .facility-panel-icon, .facility-currency-input, .bank-interest-callout,
         .bank-wire-preview, .hospital-vitals-card, .hospital-healer-badge, .cafeteria-vitals,
@@ -178,14 +179,18 @@
       text-transform: none !important;
       letter-spacing: .01em !important;
       &::after { box-shadow: none !important; background: none !important; }
-      &:is(.active, .is-active, .pmtab-active, [aria-pressed="true"], [aria-selected="true"], [aria-current="step"]) {
+      &:is(.active, .is-active, .pmtab-active, [aria-pressed="true"], [aria-selected="true"], [aria-current="step"], [aria-current="page"]) {
         border-image: var(--ink-stroke) !important;
-        color: var(--sj-gold-bright) !important;
+        color: #f5dba3 !important;
+        text-decoration: underline;
+        text-decoration-color: var(--sj-gold-bright);
+        text-underline-offset: .25em;
+        text-decoration-thickness: 2px;
       }
       @media (hover: hover) {
         &:hover {
-          border-image: var(--ink-stroke) !important;
-          color: var(--sj-gold-bright) !important;
+          background-color: var(--sj-surface-high) !important;
+          color: var(--sj-text-primary) !important;
         }
       }
     }
@@ -223,7 +228,7 @@
     color: #f4efe4;
     backdrop-filter: none;
   }
-  .app-shell:not(.screen-start) :is(.facility-primary-action, .start-primary-btn, .jutsu-primary-action, .tavern-send-btn, .sx-primary,
+  .app-shell:not(.screen-start) :is(.facility-primary-action, .jutsu-primary-action, .tavern-send-btn, .sx-primary,
         .clan-join-grid .summary-box > button, .screen-messages .courier-send, .rank-up-btn) {
     background: #dabc7b content-box !important;
     border-color: transparent;
@@ -257,6 +262,26 @@
     border-image: var(--sj-ink-brush) / 0 26px !important;
     color: #d0b17b !important;
   }
+}
+
+/* Keep the reason for a locked action legible. The tab icon can still dim. */
+:root .app-shell :is(.bank-interest-callout, .arena-lobby .clan-tabs, .pet-arena-activity-nav) button:disabled {
+  opacity: 1;
+  color: var(--sj-text-muted) !important;
+  cursor: not-allowed;
+}
+
+/* Reserve the gold brush for actions the player can take. */
+:root .cf-panel .cf-card button:disabled,
+:root .app-shell button:is(.hospital-care-panel .facility-primary-action, .courier-send,
+        .tavern-send-btn, .showdown-cta:not(.danger), .rank-up-btn):disabled,
+:root .cvn-root .vn-controls button:disabled {
+  opacity: 1;
+  background: var(--sj-surface-low) content-box !important;
+  border-image: var(--sj-ink-brush) / 0 26px !important;
+  box-shadow: none;
+  color: var(--sj-text-secondary) !important;
+  cursor: not-allowed;
 }
 
 :root {
@@ -301,6 +326,7 @@
   .app-shell .central-hub { background: #171514 !important; border-radius: 0 !important; }
   .app-shell .central-hero::before,
     .app-shell .central-hero::after { background: none !important; }
+  .app-shell .central-hero-eyebrow span { color: #dfc590 !important; }
   .app-shell .central-hero-title { color: #f4efe4 !important; -webkit-text-fill-color: currentColor !important; background: none !important; }
   .app-shell .logbook-priority { background: #61594c url("/ui/menu-v1/world-896.webp") center / cover !important; background-blend-mode: multiply !important; }
   .app-shell .story-archive-list { padding: 20px; background: #dac8a4 content-box !important; border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px; }
@@ -311,6 +337,26 @@
   .app-shell .stat-group .location-button { background: none !important; border-image: var(--ink-stroke) !important; box-shadow: none; }
   .app-shell .stat-group .location-button.selected { background: #dabc7b content-box !important; border-image: var(--gold-stroke) !important; }
   .app-shell .stat-group .location-button.selected :is(span, small) { color: #17120e !important; opacity: 1; }
+  /* A recipe includes what the player spends. Keep it readable before unlocking it. */
+  .app-shell .cafe-recipe-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, 30%)), 1fr));
+    &:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, 45%)), 1fr)); }
+  }
+  .app-shell .cafe-recipe .location-button {
+    display: block !important;
+    min-height: 92px !important;
+    padding: 10px 12px !important;
+    font-size: 14px !important;
+    text-align: left !important;
+    &:disabled { opacity: .76 !important; }
+    & small {
+      display: block;
+      margin-top: 4px;
+      font: 500 13px/1.35 "SJ Sans", sans-serif !important;
+      color: #e1d4bf !important;
+      opacity: 1 !important;
+    }
+  }
   .app-shell :is(#training-ground-title, .logbook-screen > h2, .screen-logbook > .card > h2) .ink-lettering { margin-inline: auto; }
   .app-shell .jutsu-workbench-heading .ink-lettering { height: 36px; }
   .app-shell .mh-tab-panel { padding: 12px 16px; }
@@ -318,13 +364,6 @@
   .app-shell .screen-profile .sic-hero { background: #625b52 var(--banner-scene) center 60% / cover !important; background-blend-mode: multiply !important; }
   .app-shell .profile-dossier-section-summary,
     .app-shell .profile-dossier-section-summary > div { background: #211e1b !important; border-radius: 0 !important; }
-  .screen-hint-dialog .start-primary-btn {
-    background: #dabc7b content-box;
-    border: 0;
-    border-image: var(--gold-stroke);
-    color: #17120e;
-    box-shadow: none;
-  }
   .screen-hint-banner .screen-hint-battle-trigger {
     color: #f4efe4;
     background: #211e1b;
@@ -446,9 +485,6 @@
   :root .app-shell:not(.screen-start) .village-war-heading { --menu-art: url("/ui/menu-v1/towers-512.webp"); }
   :root .app-shell:not(.screen-start) .user-hub-header.menu-painting { gap: 10px; }
   :root .app-shell:not(.screen-start) .user-hub-screen .user-hub-row { gap: 6px; padding: 8px; }
-  :root .app-shell:not(.screen-start) .user-hub-row .user-hub-open { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; }
-  :root .app-shell:not(.screen-start) .user-hub-open .user-hub-status { grid-column: 2; justify-content: start; }
-  :root .app-shell:not(.screen-start) .user-hub-open .user-hub-name { gap: 3px; }
   :root .app-shell:not(.screen-start) .user-hub-open .user-hub-sub { line-height: 1.3; }
 }
 
@@ -499,6 +535,22 @@
   box-shadow: inset 3px 0 0 var(--sj-border-strong);
   background: linear-gradient(90deg, #463522, #251e17) !important;
   border-color: var(--sj-border-strong);
+}
+/* Keep the testing shortcuts compact so the selected editor stays in reach. */
+.app-shell.screen-adminPanel .admin-panel-switcher + .admin-grid {
+  margin-block: 16px;
+}
+.app-shell.screen-adminPanel .admin-panel-switcher + .admin-grid .menu {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  gap: 6px;
+  margin-block: 8px;
+}
+.app-shell.screen-adminPanel .admin-panel-switcher + .admin-grid .menu button {
+  min-height: 48px;
+  padding-inline: 6px;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
 }
 :root .app-shell.screen-adminPanel .admin-panel-heading {
   background: linear-gradient(100deg, #352719, var(--sj-surface) 82%) !important;

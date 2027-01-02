@@ -18,7 +18,7 @@ import { HollowGateAvatar } from "./HollowGateAvatar";
 import { HOLLOW_GATE_STEP_MS } from "./use-hollow-gate-walk";
 import { deepFoe, type DeepRegion } from '../../../../shared/deep-shrine';
 import { questRift, riftCast, riftFoe, type RiftId } from '../../../../shared/rift-guardians';
-import { readRiftPatrol } from '../../lib/rift-patrol';
+import { patrolForecast, readRiftPatrol } from '../../lib/rift-patrol';
 import { deviceCue, deviceInfo } from '../../lib/deep-device';
 import { prisonArt, prisonName } from '../../../../shared/drowned-prison';
 import { ExpeditionActor } from '../../components/underground/ExpeditionActor';
@@ -72,6 +72,7 @@ import { useFissureClock } from '../../lib/use-fissure-clock';
 import { hollowGateArenaFissures, hollowGateFissureState, type HollowGateFissureState } from "../../lib/hollow-gate-arena";
 import { hollowGateBossDisplayName, hollowGateRunMaxFloor } from "../../lib/hollow-gate-variant";
 import { hollowGateClawBackPreview } from "../../lib/hollow-gate-run";
+import { isRiftConditionId, RIFT_CONDITION_BONUS, RIFT_CONDITIONS, riftConditionRule, riftSwiftSteps } from '../../../../shared/rift-conditions';
 import { hollowGateAffixById, hollowGateNextDepthCap } from "../../../../shared/hollow-gate-depth";
 import {
     HOLLOW_GATE_ALPHA_CINEMATIC,
@@ -396,7 +397,10 @@ export function HollowGateShrineView({
     const water = run.wanderers?.[0]?.sluices;
     const device = !run.variant ? run.wanderers?.[0]?.device : undefined;
     const region = device?.region;
-    const tide = water?.current ? 'current' : run.wanderers?.[0]?.beat === 'High water' ? 'high' : 'low';
+    const waterBeat = run.wanderers?.[0]?.beat || watch?.beat;
+    const clock = water || device ? run.wanderers?.[0] : watch;
+    const forecast = watch && clock ? patrolForecast(clock) : [];
+    const tide = water?.current ? 'current' : waterBeat === 'High water' ? 'high' : 'low';
     const guide = rule && pursuitGuides[rule];
     const watchArt = !run.variant ? `depth-${rule}`
         : pursuitForFloor(run.floor, run.variant.id) ? `watch-${run.variant.id}` : undefined;
@@ -496,6 +500,9 @@ export function HollowGateShrineView({
     const ryoAtRisk = lootAtRisk.ryo ?? 0, shardsAtRisk = lootAtRisk.hollowShards ?? 0;
     const isFinalFloor = run.floor >= maxFloor;
     const weeklyAffix = hollowGateAffixById(run.weeklyAffixId);
+    const condition = isRiftConditionId(run.riftConditionId) ? run.riftConditionId : null;
+    const conditionIcon = condition === 'swift' ? <GameArtIcon kind="speed" size={22} />
+        : condition && <img src={`/ui/game-icons/condition-${condition === 'bare' ? 'bare-handed' : condition}.webp`} alt="" width={22} height={22} decoding="async" style={{ verticalAlign: 'middle' }} />;
     const bossCleared = Boolean(run.completed) || run.tiles.some(t => t.kind === "boss" && t.resolved);
     const deepStairCap = isFinalFloor && bossCleared && !run.activeCombat ? hollowGateNextDepthCap({ floorDepth: maxFloor, variantId: run.variant?.id }) : null;
     // "Go deeper" on the victory screen: open the stair once that modal has
@@ -696,6 +703,8 @@ export function HollowGateShrineView({
                                     <div className="hg-resource-belt">
                                         <span className="hg-resource" role="group" aria-label={`Shrine Keys: ${formatExact(run.keys)}`} title={`Shrine Keys: ${formatExact(run.keys)}`}><GameArtIcon kind="key" size={22} /><b>{formatCompact(run.keys)}</b><small>Keys</small></span>
                                         <span className="hg-resource" title="Torch of Reiki"><GameArtIcon kind="elementFire" size={22} /><b>{run.torch}/10</b><small>Torch</small></span>
+                                        {condition && <span className="hg-resource" role="group" data-rift-condition={condition} title={riftConditionRule(condition, maxFloor)} aria-label={`Breach condition: ${riftConditionRule(condition, maxFloor)}`}>{conditionIcon}
+                                            <b>{condition === 'swift' ? `${run.stepVersion ?? 0}/${riftSwiftSteps(maxFloor)}` : RIFT_CONDITIONS.find(entry => entry.id === condition)!.name}</b><small>{condition !== 'swift' ? 'Condition' : (run.stepVersion ?? 0) > riftSwiftSteps(maxFloor) ? 'Too slow' : 'Swift steps'}</small></span>}
                                         <span className="hg-resource" role="group" aria-label={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`} title={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`}><GameArtIcon kind="hollowShard" size={22} /><b>{formatCompact(character.hollowShards)}</b><small>Shards</small></span>
                                         {(ryoAtRisk > 0 || shardsAtRisk > 0) && <span className="hg-resource-risk"
                                             title={`Lost if you die now: ${[ryoAtRisk ? `${formatExact(ryoAtRisk)} ryo` : '', shardsAtRisk ? `${formatExact(shardsAtRisk)} Hollow Shards` : ''].filter(Boolean).join(' · ')}. Sanctify Loot to protect it.`}>
@@ -719,10 +728,18 @@ export function HollowGateShrineView({
                                     <summary>
                                         <strong>{guide[0]}</strong>
                                         {device ? <b>{deviceInfo[device.region][0]} · {device.sites.length - device.used.length}/{device.sites.length} ready</b>
-                                            : water ? <b role="status">{water.current ? `Current · ${water.current} moves left` : `Next step · ${run.wanderers?.[0]?.beat}`} · Gates {water.wheels.length - water.opened.length}/{water.wheels.length}</b>
+                                            : water && watch ? <b role="status" data-tide={tide}>{water.current
+                                                ? `Current · ${water.current} ${water.current === 1 ? 'move' : 'moves'} left`
+                                                : tide === 'high' ? 'High water · Rush next' : 'Low water · Normal pace'} · Gates {water.wheels.length - water.opened.length}/{water.wheels.length}</b>
                                             : watch?.beat && <b>Next step · {watch.beat}</b>}
                                     </summary>
-                                    <span>{watch ? device ? deviceInfo[device.region][1] + ' Contact still starts a fight.' : guide[1] : 'The patrols have fallen silent.'}</span>
+                                    {!!forecast.length && <ol className="hg-forecast" aria-label="Patrol forecast, next move first">
+                                        {forecast.map((label, i) => <li key={i} data-beat={label} aria-current={i === 0 ? 'step' : undefined}>{label}</li>)}
+                                    </ol>}
+                                    <span>{!watch ? 'The patrols have fallen silent.'
+                                        : device ? deviceInfo[device.region][1] + ' Contact still starts a fight.'
+                                        : water?.current ? 'The current pushes nearby hunters away. The tide keeps turning while it flows. Avoid direct contact.'
+                                        : guide[1]}</span>
                                 </details>
                             </aside>}
                             <div className="hg-layout">
@@ -873,6 +890,10 @@ export function HollowGateShrineView({
                                     {run.riftDistortionId && RIFT_DISTORTION_LABEL[run.riftDistortionId] && <div className="hg-rift-card" role="note">
                                         <b>This week’s Rift distortion · {RIFT_DISTORTION_LABEL[run.riftDistortionId].label}</b>
                                         <span>{RIFT_DISTORTION_LABEL[run.riftDistortionId].detail} Watch for its signal mark as you explore. The Rift’s boss, daily offer and rewards stay the same.</span>
+                                    </div>}
+                                    {condition && <div className="hg-rift-card" role="note">
+                                        <b>{conditionIcon} Breach condition · {RIFT_CONDITIONS.find(entry => entry.id === condition)!.name}</b>
+                                        <span>{riftConditionRule(condition, maxFloor)} Kept, it adds {Math.round(RIFT_CONDITION_BONUS * 100)}% Ryō to the rift report.</span>
                                     </div>}
                                     {weeklyAffix && <div className="hg-rift-card" role="note">
                                         <b>This week’s Hollow Gate affix · {weeklyAffix.name}</b>

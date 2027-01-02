@@ -5,7 +5,7 @@ import { arrangeNameplates, edge, gap, inside, type Bounds, type Offset } from '
 type Subject =
     | { role: 'resident' | 'place' | 'object' | 'challenger' }
     | { role: 'traveler'; busy: boolean }
-    | { role: 'wildlife'; wild?: number };
+    | { role: 'wildlife'; wild?: number; level?: number };
 
 export type JourneyCaption = Subject & {
     text: string; x: number; y: number; distance: number; site?: JourneySite;
@@ -45,7 +45,8 @@ export function fieldType(canvas: HTMLCanvasElement) {
 type FieldType = ReturnType<typeof fieldType>;
 
 export function measureNameplate(c: CanvasRenderingContext2D, type: FieldType, caption: JourneyCaption, viewport: number) {
-    const detail = caption.role === 'traveler' && caption.busy ? 'Busy' : '';
+    const detail = caption.role === 'traveler' ? caption.busy ? 'Busy' : ''
+        : caption.role === 'wildlife' && caption.level ? 'Lv ' + caption.level : '';
     const font = type[caption.role];
     const padding = caption.role === 'place' ? 3 : 2;
     c.font = font;
@@ -59,7 +60,7 @@ export function measureNameplate(c: CanvasRenderingContext2D, type: FieldType, c
 type Plate = ReturnType<typeof measureNameplate>;
 
 export type FigureBounds = Bounds & {
-    wild?:number; peer?:string; site?:JourneySite; self?:boolean;
+    wild?:number; peer?:string; site?:JourneySite; self?:boolean; companion?:boolean;
     /** The visible silhouette can be shorter than the clickable sprite cell. */
     ink?:Bounds; touch?:Bounds;
 };
@@ -104,6 +105,8 @@ export function figureAt(figures: readonly FigureBounds[], x: number, y: number)
     let nearest: FigureBounds|undefined, best = Infinity;
     for (let i=figures.length-1; i>=0; i--) {
         const f = figures[i];
+        // The trailing companion never covers what stands behind it.
+        if (f.companion) continue;
         if (inside(f,x,y)) return f;
         if (!f.touch || !inside(f.touch,x,y)) continue;
         const distance = Math.max(f.left-x,x-f.right,0)**2 + Math.max(f.top-y,y-f.bottom,0)**2;

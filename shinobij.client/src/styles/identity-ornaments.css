@@ -77,9 +77,15 @@
 .app-shell .player-title bdi { min-width: 0; }
 
 .rh-home .rh-message .player-title,
-.user-hub-row .player-title {
+.app-shell :is(.user-hub-row, .tavern-byline) .player-title {
     font-size: .83rem;
     padding: 3px 12px;
+}
+/* Beside a name, a title breaks between words, never inside one that fits. */
+.app-shell :is(.user-hub-row, .tavern-byline) .player-title {
+    padding-block: 2px;
+    overflow-wrap: break-word;
+    text-wrap: balance;
 }
 
 .rh-home .rh-message > .avatar-banner {

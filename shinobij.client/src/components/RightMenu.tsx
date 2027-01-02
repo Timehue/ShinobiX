@@ -84,6 +84,7 @@ export const RightMenu = memo(function RightMenu({
     return (
         <aside
             className={`right-menu-panel ${menuOpen ? "open" : "closed"}`}
+            aria-label="Game shortcuts"
         >
             <NotificationBar
                 navigate={guardedNavigate}
@@ -98,23 +99,22 @@ export const RightMenu = memo(function RightMenu({
             {menuOpen && <LaunchNotice />}
 
             <div className="right-menu-header-row">
-                <button onClick={() => setMenuOpen((open) => !open)}>
+                <button type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
                     {menuOpen ? "Hide menu" : "Menu"}
                 </button>
             </div>
 
             {menuOpen && (
                 <>
-                    <h3>Main Menu</h3>
-
+                    <h2>Main Menu</h2>
                     {/* onPointerDown warms the destination screen's lazy chunk on
                         press (before onClick's guardedNavigate fires) — see
                         lib/screen-preload. onClick behaviour is unchanged; the preload
                         is best-effort and side-effect-free. */}
-                    <div className="right-menu-buttons">
+                    <nav className="right-menu-buttons" aria-label="Main Menu">
                         {PLAYER_MENU_GROUPS.map((group) => (
                             <section className={`right-menu-section right-menu-section--${group.id}`} aria-labelledby={`right-menu-${group.id}`} key={group.id}>
-                                <h4 id={`right-menu-${group.id}`}><span>{group.label}</span><small aria-hidden="true">{String(group.items.length).padStart(2, "0")}</small></h4>
+                                <h3 id={`right-menu-${group.id}`}>{group.label}</h3>
                                 <div className="right-menu-section-grid">
                                     {group.items.map(([target, label, Icon]) => (
                                         <button key={target} aria-current={screen === target ? "page" : undefined} onClick={() => guardedNavigate(target)} onPointerDown={() => preloadScreen(target, storyVillage)} title={target === "tavern" ? `Enter the ${characterVillage} tavern from anywhere` : target === "professions" ? (profession ? `${PROFESSION_LABEL[profession]} profession hub` : "View the three professions") : undefined}>
@@ -125,7 +125,7 @@ export const RightMenu = memo(function RightMenu({
                             </section>
                         ))}
                         <section className="right-menu-section right-menu-section--support" aria-labelledby="right-menu-support">
-                            <h4 id="right-menu-support"><span>Support</span><small aria-hidden="true">03</small></h4>
+                            <h3 id="right-menu-support">Support</h3>
                             <div className="right-menu-section-grid">
                                 <button aria-current={screen === "guides" ? "page" : undefined} onClick={() => guardedNavigate("guides")} onPointerDown={() => preloadScreen("guides")}><span className="right-menu-action-icon"><GiOpenBook size={16} /></span><span className="right-menu-action-label">Guides</span></button>
                                 <button onClick={() => window.open(DISCORD_INVITE_URL, "_blank", "noopener,noreferrer")}><span className="right-menu-action-icon"><GiDiscord size={16} /></span><span className="right-menu-action-label">Discord</span></button>
@@ -133,14 +133,14 @@ export const RightMenu = memo(function RightMenu({
                             </div>
                         </section>
                         <section className="right-menu-section right-menu-section--system" aria-labelledby="right-menu-system">
-                            <h4 id="right-menu-system"><span>System</span><small aria-hidden="true">{isAdminAccount || adminLoggedIn ? "03" : "02"}</small></h4>
+                            <h3 id="right-menu-system">System</h3>
                             <div className="right-menu-section-grid">
                                 {(isAdminAccount || adminLoggedIn) && <button onClick={() => guardedNavigate(adminLoggedIn ? "adminPanel" : "adminLogin")} onPointerDown={() => preloadScreen(adminLoggedIn ? "adminPanel" : "adminLogin")}><span className="right-menu-action-icon"><GiAdmin size={16} /></span><span className="right-menu-action-label">Admin</span></button>}
                                 <button aria-current={screen === "settings" ? "page" : undefined} onClick={() => guardedNavigate("settings")} onPointerDown={() => preloadScreen("settings")}><span className="right-menu-action-icon"><GiSettings size={16} /></span><span className="right-menu-action-label">Settings</span></button>
                                 <button className="right-menu-logout" onClick={logoutPlayer} title="Save progress and return to sign in"><span className="right-menu-action-icon"><GiExitDoor size={16} /></span><span className="right-menu-action-label">Logout</span></button>
                             </div>
                         </section>
-                    </div>
+                    </nav>
                     {currentSector === 0 && screen !== "sunscarFestival" && (
                         <button
                             type="button"

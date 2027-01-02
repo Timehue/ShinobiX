@@ -5,8 +5,8 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import creatures from '../../shared/world-gesture-exclusions.json' with { type: 'json' };
 import residents from '../../shared/cinderhold-world-models.json' with { type: 'json' };
+import sources from '../../shinobij.client/art/painted-npcs/sources.json' with { type: 'json' };
 import { standingFigureRevision } from '../world-standing-revision.mjs';
 import { actorPoses } from './biped.mjs';
 import { standingPose } from './standing.mjs';
@@ -14,12 +14,16 @@ import { standingPose } from './standing.mjs';
 const client = new URL('../../shinobij.client/', import.meta.url);
 const root = new URL('public/world-figures/', client);
 const index = new URL('src/data/painted-npcs.json', client);
+const creatures = sources.creatureRest.ids;
 const raw = { width: 144, height: 144, channels: 4 };
 const kinds = [
     ...(await readdir(new URL('src/data/sector-models/', client)))
         .filter((file) => file.endsWith('.json') && !file.startsWith('starter-'))
         .map((file) => file.slice(0, -5)),
     ...residents.map(({ id }) => 'cinderhold-' + id),
+    // Event costumes are painted directly from character studies. They have
+    // no downloadable sector model and need no model pin.
+    ...Object.keys(sources.eventReferences),
 ].sort();
 
 // Quadrupeds, the hovering wraith and the long-armed riftspawn have

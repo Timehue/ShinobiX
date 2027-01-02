@@ -70,6 +70,29 @@ function academySave(onboardingStep: string) {
     };
 }
 
+test("Academy trial and skip confirmation keep focus on the safe actions", async ({ page }, testInfo) => {
+    test.skip(!MEASURED_PROJECTS.has(testInfo.project.name), "check dialog focus on phone and desktop");
+    const runtime = await installUiAuditRuntime(page, academySave("academySpar"));
+    await expectUiAuditBoot(page, runtime, "village");
+
+    const trial = page.getByRole("dialog", { name: "The Resonance Trial" });
+    const begin = trial.getByRole("button", { name: "Begin the Resonance Trial" });
+    await expect(begin).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trial).toBeVisible();
+    await trial.getByRole("button", { name: "Skip tutorial" }).click();
+    const confirmation = page.getByRole("dialog", { name: "Skip the Academy tutorial?" });
+    const keep = confirmation.getByRole("button", { name: "Keep going" });
+    await expect(keep).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(confirmation.getByRole("button", { name: "Yes, skip the tutorial" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(keep).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeHidden();
+    await expect(begin).toBeFocused();
+});
+
 test("the Academy banner stands down for the Inventory popup it tells you to use", async ({ page }, testInfo) => {
     test.skip(!MEASURED_PROJECTS.has(testInfo.project.name), "layering is measured on one phone and one desktop viewport");
 

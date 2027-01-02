@@ -455,6 +455,54 @@ test("first-launch intro is a controller modal: A advances, D-pad reaches Skip",
     });
 });
 
+test("the opening volume slider lets a controller reach both Sound and Skip", async ({ page }) => {
+    await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+        <div role="dialog" aria-modal="true" tabindex="-1" data-gamepad-mode="visual-novel"
+             style="position:fixed;inset:0;display:flex;align-items:center;gap:10px">
+            <button id="sound">Sound</button>
+            <input id="volume" type="range" aria-label="Volume" value="60">
+            <button id="skip" style="margin-left:40px">Skip</button>
+        </div>`);
+    await page.addScriptTag({ content: gamepadBundle });
+    const path = await page.evaluate(async () => {
+        const volume = document.querySelector<HTMLInputElement>("#volume")!;
+        volume.focus();
+        const pad = {
+            id: "Story controller", index: 0, mapping: "standard", connected: true, timestamp: 0,
+            axes: [0, 0],
+            buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
+        };
+        Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad] });
+        const stop = (window as Window & { GamepadTestModule: { installGamepadNavigation: () => () => void } })
+            .GamepadTestModule.installGamepadNavigation();
+        const position = () => [document.activeElement?.id, volume.value];
+        const steps = [position()];
+        try {
+            // Single-frame taps avoid triggering hold-to-repeat on slow frames.
+            for (const index of [12, 15, 13, 14, 15]) {
+                const key = pad.buttons[index];
+                for (const pressed of [true, false]) {
+                    key.pressed = pressed;
+                    key.value = pressed ? 1 : 0;
+                    await new Promise<number>(resolve => requestAnimationFrame(resolve));
+                }
+                steps.push(position());
+            }
+            return steps;
+        } finally {
+            stop();
+        }
+    });
+    expect(path).toEqual([
+        ["volume", "60"],
+        ["sound", "60"], // Up
+        ["volume", "60"], // Right
+        ["skip", "60"], // Down must reach Skip even when Sound is closer.
+        ["volume", "60"], // Left
+        ["volume", "61"], // Right adjusts the slider.
+    ]);
+});
+
 test("D-pad focus can reach and scroll to actions below the viewport", async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 600 });
     await page.setContent(`<!doctype html><html><body><button id="top">Current section</button><div style="height:1000px"></div><button id="below" onclick="this.dataset.activated='true'">Continue below</button></body></html>`);

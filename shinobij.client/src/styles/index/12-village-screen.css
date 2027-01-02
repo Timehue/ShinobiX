@@ -114,7 +114,7 @@
 @media (hover: hover) {
     .mh-combat-card:hover { border-color: #7dd3fc; transform: translateY(-2px); }
 }
-.mh-combat-card.mh-locked { opacity: .55; filter: grayscale(.4); }
+.mh-combat-card.mh-locked .mh-combat-avatar { opacity: .65; filter: grayscale(.5); }
 .mh-recommended-card {
     border-color: rgba(232, 212, 150, 0.78) !important;
     box-shadow: 0 0 0 1px rgba(232, 212, 150, 0.18), 0 10px 24px rgba(0, 0, 0, 0.26);

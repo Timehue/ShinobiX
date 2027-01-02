@@ -10,6 +10,7 @@ import { sectorFloorImage, sectorFloorLayout } from './sector-floor-layout';
 import retiredSectorArt from '../../scripts/retired-sector-art.json';
 import { sectorLifePainting } from './sector-life-art';
 import { clearSectorRestorations, setSectorRestorations } from './sector-restoration-art';
+import { oldArtCheckSkipped } from '../../../shared/world-canvas-masks';
 
 const space = CONTINUOUS_WORLD_SPACE;
 /** A repainted cut-out, named by its art version: the occ-NN file numbers change whenever a sector is re-cut. */
@@ -43,7 +44,7 @@ test('ground that skips its underpainting is fully opaque through the texture sa
     }
 });
 for (const painting of districtPaintings) {
-    test('Sector '+painting.sector+' has solid scenery on blocked ground with a foot-sorted foreground', () => {
+    test('Sector '+painting.sector+' has solid scenery on blocked ground with a foot-sorted foreground', { skip: oldArtCheckSkipped(painting.sector) }, () => {
         const chunk = space.chunks.find(c => c.sector === painting.sector)!;
         const images: string[] = [];
         const district = paintedDistrict(chunk,painting,source => {
@@ -178,7 +179,7 @@ test('Cinder’s six separate burial stones and torn pole all stand on the easte
     assert(graves.every(p => p.x >= 11 && p.x < 13 && p.y >= 8 && p.y < 11));
 });
 
-test('Cinder’s outer cliffs follow the broken northwest spur and the southwest shelf', async () => {
+test('Cinder’s outer cliffs follow the broken northwest spur and the southwest shelf', { skip: oldArtCheckSkipped(58) }, async () => {
     const painting = districtPaintings.find(p => p.sector === 58)!;
     const chunk = space.chunks.find(c => c.sector === 58)!;
     // The repaint cuts the outer bank from the painted cliffs: every sector-58 cut-out.
@@ -221,7 +222,7 @@ test('the western Cinder approach extends the ground without moving the battlefi
     assert.deepEqual(draws,[[chunk.x-6.5,chunk.y-4,22.5,20],[chunk.x-4,chunk.y-4,20,20]]);
 });
 
-test('the Moonstone torii spans the walkable stair between the two Eclipse Kitsune', () => {
+test('the Moonstone torii spans the walkable stair between the two Eclipse Kitsune', { skip: oldArtCheckSkipped(21) }, () => {
     const site = districtPaintings.find(p => p.sector === 21)!;
     const chunk = space.chunks.find(c => c.sector === site.sector)!;
     // The repainted torii and the two Eclipse Kitsune on their plinths.

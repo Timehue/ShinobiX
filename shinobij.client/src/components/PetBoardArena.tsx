@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { setPetEffectTexture } from "../lib/pet-effect-texture";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
+import { useOverlayFocus } from "../lib/useOverlayFocus";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Billboard, Html, Sparkles } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
@@ -786,6 +787,7 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
         return new Set(current).add(id);
     }), []);
     const done = arenaFailed || round >= total - 1;
+    const resultFocus = useOverlayFocus(done);
     const frameloop = useBattleFrameloop(done);
     const quality = useMemo(() => {
         const requested = petVisualQuality();
@@ -949,7 +951,7 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
             </div>
 
             {done && (
-                <div className="gauntlet-board-result" role="dialog" aria-modal="true" aria-labelledby="gauntlet-result-title">
+                <div className="gauntlet-board-result" role="dialog" aria-modal="true" aria-labelledby="gauntlet-result-title" {...resultFocus}>
                     <div className={`gauntlet-board-result__card gauntlet-board-result__card--${result.result}`}>
                         <span className="gauntlet-board-result__kicker">Formation resolved</span>
                         <div className="gauntlet-board-result__crest" aria-hidden="true">{result.result === "win" ? "✦" : result.result === "loss" ? "✕" : "◇"}</div>

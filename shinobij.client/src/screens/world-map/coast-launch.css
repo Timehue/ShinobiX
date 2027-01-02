@@ -44,7 +44,7 @@
     object-position: 50% 26%;
     mask-image: linear-gradient(to right, transparent 0, black 43%);
 }
-.cr-depart .cr-banner small { color:#9edacc; text-transform:uppercase; font:700 11px/1.4 'Source Sans 3',sans-serif; letter-spacing:.1em; }
+.cr-depart .cr-banner small { color:#9edacc; text-transform:uppercase; font:700 11px/1.4 'SJ Sans',sans-serif; letter-spacing:.1em; }
 .cr-depart .cr-banner h3 { color:var(--exp-paper); font:400 clamp(25px,3vw,36px)/1.2 Marcellus,serif; margin:5px 0; }
 .cr-depart .cr-banner p { color: #cedfe5; }
 .cr-depart .cr-prep {

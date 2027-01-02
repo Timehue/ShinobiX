@@ -170,6 +170,7 @@ async function installArenaApi(page: Page, options: {
     practiceSnapshot?: SoloPveSession;
     practiceReply?: (previous: SoloPveSession, next: SoloPveSession) => SoloPveSession;
 } = {}) {
+    await page.addInitScript(() => localStorage.setItem("villageView.v1", "menu"));
     let save: SavePayload | null = null;
     let saveVersion = 0;
     let activeSession: SoloPveSession | null = null;
@@ -868,7 +869,24 @@ test("failed practice start returns after the close commits", async ({ page }, t
     }
     const failure = page.getByRole("alert");
     await expect(failure.getByRole("heading", { name: "Fight unavailable" })).toBeVisible();
-    await failure.getByRole("button", { name: "Return", exact: true }).click();
+    const dialog = failure.getByRole("dialog", { name: "Fight unavailable" });
+    const retry = dialog.getByRole("button", { name: "Retry", exact: true });
+    const leave = dialog.getByRole("button", { name: "Return", exact: true });
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveCSS("border-image-source", /brush-gold/);
+    await expect(leave).toHaveCSS("border-image-source", /brush-ink/);
+    await page.keyboard.press("Shift+Tab");
+    await expect(leave).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(retry).toBeFocused();
+    const original = page.viewportSize();
+    await page.setViewportSize({ width: 568, height: 320 });
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await expect(leave).toBeInViewport({ ratio: 1 });
+    if (original) await page.setViewportSize(original);
+    await leave.click();
     await expect(failure).toHaveCount(0);
     await expect(combatSurface(page)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Battle Arena" })).toBeVisible();

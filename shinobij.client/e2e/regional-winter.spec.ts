@@ -36,6 +36,12 @@ test('winter supply stop: actual staff, warming pair and cached departure keep t
     });
     await page.goto('/#/worldMap');const map=page.locator('.continuous-world-map'),back=page.getByRole('button',{name:'Return to Sector 31',exact:false});
     await expect.poll(async()=>await back.isVisible()||await map.isVisible(),{timeout:60_000}).toBe(true);if(await back.isVisible())await back.click();await expect(map).toHaveAttribute('aria-busy','false');
+    // On a phone the quartermaster stands above the map's edge until the camera leans toward the pair. It picks that
+    // lean in the first 1.5 s after arrival, and the clock jump below ends that window at once, so wait for it.
+    await expect.poll(()=>page.locator('[data-life-resident="resident:31"]').evaluate(figure=>{
+        const figureBox=figure.getBoundingClientRect(),view=figure.closest('.continuous-world-map')!.getBoundingClientRect();
+        const x=figureBox.x+figureBox.width/2,y=figureBox.y+figureBox.height/2;return x>view.left&&x<view.right&&y>view.top&&y<view.bottom;
+    }),{timeout:30_000,message:'the camera leans until the quartermaster is on the map'}).toBe(true);
     await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
     await page.clock.setSystemTime(new Date(now-60_000));await page.clock.pauseAt(new Date(now));
     await page.evaluate(()=>{delete (document as Document&{hidden?:boolean}).hidden;document.dispatchEvent(new Event('visibilitychange'));});

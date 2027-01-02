@@ -173,6 +173,16 @@ export const SHOWDOWN_SUPER_SPLASH_SCALE = 0.72;
  *  target-driven: the engine reads the actor's field, never the target. */
 export const SHOWDOWN_SYNERGY_MULT = 1.1;
 
+/** First Pact critical hits. A companion's chance is its full specialization
+ *  curve for the Agility points spent on it, and nothing else. */
+export const JOURNEY_CRIT_CAP = 0.5;
+export const JOURNEY_CRIT_MULT = 2;
+/** `growth` is the full (not halved) specialization value of the Agility points:
+ *  `specializationGrowth` on the server, `petSpecializationGrowth` in the browser. */
+export function journeyCritFromGrowth(growth: number): number {
+    return Number.isFinite(growth) ? Math.round(Math.max(0, Math.min(JOURNEY_CRIT_CAP, growth)) * 10_000) / 10_000 : 0;
+}
+
 /** Role partner bonuses (owner ruling 2026-10-26). They apply only to sessions
  *  sealed with `partnerRules` (live fights from that date on), and only while
  *  both partners are alive and fielded. Each rewards building a PAIR without
@@ -281,6 +291,14 @@ export function showdownHealScale(round: number): number {
 export function showdownAttritionPct(round: number): number {
     const steps = round - SHOWDOWN_ATTRITION_START + 1;
     return steps <= 0 ? 0 : steps * SHOWDOWN_ATTRITION_BLEED_PCT;
+}
+
+/** Whole numbers for compact battle gauges. Only an empty gauge reads
+ * zero and only a full one reads 100. Combat and seal rolls use their own values. */
+export function showdownGaugePercent(current: number, maximum: number): number {
+    if (current <= 0 || maximum <= 0) return 0;
+    if (current >= maximum) return 100;
+    return Math.max(1, Math.min(99, Math.round(current * 100 / maximum)));
 }
 
 export const SHOWDOWN_FORMAT_SIZE: Readonly<Record<ShowdownFormat, number>> = Object.freeze({
@@ -535,6 +553,10 @@ export interface ShowdownPetView {
     /** Rounds this pet has been in the battle (holds count down everywhere,
      *  field or bench — the reference rule). */
     readiness: number;
+    /** Chance, 0 to 0.5, that an ordinary damaging move lands a critical hit.
+     *  Sent only for the player's companions in a First Pact fight that has
+     *  critical hits. Fixed for the whole fight. */
+    critChance?: number;
 }
 
 export interface ShowdownStateView {
@@ -553,13 +575,21 @@ export interface ShowdownStateView {
     format: ShowdownFormat;
     tier: ShowdownTier;
     round: number;
-    /** The round attrition begins — the fight's pressure cue, not a limit. */
+    /** The round attrition begins — the fight's pressure cue, not a limit.
+     *  Past `turnCap` when this fight has no attrition. */
     attritionAt: number;
     /** The judged turn cap (SHOWDOWN_TURN_CAP) — the round readout's
      *  denominator, restored by the full-the reference model ruling. */
     turnCap: number;
     finished: boolean;
     outcome: ShowdownOutcome | null;
+    /** The player's companion fell and the player picks who comes in next. */
+    awaitingReserve?: true;
+    /** A wild animal was still standing when the last round ended, and left.
+     *  `finished` is true and `outcome` reads 'loss' only because the contract
+     *  has no third value: nobody won or lost, so check this before `outcome`.
+     *  Set only by First Pact road encounters. */
+    slippedAway?: true;
     player: ShowdownPetView[];
     enemy: ShowdownPetView[];
     enemyTeamName: string;
@@ -676,6 +706,8 @@ export type ShowdownEvent =
         /** Present when the SHOWDOWN_TURN_CAP judge decided it, with the rung
          *  of the tiebreak ladder that separated the sides. */
         byJudge?: true; judgeReason?: ShowdownJudgeReason;
+        /** The wild animal left unbeaten. Same meaning as the state's field; never sent with `byJudge`. */
+        slippedAway?: true;
     };
 
 export interface ShowdownTurnResponse {

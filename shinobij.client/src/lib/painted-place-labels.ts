@@ -83,7 +83,7 @@ function watchWorldControls(scene: HTMLElement, schedule: () => void) {
 }
 
 export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number, painted = true) {
-    const roofs = painted ? paintedPlaceRoofs[sector] : undefined, scene = chunk.parentElement;
+    const roofs = painted ? paintedPlaceRoofs[sector] : undefined, scene = chunk.closest<HTMLElement>('.continuous-world-map') ?? chunk.parentElement;
     if (!scene) return;
     if (!roofs) return watchWorldControls(scene, () => layoutWandererLabels(chunk));
     let frame = 0, geometry = '';
@@ -151,11 +151,14 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number, paint
     const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
     const stopControls = watchWorldControls(scene, schedule);
     const stopWorkplace = bareWorkplaces[sector] ? subscribeDisplayedSectorFloor(sector, schedule) : undefined;
+    // The camera pans the wrapper around the chunk (continuous-world-mover), so watch both.
+    const mover = chunk.parentElement?.classList.contains('continuous-world-mover') ? chunk.parentElement : undefined;
     const camera = new MutationObserver(() => {
-        const next = chunk.style.transform + '/' + chunk.style.width;
+        const next = chunk.style.transform + '/' + chunk.style.width + '/' + (mover?.style.transform ?? '');
         if (next !== geometry) { geometry = next; schedule(); }
     });
     camera.observe(chunk, {attributes: true, attributeFilter: ['style']});
+    if (mover) camera.observe(mover, {attributes: true, attributeFilter: ['style']});
     const content = new MutationObserver(records => {
         const surfaces = '[data-place-plate], .resource-world-node, [data-life-resident]';
         if (records.some(r => (r.target instanceof Element ? r.target : r.target.parentElement)?.closest('[data-place-plate]') ||

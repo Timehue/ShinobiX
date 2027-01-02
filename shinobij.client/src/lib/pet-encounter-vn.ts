@@ -33,3 +33,10 @@ export function buildPetEncounterVn(
         })),
     };
 }
+
+/** Keep the animal out of sight until the first page's last line, where it steps out. */
+export function petEncounterAt(event: CreatorEvent, pageIndex: number, lineIndex: number): CreatorEvent {
+    const first = event.vnPages?.[0];
+    if (!first || pageIndex > 0 || lineIndex >= first.dialogue.length - 1) return event;
+    return { ...event, vnPages: [{ ...first, offscreenVoices: true }, ...event.vnPages!.slice(1)] };
+}

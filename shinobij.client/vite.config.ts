@@ -8,6 +8,7 @@ import { sectorModelPins } from './scripts/sector-model-pins.ts';
 import { journeyArtCatalog } from './scripts/journey-art-catalog.ts';
 import { incrementalPreloads } from './scripts/journey-preload.ts';
 import { jutsuFxFrames } from './scripts/jutsu-fx-frames.ts';
+import { villageWalkArt } from './scripts/village-walk-art.mjs';
 import { paintedDistrictData } from './scripts/painted-district-data.mjs';
 import { worldArtWebp } from './scripts/world-art-webp.mjs';
 import { packedWorldData } from './scripts/packed-world-data.mjs';
@@ -135,15 +136,31 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/questbook.ts', ['QUEST_BOSSES', 'QUEST_BOOK']],
     ['/src/components/ChroniclePackGallery.tsx', ['BASIC_PACKS']],
     ['/src/components/ScreenHint.tsx', ['HINTS']],
+    // 2026-12-24 mission variety trim: the Compact's lazy tables and the coast cast.
+    ['/shared/compact-world.ts', ['WORLD_LEADS']],
+    ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
+    ['/shared/compact-case.ts', ['COMPACT_LEADS']],
+    ['/src/components/underground/coast-cast.ts', ['units']],
+    // 2026-12-25 travelling merchant trim.
+    ['/src/lib/post-actions.ts', ['duties']],
+    ['/src/lib/chronicle-techniques.ts', ['families']],
+    ['/src/lib/chronicle-choreography.ts', ['signatures']],
+    ['/src/lib/chronicle-effects.ts', ['chronicleGestures']],
+    ['/src/data/admin-icons.ts', ['adminIconOptions']],
+    // 2026-12-26, after main's schematics and story rewrite came in: more lazy tables.
+    ['/src/generated/story-content/manifest.ts', ['STORY_TRIGGER_GATES']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';
 import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
-import { compactJsxProps } from './scripts/compact-jsx-props.mjs';
+import { jsx as singleChild, jsxs as multipleChildren } from 'react/jsx-runtime';
+import { compactJsxProps, intrinsicBindings } from './scripts/compact-jsx-props.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
+import { CARAVAN_EVENTS } from '../shared/sunscar/caravan-events.ts';
+import { ECHOES_OPPONENTS } from './src/data/echoes-of-war.ts';
 import {
     MAJOR_STORY_DIRECTIONS, SIDE_STORY_ENVIRONMENTS, STORYWIDE_ACTORS, STORYWIDE_ACTOR_VARIANTS,
     STORYWIDE_CHARACTER_GENDERS, STORYWIDE_CLIMAX_ENVIRONMENTS, STORYWIDE_ENVIRONMENTS, STORYWIDE_ENVIRONMENT_VARIANTS,
@@ -692,6 +709,7 @@ export default defineConfig({
         compactScriptJson(),
         incrementalPreloads(),
         paintedDistrictData(),
+        villageWalkArt(CLIENT_ROOT),
         worldArtWebp(CLIENT_ROOT),
         // Compact alternatives for the combat tray on browsers without AVIF.
         worldArtWebp(CLIENT_ROOT, 'jutsu/ink', 128),
@@ -719,9 +737,10 @@ export default defineConfig({
                     const resolved = await this.resolve(source, importer, { skipSelf: true });
                     if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
                 }
-                if (!/\/(?:cinderhold-world-models|sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings)\.json$/.test(source)) return;
+                if (!/\/(?:cinderhold-world-models|sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings|first-pact-frontier\/[a-z]+)\.json$/.test(source)) return;
                 const resolved = await this.resolve(source, importer, { skipSelf: true });
-                if (resolved && path.dirname(path.resolve(resolved.id)) === path.resolve(CLIENT_ROOT, '../shared')) {
+                const folder = resolved && path.dirname(path.resolve(resolved.id));
+                if (resolved && ['../shared', '../shared/first-pact-frontier'].some(at => folder === path.resolve(CLIENT_ROOT, at))) {
                     return '\0packed-world:' + resolved.id + '.mjs';
                 }
             },
@@ -750,6 +769,9 @@ export default defineConfig({
                         packStaticCatalog(code, name, value), source), map: null };
                 }
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
+                // 2026-12-27 mission art trim: two lazy screens' text tables, built by small helpers.
+                if (file.endsWith('/shared/sunscar/caravan-events.ts')) return { code: packStaticCatalog(source, 'CARAVAN_EVENTS', CARAVAN_EVENTS), map: null };
+                if (file.endsWith('/src/data/echoes-of-war.ts')) return { code: packStaticCatalog(source, 'ECHOES_OPPONENTS', ECHOES_OPPONENTS), map: null };
                 if (file.endsWith('/src/lib/vn-storywide-direction.ts')) {
                     // Portrait variants and scene directions reference other tables. Pack their
                     // resolved values while keeping the original pose selectors in the client.
@@ -784,9 +806,20 @@ export default defineConfig({
             // across the map, boss rooms and other TSX screens. Keep the actual
             // React runtime and development transform unchanged.
             name: 'jsx-runtime-bindings',
+            transform(source, id) {
+                if (id.replaceAll('\\', '/').endsWith('/src/lib/jsx-runtime.ts')) {
+                    return { code: source + '\n' + intrinsicBindings(), map: null };
+                }
+            },
             apply: 'build',
             enforce: 'pre',
             resolveId(source, importer) {
+                // Only application TS imports use the bridge. Its own .mjs
+                // import and the React renderer still resolve the real package.
+                if (source === 'react' && importer && /\.tsx?$/.test(importer)
+                    && importer.replaceAll('\\', '/').startsWith(CLIENT_ROOT.replaceAll('\\', '/') + 'src/')) {
+                    return path.resolve(CLIENT_ROOT, 'src/lib/react-bindings.mjs');
+                }
                 if (source === 'react/jsx-runtime' && importer?.endsWith('.tsx') && !importer.includes('node_modules/')) {
                     return path.resolve(CLIENT_ROOT, 'src/lib/jsx-runtime.ts');
                 }
@@ -798,7 +831,9 @@ export default defineConfig({
             enforce: 'post',
             transform(source, id) {
                 if (!id.endsWith('.tsx') || id.includes('node_modules/')) return;
-                const code = compactJsxProps(source, id);
+                // React production uses one factory for both forms. When they
+                // differ, keep the original calls and only compact props.
+                const code = compactJsxProps(source, id, singleChild === multipleChildren);
                 if (code) return { code, map: null };
             },
         },
@@ -814,7 +849,8 @@ export default defineConfig({
             // Windows' file-handle limit; none are shipped by the live build.
             // The sector AVIFs are final delivery encodes. A second, lossless
             // AVIF pass at bundle close kept all 639 originals and timed out CI.
-            exclude: /(?:[\\/]pet-models[\\/](?:qa|roster-concepts|proofs|sources|roster-references)[\\/])|(?:[\\/]sector-map[\\/].*\.avif$)|(?:\.(?:svg|webp)$)/i,
+            // The First Pact paintings are final too: the same pass kept them all and added 11 minutes.
+            exclude: /(?:[\\/]pet-models[\\/](?:qa|roster-concepts|proofs|sources|roster-references)[\\/])|(?:[\\/](?:sector-map|first-pact-plates)[\\/].*\.avif$)|(?:\.(?:svg|webp)$)/i,
             // Compress PNGs — background images drop from ~2.5–3.5 MB to
             // ~250–600 KB. Quality dropped from 78 → 70: at 70 the visual
             // difference on decorative game art is imperceptible, but
@@ -1750,6 +1786,7 @@ export default defineConfig({
                         return 'preload-helper';
                     }
                     if (normalizedId.includes('node_modules/react-dom/') || normalizedId.includes('node_modules/react/')
+                        || normalizedId.endsWith('/src/lib/react-bindings.mjs')
                         || normalizedId.endsWith('/src/lib/jsx-runtime.ts')) {
                         return 'react-vendor';
                     }

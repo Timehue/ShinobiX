@@ -1,0 +1,2503 @@
+{
+ "district": 6,
+ "areas": [
+  {
+   "id": "the-long-stair",
+   "name": "The Long Stair",
+   "look": "ridge",
+   "size": [
+    26,
+    84
+   ],
+   "blurb": "Road 19. The stone stair from North Sill up to Tournament City, cut in landings and narrow flights, and held by the eight best hands on any road.",
+   "rows": [
+    "**************************",
+    "**************************",
+    "****ssssssssssssssssss****",
+    "****ssssssssssssssssss****",
+    "****ssssssssssssssssss****",
+    "****nnnnssssssssssnnnn****",
+    "*******nnnsssssnnn********",
+    "***********sss************",
+    "***********sssn***********",
+    "**********nsss************",
+    "***********sss************",
+    "***********sss************",
+    "**********nsss************",
+    "***********sss************",
+    "*****nnnnnnsssnnnnnn******",
+    "****nnnnnnnssssnnnnnnnnn**",
+    "****nnneeeensssssnnnnnnn**",
+    "***nnnnneee***sss*********",
+    "***nnnnne*****sss*********",
+    "**nnnnnne*****sss*********",
+    "**nnnnnne*****sss*********",
+    "**nnnnnnee****sss*********",
+    "**nnnnnnee****sss*********",
+    "***nnnnnnee***sss*********",
+    "***nnnnnnee***sss*********",
+    "****nnnnnee***sssn********",
+    "****nnnnnee***ssssn*******",
+    "***nnnnneennnssssnnn******",
+    "***nnnsssssssssnnnnn******",
+    "****nsssnnnnnnnnnnnnnnn***",
+    "*****sss******************",
+    "*****sss******************",
+    "*****sss******************",
+    "****nsss******************",
+    "*****sss******************",
+    "***nnsssnnnnnnnnnn********",
+    "**nnnsssnnneeeeeennn******",
+    "***nnsssnnnnnnnneeennn****",
+    "****nsssn******nneennnn***",
+    "*****sss*********ennnnn***",
+    "*****sss*********ennnnnn**",
+    "*****sss*********ennnnnn**",
+    "*****sss*********eennnnn**",
+    "****nsss*********nennnnn**",
+    "***nnsss*********eennnnn**",
+    "**nnnsssnnnnnnnnneennnn***",
+    "**nnnssssnnnnnnnneennnn***",
+    "***nnnssssnnnnnnneennnn***",
+    "***nnnnsssssssssssssnnn***",
+    "****nnnnnnnsssssssssnn****",
+    "******nnnnnnnnnnnsssn*****",
+    "*****************sss******",
+    "*****************sss******",
+    "*****************sssn*****",
+    "*****************sss******",
+    "*****************sss******",
+    "******nnnnnnnnnnnsssnn****",
+    "***nnnnnnnnnnnnnnsssnnn***",
+    "***nnnneeeeeeeeeesssnn****",
+    "***nnneennnnn****sssn*****",
+    "**nnnnnne********sss******",
+    "**nnnnnne********sss******",
+    "**nnnnnnne*******sss******",
+    "**nnnnnnnee******sss******",
+    "**nnnnnnnnee****nsssn*****",
+    "***nnnnnnnneen*nnssnnn****",
+    "***nnnnnnnnneennnssnnnn***",
+    "****nnnnnnnneeessssnnn****",
+    "*****nnnnnnnssssssnnnn****",
+    "******nnnnnsssssnnnnn*****",
+    "********nnnsssnnnn********",
+    "***********sss************",
+    "***********sss************",
+    "***********sss************",
+    "***********sss************",
+    "**********nsss************",
+    "*******nnnnsssnnnnn*******",
+    "******nnnnnsssnnnnnnnn****",
+    "*****nnnnnnsssnnnnnnnnn***",
+    "*****nnnnnnsssnnnnnnnn****",
+    "*******nnnnsssnnnnn*******",
+    "*********nnsssnn**********",
+    "**************************",
+    "**************************"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "   ggg",
+    "   ggggg",
+    "  gggggg",
+    "  gggggg",
+    "  gggggg      sss",
+    "  gggggg",
+    "   gggggg",
+    "   ggggg",
+    "    gggg",
+    "     gg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "                   gggg",
+    "                  ggggg",
+    "                  gggggg",
+    "                  gggggg",
+    "     sss           ggggg",
+    "                   ggggg",
+    "                   ggggg",
+    "                   gggg",
+    "                   ggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "  gggggg",
+    "  gggggg",
+    "  ggggggg        sss",
+    "  ggggggg",
+    "  gggggggg",
+    "   gggggggg",
+    "    ggggggg",
+    "     ggggg",
+    "       gg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "props": [
+    [
+     "kit:steps",
+     12,
+     82,
+     1.6,
+     1.6
+    ],
+    [
+     "kit:gate",
+     12,
+     1,
+     1.6,
+     1.6
+    ],
+    [
+     "sail",
+     11.6,
+     43,
+     2.4,
+     2.6
+    ],
+    [
+     "frontier-marks#9",
+     15,
+     44,
+     2.4,
+     2.4
+    ],
+    [
+     "windsocks",
+     11,
+     20,
+     1.6,
+     2.4
+    ]
+   ],
+   "signs": [
+    {
+     "id": "foot-board",
+     "at": [
+      7,
+      77
+     ],
+     "text": "ROAD 19 · THE LONG STAIR. Up to Tournament City. The narrow flights are held. The snow grass goes round the steep steps, and the steep steps are quicker coming down."
+    },
+    {
+     "id": "head-board",
+     "at": [
+      7,
+      2
+     ],
+     "text": "TOURNAMENT CITY lies through this gate. Down the stair to North Sill. A refuge with a bell stands halfway. Ring it once when you pass, so the keeper can count you."
+    }
+   ],
+   "people": [
+    {
+     "id": "sweeper",
+     "name": "Stair sweeper",
+     "at": [
+      18,
+      77
+     ],
+     "figure": "mapless-ojii",
+     "text": "“I sweep the bottom two hundred. Somebody else is supposed to sweep the rest, and I have never met him.”"
+    },
+    {
+     "id": "pilgrim",
+     "name": "Climber with sore knees",
+     "at": [
+      20,
+      56
+     ],
+     "figure": "pilgrim",
+     "text": "“I came up on the steep side to save an hour. Take the grass. The hour is not worth the knees.”"
+    },
+    {
+     "id": "keeper",
+     "name": "Halfway keeper",
+     "at": [
+      12,
+      45
+     ],
+     "figure": "elder-sova",
+     "refuge": true,
+     "text": "“Sit under the sailcloth. There is broth, and the bell tells me you got this far.”"
+    },
+    {
+     "id": "pass-warden",
+     "name": "Pass warden",
+     "at": [
+      14,
+      45
+     ],
+     "figure": "patrol",
+     "text": "“When the pass shuts, everybody on the stair ends up on this landing. I count them in and I count them out.”"
+    },
+    {
+     "id": "counter",
+     "name": "Step counter",
+     "at": [
+      18,
+      2
+     ],
+     "figure": "chronicle-scribe",
+     "text": "“The city pays me to know how many steps it has. I have a number. The sweeper at the bottom has a different one.”"
+    },
+    {
+     "id": "crane",
+     "name": "White crane beside an open basket",
+     "at": [
+      10,
+      9
+     ],
+     "figure": "beast:standard-14",
+     "needs": {
+      "started": [
+       "crown-kept-crane"
+      ]
+     },
+     "gone": {
+      "done": [
+       "crown-kept-crane"
+      ]
+     },
+     "text": "A gloved woman sits on the step with an open basket beside her. A white crane stands next to it and does not lift its head when you say its name."
+    }
+   ],
+   "trainers": [
+    {
+     "id": "brask",
+     "name": "Cato",
+     "at": [
+      10,
+      75
+     ],
+     "level": 0,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Earth",
+      "Earth",
+      "Water",
+      "Fire",
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "rival-miner",
+     "intro": "“I reset these treads every spring. You are standing on my morning’s work, so let us see if you are worth it.”",
+     "win": "“Good. The tread held and so did you.”",
+     "loss": "“Go back down and mind the third step. It is still wet.”",
+     "watch": "e"
+    },
+    {
+     "id": "ysa",
+     "name": "Ysa",
+     "at": [
+      8,
+      60
+     ],
+     "level": 0,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Wind",
+      "Wind",
+      "Water",
+      "Earth",
+      "Lightning",
+      "Fire"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“I carry the city’s letters down this path twice a day, and I do not step aside on it.”",
+     "win": "“Then I will step aside this once.”",
+     "loss": "“The grass is over there if the path is too much for you.”",
+     "watch": "s"
+    },
+    {
+     "id": "tams",
+     "name": "Emer",
+     "at": [
+      20,
+      53
+     ],
+     "level": 1,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Earth",
+      "Fire",
+      "Earth",
+      "Water",
+      "Lightning",
+      "Wind"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“I carry arena sand up this flight, forty sacks a season. Nobody passes me who cannot carry their own weight.”",
+     "win": "“You carry it well. Go on up.”",
+     "loss": "“Put it down and rest. I will be here on the next load.”",
+     "watch": "w"
+    },
+    {
+     "id": "hobb",
+     "name": "Hobb",
+     "at": [17,39],
+     "level": 1,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Water",
+      "Water",
+      "Wind",
+      "Earth",
+      "Fire",
+      "Lightning"
+     ],
+     "figure": "angler",
+     "intro": "“I lost in the second sitting nine years running. I stand here so the tenth year starts with a win.”",
+     "win": "“That is not the start I wanted, but it is a fair one.”",
+     "loss": "“There it is. Tell them at the rail that Hobb is coming.”",
+     "watch": "s"
+    },
+    {
+     "id": "sefa",
+     "name": "Fisk",
+     "at": [
+      4,
+      33
+     ],
+     "level": 2,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Lightning",
+      "Wind",
+      "Water",
+      "Earth",
+      "Fire",
+      "Lightning"
+     ],
+     "figure": "captain-yura",
+     "intro": "“This is the city’s lower post. I ask every climber the same question, and I ask it with six.”",
+     "win": "“Answered. The upper post will ask you again.”",
+     "loss": "“Not this watch. Go down and rest at the bell.”",
+     "watch": "e"
+    },
+    {
+     "id": "quill",
+     "name": "Gorse",
+     "at": [
+      8,
+      18
+     ],
+     "level": 2,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Wind",
+      "Fire",
+      "Water",
+      "Earth"
+     ],
+     "figure": "kite-harrow",
+     "intro": "“The wind comes clean off this landing and my kites like it. You have walked into the string.”",
+     "win": "“You did not tangle once. I am a little put out.”",
+     "loss": "“Mind the string on your way back down.”",
+     "watch": "s"
+    },
+    {
+     "id": "garran",
+     "name": "Garran",
+     "at": [
+      10,
+      12
+     ],
+     "level": 3,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Fire",
+      "Earth",
+      "Water",
+      "Wind",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "blade-keeper-hana",
+     "intro": "“I held the rail for three seasons. Now I hold the last flight, and it is the harder job.”",
+     "win": "“You will stand at the rail. I know the look of it.”",
+     "loss": "“The rail is not for you this year.”",
+     "watch": "e"
+    },
+    {
+     "id": "kesh",
+     "name": "Warden Kesh",
+     "at": [
+      14,
+      8
+     ],
+     "level": 4,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Water",
+      "Wind",
+      "Earth",
+      "Lightning",
+      "Fire",
+      "Water"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“The pass shut for nine days and people on this stair were afraid for what they carried. We took the fear from them. Sign, or show me you do not need to.”",
+     "win": "“It lifted its head for you. Take the basket down to the city. She is waiting under it, and she will not be angry.”",
+     "loss": "“Then leave it in keeping. Nothing is parted from us.”",
+     "watch": "w",
+     "needs": {
+      "cleared": [
+       "the-long-stair-garran"
+      ]
+     }
+    }
+   ],
+   "finds": [
+    {
+     "id": "broth", "art": "find-things#1",
+     "name": "Stoppered flask",
+     "at": [
+      2,
+      57
+     ],
+     "gives": "meal",
+     "text": "A stone flask stands in a niche off the landing with its stopper tied down. It is broth, and somebody has kept it warm against the rock."
+    },
+    {
+     "id": "knot", "art": "find-things#2",
+     "name": "Charm on a kite string",
+     "at": [
+      21,
+      15
+     ],
+     "gives": "charm",
+     "text": "A length of kite string is wound round a peg at the top of the side flight. A paper charm is tied into the last turn."
+    },
+    {
+     "id": "brazier", "art": "find-things#6",
+     "name": "Iced brazier",
+     "at": [
+      10,
+      45
+     ],
+     "needs": {
+      "started": [
+       "stair-cold-iron"
+      ]
+     },
+     "text": "The refuge brazier is full of last night’s melt, frozen solid round the coals."
+    },
+    {
+     "id": "riser", "art": "find-things#14",
+     "name": "Drifted riser",
+     "at": [
+      12,
+      26
+     ],
+     "needs": {
+      "started": [
+       "stair-mason-count"
+      ]
+     },
+     "text": "Blown snow is packed hard against the face of one broad step. Something is cut into the stone under it."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Snow Rabbit",
+     "Frost Cub",
+     "Cliff Swallow",
+     "Rock Badger",
+     "Loam Marmot"
+    ],
+    "rare": [
+     "Frost Hare",
+     "Sky Falcon",
+     "Glacier Marten"
+    ],
+    "meadows": [
+     [
+      5,
+      64
+     ],
+     [
+      19,
+      43
+     ],
+     [
+      5,
+      22
+     ]
+    ],
+    "terrain": "scree"
+   }
+  },
+  {
+   "id": "undercourt-stores",
+   "name": "The Undercourt · Banner Stores",
+   "look": "ruin",
+   "size": [
+    36,
+    24
+   ],
+   "indoors": true,
+   "blurb": "The stores under the tournament stands, where the city kept its banners and benches before somebody else moved in.",
+   "carve": [
+    ["rect", 3, 14, 7, 5],
+    ["rect", 3, 19, 5, 1],
+    ["grass", 5, 15, 2, 1],
+    ["rect", 10, 16, 3, 3],
+    ["rect", 11, 15, 1, 1],
+    ["rect", 13, 13, 13, 8],
+    ["rect", 19, 21, 3, 1],
+    ["grass", 23, 19, 3, 2],
+    ["rect", 26, 15, 3, 3],
+    ["rect", 27, 14, 1, 1],
+    ["rect", 29, 10, 5, 10],
+    ["rect", 31, 4, 3, 6],
+    ["rect", 27, 3, 4, 3],
+    ["rect", 14, 2, 13, 3],
+    ["rect", 10, 3, 4, 3],
+    ["rect", 7, 4, 3, 10],
+    ["rect", 20, 1, 1, 1],
+    ["rect", 24, 1, 3, 1],
+    ["grass", 24, 1, 3, 1],
+    ["rect", 18, 7, 5, 3],
+    ["ledge", [[7, 12], [9, 12]], "s"],
+    ["foot", 5, 14, 2, 1],
+    ["foot", 14, 17, 4, 2],
+    ["foot", 29, 10, 2, 1],
+    ["foot", 33, 12, 1, 3],
+    ["foot", 18, 7, 1, 2]
+   ],
+   "props": [
+    ["/underground/cavern-prop-exit-v1.webp", 4, 13, 2.4, 2.8],
+    ["/underground/cavern-prop-descend-v1.webp", 31, 20, 2.1, 2.1],
+    ["town-errands#4", 5, 14, 1.5, 1.5],
+    ["bowl-table", 15.5, 18, 2.4, 1.6],
+    ["rack", 23, 12, 2, 1.6],
+    ["vat", 18, 8, 1.6, 1.4]
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [19,13],
+     "art": "frontier-marks#5",
+     "text": "A tally board, chalked in a neat hand: KEPT SINCE THE PASS SHUT · FORTY ONE. ASKED FOR · THREE. RETURNED · NONE."
+    },
+    {
+     "id": "cage",
+     "name": "Open cage",
+     "at": [25,13],
+     "art": "frontier-marks#4",
+     "text": "A carrying cage stands with its door tied back. The straw inside is clean and nothing has slept on it."
+    }
+   ],
+   "people": [
+    {
+     "id": "sweeper",
+     "name": "Arena sweeper",
+     "at": [
+      3,
+      19
+     ],
+     "figure": "toma-reed",
+     "text": "“I sweep under the stands. One morning there was lamplight coming up through the boards, so I came down to see who was paying for the oil.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "lookout",
+     "name": "Gloved lookout",
+     "at": [11,15],
+     "level": 3,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Water",
+      "Earth",
+      "Fire",
+      "Wind"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“You have a pact on your wrist and nothing in our keeping. There is no reason for you to be on this stair.”",
+     "win": "“Walk in, then. Nobody here will lock a door on you.”",
+     "loss": "“Up you go. The city is the other way.”",
+     "watch": "s"
+    },
+    {
+     "id": "folder",
+     "name": "Gloved banner folder",
+     "at": [
+      20,
+      21
+     ],
+     "level": 3,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Earth",
+      "Water",
+      "Fire",
+      "Wind",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "pilgrim",
+     "intro": "“I fold the city’s banners because they were left in a heap. We look after what is left.”",
+     "win": "“Mind the blue ones. They are still damp.”",
+     "loss": "“Leave the folding to me.”",
+     "watch": "n"
+    },
+    {
+     "id": "porter",
+     "name": "Gloved porter",
+     "at": [
+      27,
+      14
+     ],
+     "level": 4,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Earth",
+      "Earth",
+      "Fire",
+      "Water",
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“Forty one came down this passage in my arms, and not one of them struggled. Think about that before you send yours out.”",
+     "win": "“Ask the quartermaster what the count is for. I only carry.”",
+     "loss": "“Carried out. Mind your head on the lintel.”",
+     "watch": "s"
+    },
+    {
+     "id": "walker",
+     "name": "Gloved lamp walker",
+     "at": [20,1],
+     "level": 4,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Fire",
+      "Fire",
+      "Lightning",
+      "Wind",
+      "Water",
+      "Earth"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“I trim the gallery lamps on the hour. You are between me and the next one.”",
+     "win": "“Go on. Drop down at the west end and you are nearly out.”",
+     "loss": "“Wait there until I have done my round.”",
+     "watch": "s"
+    },
+    {
+     "id": "quartermaster",
+     "name": "Quartermaster Dell",
+     "at": [
+      33,
+      18
+     ],
+     "level": 5,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Water",
+      "Earth",
+      "Wind",
+      "Fire",
+      "Lightning",
+      "Water"
+     ],
+     "figure": "merchant",
+     "intro": "“Every one of them is fed at dawn and at dusk, and the board says so. Show me a keeper in the city who can say the same.”",
+     "win": "“The board is right and you are still going down. Then go down.”",
+     "loss": "“Fed, counted and safe. Go home.”",
+     "watch": "w",
+     "needs": {
+      "cleared": [
+       "undercourt-stores-porter"
+      ]
+     }
+    }
+   ],
+   "finds": [
+    {
+     "id": "wick", "art": "find-things#2",
+     "name": "Charm in a lamp well",
+     "at": [20,6],
+     "gives": "charm",
+     "text": "One wall lamp has no oil in its well. A folded paper charm has been pushed in where the oil should be."
+    },
+    {
+     "id": "biscuit", "art": "find-things#0",
+     "name": "Stand-seller’s tin",
+     "at": [
+      29,
+      10
+     ],
+     "gives": "meal",
+     "text": "A tin from the stands has been left on a shelf, still full of honey biscuit. The lid has this season’s ribbon stuck to it."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Shadow Bat",
+     "Temple Gecko",
+     "Cinder Rat"
+    ],
+    "rare": [
+     "Duskwings Bat",
+     "Cinder Weasel"
+    ],
+    "meadows": [[24,19],[25,1],[6,15]]
+   }
+  },
+  {
+   "id": "undercourt-rows",
+   "name": "The Undercourt · Holding Rows",
+   "look": "ruin",
+   "size": [
+    37,
+    26
+   ],
+   "indoors": true,
+   "blurb": "The pens where tournament companions once waited their turn. Every gate stands open and every pen is empty.",
+   "carve": [
+    [
+     "rect",
+     3,
+     10,
+     8,
+     6
+    ],
+    [
+     "rect",
+     11,
+     11,
+     18,
+     4
+    ],
+    [
+     "rect",
+     11,
+     6,
+     5,
+     5
+    ],
+    [
+     "rect",
+     17,
+     6,
+     4,
+     5
+    ],
+    [
+     "rect",
+     23,
+     7,
+     4,
+     4
+    ],
+    [
+     "rect",
+     11,
+     15,
+     3,
+     4
+    ],
+    [
+     "rect",
+     17,
+     16,
+     4,
+     4
+    ],
+    [
+     "rect",
+     22,
+     15,
+     4,
+     4
+    ],
+    [
+     "rect",
+     27,
+     15,
+     1,
+     1
+    ],
+    [
+     "rect",
+     26,
+     20,
+     1,
+     1
+    ],
+    [
+     "rect",
+     29,
+     8,
+     5,
+     9
+    ],
+    [
+     "rect",
+     32,
+     17,
+     2,
+     4
+    ],
+    [
+     "rect",
+     5,
+     16,
+     3,
+     5
+    ],
+    [
+     "rect",
+     5,
+     21,
+     15,
+     3
+    ],
+    [
+     "rect",
+     20,
+     21,
+     14,
+     2
+    ],
+    [
+     "grass",
+     13,
+     6,
+     3,
+     2
+    ],
+    [
+     "grass",
+     25,
+     7,
+     2,
+     2
+    ],
+    [
+     "grass",
+     11,
+     17,
+     2,
+     2
+    ],
+    [
+     "ledge",
+     [
+      [
+       20,
+       21
+      ],
+      [
+       20,
+       22
+      ]
+     ],
+     "w"
+    ],
+    [
+     "foot",
+     11,
+     6,
+     1,
+     1
+    ],
+    [
+     "foot",
+     17,
+     6,
+     1,
+     1
+    ],
+    [
+     "foot",
+     23,
+     7,
+     1,
+     1
+    ],
+    [
+     "foot",
+     13,
+     18,
+     1,
+     1
+    ],
+    [
+     "foot",
+     22,
+     18,
+     1,
+     1
+    ],
+    [
+     "foot",
+     33,
+     12,
+     1,
+     1
+    ],
+    [
+     "foot",
+     33,
+     14,
+     1,
+     1
+    ], ["foot",31,8,3,3]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     5,
+     9,
+     2.4,
+     2.8
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     31,
+     18,
+     2.1,
+     2.1
+    ],
+    [
+     "vat",
+     17,
+     6,
+     1.2,
+     1.2
+    ],
+    [
+     "rack",
+     31,
+     7,
+     2,
+     1.6
+    ]
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [
+      8,
+      9
+     ],
+     "art": "frontier-marks#5",
+     "text": "A tally board with a name against every pen: NONE LOCKED. NONE LEFT. Under it, a glove is nailed up with one finger cut away."
+    },
+    {
+     "id": "pen",
+     "name": "Open pen gate",
+     "at": [
+      12,
+      5
+     ],
+     "art": "frontier-marks#4",
+     "text": "The pen gate is lifted off its pins and leaned on the wall. A water bowl inside is full and fresh, and nothing is drinking from it."
+    },
+    {
+     "id": "pen-south",
+     "name": "Open pen gate",
+     "at": [
+      25,
+      18
+     ],
+     "art": "frontier-marks#4",
+     "text": "This gate was never hung. A blanket is folded in the corner of the pen with a companion’s name stitched on it."
+    }
+   ],
+   "people": [
+    {
+     "id": "marten",
+     "name": "Grey marten on a folded blanket",
+     "at": [
+      33,
+      13
+     ],
+     "figure": "beast:rare-34",
+     "needs": {
+      "started": [
+       "crown-kept-marten"
+      ]
+     },
+     "gone": {
+      "done": [
+       "crown-kept-marten"
+      ]
+     },
+     "text": "A marten lies on a folded blanket by the keeper’s chair. A length of red ribbon is tied round its neck. It does not look round when you say its name.",
+     "face": [
+      32,
+      13
+     ]
+    }
+   ],
+   "trainers": [
+    {
+     "id": "usher",
+     "name": "Gloved usher",
+     "at": [
+      10,
+      10
+     ],
+     "level": 4,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Wind",
+      "Water",
+      "Lightning",
+      "Earth",
+      "Fire",
+      "Water"
+     ],
+     "figure": "toma-reed",
+     "intro": "“The rows are quiet at this hour and I mean to keep them quiet. Say what you have to say with your six.”",
+     "win": "“Quietly done. Walk down the aisle and touch nothing.”",
+     "loss": "“Hush, now. Back up the stair.”",
+     "watch": "s"
+    },
+    {
+     "id": "feeder",
+     "name": "Gloved feeder",
+     "at": [
+      18,
+      6
+     ],
+     "level": 5,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Water",
+      "Earth",
+      "Water",
+      "Fire",
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "coast-wild-beastkeeper",
+     "intro": "“I fill forty one bowls twice a day and none of them is ever emptied. I would welcome something that still has an appetite.”",
+     "win": "“Yours eat like they mean it. I had forgotten the sound.”",
+     "loss": "“Leave the bowl where it is.”",
+     "face": [
+      18,
+      7
+     ]
+    },
+    {
+     "id": "gateman",
+     "name": "Gloved gateman",
+     "at": [
+      27,
+      15
+     ],
+     "level": 5,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Earth",
+      "Lightning",
+      "Earth",
+      "Wind",
+      "Fire",
+      "Water"
+     ],
+     "figure": "patrol",
+     "intro": "“I took every gate off its pins myself. A gate is a promise to shut it, and we do not make that one.”",
+     "win": "“Then there is nothing of mine to stop you with.”",
+     "loss": "“No gate, and still you are stopped.”",
+     "watch": "n"
+    },
+    {
+     "id": "runner",
+     "name": "Gloved runner",
+     "at": [
+      26,
+      20
+     ],
+     "level": 5,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Lightning",
+      "Wind",
+      "Lightning",
+      "Water",
+      "Earth",
+      "Fire"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“This passage is how the count goes upstairs. You are in the way of the count.”",
+     "win": "“Go on through. I will say I never saw you.”",
+     "loss": "“The count comes first.”",
+     "watch": "s"
+    },
+    {
+     "id": "keeper",
+     "name": "Keeper Vell",
+     "at": [
+      33,
+      15
+     ],
+     "level": 6,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Water",
+      "Fire",
+      "Wind",
+      "Earth",
+      "Lightning",
+      "Wind"
+     ],
+     "figure": "lantern-warden-mei",
+     "intro": "“A ribbon seller could not carry his marten and his stall through the snow, and he chose the stall. I chose the marten. Which of us kept faith?”",
+     "win": "“It turned its head for you. Then it is his again, and I was only minding it. Take the blanket as well.”",
+     "loss": "“It did not turn. Leave it where it is warm.”",
+     "watch": "w",
+     "needs": {
+      "cleared": [
+       "undercourt-rows-gateman"
+      ]
+     }
+    }
+   ],
+   "finds": [
+    {
+     "id": "oats", "art": "find-things#0",
+     "name": "Feed bin",
+     "at": [
+      20,
+      6
+     ],
+     "gives": "meal",
+     "text": "A feed bin stands at the back of the pen with its lid chained open. Under the oats is a wrapped trail meal that the feeder has plainly forgotten."
+    },
+    {
+     "id": "collar", "art": "find-things#9",
+     "name": "Collar on a nail",
+     "at": [16, 17],
+     "gives": "charm",
+     "text": "An old show collar hangs on a nail in the sealed pen. A paper charm is tucked behind the buckle, from some bout long before the Hand came."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Iron Beetle",
+     "Ember Mole",
+     "Black Cat"
+    ],
+    "rare": [
+     "Steel Beetle",
+     "Night Panther"
+    ],
+    "meadows": [
+     [
+      14,
+      7
+     ],
+     [
+      25,
+      8
+     ],
+     [
+      12,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "undercourt-count",
+   "name": "The Undercourt · Counting Room",
+   "look": "ruin",
+   "size": [
+    34,
+    26
+   ],
+   "indoors": true,
+   "blurb": "The room where the Severed Hand writes down everything it keeps, in a clear hand, with nothing crossed out.",
+   "carve": [
+    ["rect", 8, 9, 17, 7],
+    ["rect", 21, 16, 3, 1],
+    ["grass", 21, 16, 3, 1],
+    ["rect", 7, 11, 1, 3],
+    ["rect", 3, 9, 4, 6],
+    ["rect", 5, 8, 2, 1],
+    ["grass", 5, 8, 2, 1],
+    ["rect", 25, 11, 2, 3],
+    ["rect", 27, 9, 5, 5],
+    ["rect", 15, 6, 3, 3],
+    ["rect", 18, 7, 1, 1],
+    ["rect", 14, 4, 10, 2],
+    ["rect", 15, 3, 3, 1],
+    ["rect", 24, 5, 1, 1],
+    ["rect", 20, 3, 1, 1],
+    ["rect", 15, 16, 3, 4],
+    ["rect", 14, 18, 1, 1],
+    ["rect", 10, 20, 11, 3],
+    ["rect", 20, 21, 10, 2],
+    ["rect", 27, 17, 3, 4],
+    ["rect", 22, 20, 3, 1],
+    ["grass", 22, 20, 3, 1],
+    ["foot", 9, 9, 3, 1],
+    ["foot", 9, 12, 3, 2],
+    ["foot", 20, 12, 3, 2],
+    ["foot", 30, 11, 2, 1],
+    ["foot", 30, 9, 2, 1]
+   ],
+   "props": [
+    ["/underground/cavern-prop-exit-v1.webp", 11, 19, 2.4, 2.8],
+    ["/underground/cavern-prop-descend-v1.webp", 22, 3, 2.1, 2.1],
+    ["bowl-table", 10, 12, 2, 1.5],
+    ["bowl-table", 21, 12, 2, 1.5],
+    ["bowl-table", 30.5, 11, 2, 1.5],
+    ["/underground/cavern-prop-chest-v1.webp", 31, 9, 1.2, 1.2]
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [
+      10,
+      9
+     ],
+     "art": "frontier-marks#5",
+     "text": "The great tally, ruled in seven columns: FLOOD. CAVE-IN. FEVER. CLOSED PASS. DEBT. GRIEF. AND ONE COLUMN WITH NO HEADING AND A SINGLE MARK."
+    },
+    {
+     "id": "ledger",
+     "at": [
+      23,
+      9
+     ],
+     "art": "frontier-marks#5",
+     "text": "A board of names, each with the hour it was signed. Every hour is after midnight. At the foot: WE ASK ONLY ONCE, AND ONLY WHEN THEY ARE SURE."
+    },
+    {
+     "id": "cage",
+     "name": "Open cage",
+     "at": [21,20],
+     "art": "frontier-marks#4",
+     "text": "A travelling cage with the door taken off. Somebody has written on the label: NOT NEEDED. THEY DO NOT LEAVE."
+    }
+   ],
+   "people": [
+    {
+     "id": "clerk",
+     "name": "Clerk with a bare hand",
+     "at": [
+      3,
+      10
+     ],
+     "figure": "coast-nameless-scribe",
+     "text": "“I kept the board for six winters. Last week I wrote a name on it and could not put the chalk down. My glove is on the desk. I have not gone back for it.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "doorkeeper",
+     "name": "Gloved doorkeeper",
+     "at": [
+      14,
+      18
+     ],
+     "level": 6,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Earth",
+      "Water",
+      "Wind",
+      "Fire",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“Nobody is turned away from the counting room. But nobody walks into it unmeasured.”",
+     "win": "“Measured. Go in and read whatever you like.”",
+     "loss": "“Short measure. Come back when you are sure.”",
+     "watch": "e"
+    },
+    {
+     "id": "teller",
+     "name": "Gloved teller",
+     "at": [
+      12,
+      9
+     ],
+     "level": 6,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Lightning",
+      "Lightning",
+      "Water",
+      "Wind",
+      "Earth",
+      "Fire"
+     ],
+     "figure": "gambler",
+     "intro": "“I count them aloud every night, all forty one, so that none of them is ever only a number.”",
+     "win": "“Forty one and you. I will not write you down.”",
+     "loss": "“Stand still while I finish the count.”",
+     "watch": "s"
+    },
+    {
+     "id": "imre",
+     "name": "Head clerk Imre",
+     "at": [
+      18,
+      7
+     ],
+     "level": 7,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Wind",
+      "Earth",
+      "Fire",
+      "Water",
+      "Lightning",
+      "Wind"
+     ],
+     "figure": "wandering-sage",
+     "intro": "“There is one mark in the last column and I did not make it. She made it herself, the first night. Ask her what it is for, if you can reach her.”",
+     "win": "“Then you will reach her. Be gentle with the old one beside her.”",
+     "loss": "“The last column stays as it is.”",
+     "watch": "w"
+    },
+    {
+     "id": "stairward",
+     "name": "Gloved stairward",
+     "at": [20,3],
+     "level": 7,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Fire",
+      "Water",
+      "Earth",
+      "Lightning",
+      "Wind",
+      "Fire"
+     ],
+     "figure": "storm-caller-ryn",
+     "intro": "“Below this stair is the oldest room in the city, and the quietest. I am the last noise you will hear before it.”",
+     "win": "“Go down softly. She does not raise her voice and you need not raise yours.”",
+     "loss": "“Not past me. Not today.”",
+     "watch": "s",
+     "needs": {
+      "cleared": [
+       "undercourt-count-imre"
+      ]
+     }
+    }
+   ],
+   "finds": [
+    {
+     "id": "supper", "art": "find-things#11",
+     "name": "Clerk’s supper",
+     "at": [30,9],
+     "gives": "meal",
+     "text": "A covered bowl sits on the shelf above the strongbox with a spoon laid across it. It was set out for a clerk who has not come back to this desk."
+    },
+    {
+     "id": "glove", "art": "find-things#5",
+     "name": "Glove on the desk",
+     "at": [30,11],
+     "gives": "charm",
+     "text": "A glove with one finger cut away lies palm up on the desk. A paper charm is folded in it, and this one is signed."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Spark Shrew",
+     "Arc Vole",
+     "Gravel Pangolin"
+    ],
+    "rare": [
+     "Glass Serpent",
+     "Quartz Aardvark"
+    ],
+    "meadows": [[5,8],[22,16],[23,20]]
+   }
+  },
+  {
+   "id": "undercourt-shrine",
+   "name": "The Seventh Shrine",
+   "look": "ruin",
+   "size": [
+    30,
+    28
+   ],
+   "indoors": true,
+   "blurb": "A shrine hall older than the city above it, where a seventh order was asked for and is still being kept.",
+   "carve": [
+    [
+     "rect",
+     9,
+     3,
+     13,
+     6
+    ],
+    [
+     "rect",
+     6,
+     5,
+     3,
+     3
+    ],
+    [
+     "rect",
+     13,
+     9,
+     4,
+     2
+    ],
+    [
+     "rect",
+     12,
+     10,
+     1,
+     1
+    ],
+    [
+     "rect",
+     10,
+     11,
+     10,
+     15
+    ],
+    [
+     "rect",
+     7,
+     24,
+     10,
+     3
+    ],
+    [
+     "rect",
+     4,
+     14,
+     6,
+     4
+    ],
+    [
+     "rect",
+     20,
+     15,
+     3,
+     3
+    ],
+    [
+     "rect",
+     23,
+     15,
+     1,
+     2
+    ],
+    [
+     "foot",
+     13,
+     3,
+     4,
+     1
+    ],
+    [
+     "foot",
+     18,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     6,
+     5,
+     1,
+     1
+    ],
+    [
+     "foot",
+     12,
+     11,
+     1,
+     3
+    ],
+    [
+     "foot",
+     17,
+     11,
+     1,
+     3
+    ],
+    [
+     "foot",
+     12,
+     16,
+     1,
+     3
+    ],
+    [
+     "foot",
+     17,
+     16,
+     1,
+     3
+    ],
+    [
+     "foot",
+     12,
+     21,
+     1,
+     3
+    ],
+    [
+     "foot",
+     17,
+     21,
+     1,
+     3
+    ],
+    [
+     "foot",
+     18,
+     25,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     8,
+     23,
+     2.4,
+     2.8
+    ],
+    [
+     "frontier-marks#12",
+     15,
+     2,
+     3.4,
+     3.4
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     18,
+     3,
+     1.2,
+     1.2
+    ]
+   ],
+   "signs": [
+    {
+     "id": "order",
+     "name": "Shrine tablet",
+     "at": [
+      20,
+      2
+     ],
+     "text": "THE SEVENTH ORDER, cut in the same hand as the other six: LET NO COMPANION BE PARTED FROM ITS KEEPER AGAIN. Under it, smaller: IT IS BEING HELD."
+    },
+    {
+     "id": "gloves",
+     "name": "Row of pegs",
+     "at": [
+      6,
+      13
+     ],
+     "text": "Pegs run along the chapel wall, and a grey glove hangs on each one. There are far more than forty one."
+    }
+   ],
+   "people": [
+    {
+     "id": "old-one",
+     "gone": {"scenes": ["seventh-shrine"]},
+     "name": "Very old companion on a folded coat",
+     "at": [
+      16,
+      4
+     ],
+     "figure": "beast:standard-24",
+     "text": "A companion rests on a folded coat beside the shrine, grey to the ears and breathing slowly. It is the only one in the Undercourt with a collar, and the collar has been let out many times."
+    },
+    {
+     "id": "hound",
+     "name": "Lean hound by the shrine step",
+     "at": [
+      12,
+      4
+     ],
+     "figure": "beast:standard-25",
+     "needs": {
+      "started": [
+       "crown-kept-hound"
+      ]
+     },
+     "gone": {
+      "done": [
+       "crown-kept-hound"
+      ]
+     },
+     "text": "A lean stable hound sits by the shrine step with a halter rope still looped on its neck. It watches the wall and does not answer its name."
+    }
+   ],
+   "trainers": [
+    {
+     "id": "sorrel",
+     "name": "Sorrel, who carries the glove",
+     "at": [
+      12,
+      10
+     ],
+     "level": 7,
+     "size": 6,
+     "tier": "warrior",
+     "elements": [
+      "Water",
+      "Wind",
+      "Fire",
+      "Earth",
+      "Lightning",
+      "Water"
+     ],
+     "figure": "pet-mentor-tomoe",
+     "intro": "“She will see you. She sees everyone. I am only here so that you arrive having been asked properly, once.”",
+     "win": "“You were asked and you answered. Go in.”",
+     "loss": "“Then the answer is no, for today.”",
+     "watch": "e"
+    },
+    {
+     "id": "unbound",
+     "name": "Oriel, the Unbound",
+     "at": [
+      14,
+      4
+     ],
+     "level": 8,
+     "size": 6,
+     "tier": "champion",
+     "elements": [
+      "Wind",
+      "Water",
+      "Earth",
+      "Fire",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "elder-sova",
+     "intro": "“I lost one, once, on a road like yours. A pact is a rope with a kind name, and ropes part. So I cut the rope and I keep them, and nothing I keep is ever lost. Tell me where the cruelty is.”",
+     "win": "“They are all looking at you. Forty one, and the old one too. I asked that nothing be parted, and I never asked what they wanted. Open the stair. I will carry mine up myself.”",
+     "loss": "“You see. They are safe here, and safe is all I ever asked for.”",
+     "watch": "s",
+     "needs": {
+      "cleared": [
+       "undercourt-shrine-sorrel"
+      ]
+     },
+     "winScene": "seventh-shrine"
+    }
+   ],
+   "finds": [
+    {
+     "id": "cord", "art": "find-things#2",
+     "name": "Cord of seven knots",
+     "at": [
+      22,
+      14
+     ],
+     "gives": "charm",
+     "text": "A cord hangs in the east chapel with seven knots in it. Six are worn smooth by handling. The seventh has a paper charm tied through it and has never been touched."
+    }
+   ]
+  },
+  {
+   "id": "the-unfenced",
+   "name": "The Unfenced",
+   "look": "wood",
+   "size": [
+    84,
+    26
+   ],
+   "blurb": "Road 20. The high pasture beyond the city, never fenced and never grazed, where the rarest companions feed and nobody stands in your way.",
+   "carve": [
+    ["trail", [[2, 12], [6, 12], [10, 13], [18, 14], [24, 13], [28, 11], [32, 10], [36, 10], [40, 9], [45, 8], [52, 7], [57, 9], [62, 11], [66, 11]], 0],
+    ["ledge", [[20, 11], [20, 12]], "w"],
+    ["ledge", [[19, 13], [19, 15]], "w"],
+    ["ledge", [[50, 5], [50, 6]], "w"],
+    ["ledge", [[49, 7], [49, 8]], "w"],
+    ["ledge", [[48, 9], [48, 11]], "w"],
+    ["foot", 8, 8, 2, 1],
+    ["foot", 10, 11, 1, 1]
+   ],
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGgggggGGGGGGGGGGG~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGggggggggggggggGGGgggg~~GGGGGGGGgggggGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGgggggggggggggggggggggg~~GGGGGGggggggggggggggGGGGGGGGGGGggggGGGGGggggggGGG",
+    "GGGGGGGGGgggggggggggggggggggggggg~~GGGGggggggggggggggggggggGGGGGgggggggggggggggggGGG",
+    "GGGGGGGGggggggggggggggggggggggggg~~GGgggggggggggggggggggggggggggggggggggggggggggggGG",
+    "GGggggggggggggggggggggggggggggggg~~ggggggggggggggggggggggggggggggggggggg~~~~~gggggGG",
+    "GGgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg~~~~~~~~~gggGG",
+    "GGgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg~~~~~~~~~~~gggGG",
+    "GGggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg~~~~~~~~~~~~gggGG",
+    "GGggggggggggggggggggggggggggggggg~~gggggggggggggggggggggggggggggggg~~~~~~~~~~~~gggGG",
+    "GGgggggggggggggggggggggggggggggG~~~GGggggggggggggggggggggggggggggggggggg~~~~~ggggGGG",
+    "GGggggggggggggggggggggggggggggG~~~GGGGgggggggggggggggggggggggggggggggggggggggggggGGG",
+    "GGgggggggggggggggggggggggggGG~~~~GGGGGgggggggggggggggggggggggggggggggggggggggggggGGG",
+    "GGgggggggggG~~~~~~~~~~~~~~~~~~~~GGGGGGgggggggggggggggggggggggggggggggggggggggggggGGG",
+    "GGgggggg~~~~~~~~~~~~~~~~~~~~~GGGGGGGGgggggggggggggggggggggggggggggggggggggggggggGGGG",
+    "GGgggG~~~~~~~~~~~~~~~~~GGGGGGGGGGGGGggggggggggggggggggggggggggGGggggggggggggggggGGGG",
+    "GGGG~~~~~GGGgggggggGGGGGGGGGGGGGGGGGgggggggggggggggggggggggGGGGGGGgggggggggggggGGGGG",
+    "GGG~~~~GGGGgggggggggGGGGGGGGGGGGGGGGggggggggggggggggggggggGGGGGGGGGggggggggggGGGGGGG",
+    "GG~~~GGGGGGgggggggggGGGGGGGGGGGGGGGGgggggggggggggggggggggGGGGGGGGGGGGgggggggGGGGGGGG",
+    "G~~~GGGGGGGGGgggggGGGGGGGGGGGGGGGGGGGGGGGGGGggggggGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "~~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+   ],
+   "marks": [
+    "                                                                                    ",
+    "                                                                                    ",
+    "                                                                                    ",
+    "                 ggg                                                                ",
+    "              ggggggggg                                                             ",
+    "             gggggggggggg                                                           ",
+    "           ggggg   ggggggggg                                                        ",
+    "          gggggg   ggggggggg                                                        ",
+    "         ggggggg   ggggggggg                                                        ",
+    "          gggggggggggggggggg                                                        ",
+    "           gggggggggggggg                         gggg                              ",
+    "             g   ggg                            gggggggg                            ",
+    "                                               gggggggggg                           ",
+    "                                        gggggggggggggggg                            ",
+    "                                       ggggggggggggggggg                            ",
+    "                                       gggggggggggggggggg           ggg  ggg        ",
+    "                                       gggggggg   gggggggg        ggggg   ggggg     ",
+    "                                       gggggggg   gggggggg       gggggg   ggggg     ",
+    "                                        ggggggg   ggggggggg      gggggg   ggggg     ",
+    "                                           ggggggggggggggg        gggggggggg        ",
+    "                                            gggggggggggggg                          ",
+    "                                             gggggggggggg                           ",
+    "                                                                                    ",
+    "                                                                                    ",
+    "                                                                                    ",
+    "                                                                                    "
+   ],
+   "props": [
+    ["kit:gate", 1, 12, 1.6, 1.6],
+    ["cart", 8, 8, 2, 1.5],
+    ["kit:post", 10, 11, 1, 1],
+    ["sail", 30, 3, 2.4, 2.6],
+    ["kit:boulder", 71, 5, 1.4, 1.4]
+   ],
+   "signs": [
+    {
+     "id": "gate-board",
+     "at": [
+      4,
+      8
+     ],
+     "text": "ROAD 20 · THE UNFENCED. No wall, no rail and no keeper beyond this post. East through the long grass to the tarn. Leave it as you find it."
+    },
+    {
+     "id": "tarn-board",
+     "at": [
+      70,
+      21
+     ],
+     "face": [
+      69,
+      21
+     ],
+     "text": "Cut into a weathered board by many different knives: WE SAW IT AT FIRST LIGHT. WE SAW NOTHING FOR A YEAR. IT WAS NEVER THE SAME ONE TWICE. Under that, newer: MOST DAYS IT IS ONLY THE DEER."
+    }
+   ],
+   "people": [
+    {
+     "id": "surveyor",
+     "name": "City surveyor",
+     "at": [
+      6,
+      8
+     ],
+     "figure": "coast-sovereign-artificer",
+     "text": "“The council wants a fence from here to the tarn. I have a cartload of posts, and so far I have driven one.”"
+    },
+    {
+     "id": "old-one",
+     "name": "Very old companion with no collar",
+     "at": [30, 4],
+     "figure": "beast:standard-24",
+     "needs": {"scenes": ["seventh-shrine"]},
+     "text": "It is the old companion from the shrine stair. Someone has carried the folded coat all the way out here, and it is lying in the sun beside it. The collar is gone."
+    },
+    {
+     "id": "herder",
+     "name": "Woman under a sailcloth",
+     "at": [
+      31,
+      4
+     ],
+     "figure": "elder-mori",
+     "refuge": true,
+     "text": "“I do not herd anything. I only like to watch them. Sit down out of the wind and keep your voice low.”"
+    },
+    {
+     "id": "watcher",
+     "name": "Cloud watcher",
+     "at": [
+      79,
+      5
+     ],
+     "figure": "wandering-sage",
+     "text": "“Forty years I have come up to this tarn. I can tell you what feeds here. I cannot tell you what visits.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "cache", "art": "find-things#14",
+     "name": "Stone cache",
+     "at": [
+      35,
+      21
+     ],
+     "face": [
+      36,
+      21
+     ],
+     "gives": "meal",
+     "text": "Flat stones are stacked in the corner of the pasture with a trail meal wrapped in oilcloth under the top one. The stack is older than the cloth."
+    },
+    {
+     "id": "feather", "art": "find-things#2",
+     "name": "Charm under a feather",
+     "at": [
+      17,
+      21
+     ],
+     "face": [
+      16,
+      21
+     ],
+     "gives": "charm",
+     "text": "A long barred feather is pinned to the turf with a thorn. A paper charm lies folded under it, and the feather is from no bird you know."
+    },
+    {
+     "id": "mallet", "art": "find-things#8",
+     "name": "Fencing mallet",
+     "at": [
+      56,
+      21
+     ],
+     "face": [
+      55,
+      21
+     ],
+     "needs": {
+      "started": [
+       "unfenced-last-post"
+      ]
+     },
+     "text": "A long fencing mallet lies in the grass with its head sunk in the turf. Deer have walked round it on both sides and worn two paths."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Meadow Deer",
+     "Tiny Wolf",
+     "White Crane",
+     "Storm Shrike",
+     "Wild Boar",
+     "Kite Magpie",
+     "Flint Jackal"
+    ],
+    "rare": [
+     "Thorn Stag",
+     "Young Direwolf",
+     "Pearl Crane",
+     "Drift Albatross",
+     "Blaze Caracal",
+     "Frostbite Cub",
+     "Cyclone Harrier",
+     "Arc Buzzard",
+     "Stoneback Tapir"
+    ],
+    "meadows": [[17,5],[48,15],[70,17]],
+    "terrain": "meadow",
+    "sanctum": {
+     "legendary": [],
+     "mythic": [
+      "Eclipse Kitsune",
+      "Worldstorm Dragon",
+      "Ancient Frost Titan",
+      "Solar Stag",
+      "Abyssal Oni Hound",
+      "Vermillion Suzaku",
+      "Azure Ryujin",
+      "Turtle Duck",
+      "Stormgod Raijin",
+      "Worldroot Colossus",
+      "Celestial Lion"
+     ]
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "skyweir-town",
+    77,
+    19
+   ],
+   "b": [
+    "the-long-stair",
+    12,
+    81
+   ],
+   "out": "Climb the Long Stair toward Tournament City",
+   "back": "Go down into North Sill",
+   "needs": {
+    "seal": 5
+   },
+   "lock": "A chain hangs across the foot of the stair with a board on it: SHUT UNTIL SKYWEIR RINGS. THE UPPER FLIGHTS ARE UNDER CLOUD.",
+   "markA": [
+    78,
+    19
+   ]
+  },
+  {
+   "a": [
+    "tournament",
+    17,
+    74
+   ],
+   "b": [
+    "the-long-stair",
+    12,
+    2
+   ],
+   "out": "Go down the Long Stair toward North Sill",
+   "back": "Go through the gate into Tournament City",
+   "markA": [
+    15,
+    74
+   ]
+  },
+  {
+   "a": [
+    "the-long-stair",
+    22,
+    29
+   ],
+   "b": [
+    "the-long-stair",
+    22,
+    16
+   ],
+   "out": "Climb the side flight",
+   "back": "Go down the side flight",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Drifted side flight",
+    "text": "A side flight leaves the landing and vanishes under a drift of dry snow as high as your chest.",
+    "opened": "The powder lifts off in one long plume and blows out over the ridge. Clean steps go straight up to the next landing."
+   }
+  },
+  {
+   "a": [
+    "tournament",
+    25,
+    35
+   ],
+   "b": [
+    "undercourt-stores",
+    4,
+    14
+   ],
+   "out": "Climb down the ladder into the old banner stores",
+   "back": "Climb back up to Tournament City",
+   "needs": {
+    "seal": 5
+   },
+   "lock": "A ladder goes down into the old stores beside the avenue. Six seals are set in the bar across it, and they are not all lit.",
+   "markA": [
+    24,
+    23
+   ]
+  },
+  {
+   "a": ["undercourt-stores",21,13],
+   "b": ["undercourt-stores",21,9],
+   "out": "Go into the lamp room",
+   "back": "Go back into the banner hall",
+   "obstacle": {
+    "element": "Fire",
+    "name": "Dark lamp room",
+    "text": "A doorway opens off the hall into a room with no light in it at all. You can smell cold lamp oil and you cannot see the floor.",
+    "opened": "One wick catches, then the next, all the way along the wall. The floor is sound, and you can see right through to the room beyond."
+   }
+  },
+  {
+   "a": [
+    "undercourt-stores",
+    31,
+    19
+   ],
+   "b": [
+    "undercourt-rows",
+    5,
+    10
+   ],
+   "out": "Go down to the Holding Rows",
+   "back": "Climb the stair to the Banner Stores"
+  },
+  {
+   "a": [
+    "undercourt-rows",
+    18,
+    14
+   ],
+   "b": [
+    "undercourt-rows",
+    18,
+    16
+   ],
+   "out": "Step into the sealed pen",
+   "back": "Step back into the aisle",
+   "obstacle": {
+    "element": "Earth",
+    "name": "Fallen pen arch",
+    "text": "The arch of the middle pen has come down across its own doorway. Broken brick and stone are heaped in the gap.",
+    "opened": "The bricks shift, settle and roll aside in order, as if they had been waiting to be asked. The pen beyond has not been opened in a lifetime."
+   }
+  },
+  {
+   "a": [
+    "undercourt-rows",
+    31,
+    16
+   ],
+   "b": ["undercourt-count",11,20],
+   "out": "Go down to the Counting Room",
+   "back": "Climb the stair to the Holding Rows"
+  },
+  {
+   "a": [
+    "undercourt-count",
+    28,
+    17
+   ],
+   "b": ["undercourt-count",28,13],
+   "out": "Go through the clerks’ postern",
+   "back": "Go back through the clerks’ postern",
+   "obstacle": {
+    "element": "Lightning",
+    "name": "Dead winch door",
+    "text": "A barred door shuts the clerks’ back passage. The winch that lifts it is boxed in over the lintel, and its coil is cold.",
+    "opened": "The coil hums, the winch turns twice on its own and the door rattles up into the lintel. It stays there."
+   }
+  },
+  {
+   "a": [
+    "undercourt-count",
+    22,
+    4
+   ],
+   "b": [
+    "undercourt-shrine",
+    8,
+    24
+   ],
+   "out": "Go down the old stair",
+   "back": "Climb the stair to the Counting Room"
+  },
+  {
+   "a": [
+    "tournament",
+    121,
+    49
+   ],
+   "b": [
+    "the-unfenced",
+    2,
+    12
+   ],
+   "out": "Go out by the east gate onto the Unfenced",
+   "back": "Go back through the gate into Tournament City",
+   "needs": {
+    "cleared": [
+     "sitting-4"
+    ]
+   },
+   "lock": "The east gate is barred from the city side. The gatekeeper says it opens for the one who wins the fourth sitting, and for nobody else.",
+   "markA": [
+    122,
+    49
+   ]
+  },
+  {
+   "a": [
+    "the-unfenced",
+    14,
+    15
+   ],
+   "b": [
+    "the-unfenced",
+    14,
+    19
+   ],
+   "out": "Cross the meltwater race",
+   "back": "Cross the meltwater race",
+   "obstacle": {
+    "element": "Water",
+    "name": "Meltwater race",
+    "text": "Snowmelt comes down off the ridge in a race too fast to wade. Three stones cross it, but they are awash, and the water would have your feet off the first one.",
+    "opened": "The race slows and drops. Three flat stones stand clear of it, and you can step across dry."
+   }
+  }
+ ],
+ "requests": [
+  {
+   "id": "crown-kept-crane",
+   "name": "The Tea Crane",
+   "hand": true,
+   "giver": [
+    "the-long-stair",
+    "pass-warden"
+   ],
+   "offer": "“The pass shut for nine days in the thaw. Ise the tea host was caught on this landing with a crane that had stopped eating. A woman in a cut glove sat at my fire and offered to keep it safe, and Ise signed on my own table. The crane was called Steam.”",
+   "log": "Ise the tea host signed her crane Steam away on the Long Stair when the pass shut.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "the-long-stair",
+      "kesh"
+     ],
+     "hint": "Warden Kesh of the Severed Hand holds the last flight of the Long Stair.",
+     "text": "The crane lifts its head, slowly, and looks straight at you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "the-long-stair",
+      "crane"
+     ],
+     "hint": "The crane is standing by an open basket on the last flight.",
+     "text": "You hold the basket open. The crane steps in by itself, folds its legs and taps the rim twice with its beak."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "tournament",
+      "tea-host"
+     ],
+     "hint": "Carry Steam up to Ise at the tea stall by the tournament rail.",
+     "text": "“Steam.” Ise puts the kettle down without looking where. The crane walks out of the basket and stands under the stall awning, where it always stood."
+    }
+   ],
+   "thanks": "“She is eating again. I am telling everyone who signed that night where to go and ask.”",
+   "reward": {
+    "meals": 2,
+    "charms": 1,
+    "xp": 0.75,
+    "keepsake": "A white crane feather"
+   }
+  },
+  {
+   "id": "crown-kept-marten",
+   "name": "A Length of Red",
+   "hand": true,
+   "giver": [
+    "undercourt-stores",
+    "sweeper"
+   ],
+   "offer": "“Toma sells ribbon at the rail. He came through the snow with a stall on his back and a marten called Bobbin in his coat, and he could not carry both. Somebody down here said they would mind her. He has not sold a red ribbon since.”",
+   "log": "Toma the ribbon seller gave his marten Bobbin into keeping on the road in.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "undercourt-rows",
+      "keeper"
+     ],
+     "hint": "Keeper Vell sits at the east end of the Holding Rows, one floor down.",
+     "text": "The marten turns its head on the blanket and looks at you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "undercourt-rows",
+      "marten"
+     ],
+     "hint": "The marten is on a folded blanket by the keeper’s chair.",
+     "text": "You pick up blanket and marten together. She is lighter than the ribbon looks, and she puts her nose in your sleeve."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "tournament",
+      "ribbon-seller"
+     ],
+     "hint": "Carry Bobbin up to Toma at the ribbon stall by the rail.",
+     "text": "“Bobbin?” Toma holds his coat open the way he must have a hundred times. The marten goes into it head first, and he stands there holding the lapels shut."
+    }
+   ],
+   "thanks": "“She sleeps in the red box now. I have had to stop selling out of it.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.75,
+    "keepsake": "A length of red ribbon"
+   }
+  },
+  {
+   "id": "crown-kept-hound",
+   "name": "The Last Name on the Board",
+   "hand": true,
+   "giver": [
+    "undercourt-count",
+    "clerk"
+   ],
+   "offer": "“The last name I wrote was Latch. A stable hound. Orrin the groom signed for him the night a horse went through the ice, because he thought the hound would follow it in. She keeps that one by the shrine herself. I would like one name rubbed off this board before I go up.”",
+   "log": "Orrin the stable groom signed his hound Latch to the Hand. The Unbound keeps him by the seventh shrine.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "undercourt-shrine",
+      "unbound"
+     ],
+     "hint": "Oriel, the Unbound, stands before the seventh shrine on the lowest floor.",
+     "text": "The hound looks round. So does every other companion in the Undercourt, all at once."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "undercourt-shrine",
+      "hound"
+     ],
+     "hint": "Latch is sitting by the shrine step with a halter rope on his neck.",
+     "text": "You take the rope off and leave it on the step. Latch stands, shakes himself from nose to tail and goes to the stair ahead of you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "tournament",
+      "groom"
+     ],
+     "hint": "Bring Latch up to Orrin, the stable groom at the west yard of the city.",
+     "text": "“That is never Latch.” The hound is already through the rail and under the nearest horse, where he lies down as if he had been told to wait there."
+    }
+   ],
+   "thanks": "“They are coming up the stair in twos and threes, and every one of them knows where it lives.”",
+   "reward": {
+    "meals": 2,
+    "charms": 2,
+    "xp": 1,
+    "keepsake": "A glove with all five fingers"
+   }
+  },
+  {
+   "id": "stair-cold-iron",
+   "name": "Cold Iron",
+   "giver": [
+    "the-long-stair",
+    "sweeper"
+   ],
+   "offer": "“The refuge brazier went out in the night and froze solid. When it burns, the melt runs off the flight below and I have no ice to chip. When it is out, I chip. I am too old to chip.”",
+   "log": "The stair sweeper wants the frozen brazier at the halfway refuge lit again.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Fire",
+     "at": [
+      "the-long-stair",
+      "brazier"
+     ],
+     "hint": "The brazier stands in the refuge halfway up the stair. A Fire companion can light it through the ice.",
+     "text": "The ice cracks from the middle, the coals catch under it and the whole brazier roars. Meltwater runs away down the steps in a bright line."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "the-long-stair",
+      "sweeper"
+     ],
+     "hint": "Tell the sweeper at the foot of the stair that the brazier is lit.",
+     "text": "“I can see the steam from here.” He looks at his ice pick, then at his broom. “Now I have nothing to chip. I suppose I will have to sweep.”"
+    }
+   ],
+   "thanks": "“Dry steps all the way to the bell. I miss the chipping, if I am honest.”",
+   "reward": {
+    "meals": 2,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "stair-mason-count",
+   "name": "The Mason’s Count",
+   "giver": [
+    "the-long-stair",
+    "counter"
+   ],
+   "offer": "“I make it one thousand two hundred and twelve steps. The sweeper makes it thirteen. The mason who cut them carved the true number into a riser on the upper landings, and it has been under snow since before either of us was born.”",
+   "log": "The step counter wants the mason’s own count uncovered and the sweeper told.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Wind",
+     "at": [
+      "the-long-stair",
+      "riser"
+     ],
+     "hint": "Look for a drifted step on the landing below the kite flier. A Wind companion can clear it.",
+     "text": "The snow peels off the stone. The mason’s mark is there, and a number: one thousand two hundred and eleven. Under it: AND ONE I BROKE."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "the-long-stair",
+      "sweeper"
+     ],
+     "hint": "Tell the sweeper at the foot of the stair what the mason wrote.",
+     "text": "“Eleven, and one he broke.” The sweeper counts on his fingers and stops. “Then she has been counting the broken one and I have been counting it twice.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "the-long-stair",
+      "counter"
+     ],
+     "hint": "Take the mason’s number back to the step counter at the head of the stair.",
+     "text": "“Eleven.” She writes it down, crosses it out and writes it again. “I shall have to tell the city it has been paying for a step it does not own.”"
+    }
+   ],
+   "thanks": "“We have agreed on twelve. Neither of us believes it.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5,
+    "keepsake": "A rubbing of the mason’s mark"
+   }
+  },
+  {
+   "id": "unfenced-last-post",
+   "name": "The Last Post",
+   "giver": [
+    "the-unfenced",
+    "surveyor"
+   ],
+   "offer": "“I walked out to mark the second post and put my mallet down to look at a stag. That was two days ago. It is out in the big grass beyond the narrows. I cannot drive a fence without it.”",
+   "log": "The city surveyor left a fencing mallet in the long grass of the Unfenced.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "the-unfenced",
+      "mallet"
+     ],
+     "hint": "Look in the far corner of the second grass bed, east of the narrows.",
+     "text": "You pull the mallet out of the turf. The two deer paths round it are already deeper than the hole it leaves."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "the-unfenced",
+      "watcher"
+     ],
+     "hint": "The cloud watcher at the tarn knows this ground. Show the mallet before you take it back.",
+     "text": "“One post, and they have gone round it for two days. Put up a thousand and they will go round the whole hill. Tell the surveyor that from me.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "the-unfenced",
+      "surveyor"
+     ],
+     "hint": "Carry the mallet back to the surveyor at the gate.",
+     "text": "The surveyor takes the mallet, weighs it and leans it against the one post. “I shall write that the ground would not take a fence. It is nearly true.”"
+    }
+   ],
+   "thanks": "“One post. I have told the council it is a boundary marker, and they are very pleased with it.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.5,
+    "keepsake": "A splinter of the only fence post"
+   }
+  }
+ ]
+}

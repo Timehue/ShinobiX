@@ -30,16 +30,7 @@ import { SUBSCRIPTION_ID } from "../../../shared/shard-packages";
 import { useWorldModelCreationAvailable } from "../lib/sector-obstacles";
 import '../styles/premium-offers.css';
 
-/*
- * Tile art. The shard COUNT is painted into each image, but the PRICE
- * deliberately is not: the price lives as live text underneath, read from the
- * storefront, so repricing a tier in the Tebex dashboard does not leave four
- * images quietly advertising the old amount.
- */
-const nativePresentationStyle0 = {
-                            display: "flex", flexDirection: "column", alignItems: "stretch",
-                            gap: 8, padding: 8, height: "auto", textAlign: "center",
-                        } satisfies import('react').CSSProperties;
+// The artwork shows the count. Always render the live price separately.
 const TIER_ART: Record<string, string> = {
     "shards-35": shards35Art,
     "shards-155": shards155Art,
@@ -75,9 +66,8 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
     const isSupporter = (character as { patreon?: { active?: boolean } }).patreon?.active === true;
     const [supporterPrice, setSupporterPrice] = useState<{ amount: number; currency: string } | null>(null);
 
-    // Prices come from Tebex, not from the catalogue's reference USD — a player
-    // in France is charged euros including VAT, and showing them dollars would
-    // be wrong. An empty result just means the tiles render without a price.
+    // Use the buyer's local quote when available. Until then, mark each
+    // reference amount as an estimate in both the visible and spoken price.
     useEffect(() => {
         const abort = new AbortController();
         void fetchShardPrices(abort.signal).then((prices) => {
@@ -180,6 +170,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
         );
     }
 
+    const supporterRate = supporterPrice ? formatPrice(supporterPrice) : "about $15 USD";
     return (
         <div className="card premium-offers">
             <header className="premium-offers-header">
@@ -190,39 +181,23 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                 Fate Shards buy premium card packs in the Card Hall, plus legendary and mythic gear schematics and named forge rolls at the Grand Marketplace.
             </p>
 
-            {/* Auto-fit rather than fixed columns: four tiles on a desktop rail,
-                two on a phone, without a media query or a new stylesheet. */}
             <div className="premium-offers-grid">
-                {tiers.map((tier) => (
-                    <button
+                {tiers.map((tier) => {
+                    const price = tier.price ? formatPrice(tier.price) : `about $${tier.pack.usd} USD`;
+                    return <button
                         key={tier.pack.id}
                         onClick={() => void buy(tier.pack.id)}
                         disabled={busyId !== null}
                         // The tile's words live inside the artwork, which a screen
                         // reader cannot read, so the button carries the whole offer.
-                        aria-label={`Buy ${tier.pack.shards} Fate Shards${tier.bonusPercent > 0 ? `, ${tier.bonusPercent}% extra` : ""}${tier.price ? ` for ${formatPrice(tier.price)}` : ""}`}
-                        style={nativePresentationStyle0}
+                        aria-label={`Buy ${tier.pack.shards} Fate Shards${tier.bonusPercent > 0 ? `, ${tier.bonusPercent}% extra` : ""} for ${price}`}
+                        className="premium-offer"
                     >
-                        <span style={{ position: "relative", display: "block" }}>
-                            <OfferPainting src={TIER_ART[tier.pack.id]} label={`${tier.pack.shards} Fate Shards`} />
-                            {tier.bonusPercent > 0 && (
-                                <span style={{
-                                    position: "absolute", top: 6, right: 6,
-                                    background: "rgba(9,12,24,0.86)", color: "#e6c477",
-                                    border: "1px solid rgba(230, 196, 119, 0.55)", borderRadius: 999,
-                                    padding: "2px 8px", fontSize: "0.72rem", fontWeight: 700,
-                                }}>+{tier.bonusPercent}% extra</span>
-                            )}
-                        </span>
-                        <span style={{ fontSize: "0.95rem", fontWeight: 700, color: "#e8eef6" }}>
-                            {tier.price
-                                ? formatPrice(tier.price)
-                                /* No provider price yet — labelled as an estimate
-                                   rather than presented as the amount charged. */
-                                : `about $${tier.pack.usd} USD`}
-                        </span>
-                    </button>
-                ))}
+                        <OfferPainting src={TIER_ART[tier.pack.id]} label={`${tier.pack.shards} Fate Shards`} />
+                        {tier.bonusPercent > 0 && <span className="premium-bonus">+{tier.bonusPercent}% extra</span>}
+                        <span>{price}</span>
+                    </button>;
+                })}
             </div>
 
             <h2 style={{ marginTop: "1.4rem" }}>Shinobi Supporter</h2>
@@ -235,26 +210,12 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                 <button
                     onClick={() => void buy(SUBSCRIPTION_ID)}
                     disabled={busyId !== null || isSupporter}
-                    aria-label={isSupporter ? "Shinobi Supporter is already active" : "Subscribe to Shinobi Supporter"}
-                    style={nativePresentationStyle0}
+                    aria-label={isSupporter ? "Shinobi Supporter is already active" : `Subscribe to Shinobi Supporter for ${supporterRate} per month`}
+                    className="premium-offer"
                 >
-                    <span style={{ position: "relative", display: "block" }}>
-                        <OfferPainting src={supporterArt} label="Shinobi Supporter" active={isSupporter} />
-                        {isSupporter && (
-                            <span style={{
-                                position: "absolute", top: 6, right: 6, background: "rgba(9,12,24,0.86)",
-                                color: "var(--green-300)", border: "1px solid rgba(134,239,172,0.55)", borderRadius: 999,
-                                padding: "2px 8px", fontSize: "0.72rem", fontWeight: 700,
-                            }}>Active</span>
-                        )}
-                    </span>
-                    <span style={{ fontSize: "0.95rem", fontWeight: 700, color: "#e8eef6" }}>
-                        {isSupporter
-                            ? "Already active"
-                            : supporterPrice
-                                ? `${formatPrice(supporterPrice)} / month`
-                                : "about $15 USD / month"}
-                    </span>
+                    <OfferPainting src={supporterArt} label="Shinobi Supporter" active={isSupporter} />
+                    {isSupporter && <span className="premium-bonus">Active</span>}
+                    <span>{isSupporter ? "Already active" : `${supporterRate} / month`}</span>
                 </button>
             </div>
 
@@ -272,9 +233,9 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                 </p>
             )}
 
-            <p style={{ color: "#8b98a8", fontSize: "0.78rem", lineHeight: 1.5, marginTop: "0.9rem", marginBottom: 0 }}>
-                Payments are handled by Tebex, who are the merchant of record. Prices are listed in US dollars; if
-                you pay in another currency, the exact amount and any tax are shown at checkout before you pay.
+            <p style={{ color: "var(--sj-text-secondary)", fontSize: "0.9rem", lineHeight: 1.5, marginTop: "0.9rem", marginBottom: 0 }}>
+                Payments are handled by Tebex, who are the merchant of record. Prices marked “about” are estimates
+                in US dollars. Check the final amount, currency and any tax at checkout before you pay.
                 Purchases are added to the account you are signed in as, usually within a few seconds. The
                 subscription renews monthly until you cancel it, which you can do at any time from the receipt Tebex
                 emails you. Everything Fate Shards buy can also be earned in game.

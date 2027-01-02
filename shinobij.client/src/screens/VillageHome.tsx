@@ -17,6 +17,7 @@ import { courtyardSound } from "../lib/residence-sound";
 import "../styles/residence.css";
 
 type Props = {
+    fromFirstPact?: boolean;
     character: Character; syncing: BeginCharacterSync; commit: VersionedCharacterCommit; spectating: boolean; lesson: ActiveJutsuTraining | null;
     jutsus: Jutsu[]; bloodlines: SavedBloodline[]; images: Record<string,string>; roster: PlayerRecord[];
     leave: () => void; watch: (id: string) => void; practiceSlot: HTMLDivElement | null;
@@ -32,7 +33,7 @@ const skillIcons: Record<HomeSkill,string> = {
     vanguard: "vanguard", healer: "healer", petTamer: "petTamer",
 };
 
-export default function VillageHome({ character, syncing, commit, spectating, practiceSlot, lesson, jutsus, bloodlines, images, roster, leave, watch }: Props) {
+export default function VillageHome({ character, syncing, commit, spectating, practiceSlot, lesson, jutsus, bloodlines, images, roster, leave, watch, fromFirstPact }: Props) {
     const { home, active, clock, train, stop, busy, message } = useResidence(character, syncing, commit);
     const choices = useMemo(() => residenceChoices(character, bloodlines, jutsus, lesson), [character, bloodlines, jutsus, lesson]);
     const [room, setRoom] = useState<Room>(spectating ? "Spectate" : "Home");
@@ -106,7 +107,7 @@ export default function VillageHome({ character, syncing, commit, spectating, pr
             <div className="rh-view">
                 {!spectating && <div className="rh-scene">
                     {showMenus && <header className="rh-title">
-                        <button className="rh-back" onClick={leave} title="Leaving ends practice">‹ Village</button>
+                        <button className="rh-back" onClick={leave} title="Leaving ends practice">‹ {fromFirstPact?'First Pact':'Village'}</button>
                         <h2><img src="/ui/ink/home-small.webp" alt="Home" /></h2>
                         <small>{character.village}</small>
                     </header>}

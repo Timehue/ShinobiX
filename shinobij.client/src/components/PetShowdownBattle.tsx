@@ -23,7 +23,9 @@ import { ELEMENT_TINT, elementCrest, KIND_FAMILY } from './pet-showdown/presenta
  * unresolved battle) through callbacks the host screen owns.
  */
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazyWithRetry } from '../lib/lazyWithRetry';
+import { JourneySpriteView } from '../screens/first-pact/use-journey-options';
 import { createPortal } from "react-dom";
 // This battle is reused by route-scoped replay hosts (Pet Arena, Ladder, war
 // records), so its presentation contract must travel with the component. If
@@ -77,8 +79,8 @@ import { petScenicPortraitImage } from "../lib/pet-scenic-portrait";
 import { startBattleMusic, stopBattleMusic, setBattleMusicIntensity } from "../lib/pet-music";
 import { playPetSfx, primePetSfx, petHaptic } from "../lib/pet-sfx";
 import { appendCapped, petDuelImpactStrength } from "../lib/pet-duel-presentation";
-import { promptablePets } from "../lib/showdown-turn";
-import { showdownMatchupElement } from "../lib/showdown-hud";
+import { companionsWhoFought, companionToReplace, entranceHoldMs, promptablePets } from "../lib/showdown-turn";
+import { showdownCritChance, showdownMatchupElement } from "../lib/showdown-hud";
 import { showdownMoveAvailability } from "../lib/showdown-move-availability";
 import { showdownActionTargetId, showdownContactEffectKind } from "../lib/showdown-contact-vfx";
 import { prefersReducedMotion } from "../lib/device-tier";
@@ -100,6 +102,7 @@ import { SceneAmbience } from "./SceneAmbience";
 import type { Biome, WeatherType } from "../types/core";
 import { GameArtIcon, type GameArtIconKind } from "./GameArtIcon";
 import { fitDistance, framedExtent, SHOWDOWN_PORTRAIT_FRAMING, showdownBackdropOffset, showdownCameraBlend, showdownFov, showdownPortraitComposition, shotWeight, type ShotWeight } from "../lib/showdown-camera";
+import { journeyOrderCamera, journeyOrderLens, journeyRankSlot } from "../screens/first-pact/journey-camera";
 import { resolveOpponentFacing } from "../lib/pet-combat-performance";
 import { pairedShowdownOpponentId, showdownLaneFacing, showdownSlotLane } from "../lib/pet-showdown-facing";
 import {
@@ -133,7 +136,7 @@ import {
     type PetVisualQuality,
     type PetVisualQualityConfig,
 } from "../lib/pet-visual-quality";
-import { showdownBondsFor, SHOWDOWN_ELEMENT_BEATS, SHOWDOWN_GUARD_COST, SHOWDOWN_REST_PCT, SHOWDOWN_METER_ON_GUARDED_HIT, SHOWDOWN_METER_ON_HIT_TAKEN, SHOWDOWN_WEATHER_BOOST, SHOWDOWN_WEATHER_DAMPEN, SHOWDOWN_WEATHER_ROUNDS } from "../../../shared/pet-showdown-contract";
+import { showdownBondsFor, showdownGaugePercent, SHOWDOWN_ELEMENT_BEATS, SHOWDOWN_GUARD_COST, SHOWDOWN_REST_PCT, SHOWDOWN_METER_ON_GUARDED_HIT, SHOWDOWN_METER_ON_HIT_TAKEN, SHOWDOWN_WEATHER_BOOST, SHOWDOWN_WEATHER_DAMPEN, SHOWDOWN_WEATHER_ROUNDS } from "../../../shared/pet-showdown-contract";
 import type { Pet } from "../types/pet";
 import type {
     ShowdownCommand,
@@ -169,6 +172,7 @@ const KO_SINK_MS = 480;
 // ruling (2026-08-13): the painted spectators read as blobs in close-ups.
 // The stages keep the original scenery art; the crowd exists only as the
 // confetti-eruption moments.
+const JourneySpriteBattle = lazyWithRetry(()=>import('../screens/first-pact/JourneySpriteBattle'));
 const STAGES = {
     coliseum: {
         floor: new URL("../assets/coliseum/coliseum-floor.webp", import.meta.url).href,
@@ -198,6 +202,9 @@ const STAGES = {
 } as const;
 type StageKey = keyof typeof STAGES;
 const STAGE_KEYS = Object.keys(STAGES) as StageKey[];
+
+/** The stage painted most like each land, for a fight that happens out in the world. */
+const LAND_STAGE: Record<Biome, StageKey> = { forest: "grove", snow: "frost", volcano: "volcano", shadow: "storm", central: "coliseum" };
 
 function stageForSession(sessionId: string): StageKey {
     let hash = 0;
@@ -432,7 +439,7 @@ function lineupFromState(state: ShowdownStateView): Lineup {
     };
 }
 
-function computeArrangement(lineup: Lineup): Map<string, [number, number, number]> {
+function computeArrangement(lineup: Lineup, ranks: boolean): Map<string, [number, number, number]> {
     const out = new Map<string, [number, number, number]>();
     const place = (ids: string[], side: "player" | "enemy", bench: boolean) => {
         if (bench) {
@@ -444,8 +451,12 @@ function computeArrangement(lineup: Lineup): Map<string, [number, number, number
             });
             return;
         }
-        const positions = slotPositions(ids.length, side);
-        ids.forEach((id, i) => out.set(id, positions[i]));
+        if (ranks) {
+            ids.forEach((id, i) => out.set(id, journeyRankSlot(i, ids.length, side)));
+        } else {
+            const positions = slotPositions(ids.length, side);
+            ids.forEach((id, i) => out.set(id, positions[i]));
+        }
     };
     place(lineup.playerField, "player", false);
     place(lineup.playerBench, "player", true);
@@ -885,7 +896,7 @@ const CAM_SCRATCH = {
 /** Read-only: the portrait master-shot position, as a Vector3 for `lerp`. */
 const CAM_PORTRAIT_POS = new THREE.Vector3(...SHOWDOWN_PORTRAIT_FRAMING.position);
 
-function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, framedCommands = false, recordedReplay }: {
+function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, framedCommands = false, orderLens, journey, recordedReplay }: {
     beatRef: React.MutableRefObject<SceneBeat>;
     fxRef: React.MutableRefObject<SceneFx>;
     posRef: React.MutableRefObject<Map<string, [number, number, number]>>;
@@ -893,12 +904,13 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
     reduced: boolean;
     wildBinding?: WildBindingCinematic | null;
     framedCommands?: boolean;
+    journey?: boolean;
+    orderLens?: React.RefObject<ReturnType<typeof journeyOrderLens>>;
     recordedReplay: boolean;
 }) {
     const pos = useRef(new THREE.Vector3(WIDE_POS[0], WIDE_POS[1], WIDE_POS[2]));
     const look = useRef(new THREE.Vector3(0, 1.1, -0.4));
-    /** Shot identity — when it changes, the camera CUTS (snaps) instead of
-     *  lerping: the classic monster battler Colosseum grammar. */
+    // Cut at the start of a new shot. Ease within a single take.
     const shotKey = useRef("");
     // Camera + size come from the frame-callback state (not render-scope
     // useThree destructuring) so the mutation stays outside render.
@@ -979,10 +991,25 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
                     weight = "normal";
                     targetPos.copy(a).add(CAM_SCRATCH.tmp.set(4.8, 3.6, enemyActing ? -5.5 : 5.5));
                     targetLook.copy(a).setY(1.1);
+                } else if (journey && victimPos) {
+                    const event = beat.event;
+                    const rhythm = actionRhythm(event);
+                    const end = beat.meleeRoute?.points.at(-1);
+                    const impact = !!end && frac >= (rhythm.dashStart + rhythm.contact) / 2;
+                    // See a projectile in profile. On contact frame the last step
+                    // and the victim together, leaving the impact point clear.
+                    const start = impact ? CAM_SCRATCH.tmp.set(end.x,0,end.z) : a;
+                    const across = CAM_SCRATCH.perp.set(b.z-start.z,0,start.x-b.x).normalize();
+                    if (across.z < 0) across.negate();
+                    targetLook.copy(start).lerp(b,.5).setY(1.2);
+                    targetPos.copy(targetLook).addScaledVector(across,impact ? 6 : 9);
+                    targetPos.y += event.element === 'Earth' ? 7 : impact ? 3 : 4.5;
+                    nextShot = (impact ? 'contact:' : 'path:') + beat.index;
+                    cutOnChange = true;
+                    weight = shotWeight({ superMove:false, heavy:event.weight === 'heavy', ranged:event.delivery === 'ranged', windup:false });
+                    if (impact) bodies[0] = [end.x,0,end.z];
                 } else {
-                    // Colosseum cut sequence: a windup framing, then a HARD CUT
-                    // to the impact. Ranged and melee are shot differently —
-                    // a thrown attack needs both bodies in frame to read.
+                    // Establish the contact angle before the effect starts.
                     cutOnChange = true;
                     const dir = CAM_SCRATCH.dir.copy(b).sub(a);
                     dir.y = 0;
@@ -1074,7 +1101,8 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
         } else if (!reduced && beat.event && beat.event.t === "end") {
             // Orbit the survivor under the result panel — beatRef is never
             // cleared, so this keeps turning behind the scrim.
-            const winners = beat.event.outcome === "win" ? lineup.playerField : lineup.enemyField;
+            // An animal that slipped away has left its spot empty.
+            const winners = beat.event.outcome === "win" || beat.event.slippedAway ? lineup.playerField : lineup.enemyField;
             const focusId = winners[0];
             const at = focusId ? posRef.current.get(focusId) : undefined;
             if (at) {
@@ -1109,7 +1137,10 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
         const aspect = size.width / Math.max(1, size.height);
         const portrait = showdownPortraitComposition(aspect);
         if (nextShot === "wide" || nextShot.startsWith("recover:")) {
-            targetPos.lerp(CAM_PORTRAIT_POS, portrait);
+            if (journey) {
+                targetPos.set(...journeyOrderCamera);
+                targetLook.set(0,1,0);
+            } else targetPos.lerp(CAM_PORTRAIT_POS, portrait);
         }
         const view = CAM_SCRATCH.view.copy(targetPos).sub(targetLook);
         if (view.lengthSq() < 0.01) view.set(0, 2, 6);
@@ -1118,6 +1149,7 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
             [targetLook.x, targetLook.y, targetLook.z],
             bodies,
             weight,
+            journey ? Infinity : undefined,
         );
         const horiz = Math.max(extent.horiz, nextShot === "wide" ? BOARD_RADIUS : 0);
         // The lens itself is responsive: a narrow viewport opens it rather than
@@ -1133,8 +1165,13 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
         // a clean settle. It is lensing—not another positional shake—so heavy
         // hits gain scale without making the target unreadable.
         const fov = baseFov + lensPunch;
+        const needed = fitDistance(horiz, extent.vert, fov, aspect);
         if (camera instanceof THREE.PerspectiveCamera) {
-            if (Math.abs(camera.fov - fov) > 0.01) {
+            const lens = nextShot === 'wide' || nextShot.startsWith('recover:') ? orderLens?.current : undefined;
+            // At the arena wall widen the lens instead of cropping the ends of a long cast.
+            const zoom = lens?.zoom ?? (journey && needed > 0 ? Math.min(1, (18-targetLook.length())/needed) : 1);
+            if (Math.abs(camera.fov - fov) > 0.01 || camera.zoom !== zoom) {
+                camera.zoom = zoom;
                 camera.fov = fov;
                 camera.updateProjectionMatrix();
             }
@@ -1142,14 +1179,15 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
             // lower its optical centre slightly to clear the overhead HUD
             // controls. All world effects share this lens shift with the pets.
             // Replays have the full height between team panels, so center the action.
-            const offsetY = framedCommands
+            // Other modes retain their original portrait command framing.
+            const offsetY = lens?.offsetY ?? (journey && orderLens ? 0 : framedCommands
                 ? size.width <= 650 ? -Math.round(size.height * .12) : 0
-                : recordedReplay ? 0 : Math.round(size.height * SHOWDOWN_PORTRAIT_FRAMING.opticalShift * portrait);
-            if (offsetY && (camera.view?.offsetY !== offsetY || camera.view?.fullWidth !== size.width || camera.view?.fullHeight !== size.height)) {
-                camera.setViewOffset(size.width, size.height, 0, offsetY, size.width, size.height);
-            } else if (!offsetY && camera.view?.enabled) camera.clearViewOffset();
+                : recordedReplay ? 0 : Math.round(size.height * SHOWDOWN_PORTRAIT_FRAMING.opticalShift * portrait));
+            const offsetX = lens?.offsetX ?? 0;
+            if ((offsetX || offsetY) && (!camera.view?.enabled || camera.view.offsetX !== offsetX || camera.view.offsetY !== offsetY || camera.view.fullWidth !== size.width || camera.view.fullHeight !== size.height)) {
+                camera.setViewOffset(size.width, size.height, offsetX, offsetY, size.width, size.height);
+            } else if (!offsetX && !offsetY && camera.view?.enabled) camera.clearViewOffset();
         }
-        const needed = fitDistance(horiz, extent.vert, fov, aspect);
         if (view.length() < needed) {
             targetPos.copy(targetLook).add(CAM_SCRATCH.tmp.copy(viewDir).multiplyScalar(needed));
         }
@@ -1189,6 +1227,13 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
         // shell; the offset above reserves the lower screen for the controls.
         targetPos.y = Math.max(FLOOR_Y + 1.0, targetPos.y);
         if (targetPos.length() > 18) targetPos.setLength(18);
+        // Hold still while aiming. The order lens is calibrated to these marks.
+        if (orderLens && (nextShot === 'wide' || nextShot.startsWith('recover:'))) {
+            nextShot = 'orders';
+            cutOnChange = true;
+            targetPos.set(...journeyOrderCamera);
+            targetLook.set(0,1,0);
+        }
         // Apply a cut only after fitting and containment. Cutting to the raw
         // authored angle exposed a cropped frame, followed by a corrective zoom.
         if (nextShot !== shotKey.current) {
@@ -1217,8 +1262,7 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
 
 interface PopupEntry { key: number; petId: string; text: string; cls: string }
 
-// A suspended model and its siblings commit together. Notify the entrance
-// once this opponent can be drawn on the field.
+// Two frames after Suspense resolves, the fighter has appeared on the field.
 function ArrivalReady({ id, notify }: { id: string; notify: (id: string) => void }) {
     const frames = useRef(0);
     useFrame(() => {
@@ -1246,8 +1290,9 @@ function PetWardMeasure({ actorId }: { actorId: string }) {
     return <group ref={ref} />;
 }
 
-function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, introActive, journeyArrival, onArrival, beatRef, fxRef, posRef, radii, benchedRef, restingTargetId, popups, highlight, targetable, quality, reduced, wildBinding, onPick, onHover }: {
+function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victorious, introActive, journeyArrival, onArrival, beatRef, fxRef, posRef, radii, benchedRef, restingTargetId, popups, highlight, targetable, quality, reduced, wildBinding, onPick, onHover }: {
     info: FighterSlotInfo;
+    pact: boolean;
     displayHp: number;
     ko: boolean;
     guarding: boolean;
@@ -1269,7 +1314,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
     /** Slot-paired live opponent. Resting fighters track this exact world point. */
     restingTargetId: string | null;
     popups: PopupEntry[];
-    highlight: "none" | "commander" | "targeted";
+    highlight: "none" | "commander" | "targeted" | "focused";
     /** You pick your target by clicking the CREATURE, not a name card. */
     targetable: boolean;
     /** One battle-selected preset owns model materials, identity VFX, and lights. */
@@ -1459,7 +1504,8 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
         // switch, only the companion currently being sealed or released is
         // visible; neither one walks to a different slot.
         if (group.current) {
-            const visibleForSwitch = switchMotion ? !switchHidden : !benchedRef.current.has(info.view.id) || walking || ko;
+            // Only a replaced companion is both down and benched, and it has left.
+            const visibleForSwitch = switchMotion ? !switchHidden : !benchedRef.current.has(info.view.id) || walking;
             group.current.visible = visibleForSwitch && (info.side === 'player' ? !cardGone.current : !withdrawn);
         }
 
@@ -1703,16 +1749,17 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
         }
         // Reticle: spin + bob so a targetable creature reads as interactive.
         if (reticle.current) {
-            reticle.current.rotation.z = now * 0.0022;
-            const bob = 1 + Math.sin(now * 0.005) * 0.12;
+            reticle.current.rotation.z = pact || highlight === 'focused' ? -Math.PI/2 : now * 0.0022;
+            const bob = reduced && (pact || highlight === 'focused') ? 1 : 1 + Math.sin(now * 0.005) * 0.12;
             reticle.current.scale.setScalar(bob);
         }
         // The ring, the tap box and the shells were one size for every pet;
         // they follow the measured body, never smaller than before.
         const body = petWardFit(info.view.id).body;
         if (selRing.current) {
-            const pulse = (1 + Math.sin(now * 0.006) * 0.05) * Math.max(1, (body?.reach ?? 0) * 0.8 / 0.95);
-            selRing.current.scale.set(pulse, pulse, pulse);
+            const pulse = reduced && pact ? 1 : 1 + Math.sin(now * 0.006) * 0.05;
+            const extent = Math.max(1, (body?.reach ?? 0) * 0.8 / 0.95);
+            selRing.current.scale.setScalar(pulse * (pact ? Math.min(1.5, extent) : extent));
         }
         if (hitBox.current && body) {
             // Capped so a long pet's box cannot reach over a neighbour in a lineup.
@@ -1817,15 +1864,15 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
             {highlight !== "none" && (
                 <mesh ref={selRing} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
                     <ringGeometry args={[0.95, 1.12, 32]} />
-                    <meshBasicMaterial color={highlight === "commander" ? "#e6c477" : "#f87171"} {...TRANSPARENT_UNLIT_PROPS} opacity={0.85} />
+                    <meshBasicMaterial color={highlight === "focused" ? "#fff4a2" : highlight === "commander" ? "#e6c477" : "#f87171"} {...TRANSPARENT_UNLIT_PROPS} opacity={0.85} />
                 </mesh>
             )}
             {/* Floating reticle: the "this is clickable" affordance. */}
             {targetable && !ko && (
                 <Billboard position={[0, labelY, 0]}>
                     <mesh ref={reticle}>
-                        <ringGeometry args={[0.3, 0.4, 3]} />
-                        <meshBasicMaterial color="#f87171" {...TRANSPARENT_UNLIT_PROPS} opacity={0.95} side={THREE.DoubleSide} />
+                        <ringGeometry args={highlight === 'focused' ? [0, 0.5, 3] : [pact ? 0 : 0.3, 0.4, 3]} />
+                        <meshBasicMaterial color={highlight === 'focused' ? '#fff4a2' : pact ? '#ffdb83' : '#f87171'} {...TRANSPARENT_UNLIT_PROPS} opacity={0.95} side={THREE.DoubleSide} />
                     </mesh>
                 </Billboard>
             )}
@@ -1879,6 +1926,8 @@ interface MenuRowSpec {
     /** Set on technique rows so the socket takes the element tint. */
     element?: string;
     label: string;
+    /** Short element and effect line used under road orders. */
+    roadHint?: string;
     /** Short right-aligned cost/state text. */
     note?: string;
     disabled?: boolean;
@@ -1893,7 +1942,8 @@ interface MenuRowSpec {
 
 /** Builds the inspector readout for one technique. Every number here is a
  *  server-sent field on the move view — nothing is recomputed client-side. */
-function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaNow: number, readiness: number, partnerNote?: string): InspectorSpec {
+function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaNow: number, readiness: number, partnerNote?: string, critChance = 0): InspectorSpec {
+    const critical = showdownCritChance(move, critChance);
     const deficit = Math.max(0, move.cost - staminaNow);
     const holding = move.hold > readiness;
     const pace = move.priority > 1 ? "Fast" : move.priority < 1 ? "Slow" : "Even";
@@ -1908,14 +1958,18 @@ function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaN
         category: move.signature
             ? `Signature · ${clsLabel}`
             : `${element === "None" ? "Neutral" : element} · ${clsLabel} · ${move.kind}`,
-        description: [move.effect,
+        description: [
+            (partnerNote || move.synergyElement) && move.effect && !/[.!?]$/.test(move.effect) ? move.effect + "." : move.effect,
             move.synergyElement ? `Synergy: a fielded ${move.synergyElement} ally empowers it.` : '',
-            partnerNote ?? ''].filter(Boolean).join(' '),
+            partnerNote,
+        ].filter(Boolean).join(' '),
         stats: [
             { k: "PWR", v: move.power > 0 ? String(move.power) : "—" },
             { k: "STA", v: move.signature ? "meter" : String(move.cost) },
             { k: "PACE", v: pace },
             { k: "HOLD", v: move.hold > 0 ? `R${move.hold + 1}` : "ready" },
+            // Heals, wards, boosts and signatures never land a critical hit.
+            ...(critical > 0 ? [{ k: "CRIT", v: `${Math.round(critical * 100)}%` }] : []),
             ...(move.unlockLevel != null ? [{ k: "LEVEL", v: String(move.unlockLevel) }] : []),
             ...(move.reuseRounds ? [{ k: "REUSE", v: `${move.reuseRounds} rounds` }] : []),
         ],
@@ -2017,7 +2071,7 @@ function buildMenuRows({
             tone: "attack",
             disabled: gate.blocked,
             action: { t: "move", moveIndex: entry.index, super: false },
-            detail: { ...moveInspector(entry.move, element, staminaNow, commander.readiness, partnerNote),
+            detail: { ...moveInspector(entry.move, element, staminaNow, commander.readiness, partnerNote, commander.critChance),
                 ...(gate.reason ? { warn: gate.reason } : {}) },
         };
     });
@@ -2100,7 +2154,13 @@ function buildMenuRows({
 function useReclaimFocus(container: React.RefObject<HTMLElement | null>, index = 0) {
     const wanted = useRef(index);
     useEffect(() => {
-        if (document.activeElement && document.activeElement !== document.body) return;
+        const held = document.activeElement;
+        // While a fight loads, a controller rests on the first button it finds, up in the header.
+        const parked = document.documentElement.dataset.gamepadConnected === "true"
+            && !!held?.closest(".showdown-takeover") && !held.closest(".pet-native-console");
+        // The entrance can end with focus on the dialog itself. Hand it to
+        // the new menu, while leaving a focused playback control alone.
+        if (held && held !== document.body && held !== container.current?.closest(".showdown-takeover") && !parked) return;
         const buttons = container.current?.querySelectorAll<HTMLButtonElement>("button");
         (buttons?.[wanted.current] ?? buttons?.[0])?.focus({ preventScroll: true });
     }, [container]);
@@ -2162,8 +2222,15 @@ function ActionMenu({ rows, focus, onFocusRow, onSelect }: {
             <span className={`showdown-menu-icon fam-${row.family ?? "none"}`} aria-hidden="true">
                 <GameArtIcon kind={moveIcon(row.icon, row.element)} size={24} />
             </span>
-            <span className="showdown-menu-label">{row.label}{!row.chip && <small>{row.detail.category}</small>}</span>
-            {row.note && <span className="showdown-menu-note">{row.note}</span>}
+            {row.roadHint ? (
+                <span className="showdown-menu-label pact-art-label">
+                    <b>{row.label}</b><small>{row.roadHint}</small>
+                </span>
+            ) : <span className="showdown-menu-label">{row.label}{!row.chip && <small>{row.detail.category}</small>}</span>}
+            {row.note && <span className="showdown-menu-note">
+                {row.roadHint && /^\d+$/.test(row.note) && <ShowdownIcon name="stamina" size={12} title="Stamina"/>}
+                {row.note}
+            </span>}
         </button>
     );
     return (
@@ -2213,24 +2280,24 @@ function TurnTimer({ deadline, onLapse }: { deadline: number; onLapse: () => voi
     );
 }
 
-/** The panel that replaces the command menu while a target is being picked.
- *  Its only control is the way back, so it must claim focus — the row the
- *  player just activated is gone. */
-function TargetingPanel({ title, sub, onBack }: { title: string; sub: string; onBack: () => void }) {
+/** The journey groups the choices with the back command, so the direction
+ * keys can start on the first valid target when the technique disappears. */
+function TargetingPanel({ title, sub, choices, onBack }: { title: string; sub?: string; choices?: React.ReactNode; /** Absent when the choice has to be made. */ onBack?: () => void }) {
     const rowsRef = useRef<HTMLDivElement>(null);
-    useReclaimFocus(rowsRef);
+    useReclaimFocus(rowsRef, choices && onBack ? 1 : 0);
     return (
         <div className="showdown-menu targeting" ref={rowsRef}>
             <div className="showdown-targeting-ask">
                 <span className="showdown-targeting-title">{title}</span>
-                <span className="showdown-targeting-sub">{sub}</span>
+                {sub && <span className="showdown-targeting-sub">{sub}</span>}
             </div>
-            <div className="showdown-stance-chips">
-                <button type="button" className="showdown-stance-chip focused" onClick={() => { playPetSfx("uiCancel"); onBack(); }}>
+            {onBack && <div className="showdown-stance-chips">
+                <button type="button" className={choices ? "showdown-stance-chip" : "showdown-stance-chip focused"} onClick={() => { playPetSfx("uiCancel"); onBack(); }}>
                     <span className="showdown-menu-icon fam-none" aria-hidden="true"><ShowdownIcon name="caret-back" size={15} /></span>
                     <span className="showdown-menu-label">Back</span>
                 </button>
-            </div>
+            </div>}
+            {choices}
         </div>
     );
 }
@@ -2280,6 +2347,7 @@ function MoveInspector({ spec, targetName }: { spec: InspectorSpec | null; targe
 const FOCUSABLE_SELECTOR = [
     "button:not([disabled])",
     "[href]",
+    "summary",
     "input:not([disabled])",
     "select:not([disabled])",
     "textarea:not([disabled])",
@@ -2300,11 +2368,43 @@ const SR_ONLY: React.CSSProperties = {
     border: 0,
 };
 
+/** Who opened this fight, for the entrance card and the closing line. */
+interface ShowdownEntrance {
+    name: string;
+    portrait?: string;
+    /** Full-body art, used when there is no portrait. */
+    figure?: string;
+    line?: string;
+    calls: string[];
+    result?: { win?: string; loss?: string };
+}
+
+/** Words for leaving the fight early. */
+interface ShowdownExitCopy { chip: string; label: string; title: string; confirm: string; cancel: string; pending: string }
+
+const FORFEIT_COPY: ShowdownExitCopy = {
+    chip: "Forfeit", label: "Forfeit the battle", title: "Forfeit the battle?",
+    confirm: "Yes, concede", cancel: "Keep fighting", pending: "Recording concession…",
+};
+
+function EntranceFace({ entrance }: { entrance: ShowdownEntrance }) {
+    const [failed, setFailed] = useState<string[]>([]);
+    const src = [entrance.portrait, entrance.figure].find((art) => art && !failed.includes(art));
+    if (!src) return null;
+    return <img className="pact-entry-face" src={src} alt="" data-figure={src !== entrance.portrait || undefined}
+        onError={() => setFailed((list) => [...list, src])} />;
+}
+
 export const PetShowdownBattle = withPetSceneRecall(PetShowdownBattleView, ['onExit', 'onRematch', 'onForfeit']);
-function PetShowdownBattleView({ initialState, resumed = false, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, recordedReplay = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline }: {
+function PetShowdownBattleView({ initialState, land, resumed = false, journeySpar = false, artOrder, winPreview, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, victoryDetail, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, recordedReplay = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline, entrance, exitCopy = FORFEIT_COPY }: {
     eventLabel?: string;
     resumed?: boolean;
+    journeySpar?: boolean;
+    artOrder?: Record<string,string[]>;
+    winPreview?: (petId: string, reserve: boolean) => ReactNode;
     initialState: ShowdownStateView;
+    /** The land a wild pet was met in. It picks the stage; arena fights leave it out. */
+    land?: Biome;
     /** The player's real roster Pets (for 3D model + art resolution). */
     playerPets: Pet[];
     sharedImages: Record<string, string>;
@@ -2345,11 +2445,16 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
      *  should be answered by the Court rather than by silence and a rematch
      *  button. Modes that have nothing to say pass nothing and are unchanged. */
     resultNote?: (outcome: "win" | "loss") => string | null | undefined;
+    victoryDetail?: ReactNode;
     resultTitle?: (outcome: "win" | "loss") => string;
     exitLabel?: string;
     hideRematch?: boolean;
+    /** Omitted by every mode without a story opponent. */
+    entrance?: ShowdownEntrance;
+    exitCopy?: ShowdownExitCopy;
 }) {
-    const [webGlAvailable] = useState(() => supportsPetWebGl2());
+    const sprites = useContext(JourneySpriteView);
+    const [webGlAvailable] = useState(() => !sprites && supportsPetWebGl2());
     useEffect(() => { onRenderMode?.(webGlAvailable); }, [onRenderMode, webGlAvailable]);
     const [qualityId, setQualityId] = useState<PetVisualQuality>(() => petVisualQuality().id);
     const renderQuality = PET_VISUAL_QUALITY_PRESETS[qualityId];
@@ -2382,7 +2487,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
     /** God-ray source (the charge orb's core) — the post stack mounts once
      *  the sun mesh exists. */
     const [godRaySun, setGodRaySun] = useState<THREE.Mesh | null>(null);
-    const [endOutcome, setEndOutcome] = useState<"win" | "loss" | null>(null);
+    const [endOutcome, setEndOutcome] = useState<"win" | "loss" | "slipped" | null>(null);
     /** Snapshotted from the tally when the battle ends (never read in render). */
     const [recap, setRecap] = useState<{ pet: ShowdownPetView; dmg: number; kos: number; supers: number; mvp: boolean }[]>([]);
     const [vfx, setVfx] = useState<VfxSpawn[]>([]);
@@ -2449,39 +2554,92 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
     const hasExternalControls = !!externalControls;
     const reducedMotion = motionPreference ?? prefersReducedMotion();
     const journeyBattle = Boolean(initialState.journeyEncounterId);
+    /** A First Pact party: reserves may never enter, and the fallen can be replaced. */
+    const partyFight = journeyBattle || !!initialState.journeyWildPlace;
+    const ranks = journeyBattle || journeySpar;
+    const pactOrders = ranks || !!initialState.journeyWildPlace;
     const journeyArrival = journeyBattle ? !resumed && !reducedMotion && initialState.round === 0 && !initialState.finished : undefined;
-    const [intro, setIntro] = useState(journeyArrival ?? true);
+    const opening = initialState.round === 0 && !initialState.finished && !resumed;
+    const [intro, setIntro] = useState(entrance ? opening : journeyArrival ?? true);
+    const entryWords = useId();
     const [arrived, setArrived] = useState<string[]>([]);
-    const seeOpponent = useCallback((id: string) => setArrived(ids => ids.includes(id) ? ids : [...ids, id]), []);
-    const waitingForPair = journeyBattle && intro && webGlAvailable &&
-        initialState.enemy.some(p => !p.benched && !p.ko && !arrived.includes(p.id));
-    const journeyEntrance = journeyBattle && intro;
+    const seeFighter = useCallback((id: string) => setArrived(ids => ids.includes(id) ? ids : [...ids, id]), []);
+    const missing = (pet: ShowdownPetView) => !pet.benched && !pet.ko && !arrived.includes(pet.id);
+    const waitingForPair = journeyBattle && intro && webGlAvailable && initialState.enemy.some(missing);
+    const waitingForTeam = journeyBattle && webGlAvailable && (initialState.player.some(missing) || initialState.enemy.some(missing));
+    // Only a slow opening needs a second stage. Keep the same targets under
+    // the player's fingers until the current choice or attack is complete.
+    const [standIns, setStandIns] = useState(false);
+    const holdStage = !!pendingMove || pickingSwitch || !!stateView.awaitingReserve || phase === 'playing';
+    const showStandIns = !intro && (waitingForTeam || (standIns && holdStage));
     useEffect(() => {
+        if (showStandIns === standIns) return;
+        const timer = window.setTimeout(() => setStandIns(showStandIns), showStandIns ? 700 : 0);
+        return () => window.clearTimeout(timer);
+    }, [showStandIns, standIns]);
+    const spriteStage = standIns || (!webGlAvailable && (pactOrders || sprites));
+    const journeyEntrance = (journeyBattle || !!entrance) && intro;
+    const introMs = waitingForPair ? 8000 : entrance ? entranceHoldMs(entrance.line) : 2600;
+    const framingOrders = ranks && webGlAvailable && !intro && (phase === 'command' || phase === 'playing');
+    const orderLens = useRef({zoom:1, offsetX:0, offsetY:0});
+    useLayoutEffect(() => {
         const root = takeoverRef.current;
         if (!root) return;
         const menu = root.querySelector('.pta-console') ?? root.querySelector('.showdown-bottombar');
+        // The two banks of portraits can wrap independently of the order menu.
+        const playback = framingOrders && phase === 'playing';
+        const plates = spriteStage || playback ? root.querySelector('.showdown-playerbar') : null;
+        const fallback = !webGlAvailable && !spriteStage;
+        const header = fallback || spriteStage || playback ? root.querySelector('.showdown-topbar')
+            : framingOrders ? root.querySelector('.showdown-team-panel.enemy') : null;
+        const tell = spriteStage || framingOrders ? root.querySelector('.journey-battle-tell') : null;
+        const arena = framingOrders ? root.querySelector('.showdown-scene-viewport') : null;
         let frame = 0;
         const measure = () => {
-            const height = `${Math.ceil(menu?.getBoundingClientRect().height ?? 0)}px`;
-            if (root.style.getPropertyValue('--showdown-command-height') !== height) root.style.setProperty('--showdown-command-height', height);
+            const height = (node: Element | null) => Math.ceil(node?.getBoundingClientRect().height ?? 0);
+            const reserve = (key: string, px: number) => {
+                if (root.style.getPropertyValue(key) !== px + 'px') root.style.setProperty(key, px + 'px');
+            };
+            reserve('--showdown-command-height', height(menu) + (spriteStage ? height(plates) : 0));
+            if (fallback) {
+                reserve('--showdown-header-height', height(header));
+            } else if (spriteStage) {
+                reserve('--pact-header', height(header));
+                reserve('--pact-tell', height(tell));
+            } else if (arena) {
+                const box = arena.getBoundingClientRect();
+                const top = (header?.getBoundingClientRect().bottom ?? box.top) - box.top;
+                const footer = plates?.getBoundingClientRect();
+                const covered = footer ? Math.max(0,box.bottom-footer.top) : 0;
+                orderLens.current = journeyOrderLens(box.width, box.height, top, height(tell)+covered);
+            }
         };
         const observer = new ResizeObserver(() => {
+            // The fallback message and both bars must fit on the same paint after rotation.
+            if (fallback) {
+                measure();
+                return;
+            }
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(measure);
         });
-        if (menu) observer.observe(menu);
+        for (const node of [menu, plates, header, tell, arena]) if (node) observer.observe(node);
         measure();
-        return () => { observer.disconnect(); cancelAnimationFrame(frame); root.style.removeProperty('--showdown-command-height'); };
-    }, [hasExternalControls, phase, journeyEntrance]);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+            for (const key of ['--showdown-command-height', '--showdown-header-height', '--pact-header', '--pact-tell']) root.style.removeProperty(key);
+        };
+    }, [hasExternalControls, phase, journeyEntrance, spriteStage, framingOrders, webGlAvailable]);
     // Give the pair time on screen. A stalled download also releases the orders.
     useEffect(() => {
         if (!intro) return;
-        const timer = window.setTimeout(() => setIntro(false), waitingForPair ? 8000 : 2600);
+        const timer = window.setTimeout(() => setIntro(false), introMs);
         return () => window.clearTimeout(timer);
-    }, [intro, waitingForPair]);
+    }, [intro, introMs]);
     useEffect(() => {
-        onCommandReady?.(phase === "command" && !intro && !expired && !failedOrders && !stateView.finished && !spectator);
-    }, [phase, intro, expired, failedOrders, stateView.finished, spectator, onCommandReady]);
+        onCommandReady?.(phase === "command" && !intro && !expired && !failedOrders && !stateView.finished && !stateView.awaitingReserve && !spectator);
+    }, [phase, intro, expired, failedOrders, stateView.finished, stateView.awaitingReserve, spectator, onCommandReady]);
     useEffect(() => {
         if (phase === "command" && !intro && !failedOrders && !expired) onRoundPresented?.(stateView.round);
     }, [phase, intro, failedOrders, expired, stateView.round, onRoundPresented]);
@@ -2497,6 +2655,8 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
      *  first round-trip's worth of beats. */
     const submitInFlight = useRef(false);
     const tallyRef = useRef<Map<string, { dmg: number; kos: number; supers: number }>>(new Map());
+    /** Player companions that have stood on the field, for the recap. */
+    const foughtRef = useRef<Set<string>>(new Set(initialState.player.filter((p) => !p.benched).map((p) => p.id)));
     const finishedNotified = useRef(false);
     const popupKey = useRef(1);
     const beatTimers = useMemo(() => createShowdownTimerScope(window), []);
@@ -2527,17 +2687,19 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
     // assignment when needed; switch partners hold the outgoing slot for the
     // scroll handoff.
     const [lineup, setLineup] = useState<Lineup>(() => lineupFromState(initialState));
-    const posRef = useRef<Map<string, [number, number, number]>>(computeArrangement(lineupFromState(initialState)));
+    const posRef = useRef(computeArrangement(lineup, ranks));
     /** Who is benched right now, for the fighters' visibility check — a ref
      *  because it is read per-frame inside useFrame, never during render. */
-    const benchedRef = useRef<ReadonlySet<string>>(new Set([...lineupFromState(initialState).playerBench, ...lineupFromState(initialState).enemyBench]));
+    const benchedRef = useRef<ReadonlySet<string>>(new Set([...lineup.playerBench, ...lineup.enemyBench]));
     useEffect(() => {
-        posRef.current = computeArrangement(lineup);
+        posRef.current = computeArrangement(lineup, ranks);
         benchedRef.current = new Set([...lineup.playerBench, ...lineup.enemyBench]);
-    }, [lineup]);
+    }, [lineup, ranks]);
+    // The arena mirrors its opponents. On the road both ranks read left to right.
+    const opposite = (ids: string[]) => ranks ? ids.slice().reverse() : ids;
 
     const place = journeyWildBattlePlace(initialState.journeyWildPlace) ?? journeyBattlePlace(initialState.journeyEncounterId);
-    const stage = useMemo(() => place?.weather ?? stageForSession(initialState.sessionId), [place, initialState.sessionId]);
+    const stage = useMemo(() => place?.weather ?? (land ? LAND_STAGE[land] : stageForSession(initialState.sessionId)), [place, land, initialState.sessionId]);
 
     // ── Fullscreen overlay + body scroll lock + music ───────────────────────
     useFullScaleViewport();
@@ -2562,22 +2724,25 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         // Rendered-but-hidden controls (a panel mid-transition) are not tab
         // stops; getClientRects is the only visibility test that survives the
         // takeover's fixed positioning, which nulls offsetParent.
-        const stops = () => Array.from(
-            takeoverRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? [],
-        ).filter((el) => el.getClientRects().length > 0);
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key !== "Tab") return;
-            if (takeoverRef.current?.inert) return;
-            const items = stops();
+            const root = takeoverRef.current;
+            if (!root || root.inert) return;
+            // The HUD still occupies space behind a result or confirmation.
+            // A tab wrap must land inside the active panel, even during a retry.
+            const scope = root.querySelector<HTMLElement>('.showdown-result[aria-modal="true"]') ?? root;
+            const items = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+                .filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && !el.closest("[inert]")
+                    && el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible");
             if (!items.length) {
                 e.preventDefault();
-                takeoverRef.current?.focus({ preventScroll: true });
+                scope.focus({ preventScroll: true });
                 return;
             }
             const first = items[0];
             const last = items[items.length - 1];
             const active = document.activeElement;
-            if (!takeoverRef.current?.contains(active)) {
+            if (!scope.contains(active) || active === scope) {
                 e.preventDefault();
                 (e.shiftKey ? last : first).focus();
             } else if (e.shiftKey && active === first) {
@@ -2789,7 +2954,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                     setLineup(lineupFromState(response.state));
                     if (response.state.finished) {
                         setPhase("finished");
-                        setRecap(buildRecap(response.state, tallyRef.current));
+                        setRecap(buildRecap(partyFight ? companionsWhoFought(response.state.player, foughtRef.current) : response.state.player, tallyRef.current));
                         if (!finishedNotified.current && response.state.outcome) {
                             finishedNotified.current = true;
                             onFinished(response.state.outcome, response);
@@ -2844,7 +3009,9 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         // fade in 1.25s and the verdicts live in banners — neither reaches a
         // screen reader, so the same numbers go out on the live region at the
         // moment of contact rather than when the beat opens.
-        const spoken = describeShowdownBeat(event, (id) => nameOf(stateView, id));
+        const spoken = event.t === "end" && event.slippedAway
+            ? `${slippedAnimalName(stateView)} slipped away. Nobody won this fight.`
+            : describeShowdownBeat(event, (id) => nameOf(stateView, id));
         if (spoken) later(() => setAnnouncement(spoken), durationMs * (event.t === "action" ? actionRhythm(event).contact : event.t === "switch" ? (event.reinforcement ? .64 : .77) : 0.1));
 
         if (event.t === "roundStart") {
@@ -2857,8 +3024,10 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             // The old cap's moment survives as the pressure cue: this is where
             // attrition starts biting, not where a timer ends the fight.
             const isFinal = event.round >= stateView.attritionAt;
+            // Without attrition the last round is the only warning there is.
+            const isLast = stateView.attritionAt > stateView.turnCap && event.round === stateView.turnCap;
             showBanner(
-                event.round === 1 ? "BATTLE START" : isFinal ? "ATTRITION" : `ROUND ${event.round}`,
+                event.round === 1 ? "BATTLE START" : isFinal ? "ATTRITION" : isLast && partyFight ? "LAST ROUND" : `ROUND ${event.round}`,
                 isFinal ? "super" : "round",
                 durationMs * 0.8,
             );
@@ -2958,6 +3127,9 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                     }));
                 }
             }, durationMs * 0.25);
+        } else if (event.t === "end" && event.slippedAway) {
+            setEndOutcome("slipped");
+            later(() => showBanner(`${slippedAnimalName(stateView)} slipped away!`, "status", 2400 / speed), durationMs * 0.2);
         } else if (event.t === "end") {
             setEndOutcome(event.outcome);
             // A judged finish names itself BEFORE the verdict: the fight hit
@@ -3385,9 +3557,13 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                 }
                 // Name the trait/gear that bent the number — these used to
                 // mutate damage with nothing on screen to attribute it to.
-                const firedProcs = [...new Set(event.targets.flatMap((t) => t.procs ?? []))].filter(proc => proc !== "STAB" && !proc.startsWith("Partner: "));
+                const firedProcs = [...new Set(event.targets.flatMap((t) => t.procs ?? []))].filter(proc => proc !== "STAB" && proc !== "Critical" && !proc.startsWith("Partner: "));
                 if (firedProcs.length && event.actorSide === "player") {
                     later(() => addPopup(event.actorId, firedProcs[0], "proc"), 180);
+                }
+                // A critical hit is named over the pet it struck.
+                for (const hit of event.targets) {
+                    if (hit.procs?.includes("Critical")) later(() => addPopup(hit.id, "Critical", "proc"), 180);
                 }
                 // Partner bonds read on BOTH sides, so a player learns the
                 // pairing from the rival as well. Bulwark protects the target,
@@ -3439,7 +3615,12 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
     // Rules live in lib/showdown-turn.ts so the EMPTY case is testable — see
     // the soft-lock guard below.
     const promptable = promptablePets(livingPlayer, livingBench.length);
-    const commander = phase === "command" && !journeyEntrance && !spectator ? promptable[draft.length] ?? null : null;
+    // A fallen companion with reserves behind it: the player must name the
+    // next one before anyone can be given an order.
+    const outgoing = stateView.awaitingReserve && livingBench.length > 0 ? companionToReplace(stateView.player) : undefined;
+    const replacing = !!outgoing && phase === "command" && !journeyEntrance && !spectator && !expired && !failedOrders;
+    const choosingReserve = pickingSwitch || replacing;
+    const commander = phase === "command" && !outgoing && !journeyEntrance && !spectator ? promptable[draft.length] ?? null : null;
     const commanderMustSwitch = !!commander && commander.skipsNextAction;
     const commanderDisplay = commander ? display[commander.id] : null;
     // SOFT-LOCK GUARD. `promptable` can legitimately come back EMPTY — every
@@ -3459,7 +3640,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
     // A refused submit takes precedence: the auto-resolve would otherwise sit
     // in a silent 900ms retry loop against a server that just said no, and the
     // retry panel is the surface that says so out loud.
-    const roundStalled = phase === "command" && promptable.length === 0 && !expired && !failedOrders;
+    const roundStalled = phase === "command" && promptable.length === 0 && !outgoing && !expired && !failedOrders;
 
     // Fire the round: called from the LAST pushCommand (event handler, not an
     // effect — every setState here runs in handler/async context).
@@ -3500,6 +3681,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         // Tally at INGEST, not during playback — fast-forwarding or leaving
         // early must not change the recap. Every number here is server-sent.
         for (const ev of response.events) {
+            if (ev.t === "switch" && ev.side === "player") foughtRef.current.add(ev.inId);
             if (ev.t !== "action") continue;
             const row = tallyRef.current.get(ev.actorId) ?? { dmg: 0, kos: 0, supers: 0 };
             for (const t of ev.targets) {
@@ -3519,14 +3701,14 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             setLineup(lineupFromState(response.state));
             if (response.state.finished) {
                 setPhase("finished");
-                setRecap(buildRecap(response.state, tallyRef.current));
+                setRecap(buildRecap(partyFight ? companionsWhoFought(response.state.player, foughtRef.current) : response.state.player, tallyRef.current));
                 if (!finishedNotified.current && response.state.outcome) {
                     finishedNotified.current = true;
                     onFinished(response.state.outcome, response);
                 }
             }
         }
-    }, [submitTurn, onFinished, stateView.round, inputLocked]);
+    }, [submitTurn, onFinished, stateView.round, inputLocked, partyFight]);
 
     // Spectator auto-advance: the moment the deck WOULD open, submit empty
     // orders instead. The replay driver ignores the commands and returns the
@@ -3566,6 +3748,13 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         return () => window.clearTimeout(t);
     }, [phase, commander, commanderMustSwitch, pendingMove, pickingSwitch]);
 
+    const outgoingName = replacing ? outgoing?.name : undefined;
+    useEffect(() => {
+        if (!outgoingName) return;
+        const t = window.setTimeout(() => setAnnouncement(`${outgoingName} can't go on. Choose who goes in next.`), 0);
+        return () => window.clearTimeout(t);
+    }, [outgoingName]);
+
     // Plain handlers (not useCallback): they close over render-derived values
     // (draft, livingPlayer) and only ever run from committed-event contexts.
     const pushCommand = (command: ShowdownCommand) => {
@@ -3602,6 +3791,13 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
 
     /** One entry point for every "you clicked a creature" decision. */
     const pickTarget = (targetId: string) => {
+        if (replacing && outgoing) {
+            playPetSfx("uiConfirm");
+            petHaptic(12);
+            setHoveredTarget(null);
+            void submitRound([{ kind: "switch", petId: outgoing.id, benchPetId: targetId }]);
+            return;
+        }
         if (!commander) return;
         playPetSfx("uiConfirm");
         petHaptic(12);
@@ -3664,7 +3860,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         const benched = info.side === "player"
             ? lineup.playerBench.includes(info.view.id)
             : lineup.enemyBench.includes(info.view.id);
-        if (pickingSwitch) return info.side === "player" && benched;
+        if (choosingReserve) return info.side === "player" && benched;
         if (!pendingMove) return false;
         if (benched) return false;
         return targetingAllies ? info.side === "player" : info.side === "enemy";
@@ -3676,7 +3872,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
      *  being a legal target under a STATIONARY pointer never fires pointerout,
      *  and the raw state would stay latched (stuck cursor, glowing plate, a
      *  stale "→ target" line). Deriving it closes every exit at once. */
-    const activeHover = pendingMove || pickingSwitch ? hoveredTarget : null;
+    const activeHover = pendingMove || choosingReserve ? hoveredTarget : null;
 
     // Pointer feedback: a targetable creature gets the pointer cursor.
     useEffect(() => {
@@ -3704,6 +3900,11 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
     const commanderMoves = (commander?.moves ?? [])
         .map((move, index) => ({ move, index }))
         .filter((entry) => !entry.move.signature);
+    const priority = commander && artOrder?.[commander.id];
+    if (priority?.length) {
+        const rank = (name:string) => priority.includes(name) ? priority.indexOf(name) : priority.length;
+        commanderMoves.sort((a,b) => rank(a.move.name)-rank(b.move.name));
+    }
     const commanderSignature = commander?.moves.find((m) => m.signature) ?? null;
 
     // ── Console-style command menu ──────────────────────────────────────────
@@ -3733,6 +3934,20 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             case "beginSwitch": setPickingSwitch(true); setFocusRow(0); return;
         }
     };
+    // Display a technique's short name under its owner. The inspector and
+    // battle history keep the complete name for disambiguation.
+    if (pactOrders && commander) {
+        const prefix = commander.name + " ";
+        for (const row of menuRows) {
+            if (row.chip) continue;
+            if (row.label.startsWith(prefix)) row.label = row.label.slice(prefix.length);
+            if (row.action.t !== "move") continue;
+            const move = row.action.super ? commanderSignature : commander.moves[row.action.moveIndex];
+            const element = !row.element || row.element === "None" ? "Neutral" : row.element;
+            row.roadHint = row.action.super ? "Signature"
+                : !move || move.kind === "damage" ? element : element + " · " + move.kind;
+        }
+    }
     const focusIndex = Math.min(focusRow, Math.max(0, menuRows.length - 1));
     const pendingMoveView = commander && pendingMove
         ? (pendingMove.super ? commanderSignature : commander.moves[pendingMove.moveIndex]) ?? null
@@ -3743,9 +3958,9 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         : null);
     const matchupElement = phase === "command" ? showdownMatchupElement(inspectedMove, commanderElement) : undefined;
     const inspectorSpec: InspectorSpec | null = pendingMoveView && commander
-        ? moveInspector(pendingMoveView, commanderElement, staminaNow, commander.readiness, partnerNote)
+        ? moveInspector(pendingMoveView, commanderElement, staminaNow, commander.readiness, partnerNote, commander.critChance)
         : pickingSwitch
-            ? { title: "Switch", element: commanderElement, category: "Rotation", description: "Click the reserve you want on the field." }
+            ? { title: "Switch", element: commanderElement, category: "Rotation", description: "Choose a reserve to join the fight." }
             : menuRows[focusIndex]?.detail ?? null;
     const hoveredName = activeHover
         ? [...stateView.player, ...stateView.enemy].find((p) => p.id === activeHover)?.name ?? null
@@ -3809,11 +4024,51 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         },
     }), [auditedAction, debrisFx.length, fighterMoves, kindFx.length, renderQuality, residues.length, scars.length, setPieces.length, slots, streakFx.length, vfx.length]);
 
+    const targetChoices = (pendingMove || choosingReserve) && (
+        <div className="pet-native-targets" role="group" aria-label={choosingReserve ? 'Reserve choices' : 'Target choices'}>
+            {(choosingReserve ? livingBench : targetingAllies ? livingPlayer : livingEnemies).map(pet => {
+                const hp = showdownGaugePercent(display[pet.id]?.hp ?? pet.hp, pet.maxHp);
+                const attack = !choosingReserve && !targetingAllies && matchupElement;
+                const hint = attack && (SHOWDOWN_ELEMENT_BEATS[attack] === pet.element ? "Strong"
+                    : SHOWDOWN_ELEMENT_BEATS[pet.element] === attack ? "Resisted" : null);
+                return <button type="button" key={pet.id} data-pet-target={pet.id}
+                    onMouseEnter={() => setHoveredTarget(pet.id)} onFocus={() => setHoveredTarget(pet.id)}
+                    onClick={() => pickTarget(pet.id)}>
+                    {panelArt[pet.id] && <img src={panelArt[pet.id]} alt="" />}
+                    <span><strong>{pet.name}</strong>
+                        {pactOrders && <i className="pact-target-hp" aria-hidden="true"><i style={{width: hp + '%'}}/></i>}
+                        <small>{hp}% HP{pactOrders && (hint || pet.element !== 'None') && ' · ' + (hint || pet.element)}</small>
+                        {choosingReserve && winPreview?.(pet.id, true)}
+                    </span>
+                </button>;
+            })}
+        </div>
+    );
+    const spriteActor = (id: string) => {
+        const info = slots.get(id)!;
+        const d = display[id] ?? info.view;
+        return {
+            id, name: info.view.name, species: info.model?.identityVisualId ?? info.model?.visualId,
+            portrait: info.cardImage, ko: d.ko, guarding: d.guarding,
+            targetable: !panel && !inputLocked && (!!commander || replacing) && isTargetable(info),
+        };
+    };
+    // Nobody won or lost when the animal left, whatever `outcome` has to say.
+    const slippedAway = phase === "finished" && !!stateView.slippedAway;
+    const shownOutcome = slippedAway ? null : outcome;
+    const closingLine = shownOutcome && (entrance?.result?.[shownOutcome] ?? resultNote?.(shownOutcome));
+    // Only a replaced companion is both down and benched. It is no reserve.
+    const playerPlates = stateView.player.filter((p) => !(p.ko && p.benched));
+    const arrangement = wildBinding ? computeArrangement(lineup, ranks) : null;
+    const beat = spriteStage && phase === 'playing' ? queue[queueIndex] : undefined;
+    const action = beat?.t === 'action' ? beat : undefined;
     const overlay = (
         <div
             ref={takeoverRef}
             className={`pet-combat-takeover showdown-takeover pet-battle-theme pta-hud ${hasExternalControls ? '' : 'pet-native-hud'}`}
             data-testid="pet-showdown-root"
+            data-pact-sprites={spriteStage || undefined}
+            data-pact-arriving={waitingForTeam || undefined}
             data-wild-habitat={initialState.journeyWildPlace?.habitat}
             data-battle-place={place?.id}
             data-journey-encounter={initialState.journeyEncounterId}
@@ -3840,8 +4095,13 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                 sat a hair flat next to the painted arenas — a slight push
                 deepens the blacks and lets the VFX (toneMapped:false) pop
                 against them without touching any material. */}
-            <div className="showdown-scene-viewport" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 'var(--showdown-command-height, 0px)' }}>
-            {webGlAvailable ? <Canvas
+            <div className="showdown-scene-viewport" style={{
+                position: 'absolute', top: 0, left: 0, right: 0, bottom: 'var(--showdown-command-height, 0px)',
+                ...((pactOrders || recordedReplay) && { background: 'url("' + (place || STAGES[stage]).bg + '") center / cover' }),
+            }}>
+            {webGlAvailable && <Canvas
+                // Keep the stage painting behind the VS card while WebGL warms up.
+                style={recordedReplay && intro ? { opacity: 0 } : undefined}
                 frameloop={battleFrameloop}
                 key={renderQuality.id}
                 onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV; }}
@@ -3852,11 +4112,13 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             >
                 <RendererRetirement />
                 <StageEnvironment stage={stage} place={place} beatRef={beatRef} fxRef={fxRef} quality={renderQuality} reduced={reducedMotion} />
-                <CameraDirector beatRef={beatRef} fxRef={fxRef} posRef={posRef} lineup={lineup} reduced={reducedMotion} wildBinding={wildBinding} recordedReplay={recordedReplay} framedCommands={hasExternalControls || (phase === 'command' && !journeyEntrance && !spectator)} />
+                <CameraDirector beatRef={beatRef} fxRef={fxRef} posRef={posRef} lineup={lineup} reduced={reducedMotion} wildBinding={wildBinding}
+                    recordedReplay={recordedReplay} journey={ranks} orderLens={framingOrders ? orderLens : undefined}
+                    framedCommands={hasExternalControls || (phase === 'command' && !journeyEntrance && !spectator)} />
                 {wildBinding && <WildBindingArenaFx
                     cinematic={wildBinding}
-                    player={slots.get(wildBinding.playerId)?.basePos ?? [0, FLOOR_Y, PLAYER_Z]}
-                    enemy={slots.get(wildBinding.enemyId)?.basePos ?? [0, FLOOR_Y, ENEMY_Z]}
+                    player={arrangement?.get(wildBinding.playerId) ?? [0, FLOOR_Y, PLAYER_Z]}
+                    enemy={arrangement?.get(wildBinding.enemyId) ?? [0, FLOOR_Y, ENEMY_Z]}
                     reduced={reducedMotion}
                 />}
                 {!reducedMotion && <PetSwitchSealFx beatRef={beatRef} reducedMotion={reducedMotion} dynamicLight={renderQuality.dynamicPetLight} />}
@@ -3884,7 +4146,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         distortion={renderQuality.distortion}
                     />
                 )}
-                {[...slots.values()].map((info) => (
+                {[...slots.values()].filter((info) => !slippedAway || info.side === "player").map((info) => (
                     <ShowdownFighter
                         key={info.view.id}
                         info={info}
@@ -3895,10 +4157,11 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         // Latches off the END EVENT, not the finished phase: the phase
                         // flips a frame AFTER the result panel mounts, so the winner
                         // used to stand in a plain idle for the whole victory beat.
-                        victorious={(endOutcome ?? (phase === "finished" ? outcome : null)) === (info.side === "player" ? "win" : "loss")}
+                        victorious={(endOutcome ?? (phase === "finished" ? shownOutcome : null)) === (info.side === "player" ? "win" : "loss")}
+                        pact={ranks}
                         introActive={intro}
                         journeyArrival={journeyArrival}
-                        onArrival={waitingForPair && info.side === 'enemy' && !info.view.benched && !info.view.ko ? seeOpponent : undefined}
+                        onArrival={waitingForTeam && missing(info.view) ? seeFighter : undefined}
                         beatRef={beatRef}
                         fxRef={fxRef}
                         posRef={posRef}
@@ -3907,11 +4170,12 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         restingTargetId={pairedShowdownOpponentId(
                             info.view.id,
                             info.side === "player" ? lineup.playerField : lineup.enemyField,
-                            info.side === "player" ? lineup.enemyField : lineup.playerField,
+                            opposite(info.side === "player" ? lineup.enemyField : lineup.playerField),
                             info.side,
                         )}
                         popups={popups}
-                        highlight={commander?.id === info.view.id ? "commander"
+                        highlight={pactOrders && activeHover === info.view.id && isTargetable(info) ? "focused"
+                            : commander?.id === info.view.id ? "commander"
                             : pendingMove && ((info.side === "enemy" && !targetingAllies) || (info.side === "player" && targetingAllies)) && !(display[info.view.id]?.ko) ? "targeted"
                             : "none"}
                         targetable={!wildBinding && isTargetable(info)}
@@ -3922,19 +4186,26 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         onHover={setHoveredTarget}
                     />
                 ))}
-            </Canvas> : (
+            </Canvas>}
+            {spriteStage ? <Suspense fallback={null}>
+                <JourneySpriteBattle stage={place || STAGES[stage]}
+                    players={lineup.playerField.map(spriteActor)} rivals={slippedAway ? [] : lineup.enemyField.map(spriteActor)}
+                    commander={commander?.id} hover={activeHover} reduced={reducedMotion}
+                    action={action} hitAt={action ? beatDurationMs(action,speed,reducedMotion) * actionRhythm(action).contact : 0}
+                    popups={popups} pick={pickTarget} aim={setHoveredTarget}/>
+            </Suspense> : !webGlAvailable && (
                 <div
                     data-testid="pet-showdown-render-fallback"
+                    className="showdown-fallback"
                     role="status"
-                    style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", gap: 12, padding: 16, textAlign: "center", color: "#e8dcc6", pointerEvents: "none",
-                        ...(place && { background: `linear-gradient(#10141c66, #10141cd9), url("${place.bg}") center / cover` }) }}
+                    style={place ? { background: `linear-gradient(#10141c66, #10141cd9), url("${place.bg}") center / cover` } : undefined}
                 >
-                    <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 20 }}>
+                    <div aria-hidden="true">
                         {[stateView.player[0], stateView.enemy[0]].map((pet) => pet && panelArt[pet.id] ? (
-                            <img key={pet.id} src={panelArt[pet.id]} alt="" style={{ width: "min(24vw, 120px)", height: "min(20vh, 120px)", objectFit: "contain" }} />
+                            <img key={pet.id} src={panelArt[pet.id]} alt="" />
                         ) : null)}
                     </div>
-                    <p style={{ margin: 0, maxWidth: 320 }}>3D arena unavailable. Battle controls and results are still available.</p>
+                    <p>3D arena unavailable. Battle controls and results are still available.</p>
                 </div>
             )}
 
@@ -3983,15 +4254,24 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             {/* Opening VS card. */}
             {waitingForPair && <div className="showdown-arrival-landscape" aria-hidden="true"
                 style={{backgroundImage: `url("${(place || STAGES[stage]).bg}")`}} />}
-            {journeyEntrance && <section className="showdown-journey-entry" aria-label="Opponent entrance">
+            {journeyEntrance && entrance && <section className="showdown-journey-entry pact-entrance" data-entrance aria-label="Opponent entrance">
+                <EntranceFace entrance={entrance} />
+                <div className="pact-entry-words" id={entryWords}>
+                    <h2>{entrance.name}</h2>
+                    {entrance.line && <p className="pact-entry-line">{entrance.line}</p>}
+                    {entrance.calls.map((call, i) => <p key={i} className="pact-entry-call">{call}</p>)}
+                </div>
+                <button type="button" autoFocus aria-describedby={entryWords} onClick={() => setIntro(false)}>Give orders</button>
+            </section>}
+            {journeyEntrance && !entrance && <section className="showdown-journey-entry" aria-label="Opponent entrance">
                 <div><h2>{stateView.enemyTeamName}</h2>
                     <p>{stateView.enemy.filter(p=>!p.benched && !p.ko).map(p=>p.name).join(' & ')}</p></div>
                 <button type="button" autoFocus onClick={()=>setIntro(false)}>Give orders</button>
             </section>}
-            {intro && !journeyBattle && (
+            {intro && !journeyBattle && !entrance && (
                 <div className="showdown-vs-intro">
                     <div className="showdown-vs-side mine">
-                        {stateView.player.map((p) => panelArt[p.id] && <img key={p.id} src={panelArt[p.id]} alt={p.name} />)}
+                        {stateView.player.map((p) => !(partyFight && p.benched) && panelArt[p.id] && <img key={p.id} src={panelArt[p.id]} alt={p.name} />)}
                         <span>Your team</span>
                     </div>
                     <div className="showdown-vs-burst">VS</div>
@@ -4018,10 +4298,11 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         hoveredId={activeHover}
                     />
                     <div className="showdown-topbar-right">
-                        <PetGraphicsQualityControl value={qualityId} onChange={changeGraphicsQuality} compact />
+                        {(webGlAvailable || (!pactOrders && !sprites)) && <PetGraphicsQualityControl value={qualityId} onChange={changeGraphicsQuality} compact />}
                         {/* stateView.round reconciles at playback end, so the round
                             IN PROGRESS (command or playing) is always round + 1. */}
-                        <div className="showdown-round">R{stateView.finished ? stateView.round : stateView.round + 1}/{stateView.turnCap}</div>
+                        {(!pactOrders || phase !== "command") &&
+                            <div className="showdown-round">R{stateView.finished ? stateView.round : stateView.round + 1}/{stateView.turnCap}</div>}
                         {standingWeather && (
                             <div className="showdown-weather"
                                 style={{ "--weather-tint": ELEMENT_TINT[standingWeather.element] } as React.CSSProperties}
@@ -4044,6 +4325,8 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         <button
                             type="button"
                             className={`showdown-chip icon ${fast ? "on" : ""}`}
+                            aria-label={fast ? "Fast playback" : "Normal playback"}
+                            title={fast ? "Use normal playback" : "Use fast playback"}
                             onClick={() => setFast((f) => !f)}
                         >
                             <ShowdownIcon name="fast" size={15} title={fast ? "Fast playback" : "Normal playback"} />
@@ -4054,8 +4337,8 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                                 <ShowdownIcon name="caret-back" size={16} title="Leave replay" />
                             </button>
                         ) : (
-                            <button type="button" className="showdown-chip danger icon" aria-label="Forfeit the battle" onClick={() => setConfirmForfeit(true)}>
-                                <ShowdownIcon name="flag" size={15} title="Forfeit" />
+                            <button type="button" className="showdown-chip danger icon" aria-label={exitCopy.label} onClick={() => setConfirmForfeit(true)}>
+                                <ShowdownIcon name="flag" size={15} title={exitCopy.chip} />
                             </button>
                         ))}
                     </div>
@@ -4064,10 +4347,10 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                 {banner && panel !== "result" && <div key={banner.key} className={`showdown-banner ${banner.cls}`}>{banner.text}</div>}
 
 
-                {!hidePlayerHud && !(phase === 'command' && commander && !spectator && !hasExternalControls) && <div className="showdown-playerbar">
+                {!hidePlayerHud && !(phase === 'command' && (commander || replacing) && !spectator && !hasExternalControls) && <div className="showdown-playerbar">
                     <TeamPanel
                         side="player"
-                        pets={stateView.player}
+                        pets={playerPlates}
                         threats={phase==='command' ? stateView.journeyThreats : undefined}
                         display={display}
                         targeting={!!pendingMove && targetingAllies}
@@ -4134,33 +4417,66 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         </div>
                     )}
                     {panel !== 'forfeit' && externalControls}
+                    {/* A companion fell. There is no way back from this choice, only
+                        the reserves and the exit chip above. */}
+                    {!panel && replacing && outgoing && !externalControls && (
+                        <section className="pta-console pet-native-console" aria-label="Battle commands">
+                            <div className="pta-orders">
+                            <header className="pta-orders-heading">
+                                <div><span className="pta-kicker">Round {stateView.round + 1} / {stateView.turnCap}</span></div>
+                                <span className="pet-native-prompt"><b>{outgoing.name}</b> can&apos;t go on.</span>
+                            </header>
+                            <div className="pet-native-layout">
+                            <aside className="pet-native-team" aria-label="Your squad resources">
+                                <TeamPanel side="player" pets={playerPlates} display={display} targeting={false}
+                                    art={panelArt} benchedIds={playerBenchedIds} hoveredId={activeHover} />
+                            </aside>
+                            <div className="pet-native-actions">
+                                <TargetingPanel key="replace" title="Choose who goes in next." choices={targetChoices} />
+                            </div>
+                            </div>
+                            </div>
+                        </section>
+                    )}
                     {!panel && phase === "command" && commander && !failedOrders && !externalControls && (
                         <section className="pta-console pet-native-console" aria-label="Battle commands">
                             <div className="pta-orders">
                             <header className="pta-orders-heading">
-                                <div><span className="pta-kicker">Pet Arena · Round {stateView.round + 1}</span><strong>Plan your next play</strong></div>
-                                <span className="pet-native-prompt">Choose an order for <b>{commander.name}</b></span>
+                                {pactOrders ? <>
+                                    <div><span className="pta-kicker">Round {stateView.round + 1} / {stateView.turnCap}</span></div>
+                                    <span className="pet-native-prompt"><b>{commander.name}</b>
+                                        {pendingMoveView ? ' · ' + (pendingMoveView.name.startsWith(commander.name + ' ')
+                                            ? pendingMoveView.name.slice(commander.name.length + 1) : pendingMoveView.name)
+                                            : pickingSwitch ? ' · Switch' : ' · Choose an order'}
+                                    </span>
+                                </> : <>
+                                    <div><span className="pta-kicker">Pet Arena · Round {stateView.round + 1}</span><strong>Plan your next play</strong></div>
+                                    <span className="pet-native-prompt">Choose an order for <b>{commander.name}</b></span>
+                                </>}
                             </header>
                             <div className="pet-native-layout">
                             <aside className="pet-native-team" aria-label="Your squad resources">
-                                <TeamPanel side="player" pets={stateView.player} display={display}
+                                <TeamPanel side="player" pets={playerPlates} display={display}
                                     threats={stateView.journeyThreats}
                                     targeting={!!pendingMove && targetingAllies} onPickTarget={pickTarget}
                                     commanderId={commander.id} art={panelArt} benchedIds={playerBenchedIds}
                                     hoveredId={activeHover} />
-                                {commander.attack != null && <details className="pet-native-stat-details"><summary>Sealed combat stats</summary><p>Physical ATK {commander.attack} · DEF {commander.defense}<br />Special ATK {commander.spAttack} · DEF {commander.spDefense}<br />Speed {commander.speed} · Stamina {commander.maxStamina}</p><p>Special channels follow this companion&apos;s role. Current battle effects may change action order.</p></details>}
+                                {commander.attack != null && <details className="pet-native-stat-details">
+                                    <summary>
+                                        {winPreview?.(commander.id, false)}
+                                        {pactOrders ? 'Battle stats' : 'Sealed combat stats'}
+                                    </summary>
+                                    <p>Physical ATK {commander.attack} · DEF {commander.defense}<br />Special ATK {commander.spAttack} · DEF {commander.spDefense}<br />Speed {commander.speed} · Stamina {commander.maxStamina}</p>
+                                    <p>Special channels follow this companion&apos;s role. Current battle effects may change action order.</p>
+                                </details>}
                             </aside>
                             <div className="pet-native-actions">
-                            {/* Targeting takes over the menu column: the choice is
-                                made in the 3D scene, so the panel only says who
-                                is asking and offers the way back. */}
+                            {/* The target plates and the arena both accept a selection. */}
                             {(pendingMove || pickingSwitch) ? (
                                 <TargetingPanel
                                     title={pickingSwitch ? "Send in…" : "Choose a target"}
-                                    /* Reserves wait in the side wings and can sit outside
-                                       the standoff shot, so their PLATE is named as the
-                                       reliable click target. */
-                                    sub={pickingSwitch
+                                    choices={pactOrders ? targetChoices : undefined}
+                                    sub={pactOrders ? undefined : pickingSwitch
                                         ? "Choose a reserve below or on the field"
                                         : `Choose a ${targetingAllies ? "team-mate" : "rival"} below or on the field`}
                                     onBack={() => {
@@ -4189,16 +4505,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                                     </button>
                                 )}
                                 <MoveInspector spec={inspectorSpec} targetName={hoveredName} />
-                                {(pendingMove || pickingSwitch) && <div className="pet-native-targets" aria-label={pickingSwitch ? 'Reserve choices' : 'Target choices'}>
-                                    {(pickingSwitch ? livingBench : targetingAllies ? livingPlayer : livingEnemies).map(pet => (
-                                        <button type="button" key={pet.id} data-pet-target={pet.id}
-                                            onMouseEnter={() => setHoveredTarget(pet.id)} onFocus={() => setHoveredTarget(pet.id)}
-                                            onClick={() => pickTarget(pet.id)}>
-                                            {panelArt[pet.id] && <img src={panelArt[pet.id]} alt="" />}
-                                            <span><strong>{pet.name}</strong><small>{Math.round((display[pet.id]?.hp ?? pet.hp) / Math.max(1, pet.maxHp) * 100)}% HP</small></span>
-                                        </button>
-                                    ))}
-                                </div>}
+                                {!pactOrders && targetChoices}
                             </div>
                             </div>
                             <footer className="pet-native-review"><b>{draft.length}/{promptable.length} orders chosen</b><span>The final choice sends this round. Earlier orders can be undone.</span>
@@ -4212,16 +4519,21 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                 </div>
 
                 {panel === "result" && (
-                    <div className="showdown-result" role="dialog" aria-modal="true" aria-label={outcome ? resultTitle?.(outcome) ?? (outcome === "win" ? "Victory" : "Defeat") : "Encounter ended"}>
-                        <div className={`showdown-result-title ${outcome === "win" ? "win" : "loss"}`}>
-                            {outcome ? resultTitle?.(outcome) ?? (outcome === "win" ? "VICTORY" : "DEFEAT") : "ENCOUNTER ENDED"}
+                    <div className="showdown-result" role="dialog" aria-modal="true" aria-label={slippedAway ? "It slipped away" : outcome ? resultTitle?.(outcome) ?? (outcome === "win" ? "Victory" : "Defeat") : "Encounter ended"}>
+                        <div className={`showdown-result-title ${slippedAway ? "" : outcome === "win" ? "win" : "loss"}`}>
+                            {slippedAway ? "It slipped away" : outcome ? resultTitle?.(outcome) ?? (outcome === "win" ? "VICTORY" : "DEFEAT") : "ENCOUNTER ENDED"}
                         </div>
                         {outcome === "win" && (settlement?.reward ?? 0) > 0 && (
                             <div className="showdown-result-reward">+{settlement?.reward} ryo</div>
                         )}
-                        {outcome && resultNote?.(outcome) && (
-                            <p className="showdown-result-note">{resultNote(outcome)}</p>
+                        {slippedAway && (
+                            <p className="showdown-result-note">{slippedAnimalName(stateView)} was still standing after round {stateView.turnCap}, so it got away and nobody won.</p>
                         )}
+                        {entrance && shownOutcome && <EntranceFace entrance={entrance} />}
+                        {closingLine && (
+                            <p className="showdown-result-note">{closingLine}</p>
+                        )}
+                        {outcome === "win" && victoryDetail}
                         {/* Say it outright. A win that pays nothing and SAYS
                             nothing reads as a bug or a robbery — the player
                             cannot tell "this mode is practice" apart from "the
@@ -4244,6 +4556,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                                         <span className="showdown-recap-stat"><ShowdownIcon name="strike" size={12} />{r.dmg}</span>
                                         {r.kos > 0 && <span className="showdown-recap-stat"><ShowdownIcon name="ko-stamp" size={12} />{r.kos}</span>}
                                         {r.supers > 0 && <span className="showdown-recap-stat"><ShowdownIcon name="signature" size={12} />{r.supers}</span>}
+                                        {partyFight && r.pet.ko && <span className="showdown-recap-stat">Knocked out</span>}
                                     </div>
                                 ))}
                             </div>
@@ -4258,7 +4571,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         )}
                         <div className="showdown-result-buttons">
                             {!hideRematch && <button type="button" className="showdown-cta" autoFocus onClick={onRematch}>{spectator ? "Watch again" : "Battle again"}</button>}
-                            <button type="button" className="showdown-chip" onClick={onExit}>{exitLabel}</button>
+                            <button type="button" className="showdown-chip" autoFocus={hideRematch} onClick={onExit}>{exitLabel}</button>
                         </div>
                     </div>
                 )}
@@ -4274,15 +4587,15 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                 )}
 
                 {panel === "forfeit" && (
-                    <div className="showdown-result" role="alertdialog" aria-modal="true" aria-label="Forfeit the battle?">
-                        <div className="showdown-result-title loss">Forfeit the battle?</div>
+                    <div className="showdown-result" role="alertdialog" aria-modal="true" aria-label={exitCopy.title} tabIndex={-1}>
+                        <div className="showdown-result-title loss">{exitCopy.title}</div>
                         {forfeitStatus?.error && <p role="alert">{forfeitStatus.error}</p>}
                         {/* The safe answer takes the focus: this prompt sits over
                             a live fight, and the destructive one is the reason
                             Escape closes the prompt instead of answering it. */}
                         <div className="showdown-result-buttons">
-                            <button type="button" className="showdown-cta danger" disabled={forfeitStatus?.pending} onClick={concede}>{forfeitStatus?.pending ? "Recording concession…" : "Yes, concede"}</button>
-                            <button type="button" className="showdown-chip" disabled={forfeitStatus?.pending} autoFocus onClick={() => setConfirmForfeit(false)}>Keep fighting</button>
+                            <button type="button" className="showdown-cta danger" disabled={forfeitStatus?.pending} onClick={concede}>{forfeitStatus?.pending ? exitCopy.pending : exitCopy.confirm}</button>
+                            <button type="button" className="showdown-cta" disabled={forfeitStatus?.pending} autoFocus onClick={() => setConfirmForfeit(false)}>{exitCopy.cancel}</button>
                         </div>
                     </div>
                 )}
@@ -4298,10 +4611,10 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
 /** Squad recap rows, best damage first, MVP crowned. Pure — the caller passes
  *  the tally in, so this never reads a ref during render. */
 function buildRecap(
-    state: ShowdownStateView,
+    companions: readonly ShowdownPetView[],
     tally: Map<string, { dmg: number; kos: number; supers: number }>,
 ): { pet: ShowdownPetView; dmg: number; kos: number; supers: number; mvp: boolean }[] {
-    const rows = state.player
+    const rows = companions
         .map((pet) => ({ pet, ...(tally.get(pet.id) ?? { dmg: 0, kos: 0, supers: 0 }), mvp: false }))
         .sort((a, b) => b.dmg - a.dmg);
     if (rows.length && rows[0].dmg > 0) rows[0].mvp = true;
@@ -4328,6 +4641,11 @@ function nameOf(state: ShowdownStateView, petId: string): string {
     return [...state.player, ...state.enemy].find((p) => p.id === petId)?.name ?? "The pet";
 }
 
+/** The animal that left at the turn cap, for the ending. */
+function slippedAnimalName(state: ShowdownStateView): string {
+    return (state.enemy.find((p) => !p.ko && !p.benched) ?? state.enemy[0])?.name ?? "The animal";
+}
+
 function petViewOf(state: ShowdownStateView, petId: string): ShowdownPetView | undefined {
     return [...state.player, ...state.enemy].find((p) => p.id === petId);
 }
@@ -4344,6 +4662,7 @@ function describeCommand(state: ShowdownStateView, command: ShowdownCommand): st
         case "rest":
             return `${actor} — Catch Breath`;
         case "switch":
+            if (petViewOf(state, command.petId)?.ko) return `${nameOf(state, command.benchPetId)} goes in for ${actor}`;
             return `${actor} — switch to ${nameOf(state, command.benchPetId)}`;
         case "super": {
             const signature = petViewOf(state, command.petId)?.moves.find((m) => m.signature);

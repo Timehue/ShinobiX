@@ -580,7 +580,11 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
                 <div className="echoes-header-stats">
                     <span className="echoes-points-chip" title="Spend Chronicle Points on card packs in the Card Hall."><GameArtIcon kind="cardHall" size={17} /> Chronicle Points: <strong>{chroniclePoints}</strong></span>
                     <span className="echoes-stat">Highest memory: Floor {highestFloor}</span>
-                    <div className="echoes-progress" aria-label={`Stories completed: ${completed} of ${ECHOES_OPPONENTS.length}`}>
+                    <div className="echoes-progress"
+                        role="progressbar" aria-label="Stories completed"
+                        aria-valuenow={completed} aria-valuemax={ECHOES_OPPONENTS.length}
+                        aria-valuetext={`${completed} of ${ECHOES_OPPONENTS.length}`}
+                    >
                         <span>Stories {completed}/{ECHOES_OPPONENTS.length}</span>
                         <div className="echoes-progress-track">
                             <div className="echoes-progress-fill" style={{ width: `${(completed / ECHOES_OPPONENTS.length) * 100}%` }} />

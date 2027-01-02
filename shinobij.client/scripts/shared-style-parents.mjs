@@ -12,7 +12,10 @@ function prefixes(selector) {
     let index = 0;
     while (index < selector.length) {
         tag.lastIndex = index;
-        if (tag.test(selector)) index = tag.lastIndex;
+        if (tag.test(selector)) {
+            index = tag.lastIndex;
+            if (index >= 4) result.push(selector.slice(0, index));
+        }
         while (index < selector.length) {
             simple.lastIndex = index;
             if (!simple.test(selector)) break;
@@ -52,7 +55,13 @@ export function shareParents(container) {
                 }
                 const cost = prefix.length - offset;
                 const bytes = count * (cost - 1) - cost - 2;
-                if (bytes > saving) { best = prefix; end = j; saving = bytes; }
+                // Prefer a wider run while we can still group its subpaths.
+                // At the depth limit there is only room for one saving.
+                if (bytes > saving && (j >= end || depth + 1 === maxParents)) {
+                    best = prefix;
+                    end = j;
+                    saving = bytes;
+                }
             }
             if (!best) {
                 // Keep an exact match in its own & rule at its original position.
@@ -65,6 +74,15 @@ export function shareParents(container) {
             parent.insertBefore(rule, wrapper);
             for (let k = i; k < end; k++) wrapper.append(nodes[k]);
             group(wrapper, i, end, best.length, depth + 1);
+            // A generated parent has one selector, so its leading exact match
+            // can use the parent's declaration block at the same specificity.
+            // Keep later matches in order and leave adjacent duplicates together
+            // for the minifier to merge.
+            const [first, second] = wrapper.nodes;
+            if (first.selector === '&' && second?.selector !== '&' &&
+                (first.nodes.length > 1 || first.first?.prop !== second?.first?.prop)) {
+                first.replaceWith(...first.nodes.slice());
+            }
             i = end;
         }
     }

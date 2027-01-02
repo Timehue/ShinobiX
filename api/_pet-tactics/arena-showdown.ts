@@ -57,8 +57,8 @@ export function chooseArenaPets(character: Record<string, unknown>, value: unkno
 /** Seal one seat's team. Ids are prefixed by seat AFTER sealing (sealing reads
  *  the raw id to find some pets' species), so two players who both carry a
  *  starter with the same id never collide on the field. */
-export function sealArenaTeam(pets: Pet[], seat: TacticsSeat): ShowdownPet[] {
-    return sealShowdownTeam(pets, FORMAT, RULESET, false).map((pet, index) => ({
+export function sealArenaTeam(pets: Pet[], seat: TacticsSeat, journeyPartySize?: 6): ShowdownPet[] {
+    return sealShowdownTeam(pets, FORMAT, RULESET, false, journeyPartySize).map((pet, index) => ({
         ...pet, id: `${seat}:${pet.id}`, appearance: sealedAppearance(pets[index] as unknown as Record<string, unknown>),
     }));
 }

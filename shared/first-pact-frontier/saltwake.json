@@ -1,0 +1,4314 @@
+{
+ "district": 4,
+ "areas": [
+  {
+   "id": "saltwake-road",
+   "name": "Chain Coast",
+   "look": "shore",
+   "size": [84,28],
+   "blurb": "The shore road to Salt Quay, between the cliff and the chained harbour mouth.",
+   "road": {
+    "ends": [
+     "to-embervault-town",
+     "to-saltwake-town"
+    ],
+    "sites": {
+     "to-embervault-town": {
+      "tile": [0,8]
+     },
+     "to-saltwake-town": {
+      "tile": [83,7]
+     },
+     "to-salt-pans": {
+      "tile": [52,25]
+     },
+     "to-floodbell-town": {
+      "tile": [77,18],
+      "paint": [78,18]
+     },
+     "stop-0": {
+      "tile": [5,7],
+      "paint": [5,6]
+     },
+     "stop-1": {
+      "tile": [10,23],
+      "paint": [10,24],
+      "forage": [11,24]
+     },
+     "stop-2": {
+      "tile": [37,6],
+      "paint": [37,7],
+      "watch": [-1,0]
+     },
+     "stop-3": {
+      "tile": [45,10],
+      "paint": [45,11]
+     },
+     "stop-4": {
+      "tile": [74,19],
+      "paint": [74,20]
+     },
+     "stop-5": {
+      "tile": [82,6],
+      "paint": [82,5]
+     },
+     "spur-0": {
+      "tile": [24,24],
+      "paint": [24,25]
+     },
+     "spur-1": {
+      "tile": [69,13],
+      "paint": [70,13],
+      "watch": [-1,0]
+     },
+     "field-note": {
+      "tile": [33,24],
+      "paint": [34,24]
+     },
+     "salt-apron": {
+      "tile": [47,23],
+      "paint": [47,24]
+     },
+     "fen-road": {
+      "tile": [42,15],
+      "watch": [0,-1]
+     }
+    }
+   },
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "~~~~~~~~~~~~~~~~~~~~~~~~ggggg~~~~~~~~~~~~~~gggg~~~~~~~~~~~~~~~ggggg~~~~~~ggggg~~~~~~",
+    "~~~~~~~~~~~~gggggggeeeeeeeeeeeeg~~~~~~~~~ggggggg~~~~~~~~~~~~~gggggggggggggggggg~~~~~",
+    "~~~~~~~~~~gggggggggggggggggggeeeeeeebbbbbegggggg~~~ggggggg~~ggggeeeeeeeeeeeeeeeeeeee",
+    "ggggggggeeeeeggggg~~~~~~~~~ggggeeeeebbbbbeeegggggeeeeeeeeeeeegeeeeeeeeeeeeeeeeeeeeee",
+    "eeeeeeeeeeeeeeeegg~~~~~~~~~~~geegggg~~~~~geegggggggggggggggggeeegggeegg~~~gggggggggg",
+    "eeeeeeeggggegeeeeeg~~~~~~~~~geeggggg~~~~~geegggg~~ggggg~~~~~geeg~~ggegg~~~~ggggg~~~~",
+    "~~~~ggggg~geegggeeeg~~~~~~~~geeg~~bb~~~~~geeggg~~~~~~~~~~~~~eeg~~~~rrr~~~~~gggg~~~~~",
+    "~~~~~~~~~~~geggggeegg~~gggg~~eeg~~bb~~~~~eeeg~~~~~~~~~~~~~~gee~~~~~rrr~~~~~ggg~~~~~~",
+    "~~~~~~~~~~~~bb~~geeggggggggggeeg~~bb~~~~geeg~~~~~~~~~~~~~~~geeg~~~~rrr~~~~~ggg~~~~~~",
+    "~~~~~~~~~~~~bb~~geeegggggggggggg~~bb~~~~bbb~~~~~~~~~~~~~~~~~geeg~~~rrr~~~~~ggg~~~~~~",
+    "~~~~~~~~~~~~bb~gggggeggggggggggg~~bb~~~~bbb~~~~~~~~~~~~~~~~~~eegg~~rrr~~~~gggg~~~~~~",
+    "~~~~~~~~~~~~bb~~ggggggggggggggggg~bb~~~~geeg~~~~~~~~ggg~~~~~geeg~~~rrr~~~~gggg~~~~~~",
+    "~~~~~~~~~~~~bb~~~ggg~~~~~ggg~~~~~~bb~~~~geegg~~~~gggggggg~~geeg~~~~rrr~~~gggg~~~~~~~",
+    "~~~~~~~~~~~~bb~~~bbbbbbbb~~~~~~~~~bb~~~~geeeeeegggggggggggeeegg~~~~rrrrrrrrrrr~~~~~~",
+    "~~~~~~~~~~~~bb~~~bbbbbbbbbbbbbbbbbbb~~~~~geeeeggggggggggggeeegg~~~~rrrrrrrrrrr~~~~~~",
+    "~~~~~~~~~~~~bb~~~~~~~~~bbbbbbbbbbbbb~~~~~~egggggggggggggggggeg~~~~~rrrrrrrrrrr~~~~~~",
+    "~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~~~~~~~bbb~~~~~~~~~~~~~~~bbb~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~bbbbbbb~~~~~~~~~~~~~~~~~~~~~~~~~bbb~~~~~~~~~~~~~~~bbb~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~bbbbbbbrrrrrr~~~~~~~~~~~~~~~~~~~bbbbbbbbb~~~~~~~bbbbb~~~~~~ggggg~~~~~~~~~~~",
+    "~~~~~~~~~bbbbbbbrrrrrrrrrrrrrr~~~~~~~~~~~bbbbbbbbbbbbbbbbbbbbb~~~~~ggggg~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~rrrrrrrrrrrrrr~~~~~~~~~~~~~~bbbbbbbbbbb~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~rrrrrrr~~~~~~~~~~~~~~~~~~b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "",
+    "                                                                         ggggg",
+    "                  w                                                       ggg",
+    "                  w",
+    "                                                w",
+    "                                                w",
+    "",
+    "",
+    "                       gggg",
+    "                     gggggggg",
+    "                    gggggggggg                                             sss",
+    "                     ggggggggg",
+    "                      ggggggg                       ggg",
+    "                         ggg                     gggggggg",
+    "                                               ggggggggggg",
+    "                                              gggggggggggg",
+    "                                                ggggggggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "carve": [
+    [
+     "foot",
+     11,
+     24,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "kit:gate",
+     0,
+     6,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     83,
+     5,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     53,
+     25,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     78,
+     18,
+     1.6,
+     1.8
+    ]
+   ],
+   "people": [
+    {
+     "id": "bait-hand",
+     "name": "Deckhand",
+     "at": [8,22],
+     "face": [9,22],
+     "figure": "lantern-warden-mei",
+     "text": "The deckhand tears a corner off her lunch. “Watch. She never eats it.” She flicks the crumb onto the water and puts a finger to her lips.",
+     "after": "“Look at her feet. Salt all the way up. Out at the pans all morning and she’s still here in time for my lunch.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "moll",
+     "name": "Moll",
+     "at": [9,6],
+     "face": [9,7],
+     "watch": "s",
+     "level": 0,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth",
+      "Wind"
+     ],
+     "lead": "standard-31",
+     "figure": "elder-sova",
+     "intro": "“Nobody’s sailed for a week, so I’ve been teaching my crabs to fight. Do you want to see?”",
+     "win": "“They forgot everything the moment you looked at them.”",
+     "loss": "“Did you see the little one? I’m so proud I could cry.”"
+    },
+    {
+     "id": "jarrow",
+     "name": "Jarrow",
+     "at": [28,20],
+     "face": [28,19],
+     "watch": "n",
+     "level": 1,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Water",
+      "Wind"
+     ],
+     "lead": "standard-32",
+     "figure": "patrol",
+     "intro": "“These boards are for crew. If you want to keep your boots out of the dune grass, you’ll have to get past me.”",
+     "win": "“All right, you’re crew. Mind the gap by the end post.”",
+     "loss": "“The dune’s that way. It’s only grass. It hardly bites at all.”"
+    },
+    {
+     "id": "petra",
+     "name": "Petra",
+     "at": [64,15],
+     "face": [63,15],
+     "watch": "w",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Fire",
+      "Water"
+     ],
+     "lead": "standard-45",
+     "figure": "coast-nameless-scribe",
+     "intro": "“I can see every boat from this ramp, and not one of them is moving. Come and take my mind off it.”",
+     "win": "“Thank you. For a minute there I forgot about the chain.”",
+     "loss": "“Well, somebody’s having a good day. I didn’t expect it to be me.”"
+    },
+    {
+     "id": "swain",
+     "name": "Swain",
+     "at": [71,8],
+     "face": [71,7],
+     "watch": "n",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Earth"
+     ],
+     "lead": "standard-37",
+     "figure": "bounty-hunter",
+     "intro": "“My captain says never fight on a full stomach. I haven’t eaten since dawn, so I’m ready.”",
+     "win": "“The captain was wrong. I should have had breakfast.”",
+     "loss": "“That’s one for the captain. Go and get some food in you.”"
+    },
+    {
+     "id": "idony",
+     "name": "Idony",
+     "at": [80,9],
+     "face": [80,8],
+     "watch": "n",
+     "level": 3,
+     "size": 4,
+     "elements": [
+      "Water",
+      "Wind",
+      "Fire",
+      "Water"
+     ],
+     "lead": "standard-17",
+     "figure": "coast-wild-beastkeeper",
+     "intro": "“The quay’s crowded with people waiting to get home. If you’re coming in, show me you can look after yourself.”",
+     "win": "“You’ll be fine. Try the noodle stall before the queue gets long.”",
+     "loss": "“Not today. Have a rest and come back before dark.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "ration",
+     "art": "find-things#12",
+     "name": "Ration box",
+     "at": [30,26],
+     "face": [30,25],
+     "gives": "meal",
+     "text": "A ration box is lashed under the edge of the breakwater. The label says “For anyone stuck out here at high water.”"
+    },
+    {
+     "id": "kelpcharm",
+     "art": "find-things#4",
+     "name": "Paper charm in a bottle",
+     "at": [73,22],
+     "face": [72,22],
+     "gives": "charm",
+     "text": "A corked bottle sits in the wrack above the tide line. The paper inside is not a letter. It is a charm."
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [2,10],
+     "face": [2,9],
+     "text": "CHAIN COAST. East along the shore to Salt Quay. Chalkstep is back up the hill."
+    },
+    {
+     "id": "bait-sign",
+     "name": "Bait pier",
+     "at": [11,12],
+     "face": [11,11],
+     "text": "The lower board points south. Someone has chalked a bird with a long beak beside the word BAIT."
+    },
+    {
+     "id": "fork-board",
+     "at": [16,4],
+     "face": [16,5],
+     "text": "Through the dune grass, the short way. Out along the chain boards, the dry way. Wild companions feed in the dunes."
+    },
+    {
+     "id": "east-board",
+     "at": [81,9],
+     "face": [81,8],
+     "text": "SALT QUAY is just ahead. The packet landing is down the Market Steps. The sand bank drops one way, down to the landing."
+    }
+   ]
+  },
+  {
+   "id": "breakwater",
+   "name": "The Breakwater",
+   "look": "shore",
+   "size": [
+    72,
+    22
+   ],
+   "blurb": "Road 14. The sea wall east of Salt Quay, with board walks over the breaches the storms have made, out to the Outer Light.",
+   "carve": [
+    [
+     "rect",
+     2,
+     8,
+     5,
+     6
+    ],
+    [
+     "rect",
+     7,
+     5,
+     18,
+     10
+    ],
+    [
+     "rect",
+     31,
+     6,
+     10,
+     8
+    ],
+    [
+     "rect",
+     43,
+     3,
+     14,
+     5
+    ],
+    [
+     "rect",
+     43,
+     10,
+     14,
+     4
+    ],
+    [
+     "rect",
+     57,
+     3,
+     4,
+     11
+    ],
+    [
+     "rect",
+     55,
+     8,
+     2,
+     1
+    ],
+    [
+     "rect",
+     56,
+     9,
+     1,
+     1
+    ],
+    [
+     "rect",
+     65,
+     5,
+     5,
+     8
+    ],
+    [
+     "rect",
+     33,
+     16,
+     6,
+     3
+    ],
+    [
+     "rect",
+     34,
+     19,
+     3,
+     1
+    ],
+    [
+     "block",
+     7,
+     5,
+     3,
+     1
+    ],
+    [
+     "block",
+     7,
+     6,
+     1,
+     1
+    ],
+    [
+     "block",
+     16,
+     5,
+     3,
+     1
+    ],
+    [
+     "block",
+     22,
+     5,
+     3,
+     1
+    ],
+    [
+     "block",
+     24,
+     6,
+     1,
+     1
+    ],
+    [
+     "block",
+     24,
+     13,
+     1,
+     2
+    ],
+    [
+     "block",
+     23,
+     14,
+     1,
+     1
+    ],
+    [
+     "block",
+     19,
+     14,
+     3,
+     1
+    ],
+    [
+     "block",
+     31,
+     6,
+     1,
+     1
+    ],
+    [
+     "block",
+     31,
+     13,
+     1,
+     1
+    ],
+    [
+     "block",
+     40,
+     8,
+     1,
+     3
+    ],
+    [
+     "block",
+     43,
+     3,
+     3,
+     1
+    ],
+    [
+     "block",
+     43,
+     4,
+     1,
+     1
+    ],
+    [
+     "block",
+     53,
+     3,
+     2,
+     1
+    ],
+    [
+     "block",
+     59,
+     3,
+     2,
+     1
+    ],
+    [
+     "block",
+     60,
+     4,
+     1,
+     1
+    ],
+    [
+     "block",
+     43,
+     10,
+     5,
+     1
+    ],
+    [
+     "block",
+     43,
+     13,
+     3,
+     1
+    ],
+    [
+     "block",
+     56,
+     13,
+     5,
+     1
+    ],
+    [
+     "block",
+     59,
+     12,
+     2,
+     1
+    ],
+    [
+     "block",
+     60,
+     11,
+     1,
+     1
+    ],
+    [
+     "block",
+     65,
+     5,
+     1,
+     1
+    ],
+    [
+     "block",
+     69,
+     5,
+     1,
+     1
+    ],
+    [
+     "block",
+     69,
+     11,
+     1,
+     2
+    ],
+    [
+     "block",
+     33,
+     16,
+     1,
+     1
+    ],
+    [
+     "block",
+     38,
+     16,
+     1,
+     1
+    ],
+    [
+     "block",
+     38,
+     18,
+     1,
+     1
+    ],
+    [
+     "boards",
+     [
+      [
+       26,
+       9
+      ],
+      [
+       29,
+       9
+      ]
+     ],
+     1
+    ],
+    [
+     "boards",
+     [
+      [
+       41,
+       6
+      ],
+      [
+       42,
+       6
+      ]
+     ],
+     0
+    ],
+    [
+     "boards",
+     [
+      [
+       41,
+       7
+      ],
+      [
+       42,
+       7
+      ]
+     ],
+     0
+    ],
+    [
+     "boards",
+     [
+      [
+       41,
+       11
+      ],
+      [
+       42,
+       11
+      ]
+     ],
+     0
+    ],
+    [
+     "boards",
+     [
+      [
+       41,
+       12
+      ],
+      [
+       42,
+       12
+      ]
+     ],
+     0
+    ],
+    [
+     "boards",
+     [
+      [
+       62,
+       8
+      ],
+      [
+       63,
+       8
+      ]
+     ],
+     1
+    ],
+    [
+     "grass",
+     10,
+     5,
+     6,
+     1
+    ],
+    [
+     "grass",
+     19,
+     5,
+     3,
+     1
+    ],
+    [
+     "grass",
+     9,
+     6,
+     13,
+     2
+    ],
+    [
+     "grass",
+     11,
+     8,
+     5,
+     1
+    ],
+    [
+     "grass",
+     18,
+     8,
+     3,
+     1
+    ],
+    [
+     "grass",
+     46,
+     3,
+     7,
+     1
+    ],
+    [
+     "grass",
+     44,
+     4,
+     11,
+     1
+    ],
+    [
+     "grass",
+     44,
+     5,
+     12,
+     1
+    ],
+    [
+     "grass",
+     44,
+     6,
+     4,
+     1
+    ],
+    [
+     "grass",
+     50,
+     6,
+     5,
+     1
+    ],
+    [
+     "grass",
+     57,
+     3,
+     2,
+     1
+    ],
+    [
+     "grass",
+     57,
+     4,
+     3,
+     2
+    ],
+    [
+     "ledge",
+     [
+      [
+       8,
+       10
+      ],
+      [
+       9,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     10,
+     10,
+     1,
+     1
+    ],
+    [
+     "ledge",
+     [
+      [
+       11,
+       10
+      ],
+      [
+       14,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     15,
+     10,
+     1,
+     1
+    ],
+    [
+     "ledge",
+     [
+      [
+       16,
+       10
+      ],
+      [
+       21,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     22,
+     10,
+     1,
+     1
+    ],
+    [
+     "ledge",
+     [
+      [
+       23,
+       10
+      ],
+      [
+       23,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       15,
+       11
+      ],
+      [
+       15,
+       12
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       16,
+       13
+      ],
+      [
+       16,
+       14
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       51,
+       10
+      ],
+      [
+       51,
+       11
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       50,
+       12
+      ],
+      [
+       50,
+       13
+      ]
+     ],
+     "w"
+    ],
+    [
+     "foot",
+     2,
+     8,
+     1,
+     1
+    ],
+    [
+     "foot",
+     2,
+     13,
+     1,
+     1
+    ],
+    [
+     "foot",
+     7,
+     14,
+     1,
+     1
+    ],
+    [
+     "foot",
+     32,
+     6,
+     4,
+     1
+    ],
+    [
+     "foot",
+     32,
+     13,
+     1,
+     1
+    ],
+    [
+     "foot",
+     69,
+     6,
+     1,
+     1
+    ],
+    [
+     "foot",
+     69,
+     10,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "lamp",
+     2,
+     8,
+     0.9,
+     1.9
+    ],
+    [
+     "lamp",
+     2,
+     13,
+     0.9,
+     1.9
+    ],
+    [
+     "echo-cut-blocks",
+     7,
+     14,
+     2.2,
+     1.5
+    ],
+    [
+     "road-landmarks#1",
+     25,
+     7,
+     1.5,
+     1.5
+    ],
+    [
+     "road-landmarks#1",
+     25,
+     11,
+     1.5,
+     1.5
+    ],
+    [
+     "windsocks",
+     31,
+     6,
+     1.6,
+     2.4
+    ],
+    [
+     "sail",
+     33.5,
+     6,
+     2.4,
+     2.6
+    ],
+    [
+     "hoist",
+     31.5,
+     13,
+     2,
+     2.4
+    ],
+    [
+     "road-landmarks#1",
+     61,
+     6,
+     1.5,
+     1.5
+    ],
+    [
+     "road-landmarks#1",
+     61,
+     10,
+     1.5,
+     1.5
+    ],
+    [
+     "lamp",
+     69,
+     6,
+     0.9,
+     1.9
+    ],
+    [
+     "lamp",
+     69,
+     10,
+     0.9,
+     1.9
+    ],
+    [
+     "kit:steps",
+     70,
+     8,
+     1.6,
+     1.6
+    ]
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [
+      4,
+      8
+     ],
+     "text": "ROAD 14 · THE BREAKWATER. East along the wall to the Outer Light. The boards are sound. The sea under them is not."
+    },
+    {
+     "id": "east-board",
+     "at": [
+      67,
+      5
+     ],
+     "text": "OUTER LIGHT. Up the rock steps. Healer on the Lower Row, stall on the Quay Row. Keepers sleep by day. Knock softly."
+    }
+   ],
+   "people": [
+    {
+     "id": "mason",
+     "name": "Wall mason",
+     "at": [
+      6,
+      13
+     ],
+     "figure": "rival-miner",
+     "text": "“Every winter the sea takes a length of this wall and every summer I put it back. We are about even, the sea and I.”",
+     "after": "“The swell has dropped since the shrine was mended. I laid nine blocks today and kept all nine.”"
+    },
+    {
+     "id": "bastion-keeper",
+     "name": "Bastion keeper",
+     "at": [
+      34,
+      7
+     ],
+     "figure": "elder-vanta",
+     "refuge": true,
+     "text": "“This is the halfway bastion. Sit under the sail and dry off. Nobody ever crossed the second breach well on wet feet.”"
+    },
+    {
+     "id": "angler",
+     "name": "Wall angler",
+     "at": [
+      40,
+      13
+     ],
+     "figure": "angler",
+     "text": "“I fish the breach because the fish come through it like carts through a gate. They do not stop for me either.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "tam",
+     "name": "Sibb",
+     "at": [
+      22,
+      9
+     ],
+     "figure": "toma-reed",
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Water"
+     ],
+     "intro": "“You kept to the flagstones, so you get me instead of the kale.”",
+     "win": "“Fair bout, and the stones are yours as far as the first boards.”",
+     "loss": "“Walk the kale next time, it only bites a little.”",
+     "face": [
+      21,
+      9
+     ],
+     "watch": "w"
+    },
+    {
+     "id": "brisa",
+     "name": "Brisa",
+     "at": [
+      10,
+      11
+     ],
+     "figure": "world-bandit",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Wind",
+      "Water"
+     ],
+     "intro": "“I run letters to the light and I rest on this step, so you will have to bout me to pass it.”",
+     "win": "“Go on by, there is something in the corner the tide left.”",
+     "loss": "“My step stays mine, and so does the corner.”",
+     "watch": "s"
+    },
+    {
+     "id": "joss",
+     "name": "Tolla",
+     "at": [31, 9],
+     "figure": "patrol",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth"
+     ],
+     "intro": "“The Quay pays me to see nobody weak walks out over the first breach.”",
+     "win": "“You are not weak, so mind the fourth board and go on.”",
+     "loss": "“Back to the wall with you until you are stronger.”",
+     "watch": "s"
+    },
+    {
+     "id": "brod",
+     "name": "Brod",
+     "at": [
+      39,
+      6
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Earth"
+     ],
+     "intro": "“I carry stone for the mason and I am waiting on a barge, so I have time for a bout.”",
+     "win": "“That was better than carrying stone.”",
+     "loss": "“Then I shall go on waiting for my barge.”"
+    },
+    {
+     "id": "venn",
+     "name": "Venn",
+     "at": [
+      55,
+      7
+     ],
+     "figure": "coast-wild-tracker",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning"
+     ],
+     "intro": "“I count the terns from this flagstone and you have just walked through my count.”",
+     "win": "“Forty one, forty two, and you may pass.”",
+     "loss": "“Stand still next time and let me finish counting.”",
+     "face": [
+      54,
+      7
+     ],
+     "watch": "w"
+    },
+    {
+     "id": "halse",
+     "name": "Halse",
+     "at": [53,11],
+     "figure": "gambler",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Fire"
+     ],
+     "intro": "“Everybody takes the low wall home because of the drop, and everybody meets me on it.”",
+     "win": "“You have paid your way home, so jump down when you like.”",
+     "loss": "“Go round by the kale, then.”",
+     "watch": "s"
+    },
+    {
+     "id": "yorin",
+     "name": "Yorin",
+     "at": [
+      38,
+      17
+     ],
+     "figure": "storm-caller-ryn",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Wind",
+      "Lightning"
+     ],
+     "intro": "“Nobody has stood on this stack with me since the spray closed in.”",
+     "win": "“Good company at last, and the nest box is past me if you want it.”",
+     "loss": "“Then it stays my stack a while longer.”",
+     "face": [
+      37,
+      17
+     ],
+     "watch": "w"
+    },
+    {
+     "id": "peta",
+     "name": "Peta",
+     "at": [
+      62,
+      7
+     ],
+     "figure": "captain-yura",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Wind",
+      "Lightning"
+     ],
+     "intro": "“The keepers asked me to hold the last boards, and I hold them.”",
+     "win": "“The light is up the steps, and tell them Peta let you by.”",
+     "loss": "“The boards stay shut to you today.”",
+     "watch": "s",
+     "needs": {
+      "cleared": [
+       "breakwater-joss"
+      ]
+     }
+    }
+   ],
+   "finds": [
+    {
+     "id": "float", "art": "find-things#13",
+     "name": "Cork float",
+     "at": [
+      13,
+      14
+     ],
+     "gives": "charm",
+     "text": "A cork float is wedged in the wall foot below the drop. Someone has slit it and pushed a paper charm inside."
+    },
+    {
+     "id": "tin", "art": "find-things#0",
+     "name": "Mason’s dinner tin",
+     "at": [
+      48,
+      13
+     ],
+     "gives": "meal",
+     "text": "A dinner tin sits on the low wall with a stone on its lid. The note under the stone reads “I went home early. Eat it.”"
+    },
+    {
+     "id": "nest-box", "art": "find-things#0",
+     "name": "Tern nest box",
+     "at": [
+      33,
+      18
+     ],
+     "gives": "charm",
+     "text": "An old nest box is nailed to a post on the stack. No tern has used it in years, but a paper charm is folded in the straw."
+    },
+    {
+     "id": "halfway-lamp",
+     "name": "Halfway lamp",
+     "at": [
+      37,
+      6
+     ],
+     "art": "lamp",
+     "needs": {
+      "started": [
+       "breakwater-lamp"
+      ]
+     },
+     "text": "The halfway lamp stands dark on its post. The striker wheel turns freely and throws no spark at all."
+    },
+    {
+     "id": "reel", "art": "find-things#8",
+     "name": "Plumb line on a reel",
+     "at": [
+      65,
+      12
+     ],
+     "needs": {
+      "started": [
+       "breakwater-plumb"
+      ]
+     },
+     "text": "A reel of tarred line lies in the corner of the landing with a lead plumb bob still tied to its end."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Storm Gull",
+     "Pebble Crab",
+     "Tide Minnow",
+     "Cliff Swallow",
+     "River Otter"
+    ],
+    "rare": [
+     "Stormfin Gull",
+     "Brine Cormorant",
+     "Gust Tern"
+    ],
+    "meadows": [
+     [
+      15,
+      6
+     ],
+     [
+      50,
+      4
+     ],
+     [
+      58,
+      4
+     ]
+    ],
+    "terrain": "meadow"
+   }
+  },
+  {
+   "id": "outer-light",
+   "name": "Outer Light",
+   "look": "shore",
+   "size": [
+    40,
+    36
+   ],
+   "blurb": "A lighthouse town on a rock at the end of the Breakwater. Three rows of keepers’ houses, a healer, a stall and the light itself.",
+   "rows": [
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~eeee~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~eeeeeeeeeeee~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~eeeeeeeeee~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~sss~~~~~~~~~~~eee~~~~",
+    "~~~~~~eeeeeeee~~~~~sss~~~~eeeeeeeeee~~~~",
+    "~~~~~~eeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~~~",
+    "~~~~~~~~~eeeeeeeeeeeeeeeeeeeeeee~ee~~~~~",
+    "~~~~~~~~~~~~~eeeeeeeeeeeeee~~~~~~ee~~~~~",
+    "~~~~~~~~~~~~~~~~~~~sss~~~~~~~~~~~ee~~~~~",
+    "~~~~~~~~~~~~~~~~~~~sss~~~~~~~~~~~ee~~~~~",
+    "~~~~~~eeeeeeee~~~~~sss~~eeeeeeeeeeee~~~~",
+    "~~~eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~~",
+    "~~~eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~~",
+    "~~~eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~~",
+    "~~~eeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~~~~~",
+    "~~~~ee~~~~~eeeeeeeeeeeeeeeee~~~~~~~~~~~~",
+    "~~~~ee~~~~~~~~~~~~~sss~~~~~~~~~~~~~~~~~~",
+    "~~~~ee~~~~~~~~~~~~~sss~~~~~~ssssss~~~~~~",
+    "~~~~ssssssssss~~~~~sss~~~~~~ssssss~~~~~~",
+    "~~~~sssssssssssssssssssssss~sssssss~~~~~",
+    "~~~~ssssssssssssssssssssssssssssssss~~~~",
+    "~~~~~~ssssssssssssssssssssssssssssss~~~~",
+    "~~~~~~~ssssssssssssssssssssssssssss~~~~~",
+    "~~~~~~~~~ssssssssssssssssssssssss~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "carve": [
+    ["foot",9,18,5,2],
+    ["foot",7,18,2,2],
+    ["foot",15,19,3,1],
+    ["foot",24,18,3,2],
+    ["foot",27,18,5,2],
+    ["foot",24,13,1,1],
+    ["foot",35,11,1,2],
+    ["foot",8,26,5,2],
+    ["foot",8,28,3,1],
+    ["foot",12,28,1,1],
+    ["foot",28,25,6,3],
+    ["foot",16,27,3,1],
+    ["foot",15,31,2,1],
+    ["foot",26,31,1,1]
+   ],
+   "props": [
+    ["frontier-marks#0",20,7,6.4,6.4],
+    ["kit:cave",23,8,2.4,2.4],
+    ["home",10,11,6,6],
+    ["home",29,11,6,6],
+    ["bell",35,12,1.6,1.9],
+    ["healer",11,19,6,6],
+    ["home",29,19,6,6],
+    ["market",10,27,5,4],
+    ["home",31,27,6,6],
+    ["hoist",15,31,2,2.4],
+    ["kit:steps",2,21,1.6,1.6],
+    ["ferry-boat",25,34.4,5,3]
+   ],
+   "signs": [
+    {
+     "id": "gate-board",
+     "at": [
+      5,
+      20
+     ],
+     "text": "OUTER LIGHT. Lower Row: healer. Quay Row: stall and flag house. Upper Row: keepers. The light is at the top of the stair."
+    },
+    {
+     "id": "storm-board",
+     "at": [
+      25,
+      9
+     ],
+     "text": "STORM DOOR · UNDER LIGHT. Keepers only when the glass is falling. The door engine has been dead since the great gale."
+    }
+   ],
+   "people": [
+    {
+     "id": "seller",
+     "name": "Quay stall keeper",
+     "at": [
+      11,
+      28
+     ],
+     "figure": "merchant",
+     "stock":["consum-phantom-charm","consum-second-wind"],
+     "text": "“Everything on this rock came out along the wall on somebody’s back, so I do not haggle. Road supplies, dried fish, lamp cotton.”",
+     "after": "“The supply boat made the quay twice this week. I have had to find a second shelf.”"
+    },
+    {
+     "id": "lampwright",
+     "name": "Lampwright",
+     "at": [
+      16,
+      8
+     ],
+     "figure": "coast-sovereign-artificer",
+     "text": "“The light has not missed a night in ninety years. I have missed a good many nights’ sleep making sure of it.”"
+    },
+    {
+     "id": "oil-carrier",
+     "name": "Oil carrier",
+     "at": [
+      25,
+      13
+     ],
+     "figure": "underground-wayfarer",
+     "text": "“Forty steps from the quay to the lamp, and the oil gets heavier on every one. I have weighed it at the top. It does.”"
+    },
+    {
+     "id": "old-keeper",
+     "name": "Retired keeper",
+     "at": [
+      16,
+      19
+     ],
+     "figure": "mapless-ojii",
+     "text": "“I kept the light thirty years and now I keep this bench. The bench is less trouble and it has never once gone out.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "brann",
+     "name": "Brann",
+     "at": [
+      23,
+      19
+     ],
+     "figure": "bounty-hunter",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Lightning",
+      "Wind"
+     ],
+     "intro": "“There is no dojo on this rock, so the keepers spar in the street and I keep the tally.”",
+     "win": "“That goes on the tally as yours.”",
+     "loss": "“That goes on the tally as mine.”"
+    },
+    {
+     "id": "sefa",
+     "name": "Sefa",
+     "at": [
+      25,
+      31
+     ],
+     "face": [
+      25,
+      30
+     ],
+     "figure": "mira-volt",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Lightning",
+      "Water"
+     ],
+     "intro": "“I pilot boats past this rock in the dark, and I would like to know if you are steadier than they are.”",
+     "win": "“Steady enough that I would take you through the race myself.”",
+     "loss": "“You would have been on the rocks by now.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "vane", "art": "find-things#8",
+     "name": "Seized wind vane",
+     "at": [
+      21,
+      8
+     ],
+     "needs": {
+      "started": [
+       "outer-vane"
+      ]
+     },
+     "text": "The vane’s drive rod comes down the tower wall into a gear box. Salt has crusted the gears into one white lump."
+    }
+   ]
+  },
+  {
+   "id": "light-lamp-room",
+   "name": "The Lamp Room",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The room at the foot of the light, where the oil is measured and the lamp is watched all night.",
+   "rows": [
+    "|||||||||||||",
+    "|||||||||||||",
+    "|||||||||||||",
+    "||||wwwww||||",
+    "|||wwwwwwww||",
+    "||wwwwwwwww||",
+    "||wwwwwwwww||",
+    "||wwwwwwwww||",
+    "|||wwwwwww|||",
+    "|||||||||||||",
+    "|||||||||||||"
+   ],
+   "carve": [
+    [
+     "foot",
+     4,
+     3,
+     5,
+     1
+    ],
+    [
+     "foot",
+     3,
+     4,
+     1,
+     1
+    ],
+    [
+     "foot",
+     2,
+     5,
+     2,
+     2
+    ],
+    [
+     "foot",
+     9,
+     4,
+     2,
+     1
+    ],
+    [
+     "foot",
+     10,
+     6,
+     1,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "vat",
+     6,
+     3,
+     1.6,
+     1.4
+    ],
+    [
+     "desk",
+     10,
+     4,
+     1.9,
+     1.5
+    ],
+    [
+     "capstan",
+     10,
+     7,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "head-keeper",
+     "name": "Head keeper",
+     "at": [
+      8,
+      6
+     ],
+     "figure": "lantern-warden-mei",
+     "text": "“One lamp, four wicks, a pint of oil an hour. That is all the Outer Light is, and it is enough to bring a ship home.”",
+     "after": "“The fog has thinned since the shrine was mended. Last night I could see the Quay’s own lamps from the gallery.”"
+    }
+   ],
+   "finds": [],
+   "signs": [
+    {
+     "id": "lamp",
+     "name": "The Outer Light",
+     "at": [
+      4,
+      6
+     ],
+     "art": "lantern",
+     "text": "A brass plate under the lamp stair: THE OUTER LIGHT. LIT EVERY DUSK BY THE KEEPER ON WATCH. IF YOU FIND IT DARK, LIGHT IT AND ASK QUESTIONS AFTER."
+    }
+   ]
+  },
+  {
+   "id": "light-keeper-house",
+   "name": "The Relief Keeper’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A keeper’s house on the Upper Row with an empty perch by the hearth.",
+   "carve": [
+    [
+     "rect",
+     2,
+     4,
+     9,
+     5
+    ],
+    [
+     "rect",
+     2,
+     3,
+     3,
+     1
+    ],
+    [
+     "foot",
+     2,
+     3,
+     3,
+     1
+    ],
+    [
+     "foot",
+     4,
+     5,
+     2,
+     2
+    ],
+    [
+     "foot",
+     6,
+     5,
+     1,
+     1
+    ],
+    [
+     "foot",
+     9,
+     4,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "hearth",
+     4,
+     6,
+     1.7,
+     1.7
+    ],
+    [
+     "rack",
+     10,
+     4,
+     2,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "ostin",
+     "name": "Ostin, relief keeper",
+     "at": [
+      7,
+      5
+     ],
+     "figure": "toma-reed",
+     "text": "“I take the watch when the others sleep. It is a long night with nobody to talk to.”"
+    }
+   ],
+   "finds": [],
+   "signs": []
+  },
+  {
+   "id": "light-wick-house",
+   "name": "The Wick Trimmer’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A narrow house on the Upper Row that smells of lamp cotton and vinegar.",
+   "carve": [
+    [
+     "rect",
+     3,
+     3,
+     7,
+     6
+    ],
+    [
+     "foot",
+     5,
+     3,
+     5,
+     1
+    ],
+    [
+     "foot",
+     8,
+     4,
+     2,
+     3
+    ],
+    [
+     "foot",
+     3,
+     5,
+     1,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "lantern",
+     5,
+     3,
+     1,
+     1.6
+    ],
+    [
+     "vat",
+     7,
+     3,
+     1.6,
+     1.4
+    ],
+    [
+     "desk",
+     9,
+     5,
+     1.9,
+     1.5
+    ]
+   ],
+   "people": [
+    {
+     "id": "trimmer",
+     "name": "Wick trimmer",
+     "at": [
+      7,
+      5
+     ],
+     "figure": "chronicle-scribe",
+     "text": "“A wick cut crooked smokes the glass, and a smoked glass is a dimmer light. I have cut them straight for forty years.”"
+    },
+    {
+     "id": "apprentice",
+     "name": "Trimmer’s apprentice",
+     "at": [
+      4,
+      5
+     ],
+     "figure": "underground-wayfarer",
+     "text": "“She lets me cut the cotton for the house lamps. The great lamp I may touch when I am thirty, she says.”"
+    }
+   ],
+   "finds": [],
+   "signs": []
+  },
+  {
+   "id": "light-healer",
+   "name": "The Rock Healer",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The healer’s room on the Lower Row. The shutters are kept closed against the spray.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     5
+    ],
+    [
+     "rect",
+     5,
+     8,
+     3,
+     1
+    ],
+    [
+     "foot",
+     2,
+     3,
+     4,
+     2
+    ],
+    [
+     "foot",
+     7,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     9,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     9,
+     5,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "bed",
+     5,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "cabinet",
+     10,
+     3,
+     1.5,
+     1.9
+    ]
+   ],
+   "people": [
+    {
+     "id": "healer",
+     "name": "Rock healer",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "underground-medic",
+     "refuge": true,
+     "text": "“Lay them on the mat. Salt in a cut and wind in the chest are all I ever treat out here, and I am good at both.”"
+    },
+    {
+     "id": "patient",
+     "name": "Boatman with a cough",
+     "at": [
+      4,
+      5
+     ],
+     "figure": "angler",
+     "text": "“I breathed in half the race coming round the rock. She says the other half is still out there, waiting for me.”"
+    }
+   ],
+   "finds": [],
+   "signs": []
+  },
+  {
+   "id": "light-smith-house",
+   "name": "The Chain Smith’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A house on the Lower Row with a forge where the hearth should be.",
+   "carve": [
+    [
+     "rect",
+     3,
+     4,
+     8,
+     5
+    ],
+    [
+     "rect",
+     1,
+     3,
+     5,
+     4
+    ],
+    [
+     "foot",
+     1,
+     3,
+     5,
+     2
+    ],
+    [
+     "foot",
+     1,
+     5,
+     1,
+     2
+    ],
+    [
+     "foot",
+     3,
+     6,
+     1,
+     1
+    ],
+    [
+     "foot",
+     8,
+     4,
+     3,
+     1
+    ],
+    [
+     "foot",
+     10,
+     7,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "hearth",
+     3,
+     4,
+     1.7,
+     1.7
+    ],
+    [
+     "rack",
+     9,
+     4,
+     2,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "smith",
+     "name": "Chain smith",
+     "at": [
+      4,
+      6
+     ],
+     "figure": "coast-sovereign-smith",
+     "text": "“My grandmother forged the ferry chain, link by link. I mend gate hinges. The trade has come down in the world.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "tongs", "art": "find-things#8",
+     "name": "Old forge tongs",
+     "at": [
+      4,
+      8
+     ],
+     "face": [
+      5,
+      8
+     ],
+     "gives": "charm",
+     "text": "A pair of worn tongs hangs by the door. A paper charm is tied round one handle with a scrap of red thread."
+    }
+   ],
+   "signs": []
+  },
+  {
+   "id": "light-signal-house",
+   "name": "The Flag House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The house on the Quay Row where the weather is read and the flags are kept.",
+   "carve": [
+    [
+     "rect",
+     2,
+     4,
+     9,
+     5
+    ],
+    [
+     "rect",
+     5,
+     3,
+     6,
+     1
+    ],
+    [
+     "foot",
+     5,
+     3,
+     6,
+     1
+    ],
+    [
+     "foot",
+     2,
+     4,
+     2,
+     1
+    ],
+    [
+     "foot",
+     3,
+     6,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "desk",
+     7,
+     3,
+     1.9,
+     1.5
+    ],
+    [
+     "rack",
+     10,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "vat",
+     3,
+     6,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "signaller",
+     "name": "Signaller",
+     "at": [
+      7,
+      4
+     ],
+     "figure": "kite-harrow",
+     "text": "“Red flag for a gale, white for fog, none for fair. I have not flown none in a month.”",
+     "after": "“I flew no flag at all yesterday. The whole Quay came out to look at the empty pole.”"
+    },
+    {
+     "id": "cooper",
+     "name": "Cooper",
+     "at": [
+      4,
+      6
+     ],
+     "figure": "rival-miner",
+     "text": "“I make the oil casks. A cask that weeps on the wall arrives half empty, and then the keepers weep too.”"
+    }
+   ],
+   "finds": [],
+   "signs": []
+  },
+  {
+   "id": "wrack-flats",
+   "name": "Wrack Flats",
+   "look": "shore",
+   "size": [
+    74,
+    22
+   ],
+   "blurb": "Road 15. The tidal flats west of Salt Quay, all weed, pools and firm sand, where the old chain ferry lies aground.",
+   "rows": [
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~eeee~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~eeeeeee~~~~~~~~~~~~~~~~~~~~~~~e~~~~~~~~~eeee~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~eeeeeeeeee~~~~~~~~~~eeeeeeeee~~ee~~~~~~~eeeeeeee~~~~~~~~~~~~~~",
+    "~~~eee~~~~~eeeeeeeeeeee~~~~~~~~eeeeeeeeee~~ee~~~~~eeeeeeeeeeeee~~~~~~~~~~~",
+    "~~eeeee~~eeeeeeeeeeeeeee~~~~~~eeeeeeeeeeeeeee~~~~eeeeeeeeeeeeeeeee~~~~~~~~",
+    "~~eeeeeeeeeeeeeeeeeeeeee~~~~~eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~~~~",
+    "~~eeeeeeeeeeeeeeeeeeeeeee~~~~~eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~",
+    "~~eeeeeeeeeeeeeeeeeeeeeeee~~~~eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~",
+    "~~~eeee~~~eeeeeeeeeeeeeeee~~~~eeeeeeeeeeeeeee~~~~eeee~~~~~eeeeeeeeeeeeee~~",
+    "~~~~ee~~~~eeeeeeeeeeeeeeee~~~~~eeeeeeeeeeeee~~~~eeeeeeee~~~~~~eeeeeeeeee~~",
+    "~~~~~~~~~~~eeeeeeeeeeeeee~~~~~~eeeeeee~~eeeeee~~~eeeeeeeeeeeeeeeeeeeeee~~~",
+    "~~~~~~~~~~~~eeeeeeeeeeeeee~~~~~eeeeeee~~eeeeee~~~~~eeeeeeeeeeeeeeeeeee~~~~",
+    "~~~~~~~~~~~~~~eeeeeeeeeee~~~~~~~eeeeeeeeeeeee~~~~~~~eeeeeeeeeeeeeeeee~~~~~",
+    "~~~~~~~~~~~~~~~~~eeeeeeee~~~~~~~~eeeeeeeeeee~~~~~~~~~~~eeeeeeeee~~ee~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~eeeeeee~~~~~eeeeeee~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~eeeeeeeeeeeeeeee~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~eeeeeeeeeeeee~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~eeeeeeeeeee~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~eeeeee~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "marks": [
+    "                                                                          ",
+    "                                                                          ",
+    "                                                                          ",
+    "              ggggg                                  gggg                 ",
+    "             gggggggg                               gggggggg              ",
+    "             ggggggg                                ggggggggg             ",
+    "                                                       gggg               ",
+    "                                                                          ",
+    "                                                                          ",
+    "                                                                          ",
+    "          sssfffffffff                           ssss                     ",
+    "                                                                          ",
+    "                                                                          ",
+    "                                                                          ",
+    "                                                                          ",
+    "                                                                          ",
+    "                                                                          ",
+    "                         ggggg                                            ",
+    "                        gggggggg                                          ",
+    "                         ggggg                                            ",
+    "                                                                          ",
+    "                                                                          "
+   ],
+   "carve": [
+    [
+     "foot",
+     13,
+     10,
+     9,
+     1
+    ],
+    [
+     "foot",
+     35,
+     6,
+     7,
+     3
+    ],
+    [
+     "foot",
+     36,
+     4,
+     1,
+     1
+    ],
+    [
+     "foot",
+     38,
+     4,
+     1,
+     1
+    ],
+    [
+     "foot",
+     42,
+     14,
+     2,
+     2
+    ],
+    [
+     "foot",
+     43,
+     12,
+     3,
+     1
+    ],
+    [
+     "foot",
+     68,
+     13,
+     2,
+     1
+    ],
+    [
+     "foot",
+     32,
+     19,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "kit:gate",
+     72,
+     10,
+     1.6,
+     1.6
+    ],
+    [
+     "cart",
+     68.6,
+     13,
+     2,
+     1.5
+    ],
+    [
+     "kit:cave",
+     37,
+     3,
+     2.4,
+     2.4
+    ],
+    [
+     "frontier-marks#10",
+     38,
+     8.4,
+     4.6,
+     4.6
+    ],
+    [
+     "vat",
+     42,
+     15,
+     1.6,
+     1.4
+    ],
+    [
+     "road-landmarks#1",
+     26,
+     10,
+     1.2,
+     1.6
+    ],
+    [
+     "road-landmarks#1",
+     29,
+     10,
+     1.2,
+     1.6
+    ],
+    [
+     "kit:gate",
+     1,
+     9,
+     1.6,
+     1.6
+    ],
+    [
+     "net",
+     33,
+     19,
+     1.6,
+     1.7
+    ]
+   ],
+   "signs": [
+    {
+     "id": "east-board",
+     "at": [
+      69,
+      8
+     ],
+     "text": "ROAD 15 · WRACK FLATS. West over the sands at low water to the causeway gate. Keep to the firm sand. Wild companions feed in the wrack."
+    },
+    {
+     "id": "west-board",
+     "at": [
+      4,
+      6
+     ],
+     "text": "CAUSEWAY GATE. Beyond this gate the causeway runs west to the Tideline and the Floodbell shore. The gate opens when the ferry chain is raised."
+    }
+   ],
+   "people": [
+    {
+     "id": "carter",
+     "name": "Salt carter",
+     "at": [
+      67,
+      13
+     ],
+     "figure": "merchant",
+     "text": "“I cart salt over the flats at low water. Four hours out, four hours back, and the tide takes no interest in my troubles.”"
+    },
+    {
+     "id": "ferryman",
+     "name": "Chain ferryman",
+     "at": [
+      34,
+      8
+     ],
+     "figure": "elder-sova",
+     "text": "“She rode the chain across the gut for sixty years. Then the chain was taken up, and she sat down here and has not moved since.”",
+     "after": "“There is talk of raising the chain again. I have started greasing her pulleys, just in case of it.”",
+     "face": [
+      34,
+      9
+     ]
+    },
+    {
+     "id": "burner",
+     "name": "Kelp burner",
+     "at": [
+      41,
+      15
+     ],
+     "figure": "pet-mentor-tomoe",
+     "refuge": true,
+     "text": "“Sit by the vat, it is warm. I burn the wrack down for the glass makers, and it keeps the wind off as well.”"
+    },
+    {
+     "id": "gatewoman",
+     "name": "Gate keeper",
+     "at": [
+      6,
+      6
+     ],
+     "figure": "patrol",
+     "text": "“The causeway is under a fathom of water this season. I keep the gate anyway. A gate wants keeping whether it opens or not.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "dask",
+     "name": "Dask",
+     "at": [
+      50,
+      8
+     ],
+     "figure": "pilgrim",
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Earth",
+      "Water"
+     ],
+     "intro": "“I walk the firm sand because my knees dislike the weed, and I bout whoever shares it.”",
+     "win": "“My knees thank you for a short one.”",
+     "loss": "“Try the weed, it is softer than I am.”",
+     "face": [
+      51,
+      8
+     ],
+     "watch": "e"
+    },
+    {
+     "id": "lorne",
+     "name": "Lorne",
+     "at": [
+      53,
+      11
+     ],
+     "figure": "tracker",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Wind"
+     ],
+     "intro": "“I dig lugworm on this strand and you are standing on tomorrow’s bait.”",
+     "win": "“Tread where you like, the worms have gone deep anyway.”",
+     "loss": "“Keep off my worms.”",
+     "watch": "s"
+    },
+    {
+     "id": "garrin",
+     "name": "Garrin",
+     "at": [
+      45,
+      7
+     ],
+     "figure": "duel-broker-kesshi",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth",
+      "Fire"
+     ],
+     "intro": "“This neck is the only dry way west, so I charge a bout to cross it.”",
+     "win": "“Paid in full, and I shall tell the carter the toll is lifted.”",
+     "loss": "“No bout won, no crossing.”",
+     "watch": "s"
+    },
+    {
+     "id": "ilve",
+     "name": "Ilve",
+     "at": [
+      43,
+      3
+     ],
+     "figure": "coast-wild-beastkeeper",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Water",
+      "Wind"
+     ],
+     "intro": "“I watch the pools for what the tide leaves in them, and today it has left me you.”",
+     "win": "“The tide chose well.”",
+     "loss": "“Back you go with the next wave.”"
+    },
+    {
+     "id": "merrit",
+     "name": "Merrit",
+     "at": [
+      22,
+      16
+     ],
+     "figure": "wandering-sage",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Lightning"
+     ],
+     "intro": "“You came the long way through the weed, so the gut must still be running.”",
+     "win": "“Find something that can still the gut and you will never need to see me again.”",
+     "loss": "“Go back through the weed and think it over.”",
+     "face": [
+      23,
+      16
+     ],
+     "watch": "e"
+    },
+    {
+     "id": "cass",
+     "name": "Cass",
+     "at": [
+      12,
+      8
+     ],
+     "figure": "underground-wayfarer",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Water"
+     ],
+     "intro": "“I am walking to the gate to see if it has opened, as I do every day.”",
+     "win": "“It has not opened, but go and look for yourself.”",
+     "loss": "“I shall look for both of us, then.”",
+     "face": [
+      13,
+      8
+     ],
+     "watch": "e"
+    },
+    {
+     "id": "odran",
+     "name": "Odran",
+     "at": [
+      13,
+      11
+     ],
+     "figure": "hunter-shirakawa",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Wind"
+     ],
+     "intro": "“The sand below the rail is the quick way home, and I am the price of it.”",
+     "win": "“The price is paid, so drop down and be home by dark.”",
+     "loss": "“Go home the slow way.”",
+     "watch": "s"
+    },
+    {
+     "id": "ysmay",
+     "name": "Ysmay",
+     "at": [
+      8,
+      7
+     ],
+     "figure": "blade-keeper-hana",
+     "level": 7,
+     "size": 4,
+     "elements": [
+      "Water",
+      "Earth",
+      "Wind",
+      "Lightning"
+     ],
+     "intro": "“The gate keeper keeps the gate, and I keep everyone away from the gate keeper.”",
+     "win": "“She will be glad of a visitor, so go through.”",
+     "loss": "“She is not receiving today.”",
+     "watch": "s",
+     "needs": {
+      "cleared": [
+       "wrack-flats-garrin"
+      ]
+     }
+    }
+   ],
+   "finds": [
+    {
+     "id": "salt-loaf", "art": "find-things#4",
+     "name": "Loaf in a salt sack",
+     "at": [
+      57,
+      9
+     ],
+     "gives": "meal",
+     "text": "A salt sack lies on the firm sand above the drop, dropped from a cart. There is no salt in it, only a round loaf and a cheese.",
+     "face": [
+      57,
+      8
+     ]
+    },
+    {
+     "id": "bottle", "art": "find-things#1",
+     "name": "Green bottle",
+     "at": [
+      20,
+      14
+     ],
+     "gives": "charm",
+     "text": "A green bottle stands upright in the sand where the tide set it down. A paper charm is rolled inside the neck."
+    },
+    {
+     "id": "creel", "art": "find-things#10",
+     "name": "Wrack cutter’s creel",
+     "at": [
+      33,
+      19
+     ],
+     "gives": "meal",
+     "text": "A creel hangs from the net post at the end of the weed. It holds smoked fish wrapped in dock leaves, still dry.",
+     "face": [
+      33,
+      18
+     ]
+    },
+    {
+     "id": "keel", "art": "find-things#14",
+     "name": "Sanded-in keel",
+     "at": [
+      41,
+      8
+     ],
+     "needs": {
+      "started": [
+       "wrack-ferry"
+      ]
+     },
+     "text": "The ferry’s keel is sunk a foot into grey sand. A trickle from the pools runs past it and does not so much as wet the planking.",
+     "face": [
+      42,
+      8
+     ]
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Reed Heron",
+     "Sand Snake",
+     "Dune Armadillo",
+     "White Crane",
+     "Clay Tortoise",
+     "Marsh Eel"
+    ],
+    "rare": [
+     "Pearl Crane",
+     "Tidal Mink",
+     "Squall Plover",
+     "Coral Serval"
+    ],
+    "meadows": [
+     [
+      56,
+      5
+     ],
+     [
+      27,
+      18
+     ],
+     [
+      17,
+      4
+     ]
+    ],
+    "terrain": "meadow"
+   }
+  },
+  {
+   "id": "chainlocker",
+   "name": "The Chainlocker",
+   "look": "cave",
+   "size": [
+    36,
+    24
+   ],
+   "blurb": "A sea cave on the flats where the ferry chain was coiled away when the crossing closed. Someone has moved in beside it.",
+   "rows": [
+    "####################################",
+    "####################################",
+    "####################################",
+    "#######rrr########rrrrr#############",
+    "######rrrrrrrrrrrrrrrrrrrrr#########",
+    "#####rrrrrrrrrrrrrrrrrrrrrrrrr######",
+    "#####rrrr################rrrrrr#####",
+    "#####rrr####################rrrr####",
+    "#####rrr#########rrrrrrr####rrrr####",
+    "#####rrr########rrrrrrrrr###rrrrrrr#",
+    "####rrrrrr#####rrrrrrrrrrr##rrrrrr##",
+    "###rrrrrrrr###rrrrrrrrrrrr###rrrrr##",
+    "###rrrrrrrrrrrrrrrrrrrrrrr#rrrrrrr##",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "####rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "#####rrrrr##rrrrrrrrrrrrrrrrrrrrrr##",
+    "######rr######rrrrrrrrrrrrr###rrrr##",
+    "################rrrrrrrrrrr###rrr###",
+    "########################rr####rrr###",
+    "####################################",
+    "##################rrrrr#############",
+    "#################rrrrrrr############",
+    "##################rrrr##############",
+    "####################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       5,
+       9
+      ],
+      [
+       7,
+       9
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     17,
+     8,
+     7,
+     5
+    ],
+    [
+     "foot",
+     32,
+     9,
+     3,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     2,
+     11,
+     2.2,
+     2.6
+    ],
+    [
+     "frontier-marks#14",
+     20,
+     11,
+     4.4,
+     4.4
+    ],
+    [
+     "desk",
+     33,
+     9,
+     2.4,
+     1.5
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     31,
+     19,
+     2.1,
+     2.1
+    ]
+   ],
+   "signs": [
+    {
+     "id": "chalk",
+     "at": [
+      9,
+      10
+     ],
+     "art": "waypost",
+     "text": "Chalked on the post in a neat hand: CHAIN GALLERY AHEAD. QUARTERS BEYOND. NOTHING IN THIS CAVE IS LOST. IT IS ALL IN KEEPING."
+    }
+   ],
+   "people": [
+    {
+     "id": "clerk",
+     "name": "Gloved clerk",
+     "at": [
+      33,
+      10
+     ],
+     "figure": "coast-nameless-scribe",
+     "text": "“The chain was left here by people who meant to come back for it. So was everything else we keep. We are only more patient than they are.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "lookout",
+     "name": "Gloved lookout",
+     "at": [
+      12,
+      12
+     ],
+     "figure": "hunter-shirakawa",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Wind",
+      "Earth"
+     ],
+     "intro": "“You have signed nothing, so nothing here is yours to ask after.”",
+     "win": "“Go in and read the board, since you will not be told.”",
+     "loss": "“Out with the tide, please.”",
+     "watch": "s"
+    },
+    {
+     "id": "hauler",
+     "name": "Gloved hauler",
+     "at": [
+      27,
+      12
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Lightning"
+     ],
+     "intro": "“I carried every link of that chain in here on my shoulder, and I will carry you out the same way.”",
+     "win": "“The stair is behind me, and the Warden is at the bottom of it.”",
+     "loss": "“Up on my shoulder you go.”",
+     "watch": "s"
+    },
+    {
+     "id": "counter",
+     "name": "Gloved counter",
+     "at": [
+      20,
+      3
+     ],
+     "figure": "gambler",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Water"
+     ],
+     "intro": "“I count the links from up here every morning, and you have made me lose my place.”",
+     "win": "“Four hundred and six, and you may use the gallery.”",
+     "loss": "“Now I must start again from one.”",
+     "watch": "s"
+    }
+   ],
+   "finds": [
+    {
+     "id": "biscuit", "art": "find-things#0",
+     "name": "Ferry crew’s biscuit box",
+     "at": [
+      8,
+      3
+     ],
+     "gives": "meal",
+     "text": "A tin box is tucked on a ledge in the gallery, painted with the ferry’s name. The biscuit inside is hard, dry and perfectly good."
+    },
+    {
+     "id": "pearl-charm", "art": "find-things#2",
+     "name": "Charm in an oyster shell",
+     "at": [
+      20,
+      21
+     ],
+     "gives": "charm",
+     "text": "An oyster shell lies in the dry cut, closed with a twist of wire. A paper charm is folded inside, where a pearl would be."
+    },
+    {
+     "id": "link", "art": "find-things#8",
+     "name": "Spare chain link",
+     "at": [
+      15,
+      10
+     ],
+     "needs": {
+      "started": [
+       "outer-link"
+      ]
+     },
+     "text": "One link lies apart from the coil, as long as your forearm. The maker’s mark is stamped in it: a small anvil and three waves."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Shadow Bat",
+     "Iron Beetle",
+     "Brook Newt",
+     "Rock Badger"
+    ],
+    "rare": [
+     "Steel Beetle",
+     "Ironback Turtle"
+    ],
+    "meadows": [
+     [
+      7,
+      14
+     ],
+     [
+      25,
+      17
+     ],
+     [
+      13,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "chain-hold",
+   "name": "The Chain Hold",
+   "look": "cave",
+   "size": [
+    30,
+    22
+   ],
+   "indoors": true,
+   "blurb": "The hold under the Chainlocker, where the end of the ferry chain is made fast to the rock and the Severed Hand keeps its count.",
+   "carve": [
+    [
+     "rect",
+     13,
+     3,
+     5,
+     4
+    ],
+    [
+     "rect",
+     14,
+     7,
+     3,
+     3
+    ],
+    [
+     "rect",
+     5,
+     10,
+     20,
+     7
+    ],
+    [
+     "rect",
+     3,
+     13,
+     2,
+     3
+    ],
+    [
+     "rect",
+     7,
+     17,
+     4,
+     2
+    ],
+    [
+     "rect",
+     13,
+     17,
+     4,
+     2
+    ],
+    [
+     "rect",
+     19,
+     17,
+     4,
+     2
+    ],
+    [
+     "block",
+     5,
+     10,
+     6,
+     1
+    ],
+    [
+     "block",
+     24,
+     10,
+     1,
+     1
+    ],
+    [
+     "block",
+     11,
+     10,
+     1,
+     1
+    ],
+    [
+     "block",
+     5,
+     11,
+     1,
+     1
+    ],
+    [
+     "water",
+     7.5,
+     11.5,
+     2.9,
+     1.1
+    ],
+    [
+     "block",
+     10,
+     11,
+     1,
+     1
+    ],
+    [
+     "meadow",
+     8.5,
+     17.5,
+     1.6,
+     0.9
+    ],
+    [
+     "meadow",
+     14.5,
+     17.5,
+     1.6,
+     0.9
+    ],
+    [
+     "meadow",
+     20.5,
+     17.5,
+     1.6,
+     0.9
+    ],
+    [
+     "foot",
+     13,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     17,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     20,
+     10,
+     3,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     15,
+     2,
+     2.4,
+     2.8
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     13,
+     3,
+     1.2,
+     1.8
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     17,
+     3,
+     1.2,
+     1.8
+    ],
+    [
+     "frontier-marks#14",
+     7.5,
+     10,
+     2.6,
+     2.6
+    ],
+    [
+     "mail",
+     21,
+     10,
+     2,
+     1.5
+    ],
+    [
+     "/underground/war-bell-v1.webp",
+     11.5,
+     17,
+     1.6,
+     2
+    ]
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [
+      20,
+      10
+     ],
+     "art": "frontier-marks#5",
+     "text": "A tally board in careful chalk: SIGNED THIS GALE SEASON · FOURTEEN. RETURNED · NONE ASKED FOR. Below it hangs a glove with one finger cut away."
+    }
+   ],
+   "people": [
+    {
+     "id": "basket",
+     "name": "Cormorant in a lidded basket",
+     "at": [
+      24,
+      16
+     ],
+     "figure": "coast-nameless-scribe",
+     "needs": {
+      "started": [
+       "outer-kept-cormorant"
+      ]
+     },
+     "gone": {
+      "done": [
+       "outer-kept-cormorant"
+      ]
+     },
+     "text": "A clerk in a cut glove sits beside a lidded basket. Something inside it shifts when you say the name Pitch, and then is still."
+    }
+   ],
+   "trainers": [
+    {
+     "id": "chain-hand",
+     "name": "Gloved chain hand",
+     "at": [
+      16,
+      8
+     ],
+     "figure": "bounty-hunter",
+     "level": 10,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water",
+      "Earth"
+     ],
+     "intro": "“People come down this stair to take back what they gave, and I am here to remind them they gave it.”",
+     "win": "“You gave nothing, so I have nothing to remind you of.”",
+     "loss": "“Up the stair, and think about your signature.”",
+     "face": [
+      15,
+      8
+     ],
+     "watch": "w"
+    },
+    {
+     "id": "teller",
+     "name": "Gloved teller",
+     "at": [
+      5,
+      16
+     ],
+     "figure": "duel-broker-kesshi",
+     "level": 11,
+     "size": 4,
+     "elements": [
+      "Wind",
+      "Water",
+      "Lightning",
+      "Earth"
+     ],
+     "intro": "“Every companion in this hold is fed at the bell and none of them is ever asked to fight.”",
+     "win": "“Then ask the Warden why they have stopped answering to their names.”",
+     "loss": "“You see, they are quite safe from people like you.”",
+     "watch": "e"
+    },
+    {
+     "id": "warden",
+     "name": "Warden Corvane",
+     "at": [
+      22,
+      14
+     ],
+     "figure": "elder-mori",
+     "level": 13,
+     "size": 5,
+     "elements": [
+      "Water",
+      "Lightning",
+      "Earth",
+      "Wind",
+      "Water"
+     ],
+     "intro": "“A keeper signed his cormorant to us in the great gale, because he could not bear to send it out to dive again. We have kept it from the sea ever since. Tell me where the harm is.”",
+     "win": "“It lifted its head at the sound of the bout. It has not done that since it came. Take the basket, and say nothing to me about kindness.”",
+     "loss": "“It did not stir. It is content. Leave it in keeping.”",
+     "face": [
+      21,
+      14
+     ],
+     "watch": "w",
+     "tier": "champion",
+     "needs": {
+      "cleared": [
+       "chain-hold-chain-hand"
+      ]
+     }
+    }
+   ],
+   "finds": [
+    {
+     "id": "ration", "art": "find-things#3",
+     "name": "Sealed ration crock",
+     "at": [
+      3,
+      14
+     ],
+     "gives": "meal",
+     "text": "A crock stands on a shelf in the side store with its lid waxed down. It was put by for the ferry crew, and they never came for it."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Iron Beetle",
+     "Stone Turtle",
+     "Blue Frog"
+    ],
+    "rare": [
+     "Tide Otter",
+     "Frost Seal"
+    ],
+    "meadows": [
+     [
+      8,
+      17
+     ],
+     [
+      14,
+      17
+     ],
+     [
+      20,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "under-light",
+   "name": "Under Light",
+   "look": "cave",
+   "size": [
+    36,
+    22
+   ],
+   "blurb": "The storm cave under the lighthouse rock. The light’s conductor rod comes down through the roof, and the air tastes of metal.",
+   "rows": [
+    "####################################",
+    "####################################",
+    "####################################",
+    "###############rrr##################",
+    "##############rrrrrrrrrrrrr#rrrrr###",
+    "##############rrrrrrrrrrrrrrrrrrrr##",
+    "##############rrrrr#######rrrrrrrrr#",
+    "###############rrr##############rrr#",
+    "###############rrr##############rrr#",
+    "###############rrrr##############rr#",
+    "########rrrrrrrrrrrrr############rr#",
+    "###rrr##rrrrrrrrrrrrrrr##########rr#",
+    "###rrr#rrrrrrrrrrrrrrrrr####rrrrrrr#",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#",
+    "###rrr#rrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "########rrrrrrrrrrrrrrrrr#####rrrr##",
+    "##########rrrrrrr##rrrr########rrr##",
+    "####################################",
+    "####################################",
+    "####################################",
+    "####################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       20,
+       4
+      ],
+      [
+       20,
+       5
+      ]
+     ],
+     "w"
+    ],
+    [
+     "foot",
+     10,
+     10,
+     3,
+     2
+    ],
+    [
+     "foot",
+     3,
+     11,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     16,
+     2,
+     2.4,
+     2.8
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     14,
+     3,
+     1.2,
+     1.8
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     18,
+     3,
+     1.2,
+     1.8
+    ],
+    [
+     "capstan",
+     11,
+     11,
+     2.6,
+     2.4
+    ],
+    [
+     "mail",
+     3,
+     11,
+     1.6,
+     1.2
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     32,
+     18,
+     2.1,
+     2.1
+    ]
+   ],
+   "signs": [
+    {
+     "id": "chalk",
+     "at": [
+      18,
+      9
+     ],
+     "art": "waypost",
+     "text": "Painted on the post: CONDUCTOR HALL. DO NOT TOUCH THE ROD IN A STORM. DO NOT TOUCH THE ROD. SEA GATE AND THE WELL STAIR ARE EAST."
+    }
+   ],
+   "people": [
+    {
+     "id": "rod-hand",
+     "name": "Rod hand",
+     "at": [
+      13,
+      11
+     ],
+     "figure": "coast-sovereign-artificer",
+     "text": "“When lightning takes the tower it runs down this rod and into the rock. My work is to see that it has somewhere to go that is not a keeper.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "neve",
+     "name": "Neve",
+     "at": [
+      17,
+      8
+     ],
+     "figure": "mira-volt",
+     "level": 10,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Lightning",
+      "Water"
+     ],
+     "intro": "“The keepers sent me down to see who mended their door engine.”",
+     "win": "“I shall tell them it was somebody worth the trouble.”",
+     "loss": "“I shall tell them it was nobody much.”",
+     "face": [
+      16,
+      8
+     ],
+     "watch": "w"
+    },
+    {
+     "id": "holt",
+     "name": "Holt",
+     "at": [
+      7,
+      12
+     ],
+     "figure": "rival-miner",
+     "level": 11,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Lightning",
+      "Earth"
+     ],
+     "intro": "“The west store is where I keep my dinner, and I guard it better than the light guards ships.”",
+     "win": "“Leave the dinner and take whatever else you find.”",
+     "loss": "“My dinner stays safe another day.”",
+     "watch": "s"
+    },
+    {
+     "id": "ansel",
+     "name": "Ansel",
+     "at": [
+      28,
+      12
+     ],
+     "figure": "storm-caller-ryn",
+     "level": 11,
+     "size": 4,
+     "elements": [
+      "Lightning",
+      "Wind",
+      "Water",
+      "Lightning"
+     ],
+     "intro": "“Beyond me is the sea gate and the well, and the well is no place for the unsteady.”",
+     "win": "“Steady enough, so go down and go quietly.”",
+     "loss": "“Come back when your hands have stopped shaking.”",
+     "watch": "s"
+    }
+   ],
+   "finds": [
+    {
+     "id": "flask", "art": "find-things#1",
+     "name": "Keeper’s storm flask",
+     "at": [
+      5,
+      11
+     ],
+     "gives": "meal",
+     "text": "A stone flask sits in a niche with a waxed cloth over it. It holds cold broth and barley, left for whoever sits out the next storm."
+    },
+    {
+     "id": "log", "art": "find-things#7",
+     "name": "Storm watch log",
+     "at": [
+      3,
+      15
+     ],
+     "needs": {
+      "started": [
+       "outer-log"
+      ]
+     },
+     "text": "A ledger bound in oilcloth lies on a crate. The last entry reads “glass falling fast” and stops in the middle of a line."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Spark Shrew",
+     "Bolt Mouse",
+     "Temple Gecko",
+     "Arc Vole"
+    ],
+    "rare": [
+     "Volt Polecat",
+     "Glass Serpent"
+    ],
+    "meadows": [
+     [
+      10,
+      14
+     ],
+     [
+      21,
+      15
+     ],
+     [
+      31,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "stormwell",
+   "name": "The Stormwell",
+   "look": "cave",
+   "size": [
+    30,
+    26
+   ],
+   "indoors": true,
+   "blurb": "The well under Under Light, where the sea comes up through the rock and every storm for a hundred years has left its mark on the walls.",
+   "rows": [
+    "##############################",
+    "##############################",
+    "##############################",
+    "#############rrrrr############",
+    "#############rrrrr############",
+    "#############rrrrr############",
+    "#############rrrr#############",
+    "##############rrr#############",
+    "##############rrr#############",
+    "##############rrr#####rrr#####",
+    "#############rrrrr###rrrrr####",
+    "##########rrrrrrrr###rrrrr####",
+    "#######rrrrrrrrrrrrrrrrrrr####",
+    "#####rrrrrr~~~~~~~rrrrrrr#####",
+    "####rrrrrr~~~~~~~~~rrrrr######",
+    "###rrrrrrr~~~~~~~~~rrrr#######",
+    "###rrrrrrr~~~~~~~~~rrrr#######",
+    "##rrrrrrrrr~~~~~~~rrrrr#######",
+    "##rrrrrrrrrrrrrrrrrrrr########",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "#####rrrr####rrrrrrrrrrrrrrrr#",
+    "##############rrrr##rrrrrrrrr#",
+    "######################rrrrrrr#",
+    "########################rrrr##",
+    "##############################",
+    "##############################"
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     15,
+     2,
+     2.4,
+     2.8
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     26,
+     18,
+     1.8,
+     1.8
+    ]
+   ],
+   "people": [
+    {
+     "id": "watcher",
+     "name": "Well watcher",
+     "at": [
+      9,
+      15
+     ],
+     "figure": "wandering-sage",
+     "text": "“The well rises before a storm and falls after it. I have watched it nine years. Twice it has risen for no storm at all, and those nights I did not sleep.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "iden",
+     "name": "Iden",
+     "at": [
+      16,
+      8
+     ],
+     "figure": "underground-wayfarer",
+     "level": 12,
+     "size": 4,
+     "elements": [
+      "Lightning",
+      "Water",
+      "Wind",
+      "Lightning"
+     ],
+     "intro": "“Nobody finds this stair by chance, so tell me with a bout why you came.”",
+     "win": "“That is reason enough, and walk softly round the well.”",
+     "loss": "“Go back up and find a better reason.”",
+     "face": [
+      15,
+      8
+     ],
+     "watch": "w"
+    },
+    {
+     "id": "durn",
+     "name": "Durn",
+     "at": [
+      8,
+      19
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "level": 12,
+     "size": 4,
+     "elements": [
+      "Earth",
+      "Water",
+      "Earth",
+      "Lightning"
+     ],
+     "intro": "“The south side of the well is where I sit, and I do not share a seat.”",
+     "win": "“Sit, then, for you have earned the half of it.”",
+     "loss": "“Walk round by the north side.”",
+     "watch": "e"
+    },
+    {
+     "id": "avel",
+     "name": "Avel",
+     "at": [
+      24,
+      19
+     ],
+     "figure": "blade-keeper-hana",
+     "level": 14,
+     "size": 5,
+     "elements": [
+      "Lightning",
+      "Wind",
+      "Water",
+      "Fire",
+      "Lightning"
+     ],
+     "intro": "“Something great rests in this alcove when the storms bring it, and I decide who is fit to stand near it.”",
+     "win": "“You are fit, so stand quietly and do not stay long.”",
+     "loss": "“Not yet, and the storms will wait for you.”",
+     "watch": "w",
+     "needs": {
+      "cleared": [
+       "stormwell-iden"
+      ]
+     }
+    }
+   ],
+   "finds": [
+    {
+     "id": "tin", "art": "find-things#0",
+     "name": "Watcher’s bread tin",
+     "at": [
+      6,
+      12
+     ],
+     "gives": "meal",
+     "text": "A bread tin stands on a dry shelf with its lid tied down with twine. The well watcher’s mark is scratched on the side."
+    },
+    {
+     "id": "storm-glass", "art": "find-things#3",
+     "name": "Cracked storm glass",
+     "at": [
+      27,
+      23
+     ],
+     "gives": "charm",
+     "text": "A storm glass lies cracked in the corner of the alcove, long since dry. A paper charm has been tucked into its brass collar."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Storm Shrike",
+     "Zap Quail",
+     "Tiny Wolf",
+     "Mist Ferret"
+    ],
+    "rare": [
+     "Surge Stoat",
+     "Arc Buzzard",
+     "Thunder Jerboa"
+    ],
+    "meadows": [
+     [
+      4,
+      17
+     ],
+     [
+      23,
+      10
+     ],
+     [
+      26,
+      21
+     ]
+    ],
+    "sanctum": {
+     "legendary": [
+      "Storm Lion",
+      "Galvanic Manticore",
+      "Storm Roc",
+      "Cyclone Sphinx",
+      "Ember Phoenix"
+     ]
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "saltwake-town",
+    56,
+    60
+   ],
+   "b": [
+    "breakwater",
+    2,
+    10
+   ],
+   "out": "Walk out along the Breakwater",
+   "back": "Go back up to Salt Quay",
+   "markA": [
+    55,
+    61
+   ]
+  },
+  {
+   "a": [
+    "breakwater",
+    35,
+    13
+   ],
+   "b": [
+    "breakwater",
+    35,
+    16
+   ],
+   "out": "Cross to the gull stack",
+   "back": "Cross to the breakwater",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Standing spray",
+    "text": "The breach throws spray over the steps in a white wall. You cannot see the stone at the foot of them.",
+    "opened": "The spray is blown flat and away to leeward. Wet steps go down to a flat stone, and the gull stack is one stride past it."
+   }
+  },
+  {
+   "a": [
+    "breakwater",
+    69,
+    8
+   ],
+   "b": [
+    "outer-light",
+    3,
+    21
+   ],
+   "out": "Climb the rock steps to Outer Light",
+   "back": "Go down the steps to the Breakwater"
+  },
+  {
+   "a": [
+    "outer-light",
+    19,
+    8
+   ],
+   "b": [
+    "light-lamp-room",
+    6,
+    8
+   ],
+   "out": "Go into the Lamp Room",
+   "back": "Go back out to the light yard"
+  },
+  {
+   "a": [
+    "outer-light",
+    10,
+    12
+   ],
+   "b": [
+    "light-keeper-house",
+    6,
+    8
+   ],
+   "out": "Go into the Relief Keeper’s House",
+   "back": "Go back out onto the Upper Row"
+  },
+  {
+   "a": [
+    "outer-light",
+    29,
+    12
+   ],
+   "b": [
+    "light-wick-house",
+    6,
+    8
+   ],
+   "out": "Go into the Wick Trimmer’s House",
+   "back": "Go back out onto the Upper Row"
+  },
+  {
+   "a": [
+    "outer-light",
+    11,
+    20
+   ],
+   "b": [
+    "light-healer",
+    6,
+    8
+   ],
+   "out": "Go into the healer’s room",
+   "back": "Go back out onto the Lower Row"
+  },
+  {
+   "a": [
+    "outer-light",
+    29,
+    20
+   ],
+   "b": [
+    "light-smith-house",
+    6,
+    8
+   ],
+   "out": "Go into the Chain Smith’s House",
+   "back": "Go back out onto the Lower Row"
+  },
+  {
+   "a": [
+    "outer-light",
+    31,
+    28
+   ],
+   "b": [
+    "light-signal-house",
+    6,
+    8
+   ],
+   "out": "Go into the Flag House",
+   "back": "Go back out onto the Quay Row"
+  },
+  {
+   "a": [
+    "outer-light",
+    23,
+    9
+   ],
+   "b": [
+    "under-light",
+    16,
+    3
+   ],
+   "out": "Go down by the storm door",
+   "back": "Climb the keepers’ stair to the light yard",
+   "obstacle": {
+    "element": "Lightning",
+    "name": "Dead door engine",
+    "text": "An iron storm door is set in the rock under the tower. Its winding engine is cold, and the door will not shift by hand.",
+    "opened": "The engine coughs, hums and takes up the chain. The storm door swings back on its hinges, and cold air comes up the stair."
+   }
+  },
+  {
+   "a": [
+    "under-light",
+    32,
+    17
+   ],
+   "b": [
+    "stormwell",
+    15,
+    3
+   ],
+   "out": "Go down the well stair",
+   "back": "Climb the stair to Under Light"
+  },
+  {
+   "a": [
+    "saltwake-town",
+    16,
+    54
+   ],
+   "b": [
+    "wrack-flats",
+    71,
+    10
+   ],
+   "out": "Go down onto Wrack Flats",
+   "back": "Climb back up to Salt Quay",
+   "markA": [
+    15,
+    54
+   ]
+  },
+  {
+   "a": [
+    "wrack-flats",
+    30,
+    9
+   ],
+   "b": [
+    "wrack-flats",
+    25,
+    9
+   ],
+   "out": "Wade the gut",
+   "back": "Wade the gut",
+   "obstacle": {
+    "element": "Water",
+    "name": "The gut",
+    "text": "The tide drains off the flats through this one channel, brown and fast. The ferry chain used to cross it. Nothing crosses it now.",
+    "opened": "The current checks and spreads out thin. Between the two posts the gut runs ankle deep over hard sand."
+   }
+  },
+  {
+   "a": [
+    "wrack-flats",
+    37,
+    4
+   ],
+   "b": [
+    "chainlocker",
+    3,
+    12
+   ],
+   "out": "Go into the sea cave",
+   "back": "Go out onto the flats"
+  },
+  {
+   "a": [
+    "chainlocker",
+    20,
+    17
+   ],
+   "b": [
+    "chainlocker",
+    20,
+    20
+   ],
+   "out": "Go through the cut",
+   "back": "Go through the cut",
+   "obstacle": {
+    "element": "Water",
+    "name": "Flooded cut",
+    "text": "A narrow cut in the south wall is full of sea water. It moves in and out with the swell, like something breathing.",
+    "opened": "The water draws back down the cut and stays back. Wet steps show in the floor of it, and there is a dry pocket beyond."
+   }
+  },
+  {
+   "a": [
+    "chainlocker",
+    31,
+    18
+   ],
+   "b": [
+    "chain-hold",
+    15,
+    3
+   ],
+   "out": "Go down to the Chain Hold",
+   "back": "Climb the stair to the Chainlocker"
+  },
+  {
+   "a": [
+    "saltwake-road",
+    70,
+    19
+   ],
+   "b": [
+    "saltwake-road",
+    70,
+    22
+   ],
+   "out": "Cross to the wrack bank",
+   "back": "Cross to the packet landing",
+   "obstacle": {
+    "element": "Water",
+    "name": "The harbour race",
+    "text": "The tide runs hard between the landing and a bank of wrack. It has already taken somebody’s hat.",
+    "opened": "The race slackens and slides back. Wet sand shows all the way to the wrack."
+   }
+  }
+ ],
+ "requests": [
+  {
+   "id": "breakwater-lamp",
+   "name": "The Halfway Lamp",
+   "giver": [
+    "breakwater",
+    "angler"
+   ],
+   "offer": "“The halfway lamp has been dark a week. The striker is dead and the keeper’s hands shake too much to mend it. I fish here at night. I should like to see my own float.”",
+   "log": "The wall angler wants the dark lamp on the halfway bastion lit again.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Lightning",
+     "at": [
+      "breakwater",
+      "halfway-lamp"
+     ],
+     "hint": "The lamp stands on the north side of the halfway bastion. A Lightning companion can strike it.",
+     "text": "One spark jumps to the wick and it takes. The lamp burns up yellow, and the striker wheel begins to tick over by itself."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "breakwater",
+      "angler"
+     ],
+     "hint": "Tell the angler the lamp is lit.",
+     "text": "“There is my float. And there is the fish that has been laughing at me all week.” He does not look away from the water."
+    }
+   ],
+   "thanks": "“I caught him the same night. He was smaller than he sounded.”",
+   "reward": {
+    "meals": 2,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "breakwater-plumb",
+   "name": "True to the Line",
+   "giver": [
+    "breakwater",
+    "mason"
+   ],
+   "offer": "“I left my plumb line on the far landing, under the light. I have been laying by eye since, and my eye leans to the left. Would you bring it back along?”",
+   "log": "The wall mason left his plumb line on the landing below the Outer Light.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "breakwater",
+      "reel"
+     ],
+     "hint": "Look in the corner of the landing at the east end of the Breakwater.",
+     "text": "You wind the line back onto its reel. The lead bob is worn bright on one side from years of the same thumb."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "breakwater",
+      "mason"
+     ],
+     "hint": "Carry the plumb line back to the mason at the west end.",
+     "text": "He lets the bob hang beside his last course and looks at it a long time. “Left. I knew it. Three blocks to come out.”"
+    }
+   ],
+   "thanks": "“She stands true now. You could hang a door on this wall.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "outer-kept-cormorant",
+   "name": "Signed in the Gale",
+   "giver": [
+    "light-keeper-house",
+    "ostin"
+   ],
+   "hand": true,
+   "offer": "“In the great gale I sent Pitch down for a dropped shackle, and she was so long coming up. A woman in a cut glove said she need never dive again. I signed. The perch has been empty since.”",
+   "log": "Ostin the relief keeper signed his cormorant Pitch away to gloved strangers in the great gale.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "chain-hold",
+      "warden"
+     ],
+     "hint": "The gloved people keep their count in the Chain Hold, under the sea cave on Wrack Flats. Their Warden has Pitch.",
+     "text": "Something knocks once against the inside of the basket lid."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "chain-hold",
+      "basket"
+     ],
+     "hint": "Take the basket from the east end of the hold.",
+     "text": "You lift the lid. The cormorant looks at the dark water stain on the wall, and then, slowly, at you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "light-keeper-house",
+      "ostin"
+     ],
+     "hint": "Carry Pitch home to Ostin on the Upper Row of Outer Light.",
+     "text": "“Pitch.” She walks out of the basket, shakes herself, and climbs onto the perch by the hearth as if she had only gone out for the evening."
+    }
+   ],
+   "thanks": "“She dived off the quay this morning without being asked. She brought me up a shackle. It was not even mine.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.75,
+    "keepsake": "A black cormorant feather"
+   }
+  },
+  {
+   "id": "outer-oil",
+   "name": "A Pint an Hour",
+   "giver": [
+    "light-lamp-room",
+    "head-keeper"
+   ],
+   "offer": "“The evening oil has not come up and I cannot leave the lamp to chase it. The carrier is somewhere on the Upper Row. Tell her dusk is not going to wait.”",
+   "log": "The head keeper’s evening oil is late, and the carrier is on the Upper Row.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "outer-light",
+      "oil-carrier"
+     ],
+     "hint": "The oil carrier stands on the Upper Row, east of the light yard.",
+     "text": "“I set the cask down to count the steps and lost count. Tell her it is thirty one more steps away, and so am I.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "light-lamp-room",
+      "head-keeper"
+     ],
+     "hint": "Tell the head keeper the oil is on its way.",
+     "text": "“Thirty one steps. Then I have time to trim the wicks.” She almost smiles. “She has never once been late. Only close.”"
+    }
+   ],
+   "thanks": "“Lit at dusk to the minute. The carrier says she is owed a cup of tea. She is.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "outer-log",
+   "name": "The Broken Entry",
+   "giver": [
+    "light-wick-house",
+    "trimmer"
+   ],
+   "offer": "“My husband kept the storm watch under the rock. The night of the great gale he came up without his log and never went down for it. I should like to know what he was writing.”",
+   "log": "The wick trimmer wants the storm watch log her husband left in Under Light.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "under-light",
+      "log"
+     ],
+     "hint": "Go down by the storm door in the light yard. The log is in the store west of the conductor hall.",
+     "text": "You close the ledger on its ribbon. The oilcloth has kept every page dry."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "light-wick-house",
+      "trimmer"
+     ],
+     "hint": "Carry the log up to the wick trimmer on the Upper Row.",
+     "text": "She reads the last line twice. “Glass falling fast. Must tell.” She shuts the book. “He ran up to tell me. I always wondered what it was.”"
+    }
+   ],
+   "thanks": "“I have finished his line for him. It says the glass rose again by morning. It did.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5,
+    "keepsake": "A page from the storm log"
+   }
+  },
+  {
+   "id": "outer-vane",
+   "name": "Which Way the Wind",
+   "giver": [
+    "light-signal-house",
+    "signaller"
+   ],
+   "offer": "“The tower vane has seized with salt and I am flying flags by guesswork. Oil does nothing for it. It wants one hard gust through the gears to crack the crust.”",
+   "log": "The signaller’s wind vane at the foot of the light has seized with salt.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Wind",
+     "at": [
+      "outer-light",
+      "vane"
+     ],
+     "hint": "The vane’s gear box is on the tower wall in the light yard. A Wind companion can free it.",
+     "text": "The crust bursts off in a white puff. High overhead the vane swings round, shudders, and settles pointing east."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "light-signal-house",
+      "signaller"
+     ],
+     "hint": "Tell the signaller the vane is turning.",
+     "text": "“East? I have been flying a westerly since breakfast.” She is already pulling flags out of the locker."
+    }
+   ],
+   "thanks": "“It turns if a gull so much as lands on it now. I have had to stop looking up.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "outer-link",
+   "name": "One Link",
+   "giver": [
+    "light-smith-house",
+    "smith"
+   ],
+   "offer": "“If they ever raise the ferry chain it will need new links, and nobody living has made one. There are spares in the sea cave on the flats. Bring me one and I can learn it backwards.”",
+   "log": "The chain smith wants a spare link of the old ferry chain from the Chainlocker.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "chainlocker",
+      "link"
+     ],
+     "hint": "The sea cave opens off the pool flat on Wrack Flats. The spare links lie by the coil in the chain gallery.",
+     "text": "You heave the link up in both arms. It is cold, and heavier than anything that size ought to be."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "light-smith-house",
+      "smith"
+     ],
+     "hint": "Carry the link to the chain smith on the Lower Row of Outer Light.",
+     "text": "The smith turns it under the lamp and finds the stamp. “An anvil and three waves. That is her mark. That is my grandmother’s hammer.”"
+    }
+   ],
+   "thanks": "“I have made two. The first was ugly. The second, she would have let pass.”",
+   "reward": {
+    "charms": 2,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "wrack-ferry",
+   "name": "The Dry Ferry",
+   "giver": [
+    "wrack-flats",
+    "ferryman"
+   ],
+   "offer": "“She has sat on this bar so long the sand has her by the keel. If the pool water could be pulled past her in one good rush, it would scour her free. I cannot ask the tide. I have tried.”",
+   "log": "The chain ferryman wants the sand scoured from under his stranded ferry.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Water",
+     "at": [
+      "wrack-flats",
+      "keel"
+     ],
+     "hint": "The keel is sanded in on the east side of the ferry. A Water companion can pull the pools past it.",
+     "text": "The pools empty in one long brown rush along the hull. The ferry groans, lifts a hand’s breadth, and settles level."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "wrack-flats",
+      "ferryman"
+     ],
+     "hint": "Tell the ferryman his boat is free.",
+     "text": "He puts his palm on the planking and pushes. The ferry rocks. “She moved. Sixty years I worked her and I never once pushed her myself.”"
+    }
+   ],
+   "thanks": "“She floats at the top of every tide now. I sit in her and we go nowhere, the pair of us, very happily.”",
+   "reward": {
+    "meals": 2,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "wrack-toll",
+   "name": "No Such Toll",
+   "giver": [
+    "wrack-flats",
+    "carter"
+   ],
+   "offer": "“There is a man on the neck by the pools charging a bout to pass. My companions pull carts. They do not bout. I have been going round by the weed and losing an hour each way.”",
+   "log": "The salt carter is being charged a bout to cross the neck on Wrack Flats.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "wrack-flats",
+      "garrin"
+     ],
+     "hint": "Garrin stands on the neck between the first reach and the pool flat.",
+     "text": "Garrin steps off the path and waves a hand at the empty neck. “Toll is lifted. Tell the carter.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "wrack-flats",
+      "carter"
+     ],
+     "hint": "Tell the salt carter the neck is free.",
+     "text": "“Lifted? For carts as well?” The carter is already backing the team round. “That is an hour of low water I get back.”"
+    }
+   ],
+   "thanks": "“He waves at me now when I pass. I do not wave back. But I have thought about it.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.25
+   }
+  }
+ ]
+}

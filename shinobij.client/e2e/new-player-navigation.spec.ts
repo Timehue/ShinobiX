@@ -34,6 +34,9 @@ test("desktop right menu keeps the world overview reachable across menus and rel
 
     await rightMenu.getByRole("button", { name: "Guides", exact: true }).click();
     await expect(page.locator('.app-shell[data-screen="guides"]')).toBeVisible();
+    const community = page.locator(".guides-community a");
+    await expect(community).toBeVisible();
+    expect(await community.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
     await rightMenu.getByRole("button", { name: "Tavern", exact: true }).click();
     await expect(page.locator('.app-shell[data-screen="tavern"]')).toBeVisible();
 

@@ -241,7 +241,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     padding: 10px;
 }
 
-    .item-popup-effect-box h4 {
+    .item-popup-effect-box h3 {
         margin: 0 0 7px;
         color: #f0c3ab;
         font-size: 13px;
@@ -322,7 +322,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
         margin-top: 6px !important;
     }
 
-    .item-popup-effect-box h4 {
+    .item-popup-effect-box h3 {
         font-size: 13px !important;
         margin: 0 0 4px !important;
     }

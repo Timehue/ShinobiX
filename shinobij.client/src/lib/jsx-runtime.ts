@@ -6,12 +6,65 @@ export const jsx = runtime.jsx;
 export const jsxs = runtime.jsxs;
 export const Fragment = runtime.Fragment;
 
-// Only the production JSX pass uses these two shapes. Each element still
+// Only the production JSX pass uses these shapes. Each element still
 // receives its own props, with the same keys in the original evaluation order.
+
 export function childProps(children: unknown) {
     return { children };
 }
 
 export function classChildProps(className: unknown, children: unknown) {
     return { className, children };
+}
+
+export function styleChildProps(style: unknown, children: unknown) {
+    return { style, children };
+}
+
+export function classStyleChildProps(className: unknown, style: unknown, children: unknown) {
+    return { className, style, children };
+}
+
+export function valueChildProps(value: unknown, children: unknown) {
+    return { value, children };
+}
+
+export function roleChildProps(role: unknown, children: unknown) {
+    return { role, children };
+}
+
+export function classRoleChildProps(className: unknown, role: unknown, children: unknown) {
+    return { className, role, children };
+}
+
+export function clickChildProps(onClick: unknown, children: unknown) {
+    return { onClick, children };
+}
+
+export function classClickChildProps(className: unknown, onClick: unknown, children: unknown) {
+    return { className, onClick, children };
+}
+
+export function typeClickChildProps(type: unknown, onClick: unknown, children: unknown) {
+    return { type, onClick, children };
+}
+
+export function disabledClickChildProps(disabled: unknown, onClick: unknown, children: unknown) {
+    return { disabled, onClick, children };
+}
+
+export function typeDisabledClickChildProps(type: unknown, disabled: unknown, onClick: unknown, children: unknown) {
+    return { type, disabled, onClick, children };
+}
+
+export function typeClassClickChildProps(type: unknown, className: unknown, onClick: unknown, children: unknown) {
+    return { type, className, onClick, children };
+}
+
+export function classDisabledClickChildProps(className: unknown, disabled: unknown, onClick: unknown, children: unknown) {
+    return { className, disabled, onClick, children };
+}
+
+export function typeClassDisabledClickChildProps(type: unknown, className: unknown, disabled: unknown, onClick: unknown, children: unknown) {
+    return { type, className, disabled, onClick, children };
 }

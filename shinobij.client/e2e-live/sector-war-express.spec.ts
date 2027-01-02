@@ -388,7 +388,7 @@ test('attacking an enemy in a Card war\'s sector is a card duel the target is se
         // board fills the screen (the table's header hides), so the board's own
         // exit is the way out.
         for (const [duelist, opponent] of [[page, defender.name], [defenderPage, attacker.name]] as const) {
-            await expect(duelist.locator('main.chronicle-shell--duel-active')).toBeVisible({ timeout: 30_000 });
+            await expect(duelist.locator('.chronicle-shell.chronicle-shell--duel-active')).toBeVisible({ timeout: 30_000 });
             await expect(duelist.getByText(new RegExp(`^${opponent}$`, 'i')).first()).toBeVisible();
         }
         await page.screenshot({ path: info.outputPath('open-card-duel-attacker.png'), animations: 'disabled' });
@@ -448,7 +448,7 @@ for (const [mode, game, screen] of [['pet', 'Pet battle', 'sectorPet'], ['card',
             await attack.click();
             for (const client of [page, peer]) {
                 await expect(client.locator('.app-shell')).toHaveAttribute('data-screen', screen, { timeout: 60_000 });
-                if (mode === 'card') await expect(client.locator('main.chronicle-shell--duel-active')).toBeVisible({ timeout: 45_000 });
+                if (mode === 'card') await expect(client.locator('.chronicle-shell.chronicle-shell--duel-active')).toBeVisible({ timeout: 45_000 });
                 if (mode === 'pet') await expect(client.getByRole('dialog', { name: /Pet Showdown|Victory|Defeat/ })).toBeVisible({ timeout: 45_000 });
             }
             expect(routes).toEqual([mode]);
@@ -497,7 +497,7 @@ for (const [mode, game, screen] of [['pet', 'Pet battle', 'sectorPet'], ['card',
         expect(response.status(), await response.text()).toBe(200);
         await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', screen);
         if (mode === 'card') {
-            await expect(page.locator('main.chronicle-shell--duel-active')).toBeVisible({ timeout: 45_000 });
+            await expect(page.locator('.chronicle-shell.chronicle-shell--duel-active')).toBeVisible({ timeout: 45_000 });
             await page.getByRole('button', { name: 'Back to World Map', exact: true }).click();
             await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click();
             await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');

@@ -1,7 +1,7 @@
 /* pta: private PetTacticsArena UI namespace. */
 .pet-tactics, .pta-console {
     --tactics-ink: #f5ebd6; --tactics-muted: #b5b7bc; --tactics-gold: #e9bd75;
-    --tactics-line: #41434c; color: var(--tactics-ink); font-family: "Source Sans 3", system-ui, sans-serif;
+    --tactics-line: #41434c; color: var(--tactics-ink); font-family: "SJ Sans", system-ui, sans-serif;
 }
 .pet-tactics { padding: clamp(16px, 3vw, 40px); min-height: 90vh; background: #171514; border: 1px solid #57482f; }
 .pet-tactics *, .pta-console * { box-sizing: border-box; }
@@ -15,18 +15,33 @@
 .pet-tactics h2 { font: 650 23px/1.2 var(--font-display); margin: 16px 0; }
 .pet-tactics small, .pta-console small { color: var(--tactics-muted); }
 .pta-heading { display: flex; justify-content: space-between; align-items: start; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--tactics-line); }
-.pta-kicker { text-transform: uppercase; color: var(--tactics-gold); font-size: 10px; letter-spacing: .16em; font-weight: 750; }
+.pta-kicker { text-transform: uppercase; color: var(--tactics-gold); font-size: 11px; letter-spacing: .13em; font-weight: 750; }
+.pta-heading p { margin: 0; }
+.pta-inbox { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; column-gap: 16px; border-bottom: 1px solid var(--tactics-line); }
+/* Keep the first incoming invitation from moving a player's squad under their pointer. */
+.pta-inbox .player-invitations { margin: 0; min-height: 72px; align-content: center; }
+.pta-inbox .player-invitations-row { border-color: var(--sj-gold); padding: 7px 10px; background: var(--sj-surface-high); }
+.pta-inbox .player-invitations-row button:first-child:enabled { background: var(--sj-gold); color: #211a12; }
+.pta-inbox > p { grid-column: 1 / -1; margin: 0 0 8px; }
 .pta-rules { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 18px 0; font-size: 12px; }
-.pta-builder-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; }
-.pta-builder-layout h2 small { font: 500 12px "Source Sans 3", sans-serif; margin-left: 12px; }
-.pta-roster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pta-builder-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 34%); gap: 20px; }
+.pta-builder-layout > div { min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
+.pta-builder-layout h2 small { display: inline-block; font: 500 13px "SJ Sans", sans-serif; }
+.pta-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pta-roster-pet > span { min-width: 0; padding-right: 8px; }
 .pta-roster .pta-roster-pet { display: flex; align-items: center; position: relative; text-align: left; padding: 9px; gap: 10px; border-color: #57482f; background: #211e1b; min-width: 0; border-radius: 0; box-shadow: none; }
 .pta-roster-pet[aria-pressed="true"] { box-shadow: inset 3px 0 var(--element, #e9bd75); border-color: #d1a758; background: #392e21; }
-.pta-roster-pet img { width: 58px; height: 68px; object-fit: contain; }
+.pta-roster-pet img { width: 58px; height: 68px; object-fit: contain; flex: none; }
 .pta-roster-pet strong, .pta-roster-pet small { display: block; }
-.pta-roster-pet strong { font-size: 13px; }
-.pta-roster-pet small { font-size: 10px; margin-top: 6px; text-transform: capitalize; }
-.pta-roster-pet b { position: absolute; top: 5px; right: 7px; font-size: 10px; color: var(--element); }
+.pta-roster-pet strong { font-size: 14px; }
+.pta-roster .pta-roster-pet small { color: var(--sj-text-secondary); font-size: 12px; margin-top: 4px; text-transform: capitalize; }
+.pta-roster-pet b { position: absolute; top: 5px; right: 7px; font-size: 12px; color: var(--element); }
+@container (min-width: 800px) { .pta-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 390px) {
+    .pta-roster .pta-roster-pet { flex-direction: column; gap: 6px; text-align: center; }
+    .pta-roster-pet > span { padding: 0; width: 100%; }
+    .pta-roster-pet img { height: 54px; }
+}
 .element-Fire { --element: #ffad83; }.element-Water { --element: #87c9f0; }.element-Wind { --element: #9cdfba; }.element-Lightning { --element: #e7d389; }.element-Earth { --element: #c4af8c; }
 .pta-build { padding: 16px; border-top: 1px solid #596071; background: #1a222ed9; border-radius: 0 0 8px 8px; }
 .pta-build summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; cursor: pointer; }
@@ -39,8 +54,10 @@
 .pta-admission { align-self: start; position: sticky; top: 20px; border: 1px solid #766344; padding: 22px; }
 .pta-admission > button, .pta-admission > input { width: 100%; margin: 10px 0; }.pta-admission label { display: block; font-size: 12px; }
 .pta-admission p, .pta-admission details { font-size: 13px; }.pta-admission details { margin-top: 18px; border-top: 1px solid #514e42; }
-.pta-admission summary { min-height: 44px; padding-block: 13px; color: var(--tactics-gold); cursor: pointer; }
-.pta-divider { text-align: center; color: var(--tactics-muted); font-size: 11px; margin: 14px 0; }
+.pta-admission summary, .pta-partners summary { min-height: 48px; padding-block: 13px; color: var(--tactics-gold); cursor: pointer; }
+.pta-partners { border-top: 1px solid var(--tactics-line); }
+.pta-partners ul { padding-left: 18px; margin-top: 0; }
+.pta-partners li { margin-bottom: 10px; font-size: 14px; line-height: 1.45; }
 .pet-tactics .pta-primary, .pta-console .pta-primary { font-weight: 800; }
 @media (hover: hover) { }
 .pta-error { color: #f3ae99; background: #331c17; padding: 12px 16px; display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 12px; border: 1px solid #cd8666; border-radius: 0; margin: 10px 0; }
@@ -84,8 +101,13 @@
 @media(max-width: 800px) {.pta-actor-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }.pta-actor small { margin-top: 3px; }
     .pta-action-detail.is-empty { display: none; }.pta-action-detail .pta-order-effect { margin-bottom: 9px; }.pta-action-detail > .pta-kicker { display: none; }.pta-targets button { min-height: 48px; }.pta-range { margin-top: 8px; }.pta-range > small { display: inline; margin-left: 5px; }
 }
-@media(max-width: 1000px) { .pta-builder-layout { grid-template-columns: 1fr; }.pta-admission { position: static; }.pta-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }.pta-roster-pet img { width: 42px; }.pta-roster-pet small { font-size: 9px; }.pta-sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media(max-width: 650px) { .pta-heading { flex-direction: column; }.pta-heading button { align-self: start; }.pta-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }.pta-roster-pet img { width: 52px; }.pta-leads { grid-template-columns: repeat(2, 1fr); }.pta-leads img { height: 85px; }.pta-sheet-grid { grid-template-columns: 1fr; }}
+@media(max-width: 1100px) { .pta-builder-layout { grid-template-columns: minmax(0, 1fr); }.pta-admission { position: static; }.pta-sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media(max-width: 650px) {
+    .pta-heading { flex-direction: column; gap: 10px; padding-bottom: 12px; }
+    .pta-inbox { grid-template-columns: minmax(0, 1fr); padding-top: 12px; }
+    .pta-leads { grid-template-columns: repeat(2, 1fr); }.pta-leads img { height: 85px; }.pta-sheet-grid { grid-template-columns: 1fr; }
+}
+@media(max-width: 410px) { .pta-inbox .player-invitations { min-height: 104px; } }
 @media(prefers-reduced-motion: reduce) { .pet-tactics *, .pta-console * { scroll-behavior: auto; transition: none; animation: none; } }
 
 /* Keep the command deck in the HUD flow below the arena. */

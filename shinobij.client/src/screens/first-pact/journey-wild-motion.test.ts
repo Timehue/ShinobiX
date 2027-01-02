@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HABITATS } from '../../../../shared/first-pact-wildlife.js';
-import { journeyArea, journeySiteDistance, journeyWalkMask } from '../../../../shared/first-pact-journey-world.js';
+import { journeyArea, journeyDistance, journeySiteDistance, journeyWalkMask } from '../../../../shared/first-pact-journey-world.js';
 import { foragingAnimal, wildPose } from './journey-wild-motion.js';
 
 test('a close visitor gets a different response from a wary animal and a familiar one',()=>{
@@ -91,19 +91,21 @@ test('each feeding animal stays on its own side of the observation path',()=>{
 test('roads keep waiting animals at their perch and foraging animals beside a reachable lookout',()=>{
     for(const [district,home] of Object.entries(HABITATS)){
         const area=journeyArea(district+'-road')!,site=area.sites.find(s=>s.kind==='animal')!;
-        const perch=site.paint!, end=home.roadForage??perch;
+        const perch=site.paint!, end=site.forage??perch;
+        // The map swaps in the road's own spot and run, read from the plan.
+        const roadside={...home,paint:perch,approach:perch,forage:end};
         assert.deepEqual(site.tile,site.approach,'the map mark and the walk-up use the visible animal');
-        assert.equal(perch[1],site.approach![1],'the traveler stands beside the animal');
-        assert.deepEqual(site.forage,home.roadForage);
+        assert.equal(journeyDistance(perch,site.approach!),1,'the traveler stands beside the animal');
+        assert.equal(!!site.forage,['floodbell','saltwake','skyweir'].includes(district));
         assert.equal(site.encounter,undefined);
         const run=foragingAnimal(),traveler={x:0,y:0};
         let reached=false,walked=false;
         for(let i=0;i<600;i++){
-            const pose=wildPose(run,home,traveler,25,false,perch);
+            const pose=wildPose(run,roadside,traveler,25,false);
             if(pose.moving)walked=true;
             if(pose.x===end[0] && pose.y===end[1])reached=true;
         }
-        assert.equal(walked,!!home.roadForage,district);
+        assert.equal(walked,!!site.forage,district);
         assert.ok(reached,district);
         for(const restored of [false,true]){
             const mask=journeyWalkMask(area,restored);

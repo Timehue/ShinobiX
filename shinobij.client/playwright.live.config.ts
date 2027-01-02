@@ -36,6 +36,8 @@ export default defineConfig({
             SHINOBIX_QA_MEMORY_KV: '1',
             SHINOBIX_QA_PIN_RESOURCE_NODES: '1',
             CLAN_CAMPAIGN_QA:'1',
+            // catacombs-express.spec.ts: a floor 1 with a way to a boss that no mob's road or room touches.
+            SHINOBIX_QA_CATACOMBS_SEED: 'live-e2e-catacombs-6',
             PORT: port,
             SESSION_SECRET: 'live-express-e2e-session-secret-32-bytes-minimum',
             ADMIN_PASSWORD: 'live-express-e2e-admin',

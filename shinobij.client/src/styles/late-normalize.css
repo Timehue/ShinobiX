@@ -9,7 +9,6 @@
    ========================================================================== */
 
 /* ---- Close buttons: one consistent circular ✕ across all modals/popups ---- */
-.modal-close-btn,
 .item-popup-close,
 .mobile-menu-close {
   display: inline-flex;
@@ -27,7 +26,6 @@
   transition: color .12s ease, background .12s ease, border-color .12s ease;
 }
 @media (hover: hover) {
-  .modal-close-btn:hover,
   .item-popup-close:hover,
   .mobile-menu-close:hover {
     color: var(--text);

@@ -1,6 +1,7 @@
 import { isWalkableTile, nearestWalkableTile } from "../../../shared/sector-walk-mask";
 import { lifeStandingTiles } from "../../../shared/sector-life-standing";
 import { lifeForegroundTiles } from "../../../shared/sector-life-path";
+import { worldCanvasHiddenTile } from "../../../shared/world-canvas-hidden";
 import { loiterRouteClearsTiles } from "./wanderer-loiter";
 import type { Wanderer } from "./wanderers";
 
@@ -35,7 +36,13 @@ export function sectorWandererHomeTile(id: string, sector: number, walkerId = id
     const cached = postTiles.get(key);
     if (cached !== undefined) return cached;
     // The open verge below the Waymarker shelter clears the pack inspector and both cedar crowns.
-    const preferred = sector === 55 && id === 'story-road-border-smoke' ? 111 : sectorStrideTile(id, sector);
+    // Tomoe keeps her grove post at tile 54. Her loiter loop goes two tiles west, then two south
+    // (wanderer-loiter.ts routeFor), so from 54 it covers columns 4 to 6 and stays inside a phone's
+    // 7.5-tile view around the road. With the grove opened west, a post at 52 or 38 walked her to
+    // column 2, off the left edge for most of each loop.
+    const preferred = sector === 55 && id === 'story-road-border-smoke' ? 111
+        : sector === 11 && id === 'pet-mentor-tomoe' ? 54
+        : sectorStrideTile(id, sector);
     const tile = clearOfSectorResidents(walkerId, sector, preferred);
     if (postTiles.size >= 512) postTiles.clear();
     postTiles.set(key, tile);
@@ -44,6 +51,10 @@ export function sectorWandererHomeTile(id: string, sector: number, walkerId = id
 
 const tileGap = (a: number, b: number) =>
     Math.max(Math.abs(a % GRID - b % GRID), Math.abs(Math.floor(a / GRID) - Math.floor(b / GRID)));
+
+/** Painted frontier gear (FRONTIER_SITES clearance), inlined so the client bundle
+ * does not pull in the frontier work module. The test pins it to the source. */
+export const PAINTED_GEAR_TILES: Readonly<Partial<Record<number, readonly number[]>>> = { 55: [88, 100, 101], 60: [77] };
 
 /**
  * A stationary NPC's home tile, kept clear of the sector's residents.
@@ -60,7 +71,7 @@ const tileGap = (a: number, b: number) =>
 export function clearOfSectorResidents(id: string, sector: number, preferred: number): number {
     const standing = lifeStandingTiles(sector);
     const walkable = (tile: number) => isWalkableTile(sector, tile);
-    const foreground = lifeForegroundTiles(sector);
+    const foreground = [...lifeForegroundTiles(sector), ...(PAINTED_GEAR_TILES[sector] ?? [])];
     const gap = (tile: number) => standing.reduce((least, other) => Math.min(least, tileGap(tile, other)), Infinity);
     // A walk that clears every tile on or beside a resident by a full tile
     // keeps two tiles between the actor and that resident.
@@ -68,7 +79,7 @@ export function clearOfSectorResidents(id: string, sector: number, preferred: nu
     // 0: the whole walk keeps a free tile between it and a resident. 1: it never
     // steps onto one and the home tile is not beside one. 2: home is not on one.
     const rank = (home: number) => {
-        if (!walkable(home)) return 4;
+        if (!walkable(home) || worldCanvasHiddenTile(sector, home)) return 4;
         if (foreground.length && !loiterRouteClearsTiles(id, home, walkable, foreground)) return 4;
         if (loiterRouteClearsTiles(id, home, walkable, besideStanding)) return 0;
         return loiterRouteClearsTiles(id, home, walkable, standing) && gap(home) >= 2 ? 1 : gap(home) >= 1 ? 2 : 3;
@@ -83,6 +94,20 @@ export function clearOfSectorResidents(id: string, sector: number, preferred: nu
         const tileRank = rank(tile);
         if (tileRank < bestRank) { best = tile; bestRank = tileRank; }
         if (bestRank === 0) break;
+    }
+    // A gate village fills half its sector and its residents crowd the ground
+    // left outside the walls. When no interior post even keeps the walk off a
+    // resident's tile, try the ring just inside the board's edge.
+    if (bestRank >= 2) {
+        const ring = Array.from({ length: GRID * GRID }, (_, tile) => tile).filter((tile) => {
+            const col = tile % GRID, row = Math.floor(tile / GRID);
+            return (Math.min(col, row) === 1 && Math.max(col, row) <= GRID - 2) || (Math.max(col, row) === GRID - 2 && Math.min(col, row) >= 1);
+        }).sort((a, b) => distance(a) - distance(b) || a - b);
+        for (const tile of ring) {
+            const tileRank = rank(tile);
+            if (tileRank < bestRank) { best = tile; bestRank = tileRank; }
+            if (bestRank === 0) break;
+        }
     }
     return best;
 }

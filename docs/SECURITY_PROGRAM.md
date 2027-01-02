@@ -84,7 +84,7 @@ controls in §4.3 exist specifically for that.
 ### 4.8 Logging, monitoring & audit
 - Append-only, capped audit logs for admin actions (`mod:audit`) and game-integrity domains (`api/_audit.ts`).
 - Battle/action receipts (`api/_receipts.ts`) give a 90-day tamper-evident trail for reward disputes.
-- `/health` reports an immutable deploy SHA (`RAILWAY_GIT_COMMIT_SHA`); optional Sentry error reporting with `sendDefaultPii: false`.
+- `/health` reports an immutable deploy SHA (`RAILWAY_GIT_COMMIT_SHA`); optional Sentry error reporting with player and request data collection turned off (`serverSentryDataCollection`).
 - Kill switches (`DISABLE_*`) let the operator shed a misbehaving subsystem without a redeploy.
 
 ### 4.9 Backups & recovery

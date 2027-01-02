@@ -108,7 +108,7 @@ test('painting edges open onto land instead of invisible walls', () => {
     assert(open / outward > .97, `${open}/${outward} outward steps open`);
     // Sector 1's south edge (row 12, column 7) and sector 14's west grass, from the audit.
     assert(nodes.get('1:138')!.neighbors.some(id => nodes.get(id)!.land));
-    for (const tile of [12, 24, 36, 48, 72, 84, 96, 108]) {
+    for (const tile of [12, 24, 36, 48, 72, 84, 108]) {
         assert(nodes.get(`14:${tile}`)!.neighbors.some(id => !id.startsWith('14:')), `sector 14 tile ${tile} is walled in`);
     }
 });

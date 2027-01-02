@@ -35,6 +35,8 @@ const idleCount = (kind: PaintedNpc) => rests[kind]?.times.length ?? 1;
 // The idle paintings stand about 132 px tall inside the 144 px cell.
 // Fit the body to the map's name anchor, leaving out the transparent headroom.
 export const npcStage = { cell: 144, body: 132, feet: 139, mapWidth: 1620 } as const;
+/** Crown to sole of a standing person, in 1080-map pixels. */
+export const PAINTED_NPC_HEIGHT = npcStage.body * 1080 / npcStage.mapWidth;
 export const npcIdleBytes = (kind: PaintedNpc) => 5 * idleCount(kind) * npcStage.cell ** 2 * 4;
 
 export const facingFor = (dx: number, dy: number) => (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8;

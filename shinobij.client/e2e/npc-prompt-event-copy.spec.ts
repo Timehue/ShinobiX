@@ -17,7 +17,8 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
         await page.addInitScript(time => { Date.now = () => time; }, ENCOUNTER_TIME);
         const sector = 24, tile = 61;
         const bandit = rollWanderers(sector,wandererDayBucketFromMs(ENCOUNTER_TIME)).find(w=>w.archetype==='bandit')!;
-        expect(bandit.homeTile).toBe(64);
+        // Sector 24's remade walk mask (world painting, 2026-12-24) snaps this roll to tile 65.
+        expect(bandit.homeTile).toBe(65);
         const save = uiAuditSave();
         save.currentSector=sector; save.currentTile=tile; save.worldGeoV=2;
         const cooldowns=quietRoadCooldowns(Array.from({length:66},(_,i)=>i+1),ENCOUNTER_TIME);
@@ -186,10 +187,28 @@ for (const enoughRyo of [true, false]) test(`road bandit replaces Flee with a 50
     await expect(card.getByRole('button', { name: 'Flee', exact: true })).toHaveCount(0);
     await expect(card).toContainText('You will not lose HP.');
     await page.screenshot({ path: info.outputPath('bandit-toll-choice.png'), fullPage: true });
+    const fight = card.getByRole('button', { name: 'Fight', exact: true });
+    const checkActions = async () => {
+        for (const button of [fight, pay]) {
+            await expect(button).toBeInViewport({ ratio: 1 });
+            await expect.poll(() => button.evaluate(el => {
+                const box = el.getBoundingClientRect();
+                return box.height >= 47.9 && el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+            })).toBe(true);
+        }
+    };
+    await page.setViewportSize({ width: 320, height: 568 });
+    await checkActions();
+    await page.setViewportSize({ width: 568, height: 320 });
+    await checkActions();
+    await expect(card.getByText('Pay 500 ryo to pass without fighting. You will not lose HP.', { exact: true })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath('road-toll-landscape.png') });
     await pay.click();
     if (enoughRyo) await expect(pay).toBeHidden();
     else {
         await expect(card.getByRole('alert')).toHaveText('You need 500 ryo on hand to pay the toll.');
+        await expect(card.getByRole('alert')).toBeInViewport({ ratio: 1 });
+        await checkActions();
         await expect(card.getByRole('button', { name: 'Fight', exact: true })).toBeEnabled();
     }
     expect(payments).toBe(1);

@@ -55,6 +55,7 @@ import { academyVowDefinition } from "../lib/academy-narrative";
 import { normalizeOnboardingStep } from "../lib/onboarding-step";
 import { useFirstContractLoadoutTab } from "../lib/use-first-contract-loadout-tab";
 import { achievementBadgeSrc } from "../lib/achievement-badge";
+import { AchievementDialog } from "../components/AchievementDialog";
 import { isAppShell } from "../lib/surface";
 import { isPlayGamesAuthenticated, showPlayGamesAchievements } from "../lib/google-play-games";
 import academyFieldSealArt from "../assets/academy/onboarding/shiranui-field-seal.webp";
@@ -279,6 +280,7 @@ export function Profile({
     useActivitySectionRequests<'stats' | 'jutsu' | 'legacy' | 'achievements'>("profile.initialTab", ['stats', 'jutsu', 'legacy', 'achievements'], setMobileTab);
     const visibleMobileTab = !legacyAvailable && mobileTab === 'legacy' ? 'overview' : mobileTab;
     const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
+    const achievementTrigger = useRef<HTMLButtonElement>(null);
     const [achievementCategory, setAchievementCategory] = useState<AchievementCategory | "All">("All");
     const [playGamesAchievementsAvailable, setPlayGamesAchievementsAvailable] = useState(false);
     useEffect(() => {
@@ -324,13 +326,6 @@ export function Profile({
             setProfileMutationBusy(false);
         }
     }
-
-    useEffect(() => {
-        if (!selectedAchievement) return;
-        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedAchievement(null); };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [selectedAchievement]);
 
     function formatStatLabel(name: string) {
         return name
@@ -821,7 +816,7 @@ export function Profile({
                             onClick={purchaseTitle}
                             disabled={profileMutationBusy || (character.fateShards ?? 0) < TITLE_COST || !titleInput.trim() || titleInput.trim() === character.customTitle}
                         >
-                            Set title · <GameIcon name="shard" size={14} style={PF_COST} />{TITLE_COST}
+                            Set title <span><GameIcon name="shard" size={14} style={PF_COST} />{TITLE_COST} Fate Shards</span>
                         </button>
                         {character.customTitle && (
                             <button className="danger-button" onClick={clearTitle} disabled={profileMutationBusy}>Clear</button>
@@ -902,42 +897,6 @@ export function Profile({
                             )}
                         </details>
                     ))}
-
-                    <div className="profile-dossier-legacy-hide">
-                        <h3>Resources</h3>
-                        <p><strong>HP:</strong> {character.hp}/{character.maxHp}</p>
-                        <p><strong>Chakra:</strong> {character.chakra}/{character.maxChakra}</p>
-                        <p><strong>Stamina:</strong> {character.stamina}/{character.maxStamina}</p>
-                        <p><strong>Regen:</strong> +{1 + auraBonuses.regen} per second outside battle</p>
-
-                        {auraSphereEquipped && (
-                            <div className="aura-sphere-inline">
-                                <p className="act-label">Aura Sphere</p>
-                                <h4>{auraBonuses.rankName}</h4>
-                                <p className="aura-sphere-inline-level">
-                                    Level {character.auraSphereLevel}/300 · Aura Dust {character.auraDust}/{auraDustNeeded}
-                                </p>
-                                <div className="aura-sphere-inline-buffs">
-                                    {auraBonuses.regen > 0 && <span>Regen +{auraBonuses.regen}</span>}
-                                    {auraBonuses.missionRewardPercent > 0 && <span>Mission Rewards +{auraBonuses.missionRewardPercent}%</span>}
-                                    {auraBonuses.jutsuTrainingSpeedPercent > 0 && <span>Jutsu Training +{auraBonuses.jutsuTrainingSpeedPercent}%</span>}
-                                    {auraBonuses.jutsuXpPercent > 0 && <span>Jutsu XP +{auraBonuses.jutsuXpPercent}%</span>}
-                                    {auraBonuses.avatarAura && <span>Golden Avatar Aura</span>}
-                                    {auraBonuses.pveDamagePercent > 0 && <span>PvE Damage +{auraBonuses.pveDamagePercent}%</span>}
-                                </div>
-                                <button
-                                    className="aura-sphere-inline-button"
-                                    onClick={feedAuraSphere}
-                                    disabled={feedingAura || character.auraSphereLevel >= 300 || character.auraDust < auraDustNeeded}
-                                >
-                                    {character.auraSphereLevel >= 300 ? "Eternal Aura reached" : `Feed ${auraDustNeeded} Aura Dust`}
-                                </button>
-                                <p className="hint aura-sphere-inline-hint">
-                                    Aura Dust drops from PvP, village raids, boss wins, war contribution, and ancient chests.
-                                </p>
-                            </div>
-                        )}
-                    </div>
                 </div>
 
                 {auraSphereEquipped && (
@@ -1098,8 +1057,12 @@ export function Profile({
                                         key={a.id}
                                         type="button"
                                         className={classes}
-                                        onClick={() => setSelectedAchievement(a)}
-                                        title={`${a.name}: click for details`}
+                                        aria-haspopup="dialog"
+                                        onClick={event => {
+                                            achievementTrigger.current = event.currentTarget;
+                                            setSelectedAchievement(a);
+                                        }}
+                                        title={`View ${a.name} details`}
                                     >
                                         <div className="achievement-icon">
                                             {/* The image guard retries a failed badge; if the retry
@@ -1117,7 +1080,7 @@ export function Profile({
                                             <strong>{a.name}</strong>
                                             <small>{a.desc}</small>
                                             {progress ? (
-                                                <span className="achievement-progress" aria-label={`${progress.current} of ${progress.target} ${progress.label ?? "progress"}`}>
+                                                <span className="achievement-progress">
                                                     <span className="achievement-progress-track"><span style={{ width: `${Math.min(100, Math.round((progress.current / Math.max(1, progress.target)) * 100))}%` }} /></span>
                                                     <small>{progress.current.toLocaleString()} / {progress.target.toLocaleString()}{progress.label ? ` ${progress.label}` : ""}</small>
                                                 </span>
@@ -1164,50 +1127,14 @@ export function Profile({
             )}{/* end legacy tab */}
 
             {selectedAchievement && (
-                <div className="achievement-detail-overlay" onClick={() => setSelectedAchievement(null)}>
-                    <div
-                        className={`achievement-detail-card ${selectedAchievement.hidden ? "is-secret" : ""} ${isAchievementUnlocked(character, selectedAchievement) ? "" : "is-locked"}`.trim()}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <button
-                            className="achievement-detail-close"
-                            type="button"
-                            onClick={() => setSelectedAchievement(null)}
-                            aria-label="Close"
-                        >×</button>
-
-                        <div className="achievement-detail-badge">
-                            <img
-                                src={achievementBadgeSrc(selectedAchievement.id)}
-                                alt=""
-                                onLoad={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = ""; }}
-                                onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }}
-                            />
-                            <GameArtIcon className="achievement-detail-fallback" kind="crown" size={90} />
-                        </div>
-
-                        <p className="achievement-detail-category">
-                            {selectedAchievement.hidden ? "Secret · " : ""}{selectedAchievement.category}
-                        </p>
-                        <h2 className="achievement-detail-name">{selectedAchievement.name}</h2>
-                        <p className="achievement-detail-desc">{selectedAchievement.desc}</p>
-                        {(() => {
-                            const r = achievementReward(selectedAchievement);
-                            return <p className="achievement-detail-desc">{r.ryo === 0 && r.fateShards === 0 ? "Recognition of your career milestone." : <><strong>Reward:</strong> {r.ryo.toLocaleString()} ryo{r.fateShards ? ` · ${r.fateShards} Fate Shard${r.fateShards > 1 ? "s" : ""}` : ""}</>}</p>;
-                        })()}
-                        {(() => {
-                            if (!isAchievementUnlocked(character, selectedAchievement)) {
-                                return <p className="achievement-detail-date">Not yet earned.</p>;
-                            }
-                            const at = character.achievementUnlockedAt?.[selectedAchievement.id];
-                            return at ? (
-                                <p className="achievement-detail-date">
-                                    Unlocked {new Date(at).toLocaleString()}
-                                </p>
-                            ) : null;
-                        })()}
-                    </div>
-                </div>
+                <AchievementDialog
+                    achievement={selectedAchievement}
+                    unlockedAt={character.achievementUnlockedAt?.[selectedAchievement.id]}
+                    locked={!isAchievementUnlocked(character, selectedAchievement)}
+                    reward={achievementReward(selectedAchievement)}
+                    returnFocusRef={achievementTrigger}
+                    onClose={() => setSelectedAchievement(null)}
+                />
             )}
         </div>
     );

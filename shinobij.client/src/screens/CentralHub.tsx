@@ -1,4 +1,7 @@
+import { VillageScene } from "../components/VillageScene";
+import { getVillageView } from "../lib/village-view";
 import { jutsuArtSrc } from "../lib/jutsu-art";
+import { JutsuImage } from "../components/JutsuImage";
 import { GameLettering } from "../components/GameLettering";
 import { BannerRewards } from "../components/BannerRewards";
 import { FIRST_PACT_MIN_LEVEL } from "../../../shared/first-pact-entry";
@@ -148,6 +151,30 @@ const BLOODLINE_AWAKENING_TIERS = [
     { rank: "S Rank", rankMark: "S", className: "rank-s", materialKey: "mythicSeals", materialName: "Mythic Seals", currencyIcon: "sigil", artwork: "/assets/awakening-mythic-altar-v1.webp" },
 ] as const;
 
+// A turn of the phone can move the active draft behind the pinned tabs.
+function followCraftField(panel: HTMLDivElement | null) {
+    if (!panel) return;
+    const reveal = () => {
+        const field = document.activeElement;
+        if (!field?.matches(".nw-input:focus-visible") || !panel.contains(field)) return;
+        const box = field.getBoundingClientRect();
+        const area = panel.getBoundingClientRect();
+        // Leave room for the label above and the focus ring below.
+        if (box.top < area.top + 28 || box.bottom > area.bottom - 6) {
+            field.scrollIntoView({ block: "center", behavior: "instant" });
+        }
+    };
+    // Let the browser scroll the caret before checking the focused field.
+    const onFocus = () => requestAnimationFrame(reveal);
+    const observer = new ResizeObserver(reveal);
+    observer.observe(panel);
+    panel.addEventListener("focusin", onFocus);
+    return () => {
+        observer.disconnect();
+        panel.removeEventListener("focusin", onFocus);
+    };
+}
+
 export function CentralHub({
     character,
     updateCharacter,
@@ -197,6 +224,9 @@ export function CentralHub({
     const [centralLog, setCentralLog] = useState(
         "Welcome to Central, the neutral heart of the shinobi world."
     );
+    // A pointer click on WebKit can leave focus on the page. Record the
+    // actual opener so each district dialog returns to the right card.
+    const districtOpener = useRef<HTMLButtonElement | null>(null);
     const [showArchives, setShowArchives] = useState(false);
     const publicPlayerBloodlines = usePublicBloodlines(showArchives, character.name);
     const initialPanel = useActivitySection("centralHub.initialPanel", ["crafter", "awakening"], "closed");
@@ -710,6 +740,8 @@ export function CentralHub({
             : weeklyBoss.status === "escaped"
                 ? "Returns next week"
                 : "Approaching";
+    const [villageView, changeView] = useState(getVillageView);
+    const walking = villageView === 'walk';
     const centralDistricts = [
         {
             id: "city",
@@ -719,6 +751,7 @@ export function CentralHub({
             tone: "azure",
             options: [
                 {
+                    id: "arena-district",
                     name: "Arena District",
                     kicker: "Compete",
                     badge: "Ranked & clan",
@@ -728,6 +761,7 @@ export function CentralHub({
                     action: () => setScreen("arenaDistrict"),
                 },
                 {
+                    id: "council-hall",
                     name: "Shinobi Council Hall",
                     kicker: "Govern",
                     badge: "War command",
@@ -736,6 +770,7 @@ export function CentralHub({
                     action: () => setScreen("shinobiCouncil"),
                 },
                 {
+                    id: "grand-marketplace",
                     name: "Grand Marketplace",
                     kicker: "Trade",
                     badge: "Elite stock",
@@ -744,6 +779,7 @@ export function CentralHub({
                     action: () => setScreen("grandMarketplace"),
                 },
                 {
+                    id: "shinobi-outpost",
                     name: "Shinobi Outpost",
                     kicker: "Track",
                     badge: "Contracts",
@@ -761,6 +797,7 @@ export function CentralHub({
             tone: "gold",
             options: [
                 {
+                    id: "hall-of-legends",
                     name: "Hall of Legends",
                     kicker: "Compare",
                     badge: "Leaderboards",
@@ -770,6 +807,7 @@ export function CentralHub({
                     action: () => setScreen("hallOfLegends"),
                 },
                 {
+                    id: "ancient-archives",
                     name: "Ancient Archives",
                     kicker: "Study",
                     badge: "Bloodline codex",
@@ -778,6 +816,7 @@ export function CentralHub({
                     action: () => setShowArchives(true),
                 },
                 {
+                    id: "awakening-stone",
                     name: "Awakening Stone",
                     kicker: "Awaken",
                     badge: hasFreeRoll ? "Free awakening ready" : awakenedElements.length ? awakenedElements.join(" · ") : "Elemental path",
@@ -795,6 +834,7 @@ export function CentralHub({
                     featured: hasFreeRoll,
                 },
                 {
+                    id: "crafter",
                     name: "Crafter",
                     kicker: "Forge",
                     badge: "Weapons & supplies",
@@ -812,6 +852,7 @@ export function CentralHub({
             tone: "crimson",
             options: [
                 {
+                    id: "pet-colosseum",
                     name: "Pet Colosseum",
                     kicker: "Command",
                     badge: "Companion trials",
@@ -820,6 +861,7 @@ export function CentralHub({
                     action: () => setScreen("petArena"),
                 },
                 {
+                    id: "relic-dungeons",
                     name: "Relic Dungeons",
                     kicker: "Explore",
                     badge: `${dungeonKeyCount} ${dungeonKeyCount === 1 ? "key" : "keys"}`,
@@ -829,6 +871,7 @@ export function CentralHub({
                     action: () => { setRelayCode(''); setShowDungeonPanel(true); },
                 },
                 {
+                    id: "world-boss-clearing",
                     name: "World Bosses",
                     kicker: "Rally",
                     badge: weeklyBossBadge,
@@ -839,6 +882,7 @@ export function CentralHub({
                     featured: weeklyBoss.status === "active",
                 },
                 {
+                    id: "celestial-tower",
                     name: "Celestial Tower",
                     kicker: "Ascend",
                     badge: "Tower climbs",
@@ -870,6 +914,7 @@ export function CentralHub({
             {/* Drifting golden motes + god-ray sweep + time-of-day wash + a few
                 doves/fireflies over the citadel backdrop (all sit behind the cards
                 via z-index in central-skin.css). */}
+            {!walking && <>
             <SceneAmbience biome="central" />
             <DayNightSky intensity={0.32} />
             <SceneCritters biome="central" density={0.7} />
@@ -889,7 +934,7 @@ export function CentralHub({
                     <p>Find a rival at the arena, trade at the market or climb the Celestial Tower.</p>
                 </div>
                 <aside className="central-passport" aria-label="Central arrival status">
-                    <div className="central-level-seal" aria-label={`Level ${character.level}`}>
+                    <div className="central-level-seal">
                         <span>Level</span>
                         <strong>{character.level}</strong>
                     </div>
@@ -898,7 +943,7 @@ export function CentralHub({
                         <strong>{character.village ? `${character.village} envoy` : "Independent shinobi"}</strong>
                         <small>{character.rankTitle || "Academy shinobi"}</small>
                     </div>
-                    <div className="central-passport-signals" aria-label="Central resources">
+                    <div className="central-passport-signals" role="group" aria-label="Central resources">
                         <span><small>Relic keys</small><strong>{dungeonKeyCount}</strong></span>
                         <span>
                             <small>Daily missions</small>
@@ -907,6 +952,7 @@ export function CentralHub({
                     </div>
                 </aside>
             </header>
+            </>}
 
             <NextGoalPin
                 character={character}
@@ -979,7 +1025,12 @@ export function CentralHub({
                 );
             })()}
 
-            <div className="central-directory" aria-label="Central destinations">
+            {walking ? <VillageScene place="central" character={character}
+                setScreen={setScreen} fallback={() => changeView('menu')}
+                destinations={centralDistricts.flatMap(district => [...district.options])}
+                paused={!!(showArchives || awakeningOpen || showCrafter || showDungeonPanel || showCelestialPanel
+                    || bloodlineCinematic || awakeningCinematic)} />
+                : <div className="central-directory" role="group" aria-label="Central destinations">
                 {centralDistricts.map((district, districtIndex) => (
                     <section
                         className="central-district"
@@ -1000,7 +1051,10 @@ export function CentralHub({
                                 <button
                                     className={`central-card ${"featured" in option && option.featured ? "is-featured" : ""}`}
                                     key={option.name}
-                                    onClick={option.action}
+                                    onClick={(event) => {
+                                        districtOpener.current = event.currentTarget;
+                                        option.action();
+                                    }}
                                 >
                                     <span className={`central-card-art${"bossPortrait" in option ? " central-card-art--boss" : ""}`} aria-hidden="true">
                                         <img
@@ -1033,10 +1087,10 @@ export function CentralHub({
                         </div>
                     </section>
                 ))}
-            </div>
+            </div>}
 
             {showDungeonPanel && (
-                <Modal open={showDungeonPanel} onClose={() => setShowDungeonPanel(false)} bare ariaLabel="Relic Dungeons" size="lg" className="central-dialog-shell central-dialog-shell--relic">
+                <Modal open={showDungeonPanel} onClose={() => setShowDungeonPanel(false)} returnFocusRef={districtOpener} bare ariaLabel="Relic Dungeons" size="lg" className="central-dialog-shell central-dialog-shell--relic">
                     <div className="expedition-ui relic-command-panel">
                         <header className="relic-command-header" style={{ "--relic-header-art": `url(${centralCommandHero})` } as CSSProperties}>
                             <button type="button" className="relic-command-close" onClick={() => setShowDungeonPanel(false)} aria-label="Return to Central">← <span>Central</span></button>
@@ -1045,7 +1099,7 @@ export function CentralHub({
                                 <h2>Relic Dungeons</h2>
                                 <p>Spend the matching key or a Dungeon Key to enter. Break all three seals to earn a Dungeon Legendary Relic.</p>
                             </div>
-                            <div className="relic-key-balance" aria-label={`${dungeonKeyCount} Dungeon Keys available`}>
+                            <div className="relic-key-balance">
                                 <GameArtIcon kind="key" size={31} />
                                 <span>Dungeon keys<strong>{dungeonKeyCount}</strong></span>
                             </div>
@@ -1088,7 +1142,7 @@ export function CentralHub({
             )}
 
             {showCelestialPanel && (
-                <Modal open={showCelestialPanel} onClose={() => setShowCelestialPanel(false)} bare ariaLabel="Celestial Tower" size="lg" className="central-dialog-shell">
+                <Modal open={showCelestialPanel} onClose={() => setShowCelestialPanel(false)} returnFocusRef={districtOpener} bare ariaLabel="Celestial Tower" size="lg" className="central-dialog-shell">
                     <div className="celestial-panel">
                         <h2><GameLettering text="Celestial Tower" /></h2>
                         <p className="celestial-panel-sub">Choose a climb or explore the tower’s memories.</p>
@@ -1130,7 +1184,7 @@ export function CentralHub({
                     ),
                 ];
                 return (
-                    <Modal open={showArchives} onClose={() => setShowArchives(false)} bare ariaLabel="Ancient Archives" size="lg" className="central-dialog-shell central-dialog-shell--wide">
+                    <Modal open={showArchives} onClose={() => setShowArchives(false)} returnFocusRef={districtOpener} bare ariaLabel="Ancient Archives" size="lg" className="central-dialog-shell central-dialog-shell--wide">
                         <div className="archives-panel">
                             <div className="archives-header">
                                 <h2><GiBookshelf style={HDR_ICON} />Ancient Archives: Bloodline Codex</h2>
@@ -1171,7 +1225,7 @@ export function CentralHub({
                                                     const art = jutsuArtSrc(j.id, j.image, j.name);
                                                     return (
                                                         <div key={j.id} className="archives-jutsu-row">
-                                                            {art && <span className="archives-jutsu-art"><img src={art} alt={j.name} className="archives-jutsu-img" loading="lazy" decoding="async" /></span>}
+                                                            {art && <span className="archives-jutsu-art"><JutsuImage src={art} alt={j.name} className="archives-jutsu-img" lazy /></span>}
                                                             <div>
                                                                 <span className="archives-jutsu-name">{j.name}</span>
                                                                 <span className="archives-jutsu-meta">{j.type} · {j.element} · {j.ap} AP</span>
@@ -1190,7 +1244,7 @@ export function CentralHub({
             })()}
 
             {awakeningOpen && (
-                <Modal open={awakeningOpen} onClose={closeAwakening} bare ariaLabel="Awakening Stone" size="lg" className="central-dialog-shell dlg-aw">
+                <Modal open={awakeningOpen} onClose={closeAwakening} returnFocusRef={districtOpener} bare ariaLabel="Awakening Stone" size="lg" className="central-dialog-shell dlg-aw">
                     <div className="aw-panel aw-command-panel">
                         <header className="aw-command-header">
                             <button type="button" className="aw-command-close" onClick={closeAwakening} aria-label="Return to Central">← <span>Central</span></button>
@@ -1476,20 +1530,20 @@ export function CentralHub({
                 );
 
                 return (
-                    <Modal open={showCrafter} onClose={() => setShowCrafter(false)} bare ariaLabel="Crafter" size="lg" className="central-dialog-shell central-dialog-shell--crafter">
+                    <Modal open={showCrafter} onClose={() => setShowCrafter(false)} returnFocusRef={districtOpener} bare ariaLabel="Crafter" size="lg" className="central-dialog-shell central-dialog-shell--crafter">
                         <div className="cf-panel">
                             <div className="archives-header">
                                 <h2><GiBlacksmith style={HDR_ICON} />Crafter</h2>
                                 <button className="danger-button" onClick={() => setShowCrafter(false)}>✕ Close</button>
                             </div>
-                            <p className="cf-sub">Forge with mined metal, stitch hides and fiber, and prepare supplies from their listed ingredients. Choose your exact materials before completing a craft.</p>
                             <div className="cf-tabs">
                                 <button disabled={namedForgeAnimation !== null} aria-pressed={crafterTab === "supplies"} className={crafterTab === "supplies" ? "active" : ""} onClick={() => setCrafterTab("supplies")}><GiSwapBag />Supplies</button>
                                 <button disabled={namedForgeAnimation !== null} aria-pressed={crafterTab === "weapons"} className={crafterTab === "weapons" ? "active" : ""} onClick={() => setCrafterTab("weapons")}><GiCrossedSwords />Weapons</button>
                                 <button disabled={namedForgeAnimation !== null} aria-pressed={crafterTab === "armor"} className={crafterTab === "armor" ? "active" : ""} onClick={() => setCrafterTab("armor")}><GiBreastplate />Armor</button>
                             </div>
 
-                            <div className="cf-body">
+                            <div className="cf-body" ref={followCraftField}>
+                            <p className="cf-sub">Forge with mined metal, stitch hides and fiber, and prepare supplies from their listed ingredients. Choose your exact materials before completing a craft.</p>
                             {crafterTab === "supplies" && <>{materialsPanel}
 
                             {/* ── Special forges: Hollow Gate Key + Dungeon Legendary Relic ──

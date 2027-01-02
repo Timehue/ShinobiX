@@ -21,7 +21,7 @@ import type { Wanderer } from "../lib/wanderers";
 import { postRhythm } from "../lib/npc-rest";
 import { useNpcLook } from "../lib/npc-looks";
 import { wandererAvatar } from "../lib/wanderer-art";
-import { loiterPositionAt } from "../lib/wanderer-loiter";
+import { isPlaceFigure, loiterPositionAt, type LoiterPosition } from "../lib/wanderer-loiter";
 import { serverNow } from "../lib/server-clock";
 import { createSectorNavigator } from "../lib/sector-path-waypoint";
 import { advanceAuthoredGroundMotion } from "../lib/authored-ground-motion";
@@ -122,7 +122,10 @@ export function SectorWanderer({
     routine:suppliedRoutine,
     familiar,
     markerFor,
+    pose,
 }: {
+    /** Where a traveller on the road is now. It takes the place of a stationary actor's own small walk. */
+    pose?: () => LoiterPosition;
     /** The "!" this NPC wears, or null for none. The owner decides (it knows the player's quests); no marker is drawn without it. */
     markerFor?: (w: Wanderer) => NpcMarker | null;
     wanderer: Wanderer;
@@ -143,14 +146,15 @@ export function SectorWanderer({
     // Story and service characters are placed by id, not by the board, so ground
     // them here: an actor standing in rock or a building is one nobody can reach.
     const homeTile = safeSectorTile(sector, wanderer.homeTile);
-    const walkable = (tile: number) => isWalkableTile(sector, tile, sectorObstaclesOn());
+    // With nowhere to walk to, a place keeps to its own tile.
+    const walkable = (tile: number) => !isPlaceFigure(wanderer.figure) && isWalkableTile(sector, tile, sectorObstaclesOn());
     const worldPlayer = useContext(WorldPlayerPosition);
     const crossing = useContext(WorldCrossing);
     const npcLayer = useSectorNpcLayer();
     const nativeWork=worldPlayer!==null&&wanderer.verb==='angler'&&(sector===6||sector===18);
     const service=useSectorServiceRoutine(sector,wanderer.id,nativeWork),routine=suppliedRoutine??service??undefined;
     const initialPose = routine ? lifeActorPosition(sector, routine, serverNow()) : wanderer.movement === "stationary"
-        ? loiterPositionAt(wanderer.id, homeTile, serverNow(), walkable)
+        ? pose?.() ?? loiterPositionAt(wanderer.id, homeTile, serverNow(), walkable)
         : { col: colOf(homeTile), row: rowOf(homeTile) };
     const posRef = useRef<{ col: number; row: number; pause?: { start: number; end: number } }>(initialPose);
     const facingRef = useRef(1);
@@ -173,6 +177,8 @@ export function SectorWanderer({
     const onEngageRef = useRef(onEngage);
     const routineRef = useRef(routine);
     const wandererRef = useRef(wanderer);
+    const poseOf = useRef(pose);
+    useLayoutEffect(() => { poseOf.current = pose; }, [pose]);
     useEffect(() => { wandererRef.current = wanderer; }, [wanderer]);
     useLayoutEffect(() => { routineRef.current = routine; }, [routine]);
     useLayoutEffect(()=>{nativeReady.current=service!==undefined;},[service]);
@@ -197,7 +203,7 @@ export function SectorWanderer({
     const fittedTravel = useRef(false);
     useLayoutEffect(() => { fittedTravel.current = worldPlayer !== null && playerGaits; }, [worldPlayer,playerGaits]);
     const img = wanderer.avatarImage || wandererAvatar(wanderer.avatarKey);
-    const preferred = portraitModels.get(img) ?? portraitModels.get(wandererAvatar(wanderer.avatarKey))
+    const preferred = wanderer.figure ?? portraitModels.get(img) ?? portraitModels.get(wandererAvatar(wanderer.avatarKey))
         ?? ({ beast: "ember-fox", bandit: "world-bandit", wanderingSage: "wandering-sage", bountyHunter: "bounty-hunter", rivalMiner: "rival-miner" } as Record<string, string>)[wanderer.avatarKey] ?? wanderer.avatarKey;
     const standingKind = useNpcLook(wanderer.id, wanderer.name, preferred,
         wanderer.avatarImage || wanderer.verb === "legacyQuest" ? 1 : routine ? 2 : wanderer.verb === "quest" ? 3 : 4, !!wanderer.roadBeastArt);
@@ -396,7 +402,7 @@ export function SectorWanderer({
                 // returning does not reset a passive actor to its home tile.
                 // Quantize reduced motion to the same 200ms cadence as other AI.
                 const now = serverNow();
-                const pose = loiterPositionAt(wanderer.id, homeTile,
+                const pose = poseOf.current?.() ?? loiterPositionAt(wanderer.id, homeTile,
                     reduced ? Math.floor(now / REDUCED_STEP_MS) * REDUCED_STEP_MS : now, walkable);
                 posRef.current = pose;
                 faceTravel(p, pose.facing, 0);
@@ -506,7 +512,8 @@ export function SectorWanderer({
     // the lane comes from the id, not from where they happen to be standing.
     // Authored life already shares the batched collision packer. Start its names
     // near their owners rather than adding a second static vertical offset.
-    const labelLane = routine ? 0 : labelLaneFor(wanderer.id);
+    const ofEvent = !!wanderer.figure || !!pose;
+    const labelLane = routine || ofEvent ? 0 : labelLaneFor(wanderer.id);
     const challenger = wanderer.movement === "pursue" || wanderer.verb === "attack" || wanderer.verb === "bountyHunter";
     const subject = wanderer.roadBeastArt ? "wildlife" : challenger ? "challenger" : "resident";
     const questMarker = markerFor?.(wanderer) ?? null;
@@ -541,7 +548,7 @@ export function SectorWanderer({
                 <span className="sector-avatar-shadow" />
                 {wanderer.id === PET_MENTOR_WANDERER_ID && <span className="tomoe-companion" aria-hidden="true" />}
                 {modelKind && modelArtBase && <SectorModelFigure idleAtPost postId={wanderer.id} key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
-                <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
+                {!ofEvent && <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />}
                 {modelKind && <PostGesture kind={modelKind} id={wanderer.id} life={routine} sector={sector}
                     playerTile={playerIndex} reception={familiar ? "familiar" : undefined} hostile={wanderer.movement === "pursue"}
                     job={wanderer.id === PET_MENTOR_WANDERER_ID ? wanderer.id : routine?.art ?? wanderer.archetype} />}

@@ -410,8 +410,13 @@
     }
     /* Keep focused and pressed destinations above nearby markers. WebKit
        blurs keyboard focus on touch-down, before the activation is delivered. */
-    .wm-scale-pin:has(> .atlas-sector:focus-visible), .wm-scale-pin:has(> .atlas-sector:active) { z-index: 20 !important; }
-    .wm-scale-pin[data-map-layer="24"]:has(> .atlas-sector:focus-visible), .wm-scale-pin[data-map-layer="24"]:has(> .atlas-sector:active) { z-index: 24 !important; }
+    .wm-scale-pin:has(> :is(.atlas-sector, .atlas-landmark):is(:focus-visible, :active)) { z-index: 20 !important; }
+    .wm-scale-pin[data-map-layer="24"]:has(> :is(.atlas-sector, .atlas-landmark):is(:focus-visible, :active)) { z-index: 24 !important; }
+    html.wm-zoom .world-map-scroll .wm-scale-pin > button.atlas-landmark:focus-visible {
+        outline: 2px solid #f9e3a9 !important;
+        outline-offset: 1px !important;
+        box-shadow: 0 0 0 4px #20170e !important;
+    }
     @media (hover: hover) {
         .wm-scale-pin:has(> .atlas-sector:hover) { z-index: 20 !important; }
         .wm-scale-pin[data-map-layer="24"]:has(> .atlas-sector:hover) { z-index: 24 !important; }
@@ -447,6 +452,48 @@
     }
 }
 
+/* A sector message stays beside the actions it used to cover. On the
+   full atlas the layout already reserves space for the timed notice. */
+.sector-hud .wm-road-note {
+    img { width: 30px; height: 30px; border-radius: 50%; }
+    span { color: var(--sj-gold-bright); }
+}
+
+.sage-whisper {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 3000;
+    width: min(440px, calc(100vw - 28px));
+    box-sizing: border-box;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 16px;
+    border: 1px solid var(--sj-gold);
+    animation: sage-whisper-in .45s ease-out;
+
+    > .sage-whisper-dismiss {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        cursor: pointer;
+    }
+    @media (prefers-reduced-motion: reduce) { animation: none; }
+    @media (max-width: 979px) {
+        bottom: calc(var(--mobile-aaa-nav-height, 72px) + env(safe-area-inset-bottom, 0px) + 60px);
+    }
+}
+@keyframes sage-whisper-in {
+    from { opacity: 0; transform: translateX(-50%) translateY(14px); }
+}
+
 /* A waiting road note opens over the atlas only when the player asks. */
 .wm-topbar > button.wm-road-note {
     position: relative;
@@ -474,7 +521,7 @@
         border-radius: 50%;
         background: #f7d58d;
         color: #281909;
-        font: 800 12px/16px system-ui, sans-serif;
+        font: 800 12px/16px var(--font-body);
     }
 }
 
@@ -492,29 +539,22 @@
     p { margin: 0; }
 }
 
-/* Save vertical room while preserving the six 44px region controls. */
+/* Keep the regular 48px controls on short phones. Trim only the gaps. */
 @media (max-width: 559px) and (min-height: 481px) and (max-height: 719px) {
     html.wm-zoom .app-shell[data-shell="adaptive"].screen-worldMap .center-game > .card.world-atlas-card {
         padding: 4px !important;
 
         .wm-topbar {
-            min-height: 44px !important;
             gap: 4px;
             margin-bottom: 4px !important;
         }
         .wm-topbar > .village-back-button {
             padding-inline: 5px !important;
-            min-height: 44px !important;
         }
         .world-atlas-frame { gap: 4px; }
         .world-atlas-frame > .wm-village-bar {
-            grid-template-rows: repeat(2, minmax(44px, auto));
-            min-height: 92px;
+            min-height: 100px;
             gap: 4px;
-        }
-        .wm-village-bar > .wm-village-chip {
-            min-height: 44px !important;
-            min-block-size: 44px !important;
         }
     }
 

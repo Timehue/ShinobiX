@@ -1,1 +1,3 @@
-export function compactJsxProps(source: string, id: string): string | null;
+export function compactJsxProps(source: string, id: string, intrinsic?: boolean): string | null;
+
+export function intrinsicBindings(): string;

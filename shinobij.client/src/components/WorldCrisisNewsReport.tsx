@@ -56,7 +56,7 @@ export function WorldCrisisNewsReport({ announcement, setScreen, frames, variant
                 <div className="crisis-cinematic__reporter"><span>{reporterHeading}</span><b>{announcement.player ? `${playerPrefix}: ${displayPlayerName(announcement.player)}` : reporterFallback}</b></div>
                 <div className="crisis-cinematic__copy"><small>{current.kicker}</small><h2>{current.title}</h2><p>{current.body}</p></div>
                 <div className="crisis-cinematic__controls">
-                    <div className="crisis-cinematic__steps" aria-label={`Report scene ${frame + 1} of ${frames.length}`}>{frames.map((entry, index) => <button key={entry.title} type="button" className={index === frame ? "is-active" : ""} onClick={() => setFrame(index)} aria-label={`Scene ${index + 1}: ${entry.title}`} />)}</div>
+                    <div className="crisis-cinematic__steps" role="group" aria-label={`Report scene ${frame + 1} of ${frames.length}`}>{frames.map((entry, index) => <button key={entry.title} type="button" className={index === frame ? "is-active" : ""} onClick={() => setFrame(index)} aria-label={`Scene ${index + 1}: ${entry.title}`} />)}</div>
                     {frame < lastFrame ? <button type="button" onClick={() => setFrame(frame + 1)}>Continue report →</button> : <button type="button" className="is-primary" onClick={deploy}>{finalLabel} →</button>}
                 </div>
             </div>

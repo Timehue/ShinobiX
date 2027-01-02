@@ -1,7 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bellShrine, crossing, rowBoat, shrineRounds, validCrossing } from './bell-shrine.js';
+import { bellShrine, crossing, rowBoat, shrineRounds, tideMoves, traceStroke, validCrossing, type Shrine } from './bell-shrine.js';
 import { elementalDungeonFloor, elementalFloorWalkable } from './elemental-dungeon-floor.js';
+
+// Every water tile shown on the chart must be a possible landing or a
+// current the player can actually ride. Keep the best visit to each state.
+function checkChart(chart: Shrine) {
+    const seen = new Set<string>(), reachable = new Set([chart.start.tile]);
+    const queue = [{ boat: chart.start, depth: 0 }];
+    for (const { boat, depth } of queue) {
+        const state = [boat.tile, boat.high, boat.rung].join('/');
+        if (seen.has(state) || depth >= (chart.limit || 128)) continue;
+        seen.add(state);
+        for (const move of tideMoves) {
+            const drift: number[] = [];
+            const { next } = traceStroke(chart, boat, move, drift);
+            if (next) {
+                reachable.add(next.tile);
+                for (const tile of drift) reachable.add(tile);
+                queue.push({ boat: next, depth: depth + 1 });
+            }
+        }
+    }
+    for (const [tile, cell] of [...chart.cells].entries()) {
+        assert.equal(reachable.has(tile), cell !== '#', chart.name + ' at ' + tile);
+    }
+}
 
 test('10,000 Water seeds produce legal crossings, with no way to skip the current', () => {
     const charts = new Set<string>();
@@ -11,6 +35,7 @@ test('10,000 Water seeds produce legal crossings, with no way to skip the curren
             const chart = bellShrine(token, phase);
             if (charts.has(chart.cells)) continue;
             charts.add(chart.cells);
+            checkChart(chart);
             const moves = crossing(chart)!;
             assert.ok(moves.length >= 8);
             assert.equal(validCrossing(token, phase, moves), true);

@@ -1,5 +1,5 @@
 /* Full-frame paintings and authored collision cells share the same coordinates. */
-.map-instance .instance-frame > main.tile-scene > .pixel-map[data-ground-floor="true"] { padding: 0; gap: 0; animation: none; }
+.map-instance .instance-frame > section.tile-scene > .pixel-map[data-ground-floor="true"] { padding: 0; gap: 0; animation: none; }
 .sector-floor-pan { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .sector-floor-pan .sector-map-backdrop { position: absolute; inset: 0; background-size: 100% 100%; background-position: center; }
 .sector-ground-landmark, .sector-village-entrance {

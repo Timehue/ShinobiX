@@ -6,7 +6,7 @@
     --pet-battle-gold: #e6c477;
     --pet-battle-surface: var(--sj-surface-low);
     color: var(--pet-battle-ink);
-    font-family: var(--font-body, "Source Sans 3", sans-serif);
+    font-family: var(--font-body, "SJ Sans", sans-serif);
 }
 .pet-battle-theme button:focus-visible { outline: 2px solid var(--pet-battle-gold); outline-offset: 3px; }
 .pet-battle-theme, .pet-battle-theme * { box-sizing: border-box; }
@@ -27,14 +27,15 @@
 .pet-native-prompt { font-size: 12px; color: var(--pet-battle-muted); text-align: right; }
 .pet-native-prompt b { display: block; margin-top: 4px; color: var(--pet-battle-gold); font-weight: 600; }
 .pet-native-console .pta-orders-heading { position: relative; z-index: 1; }
-.pet-native-team .showdown-team-panel { display: grid; gap: 8px; width: 100%; max-width: 100%; }
-.pet-native-team .showdown-team-panel .showdown-plate { width: 100%; min-height: 94px; }
+.pet-native-team .showdown-team-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; max-width: 100%; }
+.pet-native-team .showdown-team-panel .showdown-plate { min-height: 94px; }
+.pta-hud .pet-native-team .showdown-team-panel .showdown-plate { width: 100%; }
 .pet-native-team .showdown-plate.commanding { border-color: #dbc28f; box-shadow: inset 3px 0 #d6bd8b; }
 .pet-native-team .showdown-plate-portrait { width: 64px; height: 76px; }
-.pet-native-team .showdown-plate-name { white-space: normal; }
+.pet-native-team .showdown-plate-title { flex-wrap: wrap; row-gap: 0; }
 .pet-native-team .showdown-reserve-pips { display: flex; margin: 3px 0; }
 .pet-native-team, .pet-native-actions, .pet-native-detail { min-width: 0; }
-.pet-native-console .showdown-menu { width: 100%; max-width: none; padding: 0; background: none; border: 0; box-shadow: none; }
+.pet-native-console .showdown-menu { width: 100%; min-width: 0; max-width: none; padding: 0; background: none; border: 0; box-shadow: none; }
 .pet-native-console .showdown-tech-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .pet-native-console .showdown-tech-pill {
     min-height: 68px; width: 100%; border: 1px solid var(--sj-border-strong); border-radius: 3px; padding: 9px;
@@ -121,7 +122,7 @@
     .pet-native-console { max-height: 56dvh; }
     .pet-native-console .pta-orders { max-height: none; }
     .pet-native-team .showdown-team-panel { display: flex; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 3px; }
-    .pet-native-team .showdown-team-panel .showdown-plate { flex: 0 0 calc(50% - 4px); width: calc(50% - 4px); min-height: 90px; }
+    .pet-native-team .showdown-team-panel .showdown-plate { flex: 0 0 calc(50% - 4px); min-height: 90px; }
     .pet-native-team .showdown-plate-portrait { width: 40px; height: 52px; }
     .pet-native-console .showdown-inspector { padding: 10px; }
     .pet-native-console .showdown-inspector-title { font-size: 20px; }
@@ -144,9 +145,16 @@
     .pet-native-console { max-height: 54dvh; padding: 8px 12px; }
     .pet-native-layout { grid-template-columns: 180px minmax(0, 1fr) 220px; }
     .pet-native-team .showdown-team-panel { display: grid; }
-    .pet-native-team .showdown-team-panel .showdown-plate { width: 100%; min-height: 72px; }
+    .pet-native-team .showdown-team-panel .showdown-plate { min-height: 72px; }
     .pet-native-console .pta-orders-heading strong { font-size: 18px; }
     .pet-native-console .showdown-tech-pill { min-height: 44px; }
+}
+@media (max-height: 550px) and (orientation: landscape) and (max-width: 780px) {
+    .pet-native-layout { grid-template-columns: minmax(136px, 30%) minmax(0, 1fr); }
+    .pet-native-detail { grid-column: 1 / -1; }
+}
+@media (max-height: 550px) and (orientation: landscape) and (max-width: 520px) {
+    .pet-native-console .showdown-tech-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 600px) and (orientation: portrait) {

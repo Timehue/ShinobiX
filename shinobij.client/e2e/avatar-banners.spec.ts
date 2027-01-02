@@ -144,9 +144,15 @@ test("free honors stay separate from the paid editor on rejection, approval, rel
         return route.fulfill({ json: { ok: true, character, _saveVersion: version, cost: 0 } });
     });
     await page.getByRole("button", { name: "Titles & banners" }).press("Enter");
+    // Titles & banners opens Profile on the banner collection, which takes focus
+    // one frame after it mounts. Wait for that before using the keyboard here:
+    // otherwise Safari can move focus between Playwright's focus and its Enter,
+    // so the Enter closes the banners and the Title Manager never opens.
+    await expect(page.locator(".banner-collection > summary")).toBeFocused();
     const manager = page.locator(".profile-title-panel");
     const summary = manager.locator("summary");
     await summary.press("Enter");
+    await expect(manager).toHaveAttribute("open", "");
     await summary.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await expectProfileHeading(page, ".profile-title-panel > summary");
     const editor = manager.getByRole("textbox", { name: "Custom title" });
@@ -162,7 +168,14 @@ test("free honors stay separate from the paid editor on rejection, approval, rel
     await expect(reward).toHaveAttribute("aria-pressed", "true");
     await expect(editor).toHaveValue("");
     await expect(manager.locator(".profile-title-counter")).toHaveText("0/15");
-    await expect(manager.getByRole("button", { name: /Set title/ })).toBeDisabled();
+    const setTitle = manager.getByRole("button", { name: /Set title/ });
+    await expect(setTitle).toBeDisabled();
+    await expect(setTitle).toHaveAccessibleName(/Set title 10 Fate Shards/i);
+    await expect(setTitle).toContainText("10 Fate Shards");
+    await expect(setTitle).toHaveCSS("opacity", "1");
+    await expect(setTitle).toHaveCSS("cursor", "not-allowed");
+    expect(await setTitle.evaluate(button => button.offsetHeight >= 44
+        && button.scrollWidth <= button.clientWidth + 1 && button.scrollHeight <= button.clientHeight + 1)).toBe(true);
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(summary).toContainText(longTitle);
     await summary.press("Enter");

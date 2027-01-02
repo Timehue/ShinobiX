@@ -259,7 +259,7 @@ function RallyRaceView({ initial, difficulty, official, title, onBegin, onCheckp
             <div className={`rally-progress${hud.finalStretch ? ' is-final-stretch' : ''}`}><span>{hud.finalStretch ? 'Final stretch' : track.name} · {hud.remaining} m</span><progress aria-label="Race progress" value={hud.progress} max={1} /><small>{(hud.raceTime / RALLY_HZ).toFixed(1)}s {saving ? '· Saving' : official ? '· Official' : '· Practice'}{hud.terrain === 'deep-sand' && !hud.finished ? ' · Deep sand slows' : ''}</small></div>
             <button ref={pauseOpenerRef} className="rally-pause" aria-label={paused ? 'Resume race' : 'Pause race'} onClick={() => { running.current = false; queued.current = ['burst-off']; setPaused(p => !p); }} disabled={!started || hud.finished || leaving}>{paused ? 'Resume' : 'Pause'}</button>
         </div>
-        <div className={`rally-stage${!started && countdown === null ? ' has-rally-intro' : ''}`} aria-label="Race course">
+        <div className={`rally-stage${!started && countdown === null ? ' has-rally-intro' : ''}`} role="group" aria-label="Race course">
             <PetModelBoundary key={`${economy ? 'economy' : '3d'}:${renderGeneration}`} onFail={onFail}><Suspense fallback={<div className="sunscar-loading" role="status">Preparing the course…</div>}>
                 {economy ? <RallyEconomyCanvas state={state} onReady={onReady} onPresentationFrame={onPresentationFrame} reducedMotion={reducedMotion}
                     frameloop={paused || finishSettled || modelError || !!error || !started && countdown === null && ready.length >= 4 ? 'demand' : 'always'} />

@@ -7,7 +7,7 @@ import { drawKunaiFishing, type FishArt, type GearArt } from './kunai-fishing-re
 import './kunai-fishing.css';
 
 export default function KunaiFishing({ attempt, busy, resolve, golden = false }: {
-    attempt: ResourcePublicAttempt; busy: boolean; resolve: (input: Record<string, unknown>) => void; golden?: boolean;
+    attempt: Pick<ResourcePublicAttempt,'mode'|'fishingShoal'|'skillLevel'|'id'|'startedAt'|'template'|'hookAt'>; busy: boolean; resolve: (input: Record<string, unknown>) => void; golden?: boolean;
 }) {
     const seed = kunaiSeed(attempt), relaxed = attempt.mode === 'relaxed';
     const skillLevel = attempt.fishingShoal === 'ranked' ? attempt.skillLevel : undefined;
@@ -117,7 +117,7 @@ export default function KunaiFishing({ attempt, busy, resolve, golden = false }:
                 onPointerCancel={() => { pointer.current = null; }} onLostPointerCapture={() => { pointer.current = null; }} onBlur={() => { pointer.current = null; }}
                 onKeyDown={event => { const delta = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[event.key]; if (delta) { event.preventDefault(); setAim(p => ({ x: Math.max(6, Math.min(94, p.x + delta[0])), y: Math.max(12, Math.min(78, p.y + delta[1])) })); } else if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) { event.preventDefault(); fire(); } }} />
             <div className="kunai-water-label" aria-hidden="true"><span>Dockside technique</span><strong>静 · Still hand. Swift blade.</strong></div>
-            {!relaxed && <div className="kunai-shots" aria-label={`${state.remaining} of 3 kunai throws remaining`}><span>Throws</span>{[0, 1, 2].map(n => <i key={n} className={n < state.remaining ? 'ready' : ''} aria-hidden="true">◆</i>)}<time>{Math.max(0, Math.ceil((KUNAI_LIMIT_MS - elapsed) / 1000))}s</time></div>}
+            {!relaxed && <div className="kunai-shots" role="img" aria-label={`${state.remaining} of 3 kunai throws remaining`}><span>Throws</span>{[0, 1, 2].map(n => <i key={n} className={n < state.remaining ? 'ready' : ''} aria-hidden="true">◆</i>)}<time>{Math.max(0, Math.ceil((KUNAI_LIMIT_MS - elapsed) / 1000))}s</time></div>}
         </div>
         <p className="kunai-status" role="status">{message}</p>
         <p className="kunai-help" id="kunai-help">{relaxed ? 'Animation mode uses your skill’s baseline success rate.' : <>{skillLevel != null && <>You: Fishing Lv.{skillLevel} · Locked fish fail the attempt<br /></>}Drag to aim · Release · Arrows + Space</>}</p>

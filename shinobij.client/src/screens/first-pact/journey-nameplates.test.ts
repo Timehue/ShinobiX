@@ -65,7 +65,7 @@ const base: JourneyCaption = {role: 'challenger', text: 'Tovin', x: 120, y: 84, 
 const type = {challenger:'display', wildlife:'wild', traveler:'peer', detail:'detail'} as Parameters<typeof measureNameplate>[1];
 const ctx = {font:'', measureText(text: string) {return {width: text.length * 7};}} as unknown as CanvasRenderingContext2D;
 
-test('only busy travelers need a status, while pet labels fit the name alone', () => {
+test('only busy travelers need a status, while pet labels carry the name and a known level', () => {
     const name = measureNameplate(ctx, type, base, 320);
     assert.equal(name.detail, '');
     const busy = measureNameplate(ctx, type, {...base, role: 'traveler', busy: true}, 320);
@@ -74,6 +74,9 @@ test('only busy travelers need a status, while pet labels fit the name alone', (
     assert.equal(wild.detail, '');
     assert.equal(wild.detailSpan, 0);
     assert.equal(wild.width, 74);
+    const leveled = measureNameplate(ctx, type, {...base, text:'Tide Otter', role:'wildlife', wild:0, level:32}, 320);
+    assert.equal(leveled.detail, 'Lv 32');
+    assert.ok(leveled.width > wild.width);
     const bounds = (plate: typeof name) => arrangeNameplates([{...plate,key:'sample',priority:0,x:120,y:84}],[],320,200).get('sample')!;
     assert.equal(bounds(name).bottom, bounds(wild).bottom);
     assert.equal(bounds(busy).top, bounds(name).top);
@@ -148,6 +151,16 @@ test('a tight field keeps the focused interaction, with no overlapping substitut
     assert.deepEqual([...arrangeNameplates([other,site],[],100,24).keys()],['kitchen']);
 });
 
+test('a tall road gives up map width, and the trailing companion never covers a neighbor',()=>{
+    const short=minimapBounds(390,60,120,400),open=minimapBounds(390,60,40,900);
+    assert.equal(short.bottom-short.top-6,80);
+    assert.equal(short.right-short.left-6,40);
+    assert.equal(open.right-open.left-6,94);
+    const area={left:50,right:90,top:20,bottom:60};
+    assert.equal(figureAt([{...area,peer:'Mara'},{...area,companion:true}],70,40)?.peer,'Mara');
+    assert.equal(figureAt([{...area,companion:true}],70,40),undefined);
+});
+
 test('the visible pet or NPC wins over a neighboring label’s tap margin',()=>{
     const a={left:50,right:74,top:18,bottom:30},b={left:80,right:110,top:18,bottom:30};
     const figures=[{...a,wild:0,touch:nameplateTarget(a)},{...b,peer:'Mara',touch:nameplateTarget(b)}];
@@ -166,4 +179,9 @@ test('transparent headroom is measured across all poses without following indivi
     const [visible,blank]=spriteRows(pixels,size,4);
     assert.deepEqual(visible,{left:2/16,right:14/16,top:5/16,bottom:15/16});
     assert.deepEqual(blank,{left:0,right:1,top:0,bottom:1});
+    const tall=new Uint8ClampedArray(8*size*24*size*4);
+    for (let y=4;y<14;y++) for (let x=5;x<11;x++) tall[((23*size+y)*size*8+7*size+x)*4+3]=255;
+    const rows=spriteRows(tall,size,8,24);
+    assert.equal(rows.length,24);
+    assert.deepEqual(rows[23],{left:5/16,right:11/16,top:4/16,bottom:14/16});
 });

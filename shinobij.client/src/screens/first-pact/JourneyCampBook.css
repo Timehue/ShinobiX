@@ -1,0 +1,12 @@
+.journey-sheet.journey-camp { width:min(680px,calc(100% - 20px)); }
+.pact-camp h3 { border-bottom:var(--pact-rule); padding-bottom:5px; margin:18px 0 8px; }
+.camp-ledger,.camp-glyphs { display:flex; flex-wrap:wrap; gap:6px; clear:both; }
+.camp-ledger { padding:10px 0; border-block:var(--pact-rule); justify-content:space-between; }
+.camp-ledger b,.pact-camp [role=status] { color:var(--pact-red); font-weight:750; }
+.pact-camp [role=status]:empty { display:none; }
+.camp-glyphs button { flex:1 1 88px; }
+.camp-glyphs small { display:block; }
+.pact-camp ul { columns:2 180px; padding-left:20px; }
+.camp-honor { display:grid; grid-template-columns: 1.4fr 1fr auto; align-items:center; gap:8px; padding:6px 0; }
+.camp-honor progress { width:100%; min-width:0; accent-color:var(--pact-red); }
+.pact-camp .kunai-game { --kunai-muted:var(--pact-faded); }

@@ -8,7 +8,7 @@
 /* Signed-in paint. Adaptive sheets own sizing, hit areas and battle positioning. */
 :root {
   .app-shell:not(.screen-start), .ui-modal-backdrop, .game-alert-backdrop,
-  .game-toast-stack, .item-popup-modal, .mobile-menu-overlay {
+  .game-toast-stack, .item-popup-modal, .mobile-profile-sheet-overlay {
     --sj-void: #0e0d0d;
     --sj-background: #0e0d0d;
     --sj-surface-low: #171514;
@@ -56,6 +56,36 @@
     scrollbar-color: #927749 #171514;
   }
 
+  :is(.left-profile-card, .right-menu-panel, .mobile-profile-sheet-body) {
+    background:
+      linear-gradient(#100e0b52, var(--sj-surface-low) 248px),
+      var(--banner-scene) center top / max(378px, 100%) auto no-repeat,
+      var(--sj-surface-low) !important;
+    background-attachment: local !important;
+    background-blend-mode: normal !important;
+    border-color: var(--sj-border-soft) !important;
+    box-shadow: none !important;
+  }
+  :is(.left-profile-card, .mobile-profile-sheet-body) {
+    .left-profile-avatar {
+      background: rgb(14 13 13 / 74%);
+      border: 1px solid var(--sj-border-strong);
+      border-radius: 0;
+      color: var(--sj-gold-bright);
+      box-shadow: none;
+      & img { border-radius: 0; }
+    }
+    .left-profile-name { color: var(--sj-gold-bright); }
+    :is(.left-profile-name, .left-profile-rank, .left-profile-stat, .left-profile-avatar) {
+      text-shadow: none;
+    }
+    .next-goal-pin-compact {
+      background: var(--sj-surface) !important;
+      border-radius: 0 !important;
+      border-color: var(--sj-border-soft) !important;
+      box-shadow: none !important;
+    }
+  }
   .app-shell:not(.screen-start) {
     background: var(--sj-void) !important;
     &::after { background: none !important; }
@@ -81,45 +111,30 @@
     }
     :is(.settings-page, .summary-box) label { color: var(--sj-text-secondary) !important; }
     :is(.settings-section, .settings-eyebrow, .settings-section h2) { border-color: var(--sj-border-soft) !important; }
-    .settings-section h2 { color: var(--sj-gold-bright) !important; }
-    :is(.left-profile-card, .right-menu-panel, .mobile-top-hud, .mobile-bottom-nav, .mobile-menu-overlay,
-        .mobile-menu-header, .launch-notice, .mobile-char-card, .left-currencies, .next-goal-pin-compact) {
+    .settings-section:not(.settings-danger) h2 { color: var(--sj-gold-bright) !important; }
+    :is(.mobile-top-hud, .mobile-bottom-nav, .mobile-menu-overlay, .mobile-menu-header, .launch-notice, .mobile-char-card) {
       color: var(--sj-text-primary) !important;
       background: var(--sj-surface-low) !important;
       border-color: var(--sj-border-soft) !important;
       border-radius: 0 !important;
       box-shadow: none !important;
     }
-    :is(.left-profile-card, .right-menu-panel) {
-      background: #292626 url("/creator/stormveil/bg.webp") center / cover no-repeat !important;
-      background-blend-mode: multiply !important;
-      &::before { background: none !important; }
-      & :is(div, span, button, a, h3) {
-        text-shadow: none !important;
-        box-shadow: none !important;
-        border-radius: 0 !important;
-        border-color: var(--sj-border-soft) !important;
-      }
-    }
-    .right-menu-panel { background-position: 85% center !important; }
     .mobile-char-card {
       background: linear-gradient(90deg, #140f0dd9, #140f0db0), var(--banner-scene) center 53% / cover !important;
     }
-    :is(.left-profile-avatar, .left-profile-name, .left-currency-value, .mobile-char-name,
-        .mthd-resource, .mobile-menu-title, .right-menu-section h3, .launch-notice a) {
+    :is(.mobile-char-name, .mthd-resource, .mobile-menu-title, .launch-notice a) {
       color: var(--sj-gold-bright) !important;
       text-shadow: none !important;
     }
-    :is(.left-profile-rank, .left-profile-stat, .left-caps-label, .left-currency-label, .right-menu-action-label,
-        .launch-notice p, .mobile-char-sub) { color: var(--sj-text-secondary) !important; }
-    :is(.left-xp-bar-track, .mobile-xp-bar-track, .mthd-bar, .mobile-char-avatar, .mthd-avatar) {
+    :is(.launch-notice p, .mobile-char-sub) { color: var(--sj-text-secondary) !important; }
+    :is(.mobile-xp-bar-track, .mthd-bar, .mobile-char-avatar, .mthd-avatar) {
       border-color: var(--sj-border-soft) !important;
       background-color: var(--sj-surface) !important;
       box-shadow: none !important;
       border-radius: 0 !important;
     }
     .launch-notice { border-left-color: #a8402f !important; }
-    :is(.right-menu-action-icon, .mobile-nav-btn, .mobile-menu-btn, .mobile-menu-close, .mthd-back,
+    :is(.mobile-nav-btn, .mobile-menu-btn, .mobile-menu-close, .mthd-back,
         .right-menu-buttons button, .right-menu-header-row button) {
       background: transparent !important;
       border-radius: 0 !important;
@@ -130,28 +145,50 @@
       filter: none !important;
     }
     :is(.right-menu-buttons button, .mobile-menu-btn) { border-bottom-color: var(--sj-border-faint) !important; }
-    :is(.right-menu-header-row button, .right-menu-buttons button[aria-current="page"],
-        .mobile-nav-btn[aria-current="page"], .mobile-menu-btn[aria-current="page"]) {
+    .right-menu-header-row button {
       border-image: var(--ink-stroke) !important;
       color: var(--sj-gold-bright) !important;
     }
+    :is(.right-menu-buttons button, .mobile-nav-btn, .mobile-menu-btn)[aria-current="page"] {
+      border-image: var(--gold-stroke) !important;
+      color: var(--paper-ink) !important;
+      background: #dabc7b content-box !important;
+      & :is(svg, .mnb-icon) { color: inherit !important; }
+    }
     @media (hover: hover){
-      :is(.mobile-nav-btn, .mobile-menu-btn, .right-menu-buttons button):hover {
-        background-color: var(--sj-surface) !important;
+      :is(.mobile-nav-btn, .mobile-menu-btn, .right-menu-buttons button, .realm-wayfinder):hover:not([aria-current]) {
+        background-color: var(--sj-surface-high) !important;
         color: var(--sj-text-primary) !important;
       }
     }
-    :is(.right-menu-logout, .right-menu-logout .right-menu-action-label) { color: #c4705f !important; }
+    :is(.right-menu-buttons .right-menu-logout, .mobile-menu-btn.danger) { color: #e69a86 !important; }
     .mthd-bar-fill { background: #8a2a1e !important; border-radius: 0 !important; }
     .mthd-bar-chakra .mthd-bar-fill { background: #755930 !important; }
     .mthd-bar-stamina .mthd-bar-fill { background: #455e4a !important; }
-    .mobile-menu-overlay { background: var(--sj-void); }
     :is(.mobile-menu-overlay, .right-menu-panel, .mobile-nav-btn, .mobile-bottom-nav)::before,
     :is(.mobile-menu-overlay, .right-menu-panel, .mobile-nav-btn, .mobile-bottom-nav)::after {
       background: none !important;
       box-shadow: none !important;
     }
-    .mobile-menu-section h3 { color: var(--sj-gold-bright) !important; }
+  }
+
+  .app-shell:not(.screen-start) :is(.right-menu-section h3, .mobile-menu-section h2) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    margin: 0 2px 2px;
+    border: 0;
+    color: var(--sj-gold-bright);
+    font: 700 max(.75rem, 12px)/1.35 var(--font-body) !important;
+    text-transform: uppercase !important;
+    letter-spacing: .11em !important;
+    &::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--sj-border-soft);
+    }
   }
 
   :is(.app-shell:not(.screen-start), .game-alert-card, .ui-modal-card, .item-popup-modal) {
@@ -189,9 +226,15 @@
       text-shadow: none !important;
       box-shadow: none !important;
     }
+    :is(.ui-btn--danger, .settings-danger .danger-button) {
+      color: #ffdbd1 !important;
+      background: #501e19 !important;
+      border-image-source: none !important;
+      border-color: var(--sj-seal-bright) !important;
+    }
     :is(.ui-btn--ghost, .item-action-ghost) {
       background: none !important;
-      border-image: none !important;
+      border-image-source: none !important;
       color: #d0b17b !important;
       text-decoration: underline !important;
       text-underline-offset: .2em;

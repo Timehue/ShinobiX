@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
-import { journeyArea, journeyAreas } from '../../../../shared/first-pact-journey-world';
+import { courierStops, journeyArea, journeyAreas } from '../../../../shared/first-pact-journey-world';
 import historicalAtlas from '../../assets/first-pact/journey/atlas.webp';
 import presentAtlas from '../../assets/Maps/world_map-v2.webp';
 import { JourneyDirections } from './JourneyRouteBook';
@@ -19,7 +19,7 @@ const tracks = [
 const places = [...JOURNEY_ROADS.map(r=>({name:r.town, pin:r.pin, region:r.region})),
     {name:'Tournament City',pin:[459,485],region:'Central basin'}];
 
-type AtlasProps = { journey:JourneyProgress; marked?:AtlasMark; mark:(id?:string)=>void };
+type AtlasProps = { journey:JourneyProgress; marked?:AtlasMark; mark:(id?:string)=>void; courier?:(town:string)=>void; busy?:boolean };
 function DistrictWalks({journey,district,marked,mark}:AtlasProps & {district:number}){
     const open=Array.from(journeyAreas()).filter(a=>a.district===district&&openItinerary(journey,a.id));
     const town=open.find(a=>a.kind==='town'||a.kind==='city');
@@ -38,16 +38,17 @@ function DistrictWalks({journey,district,marked,mark}:AtlasProps & {district:num
     </>;
 }
 
-export function JourneyAtlas({ journey, marked, mark }: AtlasProps) {
-    const current=journeyArea(journey.position.area)!.district;
-    const markedPlace=marked?.area, markedLabel=marked?.site?.name??markedPlace?.name;
+export function JourneyAtlas({ journey, marked, mark, courier, busy }: AtlasProps) {
+    const here=journeyArea(journey.position.area)!, current=here.district;
+    const stops=courierStops(journey);
+    const markedPlace=marked?.area, markedLabel=marked?.animal?.name??marked?.site?.name??markedPlace?.name;
     const [selected,select]=useState(markedPlace?.district??current),[present,setPresent]=useState(false);
     const region=places[selected], road=JOURNEY_ROADS[selected];
     const passed=(i:number)=>journeyHasSeal(journey,i);
     const reached=(i:number)=>i===0||passed(i-1);
     return <>
         <h2>Atlas of the Sunken Court</h2>
-        <div className="journey-atlas-controls" aria-label="Atlas period">
+        <div className="journey-atlas-controls" role="group" aria-label="Atlas period">
             <button aria-pressed={!present} onClick={()=>setPresent(false)}>First Pact era</button>
             <button aria-pressed={present} onClick={()=>setPresent(true)}>Present day</button>
         </div>
@@ -76,6 +77,12 @@ export function JourneyAtlas({ journey, marked, mark }: AtlasProps) {
         <p>{road ? passed(selected)?road.after:reached(selected)?road.before:'Beyond the next crossing.' :
             reached(6)?'The stable yard opens onto the tournament rail. The medic waits on the west side of the green.':'The tournament roof rises above the central basin.'}</p>
         {road&&reached(selected)&&<p>{road.road} · Healer house · {road.keeper}’s shrine</p>}
+        {courier&&stops.length>1&&(()=>{
+            const stop=stops.find(a=>a.district===selected);
+            if(here.kind!=='rest')return <p>Couriers carry travelers between healer houses. Ask at any healer house you have reached.</p>;
+            if(!stop||stop.id===here.id)return <p>The courier leaves from this healer house. Pick another town you have reached.</p>;
+            return <button type="button" disabled={busy} onClick={()=>courier(stop.id)}>Ride with the courier to {places[selected].name}</button>;
+        })()}
         {!present && (reached(selected)||selected===current) && <DistrictWalks key={selected} journey={journey} district={selected} marked={marked} mark={mark}/>}
         </div></div>
     </>;

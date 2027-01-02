@@ -49,7 +49,7 @@ function StoryMoment({ art, alt, variant, beats, doneLabel, onDone, onSkip, pet 
             <div className="asm-grade" />
             {pet}
             <article className="asm-card">
-                <div className="asm-dots" aria-label={`Story beat ${index + 1} of ${beats.length}`}>
+                <div className="asm-dots" role="img" aria-label={`Story beat ${index + 1} of ${beats.length}`}>
                     {beats.map((_, dot) => <i key={dot} className={dot <= index ? "on" : ""} />)}
                 </div>
                 <p className="asm-kicker">{beat.kicker}</p>

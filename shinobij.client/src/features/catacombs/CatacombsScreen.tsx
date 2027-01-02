@@ -11,6 +11,7 @@
  * themed by CATACOMBS_ART_THEME (lib/catacombs-floor.ts).
  */
 import { GameLettering } from "../../components/GameLettering";
+import { BattleResultDialog } from "../../components/BattleResultDialog";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./catacombs.css";
 import { UndergroundSectorTerrain } from "../../components/UndergroundSectorTerrain";
@@ -260,7 +261,7 @@ function CatacombsLobby({ character, creatorCards, onVersionedCharacter, envelop
                                         <button type="submit" disabled={busy || !target.trim()}>Invite</button>
                                     </form>
                                     {suggestions.length > 0 && (
-                                        <div className="catacombs-actions catacombs-invites" aria-label="Clanmates">
+                                        <div className="catacombs-actions catacombs-invites" role="group" aria-label="Clanmates">
                                             {suggestions.map((name) => <button key={name} className="secondary" disabled={busy} onClick={() => invite(name)}>{name}</button>)}
                                         </div>
                                     )}
@@ -617,13 +618,12 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                 <BattleTowerFight character={character} sharedImages={sharedImages} runId={fight.runId} initialSession={fight.session}
                     settleFn={settleFight} settleOnAnyDone resumeFrom="the Catacombs" onExit={closeFight} onLeaveActive={closeFight}
                     renderResult={({ won, settleState, retry, onExit: exit }) => (
-                        <div className="battle-ended-overlay"><div className="card battle-ended-card" role="status">
-                            <h2>{won ? `${bossName} is dead` : "You were knocked out"}</h2>
-                            <p>{settleState === "failed" ? "The outcome could not be saved." : won ? "It stays dead for the whole party."
+                        <BattleResultDialog step={settleState} title={won ? `${bossName} is dead` : "You were knocked out"}>
+                            <p role="status">{settleState === "failed" ? "The outcome could not be saved." : won ? "It stays dead for the whole party."
                                 : `You wake at this floor's stairs in a minute.${fight.mob ? "" : " The boss is whole again."}`}</p>
                             {settleState === "failed" && <button onClick={retry}>Retry</button>}
                             <button disabled={settleState === "pending" || settleState === "idle"} onClick={exit}>Return to the Catacombs</button>
-                        </div></div>
+                        </BattleResultDialog>
                     )} />
             </Suspense>
         )}
@@ -703,7 +703,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                 : mobId ? <p className="catacombs-note" role="status" data-testid="catacombs-mob-caught">{mobName} has caught you. You cannot walk on until the fight is over.</p>
                 : callOpen && !joined && <p className="catacombs-note" role="status">
                     {run.members.find((member) => member.slug === call.by)?.displayName ?? "A teammate"} is calling the party to fight {bossName}.</p>}
-            <div className="hg-viewport" ref={viewportRef} data-scene={scene} style={{ ["--hg-bh" as string]: `${height * tilePx}px` }} aria-label={`Catacombs floor ${position.floor} map`}>
+            <div className="hg-viewport" ref={viewportRef} data-scene={scene} style={{ ["--hg-bh" as string]: `${height * tilePx}px` }} role="group" aria-label={`Catacombs floor ${position.floor} map`}>
                 {zoom}
                 <div key={position.floor} className="hg-board" data-angled="" data-shrine={shrine} data-tile-size={tilePx} data-gamepad-mode="sector" role="grid" aria-label={`Floor ${position.floor} grid`}
                     aria-rowcount={height} aria-colcount={width}

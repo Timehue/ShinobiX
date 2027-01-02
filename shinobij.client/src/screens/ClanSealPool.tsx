@@ -155,6 +155,7 @@ export function ClanSealPool({
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
                     <span className="hint">Donate</span>
                     <input
+                        aria-label="Honor Seals to donate"
                         type="number"
                         min={1}
                         max={remainingToday}
@@ -184,6 +185,7 @@ export function ClanSealPool({
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
                     <span className="hint">Distribute</span>
                     <input
+                        aria-label="Honor Seals to distribute"
                         type="number"
                         min={1}
                         value={distributeAmount}
@@ -192,6 +194,7 @@ export function ClanSealPool({
                     />
                     <span className="hint">to</span>
                     <input
+                        aria-label="Clan member receiving seals"
                         type="text"
                         placeholder="Clan-mate name"
                         value={recipient}

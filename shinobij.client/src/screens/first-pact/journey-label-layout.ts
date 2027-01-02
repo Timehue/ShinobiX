@@ -17,8 +17,8 @@ export function inside(box: Bounds, x: number, y: number) {
 }
 
 /** Use the same rectangle for drawing the inset map and excluding names and taps. */
-export function minimapBounds(width: number, columns: number, rows: number): Bounds {
-    const size = width < 600 ? 94 : 134;
+export function minimapBounds(width: number, columns: number, rows: number, height = Infinity): Bounds {
+    const phone = width < 600, size = Math.min(phone ? 94 : 134, height*(phone ? .2 : .34)*columns/rows);
     return {left:width-size-15, top:9, right:width-9, bottom:15+size*rows/columns};
 }
 

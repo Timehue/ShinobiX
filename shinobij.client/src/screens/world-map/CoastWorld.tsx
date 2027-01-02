@@ -352,11 +352,11 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     }
     if (!world || !layout || !patrolMask) {
         return (
-            <main className="coast-world coast-world--waiting">
+            <section className="coast-world coast-world--waiting">
                 <p role="status">{failed ? "The coast's charts could not be read." : "Reading the coast's charts…"}</p>
                 {failed && <button type="button" onClick={load}>Try again</button>}
                 <button type="button" onClick={() => setScreen("village")}>Return to your village</button>
-            </main>
+            </section>
         );
     }
 

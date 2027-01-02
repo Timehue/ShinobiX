@@ -36,6 +36,8 @@ import { settlePvpTerminalVitals } from './_vitals-settlement.js';
 import { settleTerminalWorldRaid, type TerminalWorldSettlement } from './_terminal-world-raid.js';
 import { pvpWorldBattleSector, settlePvpSectorWarContinuation } from './_sector-war-continuation.js';
 import { settleCoastContestDuel } from '../coast/_land-duel.js';
+import { settleMerchantDuel } from '../world/_merchant-run.js';
+import { settleMessengerDuel } from '../world/_sealed-messenger.js';
 import { damageRuinsForWorldBattle } from '../sector/_ruin-battle-damage.js';
 import type { SectorWarResolutionReceipt } from '../_sector-war-store.js';
 import { cancelUnjoinedClanWarChallenge, settlePvpClanWarContinuation } from '../clan/war/_pvp-settlement.js';
@@ -340,6 +342,15 @@ async function runCommittedPvpTerminalEffects(
     // fighter's settlement is read, so a transient failure usually still lands.
     await settleCoastContestDuel(session).catch(error => console.error('[pvp/terminal] coast contest duel failed', error));
     mark('coast-contest');
+
+    // A duel fought beside the walking merchant, between a player of the
+    // guarding village and one of the raiding village, counts toward his run
+    // (api/world/_merchant-run.ts). Counted once per battle id; never blocks.
+    await settleMerchantDuel(session).catch(error => console.error('[pvp/terminal] merchant run duel failed', error));
+    mark('merchant-run');
+    // The same for a duel beside a courier of the sealed messenger, between a raider and its escort.
+    await settleMessengerDuel(session).catch(error => console.error('[pvp/terminal] sealed messenger duel failed', error));
+    mark('sealed-messenger');
 
     if (isPlayerRankedV2Session(session)) {
         const playerRankedJournal = await confirmPlayerRankedTerminalEffects(kv, session, {

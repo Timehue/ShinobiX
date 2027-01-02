@@ -1,5 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { gameConfirm } from "../components/GameAlert";
+import { gameToast } from "../components/GameToast";
+import { RIFT_CONDITIONS, RIFT_CONDITION_BONUS, isRiftConditionId, riftConditionOfDay, riftConditionRule } from "../../../shared/rift-conditions";
 import { HOLLOW_GATE_KEY_ID } from "../constants/game";
 import { weatherForBiome } from "../data/sectors";
 import type { Character, HollowGateEventConfig, HollowGateShrineRun, VersionedCharacterCommit } from "../types/character";
@@ -170,6 +172,14 @@ export async function enterHollowGateShrineFlow(params: HollowGateEntryParams) {
     const keyLine = keyCost > 0 ? `This consumes 1 Hollow Gate Key (${ownedKeys} owned). Keys are one-time use.` : "Entry is free for this event.";
     const ok = await gameConfirm(`Enter the ${gateName}?\n${floorsLine}\n${keyLine}\nDaily runs: ${runsToday}/${DAILY_HOLLOW_GATE_CAP}.`, { title: gateName, confirmLabel: "Enter", signal: params.signal });
     if (!ok || interrupted()) return;
+    // A rift offers one breach condition a day. Taking it is the player's call; the server seals and judges it.
+    let condition = false;
+    if (eventCfg?.rift) {
+        const offered = RIFT_CONDITIONS.find((entry) => entry.id === riftConditionOfDay(eventCfg.id, Date.now()))!;
+        condition = await gameConfirm(`Today's breach condition: ${offered.name}.\n${riftConditionRule(offered.id, hollowGateRunMaxFloor({ variant }))}\nKept, it adds ${Math.round(RIFT_CONDITION_BONUS * 100)}% Ryō to this rift's report. Broken, the report pays as usual.`,
+            { title: 'Breach condition', confirmLabel: 'Take it on', cancelLabel: 'Go without', signal: params.signal });
+        if (interrupted()) return;
+    }
 
     // Server daily-cap HARD-block (audit #7): with the server-auth flag on, ask the
     // server BEFORE spending the Key — a 'daily-cap' reply (e.g. a backdated reset
@@ -179,7 +189,10 @@ export async function enterHollowGateShrineFlow(params: HollowGateEntryParams) {
     // declares its own depth so settlement matches the shorter run.
     const serverStart = params.relayCode && !variant
         ? await startHollowGateServerRun(character.name, hollowGateRunMaxFloor({ variant }), undefined, undefined, params.relayCode)
-        : await startHollowGateServerRun(character.name, hollowGateRunMaxFloor({ variant }), variant?.id);
+        : await startHollowGateServerRun(character.name, hollowGateRunMaxFloor({ variant }), variant?.id, undefined, undefined, condition);
+    if (serverStart?.riftConditionId && isRiftConditionId(serverStart.riftConditionId)) {
+        gameToast(`Breach condition taken: ${riftConditionRule(serverStart.riftConditionId, hollowGateRunMaxFloor({ variant }))}`, { kind: 'info', duration: 10000 });
+    }
     if (interrupted()) { preserveStartedRun(serverStart); return; }
     if (serverStart?.reason === 'party-unavailable' || serverStart?.reason === 'start-conflict') {
         alert('The party changed or the invitation expired. Check that the host is on floor one with an open seat. No key was spent.');

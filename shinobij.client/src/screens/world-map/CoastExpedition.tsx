@@ -3,6 +3,7 @@
  * Every decision is sent to the server, which holds the run; this view only shows what it answers.
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { BattleResultDialog } from "../../components/BattleResultDialog";
 import type { Character } from "../../types/character";
 import { fetchTowerState, type TowerSession } from "../../lib/towers-api";
 import { setScreenFightActive } from "../../lib/screen-guards";
@@ -183,14 +184,13 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
             <BattleTowerFight character={character} sharedImages={sharedImages} runId={fight.runId} initialSession={fight.session}
                 settleFn={settleFight} settleOnAnyDone resumeFrom={run?.name ?? "the expedition"} onExit={closeFight} onLeaveActive={closeFight}
                 renderResult={({ won, settleState, retry, onExit: exit }) => (
-                    <div className="battle-ended-overlay"><div className="card battle-ended-card" role="status">
-                        <h2>{won ? "You won the fight" : "You were beaten"}</h2>
-                        <p>{settleState === "failed" ? "The outcome could not be saved."
+                    <BattleResultDialog step={settleState} title={won ? "You won the fight" : "You were beaten"}>
+                        <p role="status">{settleState === "failed" ? "The outcome could not be saved."
                             : fight.detour ? (won ? "The freight is through." : "The outriders took the freight. The expedition goes on.")
                             : won ? "Your Spoils are counted." : "The expedition is over. Anything not banked is lost."}</p>
                         {settleState === "failed" && <button type="button" onClick={retry}>Retry</button>}
                         <button type="button" disabled={settleState === "pending" || settleState === "idle"} onClick={exit}>Return to the expedition</button>
-                    </div></div>
+                    </BattleResultDialog>
                 )} />
         </Suspense>;
     }

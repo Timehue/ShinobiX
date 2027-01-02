@@ -25,12 +25,14 @@ import {
     useMemo,
     useRef,
     useState,
+    useSyncExternalStore,
     type CSSProperties,
     type PointerEvent as ReactPointerEvent,
     type ReactNode,
     type TransitionEvent as ReactTransitionEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { containDialogTab } from "../lib/useOverlayFocus";
 import { useBodyScrollLock } from "../lib/useBodyScrollLock";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
 import type { Pet } from "../types/pet";
@@ -54,7 +56,7 @@ import { petWarfrontPortraitSources } from "../lib/pet-battle-anim";
 import { petScenicPortraitImage } from "../lib/pet-scenic-portrait";
 import { PET_VISUAL_QUALITY_PRESETS, petVisualQuality } from "../lib/pet-visual-quality";
 import { playPetSfx, primePetSfx } from "../lib/pet-sfx";
-import { startBattleMusic, stopBattleMusic } from "../lib/pet-music";
+import { getAudioVolume, isAudioMuted, setAudioMuted, startBattleMusic, stopBattleMusic, subscribeAudioMute } from "../lib/pet-music";
 import { buildWarfrontAudioPlan } from "../lib/pet-warfront-spectacle";
 import { warfrontTeamwork } from "../lib/pet-warfront-teamwork";
 import {
@@ -191,7 +193,8 @@ const deploymentLabel = (nodeId: number): string => {
     return `${file} ${depth}`;
 };
 
-function PlacementBoard({ band, deployment, onChange, sharedImages, healthBySlot }: {
+function PlacementBoard({ band, deployment, onChange, sharedImages, healthBySlot, inert }: {
+    inert?: boolean;
     band: Pet[];
     deployment: number[];
     onChange: (next: number[]) => void;
@@ -303,12 +306,13 @@ function PlacementBoard({ band, deployment, onChange, sharedImages, healthBySlot
     return (
         <div
             ref={shellRef}
+            inert={inert}
             className={`wfr-placement-shell${draggingSlot !== null ? " is-dragging" : ""}`}
             onPointerMove={updateDrag}
             onPointerUp={finishDrag}
             onPointerCancel={cancelDrag}
         >
-            <div className="wfr-pet-picker" aria-label="Choose a pet to place">
+            <div className="wfr-pet-picker" role="group" aria-label="Choose a pet to place">
                 {band.map((pet, slot) => (
                     <button
                         key={pet.id}
@@ -331,7 +335,7 @@ function PlacementBoard({ band, deployment, onChange, sharedImages, healthBySlot
                 ))}
             </div>
 
-            <div className="wfr-placement-board" aria-label="Your deployment grid">
+            <div className="wfr-placement-board" role="group" aria-label="Your deployment grid">
                 <div className="wfr-depth-labels" aria-hidden="true">
                     <span>Rear guard</span><span>Forward line</span>
                 </div>
@@ -381,9 +385,12 @@ function DeployPanel({ band, enemyBand, enemyPlan, sharedImages, onBegin, onExit
 }) {
     const [deployment, setDeployment] = useState<number[]>(() => [...WARFRONT_DEFAULT_DEPLOYMENT]);
     const [formation] = useState<number[]>(() => Array.from({ length: RITE_BAND_SIZE }, (_, index) => index));
+    const landscape = useRiteMedia("(orientation: landscape) and (max-height: 560px)");
     const [landscapeInspectAcknowledged, setLandscapeInspectAcknowledged] = useState(false);
     const [landscapeDrawer, setLandscapeDrawer] = useState<"guide" | "scout" | null>(null);
     const problem = useMemo(() => riteBandProblem(band), [band]);
+    const compact = landscape && landscapeInspectAcknowledged;
+    const covered = compact && landscapeDrawer !== null;
     const toggleLandscapeDrawer = (drawer: "guide" | "scout") => {
         setLandscapeDrawer((current) => current === drawer ? null : drawer);
     };
@@ -393,6 +400,14 @@ function DeployPanel({ band, enemyBand, enemyPlan, sharedImages, onBegin, onExit
             className={`wfr-deploy${landscapeInspectAcknowledged ? " is-landscape-compact" : ""}`}
             data-landscape-inspect-state={landscapeInspectAcknowledged ? "acknowledged" : "pending"}
             data-landscape-open-drawer={landscapeDrawer ?? "none"}
+            onKeyDown={(event) => {
+                if (!covered) return;
+                containDialogTab(event);
+                if (event.key === "Escape") {
+                    event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+                    setLandscapeDrawer(null);
+                }
+            }}
         >
             <button
                 type="button"
@@ -409,13 +424,14 @@ function DeployPanel({ band, enemyBand, enemyPlan, sharedImages, onBegin, onExit
             <div
                 id="wfr-deploy-guide"
                 className={`wfr-guide-drawer${landscapeDrawer === "guide" ? " is-open" : ""}`}
-                aria-hidden={landscapeInspectAcknowledged ? landscapeDrawer !== "guide" : undefined}
+                aria-hidden={compact && landscapeDrawer !== "guide"}
+                tabIndex={compact && landscapeDrawer === "guide" ? 0 : undefined}
             >
                 <header className="wfr-deploy-head">
                     <p className="wfr-eyebrow">Beastbound Warfront</p>
                     <h2>Set your formation</h2>
                     <p className="wfr-deploy-copy">
-                        <strong>Starting cells decide first contact.</strong> Stone islands block paths and shots. Sheltered terraces reduce ranged damage; mist obscures fire. Place defenders forward, protect casters, or flank outside. First to {RITE_CLASHES_TO_WIN} clashes wins.
+                        <strong>Starting cells decide first contact.</strong> Stone islands block paths and shots. Sheltered terraces reduce ranged damage. Mist obscures fire. Place defenders forward, protect casters, or flank outside. First to {RITE_CLASHES_TO_WIN} clashes wins.
                     </p>
                 </header>
 
@@ -430,7 +446,8 @@ function DeployPanel({ band, enemyBand, enemyPlan, sharedImages, onBegin, onExit
                 id="wfr-deploy-scout"
                 className={`wfr-scout${landscapeDrawer === "scout" ? " is-open" : ""}`}
                 aria-label="Enemy revealed deployment"
-                aria-hidden={landscapeInspectAcknowledged ? landscapeDrawer !== "scout" : undefined}
+                aria-hidden={compact && landscapeDrawer !== "scout"}
+                tabIndex={compact && landscapeDrawer === "scout" ? 0 : undefined}
             >
                 <h3>Inspect matchup <span>2 starts revealed</span></h3>
                 <div className="wfr-scout-body">
@@ -454,9 +471,11 @@ function DeployPanel({ band, enemyBand, enemyPlan, sharedImages, onBegin, onExit
                     type="button"
                     className="wfr-inspect-ack"
                     aria-label="Acknowledge matchup and position your band"
-                    onClick={() => {
+                    onClick={(event) => {
+                        const panel = event.currentTarget.closest(".wfr-deploy");
                         setLandscapeInspectAcknowledged(true);
                         setLandscapeDrawer(null);
+                        window.requestAnimationFrame(() => panel?.querySelector<HTMLButtonElement>(".wfr-pet-picker button")?.focus());
                     }}
                 >
                     <span>Matchup read</span>
@@ -476,12 +495,12 @@ function DeployPanel({ band, enemyBand, enemyPlan, sharedImages, onBegin, onExit
                 <span>Scout</span>
             </button>
 
-            <PlacementBoard band={band} deployment={deployment} onChange={setDeployment} sharedImages={sharedImages} />
+            <PlacementBoard inert={covered} band={band} deployment={deployment} onChange={setDeployment} sharedImages={sharedImages} />
 
             {problem ? <p className="wfr-problem" role="alert">{problem}</p> : null}
             {preparationError ? <p className="wfr-problem" role="alert">{preparationError}</p> : null}
 
-            <div className="wfr-deploy-actions">
+            <div className="wfr-deploy-actions" inert={covered}>
                 <button type="button" className="wfr-btn-ghost" onClick={onExit}>Withdraw</button>
                 <button
                     type="button"
@@ -506,6 +525,11 @@ function DeployPanel({ band, enemyBand, enemyPlan, sharedImages, onBegin, onExit
 
 // ── Live HUD ────────────────────────────────────────────────────────────────
 
+// A muted game and a game with its volume at zero need different labels.
+function soundLevel() {
+    return isAudioMuted() ? null : getAudioVolume();
+}
+
 /**
  * Eight active health bars and the clock, driven by ONE rAF that writes straight to the
  * DOM. Putting these in React state would re-render the whole match tree 30+
@@ -528,6 +552,9 @@ function ClashHud({ active, clash, blueBand, redBand, clockRef, sharedImages, ro
     const standing = useRef<HTMLSpanElement>(null);
     const clockOut = useRef<HTMLOutputElement>(null);
     const audioProbe = useRef<HTMLButtonElement>(null);
+    const volume = useSyncExternalStore(subscribeAudioMute, soundLevel, () => null);
+    const soundOn = audioArmed && volume !== null;
+    const atZero = soundOn && volume === 0;
     const hud = useRef<HTMLDivElement>(null);
     const tacticBadge = useRef<HTMLElement>(null);
     const teamwork = useMemo(() => warfrontTeamwork(clash.result), [clash]);
@@ -619,16 +646,16 @@ function ClashHud({ active, clash, blueBand, redBand, clockRef, sharedImages, ro
     );
 
     return (
-        <div className="wfr-hud" ref={hud} data-testid="wfr-premium-hud" data-audio-armed={audioArmed ? "true" : "false"}>
+        <div className="wfr-hud" ref={hud} inert={!active} aria-hidden={!active} data-testid="wfr-premium-hud" data-audio-armed={audioArmed ? "true" : "false"}>
             <output ref={clockOut} data-testid="wfr-clock" data-tick="0" hidden />
             {row(clash.blue, blueBand, "player", "Your band")}
             <div className="wfr-hud-center">
                 <span className="wfr-duel-no">BEASTBOUND · CLASH {clash.index + 1}</span>
-                <span className="wfr-rounds" aria-label="Clashes won">
+                <span className="wfr-rounds" role="group" aria-label="Clashes won">
                     <b>{rounds.blue}</b><i>—</i><b>{rounds.red}</b>
                 </span>
                 <span ref={standing} className="wfr-standing" aria-live="polite" aria-atomic="true">{clash.blue.length} vs {clash.red.length} standing</span>
-                <span className="wfr-rule-state" aria-label="Formation combat rules">
+                <span className="wfr-rule-state" role="group" aria-label="Formation combat rules">
                     <strong ref={tacticBadge} data-testid="wfr-teamwork">FORMATION LIVE · 28s VERDICT</strong>
                 </span>
             </div>
@@ -636,14 +663,23 @@ function ClashHud({ active, clash, blueBand, redBand, clockRef, sharedImages, ro
             <button
                 ref={audioProbe}
                 type="button"
-                className={`wfr-sound-gate${audioArmed ? " is-armed" : ""}`}
+                className="wfr-sound-gate"
                 data-testid="wfr-audio-gate"
                 data-rite-audio-events="0"
                 data-rite-audio-overlap-cap="1"
-                onClick={onArmAudio}
-                aria-label={audioArmed ? "Combat sound armed" : "Enable combat sound"}
-                title={audioArmed ? "Combat sound armed" : "Tap to enable combat sound"}
-            >{audioArmed ? "SOUND ON" : "TAP FOR SOUND"}</button>
+                aria-pressed={soundOn}
+                aria-label={atZero ? "Game sound at zero volume" : "Game sound"}
+                title={atZero ? "Raise master volume in Settings" : soundOn ? "Mute game sound" : "Enable game sound"}
+                onClick={() => {
+                    if (soundOn) setAudioMuted(true);
+                    else {
+                        if (volume === null) setAudioMuted(false);
+                        onArmAudio();
+                    }
+                }}
+            >
+                Game sound <span>{soundOn ? atZero ? "0%" : "On" : "Off"}</span>
+            </button>
         </div>
     );
 }
@@ -728,11 +764,14 @@ function ReformPanel({ clash, band, enemyBand, formation, deployment, sharedImag
     const [next, setNext] = useState<number[]>(() => [...deployment]);
     const [reportAcknowledged, setReportAcknowledged] = useState(false);
     const [reportOpen, setReportOpen] = useState(true);
+    // The report sits above the board only on narrow or short screens.
+    const drawer = useRiteMedia("(max-width: 560px), (max-height: 560px)");
+    const covered = drawer && reportOpen;
     const panelRef = useRef<HTMLDivElement>(null);
     const reportTriggerRef = useRef<HTMLButtonElement>(null);
     useEffect(() => {
         if (!automatic) panelRef.current?.focus();
-    }, [automatic]);
+    }, [automatic, drawer]);
     const changed = next.some((node, i) => node !== deployment[i]);
     const changes = band.flatMap((pet, slot) => next[slot] === deployment[slot] ? [] : [{
         pet,
@@ -750,7 +789,7 @@ function ReformPanel({ clash, band, enemyBand, formation, deployment, sharedImag
     const threatPet = report.highestDamageThreat ? enemyBand[report.highestDamageThreat.slot] : null;
     const winnerLabel = report.winner === "player" ? "Your band" : report.winner === "enemy" ? "Their band" : "Draw";
     const reportId = `wfr-reform-report-${clash.index}`;
-    const closeInitialReport = () => {
+    const closeReport = () => {
         setReportAcknowledged(true);
         setReportOpen(false);
         window.requestAnimationFrame(() => reportTriggerRef.current?.focus());
@@ -765,17 +804,26 @@ function ReformPanel({ clash, band, enemyBand, formation, deployment, sharedImag
             aria-label="Tactical report and re-form"
             data-mobile-report-state={reportAcknowledged ? (reportOpen ? "open" : "available") : "required"}
             tabIndex={-1}
-            onKeyDown={(event) => { if (event.key === "Escape" && changed) setNext([...deployment]); }}
+            onKeyDown={(event) => {
+                if (automatic) return;
+                containDialogTab(event);
+                if (event.key === "Escape") {
+                    if (covered && reportAcknowledged) closeReport();
+                    else if (changed) setNext([...deployment]);
+                }
+            }}
         >
             <section
                 id={reportId}
                 className={`wfr-reform-evidence${reportOpen ? " is-open" : ""}`}
                 aria-label={`Clash ${clash.index + 1} tactical report`}
-                aria-hidden={!automatic && reportAcknowledged ? !reportOpen : undefined}
+                tabIndex={covered && !automatic ? 0 : undefined}
+                inert={drawer && !reportOpen}
+                aria-hidden={drawer && !reportOpen}
             >
                 <p className="wfr-eyebrow">Tactical report · Clash {clash.index + 1}</p>
                 <h3>Read. Re-form. Rematch.</h3>
-                <div className="wfr-report-facts" aria-label="Clash details">
+                <div className="wfr-report-facts" role="group" aria-label="Clash details">
                     <span><small>Winner</small><strong>{winnerLabel}</strong></span>
                     <span><small>First KO</small><strong>{firstKoPet?.name ?? "None"}</strong></span>
                     <span><small>Highest damage threat</small><strong>{threatPet ? `${threatPet.name} · ${Math.round(report.highestDamageThreat?.damage ?? 0)}` : "None"}</strong></span>
@@ -794,10 +842,10 @@ function ReformPanel({ clash, band, enemyBand, formation, deployment, sharedImag
                         })}
                     </ul>
                 </section>
-                <p className="wfr-reform-copy">Move any pet to any open cell, or hold this formation. Occupied cells select that pet; they never move a second pet for you.</p>
-                <p className="wfr-no-prediction">No outcome prediction. Locking seals your formation; the rematch decides the result.</p>
+                <p className="wfr-reform-copy">Move a pet to an open cell or keep your formation. Select an occupied cell to choose that pet.</p>
+                <p className="wfr-no-prediction">No outcome prediction. Lock your formation to start the rematch.</p>
                 {!automatic ? (
-                    <button type="button" className="wfr-report-ack" aria-label="Report read, re-form band" onClick={closeInitialReport}>
+                    <button type="button" className="wfr-report-ack" aria-label="Report read, re-form band" onClick={closeReport}>
                         <span>Report read</span>
                         <strong>Re-form band</strong>
                     </button>
@@ -831,10 +879,11 @@ function ReformPanel({ clash, band, enemyBand, formation, deployment, sharedImag
                         onChange={setNext}
                         sharedImages={sharedImages}
                         healthBySlot={healthBySlot}
+                        inert={covered}
                     />
-                    <div className="wfr-reform-footer">
+                    <div className="wfr-reform-footer" inert={covered}>
                         {preparationError ? <p className="wfr-problem" role="alert">This formation could not be prepared. Hold the line you just fought to continue the match, or change it and lock again.</p> : null}
-                        <output className="wfr-formation-diff" aria-live="polite">
+                        <output className="wfr-formation-diff" aria-live="polite" tabIndex={drawer && changed ? 0 : undefined}>
                             <span>Changes vs previous formation</span>
                             {changes.length ? changes.map((entry) => <strong key={entry.pet.id}>{entry.pet.name}: {entry.from} → {entry.to}</strong>) : <strong>No changes. Holding the line.</strong>}
                         </output>
@@ -857,19 +906,19 @@ function ReformPanel({ clash, band, enemyBand, formation, deployment, sharedImag
 
 // ── Match ───────────────────────────────────────────────────────────────────
 
-function useReducedMotionPreference(): boolean {
-    const [reduced, setReduced] = useState(
-        () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+function useRiteMedia(query: string): boolean {
+    const [matches, setMatches] = useState(
+        () => typeof window !== "undefined" && Boolean(window.matchMedia?.(query).matches),
     );
     useEffect(() => {
         if (typeof window === "undefined" || !window.matchMedia) return;
-        const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-        const sync = () => setReduced(media.matches);
+        const media = window.matchMedia(query);
+        const sync = () => setMatches(media.matches);
         sync();
         media.addEventListener?.("change", sync);
         return () => media.removeEventListener?.("change", sync);
-    }, []);
-    return reduced;
+    }, [query]);
+    return matches;
 }
 
 export const PetWarfrontRite = withPetSceneRecall(PetWarfrontRiteView, ['onExit']);
@@ -908,7 +957,7 @@ function WarfrontRiteMatch({
         if (compactTouch && !explicitQaOverride && requested.id !== "low") return PET_VISUAL_QUALITY_PRESETS.low;
         return requested;
     }, []);
-    const reducedMotion = useReducedMotionPreference();
+    const reducedMotion = useRiteMedia("(prefers-reduced-motion: reduce)");
     const effectivePlaybackRate = useMemo(() => {
         const requested = Math.max(0.1, Math.min(30, playbackRate));
         if (typeof window === "undefined") return Math.min(1, requested);

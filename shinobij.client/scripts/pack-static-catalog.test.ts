@@ -5,12 +5,16 @@ import test from 'node:test';
 import ts from 'typescript';
 import { CHRONICLE_LEGACY_SOURCES } from '../../shared/legacy-card-sources';
 import { hollowRifts, hollowRiftById } from '../src/data/hollow-rifts';
+import { CARAVAN_EVENTS } from '../../shared/sunscar/caravan-events';
+import { ECHOES_OPPONENTS } from '../src/data/echoes-of-war';
 import { packStaticCatalog } from './pack-static-catalog.mjs';
 
 test('packed lazy catalogs preserve all content, identifiers, functions and future fields', async () => {
     for (const [path, name, value] of [
         ['../../shared/legacy-card-sources.ts', 'CHRONICLE_LEGACY_SOURCES', CHRONICLE_LEGACY_SOURCES],
         ['../src/data/hollow-rifts.ts', 'hollowRifts', hollowRifts],
+        ['../../shared/sunscar/caravan-events.ts', 'CARAVAN_EVENTS', CARAVAN_EVENTS],
+        ['../src/data/echoes-of-war.ts', 'ECHOES_OPPONENTS', ECHOES_OPPONENTS],
     ] as const) {
         const source = readFileSync(new URL(path, import.meta.url), 'utf8');
         const delivered = packStaticCatalog(source, name, value);

@@ -1,5 +1,6 @@
-import { nearestWalkableTile, sectorWalkMask, tileNeighbors, walkableInMask } from './sector-walk-mask';
+import { isWalkableTile, nearestWalkableTile, sectorWalkMask, tileNeighbors, walkableInMask } from './sector-walk-mask';
 import { lifeStandingTiles } from './sector-life-standing';
+import { worldCanvasHiddenTile, worldCanvasShadedTile } from './world-canvas-hidden';
 import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts';
 import { sectorArtKey } from './sector-geo';
 /** Shared, reciprocal overworld road topology used by client and server. */
@@ -286,17 +287,32 @@ export function arrivalTileFromOrigin(origin: number, destination: number): numb
  * no `homeSector`, or an unknown sector — and callers fall back to the centre.
  *
  * Sector 0 is the inside of the traveller's own village. `homeSector` is that
- * village's outskirts: stepping out into it lands at the gate, and a trip to
+ * village's outskirts: stepping out into it lands on the road below the gate, and a trip to
  * anywhere else arrives from that side, like a trip that began in the outskirts.
  */
 export function travelArrivalTile(origin: number, destination: number, obstaclesEnabled = true, homeSector?: number): number | null {
     const village = obstaclesEnabled ? SECTOR_FLOOR_LAYOUTS[sectorArtKey(destination)]?.village : undefined;
     if (origin === 0 && homeSector !== undefined && homeSector !== destination) origin = homeSector;
-    if (origin === 0 && village) return arrivalStandTile(destination, village.approach);
+    if (origin === 0 && village) return gateRoadTile(destination, village.approach);
     const road = sectorExits(origin).find((exit) => exit.destinationSector === destination);
     const tile = road ? road.destinationTile : arrivalTileFromOrigin(origin, destination);
     if (tile === null && !sectorWalkMask(destination, obstaclesEnabled)) return null;
     return arrivalStandTile(destination, tile ?? 78, obstaclesEnabled);
+}
+
+/**
+ * Where a player walking out of a village appears: the first clear tile straight
+ * down the road from the painted gate. A guide rests on the gate tile itself, and
+ * the usual step off a resident goes sideways, which left the player beside the
+ * gate instead of in front of it.
+ */
+function gateRoadTile(sector: number, gate: number): number {
+    const residents = lifeStandingTiles(sector);
+    for (const tile of [gate, gate + 12, gate + 24]) {
+        if (isWalkableTile(sector, tile) && !residents.includes(tile)
+            && !worldCanvasHiddenTile(sector, tile) && !worldCanvasShadedTile(sector, tile)) return tile;
+    }
+    return arrivalStandTile(sector, gate);
 }
 
 /**
@@ -312,8 +328,23 @@ export function travelArrivalTile(origin: number, destination: number, obstacles
  * it. Pure and shared: the server seals this tile and the client draws it.
  */
 export function arrivalStandTile(sector: number, tile: number, obstaclesEnabled = true): number {
-    const start = nearestWalkableTile(sector, tile, obstaclesEnabled), taken = lifeStandingTiles(sector);
-    if (!taken.includes(start)) return start;
+    const start = nearestWalkableTile(sector, tile, obstaclesEnabled), residents = lifeStandingTiles(sector);
+    // A tile the world painting's houses, trees or walls cover is not somewhere to arrive either:
+    // the player would appear behind a roof. Prefer clear ground, then merely shaded ground, but
+    // only within two steps, so a gate mouth under painted walls never sends the player across
+    // the sector. Residents still count as neighbours below.
+    if (obstaclesEnabled) {
+        const all = Array.from({ length: 144 }, (_, t) => t);
+        for (const covered of [worldCanvasShadedTile, worldCanvasHiddenTile]) {
+            const near = standOff(sector, start, residents, [...residents, ...all.filter((t) => covered(sector, t))], obstaclesEnabled);
+            if (near.steps <= 2) return near.tile;
+        }
+    }
+    return standOff(sector, start, residents, residents, obstaclesEnabled).tile;
+}
+
+function standOff(sector: number, start: number, residents: readonly number[], taken: readonly number[], obstaclesEnabled: boolean): { tile: number; steps: number } {
+    if (!taken.includes(start)) return { tile: start, steps: 0 };
     const mask = sectorWalkMask(sector, obstaclesEnabled), steps = new Map([[start, 0]]), queue = [start];
     const depth = (t: number) => Math.min(t % 12, 11 - t % 12, Math.floor(t / 12), 11 - Math.floor(t / 12));
     let best = start, score = Infinity;
@@ -321,12 +352,12 @@ export function arrivalStandTile(sector: number, tile: number, obstaclesEnabled 
         const step = steps.get(at)!;
         if (!taken.includes(at) && depth(at) > 0) {
             const value = step * 10 + Math.abs(depth(at) - depth(start)) * 3
-                + taken.filter((t) => Math.max(Math.abs(t % 12 - at % 12), Math.abs(Math.floor(t / 12) - Math.floor(at / 12))) <= 1).length;
+                + residents.filter((t) => Math.max(Math.abs(t % 12 - at % 12), Math.abs(Math.floor(t / 12) - Math.floor(at / 12))) <= 1).length;
             if (value < score) { best = at; score = value; }
         }
         for (const next of tileNeighbors(at)) if (walkableInMask(mask, next) && !steps.has(next)) { steps.set(next, step + 1); queue.push(next); }
     }
-    return best;
+    return { tile: best, steps: best === start ? 0 : steps.get(best)! };
 }
 
 /** `inwardTile` applied `steps` times, stopping early at the far edge. */

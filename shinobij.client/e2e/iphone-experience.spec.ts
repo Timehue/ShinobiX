@@ -14,7 +14,9 @@ test('iPhone install instructions are discoverable before signing in', async ({ 
     await expect(guide).toContainText('Add to Home Screen');
     await expect(guide).toContainText('Open as Web App');
     await expect(guide).toContainText('guest shinobi');
-    await expect(guide.locator('a')).toHaveAttribute('href', 'https://shinobijourney.com/');
+    const site = guide.locator('a');
+    await expect(site).toHaveAttribute('href', 'https://shinobijourney.com/');
+    expect(await site.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
 
@@ -24,6 +26,9 @@ test('Settings keeps installation help reachable and recognises Apple Home Scree
     const guide = page.locator('.iphone-install-guide');
     await guide.locator('summary').click();
     await expect(guide).toContainText('Add to Home Screen');
+    const site = guide.locator('a');
+    await expect(site).toBeVisible();
+    expect(await site.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
     await page.screenshot({ path: testInfo.outputPath('settings.png'), scale: 'css' });
     if (testInfo.project.name === 'android-parity') return;
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));

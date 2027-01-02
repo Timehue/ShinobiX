@@ -20,13 +20,25 @@ import { EmptyState } from "../components/ui/EmptyState";
 // and destination artwork instead of repeating the same chrome glyphs.
 import { GameIcon } from "../components/icons/GameIcon";
 import { GameArtIcon } from "../components/GameArtIcon";
+import { MerchantRunCard } from "../components/MerchantRunCard";
+import { WorldEventOutlook } from "../components/WorldEventOutlook";
+import { SmugglerRunCard } from "../components/SmugglerRunCard";
+import { ManhuntCard } from "../components/ManhuntCard";
+import { InfiltrationCard } from "../components/InfiltrationCard";
+import { SealedMessengerCard } from "../components/SealedMessengerCard";
+import { BanditHoldoutCard } from "../components/BanditHoldoutCard";
+import { BeastMigrationCard } from "../components/BeastMigrationCard";
+import { WanderingMasterCard } from "../components/WanderingMasterCard";
+import { RiftSurgeCard } from "../components/RiftSurgeCard";
+import { WeeklyOperationCard } from "../components/WeeklyOperationCard";
+import { GiPadlock } from "../components/icons/LightweightGameIcons";
 import { rewardSummary, statPointNote } from "../lib/currency";
 import { ClaimImpactNotice } from "../components/ClaimImpactNotice";
 import { GrowthRewardGuide } from "../components/GrowthRewardGuide";
 import { boostAmount, getMissionRewardBonus } from "../lib/village-upgrades";
 import { dailyMissionsCompleted, hasDailyMissionSlot } from "../lib/character-progress";
 import { getActiveAuraSphereBonuses } from "../lib/aura-sphere";
-import { builtinFetchMissions, fieldMissionNextAction, mergeBuiltinMissions, missionRaidProgressKey, missionRaidRequirement, sortFieldMissions } from "../data/missions";
+import { builtinFetchMissions, fieldMissionNextAction, fieldMissionNotice, fieldMissionSteps, mergeBuiltinMissions, missionRaidProgressKey, missionRaidRequirement, sortFieldMissions } from "../data/missions";
 import { COMBAT_MISSIONS, type CombatMission } from "../data/combat-missions";
 
 import { postClaimMission, applyServerMissionReward, claimReasonMessage, claimHttpFailureMessage } from "../lib/claim-mission";
@@ -57,10 +69,13 @@ import missionHallArt from "../assets/facilities/mission-hall.webp";
 import { sectorName, sectorRegionLabel } from "../../../shared/sector-geo";
 import { recoverBoardImage, sectorFloorImage, sectorFloorThumb } from "../lib/sector-floor-layout";
 import { artBackdropStyle } from "../lib/card-art-backdrop";
+import { battlefieldAiSprite } from "../lib/battlefield-actor-art";
 import "../styles/art-backdrop.css";
 import { handleHorizontalTabKeyDown } from "../lib/tab-keyboard";
 import { useFirstContractMissionTab } from "../lib/use-first-contract-mission-tab";
 import { ScreenHint } from "../components/ScreenHint";
+import { FieldQuickWork } from "../components/FieldQuickWork";
+import { useWorldPayouts } from "../lib/world-mode-store";
 import { companionCoachName, firstFightLessonForMission } from "../lib/first-fight-coach";
 const QuestLinesPanel = lazy(() => import("../components/QuestLinesPanel"));
 
@@ -109,6 +124,7 @@ export function Missions({
     savedBloodlines?: SavedBloodline[];
     creatorJutsus?: Jutsu[];
 }) {
+    useWorldPayouts(character.name, onVersionedCharacter);
     const onVersionedCharacterRef = useRef(onVersionedCharacter);
     useLayoutEffect(() => { onVersionedCharacterRef.current = onVersionedCharacter; }, [onVersionedCharacter]);
     // Live only while a claim cooldown runs. The hall's other render-time clock
@@ -380,8 +396,7 @@ export function Missions({
                 return alert("That contract was already claimed today. The Mission Hall refreshed your ledger instead of accepting it again.");
             }
             if (!result.state) return alert("The Mission Hall did not issue an active run. Reopen the board before attempting this contract.");
-            const raidReq = missionRaidRequirement(mission);
-            alert(`${mission.name} accepted. Explore Sector ${mission.targetSector} ${mission.exploreCount} times${raidReq > 0 ? ` and raid a guard at any of the other three villages ${raidReq} time(s)` : ""}. Claim the reward at the Mission Hall.`);
+            alert(fieldMissionNotice(mission));
         } finally {
             setFieldTrailPending(null);
         }
@@ -411,8 +426,7 @@ export function Missions({
         const progress = missionProgress[mission.id] ?? 0;
         const raidReq = missionRaidRequirement(mission);
         const raidProgress = missionProgress[missionRaidProgressKey(mission.id)] ?? 0;
-        if (progress < mission.exploreCount) return alert(`Explore Sector ${mission.targetSector} ${mission.exploreCount - progress} more time(s).`);
-        if (raidProgress < raidReq) return alert(`Raid one of the other three villages ${raidReq - raidProgress} more time(s).`);
+        if (progress < mission.exploreCount || raidProgress < raidReq) return alert(fieldMissionSteps(mission, progress, raidProgress));
         if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
         const result = await postClaimMission(character.name, "field", mission.id);
         if (result === null) return alert("Could not reach the server. Try again.");
@@ -451,11 +465,7 @@ export function Missions({
                     [mission.id]: Math.min(mission.exploreCount, Math.max(0, exploreCount)),
                     [missionRaidProgressKey(mission.id)]: Math.min(raidReq, Math.max(0, raidCount)),
                 }));
-                const exploresLeft = Math.max(0, mission.exploreCount - exploreCount);
-                const raidsLeft = Math.max(0, raidReq - raidCount);
-                return alert(
-                    `The Mission Hall only logged ${exploreCount}/${mission.exploreCount} sweeps${raidReq > 0 ? ` and ${raidCount}/${raidReq} village raids` : ""} for this contract, so it can't be paid yet. Your board has been corrected. Explore Sector ${mission.targetSector} ${exploresLeft} more time(s)${raidsLeft > 0 ? ` and raid one of the other three villages ${raidsLeft} more time(s)` : ""} to finish it.`,
-                );
+                return alert(fieldMissionNotice(mission, result.serverProgress));
             }
             return alert(claimReasonMessage(result.reason, result));
         }
@@ -579,7 +589,7 @@ export function Missions({
                 <button id="mission-tab-combat" type="button" role="tab" aria-controls="mission-tab-panel" aria-selected={activeMissionTab === "combat"} tabIndex={activeMissionTab === "combat" ? 0 : -1} data-tab="combat" className={activeMissionTab === "combat" ? "active" : ""} onKeyDown={handleHorizontalTabKeyDown} onClick={() => setActiveMissionTab("combat")}>
                     <span className="mh-tab-index" aria-hidden="true">{hasProfession ? "02" : "01"}</span>
                     <GameIcon className="mh-tab-icon" name="sword" size={23} />
-                    <span className="mh-tab-label">Combat{pendingCombatClaims > 0 && <span className="mh-tab-alert" aria-label={`${pendingCombatClaims} reward${pendingCombatClaims === 1 ? "" : "s"} ready to claim`}>•</span>}</span>
+                    <span className="mh-tab-label">Combat{pendingCombatClaims > 0 && <span className="mh-tab-alert" role="img" aria-label={`${pendingCombatClaims} reward${pendingCombatClaims === 1 ? "" : "s"} ready to claim`}>•</span>}</span>
                 </button>
                 <button id="mission-tab-field" type="button" role="tab" aria-controls="mission-tab-panel" aria-selected={activeMissionTab === "field"} tabIndex={activeMissionTab === "field" ? 0 : -1} data-tab="field" className={activeMissionTab === "field" ? "active" : ""} onKeyDown={handleHorizontalTabKeyDown} onClick={() => setActiveMissionTab("field")}>
                     <span className="mh-tab-index" aria-hidden="true">{hasProfession ? "03" : "02"}</span>
@@ -588,13 +598,13 @@ export function Missions({
                 </button>
                 <button id="mission-tab-weekly" type="button" role="tab" aria-controls="mission-tab-panel" aria-selected={activeMissionTab === "weekly"} tabIndex={activeMissionTab === "weekly" ? 0 : -1} data-tab="weekly" className={activeMissionTab === "weekly" ? "active" : ""} onKeyDown={handleHorizontalTabKeyDown} onClick={() => setActiveMissionTab("weekly")}>
                     <span className="mh-tab-index" aria-hidden="true">{hasProfession ? "04" : "03"}</span>
-                    <GameIcon className="mh-tab-icon" name="clock" size={23} />
+                    <GameArtIcon className="mh-tab-icon" kind="mission" size={23} />
                     <span className="mh-tab-label">Weekly</span>
                 </button>
                 <button id="mission-tab-wandering" type="button" role="tab" aria-controls="mission-tab-panel" aria-selected={activeMissionTab === "wandering"} tabIndex={activeMissionTab === "wandering" ? 0 : -1} data-tab="world" className={activeMissionTab === "wandering" ? "active" : ""} onKeyDown={handleHorizontalTabKeyDown} onClick={() => setActiveMissionTab("wandering")}>
                     <span className="mh-tab-index" aria-hidden="true">{hasProfession ? "05" : "04"}</span>
                     <GameIcon className="mh-tab-icon" name="map" size={23} />
-                    <span className="mh-tab-label">World{(hasWanderingQuest || activeRift) && <span className="mh-tab-alert" aria-label="Active world mission">•</span>}</span>
+                    <span className="mh-tab-label">World{(hasWanderingQuest || activeRift) && <span className="mh-tab-alert" role="img" aria-label="Active world mission">•</span>}</span>
                 </button>
             </div>
 
@@ -611,6 +621,7 @@ export function Missions({
             )}
 
             {/* -- Weekly Board tab -- */}
+            {activeMissionTab === "weekly" && <WeeklyOperationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />}
             {activeMissionTab === "weekly" && (
                 <WeeklyBoard character={character} updateCharacter={updateCharacter} />
             )}
@@ -630,6 +641,7 @@ export function Missions({
                 <div className="mh-combat-grid">
                     {COMBAT_MISSIONS.map((mission) => {
                         const ai = creatorAis.find((c) => c.id === mission.aiProfileId);
+                        const portrait = ai?.image || battlefieldAiSprite(mission.aiProfileId, sharedImages);
                         const locked = character.level < mission.min;
                         const claimable = (character.pendingCombatMissionClaims ?? []).includes(mission.key);
                         const recommended = showRookieOrders && mission.key === "combat-e-drill" && !claimable;
@@ -638,15 +650,15 @@ export function Missions({
                                 <div className="mh-combat-rank" style={{ background: rankColor[mission.rank + " Rank"] ?? "var(--slate-600)" }}>
                                     {mission.rank}-Rank
                                 </div>
-                                {recommended && <span className="mh-recommended-badge">Recommended First Mission</span>}
-                                <div className="mh-combat-avatar art-backdrop" style={artBackdropStyle(ai?.image)}>
-                                    {ai?.image
-                                        ? <img className="art-backdrop-feather" src={ai.image} alt={ai.name} />
+                                <div className="mh-combat-avatar art-backdrop" style={artBackdropStyle(portrait)}>
+                                    {portrait
+                                        ? <img className="art-backdrop-feather" src={portrait} alt={ai?.name ?? ""} decoding="async" />
                                         : <GameArtIcon kind="attack" size={64} />}
                                 </div>
                                 <div className="mh-combat-body">
                                     <strong className="mh-combat-name">{mission.name}</strong>
                                     <span className="mh-combat-enemy">{ai?.name ?? "Unknown Enemy"}</span>
+                                    {recommended && <span className="mh-recommended-badge">Recommended First Mission</span>}
                                     {mission.brief && <small className="mh-combat-purpose">{claimable ? mission.closure : mission.brief}</small>}
                                     <div className="mh-combat-tags">
                                         {claimable
@@ -666,7 +678,7 @@ export function Missions({
                                     >
                                         <span className="mh-combat-btn-label">{claimingKey === `combat:${mission.key}` ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : <><GameArtIcon kind="ryo" size={16} /> Claim reward</>}</span>
                                         {/* The label is sr-only under 700px, where the button collapses to a
-                                            44px glyph column. A check instead of the ordinary chevron is the
+                                            48px glyph column. A check in place of the ordinary chevron is the
                                             only thing separating "collect" from "go" at that width. */}
                                         <span className="mh-combat-btn-arrow" aria-hidden="true">✓</span>
                                     </button>
@@ -676,7 +688,7 @@ export function Missions({
                                         onClick={() => startMissionBattle(mission)}
                                     >
                                         <span className="mh-combat-btn-label">{locked ? `Lv ${mission.min} required` : startingCombat === mission.key ? "Starting…" : "Begin mission"}</span>
-                                        <span className="mh-combat-btn-arrow" aria-hidden="true">›</span>
+                                        <span className="mh-combat-btn-arrow" aria-hidden="true">{locked ? <GiPadlock size={23} /> : "›"}</span>
                                     </button>}</SharedClockLeaf>
                             </div>
                         );
@@ -692,13 +704,19 @@ export function Missions({
                     <div>
                         <span className="mh-field-eyebrow">Open operations</span>
                         <h3 className="mh-section-title">Field Missions</h3>
-                        <p>Each contract now shows the exact territory you will enter before you accept it.</p>
+                        <p>These assignments are played out in the world. What you choose on the way decides how each one ends and what it pays.</p>
                     </div>
-                    <span className="mh-field-sort">Rank order · D → C → B → A → S</span>
+                </div>
+                <div className="mh-mode-grid">
+                    {/* The smuggler's run: a load carried on foot, with a choice at every crossing. */}
+                    <SmugglerRunCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <ManhuntCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <InfiltrationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
                 </div>
                 {sortedFieldMissions.length === 0
                     ? <EmptyState icon={<span aria-hidden="true">—</span>}>No field missions posted yet.</EmptyState>
-                    : <div className="mh-field-grid">
+                    : <FieldQuickWork startOpen={(showRookieOrders && !acceptedMissionIds.includes("fetch-d-supply-trail")) || sortedFieldMissions.some((mission) => acceptedMissionIds.includes(mission.id))}>
+                    <div className="mh-field-grid">
                         {sortedFieldMissions.map((mission) => {
                             const accepted = acceptedMissionIds.includes(mission.id);
                             const progress = missionProgress[mission.id] ?? 0;
@@ -743,8 +761,7 @@ export function Missions({
                                         </div>
                                         {recommended && <span className="mh-recommended-badge">Recommended First Field Mission</span>}
                                         <p className="mh-field-description">{mission.description}</p>
-                                        {recommended && <p className="mh-field-next-step">Explore Sector 18 three times. Then travel to one of the other three villages and raid its guard from the outskirts. Claim your reward here.</p>}
-                                        <div className="mh-field-objectives" aria-label="Mission objectives">
+                                        <div className="mh-field-objectives" role="group" aria-label="Mission objectives">
                                             <span><small>Explore</small><strong>×{mission.exploreCount}</strong></span>
                                             {raidReq > 0 && <span><small>Raid</small><strong>×{raidReq}</strong></span>}
                                         </div>
@@ -769,7 +786,7 @@ export function Missions({
                                             <SharedClockLeaf>{() => !accepted
                                                 ? <button className="mh-field-primary-action" disabled={fieldTrailPending !== null || locked || !hasDailyMissionSlot(character)} onClick={() => { void acceptFetchMission(mission); }}>
                                                     <span className="mh-field-primary-label">{locked ? `Level ${mission.levelReq} required` : !hasDailyMissionSlot(character) ? "Daily limit reached" : "Accept mission"}</span>
-                                                    <span className="mh-field-primary-arrow" aria-hidden="true">›</span>
+                                                    <span className="mh-field-primary-arrow" aria-hidden="true">{locked ? <GiPadlock size={23} /> : "›"}</span>
                                                 </button>
                                                 : complete
                                                     ? <button
@@ -778,7 +795,7 @@ export function Missions({
                                                         onClick={() => { void runClaim(`field:${mission.id}`, () => claimFetchMission(mission)); }}
                                                     >
                                                         <span className="mh-field-primary-label">{claimingKey === `field:${mission.id}` ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim reward"}</span>
-                                                        {/* Same 44px mobile collapse as the combat card: the label and
+                                                        {/* Same 48px mobile collapse as the combat card: the label and
                                                             the "Ready to claim" pill are both hidden under 700px, so the
                                                             glyph carries the difference between "collect" and "go". */}
                                                         <span className="mh-field-primary-arrow" aria-hidden="true">✓</span>
@@ -797,11 +814,13 @@ export function Missions({
                                             )}
                                         </div>
                                     </div>
+                                    {recommended && <p className="mh-field-next-step mh-field-next-step-mobile">Explore Sector {mission.targetSector} {mission.exploreCount} times. Win a guard raid from another village’s outskirts. Claim your reward here.</p>}
                                     {accepted && <p className="mh-field-next-step mh-field-next-step-mobile"><strong>Next:</strong> {nextAction.instruction}</p>}
                                 </article>
                             );
                         })}
                     </div>
+                    </FieldQuickWork>
                 }
             </section>
             )}
@@ -812,9 +831,20 @@ export function Missions({
                 <h3 className="mh-section-title">World Quests</h3>
                 <p className="hint">Use <strong>Find people</strong> on the World Map to travel to a contact. Open <strong>Sector Info</strong> to talk, start an epic fight or claim an epic reward. For a Hollow Gate rift, enter the marked sector.</p>
                 {!hasWanderingQuest && !activeRift && <p className="hint">Talk to a local sage for an errand or look up a named contact for a longer quest.</p>}
+                <WorldEventOutlook />
+                <div className="mh-mode-grid">
+                    {/* The merchant is on a clock, so he goes above the long quest lines, not under them. */}
+                    <MerchantRunCard playerName={character.name} village={character.village} />
+                    <SealedMessengerCard playerName={character.name} />
+                    <WanderingMasterCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <BeastMigrationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <BanditHoldoutCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <RiftSurgeCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                </div>
                 {/* Quest lines: the long one-time quests that open the crossing (level 75 or higher). */}
                 {character.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><QuestLinesPanel playerName={character.name} mode="journal" sector={null} onVersionedCharacter={onVersionedCharacter} character={character} sharedImages={sharedImages} /></Suspense>}
 
+                <div className="mh-mode-grid">
                 {activeRift && (
                     <div className="mh-fetch-card">
                         <div className="mh-fetch-info">
@@ -883,6 +913,7 @@ export function Missions({
                         </div>
                     );
                 })()}
+                </div>
 
                 <div style={{ marginTop: 12 }}>
                     <button onClick={() => setScreen("worldMap")}>Go to the World Map</button>

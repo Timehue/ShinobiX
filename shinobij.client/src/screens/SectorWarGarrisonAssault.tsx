@@ -21,6 +21,7 @@
  * assault (garrisonMountPlan).
  */
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { BattleResultDialog } from "../components/BattleResultDialog";
 import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import type { VersionedCharacterCommit } from "../types/character";
@@ -144,25 +145,18 @@ export function SectorWarGarrisonAssault({
                 settleFn={settleGarrison}
                 settleOnAnyDone
                 renderResult={({ settleState, retry }) => (
-                    <div className="battle-ended-overlay">
-                        <div className="card battle-ended-card">
-                            {settleState === "failed" ? (
-                                <>
-                                    <h2>Report Failed</h2>
-                                    <p>The assault finished, but its result couldn&apos;t be loaded. Retry, or leave. The server records a finished assault on its own, and your next assault on this sector shows it.</p>
-                                    <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                                        <button className="start-primary-btn" onClick={retry}>Retry</button>
-                                        <button onClick={backToWarMap}>Leave</button>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <h2>Assault Resolved</h2>
-                                    <p>Reporting the outcome to the sector war…</p>
-                                </>
-                            )}
-                        </div>
-                    </div>
+                    <BattleResultDialog step={settleState}
+                        title={settleState === "failed" ? "Report Failed" : "Assault Resolved"}>
+                        {settleState === "failed" ? (
+                            <>
+                                <p role="status">The assault finished, but its result couldn&apos;t be loaded. Retry, or leave. The server records a finished assault on its own, and your next assault on this sector shows it.</p>
+                                <button onClick={retry}>Retry</button>
+                                <button onClick={backToWarMap}>Leave</button>
+                            </>
+                        ) : (
+                            <p role="status">Reporting the outcome to the sector war…</p>
+                        )}
+                    </BattleResultDialog>
                 )}
             />
         );

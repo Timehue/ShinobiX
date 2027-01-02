@@ -28,7 +28,7 @@ export default function StairHouses({ site, avatar, character, creatorItems, onV
         else { setPlace("Street"); setCounterTile(undefined); }
     };
     useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [place, atCounter]);
-    return <main className="stair-houses" aria-label={site.name}>
+    return <section className="stair-houses" aria-label={site.name}>
         <header className="stairs-header">
             <div><small>{outdoors ? "Saltstair Landing · Sector 105" : site.name}</small>
                 <h2 tabIndex={-1} ref={heading}>{outdoors ? site.name : place}</h2></div>
@@ -53,6 +53,6 @@ export default function StairHouses({ site, avatar, character, creatorItems, onV
                         <li key={resident.label}>{resident.label}</li>)}</ul></details>
                 </section>}</>}
         </Suspense>
-    </main>;
+    </section>;
 }
 

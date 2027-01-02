@@ -5,6 +5,7 @@ import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { openLandingLogin } from './helpers/landing-navigation';
 import type { StoryContentPayload } from '../src/lib/story-content-contract';
 import { awakeningLv2VnEvent } from '../src/data/vn-events';
+import { STARTER_PETS } from '../src/data/starter-pets';
 import { splitDialogueLine } from '../src/lib/vn';
 
 // Creator content as it is actually stored: verbatim rows from the live admin2
@@ -126,6 +127,50 @@ test('a custom Creator VN plays with its speakers, variables and branches while 
     await expect.poll(reads).toBeGreaterThan(1);
     await expect(page.locator('.app-shell')).toContainText('Events: 0');
     await expect(page.locator('body')).not.toContainText(String((adminOnly.dialogue as string[])[1]));
+});
+
+test('a story companion challenge keeps both actions in reach and returns to the map', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Preview the local event in its creator slot. No public event or reward is needed.
+    const account = 'Admin2';
+    const save = uiAuditSave();
+    const pets = STARTER_PETS.slice(0, 2).map(({ pet }, i) => ({ ...pet, nickname: ['Cinder', 'Sora'][i], level: 19 + i }));
+    save.character = { ...save.character, name: account, pets, activePetId: pets[0].id };
+    const choice = 'Meet the keeper’s companion.';
+    const battle = { encounterType: 'pet', petId: pets[0].id, difficulty: 'normal' };
+    save.creatorEvents = [{
+        id: 'event-e2e-keeper-companions', name: 'The Ash Road Keeper', biome: 'forest', icon: 'L',
+        eventKind: 'visualNovel', trigger: 'firstLeaveVillage', levelReq: 1, xpReward: 0, ryoReward: 0, staminaReward: 0,
+        dialogue: [], vnTitle: 'The Ash Road Keeper', vnScene: 'At the gate', vnSpeaker: 'Keeper',
+        vnPages: [
+            { title: 'The Road Out', scene: 'At the gate', speaker: 'Keeper', dialogue: ['Keeper: Ready for a challenge?'],
+                choices: [{ text: choice, nextPage: 1, battle }, { text: 'Another time.', nextPage: 1 }] },
+            { title: 'At the gate', scene: 'The village gate', speaker: 'Keeper', dialogue: ['Keeper: Safe travels.'] },
+        ],
+    }];
+    await installUiAuditRuntime(page, save, false, account);
+    await preferences(page);
+    await page.goto('/#/village', { waitUntil: 'domcontentloaded' });
+    await leaveVillage(page);
+    await page.locator('.cvn-root').getByRole('button', { name: choice, exact: true }).click();
+    const screen = page.locator('.app-shell[data-screen="eventPetBattle"]');
+    await expect(screen.getByRole('heading', { level: 1, name: /Companions/ })).toBeAttached();
+    const picker = screen.getByRole('combobox', { name: /Choose your pet/ });
+    const leave = screen.getByRole('button', { name: 'Leave encounter' });
+    const start = screen.getByRole('button', { name: 'Start pet battle' });
+    await picker.selectOption(pets[1].id);
+    await expect(picker).toHaveValue(pets[1].id);
+    await expect(start).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready);
+    for (const action of [picker, leave, start]) {
+        await expect(action).toBeInViewport({ ratio: 0.99 });
+        await expect.poll(() => action.evaluate(el => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return height >= 48 && el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        })).toBe(true);
+    }
+    await leave.click();
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
 });
 
 test('the Admin Panel shows built-in scenes as players get them, not the stored drafts', async ({ page }, info) => {
