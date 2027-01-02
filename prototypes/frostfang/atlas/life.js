@@ -26,13 +26,13 @@ export const rounds={
       'Tracker · I count the wheels at dawn and the crates at dusk.'),
   ],
   stormveil:[
-    delivery('angler','fish-basket',[[278,471],[259,543],[310,639],[297,746],[441,770],[601,776]],'coast-nameless-scribe',1,.80,
+    delivery('angler','fish-basket',[[191,480],[237,510],[262,564],[319,650],[295,684],[297,746],[441,770],[601,776]],'coast-nameless-scribe',1,.80,
       'Fisher · Two silverfish for the noodle cook. The red one goes to the winner.',
       'Cook · The crew comes in hungry when the tide turns.'),
     delivery('merchant','hotbox',[[657,758],[755,781],[843,711],[841,571],[729,556]],'stormveil-defender',-1,.28,
       'Porter · A fighter paid for the whole crew’s supper.',
       'Arena guard · My shift ends when that blue coil goes dark.'),
-    delivery('coast-banner-scout','gift',[[236,391],[234,324],[354,305],[439,272],[487,227],[558,223]],'chronicle-scribe',1,.37,
+    delivery('coast-banner-scout','gift',[[236,391],[239,312],[351,294],[433,257],[487,227],[558,223]],'chronicle-scribe',1,.37,
       'Beacon runner · The keeper sends a sealed tide report every hour.',
       'Harbor clerk · The pier steps flood first. I warn the low houses.'),
     delivery('courier','dyed-silk',[[502,438],[485,476],[351,466],[277,468],[246,451]],'coast-sovereign-artificer',-1,.63,
@@ -83,10 +83,10 @@ export const rounds={
     delivery('angler','fish-basket',[[243,725],[293,666],[305,523],[360,509],[512,496]],'pilgrim',1,.41,
       'Ice fisher · The trout hide where the falling water breaks the ice.',
       'Kitchen hand · Bring the silver ones here. The watch likes them salted.'),
-    delivery('tracker','log-bundle',[[669,839],[711,801],[748,761],[746,699],[796,684]],'coast-wild-tracker',1,.14,
+    delivery('tracker','log-bundle',[[669,839],[711,801],[748,761],[734,721],[684,705]],'coast-wild-tracker',1,.14,
       'Sled driver · I stack the dry wood on top for the first fire.',
       'Wood keeper · Leave two logs for the bridge lanterns.'),
-    delivery('courier','gift',[[1002,501],[871,496],[779,473],[717,397],[740,321],[748,307]],'chronicle-scribe',-1,.52,
+    delivery('courier','gift',[[1002,501],[871,496],[779,473],[717,397],[705,359],[667,345]],'chronicle-scribe',-1,.52,
       'Courier · Maple sweets for the night watch up at Town Hall.',
       'Clerk · The wax is frozen. Warm it in your hands before you open it.'),
     delivery('pilgrim','fruit',[[1107,496],[1196,521],[1229,659],[1234,793],[1147,805]],'coast-nameless-scribe',-1,.68,
@@ -97,12 +97,21 @@ export const rounds={
 
 // Use the same cast for the offline pack and the street. Only a walking
 // role needs a motion strip. Idle frames include all five facings.
-export function castFor(map) {
+export function castFor(map,depth=false) {
   const cast=map.locals.map(([name,,,,,path])=>[name,Boolean(path)])
   for(const {kind,recipient} of rounds[map.key])cast.push([kind,true],[recipient,false])
+  if(depth){
+    cast.push(['patrol',true],['courier',true],['pilgrim',true],['merchant',true])
+    if(map.key==='ashen-leaf'||map.key==='central')cast.push(['coast-sovereign-smith',false])
+    for(const animal of animals[map.key])cast.push([animal,true])
+  }
   return cast.concat(neighborhoodCast(map.key))
 }
 
+export const animals={
+  frostfang:['ember-fox'],stormveil:['raiju-storm-hound'],
+  'ashen-leaf':['ember-fox'],moonshadow:['hollow-hound'],central:['raiju-storm-hound','ember-fox']
+}
 const rumors={
   central:[
     'The lions face the road so the first sight of the capital is a pair of golden eyes.',
@@ -164,11 +173,11 @@ export function facePoint(person,x,y) {
 
 // Parameterize each round by distance so the walk stays at a steady speed
 // through corners and no one cuts through a wall on the return journey.
-export function deliveryRoute(job,nav,scale) {
+export function deliveryRoute(job,nav,scale,fixture) {
   const point=([x,y])=>({x:x*scale,y:y*scale})
-  const path=[{...point(job.route[0]),at:0}]
+  const path=[{...(fixture?{x:fixture[0],y:fixture[1]}:point(job.route[0])),at:0}]
   for(const waypoint of job.route.slice(1)){
-    const target=point(waypoint)
+    const target=fixture&&waypoint===job.route.at(-1)?{x:fixture[3],y:fixture[4]}:point(waypoint)
     for(const p of nav.route(path.at(-1),target)) {
       const last=path.at(-1)
       const d=Math.hypot(p.x-last.x,p.y-last.y)
@@ -177,7 +186,8 @@ export function deliveryRoute(job,nav,scale) {
   }
   const end=path.at(-1)
   // Put the clerk beyond the stop so the last pace stays clear.
-  const incoming=end.x-path.at(-2).x
+  if(fixture)return {path,receiver:{x:end.x+fixture[5]*reach*2,y:end.y}}
+  const incoming=end.x-(path.at(-2)?.x??end.x)
   const side=Math.abs(incoming)>9?Math.sign(incoming):job.side
   const receiver={x:end.x+side*reach*2,y:end.y}
   if(!nav.clear(end,receiver))receiver.x=end.x-side*reach*2
@@ -186,10 +196,8 @@ export function deliveryRoute(job,nav,scale) {
 
 // Only one or two villagers carry goods at once. Everyone walks back
 // empty-handed. The two stands stay in the world when the porter leaves.
-const smoother=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 const pickup=2.3,exchange=4.8
-const cloth={central:[3,'#8f3730'],stormveil:[4,'#305573'],'ashen-leaf':[5,'#50603b'],
-  moonshadow:[2,'#684574'],frostfang:[4,'#386372']}
+const cloth={central:1,stormveil:2,'ashen-leaf':3,moonshadow:4,frostfang:5}
 const order={
   central:[1,2,4,0,3],stormveil:[0,2,1,4,3],'ashen-leaf':[4,1,0,3,2],
   moonshadow:[4,1,2,3,0],frostfang:[0,1,3,2,4]
@@ -212,16 +220,19 @@ function travelAlong(worker,path,at,returning,slow){
 
 function round(map,nav,people,stands,job,index,offset,slow) {
   const {cargo}=job
-  const {path,receiver}=deliveryRoute(job,nav,map.scale)
+  const fixture=nav.counters?.[index]
+  const {path,receiver}=deliveryRoute(job,nav,map.scale,fixture)
   const first=path[0],last=path.at(-1)
   const side=Math.sign(receiver.x-last.x)
-  const homeSide=Math.sign(first.x-path[1].x)||1
-  const worker={kind:job.kind,bag:cargo==='dyed-silk',line:job.call,phase:0,face:2,x:first.x,y:first.y}
+  const homeSide=fixture?.[2]??(Math.sign(first.x-path[1].x)||1)
+  const worker={kind:job.kind,line:job.call,phase:0,face:2,x:first.x,y:first.y}
   const clerk={kind:job.recipient,line:job.answer,phase:0,face:2,...receiver}
   const supply={x:first.x+reach*homeSide,y:first.y,cargo}
   const counter={x:last.x+reach*side,y:last.y,cargo,cloth:cloth[map.key]}
   stands.push(supply,counter)
   people.push(worker,clerk)
+  worker.porter=true
+  clerk.vendor=true
   const speed=24+index%3*2.5
   const travel=last.at/speed
   const arrive=pickup+travel,leave=arrive+exchange,home=leave+travel
@@ -240,24 +251,24 @@ function round(map,nav,people,stands,job,index,offset,slow) {
     worker.face=2
     const elapsed=time-arrive
     supply.stocked=time<.75||time>=home-1.6
-    counter.stocked=time>=arrive+3.32 && time<home-1.6
+    counter.stocked=elapsed>=1.66 && time<home-1.6
     if(time<pickup || time>=home){
       worker.x=first.x;worker.y=first.y;worker.flip=homeSide<0
       if(time>=home){
         worker.activity=wait
       }else if(time<.75){
-        worker.relay={cargo,offer:1,lower:smoother(time/.75),hold:smoother(time/.7)}
+        if(time>.38)worker.relay={frame:7}
+        else worker.activity=wait
       }else{
-        // Rise with the parcel before turning away from the stand.
-        worker.load={cargo,offer:1-smoother((time-1.24)/.61),lower:1-smoother((time-.75)/.5)}
+        // The crate and the bent, two-handed pose share a tray anchor.
+        worker.load={cargo,frame:time<1.09?6:time<1.43?5:undefined}
         // Turn through the other views instead of snapping straight
         // from the display to its mirror with the parcel in hand.
         if(time>1.85){
           const t=(time-1.85)/(pickup-1.85)
           const turn=1-Math.abs(2*t-1)
           worker.flip=t<.5?homeSide<0:homeSide>0
-          worker.face=2+(cargo==='log-bundle'?1:-1)*Math.round(2*turn)
-          worker.load.turning=turn
+          worker.face=2-Math.round(2*turn)
         }
       }
     }else if(time<arrive || time>=leave){
@@ -267,41 +278,37 @@ function round(map,nav,people,stands,job,index,offset,slow) {
       if(!returning)worker.load={cargo}
     }else{
       worker.x=last.x;worker.y=last.y;worker.flip=side<0
-      // Both parties hold the same object for a beat at the midpoint.
-      // Only one owns the image. Receiving fingers close before release.
-      if(elapsed<1.84){
-        worker.load={cargo,offer:smoother((elapsed-.34)/1.19)}
-        clerk.relay={cargo,offer:1,hold:smoother((elapsed-.82)/.71),receiving:true}
+      // The clerk gestures toward the counter. The tray stays in both
+      // hands until it touches the wood, then both people acknowledge it.
+      if(elapsed<1.66){
+        worker.load={cargo,frame:elapsed<.68?2:elapsed<1.03?5:6}
       }else{
-        const hold=1-smoother((elapsed-2.05)/.73)
-        worker.relay={cargo,offer:1,hold}
-        worker.nod=Math.sin(Math.PI*smoother((elapsed-3.27)/.98))
-        if(elapsed<3.32){
-          clerk.load={cargo,offer:1,lower:smoother((elapsed-2.24)/1.08),receiving:true}
-        }else{
-          const release=1-smoother((elapsed-3.44)/.81)
-          clerk.relay={cargo,offer:1,lower:release,hold:release,receiving:true}
-          clerk.nod=Math.sin(Math.PI*smoother((elapsed-4.12)/.65))
-        }
+        worker.relay={frame:elapsed<2.08?7:elapsed<2.65?1:elapsed<3.66?3:0}
       }
+      clerk.relay={frame:elapsed<.24?1:elapsed<1.1?2:elapsed<2.07?1:elapsed<2.93?3:0}
     }
-    if(!clerk.load&&!clerk.relay){
+    if(!clerk.relay){
       if(counter.stocked)clerk.activity=attend
       else if(time<arrive-2 && idle%9>3 || time>leave && idle%9>4)clerk.face=1
     }
   }
   draw()
+  let banked=0
   return {
     get busy(){return time<leave},
     get ready(){return time>=home+3.8},
     begin(){time=0;draw()},
-    advance(dt,listener) {
+    advance(dt,listener,visible) {
       if(listener===worker||listener===clerk) {
-        worker.moving=false
+        // Preserve the supporting boot and tray height during a pause.
+        if(!worker.load)worker.moving=false
         return
       }
-      time+=dt
-      idle+=dt
+      banked+=dt
+      if(visible&&banked<.22&&!visible(worker,115)&&!visible(clerk,95))return
+      time+=banked
+      idle+=banked
+      banked=0
       wait.time=idle
       attend.time=idle+4.4
       draw()
@@ -314,11 +321,11 @@ export function startRounds(map,nav,people,slow,stands=[]) {
   const roster=order[map.key]
   const cycles=rounds[map.key].map((job,i)=>round(map,nav,people,stands,job,i,roster.indexOf(i),slow))
   let next=1,delay=5.4
-  return (dt,listener,sky)=>{
+  return (dt,listener,sky,visible)=>{
     if(slow)return
     let active=0
     for(const cycle of cycles) {
-      cycle.advance(dt,listener)
+      cycle.advance(dt,listener,visible)
       if(cycle.busy)active++
     }
     delay-=dt

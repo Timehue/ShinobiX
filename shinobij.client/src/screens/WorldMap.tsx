@@ -205,7 +205,7 @@ import { builtinFetchMissions, builtinHuntMissions, missionRaidProgressKey, miss
 import { takeFieldMissionNavigationIntent } from "../lib/field-mission-navigation";
 import { makeId, playerSlug, sameSector } from "../lib/utils";
 import { setSectorReopen, takeSectorReopen, hasSectorTravelIntent, takeSectorTravelIntent, consumeReloadIntoSector, peekSectorReopen, peekReloadIntoSector } from "../lib/sector-return";
-import { getVillageView } from "../lib/village-view";
+import { getVillageView, markVillageEntrance } from "../lib/village-view";
 import { isRecentlyStruckDown } from "../lib/sleeper-kill";
 import { useLiveSectorRoster, getLocalSectorTile, setLocalSectorTile, getLiveSectorRoster, useSectorRosterState, getSectorRosterState } from "../lib/presence-store";
 import { isSectorLivePeersEnabled } from "../components/sector-peers-flag";
@@ -2428,7 +2428,10 @@ function WorldMapContent({
             const home = location.name === character.village;
             // The player already chose Enter at their own gate. Let the normal
             // Village shortcut handle travel and admission without a second prompt.
-            if (home && atGate && getVillageView() === "walk") return setScreen("village");
+            if (home && atGate && getVillageView() === "walk") {
+                markVillageEntrance(character.name, character.village);
+                return setScreen("village");
+            }
             const outskirts = villageOutskirtsSector(location.name);
             if (!home && sameSector(getWorldPosition().sector, outskirts)) {
                 setSelectedSector(outskirts);
@@ -2455,6 +2458,7 @@ function WorldMapContent({
             return;
         }
         if (location.type === "central") {
+            if (getVillageView() === "walk") markVillageEntrance(character.name, "central");
             setScreen("centralHub");
             return;
         }

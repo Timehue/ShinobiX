@@ -10,15 +10,31 @@ const waterfront=[
   ['fish-cart',217,716,60,62],
   ['kettle',641,485,32,44],
   ['kettle',1037,799,28,39],
-  ['sled',869,697,68,55],
-  ['sled',634,871,69,56,true]
+  ['sled',620,708,65,53],
 ]
 export const places={central,stormveil,'ashen-leaf':ashenLeaf,moonshadow,
   frostfang:{...crossing,
+    gate:{...crossing.gate,y:994*crossing.scale},
+    inside(x,y){
+      const u=x/crossing.scale,v=y/crossing.scale
+      if(v>899)return v<=1006&&Math.abs(u-760)<(v<956?47:17)
+      return crossing.inside(x,y)
+    },
     scenery(){
       const {scale:s}=crossing
       const stalls=waterfront.map(([key,x,y,w,h,flip])=>({key,x:x*s,y:y*s,w:w*s,h:h*s,flip}))
-      return [...crossing.scenery(),...stalls].sort((a,b)=>a.y-b.y)
+      // Both towers, the wolves, lintel and palisade share the same sill.
+      const town=crossing.scenery().filter(item=>!item.arch&&item.key!=='signal-tower'&&!(item.fire&&item.y>895*s))
+      for(const prop of town){
+        if(prop.tree){
+          prop.h=prop.w*(prop.key==='lower-pine'?.93:1.26)
+          prop.flip=Math.round(prop.x/s)%3===1
+        }
+        if(prop.fire)prop.h=prop.w*.95
+        if(prop.key==='sled-shed')prop.h=prop.w*.82
+      }
+      town.push({key:'frostfang-gate',x:760*s,y:1007*s,w:400*s,h:168*s,arch:true})
+      return [...town,...stalls].sort((a,b)=>a.y-b.y)
     },
     key:'frostfang',title:'FrostFang Village',subtitle:'Lantern Crossing',
     principal:'town-hall',exit:'South Gate',outsideName:'Frostfang Gates',color:'#bcf1ff',sights:[]}

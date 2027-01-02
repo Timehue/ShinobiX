@@ -86,7 +86,7 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
                 <option value="walk">Walkable village (default)</option>
                 <option value="menu">Classic menu</option>
             </select>
-            <p id="village-view-hint" className="hint">Choose a destination from the menu or walk to its building. Applies to all four villages and Central on this device.</p>
+            <p id="village-view-hint" className="hint">Choose a destination from the menu or walk to its building. Applies to all four villages, Central and Sunscar Festival on this device. In Walkable, open Destinations to adjust zoom, names, effects and sound.</p>
             {menuScaleAvailable() && <>
                 <label htmlFor="settings-menu-size">Menu size</label>
                 <select id="settings-menu-size" data-gamepad-horizontal-select="true" value={fullMenus ? 'full' : 'compact'}

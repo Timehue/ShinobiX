@@ -38,8 +38,10 @@ function channel(points) {
     if(start)c.moveTo(px,py)
     else c.lineTo(px,py)
   }
-  return (c,t)=>{
-    for(const l of lines) {
+  return (c,t,density)=>{
+    const count=Math.min(lines.length,Math.ceil(lines.length*(.35+.65*density)))
+    for(let i=0;i<count;i++){
+      const l=lines[i]
       const f=cycle(l.phase+t*l.speed)
       const end=Math.min(1,f+l.size*.5), start=Math.max(0,f-l.size*.5)
       c.beginPath()
@@ -74,7 +76,7 @@ function mistTexture() {
   ctx.fillRect(0,0,96,96)
   return veil
 }
-function sprayPool(c,t,x,y,w,power,density) {
+function sprayPool(c,t,x,y,w,power,density,wind) {
   c.fillStyle='#efffff'
   // Independent trajectories avoid a visible line where the spray is born.
   for(let i=0;i<spray.length*density;i++) {
@@ -90,7 +92,7 @@ function sprayPool(c,t,x,y,w,power,density) {
   for(let j=0;j<13*density;j++) {
     const d=spray[j]
     const f=cycle(t*(.71+d.radius*.28)+d.start+y)
-    const sx=x+d.x*w*.88+Math.sin(f*4+d.dx)*5+9*f
+    const sx=x+d.x*w*.88+Math.sin(f*4+d.dx)*5+(9+wind*16)*f
     const sy=y+d.y-f*(8+d.dy)*power
     const r=6+17*f+d.radius*6
     c.globalAlpha=.34*Math.sin(f*Math.PI)
@@ -116,15 +118,34 @@ function foam(c,t,density) {
     c.stroke()
   }
 }
-export function icefall(c,t,density=1,visible=()=>true) {
+export function icefall(c,t,density=1,visible=()=>true,weather) {
   cloud??=mistTexture()
   c.save()
   c.lineCap=c.lineJoin='round'
   for(let i=0;i<currents.length;i++){
     const start=runs[i][0],end=runs[i].at(-1)
-    if(visible(start[0],(start[1]+end[1])/2,Math.max(100,(end[1]-start[1])/2+40)))currents[i](c,t)
+    if(visible(start[0],(start[1]+end[1])/2,Math.max(100,(end[1]-start[1])/2+40)))currents[i](c,t,density)
   }
-  for(const [x,y,width,power] of impacts)if(visible(x,y,92))sprayPool(c,t,x,y,width,power,density)
+  const wind=weather?.wind??0
+  for(const [x,y,width,power] of impacts)if(visible(x,y,92)){
+    if(weather){
+      // A bright turbulent core, then the thinner curling end of the
+      // same wave. Both expand from the ledge where the stream lands.
+      const beat=.9+.1*Math.sin(4.73*t+y)
+      c.globalAlpha=.66
+      c.drawImage(cloud,x-width*1.31,y-9*power,width*2.62,18*power)
+      for(let k=0;k<3;k++){
+        const u=cycle(t*.93+y*.17+k/3)
+        c.globalAlpha=(1-u)*.71
+        c.strokeStyle='#f5ffff'
+        c.lineWidth=1.68-u
+        c.beginPath()
+        c.ellipse(x+wind*u*3,y+2*u,width*beat*(.44+u),2+u*6,.018,.33,2.91)
+        c.stroke()
+      }
+    }
+    sprayPool(c,t,x,y,width,power,density,wind)
+  }
   c.strokeStyle='#e4ffff'
   if(visible(120,560,114))foam(c,t,density)
   c.restore()

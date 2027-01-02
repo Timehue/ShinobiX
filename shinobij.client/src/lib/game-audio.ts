@@ -515,6 +515,23 @@ function output(c: AudioContext): AudioNode {
   return master ?? c.destination;
 }
 
+// A mounted street owns only its sources. The existing master, volume,
+// limiter and page lifecycle continue to own all of the game's output.
+export function villageAudioBus() {
+  if (isAudioMuted() || isAudioBackgrounded()) return;
+  const ctx = audioContext();
+  if (!ctx) return;
+  return {
+    context: ctx,
+    output: output(ctx),
+    listen(listener: () => void) {
+      const mute = subscribeAudioMute(listener);
+      const visibility = subscribeAudioLifecycle(listener);
+      return () => { mute(); visibility(); };
+    },
+  };
+}
+
 function activeVoices(definition: AudioCueDefinition): Voice[] {
   const voices = voicesByGroup.get(definition.group) ?? [];
   const connected = voices.filter(

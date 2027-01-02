@@ -63,6 +63,9 @@ ARG VITE_SUPABASE_ANON_KEY=""
 ARG VITE_SENTRY_DSN=""
 ARG VITE_SENTRY_RELEASE=""
 ARG VITE_BUILD_COMMIT=""
+# Build all immersive streets by default. A comma-separated subset or 0
+# can retain the original walking layout for a gradual rollout.
+ARG VILLAGE_IMMERSION="1"
 ARG VITE_PRODUCT_ANALYTICS_ENABLED=""
 ARG VITE_PRODUCT_ANALYTICS_PROVIDER=""
 ARG VITE_POSTHOG_KEY=""
