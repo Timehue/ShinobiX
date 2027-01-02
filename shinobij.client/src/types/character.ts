@@ -104,6 +104,7 @@ export type HollowGateEventConfig = HollowGateVariant & {
     active?: boolean;
     keyCost?: number;           // 0 = free entry, 1 = consumes a Hollow Gate Key (default 1)
     requiresUnlock?: boolean;   // false = event bypasses the village Kage unlock (default false)
+    rift?: boolean;             // a Hollow Gate rift: offers the day's breach condition at entry
     updatedAt?: number;         // recency for the admin-content merge
 };
 
@@ -120,6 +121,9 @@ export type HollowGateShrineRun = {
     detourTileIndex?: number;
     detourExtraSteps?: number;
     riftDistortionId?: string;
+    /** The breach condition the player took for this rift, and the steps the server has counted. */
+    riftConditionId?: string;
+    stepVersion?: number;
     riftSignalTileIndex?: number;
     /** The server's sealed depth once the run went below floor 5 (10, 15 or
      *  20; shared/hollow-gate-depth.ts). Absent on a standard five-floor dive. */
@@ -293,7 +297,7 @@ export type StoryEpilogueReceipt = {
 // ── Character ─────────────────────────────────────────────────────────────
 
 export type Character = {
-    playerModel?: import('../lib/player-model').PlayerModel;
+    playerModel?: import('../../../shared/player-model-ref').PlayerModel;
     playerModelSlots?: import('../../../shared/player-model-ref').PlayerModelSlots;
     sectorBuildings?: import('../../../shared/sector-building-types').SectorBuildingProgress;
     residence?: import('../../../shared/residence').HomeProgress;

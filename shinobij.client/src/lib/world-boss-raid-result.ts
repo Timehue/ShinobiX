@@ -1,4 +1,5 @@
 import type { WorldBossEventClientState, WorldBossSettlement } from './world-boss-event-api';
+import { medallionName } from '../../../shared/model-medallions';
 
 export type WorldBossRaidReceipt = { bankedDamage: number; hpRemaining: number };
 
@@ -6,7 +7,7 @@ export type WorldBossRaidReceipt = { bankedDamage: number; hpRemaining: number }
 export function worldBossRewardLine(reward: WorldBossSettlement['reward'] | undefined): string {
     if (!reward || !Array.isArray(reward.itemIds) || !reward.itemIds.every(id => typeof id === 'string')
         || ![reward.ryo, reward.statPoints, reward.boneCharms].every(n => Number.isSafeInteger(n) && n >= 0)) return '';
-    const contents = [...reward.itemIds.map(id => id.replace(/-/g, ' ')), ...(reward.gearDrop ? ['weapon or armor'] : [])];
+    const contents = [...reward.itemIds.map(id => medallionName(id) ?? id.replace(/-/g, ' ')), ...(reward.gearDrop ? ['weapon or armor'] : [])];
     return `+${reward.ryo.toLocaleString()} Ryo · +${reward.statPoints} stat points · +${reward.boneCharms} Bone Charms${contents.length ? ` · ${contents.join(' · ')}` : ''}`;
 }
 

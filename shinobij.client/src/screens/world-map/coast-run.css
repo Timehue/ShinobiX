@@ -43,7 +43,7 @@
 .cr-layout .coast-site-body button {
     white-space: normal;
     min-height: 44px;
-    font:600 14px/1.25 'Source Sans 3',sans-serif;
+    font:600 14px/1.25 'SJ Sans',sans-serif;
     border-radius:3px;
     min-width: 0;
     max-width: 100%;
@@ -301,7 +301,7 @@
     background:linear-gradient(90deg,#071318ef,#0715179e);
     text-shadow:0 1px 2px #000;
 }
-.cr-place small { display:block; color:#b8d7d7; font:600 11px/1.35 'Source Sans 3',sans-serif; }
+.cr-place small { display:block; color:#b8d7d7; font:600 11px/1.35 'SJ Sans',sans-serif; }
 .cr-place strong { display:block; margin-top:2px; color:var(--exp-paper); font:400 18px/1.25 Marcellus,serif; }
 .cr-hint {
     position: absolute;

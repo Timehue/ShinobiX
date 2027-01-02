@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type Dispatch, type Se
 import { gameConfirm } from "../components/GameAlert";
 import { gameToast } from "../components/GameToast";
 import { DAILY_MISSION_LIMIT } from "../constants/game";
-import { builtinFetchMissions, missionRaidProgressKey, missionRaidRequirement } from "../data/missions";
+import { builtinFetchMissions, fieldMissionNotice, fieldMissionSteps, missionRaidProgressKey, missionRaidRequirement } from "../data/missions";
 import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { CreatorMission } from "../types/missions";
 import { hasDailyMissionSlot } from "./character-progress";
@@ -93,8 +93,7 @@ export function useFieldContracts({
             return alert("That contract was already claimed today. The Mission Hall refreshed your ledger instead of accepting it again.");
         }
         if (!result.state) return alert("The Mission Hall did not issue an active run. Reopen the board before attempting this contract.");
-        const raidReq = missionRaidRequirement(mission);
-        alert(`${mission.name} accepted. Explore Sector ${mission.targetSector} ${mission.exploreCount} times${raidReq > 0 ? ` and raid a guard at any of the other three villages ${raidReq} time(s)` : ""}. Claim the reward at the Mission Hall.`);
+        alert(fieldMissionNotice(mission));
     }
     async function abandonFetchMission(mission: CreatorMission, signal: AbortSignal) {
         if (!builtinFetchMissions.some((entry) => entry.id === mission.id)) {
@@ -116,8 +115,7 @@ export function useFieldContracts({
         const progress = missionProgress[mission.id] ?? 0;
         const raidReq = missionRaidRequirement(mission);
         const raidProgress = missionProgress[missionRaidProgressKey(mission.id)] ?? 0;
-        if (progress < mission.exploreCount) return alert(`Explore Sector ${mission.targetSector} ${mission.exploreCount - progress} more time(s).`);
-        if (raidProgress < raidReq) return alert(`Raid one of the other three villages ${raidReq - raidProgress} more time(s).`);
+        if (progress < mission.exploreCount || raidProgress < raidReq) return alert(fieldMissionSteps(mission, progress, raidProgress));
         if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
         const result = await postClaimMission(character.name, "field", mission.id);
         if (signal.aborted) return;
@@ -160,15 +158,7 @@ export function useFieldContracts({
                     [mission.id]: Math.min(mission.exploreCount, Math.max(0, exploreCount)),
                     [missionRaidProgressKey(mission.id)]: Math.min(raidReq, Math.max(0, raidCount)),
                 }));
-                const exploresLeft = Math.max(0, mission.exploreCount - exploreCount);
-                const raidsLeft = Math.max(0, raidReq - raidCount);
-                const remaining = [
-                    exploresLeft > 0 ? `Explore Sector ${mission.targetSector} ${exploresLeft} more time${exploresLeft === 1 ? "" : "s"}` : "",
-                    raidsLeft > 0 ? `Raid another village ${raidsLeft} more time${raidsLeft === 1 ? "" : "s"}` : "",
-                ].filter(Boolean).join(". ");
-                return alert(
-                    `The Mission Hall only logged ${exploreCount}/${mission.exploreCount} sweeps${raidReq > 0 ? ` and ${raidCount}/${raidReq} village raids` : ""} for this contract, so it can't be paid yet. Your board has been corrected. ${remaining ? remaining + "." : "Reopen the board to refresh the contract."}`,
-                );
+                return alert(fieldMissionNotice(mission, result.serverProgress));
             }
             return alert(claimReasonMessage(result.reason, result));
         }

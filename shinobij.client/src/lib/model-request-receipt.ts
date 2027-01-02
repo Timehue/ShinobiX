@@ -1,4 +1,5 @@
 import { modelJobIdPattern, type EndedModelJob } from '../../../shared/avatar-model-job';
+import { MODEL_MEDALLIONS } from '../../../shared/model-medallions';
 
 function key(player: string) {
     return 'shinobix:latest-model-request:' + player.toLowerCase();
@@ -21,7 +22,8 @@ export function rememberModelRequest(player: string, id: string | null) {
 export function modelRequestOutcome(job: EndedModelJob, now = Date.now()): string {
     const first = new Date(job.month + '-01T00:00:00Z');
     const month = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    const result = job.state === 'cancelled' ? 'Model creation was cancelled.' : 'Model creation failed.';
+    const result = (job.state === 'cancelled' ? 'Model creation was cancelled.' : 'Model creation failed.') +
+        (job.combatWeapon ? ' You kept your ' + MODEL_MEDALLIONS[job.combatWeapon].name + ' Medallion.' : '');
     if (job.slot === 'available') return result + ' Your ' + month + ' creation was returned.';
     if (job.slot === 'replaced') return result + ' Another request holds your ' + month + ' creation.';
     const next = new Date(first);

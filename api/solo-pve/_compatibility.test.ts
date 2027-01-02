@@ -60,7 +60,10 @@ describe('solo-PvE published content compatibility', () => {
         // element percentage is read by the multiplier layer, like every relic.
         // 379 to 385: woodcutting (2026-12-23): the two Felling Axes and the four
         // Timber grades, gathering tools and materials with no combat fields.
-        assert.equal(items.length, 420,'update the compatibility report when the generated catalog changes');
+        // 420 to 426 adds six model medallions with no combat fields or equipment bonuses.
+        // 426 to 427: the Lieutenant's Stand-Down Writ, a quest-only item of the weekly
+        // Operation with no combat effect.
+        assert.equal(items.length, 427, 'update the compatibility report when the generated catalog changes');
     });
 
     it('resolves every catalog AI loadout to compatible server-sealed jutsu', () => {

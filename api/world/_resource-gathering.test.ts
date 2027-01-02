@@ -160,7 +160,7 @@ test('sectors without suitable terrain need no node, and historical IDs keep the
 });
 
 test('retired sites reject new admission while previously sealed attempts settle and replay once', () => {
-    assert.equal(RETIRED_RESOURCE_NODE_IDS.length, 7);
+    assert.equal(RETIRED_RESOURCE_NODE_IDS.length, 12); // + 5 seams buried by the half-sector gate villages (2026-12-26)
     for (const id of RETIRED_RESOURCE_NODE_IDS) {
         const retired = resourceNode(id)!;
         assert.ok(retired, `${id} remains available to historical saves`);

@@ -51,6 +51,18 @@ test('available chapter goes through the existing Story Hall entry', async ({ pa
     await expect(page.getByRole('heading', { name: 'Story Hall', exact: true })).toBeVisible();
 });
 
+for (const horizon of ['now', 'this-week']) {
+    test('completed Chronicle reopens Story Hall from ' + horizon, async ({ page }) => {
+        await briefing(page, 'village-chronicle', { level: 100, storyProgress: 9 }, {}, 'village', true);
+        const card = page.locator('.activity-horizon-' + horizon + ' article').filter({ hasText: 'Review Chronicle' });
+        await expect(card).toContainText(/complete/i);
+        await expect(card).not.toContainText(/next chapter|reward/i);
+        await card.getByRole('button', { name: 'Review Chronicle', exact: true }).click();
+        await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'storyHall');
+        await expect(page.getByRole('heading', { name: 'Story Hall', exact: true })).toBeVisible();
+    });
+}
+
 test('a level-gated story leads to available stat training', async ({ page }) => {
     await briefing(page, 'village-chronicle', { level: 55, storyProgress: 5 });
     await expect(page.locator('.activity-horizon-now')).toContainText('level 65');
@@ -101,11 +113,28 @@ test('active run overrides focus and returns to the existing Tower lobby', async
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'battleTowers');
 });
 
+async function expectLegacyDestination(page: Page) {
+    const sections = page.getByRole('navigation', { name: 'Character sections' });
+    const active = sections.locator('button[aria-current="page"]');
+    await expect(active).toHaveText('Legacy');
+    // Check before clicking or focusing a tab. Both can rescue an offscreen selection.
+    await expect(active).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => sections.evaluate(async row => {
+        await document.fonts.ready;
+        const bounds = row.getBoundingClientRect();
+        return Array.from(row.querySelectorAll('button')).filter(button => {
+            const box = button.getBoundingClientRect();
+            return box.left < bounds.left - 1 || box.right > bounds.right + 1
+                || button.scrollWidth > button.clientWidth;
+        }).map(button => button.textContent);
+    }), { message: 'Profile shows every section name in full' }).toEqual([]);
+}
+
 test('Legacy opens Profile Legacy', async ({ page }) => {
     await briefing(page, 'legacy');
     await page.locator('.activity-horizon-now button').click();
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'profile');
-    await expect(page.locator('.profile-mobile-tabs button[aria-current="page"]')).toHaveText('Legacy');
+    await expectLegacyDestination(page);
 });
 
 test('supply review opens the Crafter', async ({ page }) => {
@@ -120,7 +149,7 @@ test('Legacy switches an already mounted Profile to the promised section', async
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'profile');
     await expect(page.locator('.profile-mobile-tabs button[aria-current="page"]')).toHaveText('Profile');
     await page.locator('.activity-horizon-now button').click();
-    await expect(page.locator('.profile-mobile-tabs button[aria-current="page"]')).toHaveText('Legacy');
+    await expectLegacyDestination(page);
 });
 
 test('deck preparation switches an already mounted Card Hall', async ({ page }) => {
@@ -152,6 +181,69 @@ test('mobile cards remain within the viewport and the briefing scrolls to its ac
     await page.locator('.activity-horizon-long-term button').scrollIntoViewIfNeeded();
     await expect(page.locator('.activity-horizon-long-term button')).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath('activity-mobile.png') });
+
+    // Native Tab can stop when only part of the next action is visible.
+    // Leave 11 px behind each pinned edge and check the entire focus ring.
+    // This Week can still be well below the top at maximum scroll in portrait.
+    // Approach the first action from Today, and the last from This Week.
+    const now = dialog.locator('.activity-horizon-now button');
+    const today = dialog.locator('.activity-horizon-today button').first();
+    const week = dialog.locator('.activity-horizon-this-week button');
+    const goal = dialog.locator('.activity-horizon-long-term button');
+    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+        await page.setViewportSize(viewport);
+        await page.evaluate(() => document.fonts.ready);
+        for (const forward of [true, false]) {
+            const [from, to] = forward ? [week, goal] : [today, now];
+            await from.focus();
+            const overlap = await to.evaluate((node, down) => {
+                const pane = node.closest('.daily-briefing-body')!;
+                const edge = pane.getBoundingClientRect();
+                const gap = () => down
+                    ? edge.bottom - node.getBoundingClientRect().bottom
+                    : node.getBoundingClientRect().top - edge.top;
+                pane.scrollBy({ top: (down ? -1 : 1) * (gap() + 11), behavior: 'instant' });
+                return -gap();
+            }, forward);
+            expect(overlap).toBeGreaterThanOrEqual(10);
+            expect(overlap).toBeLessThanOrEqual(12);
+            await page.keyboard.press(forward ? 'Tab' : 'Shift+Tab');
+            await expect(to).toBeFocused();
+            await expect.poll(() => to.evaluate(node => {
+                const pane = node.closest('.daily-briefing-body')!.getBoundingClientRect();
+                const r = node.getBoundingClientRect();
+                return node.matches(':focus-visible') && r.top >= pane.top + 6 && r.bottom <= pane.bottom - 6 &&
+                    [4, r.width / 2, r.width - 4].every(x => [4, r.height / 2, r.height - 4].every(y =>
+                        node.contains(document.elementFromPoint(r.left + x, r.top + y))));
+            })).toBe(true);
+        }
+    }
+
+    // A tall Today list must not leave the Now section mostly empty.
+    // Look at the dialog width itself when a phone turns.
+    for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }, { width: 1440, height: 900 }]) {
+        await page.setViewportSize(viewport);
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(() => dialog.evaluate(root => {
+            const groups = [...root.querySelectorAll('.activity-horizon')];
+            const cards = [...root.querySelectorAll('.activity-card')];
+            return {
+                order: groups.every((group, i) => !i ||
+                    group.getBoundingClientRect().top >= groups[i - 1].getBoundingClientRect().bottom - 1),
+                fit: cards.every(card => {
+                    const r = card.getBoundingClientRect();
+                    const button = card.querySelector('button')!.getBoundingClientRect();
+                    const time = document.createRange();
+                    const estimate = card.querySelector('.activity-card-topline span')!;
+                    time.selectNodeContents(estimate);
+                    const oneLine = time.getBoundingClientRect().height <= 1.6 * parseFloat(getComputedStyle(estimate).fontSize);
+                    return oneLine && card.scrollWidth <= card.clientWidth + 1 &&
+                        r.left >= 0 && r.right <= innerWidth && button.height >= 48 &&
+                        button.left >= r.left && button.right <= r.right;
+                }),
+            };
+        })).toEqual({ order: true, fit: true });
+    }
 });
 
 

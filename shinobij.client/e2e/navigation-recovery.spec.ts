@@ -57,8 +57,15 @@ test('Pet Home remembers a field origin after refresh', async ({ page }, testInf
     await expect(screen(page, 'worldMap')).toBeVisible();
     await openMenuScreen(page, 'Pet Home');
     await expect(screen(page, 'home')).toBeVisible();
-    await reloadWithTransientAssetRecovery(page, () => expect(screen(page, 'home')).toBeVisible());
-    await page.getByRole('button', { name: 'Back to World Map', exact: true }).click();
+    // The shell can switch routes while Home is still loading. Check the field
+    // destination on the mounted screen on both sides of a real refresh.
+    const backToMap = page.getByRole('button', { name: 'Back to World Map', exact: true });
+    await expect(backToMap).toBeVisible();
+    await reloadWithTransientAssetRecovery(page, async () => {
+        await expect(screen(page, 'home')).toBeVisible();
+        await expect(backToMap).toBeVisible();
+    });
+    await backToMap.click();
     await expect(screen(page, 'worldMap')).toBeVisible();
     await expect(page.locator('.sector-hud-region')).toContainText('Sector 13');
     await expect(page.getByRole('button', { name: 'Current tile row 4 column 9' })).toHaveCount(1);

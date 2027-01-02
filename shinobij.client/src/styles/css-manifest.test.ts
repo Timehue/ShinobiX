@@ -75,6 +75,21 @@ function manifestOrder(): string[] {
         .filter((name): name is string => Boolean(name));
 }
 
+test("removing brush artwork survives production CSS compression", () => {
+    // The bundled minifier emits an empty value for the shorthand reset.
+    // An invalid declaration leaves the previous brush visible, even on danger actions.
+    const srcDir = dirname(HERE);
+    const sheets = readdirSync(srcDir, { recursive: true }).filter(name => name.endsWith(".css"));
+    assert.ok(sheets.length > 0);
+    for (const name of sheets) {
+        const css = readFileSync(join(srcDir, name), "utf8");
+        if (!/border-image\s*:\s*none\b/i.test(css)) continue;
+        postcss.parse(css, { from: name }).walkDecls("border-image", declaration => {
+            assert.notEqual(declaration.value.toLowerCase(), "none", `${name} needs border-image-source: none`);
+        });
+    }
+});
+
 test("every styles/index part is eager or has an audited route owner", () => {
     const onDisk = readdirSync(PARTS_DIR).filter((f) => f.endsWith(".css")).sort();
     const imported = manifestOrder();

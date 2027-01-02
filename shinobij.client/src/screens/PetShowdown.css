@@ -34,8 +34,8 @@
 }
 
 .showdown-config-block { flex: 1 1 300px; }
-.showdown-config-block h3,
-.showdown-roster-block h3 {
+.showdown-config-block h2,
+.showdown-roster-block h2 {
     margin: 0 0 8px;
     font-size: 0.95rem;
     text-transform: uppercase;
@@ -209,7 +209,7 @@
     transition: transform 0.12s, box-shadow 0.12s;
 }
 @media (hover: hover) {
-    .showdown-cta:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(245, 158, 11, 0.55); }
+    .showdown-cta:hover:not(:disabled, .danger) { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(245, 158, 11, 0.55); }
 }
 .showdown-cta:disabled { opacity: 0.45; cursor: not-allowed; }
 .showdown-cta.danger { background: var(--sj-surface-high); color: #fff; box-shadow: 0 4px 18px rgba(220, 38, 38, 0.4); }
@@ -375,27 +375,74 @@
     border: 1px solid rgba(255, 255, 255, 0.22);
     text-shadow: 0 1px 3px #000;
 }
-.showdown-hud[data-replay] .showdown-weather-heading { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
+.showdown-weather-heading { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
 .showdown-hud[data-replay] .showdown-topbar-right select { min-inline-size: 124px; padding-inline: 4px; }
+.showdown-topbar-right label:focus-within { outline: 2px solid var(--sj-gold-bright); outline-offset: 2px; }
+.showdown-hud .showdown-topbar-right .showdown-chip.icon { min-width: 48px; min-height: 48px; }
+.showdown-topbar-right select, .showdown-hud .showdown-result-buttons button { min-height: 48px; }
+
+/* Share the available band between the roster and commands with the
+   fallback message. Keep the artwork only when both fit. */
+.showdown-fallback {
+    position: absolute;
+    inset: 0;
+    padding-top: var(--showdown-header-height, 0px);
+    container-type: size;
+    display: grid;
+    place-content: center;
+    gap: 8px;
+    pointer-events: none;
+    text-align: center;
+    color: var(--sj-text-primary);
+}
+.showdown-fallback p { margin: 0 8px; font-size: 13px; line-height: 1.3; }
+.showdown-fallback > div { display: flex; justify-content: center; gap: 20px; }
+.showdown-fallback img { width: min(24vw, 120px); height: min(100cqh - 56px, 120px); object-fit: contain; }
+@container (max-height: 96px) {
+    .showdown-fallback > div { display: none; }
+}
+.showdown-team-panel[tabindex="0"] { pointer-events: auto; }
+.showdown-team-panel:focus-visible { outline: 2px solid var(--sj-gold-bright); outline-offset: -2px; }
+
+.showdown-hud .showdown-topbar-right { max-width: 100%; flex-wrap: wrap; gap: 4px; }
+.showdown-hud .showdown-topbar-right .showdown-weather {
+    order: 1;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 6px;
+    line-height: 1.3;
+    padding: 3px 6px;
+}
+.showdown-topbar-right select { padding-inline: 2px; }
+.showdown-topbar-right .showdown-round { white-space: nowrap; }
+.showdown-topbar-right .showdown-turn-timer { padding-inline: 5px; }
+@media (min-width: 801px) {
+    .pta-hud .showdown-topbar-right { flex: none; flex-direction: row; align-items: center; justify-content: flex-end; width: 356px; }
+    .pta-hud .showdown-topbar-right .showdown-vs { order: 2; overflow-wrap: anywhere; }
+    .pta-hud .showdown-team-panel.enemy { overflow-x: auto; }
+}
 @media (max-width: 800px) {
     .showdown-topbar-right { min-width: 0; max-width: 100%; flex-wrap: wrap; }
-    .showdown-topbar-right .showdown-round { white-space: nowrap; }
-    .pet-native-hud .showdown-hud[data-replay] .showdown-topbar-right {
-        width: 100%;
-        flex-wrap: wrap;
-        gap: 4px 8px;
-    }
-    .showdown-hud[data-replay] .showdown-topbar-right .showdown-weather {
-        order: 1;
-        max-width: 100%;
-        flex-wrap: wrap;
-        justify-content: center;
-        border-radius: 6px;
-        line-height: 1.3;
-        padding: 3px 6px;
-    }
-    .showdown-hud[data-replay] .showdown-topbar-right .showdown-round { margin-right: auto; white-space: nowrap; }
-    .showdown-hud[data-replay] .showdown-topbar-right .showdown-chip.icon { width: 40px; height: 40px; }
+    .pet-native-hud .showdown-topbar-right { width: 100%; }
+    .showdown-hud[data-replay] .showdown-round { margin-right: auto; }
+    .pet-native-hud .showdown-hud .showdown-team-panel { max-width: 100%; }
+}
+@media (min-width: 630px) and (min-height: 551px) {
+    .pta-hud .showdown-hud .showdown-team-panel .showdown-plate { flex: 1 1 210px; min-width: 168px; max-width: 258px; }
+}
+@media (max-width: 380px), (max-height: 550px) {
+    .showdown-hud .showdown-topbar-right label { padding-inline: 0 !important; }
+    .showdown-topbar-right label > [aria-hidden],
+    .showdown-turn-timer svg { display: none; }
+    .showdown-hud .showdown-turn-timer { padding-inline: 2px; font-size: 11px; }
+    .showdown-hud .showdown-topbar-right { column-gap: 3px; }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+    .pet-native-hud .showdown-hud .showdown-topbar { flex-direction: row; padding: 4px 6px 0; }
+    .pet-native-hud .showdown-hud .showdown-topbar-right { width: 305px; }
+    .pet-native-hud .showdown-hud .showdown-team-panel.enemy .showdown-plate { flex: 1 1 195px; min-width: 144px; }
+    .pet-native-hud .showdown-vs { display: none; }
 }
 @media (max-width: 800px) and (orientation: portrait) {
     .showdown-hud[data-replay] .showdown-banner {
@@ -1578,7 +1625,7 @@
     .showdown-topbar { flex-wrap: nowrap; gap: 6px; padding-inline: 6px; }
     .showdown-topbar .showdown-team-panel { min-width: 0; }
     .showdown-topbar-right { flex: 0 0 auto; gap: 4px; }
-    .showdown-topbar-right .showdown-chip { padding: 4px 8px; font-size: 0.62rem; min-block-size: 28px; }
+    .showdown-topbar-right .showdown-chip { padding: 4px 8px; }
     .showdown-playerbar { padding-inline: 6px; }
     /* flex-end plus overflow-x makes the leading plates spill off the LEFT edge
        where no scroll can reach them — start-align and let the row scroll. */

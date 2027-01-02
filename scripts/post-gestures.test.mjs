@@ -5,9 +5,24 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import excluded from '../shared/world-gesture-exclusions.json' with { type: 'json' };
 import poses from '../shinobij.client/src/data/post-joints.json' with { type: 'json' };
+import sources from '../shinobij.client/art/painted-npcs/sources.json' with { type: 'json' };
 
 const figures = new URL('../shinobij.client/public/world-figures/', import.meta.url);
 const dir = new URL('gestures/', figures);
+
+// The pivot disk stays covered on both layers when a greeting rotates the
+// upper arm away from a short cape. Test the actual atlas, including gutters.
+function checkPivot(pixels, cell, layer, axis, height, file) {
+    const x = (layer % 3) * cell + Math.floor(cell / 2) + axis;
+    const y = Math.floor(layer / 3) * cell + 1 + height;
+    let coverage = 0;
+    for (let v = -2; v <= 2; v++) {
+        for (let u = -2; u <= 2; u++) {
+            if (u * u + v * v <= 4) coverage += pixels[((y + v) * cell * 3 + x + u) * 4 + 3];
+        }
+    }
+    assert.ok(coverage > .85 * 13 * 255, file + ' has an exposed pivot in layer ' + layer + ' at ' + axis + ', ' + height);
+}
 
 test('the standing cast has fitted limbs, a transparent gutter and unchanged foot contact', async () => {
     const originals = new URL('v1/', figures);
@@ -18,7 +33,14 @@ test('the standing cast has fitted limbs, a transparent gutter and unchanged foo
     let total = 0;
     for (const file of files) {
         const webp = await readFile(new URL(file, dir));
-        total += webp.length;
+        const event = Object.hasOwn(sources.eventReferences, file.slice(0, -5));
+        if (event) {
+            // Each event costume is streamed independently. Keep the original
+            // roster within its existing limit and bound each new download.
+            assert.ok(webp.length <= 16 * 1024, file + ' exceeds its gesture budget');
+        } else {
+            total += webp.length;
+        }
         hash.update(webp);
         const { data, info: { width: w, height: h } } = await sharp(await readFile(new URL(file, originals)))
             .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -27,6 +49,14 @@ test('the standing cast has fitted limbs, a transparent gutter and unchanged foo
         assert.equal(info.width, cell * 3, file);
         assert.equal(info.height, info.width, file);
         const [left, right, shoulder, elbow, hand] = poses.joints[file.slice(0, -5)];
+        if (event) {
+            for (const [axis, upper] of [[-left, 3], [right, 5]]) {
+                checkPivot(pixels, cell, 1, axis, shoulder, file);
+                checkPivot(pixels, cell, upper, axis, shoulder, file);
+                checkPivot(pixels, cell, upper, axis, elbow, file);
+                checkPivot(pixels, cell, upper + 1, axis, elbow, file);
+            }
+        }
         assert.ok(left > 0 && right > 0 && shoulder < elbow && elbow < hand && hand < h * .7, file);
         const area = Array(9).fill(0);
         for (let y = 0; y < info.height; y++) {

@@ -48,7 +48,11 @@ export async function drainHollowGateMovement(ctx: Context) {
         ctx.acceptVersion(step._saveVersion, ctx.playerName);
         // Preserve inputs that are visually ahead of this accepted step.
         patch(previous => {
-            const updated = projectShrineResources(previous, step, 'step');
+            const projected = projectShrineResources(previous, step, 'step');
+            // A breach condition shows the step count. A reply the shrine
+            // has already passed (projected === previous) must not wind it back.
+            const updated = projected !== previous && previous.riftConditionId
+                ? { ...projected, stepVersion: step.stepVersion ?? previous.stepVersion } : projected;
             return step.wanderers && (step.wanderers[0]?.patrolAt ?? 0) >= (previous.wanderers?.[0]?.patrolAt ?? 0)
                 ? { ...updated, wanderers: step.wanderers } : updated;
         });

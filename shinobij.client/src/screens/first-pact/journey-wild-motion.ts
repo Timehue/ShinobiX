@@ -1,5 +1,4 @@
 import type { HABITATS } from '../../../../shared/first-pact-wildlife';
-import type { Tile } from '../../../../shared/first-pact-journey-world';
 
 export function foragingAnimal() {
     return { at:0, target:1, rested:0, alert:false, facing:undefined as number|undefined };
@@ -7,9 +6,8 @@ export function foragingAnimal() {
 
 /** Both endpoints lie on the habitat's authored feeding run. */
 export function wildPose(run:ReturnType<typeof foragingAnimal>, home:(typeof HABITATS)[string],
-    traveler:{x:number;y:number}, elapsed:number, familiar:boolean, roadside?:Tile) {
-    const [ax,ay]=roadside??home.paint;
-    const [startX,startY]=roadside??home.approach, [bx,by]=roadside?(home.roadForage??roadside):home.forage;
+    traveler:{x:number;y:number}, elapsed:number, familiar:boolean) {
+    const [ax,ay]=home.paint, [startX,startY]=home.approach, [bx,by]=home.forage;
     const dx=bx-startX,dy=by-startY;
     const before=run.at;
     const vx=traveler.x-(ax+dx*before), vy=traveler.y-(ay+dy*before);

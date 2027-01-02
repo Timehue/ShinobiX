@@ -265,7 +265,7 @@ export function UserHub({
                 onChange={(e) => setSearch(e.target.value)}
             />
 
-            <div className="user-hub-tabs">
+            <div className="user-hub-tabs" role="group" aria-label="Player lists">
                 <button className={`user-hub-tab${tab === 'all' ? ' active' : ''}`} aria-pressed={tab === 'all'} onClick={() => selectTab('all')}>All</button>
                 <button className={`user-hub-tab${tab === 'following' ? ' active' : ''}`} aria-pressed={tab === 'following'} onClick={() => selectTab('following')}>
                     ★ Following{following.length ? ` (${following.length})` : ''}

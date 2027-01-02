@@ -16,13 +16,14 @@ import { undergroundRooms } from "../lib/underground-sector-camera";
 import type { Character, HollowGateShrineRun } from "../types/character";
 import { elementalDungeonFloor, elementalFloorRoomAt, elementalFloorTiles, type ElementalRoom } from "../../../shared/elemental-dungeon-floor";
 
-import { StormTemple, StormDrums, lynxArt } from '../components/StormTemple';
+import { StormTemple, StormDrums } from '../components/StormTemple';
+import { guardians } from '../components/trial-art';
 import { stormTrials } from '../../../shared/storm-temple';
 import { FurnaceCircuit } from '../components/FurnaceCircuit';
-import { BellShrine, heronArt } from '../components/BellShrine';
-import { GaleMonastery, abbotArt } from '../components/GaleMonastery';
+import { BellShrine } from '../components/BellShrine';
+import { GaleMonastery } from '../components/GaleMonastery';
 import { galeTrials } from '../../../shared/gale-monastery';
-import { MasonSeal, MasonVault, masonArt } from '../components/MasonVault';
+import { MasonSeal, MasonVault } from '../components/MasonVault';
 import { vaultTrials } from '../../../shared/stone-vault';
 import { shrineRounds } from '../../../shared/bell-shrine';
 import { forgePhases } from '../../../shared/fox-furnace';
@@ -38,16 +39,16 @@ import { ELEMENTAL_DUNGEONS, isDungeonElement } from '../../../shared/elemental-
 
 const discoveries = {
     Lightning: { Trial: StormTemple, phaseKey: 'stormPhase', room: 'temple', action: 'storm', rounds: stormTrials.length,
-        title: 'Storm Temple', guardian: 'Thunder Lynx', art: lynxArt, pose: 'thunder-lynx', marker: 'lynx-marker', inspect: 'Inspect the thunder drums',
+        title: 'Storm Temple', guardian: guardians.Lightning.name, art: guardians.Lightning.art, pose: 'thunder-lynx', marker: 'lynx-marker', inspect: 'Inspect the thunder drums',
         route: 'Follow the copper path', record: 'View Lynx record', message: 'The guardian shortcut opens. A line of sparks leads to the Storm Temple.' },
     Earth: { Trial: MasonVault, phaseKey: 'vaultPhase', room: 'vault', action: 'vault', rounds: vaultTrials.length,
-        title: 'Buried Fortress', guardian: 'Vault Mason', art: masonArt, pose: 'vault-mason', marker: 'mason-marker', inspect: 'Inspect the stone tortoise',
+        title: 'Buried Fortress', guardian: guardians.Earth.name, art: guardians.Earth.art, pose: 'vault-mason', marker: 'mason-marker', inspect: 'Inspect the stone tortoise',
         route: 'Descend the stone ramp', record: 'View Mason record', message: 'The guardian shortcut opens. A stair descends beneath the carved shell.' },
     Wind: { Trial: GaleMonastery, phaseKey: 'galePhase', room: 'monastery', action: 'gale', rounds: galeTrials.length,
-        title: 'Cloud Monastery', guardian: 'Gale Abbot', art: abbotArt, pose: 'gale-abbot', marker: 'abbot-marker', inspect: 'Inspect the feather fan',
+        title: 'Cloud Monastery', guardian: guardians.Wind.name, art: guardians.Wind.art, pose: 'gale-abbot', marker: 'abbot-marker', inspect: 'Inspect the feather fan',
         route: 'Cross the sky bridge', record: 'View Abbot record', message: 'The guardian shortcut opens. Ropes draw taut across the ravine.' },
     Water: { Trial: BellShrine, phaseKey: 'tidePhase', room: 'shrine', action: 'tide', rounds: shrineRounds,
-        title: 'Sunken shrine', guardian: 'Bell Heron', art: heronArt, pose: 'bell-heron', marker: 'heron-marker', inspect: 'Inspect the bronze bell',
+        title: 'Sunken shrine', guardian: guardians.Water.name, art: guardians.Water.art, pose: 'bell-heron', marker: 'heron-marker', inspect: 'Inspect the bronze bell',
         route: 'Descend the drowned stair', record: 'View Heron record', message: 'The guardian shortcut opens. The falling tide reveals a stair to the sunken shrine.' },
     Fire: { Trial: FurnaceCircuit, phaseKey: 'kilnPhase', room: true, action: 'furnace', rounds: forgePhases.length,
         title: 'Hidden forge', guardian: 'Kiln Keeper', art: '/underground/kiln-sentinel-v1.webp', pose: 'kiln-sentinel', marker: '', inspect: 'Inspect the fox shrine',

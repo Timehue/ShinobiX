@@ -6,6 +6,7 @@ import { enforceRateLimit } from '../_ratelimit.js';
 import { readSession } from '../towers/_tower-store.js';
 import { kv } from '../_storage.js';
 import { settleWorldBossMatchRun } from './_settle-match.js';
+import { medallionName } from '../../shared/model-medallions.js';
 
 // The settlement itself lives in ./_settle-match.ts, shared with the
 // background sweep that settles matches nobody settled (api/cron/_scheduler.ts).
@@ -41,8 +42,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const callerContribution = result.callerContribution;
         const callerReward = result.callerReward;
         const reward = callerReward?.reward ?? member?.reward ?? null;
+        const medallion = reward?.itemIds?.map(medallionName).find(Boolean);
         const rewardSummary = reward
-            ? `+${reward.ryo.toLocaleString()} Ryo · +${reward.statPoints} stat points · +${reward.boneCharms} Bone Charms · Boss Core · rare material${reward.gearDrop ? ' · weapon or armor' : ''}`
+            ? `+${reward.ryo.toLocaleString()} Ryo · +${reward.statPoints} stat points · +${reward.boneCharms} Bone Charms · Boss Core · rare material${medallion ? ' · ' + medallion : ''}${reward.gearDrop ? ' · weapon or armor' : ''}`
             : callerContribution?.active ? 'Your event reward was already claimed.' : 'Contribution recorded. Make a meaningful combat or support action in a future team to qualify for the event reward.';
         const response: Record<string, unknown> = {
             settled: true,

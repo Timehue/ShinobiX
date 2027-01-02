@@ -12,7 +12,7 @@ import type { HollowGatePetFightRef } from '../../src/components/HollowGatePetFi
 import { isPlayerModel } from '../../src/lib/player-model';
 import { useHollowGateWalk } from '../../src/features/hollowGate/use-hollow-gate-walk';
 import { findHollowGatePath, markHollowGateSeen, projectHollowGateMove } from '../../src/lib/hollow-gate-path';
-import { nextPursuitBeat, pursuitForFloor } from '../../../shared/hollow-pursuit';
+import { pursuitForFloor, pursuitTiming } from '../../../shared/hollow-pursuit';
 import { placeDeepSites } from '../../../shared/deep-shrine';
 import { placeSluices, turnSluices } from '../../../shared/drowned-prison';
 import { createHollowGateWanderers, advanceHollowGateWanderers, type HollowGateWandererRole } from '../../../shared/hollow-gate-wanderers';
@@ -64,7 +64,7 @@ const prison = query.has('prison');
 if (prison) {
     initialRun.floor = Number(query.get('prison'));
     initialRun.wanderers = [{ role: 'bandit', origin: 25, tile: 25, nodeId: 'floor:1:tile:25', pursuit: 'tide',
-        beat: 'High water', sluices: { wheels: [24, 37], opened: [], current: 0 } }];
+        ...pursuitTiming('tide', 4), sluices: { wheels: [24, 37], opened: [], current: 0 } }];
     initialRun.tiles[17].kind = initialRun.floor === 5 ? 'boss' : 'battle';
 }
 if (generated) {
@@ -86,7 +86,7 @@ if (generated) {
         patrolBoard = board;
         npcs[0]!.device = { region, sites: placeDeepSites(board, reserved, tiles), used: [], remaining: 0 };
     }
-    initialRun.wanderers = npcs.map((npc, i) => ({ ...npc, pursuit, beat: pursuit && nextPursuitBeat(pursuit, 0),
+    initialRun.wanderers = npcs.map((npc, i) => ({ ...npc, pursuit, ...(pursuit && pursuitTiming(pursuit, 0)),
         sluices: pursuit === 'tide' && i === 0 ? sluices : undefined }));
     const gate = guardian || query.has('landing') ? tiles.findIndex(t => t.kind === 'boss') : sluices.wheels[0];
     const from = [gate + width, gate - width, gate - 1, gate + 1].find(t => walkable[t] === '1' && !reserved.has(t))!;

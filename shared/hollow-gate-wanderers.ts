@@ -1,5 +1,5 @@
 /** Stable identities; only the API advances positions or grants gifts. */
-import { nextPursuitBeat, type Pursuit } from './hollow-pursuit.js';
+import { nextPursuitBeat, pursuitTiming, type Pursuit } from './hollow-pursuit.js';
 import { advanceDevice, type DeepDevice } from './deep-shrine.js';
 import { turnSluices, type Sluices } from './drowned-prison.js';
 export type HollowGateWandererRole = 'medic' | 'wayfarer' | 'bandit' | 'night-ninja' | 'patrol';
@@ -15,6 +15,7 @@ export type HollowGateWanderer = {
     pursuit?: Pursuit;
     stride?: number;
     beat?: string;
+    beatStep?: number;
     /** One shared copy on the first patrol record, even after its gift is spent. */
     sluices?: Sluices;
     device?: DeepDevice;
@@ -103,7 +104,7 @@ export function advanceHollowGateWanderers(board: Board, npcs: readonly HollowGa
         const lured = lure != null && !escaped && distances.has(npc.tile);
         const hunting = !quiet && !lured && !swept && !friendly && !escaped && !returning && !decoy && distances.has(npc.tile)
             && beat !== 'Ebb' && (rule !== 'sound' || rattle) && (rule !== 'stalker' || clearLine(npc.tile));
-        const state = rule ? { ...npc, ...(rule === 'vault' ? { lured } : {}), hunting, stride, beat: nextPursuitBeat(rule, step) } : { ...npc, hunting };
+        const state = rule ? { ...npc, ...(rule === 'vault' ? { lured } : {}), hunting, stride, ...pursuitTiming(rule, step) } : { ...npc, hunting };
         const pace = friendly ? 4 : lured || swept || (hunting && beat === 'High water') || rule === 'engine' || (hunting && (rule === 'sound' || rule === 'stalker' || rule === 'abyss')) ? 1
             : rule === 'mirror' || npc.role === 'night-ninja' ? 2 : 3;
         // Neighbors pause for conversation; hunters move at a readable cadence.
@@ -118,7 +119,7 @@ export function advanceHollowGateWanderers(board: Board, npcs: readonly HollowGa
         occupied.delete(npc.tile); occupied.add(tile);
         return { ...state, tile, previousTile: npc.tile };
     });
-    if (sluices && moved[0]) moved[0] = { ...moved[0], sluices, beat: nextPursuitBeat('tide', step) };
-    if (effect && moved[0]) moved[0] = { ...moved[0], device: effect.device, beat: nextPursuitBeat(effect.device.region, step) };
+    if (sluices && moved[0]) moved[0] = { ...moved[0], sluices, ...pursuitTiming('tide', step) };
+    if (effect && moved[0]) moved[0] = { ...moved[0], device: effect.device, ...pursuitTiming(effect.device.region, step) };
     return moved;
 }

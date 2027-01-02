@@ -133,9 +133,14 @@ test('landing lifecycle releases resources through repeated navigation and suspe
     await expect(hero).toBeVisible();
     await expect(page.locator('.landing-atmosphere')).toHaveCount(0);
     const mist = hero.locator('canvas.flowing-mist');
+    await expect(mist).toHaveCount(1);
     await expect(mist).toBeVisible();
+    // The visible mist has a single 2D render loop. It must stop as soon as
+    // the painting leaves the viewport or the player asks for reduced motion.
+    // The lite presentation holds it still from the start.
     const lite = await page.locator('html').evaluate(el => el.classList.contains('lite-fx'));
     if (!lite) {
+        await expect.poll(async () => (await snapshot()).pendingFrames).toBe(1);
         const atBoot = (await snapshot()).frameCallbacks;
         await expect.poll(async () => (await snapshot()).frameCallbacks).toBeGreaterThan(atBoot + 1);
         await expect.poll(async () => (await snapshot()).pendingFrames).toBe(1);
@@ -172,9 +177,10 @@ test('landing lifecycle releases resources through repeated navigation and suspe
     await measureIdle('hero offscreen');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.getByRole('button', { name: 'Shinobi Journey home' }).click();
-    expect(await page.locator('#landing-home').evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length)).toBe(0);
+    await expect(hero).toBeInViewport();
     await expect(mist).toBeInViewport();
     await measureIdle('visible hero with reduced motion');
+    expect(await page.locator('#landing-home').evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length)).toBe(0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     if (!lite) await expect(hero.locator('.landing-hero-fx span').first()).toHaveCSS('animation-play-state', 'running');
 
@@ -193,8 +199,9 @@ test('landing lifecycle releases resources through repeated navigation and suspe
         await expect(page.getByRole('heading', { name: 'Enter the village', exact: true })).toBeVisible();
         await expect(hero).toHaveCount(0);
         await expect(page.locator('canvas.flowing-mist')).toHaveCount(0);
-        await expect.poll(async () => (await snapshot()).pendingFrames).toBe(0);
         await expect.poll(async () => (await snapshot()).observers).toBe(0);
+        await expect.poll(async () => (await snapshot()).pendingFrames).toBe(0);
+        await expect(page.locator('canvas, video, audio')).toHaveCount(0);
         const login = await snapshot();
         if (cycle === 2) loginBaseline = login;
         if (cycle > 2) {
@@ -205,6 +212,7 @@ test('landing lifecycle releases resources through repeated navigation and suspe
         await page.getByRole('button', { name: 'Back', exact: true }).click();
         await expect(hero).toBeVisible();
         await expect(mist).toHaveCount(1);
+        if (!lite) await expect.poll(async () => (await snapshot()).pendingFrames).toBe(1);
         const landing = await snapshot();
         if (cycle === 2) landingBaseline = landing;
         if (cycle > 2) {
@@ -223,6 +231,7 @@ test('landing lifecycle releases resources through repeated navigation and suspe
     }
     expect((await snapshot()).webglContexts).toBe(0);
     expect((await snapshot()).webglContextsCreated).toBeLessThanOrEqual(1);
+    await expect(page.locator('canvas, video, audio')).toHaveCount(1);
     await expect(mist).toHaveCount(1);
     await expect(page.locator('canvas:not(.flowing-mist), video, audio')).toHaveCount(0);
     if (memorySamples.length) {

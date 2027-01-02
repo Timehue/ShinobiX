@@ -1,0 +1,695 @@
+{
+  "batches": [
+    {
+      "name": "bandit-holdout-ruin",
+      "guides": [
+        {
+          "name": "event-stockade.png",
+          "sha256": "1353075d40f1015d3d7c347c793740371b4fb897c77b7c76de35ab60c58fce9c"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "661fd6b9dc070a9c088f167e33d27a4a07fbcc7b24f2928e8dd1357391b95581",
+      "prompt": "Use case: precise localized inpainting. This is the same hand-painted transparent isometric world prop after an event. Edit reference 1. Preserve the original ground footprint, scale, same front gate and camera position, orientation, perspective, soft daylight from upper left, inked contour and warm detailed weathered wood gouache style, all unchanged areas pixel-aligned. Fall of this outpost. Tall watchtower, flag, both tents and stores are completely lost. ALL palisades splintered and broken down, leaving uneven charred stumps and blackened stakes along the exact same perimeter. No tall poles or buildings. Keep the same two stout gateposts in their exact locations but charred. Wooden double gate doors broken and thrown OPEN, inviting view of a worn dirt path between the gateposts leading into the centre of the compound. Fallen scorched timbers, a discarded tip of a deep red flag, ash and wreckage. Cold burnt wood, absolutely no live flames or smoke. Retain the whole item, all edges complete. Leave the empty space above the fort transparent. Exactly one fort isolated on transparent alpha. No people, no ground outside, no background, no shadows outside the fort, no flame, no burning embers, no smoke or particles, no letters or symbols, glow, colored rim light, halo or labels. Keep original square canvas."
+    },
+    {
+      "name": "bandit-holdout-tower-down",
+      "guides": [
+        {
+          "name": "event-stockade.png",
+          "sha256": "1353075d40f1015d3d7c347c793740371b4fb897c77b7c76de35ab60c58fce9c"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "ed7159ceb351c183fe15ab5e20deede2a68b44fe9a8bdd986c7c5041b59a708d",
+      "prompt": "Use case: precise localized inpainting. This is the same hand-painted transparent isometric world prop after an event. Edit reference 1. Preserve the original ground footprint, scale, same front gate and camera position, orientation, perspective, soft daylight from upper left, inked contour and warm detailed weathered wood gouache style, all unchanged areas pixel-aligned. Only change the tall watchtower and its banner on the right rear. The tower has entirely collapsed. Show a low jumbled heap of four big broken beams and splintered ladder, golden thatch and its shredded red flag fallen into a crumpled red rag on top of the wreckage inside the palisade. Empty transparent sky where the roof and scaffold used to be. Keep BOTH of the pale tents and the barrels and crates, exactly as before, undamaged. Gate closed. Retain the whole item, all edges complete. Leave the empty space above the fort transparent. Exactly one fort isolated on transparent alpha. No people, no ground outside, no background, no shadows outside the fort, no flame, no burning embers, no smoke or particles, no letters or symbols, glow, colored rim light, halo or labels. Keep original square canvas."
+    },
+    {
+      "name": "bandit-holdout-wrecked",
+      "guides": [
+        {
+          "name": "event-stockade.png",
+          "sha256": "1353075d40f1015d3d7c347c793740371b4fb897c77b7c76de35ab60c58fce9c"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "5f293cca09419f87e2bce82774010eeb3b97eebf5b6b8c14cf8fa4ff69dab9e3",
+      "prompt": "Use case: precise localized inpainting. This is the same hand-painted transparent isometric world prop after an event. Edit reference 1. Preserve the original ground footprint, scale, same front gate and camera position, orientation, perspective, soft daylight from upper left, inked contour and warm detailed weathered wood gouache style, all unchanged areas pixel-aligned. The watchtower, both big and small white tents, all powder barrels and the crates have been completely destroyed. Replace all of those inside the courtyard with low dark wreckage: a snapped timber scaffold fallen on its side with shredded plain red banner on the RIGHT, torn scorched scraps of pale canvas, broken barrel staves, charcoal and splintered planks to left. No roofs standing. Gate standing and closed. Outer palisade of pointed stakes intact. Retain the whole item, all edges complete. Leave the empty space above the fort transparent. Exactly one fort isolated on transparent alpha. No people, no ground outside, no background, no shadows outside the fort, no flame, no burning embers, no smoke or particles, no letters or symbols, glow, colored rim light, halo or labels. Keep original square canvas."
+    },
+    {
+      "name": "belt-gear",
+      "guides": [
+        {
+          "name": "runners-guide.png",
+          "sha256": "ed1c33a58e71ef11b574c1f05f81bf531109c24f678b6393af544b0a4529d133"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "3bcfa0fae04b306fe60e5a90f9e61651a0da598ee027cb8289d24a8b7ba0d7d3",
+      "prompt": "Use case: identity-preserve. Paint a very specific small game art asset sheet of JUST the worn leather message pouch from the reference, and the tiny leather-bound traveling gourd from the other hip. Transparent alpha background. Two even horizontal rows, three columns, SIX isolated illustrations total. NO people or clothes. Each prop carefully centered and separated with broad gutters. \nTop row the SAME SINGLE small flat square messenger pouch in three views left to right: square-on front flap view, right-facing three-quarter flap view (left gusset visible), then pure side facing right, showing the narrow thick gusset. Supple chestnut brown leather with dark seams, broad flap secured in the middle by an eye-catching scarlet red wax seal on tan string. No long strap. A short attachment loop at the TOP LEFT. \nBottom row is just the SAME single amber-brown double-lobed water gourd with cord knotted round the narrow neck from three views. Tiny stopper, ochre highlights. \nMatch the painterly miniature gouache realism in reference. Warm muted tones, readable at miniature scale, slightly looking down on each item, rich dark rounded edge, light and volume from upper left, fine material textures. No backdrop, no cast shadow on ground. No writing, symbols, glow, light effects, halos, outlines, labels, grids or other props."
+    },
+    {
+      "name": "cards-events",
+      "guides": [
+        {
+          "name": "card-people.png",
+          "sha256": "dd210b6d081500799b7d623acfdbae1a19208cc11744c6b607d148db970b8592"
+        },
+        {
+          "name": "card-props.png",
+          "sha256": "0be50ecc041b14a178dbe9f14dc9484cfcc1f7be2d27ba32655fe80ca817d7a8"
+        },
+        {
+          "name": "masters-portraits-ready.png",
+          "sha256": "f56de409ce490c99e958755b31b166efb8c0d3ea6ba06110da66154f858be66b"
+        }
+      ],
+      "transparent": false,
+      "resultSha256": "8182a6effe2f4cb4067a6e863b33237553eab38851bd4c4cecb497968214482f",
+      "prompt": "Make ONE square 2 by 2 painted art atlas. EXACTLY FOUR separate, perfectly square illustrations, identical sizes meeting edge to edge at the exact middle of the canvas vertically and horizontally. Fill every pixel, no borders or gutters. They will be cut into square mission thumbnails at small size. Compose separately, each with one immediately striking center of interest, clear near forms, boldly grouped silhouettes, and mountains or architecture receding softly. Illustrated historical shinobi RPG, the warm weathered hand-inked gouache world of the supplied reference paintings. Subtle paper grain, lively contour work, atmospheric natural daylight, deeply painted cool shadow shapes set off by warm earth, indigo, persimmon and straw colors. Punchy value contrast, compact forms, traditional timber buildings. Distinct scenes in one consistent painterly style. Absolutely NO text, lettering, seals with letters, graphics, margins, overlays, dividers, frames, modern things, logos, dramatic lighting effects, glow, halo, colored edges, lens effects or aura. Do not draw the reference sheets, costumes and props are separate reference only. The four scenes:\nUPPER LEFT. The bandit holdout. A strong sense of height from the foot of the path. Looming palisade of thick pointed logs with heavy barred double gates. TALL simple four legged timber watchtower on right with thatch roof and long tattered plain red banner blowing out against the apricot sky. Echo the silhouette of buildings reference bottom left. Dark forest framing edges. Tense, hot and still. NO people or fighting.\nUPPER RIGHT. The rift opens. Close overhead angle as if at the lip of the eerie hole in the earth shown in bottom middle of the props reference. A broken stairway descending into a deep, cold ink-black abyss between jagged dark slabs. Pale faint violet-grey dust trails curling out of the depths, yellow fallen leaves. Two short square broken stone markers wrapped with rope and faded strips of cream cloth. Strong dark diagonal jagged split against worn, light, earthen stone. NO magic light, no glow. No figures.\nLOWER LEFT. A wandering master crossing a narrow weathered log footbridge above a rushing brook in warm late-afternoon sunlight. Genzo, the silver-haired old man with topknot and neat white moustache and goatee, travel-worn indigo robes, broad round straw hat on his back, wooden staff in hand. Exact look from bottom left of casting sheet and top left of portrait sheet. In profile, turning to smile knowingly over his shoulder, knees up framing so he reads small. Golden rice terraces and blue mountains in the distance. Gentle, pastoral, poetic.\nLOWER RIGHT. The weekly operation. The proud broad captain from the bottom center of cast sheet and bottom right of portrait sheet, black topknot and beard, slate lamellar cuirass, rich oxblood coat and dramatic shaggy fur collar, stands with arms folded across his chest and scowls, three-quarter waist-up. Cream patched tent and a plain red crew pennant behind in the foothills. One orderly row of spears and pine trees at dusk. Strong portrait silhouette against salmon, lavender and navy sky. No smoke or fire."
+    },
+    {
+      "name": "cards-herd",
+      "guides": [
+        {
+          "name": "cards-events",
+          "sha256": "8182a6effe2f4cb4067a6e863b33237553eab38851bd4c4cecb497968214482f"
+        },
+        {
+          "name": "herd.png",
+          "sha256": "3cebbf91a3c71b089b40a8a826f18cbdfc768bb6a6e5a097662d5fbd26d84654"
+        }
+      ],
+      "transparent": false,
+      "resultSha256": "275c4011432dd63f508e27ee45a0dfeb683b71a774cba262fdc5a892de350d93",
+      "prompt": "Paint a WIDE 2:1 rectangle with EXACTLY TWO separate square landscape illustrations meeting at the exact center, edge-to-edge, no border, no divider. The first supplied atlas of four scenes is STYLE ONLY. Match its warm textured storybook color with hand-inked edges under gouache, subtle drybrush stipple, rich blacks, atmospheric light playing across the foliage. Original historical shinobi countryside scenery for small mission thumbnails with bold silhouettes. Full bleed, no text, no sign, no symbols, no lettering, no effects, no glow, halos or rim light, no modern details.\nLEFT SQUARE. A small migrating herd of three very distinct wild beasts races down a sloping spring meadow in high mountains, scattering grass into the breeze, racing rightwards. Dynamic low angle, midday. Feature a great proud Thorn Stag as in the CENTER LEFT reference from the second image, an imposing indigo-black, wolf-like stag with powerful dark canine muzzle and large golden brown branching deer antlers (wholly in frame) in the center, one smaller light tan spotted meadow deer with tiny antlers, and a trailing little red fox with a large white-tipped tail, all different. Match their shapes from the second reference, but in the wilderness without human accessories, no clothing at all. Distinct dark leader leaping over a mossy fallen log against clear pale golden sky, two smaller ones tossed into the air, flocking magpies far away over mist-blue crags. No people.\nRIGHT SQUARE. ONLY a pristine EMPTY landscape. A deeply inviting broad packed ochre earth country road through a sweeping valley in early summer, ready to paint the travelers on later. A small distant hamlet of tiled rooftops below the layered blue mountains in the TOP THIRD of the picture, slender distant pines, a few sunlit clouds, patches of sage and golden grasses, and dark branches with rust-colored leaves framing the very top corners. Road curves from distance at UPPER LEFT to occupy most of the bottom half of the square. View from just above the road looking gently downwards. Keep middle and lower foreground very simple, clear and open with a few warm soft patches of tree shade on the sandy earth toward lower right. No people, animals, carts, objects, footprints, logs, puddles, sign posts or road markers whatsoever, only an EMPTY scenic background on this side."
+    },
+    {
+      "name": "cards-roads",
+      "guides": [
+        {
+          "name": "card-people.png",
+          "sha256": "dd210b6d081500799b7d623acfdbae1a19208cc11744c6b607d148db970b8592"
+        },
+        {
+          "name": "card-props.png",
+          "sha256": "0be50ecc041b14a178dbe9f14dc9484cfcc1f7be2d27ba32655fe80ca817d7a8"
+        },
+        {
+          "name": "protectors-portraits-ready.png",
+          "sha256": "785b5c151601b66d7450241e8be7a6e26eb4525ffa43b3121cdb9e957e7a1d16"
+        }
+      ],
+      "transparent": false,
+      "resultSha256": "202f20bf2531c324a18c539144b4546cdd03d549324813faa144a0a4fad865d6",
+      "prompt": "Make ONE square 2 by 2 painted art atlas. EXACTLY FOUR separate, perfectly square illustrations, identical sizes meeting edge to edge at the exact middle of the canvas vertically and horizontally. Fill every pixel, no borders or gutters. They will be cut into square mission thumbnails at small size. Compose separately, each with one immediately striking center of interest, clear near forms, boldly grouped silhouettes, and mountains or architecture receding softly. Illustrated historical shinobi RPG, the warm weathered hand-inked gouache world of the supplied reference paintings. Subtle paper grain, lively contour work, atmospheric natural daylight, deeply painted cool shadow shapes set off by warm earth, indigo, persimmon and straw colors. Punchy value contrast, compact forms, traditional timber buildings. Distinct scenes in one consistent painterly style. Absolutely NO text, lettering, seals with letters, graphics, margins, overlays, dividers, frames, modern things, logos, dramatic lighting effects, glow, halo, colored edges, lens effects or aura. Do not draw the reference sheets, costumes and props are separate reference only. Four assignments:\nUPPER LEFT. Secret meeting at the morning gate. The careful, well dressed young man from the top LEFT of the first casting sheet in a gold-trimmed midnight teal hood and wine-red waistcoat extends a little ochre drawstring purse in his gloved hand. Looking across the path. Mid shot from a low angle, old stone lantern and an arched wooden gate receding into cool blue haze behind him. No cargo, no wagon.\nUPPER RIGHT. The deserter on the run, the wind-tossed ragged young man from top MIDDLE with a plain steel headband, light-edged tatters and a brown bedroll across his back glances fiercely behind him as he dashes over a rocky stream. Big diagonal sweep of cream scarf tails and water spray, evergreen ravine in mist. Character crossing the frame, NOT standing for portrait.\nLOWER LEFT. Cellar stealth. Picture from dark cover, close-up of the heavy iron key on its post tied with red string and a brown cord-bound ledger lying on a wooden crate in the foreground, while the heavy bald guard in a leather jerkin and dark red sleeves from top RIGHT patrols the plank corridor beyond in side view, passing a single hanging yellow lantern. Inky indigo shadow and muted amber lamplight. Clearly read key. \nLOWER RIGHT. The sealed messenger. The dark haired woman from row TWO LEFT with her braid and short beige cape blowing, springing along a rural road at dawn, prominent weathered satchel with red wax seal slung across her body, one hand steadying its strap. A smaller broad man in olive green cape and a red-haired youth in grey cape from row TWO set off in different directions in the distant background beyond the main courier. Sloping tile roofs and autumn trees. Keep her very large, mid-stride, in sharp focus."
+    },
+    {
+      "name": "cart-robbed",
+      "guides": [
+        {
+          "name": "cart-se.png",
+          "sha256": "64934da0bbe00959f1fdb043496116abfa6bc5c479ed025e25a731dc36a7fee5"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "b1a386fd0e990df3120c2d9acc93ef60dd38e742ce0ea0262265a0f38b090944",
+      "prompt": "Use case: localized inpainting. A precise edit of this existing hand painted merchant wagon. The wagon has been robbed. Remove the man ENTIRELY, remove reins and all cargo: the straw bales, jars, sacks, crates inside are completely GONE. Important to see a clearly EMPTY dark wooden interior. Large torn opening with frayed edges in the left side of the patched faded indigo canvas, a few long torn flaps hanging from the hoops. Put a small broken open wooden crate and splintered boards lying on the ground just in front, near right by the ends of the shafts. Preserve the rest of the wagon exactly, including blue cloth with sewn patches, ropes, both short shafts, front rail, the round stub of the axle sticking out of side and low plank bench now empty. The wheels attach separately; leave them entirely off as in the reference. No wheels, no horse, NO people or animals, no fire or smoke, no shadows outside the object, no glow or light outlines, no writing, no ground plane, no lettering. Same isometric front 3/4 facing lower right, same shape, angle, scale, colors, timber frame unaltered, identical detailed painted pigments and crisp dark contours in neutral upper left daylight, small gouache miniature, isolated on transparent alpha, generous empty margin."
+    },
+    {
+      "name": "chalk",
+      "guides": [],
+      "transparent": true,
+      "resultSha256": "bf12a9a54b8c0e1c5e3fdd2bf670d86985516cfb44a63476b3979219f7ad337c",
+      "prompt": "Two hand-painted old CHALK arrowheads on a TRANSPARENT layer. ONE very wide 2:1 image containing ONLY TWO handmade dry chalk rubbings centered to the left and the right. BOTH point precisely straight down toward the bottom. Isolated swatches of the same hand drawn shape, with generous clear gap around each. These are physical markings by a sneaky guard on a rough cobbled tunnel floor, seen flat overhead. Remove the actual cobbles so only the chalk paint appears. The shape of EACH mark is a DART. Its two sharp upper points like swallow tails. CRUCIAL there is a dramatically deep vee cut into the top of each arrow, almost halfway down the arrow, a big see-through gap between those two upper horns, and a single triangular point at bottom. This gives a very easily read, wide, down-facing chevron. No line, shaft, outlines, lighting or effects. Thick, highly visible, the pale straw ivory white of old yellowed chalk. The interior visibly filled with rough scraped dry strokes having crumbly edges and chipped scratches with slightly broken coverage. Textured pigment slightly different across the two impressions. No symbols other than the two downward arrow heads. No text or letter, glow, reflections, backdrop, tint, shadows, edges, 3D, graphics or frame."
+    },
+    {
+      "name": "chief-combat-0",
+      "guides": [
+        {
+          "name": "chief-guide.png",
+          "sha256": "30fbf940db031f44b202d2d06376a60fa6254f17d13dd472b564cca7f8bec0e1"
+        },
+        {
+          "name": "poses-3-0.png",
+          "sha256": "55a13c57344be07f87df2e60e5ff492d5d3bd1a22f7aae75deacd8b82372545f"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "3d88a6aa80f6c35594976ad8a228678cc5bca759e9b30969075026bc105218af",
+      "prompt": "Use case: identity-preserve. Production RPG combat sheet on TRANSPARENT alpha. 18 full length miniature gouache paintings arranged in a uniform grid of 3 rows, 6 columns as in second reference. Exact characters in first reference, by row, all facing RIGHT in precisely the gestures, spacing and layout shown by second reference. The first image dictates the exact faces and equipment, the second only poses and scale. One short thick high ponytail, stubbly grey and black beard, mustard scarf, heavyset muscular body, compact 4 heads high, scar on forehead, armored. Precise earthy, rich painterly gouache, robust dark outlines, soft daylight from upper left.\nRow 1 he grips a tall rectangular metal-banded wooden SHIELD in front of him, no sword. Row 2 he wields a two-handed long HAMMER with solid square head, no shield. Row 3 he has wooden powder KEGS strapped around his back and hips with a small orange fuse tip, soot stains, empty fists. Retain each loadout throughout the row.\nALL THREE ROWS use exactly these poses from left to right: 1 Fighter standing in braced idle guard. 2 Wind up: bend low in a crouch. 3 Dynamic leaping attack lunging to right, legs outstretched, leading with the shield in row 1, hammerhead in row 2, fist in row 3. 4 Standing strong push to right with shield out, hammer thrust, or casting with open palms in third row. 5 Lean back, head thrown back in reaction to being hit. 6 Lying helpless horizontal on floor, feet left and head right, weapon touching body.\nAll figures separated with AMPLE transparent gutters everywhere. No cut-off edges. All centered in equally-sized cells at consistent scale. No background, shadows, trails, effects, outlines of light, sparks, aura, written text, labels, frames, grids, dark borders outside, other objects or lines. Only the cutout painted sprites on real transparency."
+    },
+    {
+      "name": "chief-combat-1",
+      "guides": [
+        {
+          "name": "chief-guide.png",
+          "sha256": "30fbf940db031f44b202d2d06376a60fa6254f17d13dd472b564cca7f8bec0e1"
+        },
+        {
+          "name": "chief-poses-1.png",
+          "sha256": "6f62f3ac1318f82d06e2c3b9d305e9bf08c8d421d74b39cf843df37e7c9eb53a"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "4717a889632dc6bbca1b89cdd5d1d59dd6e93d5d2705775b4ee6638e51840935",
+      "prompt": "Use case: identity-preserve. Production RPG combat sheet on TRANSPARENT alpha. 18 full length miniature gouache paintings arranged in a uniform grid of 3 rows, 6 columns as in second reference. Exact characters in first reference, by row, all facing RIGHT in precisely the gestures, spacing and layout shown by second reference. The first image dictates the exact faces and equipment, the second only poses and scale. One short thick high ponytail, stubbly grey and black beard, mustard scarf, heavyset muscular body, compact 4 heads high, scar on forehead, armored. Precise earthy, rich painterly gouache, robust dark outlines, soft daylight from upper left.\nRow 1 he grips a tall rectangular metal-banded wooden SHIELD in front of him, no sword. Row 2 he wields a two-handed long HAMMER with solid square head, no shield. Row 3 he has wooden powder KEGS strapped around his back and hips with a small orange fuse tip, soot stains, empty fists. Retain each loadout throughout the row.\nALL THREE ROWS use exactly these poses from left to right: 1 Overhead windup: raise weapon high with both arms, clasp hands over head for row 3. 2 Slam it down! Low crouch with impact point near the ground at right. 3, 4, 5 and 6 are a smooth right-facing sprint with gear held in front and scarf trailing behind. Frame 3 near leg stretched far forward in a long running leap. Frame 4 legs gathered under him passing with far knee up. Frame 5 reversed, far leg stretched far forward and near leg back in long running leap. Frame 6 opposite gathering now near knee up. Clear different legs. Follow second image closely.\nAll figures separated with AMPLE transparent gutters everywhere. No cut-off edges. All centered in equally-sized cells at consistent scale. No background, shadows, trails, effects, outlines of light, sparks, aura, written text, labels, frames, grids, dark borders outside, other objects or lines. Only the cutout painted sprites on real transparency."
+    },
+    {
+      "name": "chief-contact",
+      "guides": [
+        {
+          "name": "chief-strides.png",
+          "sha256": "923cf7f37315988c811bb86d4253ce737212eca15010dfba517ea9dfc23c77e6"
+        },
+        {
+          "name": "run-example.png",
+          "sha256": "762cecb71a731ecab92d2ace42e10a31ab5e1b7a5b675e01449b167d9403de3c"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "057be6ba392d3abb598b97e8547971fb59cdad6cc232b18c9a0c484871fa23b6",
+      "prompt": "Please paint a NEW sprite sheet as a companion to the first reference. All the same three versions of one chief, in the same order top, middle, bottom. TWO columns and THREE rows, SIX sprites in total. Portrait format 2:3. No more than two columns! The first reference supplies exact body, colors, gear, light, inked gouache texture and proportions for each row. The second reference supplies the NEW RUNNING LEG POSES, no costumes. All six views are full-body SIDE PROFILES in the act of sprinting to the RIGHT. Keep each action inside its cell with clear borders of transparency surrounding each, no background at all.\nROW ONE: Bandit captain holding his heavy wood-and-iron rectangular tall shield in front at the right. \nROW TWO: Same captain carrying his long wooden haft and square steel hammer horizontally in both fists, hammerhead toward the right.\nROW THREE: Same captain, with powder kegs on his back and hips, visible inch of lit fuse above the barrel behind his shoulder. Empty swinging fists, soot, plain grey sleeveless vest.\nCaptains in all three rows have topknot, short greying black beard, muscular arms, tattered mustard scarf trailing behind. Notice the RUST RED cloth streamers tucked into his waist. Dark plated skirt armor, dark umber trousers and boots with the same ties. Big, weighty build. Compact.\nLEFT COLUMN poses like the FIRST pose in the SECOND reference. AIRBORNE. Push his visible NEAR LEG and SHIN boldly FORWARD toward the RIGHT edge. His big right knee must LEAD and his near foot must be IN FRONT, body pitching to right. Kick the DARK far heel high back to the LEFT. The hip armor should show us clearly that it is the knee closest to us stretched forward. Pull his near arm back below shoulder in row 3. \nRIGHT COLUMN is the moment his weight passes over that same foot, like THIRD pose in the SECOND reference. LEFT POINTING heel just leaving the ground. Stand on his NEAR foot with the entire near leg lit, bent downward and pressed back behind his belt at a diagonal to the left, the light shin slanting back from the knee. Crucial: the planted leg is on the FRONT, fully visible. The other DARK foot is tucked up UNDER his BACKSIDE, knee curled tight, overlapping behind his planted leg and just visible at the front right. His knee must NOT obscure his near leg. His weight moves with him, his body leans FORWARD. \nPreserve the rich dry brushwork. No writing, colored outlines, borders, streaks, motion blur, effects, glow, halo, figures touching, shadows or other objects. True transparent background."
+    },
+    {
+      "name": "chief-portrait",
+      "guides": [
+        {
+          "name": "chief",
+          "sha256": "de7cd70fbe491ace8bd3f6490cc251115d672d70bd08ab1bc2d743388bbafbaa"
+        },
+        {
+          "name": "portrait-style.png",
+          "sha256": "7ffc4209b4081e314c285e2d2774d69bb9b5996fc89a8aaec9b47ca9e3824daa"
+        }
+      ],
+      "transparent": false,
+      "resultSha256": "19630a132d7d30383a23e14dfde5176153d1f36bcec8950c33df6b3d7c80d664",
+      "prompt": "Use case: stylized-concept. Paint ONE square full bleed head-and-shoulders portrait of the fortress builder in image 1, for his dialogue. ONE very close face only. Preserve perfectly the masculine face, hair, scar and work-worn clothing of this character. Kurogane is a powerful, tall, square middle-aged Japanese fortress builder with shaved temples, iron-black hair brushed up into a thick short high tail, gray streak at his right temple, heavy black brows, blunt broken nose, a diagonal scar through one brow, barrel chest and a square gray-streaked black beard. Distinct faded mustard-yellow neck wrap blowing behind one shoulder. Lacquered charcoal lamellar cuirass over moss-dark short-sleeved tunic, riveted leather storm bracers, broad bare upper arms with old scars, heavy leather girdle, brick red split sash, baggy soot gray trousers, shin guards and durable boots. Glowering left in three-quarter view, powerful weathered face hard and defiant, looking down from his rampart. Eye line 39 percent down, head fills 72 percent of height, hair to top of picture, shoulders continue out past edges. Foreground bottom left just a sliver of his iron strapped wooden pavise. Behind him, pointed stakes and a wooden watch tower on a hillside with dark pines under a pale windy sky, weathered red cloth tied to a post. Match the print illustration technique of image 2 ONLY, a SINGLE scene no panels: gorgeous Japanese ink and hand-coloured woodblock print on warm paper, dark tapered ink contours, hand-etched fine hatch shading in folds and face, muted mineral colors, layers of tone. Earthy, atmospheric, proud and formidable. No text, grid, other people, inset, montage, glow, aura, rim light, border, icons or symbols."
+    },
+    {
+      "name": "chief",
+      "guides": [
+        {
+          "name": "named-style.png",
+          "sha256": "b71e244176e585772d262831ed8f08af7ca147fd608724c8dfc07a51c84ca99e"
+        },
+        {
+          "name": "masters-turns.png",
+          "sha256": "79b901f6a2fb682db050205f92bb75c632dce1b37724d59a0bb02e38ec378f43"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "de7cd70fbe491ace8bd3f6490cc251115d672d70bd08ab1bc2d743388bbafbaa",
+      "prompt": "Use case: stylized-concept. Create a WIDE LANDSCAPE hand-painted transparent game sprite sheet with exactly THREE full length versions of ONE original character, side by side at equal intervals. The three paintings are the three phases of the same boss fight. Natural warm upper left daylight, beautiful painterly Japanese ink and gouache, dark delicate ink contour with textured indigo shadow, detailed rich hatching like the armor and leather on the fighters at TOP CENTER and TOP LEFT of reference 1 and earthy precise brushwork of reference 2, detailed adult proportions 5.3 heads high. Paint a completely new character. Kurogane is a powerful, tall, square middle-aged Japanese fortress builder with shaved temples, iron-black hair brushed up into a thick short high tail, gray streak at his right temple, heavy black brows, blunt broken nose, a diagonal scar through one brow, barrel chest and a square gray-streaked black beard. Distinct faded mustard-yellow neck wrap blowing behind one shoulder. Lacquered charcoal lamellar cuirass over moss-dark short-sleeved tunic, riveted leather storm bracers, broad bare upper arms with old scars, heavy leather girdle, brick red split sash, baggy soot gray trousers, shin guards and durable boots.\nKeep exactly the same face, stance, outfit and physical size in all three. Boots at EXACTLY the same horizontal baseline. Feet apart, knees flexed in an imposing slightly crouched battle-ready pose facing 3/4 toward screen LEFT, his face clearly seen. Room around every person on all sides and clear gaps between them. \nLEFT: Shield phase. One forearm gripping the back of an impressively TALL broad rectangular wooden pavise, battle-scarred dark planks reinforced with riveted iron bars and brass bosses from ground to shoulder. Shield before him toward screen left, face and part of chest still visible.\nMIDDLE: Hammer phase. Shield gone. He wields a HUGE long-handled iron breaching hammer with heavy square riveted iron striking head. Both hands on hardwood haft held diagonally, hammerhead raised to left of his face, shaft crossing body. No shield.\nRIGHT: Powder phase. Shield and hammer gone. Several small wooden powder kegs with iron hoops and red rope harness strapped to his back and hips. Clearly visible keg ends. One short lit braided fuse with tiny orange burning tip on one keg, hands clenched, soot streaks on furious face. No fire on body, no other effects.\nDo not crop anything including boot soles, shield or hammerhead. Everything separate on TRANSPARENT alpha. Absolutely no aura, edge light, white outline, rays, glow, backdrops, ground shadows, labels, lettering, logos, UI, dividing lines, frames or scenery."
+    },
+    {
+      "name": "conditions",
+      "guides": [
+        {
+          "name": "mining.webp",
+          "sha256": "c991c13f16d9f66c46f4fb08f4153c822dc71bacd261b3dd3dc7d1dc92201989"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "8e9b1aefc14c9577c2d679fc3c4404692f057205e9402e98ab906f222f88033e",
+      "prompt": "Use case: stylized-concept. Two crisp small PAINTED game inventory icons side by side in two square cells on TRANSPARENT alpha. The example shows the design family, muted steel, warm gold fittings and saturated navy-blue details, dark hand-painted outline, light from upper left, solid dimensional forms legible even in miniature 22 px. LEFT icon: a single human open empty hand upright palm facing the viewer, thumb on LEFT, exactly FOUR distinct gently separated fingers and one thumb, warm tan skin with bright palm planes, a short cuff of dark navy cloth wraps and bronze trim on the wrist. No object or weapon anywhere near hand. RIGHT icon: a single continuous thick golden braided cord, unbroken, tied into ONE clearly defined simple square friendship knot, large compact interlocking loop with one short pendant end either side capped in dark blue thread with a brass band. Make the knot broad, cohesive and very readable, ends intact. Only hand and cord. Balanced, strong bright silhouettes, big negative space between fingers and cord loops. Exactly TWO separate cutouts, both fully visible with thin blank margins around every side. Absolutely no spark or glow, rim light, aura, base, lettering, border, plate, badge, checkmark, tools, shadow outside or backdrop."
+    },
+    {
+      "name": "crate",
+      "guides": [
+        {
+          "name": "cart-robbed",
+          "sha256": "b1a386fd0e990df3120c2d9acc93ef60dd38e742ce0ea0262265a0f38b090944"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "eae5c00faff141668098774bbd5746f1f164f55e078d8ca0cd47179ae9623953",
+      "prompt": "Paint ONE small broken shipping crate in the style of the tiny shattered box at the lower right of the provided scene, independent and isolated on true TRANSPARENCY. Only the broken crate detail for the robbed scene. Make it wood with darkened iron nails, warm chestnut planks with honey-colored edges and an unmistakably EMPTY interior, a yawning jagged gap in its short side. Tipped over sideways on its long side on the ground, with a splintered slat still leaning against the box. Thick hand-inked contours and dry painted strokes in the wood. Three-quarter view looking down onto the broken crate from slightly above, matching the reference camera height, scale of details, and soft warm light from upper left. No object of any other kind, no wheels, no cart, no other debris, no text, no symbol, no magic, glow, rim light or halo. No shadow or ground. Leave air around the whole silhouette. Only ONE cutout on clear alpha."
+    },
+    {
+      "name": "exit",
+      "guides": [
+        {
+          "name": "strongbox.webp",
+          "sha256": "0987f78b79f66f1913a9b1fb131046db2b0759e11d7e0fb91d40db96485bfcc7"
+        },
+        {
+          "name": "ledger.webp",
+          "sha256": "f2ea92323fbbf040da601b41d0b41ce6bb55db633f21643addfa7f8a542e97b9"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "7ccd0f3b1e5fa176b9e794b02b5c6cbd72ace2e1195d9b291af9cb9e907eb925",
+      "prompt": "Use case: stylized-concept. An original miniature prop for the same cellar as examples 1 and 2. A sturdy weathered wooden ladder standing on its two legs, climbing UP to an open wooden hatch overhead. The player would climb it to leave. Isolated vertical cutout, warm natural brown planks, dark forged iron hinges and latch on hatch cover, worn red rope tying two joins. The ladder leans slightly back and to the right, four or five clearly readable thick rungs, feet on the floor near bottom of painting. Ladder extends into a small square horizontal timber frame at the TOP, with a hinged plank trapdoor open toward the back and empty space in the center. Keep the rest completely transparent. Clear silhouette facing front left in the same three-quarter isometric camera, left light, dark inked contours, muted highlights and antique miniature hand-painted gouache as the references. No walls or surrounding floor, no sky, landscape, room, people, signage, labels, lettering, glowing light, aura, rim light, cast shadow or frame. Entire object on transparent background."
+    },
+    {
+      "name": "field-combat-0",
+      "guides": [
+        {
+          "name": "field-guide.png",
+          "sha256": "76af9761f70ba16b3b80e1a5f5f4dd941916ecd931cda18fe39b1a42e4dc8364"
+        },
+        {
+          "name": "poses-4-0.png",
+          "sha256": "fa141d899b455c444c7d82b5112e3801bdc25e9a9b7a4860004b8cfd7d34d5f8"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "579b5aa107ddf9b6986327294bb06056658cb6c27849651830ea0cd293fdeb4f",
+      "prompt": "Use case: identity-preserve. Production hand-painted combat sprite sheet on TRANSPARENT alpha. Landscape with exactly 4 horizontal rows of SIX isolated figures each. Exactly 24 small paintings. Image 1 is the required characters, one character per row TOP TO BOTTOM. Keep those faces, hair, outfit, proportions, colors, important accessories and gear. Image 2 is a precise POSE MAP for placement, scale, action, direction and brush style only. Replace each pose with the correct character of image 1 on that row. All poses face screen RIGHT. Match that compact adult build (four heads tall), slightly elevated viewpoint, crisp painterly fine detail, textured folds, weighty boots, rich earthy pigments, soft dark contour, subtle upper left soft daylight.\nFOUR ROWS and SIX COLUMNS. First row the old informant wearing a tilted broad straw hat and plum jacket over mustard. Second row the woman scout, grey streak, dark braid, green cloak and cream sleeves. Third row the young man with worn cloth headband and brown-grey frayed cloak with pale edges, brown bedroll. Fourth row the hooded civil buyer with face exposed, dark teal coat with gold trim, wine waistcoat, ledger and coin purse.\nEACH ROW repeats this EXACT sequence, SIX poses left to right: 1 Guard neutral standing with two fists by sides. 2 Deep crouch coiling forward to leap. 3 Explosive rightward leaping straight punch, whole body airborne, fist fully extended to the right. 4 Standing both open palms pushed forward casting to the right, empty hands. 5 Hit reaction, stagger back arching spine and head tilted up. 6 Knocked down on the ground, lying horizontal flat, head to right, feet left. \nEqually spaced cells like image 2, consistent scale across all poses. Keep every figure whole and uncut, isolated from neighbours, with generous blank gaps all around including the very edges. Keep arms naturally joined to shoulders and hands anatomically convincing. No weapons unless part of the given costume. No scenery, backdrop, shadow on ground, effects, motion lines, clouds, dust, glow, rim light, auras, text, lettering, grid, labels, cell borders, white outline or watermark. Real transparency."
+    },
+    {
+      "name": "field-combat-1",
+      "guides": [
+        {
+          "name": "field-guide.png",
+          "sha256": "76af9761f70ba16b3b80e1a5f5f4dd941916ecd931cda18fe39b1a42e4dc8364"
+        },
+        {
+          "name": "poses-4-1.png",
+          "sha256": "d7007b57b632c9c26a38afeabe44c89a6a6cea35ad5334a894203cb0f31700bb"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "c7f32e2c4e3bb66b8185bc3b9882398dfdff92c9327a686e8f13b2f19241d977",
+      "prompt": "Use case: identity-preserve. Production hand-painted combat sprite sheet on TRANSPARENT alpha. Landscape with exactly 4 horizontal rows of SIX isolated figures each. Exactly 24 small paintings. Image 1 is the required characters, one character per row TOP TO BOTTOM. Keep those faces, hair, outfit, proportions, colors, important accessories and gear. Image 2 is a precise POSE MAP for placement, scale, action, direction and brush style only. Replace each pose with the correct character of image 1 on that row. All poses face screen RIGHT. Match that compact adult build (four heads tall), slightly elevated viewpoint, crisp painterly fine detail, textured folds, weighty boots, rich earthy pigments, soft dark contour, subtle upper left soft daylight.\nFOUR ROWS and SIX COLUMNS. First row the old informant wearing a tilted broad straw hat and plum jacket over mustard. Second row the woman scout, grey streak, dark braid, green cloak and cream sleeves. Third row the young man with worn cloth headband and brown-grey frayed cloak with pale edges, brown bedroll. Fourth row the hooded civil buyer with face exposed, dark teal coat with gold trim, wine waistcoat, ledger and coin purse.\nEACH ROW repeats this EXACT sequence, SIX poses left to right: 1 Hands clasped together high above brow ready to strike downwards. 2 Downward slam fists to ground, deep low crouch. 3 High knee bent and lifted for kick. 4 Dynamic high side kick extended all the way to right, arms spread for balance. 5 Centered standing, fingertips together at chest making a precise hand seal. 6 On one knee exhausted, one hand braced on ground, head down. \nEqually spaced cells like image 2, consistent scale across all poses. Keep every figure whole and uncut, isolated from neighbours, with generous blank gaps all around including the very edges. Keep arms naturally joined to shoulders and hands anatomically convincing. No weapons unless part of the given costume. No scenery, backdrop, shadow on ground, effects, motion lines, clouds, dust, glow, rim light, auras, text, lettering, grid, labels, cell borders, white outline or watermark. Real transparency."
+    },
+    {
+      "name": "masters-combat-0",
+      "guides": [
+        {
+          "name": "masters-guide.png",
+          "sha256": "81892770a6f78b4c8503a35eaedfc80d12d3074ca4a0a6534a18890fda3e43e7"
+        },
+        {
+          "name": "poses-4-0.png",
+          "sha256": "fa141d899b455c444c7d82b5112e3801bdc25e9a9b7a4860004b8cfd7d34d5f8"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "0e43c979b3ce3de54f117619e18bebee771f12a5eb7def01e55a578d988c9b68",
+      "prompt": "Use case: identity-preserve. Production hand-painted combat sprite sheet on TRANSPARENT alpha. Landscape with exactly 4 horizontal rows of SIX isolated figures each. Exactly 24 small paintings. Image 1 is the required characters, one character per row TOP TO BOTTOM. Keep those faces, hair, outfit, proportions, colors, important accessories and gear. Image 2 is a precise POSE MAP for placement, scale, action, direction and brush style only. Replace each pose with the correct character of image 1 on that row. All poses face screen RIGHT. Match that compact adult build (four heads tall), slightly elevated viewpoint, crisp painterly fine detail, textured folds, weighty boots, rich earthy pigments, soft dark contour, subtle upper left soft daylight.\nTop row Genzo elderly master, gray bun, ivory goatee, worn indigo coat and cream shirt. Round woven straw hat and gnarled wooden walking staff strapped to his back, both stay there. Second row Rokuro lean and weathered with swept iron gray hair, rust red robe and hand wraps, worn sleeveless dark waistcoat. Third row Toma very heavy portly old bald monk in ochre coat, snow white full beard tied in a tail, big knapsack with bedroll on his back. Bottom row captain, broad and muscular, topknot, dark beard, great fur mantle over dark oxblood coat, lamellar cuirass. Preserve the different body widths.\nEACH ROW repeats this EXACT sequence, SIX poses left to right: 1 Guard neutral standing with two fists by sides. 2 Deep crouch coiling forward to leap. 3 Explosive rightward leaping straight punch, whole body airborne, fist fully extended to the right. 4 Standing both open palms pushed forward casting to the right, empty hands. 5 Hit reaction, stagger back arching spine and head tilted up. 6 Knocked down on the ground, lying horizontal flat, head to right, feet left. \nEqually spaced cells like image 2, consistent scale across all poses. Keep every figure whole and uncut, isolated from neighbours, with generous blank gaps all around including the very edges. Keep arms naturally joined to shoulders and hands anatomically convincing. No weapons unless part of the given costume. No scenery, backdrop, shadow on ground, effects, motion lines, clouds, dust, glow, rim light, auras, text, lettering, grid, labels, cell borders, white outline or watermark. Real transparency."
+    },
+    {
+      "name": "masters-combat-1",
+      "guides": [
+        {
+          "name": "masters-guide.png",
+          "sha256": "81892770a6f78b4c8503a35eaedfc80d12d3074ca4a0a6534a18890fda3e43e7"
+        },
+        {
+          "name": "poses-4-1.png",
+          "sha256": "d7007b57b632c9c26a38afeabe44c89a6a6cea35ad5334a894203cb0f31700bb"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "7865c664a1099d55db72364074371bf1d6d22f11855097e2b2c8e7a469ad382d",
+      "prompt": "Use case: identity-preserve. Production hand-painted combat sprite sheet on TRANSPARENT alpha. Landscape with exactly 4 horizontal rows of SIX isolated figures each. Exactly 24 small paintings. Image 1 is the required characters, one character per row TOP TO BOTTOM. Keep those faces, hair, outfit, proportions, colors, important accessories and gear. Image 2 is a precise POSE MAP for placement, scale, action, direction and brush style only. Replace each pose with the correct character of image 1 on that row. All poses face screen RIGHT. Match that compact adult build (four heads tall), slightly elevated viewpoint, crisp painterly fine detail, textured folds, weighty boots, rich earthy pigments, soft dark contour, subtle upper left soft daylight.\nTop row Genzo elderly master, gray bun, ivory goatee, worn indigo coat and cream shirt. Round woven straw hat and gnarled wooden walking staff strapped to his back, both stay there. Second row Rokuro lean and weathered with swept iron gray hair, rust red robe and hand wraps, worn sleeveless dark waistcoat. Third row Toma very heavy portly old bald monk in ochre coat, snow white full beard tied in a tail, big knapsack with bedroll on his back. Bottom row captain, broad and muscular, topknot, dark beard, great fur mantle over dark oxblood coat, lamellar cuirass. Preserve the different body widths.\nEACH ROW repeats this EXACT sequence, SIX poses left to right: 1 Hands clasped together high above brow ready to strike downwards. 2 Downward slam fists to ground, deep low crouch. 3 High knee bent and lifted for kick. 4 Dynamic high side kick extended all the way to right, arms spread for balance. 5 Centered standing, fingertips together at chest making a precise hand seal. 6 On one knee exhausted, one hand braced on ground, head down. \nEqually spaced cells like image 2, consistent scale across all poses. Keep every figure whole and uncut, isolated from neighbours, with generous blank gaps all around including the very edges. Keep arms naturally joined to shoulders and hands anatomically convincing. No weapons unless part of the given costume. No scenery, backdrop, shadow on ground, effects, motion lines, clouds, dust, glow, rim light, auras, text, lettering, grid, labels, cell borders, white outline or watermark. Real transparency."
+    },
+    {
+      "name": "masters-portraits",
+      "guides": [
+        {
+          "name": "portrait-style.png",
+          "sha256": "7ffc4209b4081e314c285e2d2774d69bb9b5996fc89a8aaec9b47ca9e3824daa"
+        },
+        {
+          "name": "masters-turns.png",
+          "sha256": "79b901f6a2fb682db050205f92bb75c632dce1b37724d59a0bb02e38ec378f43"
+        },
+        {
+          "name": "master-refs.png",
+          "sha256": "f797223d1ccefbc08aec59bbaec1e62d063c3a0941379af18ed8c9ddb6e4acca"
+        }
+      ],
+      "transparent": false,
+      "resultSha256": "af5e387aebf232eba30c0fffb41e94bcca9423c8bb72cdcfa36517cbe009512b",
+      "prompt": "Use case: stylized-concept. A perfectly square, full-bleed painting with four equal square RPG dialogue portraits in a tight 2 × 2 sheet. Edges meet EXACTLY at the horizontal and vertical midlines. No lines, frames or gutters between squares. Each square shows one original human character. Match the print illustration technique of reference 1 ONLY: Japanese ink and hand-colored woodblock on warm paper, gorgeous tapered dark brush contours, fine carved hatch shading in folds and faces, muted mineral colors, layers of tone, finely drawn expressive adult faces over quiet richly atmospheric settings. The remaining references are the exact faces, hair, clothing and palettes for the characters. Translate the miniature versions into dignified adult portrait proportions. Tight HEAD AND SHOULDERS crop, eyes about 39 percent down the square, heads filling 70% of height, shoulders continue off page, every head and chin well inside their own square. Bold unique silhouettes readable at 70px. Restrained, natural light. No writing, captions, typography, grid, watermark, badge, decorative border, speech balloons, glow, light outlines, bevels, energy effects or other people. Opaque, richly painted to all four edges of each square. \nRead image 2 as the four character designs from top row to bottom. Image 3 depicts those same four designs in order from left to right.\nUpper left Genzo, left of image 3. A gentle knowing elderly master, coiffed grey topknot and narrow white moustache and pointed goatee, worn indigo open coat and cream robe, round woven reed hat tied on his back with crooked wooden staff. Smiling slightly toward us, terraced mountain valley and pines.\nUpper right Rokuro Ash-Hand (second in image 3). Lean, fiercely focused older man with wild swept-back iron-gray hair, angular lined face, stern craggy brows and short stubble. Rust red crossed robe and ragged dark sleeveless waistcoat. Windy high pass with a red maple and blue mountains.\nLower left Toma (third in image 3). Very heavyset and large, round bald old man, thick snow white brows, long white beard tied under the chin, warm chuckle, ochre coat, off-white robe and straps to a huge pack with rolled bedding visible above shoulder. Misty forest with warm sunlight.\nLower right mercenary captain (last in image 3). Severe, powerful middle-aged adult man, black hair topknot, thick black angular beard, woolly grey-brown fur collar, deep oxblood red coat over charcoal lamellar armour. Watchful eyes. Faded canvas tents, plain deep red pennant and pines at dusk."
+    },
+    {
+      "name": "named",
+      "guides": [
+        {
+          "name": "masters-turns.png",
+          "sha256": "79b901f6a2fb682db050205f92bb75c632dce1b37724d59a0bb02e38ec378f43"
+        },
+        {
+          "name": "field-turns.png",
+          "sha256": "c352f64fbf89ac62bdc0c7c0d9aa5aaaf75c5a46eb2bce614a8e83908c2ae256"
+        },
+        {
+          "name": "protectors-turns.png",
+          "sha256": "b608330727270849b073b8a0246912ba7e28286fb0f8ec7822ceeeec11636e20"
+        },
+        {
+          "name": "named-style.png",
+          "sha256": "b71e244176e585772d262831ed8f08af7ca147fd608724c8dfc07a51c84ca99e"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "5be9cfb28df66184683534455bb517d34b1c9c2e403234c323dc85d1dbad6564",
+      "prompt": "Use case: identity-preserve. Eight separate hand-painted RPG combat IDLE figures with TRANSPARENT background. Landscape, exactly FOUR evenly spaced full body figures in EACH of TWO equal height horizontal rows. Each a different original character. Pose each as a powerful capable fighter settling into a fighting stance, knees slightly bent, arms ready, one hand raised, front three-quarter view looking toward screen LEFT. Compact adult builds with large expressive heads 4.5 heads tall, wide planted boots. Illustrated with intricate gouache pigments, natural upper left side light, dark tapered ink contours, rich warm earthy tones, creased fabric, matching the painterly style of the first three references. Reference 4 TOP row for stance, size and finish only.\nTop row is the FOUR characters from ref 1, IN ORDER: (1) Genzo smiling gray topknot goatee, worn indigo coat and cream shirt, one hand grips upright crooked wood staff, straw hat tied to back. (2) Rokuro stern lean elder with swept iron-gray hair, unkempt rust red robe and dark sleeveless vest, both bandaged fists up. (3) Toma very rotund bald old master with tied white beard, ochre coat, ivory undershirt and pack with strapped bedroll and kettle, large open palm forward. (4) Captain, broad dark-haired bearded topknot man with great grey fur collar over deep oxblood red coat and charcoal armor. Braced in fighting guard.\nBottom row: (1) Manhunt deserter exactly as row 3 of ref 2, tousled dark hair, forehead band, light-edged ragged grey cloak and bedroll. The remaining three are from ref 3 in order (2) Bald heavy sentry with scar, dark brown leather jerkin, dark red sleeves and brass keys. (3) Honest young caravan guard with curly ponytail, ochre scarf and patched blue shoulder mantle over brown armored plates. (4) Messenger guard, woman with red headband and thick long braid, short beige cape with red edging, maroon sleeves, pale linen trousers, satchel with red wax seal.\nKeep exactly these likenesses and costumes. Fully separate intact figures with clear empty space around all sides, both arms always joined to the body, natural athletic hands. No clipping, no scenery, no props apart from those specified, no logos, no effects or text, no aura, shadows on floor, lines between figures, rim light, glow, halos or base."
+    },
+    {
+      "name": "protectors-alpha",
+      "guides": [
+        {
+          "name": "protectors-combat-0",
+          "sha256": "8bc0b22cd7ef41b1278daf9e0f5c8d3d9e12730640ab7ad3f806a9560aaee5d9"
+        },
+        {
+          "name": "protectors-combat-1",
+          "sha256": "3a437c3f01a96352930896fd22c3c0d2838f55366aaf81cde0fd993ab1259f2b"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "bcd660588a063c9b6f3cda92fda30542c085b3b03975e578f87fc88860933830",
+      "prompt": "Use case: precise background removal for production game sprites. The first reference is a finished 6 columns x 3 rows set of 18 isolated painted characters. Deliver these very same eighteen full figures, identical in all details, poses and arrangement, as crisp, clean cutouts floating on transparent alpha like reference two. Strictly retain the actions in reference 1. Keep the casual and combat poses as shown, fists and fingers anatomically joined to arms and shoulders. Keep the same soft dark contours and warm detailed rendering. No white or light background or ground shadows. Keep a generous transparent gutter all round every figure and the sheet. Do not crop edges, add lines, labels, glow, rim light or borders. Horizontal 2:1 landscape. Use real transparency."
+    },
+    {
+      "name": "protectors-combat-0",
+      "guides": [
+        {
+          "name": "protectors-guide.png",
+          "sha256": "2393a90b69c9876913141416f9f9ce61c4eb8ed02908b35040ffe3d5db6bb89b"
+        },
+        {
+          "name": "poses-3-0.png",
+          "sha256": "55a13c57344be07f87df2e60e5ff492d5d3bd1a22f7aae75deacd8b82372545f"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "8bc0b22cd7ef41b1278daf9e0f5c8d3d9e12730640ab7ad3f806a9560aaee5d9",
+      "prompt": "Use case: identity-preserve. Production hand-painted combat sprite sheet on TRANSPARENT alpha. Landscape with exactly 3 horizontal rows of SIX isolated figures each. Exactly 18 small paintings. Image 1 is the required characters, one character per row TOP TO BOTTOM. Keep those faces, hair, outfit, proportions, colors, important accessories and gear. Image 2 is a precise POSE MAP for placement, scale, action, direction and brush style only. Replace each pose with the correct character of image 1 on that row. All poses face screen RIGHT. Match that compact adult build (four heads tall), slightly elevated viewpoint, crisp painterly fine detail, textured folds, weighty boots, rich earthy pigments, soft dark contour, subtle upper left soft daylight.\nTop row: bald, clean-shaven cellar guard with a narrow scar at brow, dark red sleeves, brown jerkin with three brass fastenings, bronze key ring on belt. Middle row: curly black hair high ponytail, strong jaw, ochre scarf, PATCHED BLUE stitched mantle and brown lamellar plates, honest young caravan guard. Bottom row: woman messenger guard, maroon headband and long dark plait, cream short cape with burgundy trim, leather cross strap and square satchel with red wax seal on belt. White pants, dark boots.\nEACH ROW repeats this EXACT sequence, SIX poses left to right: 1 Guard neutral standing with two fists by sides. 2 Deep crouch coiling forward to leap. 3 Explosive rightward leaping straight punch, whole body airborne, fist fully extended to the right. 4 Standing both open palms pushed forward casting to the right, empty hands. 5 Hit reaction, stagger back arching spine and head tilted up. 6 Knocked down on the ground, lying horizontal flat, head to right, feet left. \nEqually spaced cells like image 2, consistent scale across all poses. Keep every figure whole and uncut, isolated from neighbours, with generous blank gaps all around including the very edges. Keep arms naturally joined to shoulders and hands anatomically convincing. No weapons unless part of the given costume. No scenery, backdrop, shadow on ground, effects, motion lines, clouds, dust, glow, rim light, auras, text, lettering, grid, labels, cell borders, white outline or watermark. Real transparency."
+    },
+    {
+      "name": "protectors-combat-1",
+      "guides": [
+        {
+          "name": "protectors-guide.png",
+          "sha256": "2393a90b69c9876913141416f9f9ce61c4eb8ed02908b35040ffe3d5db6bb89b"
+        },
+        {
+          "name": "poses-3-1.png",
+          "sha256": "e8dbe24df4df36b78093645e476594e5576f056dac85b232f8b3a2bf678b5acc"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "3a437c3f01a96352930896fd22c3c0d2838f55366aaf81cde0fd993ab1259f2b",
+      "prompt": "Use case: identity-preserve. Production hand-painted combat sprite sheet on TRANSPARENT alpha. Landscape with exactly 3 horizontal rows of SIX isolated figures each. Exactly 18 small paintings. Image 1 is the required characters, one character per row TOP TO BOTTOM. Keep those faces, hair, outfit, proportions, colors, important accessories and gear. Image 2 is a precise POSE MAP for placement, scale, action, direction and brush style only. Replace each pose with the correct character of image 1 on that row. All poses face screen RIGHT. Match that compact adult build (four heads tall), slightly elevated viewpoint, crisp painterly fine detail, textured folds, weighty boots, rich earthy pigments, soft dark contour, subtle upper left soft daylight.\nTop row: bald, clean-shaven cellar guard with a narrow scar at brow, dark red sleeves, brown jerkin with three brass fastenings, bronze key ring on belt. Middle row: curly black hair high ponytail, strong jaw, ochre scarf, PATCHED BLUE stitched mantle and brown lamellar plates, honest young caravan guard. Bottom row: woman messenger guard, maroon headband and long dark plait, cream short cape with burgundy trim, leather cross strap and square satchel with red wax seal on belt. White pants, dark boots.\nEACH ROW repeats this EXACT sequence, SIX poses left to right: 1 Hands clasped together high above brow ready to strike downwards. 2 Downward slam fists to ground, deep low crouch. 3 High knee bent and lifted for kick. 4 Dynamic high side kick extended all the way to right, arms spread for balance. 5 Centered standing, fingertips together at chest making a precise hand seal. 6 On one knee exhausted, one hand braced on ground, head down. \nEqually spaced cells like image 2, consistent scale across all poses. Keep every figure whole and uncut, isolated from neighbours, with generous blank gaps all around including the very edges. Keep arms naturally joined to shoulders and hands anatomically convincing. No weapons unless part of the given costume. No scenery, backdrop, shadow on ground, effects, motion lines, clouds, dust, glow, rim light, auras, text, lettering, grid, labels, cell borders, white outline or watermark. Real transparency."
+    },
+    {
+      "name": "protectors-portraits",
+      "guides": [
+        {
+          "name": "portrait-style.png",
+          "sha256": "7ffc4209b4081e314c285e2d2774d69bb9b5996fc89a8aaec9b47ca9e3824daa"
+        },
+        {
+          "name": "protectors-turns.png",
+          "sha256": "b608330727270849b073b8a0246912ba7e28286fb0f8ec7822ceeeec11636e20"
+        },
+        {
+          "name": "event-sentry.png",
+          "sha256": "310d9f0f0fed309e3b6a7443166cd8cd04339c8c80fd4c9bc7f85a37418ffc08"
+        },
+        {
+          "name": "manhunt-deserter.png",
+          "sha256": "3eee21d3f0b07174952e76b5ce3a247ab9d5ee80e1d67d872076a2faaeafd841"
+        },
+        {
+          "name": "field-turns.png",
+          "sha256": "c352f64fbf89ac62bdc0c7c0d9aa5aaaf75c5a46eb2bce614a8e83908c2ae256"
+        }
+      ],
+      "transparent": false,
+      "resultSha256": "6c163c208962ea9c20d6756aa1ccc550cf024ae0eb621fafdaa354ecd34ba811",
+      "prompt": "Use case: stylized-concept. A perfectly square, full-bleed painting with four equal square RPG dialogue portraits in a tight 2 × 2 sheet. Edges meet EXACTLY at the horizontal and vertical midlines. No lines, frames or gutters between squares. Each square shows one original human character. Match the print illustration technique of reference 1 ONLY: Japanese ink and hand-colored woodblock on warm paper, gorgeous tapered dark brush contours, fine carved hatch shading in folds and faces, muted mineral colors, layers of tone, finely drawn expressive adult faces over quiet richly atmospheric settings. The remaining references are the exact faces, hair, clothing and palettes for the characters. Translate the miniature versions into dignified adult portrait proportions. Tight HEAD AND SHOULDERS crop, eyes about 39 percent down the square, heads filling 70% of height, shoulders continue off page, every head and chin well inside their own square. Bold unique silhouettes readable at 70px. Restrained, natural light. No writing, captions, typography, grid, watermark, badge, decorative border, speech balloons, glow, light outlines, bevels, energy effects or other people. Opaque, richly painted to all four edges of each square. \nImage 2 gives the identities for the first three portraits. Image 3 shows the original sentry. The final portrait is the man in Image 4, also shown in row 3 of image 5.\nUpper left: the cellar sentry, heavy-set bald man with thick brows, subtle diagonal scar across his forehead and clean shaven square jaw. Black neck wrap, oxblood sleeves, dark brown leather jerkin. Stern glance left. Behind him a dim lantern and casks.\nUpper right: the honest caravan guard. A clean shaven young man with thick curly dark hair tied in a bouncing high ponytail, defined brows, warm brown skin, patched blue mantle with visible ochre square patch and tan scarf over brown lamellar plates. A hint of a smile, looking toward the open road. Behind him a dusty lane of pines and hillfields.\nLower left: woman messenger guard with one long thick braid, dark hair, deep wine red forehead band and ties streaming in wind, cream colored short cape with wine red edging and brown leather cross strap. Calm clear-eyed vigilance looking to right. High green hills with rooftops in distance.\nLower right: manhunt deserter, a young adult with tousled dark hair, faded taupe cloth headband, threadbare grey-brown shawl with pale fringe, dark brown clothes, coarse bedroll over his shoulder. Distrustful eyes looking back over one shoulder, distant blue ridges in mist."
+    },
+    {
+      "name": "relay-post",
+      "guides": [
+        {
+          "name": "road-waymarker.webp",
+          "sha256": "f490a02ef2b17404814d212e76fe7303173acd433ed99823ba1ce5105f11ae56"
+        },
+        {
+          "name": "event-stockade.png",
+          "sha256": "1353075d40f1015d3d7c347c793740371b4fb897c77b7c76de35ab60c58fce9c"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "b0a9da40b37fda56fb4ec1693c5f1047925d199afa6147b9aaa1485b9d0e93a7",
+      "prompt": "Use case: stylized-concept. One original TRANSPARENT isometric game world prop in exactly the reference brush technique, camera and scale. Three-quarter view from slightly above, dark inked contour, fine richly tactile gouache, layered amber wood, weathered earthy pigment, sunlight from upper left. A clear single silhouette and bold value structure at mobile icon scale. Small weathered roadside relay stand for messengers. Simple little wooden shelter in dark cedar on two thick posts with small overlapping grey-brown shingle roof and worn edges. Under the roof prominent square red lacquer wooden message box with one plain dark horizontal mail slot and a bronze latch. Hanging brown sealed leather messenger satchels each side from hooks on crossbeam. Short low pile of bound scrolls under shelter. Tufts of grass, two stones and worn dirt around base. Shape and wood like waymarker in reference 1, brushwork like reference 2. Compact, slightly taller than wide and instantly legible at 50px. No painted markings. Object floats isolated on real transparent alpha with no clipped edges, neat blank margin. No human figures or animals. No lettering, glyphs, patterns, symbols, signs, UI, logos, frame, background, horizon, border, glow, rim light, bloom, particles or shadow outside the base."
+    },
+    {
+      "name": "rift-mouth-closing",
+      "guides": [
+        {
+          "name": "rift-mouth.png",
+          "sha256": "8405650524a023bb7a44c6956b3b5acdcf12bef9dd5acc3c1e64a1c36240fca5"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "9609eb2e1a8036bcd4df42fa652ad0a563b3b9f66bd8ef9637f56ba03c150ece",
+      "prompt": "Use case: precise inpainting. Reference 1 is an original hand-painted game prop on transparent alpha. Paint the SAME broken stone pit at exactly the same angle, canvas size, position, lighting and scale, after its central hole has partially closed. Change ONLY the inside of the dark opening! Repair from BOTH sides with big rugged interlocking weathered flagstones and broken ledges in the same tones and material as the stone rim. Leave an irregular dark chasm about HALF AS WIDE as before, centered, with broken steps on the left still descending into it, still a clear open hole, half the original visible mist. Preserve the exact shape and location of the outer border and surrounding clumps of brown grass and earth, the two standing marker stones, frayed ropes and white cloth ties, with deep shadows. Maintain warm directional daylight from upper left, painterly ink detail, same isometric view, size and proportions. No new objects around it. No outlines of light, aura, glow, labels, lettering, people, haze outside, background or ground shadow. Isolate the entire prop on transparent alpha."
+    },
+    {
+      "name": "rift-mouth-narrow",
+      "guides": [
+        {
+          "name": "rift-mouth.png",
+          "sha256": "8405650524a023bb7a44c6956b3b5acdcf12bef9dd5acc3c1e64a1c36240fca5"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "35b932ce9adbc23fa59a6f13a3d599aa23017a1761cf93be05acf8597675bf6e",
+      "prompt": "Use case: precise inpainting. Reference 1 is an original hand-painted game prop on transparent alpha. Paint the SAME broken stone pit at exactly the same angle, canvas size, position, lighting and scale, after its central hole has partially closed. Change ONLY the inside of the dark opening! Repair from BOTH sides with big rugged interlocking weathered flagstones and broken ledges in the same tones and material as the stone rim. The opening is now ALMOST SHUT. Big rough brown flagstones meet in the middle, leaving ONLY A NARROW DOORWAY-WIDTH jagged crack of deep charcoal with a trace of cool muted blue-grey mist. Make the remaining fissure about a quarter of original opening, smaller than a single marker stone in width. Preserve the exact shape and location of the outer border and surrounding clumps of brown grass and earth, the two standing marker stones, frayed ropes and white cloth ties, with deep shadows. Maintain warm directional daylight from upper left, painterly ink detail, same isometric view, size and proportions. No new objects around it. No outlines of light, aura, glow, labels, lettering, people, haze outside, background or ground shadow. Isolate the entire prop on transparent alpha."
+    },
+    {
+      "name": "roll-guard",
+      "guides": [
+        {
+          "name": "cart-guard-reference.png",
+          "sha256": "359804fbe86e9d4c65c01199f105ecf55a319bbe8bb113b4a41d0a2fd50fe4a4"
+        },
+        {
+          "name": "roll-wagon.png",
+          "sha256": "6d0d19756d440eb11d959cda26319f3f6a95ebdbaa95abd585d2427a2f1576ff"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "2d85dc228936fa3f265454d9fb5c05db9a6ad8edd9e52c374000be66dc8c0a97",
+      "prompt": "Use case: identity-preserve. Game sprite cutout row on TRANSPARENT alpha. Paint exactly FIVE miniature SEATED versions of this one guard, five different camera angles, keeping exactly his face, hair, head size and costume, following the five views of reference 1 and matching the direction of the five wagon views of reference 2. A SINGLE WIDE HORIZONTAL STRIP. In all views, he is RIDING seated on an invisible high wagon seat, BOTH legs bent, thighs pointing outward horizontally, lower legs hanging down, knees slightly apart, boots below them. Both hands resting on his thighs. Ready and vigilant. Draw the WHOLE person including thighs, knees and boots, NO visible seat or wagon. \n1. S full front, directly facing viewer. 2. SE three-quarter front toward viewer and screen RIGHT. 3. E strict side profile seated facing RIGHT. 4. NE back 3/4 seen from behind heading AWAY toward upper RIGHT. 5. N full back facing AWAY. Back two views must show his blue mantle and patch, bottom of boots. Consistent compact adult miniature with enlarged head, sturdy legs, blue patched shoulder cape with ochre patch and visible tan mending stitches, saffron scarf, curved brown lamellar armor, curly dark ponytail, loose umber trousers, sturdy boots. Match the detailed hand-painted rendering in reference 1, earthy weathered pigments, muted light from upper left and slight overhead game camera. Five isolated cutouts of ONLY the seated man on alpha, ample airy gaps between figures. No vehicle, people besides guard, seat, reins, tools, animal, sword, floor, base, backdrops, shadows, captions, grid, numbers, glow, aura, lettering, outline of light, frame or watermark."
+    },
+    {
+      "name": "runners-combat-0",
+      "guides": [
+        {
+          "name": "runners-guide.png",
+          "sha256": "ed1c33a58e71ef11b574c1f05f81bf531109c24f678b6393af544b0a4529d133"
+        },
+        {
+          "name": "poses-3-0.png",
+          "sha256": "55a13c57344be07f87df2e60e5ff492d5d3bd1a22f7aae75deacd8b82372545f"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "f6a88e07b43b988d09c2bb2c54d894d1fd500d28b52e82565138821d0637e3f6",
+      "prompt": "Use case: identity-preserve. Production hand-painted combat sprite sheet on TRANSPARENT alpha. Landscape with exactly 3 horizontal rows of SIX isolated figures each. Exactly 18 small paintings. Image 1 is the required characters, one character per row TOP TO BOTTOM. Keep those faces, hair, outfit, proportions, colors, important accessories and gear. Image 2 is a precise POSE MAP for placement, scale, action, direction and brush style only. Replace each pose with the correct character of image 1 on that row. All poses face screen RIGHT. Match that compact adult build (four heads tall), slightly elevated viewpoint, crisp painterly fine detail, textured folds, weighty boots, rich earthy pigments, soft dark contour, subtle upper left soft daylight.\nTop is the black haired young woman, headband and braid, cream short cape, indigo robe, light pants, sealed shoulder satchel. Middle is the thickset man with buzzcut and dark short beard, olive green short cape, brown tunic, dark trousers and satchel. Bottom is the young man with messy auburn hair and low short ponytail, slate gray cape, ash scarf, brick red tunic, light pants and satchel.\nEACH ROW repeats this EXACT sequence, SIX poses left to right: 1 Guard neutral standing with two fists by sides. 2 Deep crouch coiling forward to leap. 3 Explosive rightward leaping straight punch, whole body airborne, fist fully extended to the right. 4 Standing both open palms pushed forward casting to the right, empty hands. 5 Hit reaction, stagger back arching spine and head tilted up. 6 Knocked down on the ground, lying horizontal flat, head to right, feet left. \nEqually spaced cells like image 2, consistent scale across all poses. Keep every figure whole and uncut, isolated from neighbours, with generous blank gaps all around including the very edges. Keep arms naturally joined to shoulders and hands anatomically convincing. No weapons unless part of the given costume. No scenery, backdrop, shadow on ground, effects, motion lines, clouds, dust, glow, rim light, auras, text, lettering, grid, labels, cell borders, white outline or watermark. Real transparency."
+    },
+    {
+      "name": "runners-combat-1",
+      "guides": [
+        {
+          "name": "runners-guide.png",
+          "sha256": "ed1c33a58e71ef11b574c1f05f81bf531109c24f678b6393af544b0a4529d133"
+        },
+        {
+          "name": "poses-3-1.png",
+          "sha256": "e8dbe24df4df36b78093645e476594e5576f056dac85b232f8b3a2bf678b5acc"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "ae86a69185d1d781dee0c04aab120cf9619445931a86de5554d5f8701e88b073",
+      "prompt": "Use case: identity-preserve. Production hand-painted combat sprite sheet on TRANSPARENT alpha. Landscape with exactly 3 horizontal rows of SIX isolated figures each. Exactly 18 small paintings. Image 1 is the required characters, one character per row TOP TO BOTTOM. Keep those faces, hair, outfit, proportions, colors, important accessories and gear. Image 2 is a precise POSE MAP for placement, scale, action, direction and brush style only. Replace each pose with the correct character of image 1 on that row. All poses face screen RIGHT. Match that compact adult build (four heads tall), slightly elevated viewpoint, crisp painterly fine detail, textured folds, weighty boots, rich earthy pigments, soft dark contour, subtle upper left soft daylight.\nTop is the black haired young woman, headband and braid, cream short cape, indigo robe, light pants, sealed shoulder satchel. Middle is the thickset man with buzzcut and dark short beard, olive green short cape, brown tunic, dark trousers and satchel. Bottom is the young man with messy auburn hair and low short ponytail, slate gray cape, ash scarf, brick red tunic, light pants and satchel.\nEACH ROW repeats this EXACT sequence, SIX poses left to right: 1 Hands clasped together high above brow ready to strike downwards. 2 Downward slam fists to ground, deep low crouch. 3 High knee bent and lifted for kick. 4 Dynamic high side kick extended all the way to right, arms spread for balance. 5 Centered standing, fingertips together at chest making a precise hand seal. 6 On one knee exhausted, one hand braced on ground, head down. \nEqually spaced cells like image 2, consistent scale across all poses. Keep every figure whole and uncut, isolated from neighbours, with generous blank gaps all around including the very edges. Keep arms naturally joined to shoulders and hands anatomically convincing. No weapons unless part of the given costume. No scenery, backdrop, shadow on ground, effects, motion lines, clouds, dust, glow, rim light, auras, text, lettering, grid, labels, cell borders, white outline or watermark. Real transparency."
+    },
+    {
+      "name": "traveller-kit",
+      "guides": [
+        {
+          "name": "field-turns.png",
+          "sha256": "c352f64fbf89ac62bdc0c7c0d9aa5aaaf75c5a46eb2bce614a8e83908c2ae256"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "a22f676bd82c8178c34008152c7e9720872ecde5cf6bcbcad7c6637360dac521",
+      "prompt": "Use case: production art. Wide landscape painted game prop cutouts on TRANSPARENT alpha. Exactly SIX isolated items in a regular 3 column by 2 row layout. These are the little accessories on the belts of the people in the reference, repainted on their own without their owners. First column: burgundy leather closed merchant ledgers bound by a leather thong around the middle, cream page block, cream corners, one brass stud on spine. Top front view of book, bottom 3/4 side view showing spine and thin strip of cover. Second column: one small bulging mustard ochre drawstring leather coin purse in each frame, cinched neck, leather loop. Front at top and 3/4 side view below. Third column: the scout’s rolled parchment map with brown leather binding in middle, cream with brown edges, top slightly open. One roll in each frame, tilted 10 degrees, upper front view and lower side view. Repaint in a tactile miniature gouache style like reference, warm earthy hues, clear bold dark outlines, rich shadows, brushy leather, soft upper left sunlight. Each object the same visual height. Keep even airy spacing in all directions. Nothing cut off. No humans, hands, stands, strings outside items, lettering, labels, symbols, grids, drop shadows, scenery, glow, halos, decorative borders or dividing lines."
+    },
+    {
+      "name": "weekly-camp",
+      "guides": [
+        {
+          "name": "event-stockade.png",
+          "sha256": "1353075d40f1015d3d7c347c793740371b4fb897c77b7c76de35ab60c58fce9c"
+        }
+      ],
+      "transparent": true,
+      "resultSha256": "b6ae0b19e827f191e1fbff71cb3e72604e8a1f7ea3eafa61c9c6c4ba53095b0d",
+      "prompt": "Use case: stylized-concept. One original TRANSPARENT isometric game world prop in exactly the reference brush technique, camera and scale. Three-quarter view from slightly above, dark inked contour, fine richly tactile gouache, layered amber wood, weathered earthy pigment, sunlight from upper left. A clear single silhouette and bold value structure at mobile icon scale. A field captain’s compact temporary camp. ONE large worn cream wedge tent loosely patched in russet with open very dark entrance facing front-left. On right a single tall lashed pole flies a torn PLAIN deep oxblood red pennant. In front a low grey stone fire pit with charred logs and a very small muted warm coal bed. Supply crates, closed barrel, bedroll and a kettle on a rough wooden rack by the tent. Simple ragged base of brown grasses, bare earth and pebbles hugging its footprint. Match the canvas patches and materials of the reference, keep the silhouette open, no palisade, no tower, no fence, no other buildings. Object floats isolated on real transparent alpha with no clipped edges, neat blank margin. No human figures or animals. No lettering, glyphs, patterns, symbols, signs, UI, logos, frame, background, horizon, border, glow, rim light, bloom, particles or shadow outside the base."
+    }
+  ],
+  "files": [
+    {
+      "file": "combat/chief-combat-0.webp",
+      "sha256": "051f40ea85afc88a682e0b9738bf504f6aeb0a44f48b579e7351438f57d3e889"
+    },
+    {
+      "file": "combat/chief-combat-1.webp",
+      "sha256": "02456aab2514882ef2d7464a547218d8201b4cbd9bd704cef72891b212e16235"
+    },
+    {
+      "file": "combat/field-combat-0.webp",
+      "sha256": "4c81be0b481d7640f198006d5ac42a926bd22d62f6c079de7fb74116bc5a8d9d"
+    },
+    {
+      "file": "combat/field-combat-1.webp",
+      "sha256": "9a5e87938473a1211c8f9dfd9f168ab696718fb94a7594ce09f869c4c88d37cb"
+    },
+    {
+      "file": "combat/masters-combat-0.webp",
+      "sha256": "68389aa5ae84f5d23ef543213bc67324dfc1d559a8f9b5a50a4e252bffecd1c3"
+    },
+    {
+      "file": "combat/masters-combat-1.webp",
+      "sha256": "61d0f437c25ac9a0d7383f34e7d50f66f443e7b07a0be8bcf23902e82e41d8ec"
+    },
+    {
+      "file": "combat/protectors-combat-0.webp",
+      "sha256": "0aa555eee2ae0d9e47c85343102b6a3f918c27113d31add80fb494bc6485a43e"
+    },
+    {
+      "file": "combat/protectors-combat-1.webp",
+      "sha256": "28e2777a76c5859190f449abba8479eb49f87fcf1087a55650fe8aa3e13263ed"
+    },
+    {
+      "file": "combat/runners-combat-0.webp",
+      "sha256": "547752747271d8bb4a017352e5c2013ed6d346f7eeb2f6d7a10888c1db0bbbc8"
+    },
+    {
+      "file": "combat/runners-combat-1.webp",
+      "sha256": "baad9c6bfc0491aab74e27f21ce5c1282ec8b6ba27133937361522fa0cd42454"
+    },
+    {
+      "file": "places/bandit-holdout-ruin.webp",
+      "sha256": "a84b1e803b0f1551545c5d0581f27331e4908b2c95216458b5ee840b14655827"
+    },
+    {
+      "file": "places/bandit-holdout-tower-down.webp",
+      "sha256": "3d2d9da30466bbe37fd5a365667b1dc40b94bd270cf08de5226302d98cbcc8d3"
+    },
+    {
+      "file": "places/bandit-holdout-wrecked.webp",
+      "sha256": "73a31480d6a6e35d2e8429a5a7c4215ef6730590e27ca4630944cf63f8478c90"
+    },
+    {
+      "file": "places/bandit-holdout.webp",
+      "sha256": "baef16ac90f8c4cde663246760eef6f806917ff5dadd024f621a3abc96f919f6"
+    },
+    {
+      "file": "places/relay-post.webp",
+      "sha256": "668df9759864ad9c69830fa21d2d89d6bf2eb6d2fc88deb356a3093d54ba92ea"
+    },
+    {
+      "file": "places/rift-mouth-closing.webp",
+      "sha256": "9d30aef0f47e9e837b21a326ae6b4df5306faf5ef14d4e74cd000cb6b7d3a8e2"
+    },
+    {
+      "file": "places/rift-mouth-narrow.webp",
+      "sha256": "646c64adb03fb9a65f86a0bd9adfaa06f98b4cbc245832ff5ff4a18234ffa9fd"
+    },
+    {
+      "file": "places/rift-mouth.webp",
+      "sha256": "fda0feb24884aa6a810178982b670ca312e142ecb1415c720c09f9b7ded96771"
+    },
+    {
+      "file": "places/weekly-camp.webp",
+      "sha256": "a0bb415c8eea7c9c5a1bdfb04f1d88af3e17c50649bc4f66006143a0e0ac5cbc"
+    },
+    {
+      "file": "../painted-npcs/dispatch-kit.webp",
+      "sha256": "3d3ede85cac9132082af0389338b8d51d0f5e2f587d022c65d71d4ea9ba82f57"
+    },
+    {
+      "file": "../painted-npcs/sentry-keys.webp",
+      "sha256": "7f00128a7bcbdf94bcc25e02630a6675616012e277a06f7f815090a97fdb6953"
+    },
+    {
+      "file": "../painted-npcs/traveller-kit.webp",
+      "sha256": "1cb039ed55b0877c4b0d738cda1db7bc891efdc5f001bc47f648135555311c15"
+    }
+  ],
+  "guard": [
+    {
+      "file": "../../art-source/merchant-cart-v1/roll-guard-s.png",
+      "width": 139,
+      "height": 247,
+      "x": 91,
+      "y": 184,
+      "hip": [
+        161,
+        355
+      ],
+      "sha256": "add5665e77eb50fbb6dd77d9fa8541b34574dcae1e49f947b2057d119e771286"
+    },
+    {
+      "file": "../../art-source/merchant-cart-v1/roll-guard-se.png",
+      "width": 149,
+      "height": 247,
+      "x": 607,
+      "y": 174,
+      "hip": [
+        669,
+        345
+      ],
+      "sha256": "5e1a93ab873f90ab42422e008341606a1a952f3e222e527e720a31742d388839"
+    },
+    {
+      "file": "../../art-source/merchant-cart-v1/roll-guard-e.png",
+      "width": 124,
+      "height": 247,
+      "x": 1180,
+      "y": 179,
+      "hip": [
+        1224,
+        350
+      ],
+      "sha256": "ba886431d6c60d1c70c1cb0b4fb8652ff9795b500736830daae1a9e5fd18c434"
+    },
+    {
+      "file": "../../art-source/merchant-cart-v1/roll-guard-ne.png",
+      "width": 144,
+      "height": 247,
+      "x": 317,
+      "y": 612,
+      "hip": [
+        370,
+        783
+      ],
+      "sha256": "ba2e37f5df1b6f5ec836bf55a3dc258cf29b55eece4a5cf11955d767ac26100c"
+    },
+    {
+      "file": "../../art-source/merchant-cart-v1/roll-guard-n.png",
+      "width": 143,
+      "height": 247,
+      "x": 692,
+      "y": 665,
+      "hip": [
+        764,
+        836
+      ],
+      "sha256": "67bfa68c49949edc877b9972e5cfdb5fd3527cfb7291ca70e2053e63caeaaac2"
+    }
+  ]
+}

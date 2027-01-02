@@ -47,6 +47,30 @@ export function fieldMissionRaidNeeded(mission: CreatorMission, raidProgress: nu
     return Math.max(0, Number(raidProgress) || 0) < missionRaidRequirement(mission);
 }
 
+/** Completion order varies. A correction should only ask for outstanding work. */
+export function fieldMissionSteps(mission: CreatorMission, explored: number, raided: number) {
+    const sweeps = mission.exploreCount - explored;
+    const raids = missionRaidRequirement(mission) - raided;
+    const times = (count: number, started: boolean) => count <= 2
+        ? (count === 1 ? "once" : "twice") + (started ? " more" : "")
+        : (started ? `${count} more times` : `${count} times`);
+    const steps: string[] = [];
+    if (sweeps > 0) steps.push(`Explore ${times(sweeps, explored > 0)} in Sector ${mission.targetSector}.`);
+    if (raids > 0) steps.push(`Raid another village's guard from the outskirts ${times(raids, raided > 0)}.`);
+    return steps.join(" ");
+}
+
+export function fieldMissionNotice(mission: CreatorMission, progress?: { exploreCount: number; raidCount: number }) {
+    const explored = progress?.exploreCount ?? 0;
+    const raided = progress?.raidCount ?? 0;
+    const steps = fieldMissionSteps(mission, explored, raided);
+    if (!progress) return [`${mission.name} accepted.`, steps, "Claim your reward at the Mission Hall."].filter(Boolean).join(" ");
+
+    const required = missionRaidRequirement(mission);
+    const tally = `${explored}/${mission.exploreCount} sweeps${required ? ` and ${raided}/${required} guard raids` : ""}`;
+    return `The Mission Hall recorded ${tally}. ${steps || "Check the reward status at the Mission Hall."}`;
+}
+
 export type FieldMissionObjective = "explore" | "raid" | "claim";
 
 /** One next-action rule shared by the mission board, tracker, and world map. */

@@ -6,8 +6,9 @@ async function setup(page: Page, query = '', failFirstTransfer = false) {
     const transfers: Record<string, unknown>[] = [];
     await page.route('**/api/**', async route => {
         const endpoint = new URL(route.request().url()).pathname;
-        // Navigating away on a slow device also sends a performance beacon.
-        // A beacon has no transfer payload and its document may already be gone.
+        // Reloads and navigating away on a slow device also send a performance
+        // beacon. A beacon has no transfer payload and its document may already
+        // be gone. Only scroll operations carry these payloads.
         if (endpoint === '/api/perf-beacon') return route.fulfill({ status: 204 });
         expect(['/api/shop/purchase', '/api/village/transfer']).toContain(endpoint);
         const body = route.request().postDataJSON();

@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { previewRootFor, uiAuditE2ePort } from "./e2e-ports";
+import { previewRootFor, previewStartupTimeout, uiAuditE2ePort } from "./e2e-ports";
 
 // Full non-combat artwork/layout audit. The gated smoke suite
 // (playwright.config.ts) keeps the screen walk on one desktop and one mobile
@@ -53,15 +53,7 @@ export default defineConfig({
         url: baseURL,
         env: { VITE_SKIP_HTTPS: "1" },
         reuseExistingServer: false,
-        // This command SNAPSHOTS the whole build (about 548 MB / 5,841 files,
-        // copied then hash-verified) before vite preview binds, so the budget covers far
-        // more than server boot. Measured at ~14s warm on 2026-09-01; raised to
-        // 300s because the gate has twice died here with a bare
-        // "Timed out waiting ..." and no specs executed, which reads like a
-        // browser catastrophe rather than a slow step. A leftover
-        // .playwright-dist-* or an orphaned port both fail FAST with an explicit
-        // error instead, so neither explains that signature.
-        timeout: 300_000,
+        timeout: previewStartupTimeout,
     },
     projects: [
         // Keep these canonical project names: broader e2e files route setup

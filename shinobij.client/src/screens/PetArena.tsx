@@ -49,6 +49,7 @@ import { BattleLogLine } from "../components/BattleLogLine";
 import { PetChronicleCeremony } from "../components/PetChronicleCeremony";
 import { PetChronicleProgress } from "../components/PetChronicleProgress";
 import { readPlayerPetReplay } from "../lib/war-pet-replay";
+import { useOverlayFocus } from "../lib/useOverlayFocus";
 import { fetchRankedPetDuel } from "../lib/pet-ranked-watch-api";
 import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
@@ -385,6 +386,12 @@ function parseWfDoctrine(v: unknown): WfDoctrine | null {
  *  value. Never written to. */
 function legacyWfPref(key: string): string | null {
     try { return localStorage.getItem(key); } catch { return null; }
+}
+
+// A failed start can come from a control far down the lobby. Reveal its
+// retry action once, without taking focus or moving a full-screen battle.
+function revealLobbyIssue(notice: HTMLElement | null) {
+    if (notice?.closest(".pet-arena-lobby")) notice.scrollIntoView({ block: "nearest" });
 }
 
 export function PetArena({ character, updateCharacter, allServerPlayers, setScreen, returnScreen: petHomeReturnScreen, sharedImages, setDuelChallenges, pendingPetBattleOpponent, onPendingPetBattleStarted, pendingArenaMatch, onPendingArenaMatchStarted, pendingArenaResponse, onArenaResponseHandled, onBattleActiveChange, onFullscreenActiveChange, onServerVersion, onVersionedCharacter }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; allServerPlayers: ServerPlayerSummary[]; setScreen: (screen: Screen) => void; returnScreen?: Screen; sharedImages: Record<string, string>; setDuelChallenges: React.Dispatch<React.SetStateAction<DuelChallenge[]>>; pendingPetBattleOpponent?: PetArenaOpponent | null; onPendingPetBattleStarted?: () => void; pendingArenaMatch?: ArenaMatchPayload | null; onPendingArenaMatchStarted?: () => void; pendingArenaResponse?: DuelChallenge | null; onArenaResponseHandled?: () => void; onBattleActiveChange?: (active: boolean) => void; onFullscreenActiveChange?: (active: boolean) => void; onServerVersion?: (version: number | undefined, originatingPlayerName: string) => PetArenaServerVersionResult; onVersionedCharacter?: (character: Character, version: number | undefined, originatingPlayerName: string) => PetArenaServerVersionResult }) {
@@ -1779,20 +1786,30 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     const leavePetArena = () => {
         if (canLeaveCurrentPetBattle()) setScreen(returnScreen);
     };
+    // Dismiss the whole receipt together, including progress from a win that
+    // did not award a card. While covered, the replay must not take focus.
+    const dismissDuelReceipt = () => {
+        setChronicleCeremony(null);
+        setChronicleProgress(null);
+    };
+    const duelReceiptFocus = useOverlayFocus(!showTactics && Boolean(watchedDuel && (chronicleProgress || chronicleCeremony)));
     const duelChronicleResultSupplement = chronicleProgress || chronicleCeremony ? (
         <>
             {chronicleProgress ? <PetChronicleProgress receipt={chronicleProgress} /> : null}
             {chronicleCeremony ? (
                 <PetChronicleCeremony
                     receipt={chronicleCeremony}
-                    onDismiss={() => setChronicleCeremony(null)}
+                    onDismiss={dismissDuelReceipt}
                     onOpenCardHall={() => {
-                        setChronicleCeremony(null);
-                        setChronicleProgress(null);
+                        dismissDuelReceipt();
                         setScreen("shinobiTiles");
                     }}
                 />
-            ) : null}
+            ) : (
+                <div className="pet-chronicle-ceremony__actions">
+                    <button type="button" className="primary" onClick={dismissDuelReceipt}>Continue</button>
+                </div>
+            )}
         </>
     ) : undefined;
 
@@ -1874,6 +1891,11 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             onExit={() => { setShowTactics(false); setInviteTarget(""); }} onActiveChange={setTacticsActive} onFullscreenChange={setTacticsFullscreen} />
     </Suspense>;
 
+    // Keep receipts above full-screen results. In the lobby they need their
+    // own space so they cannot cover a bout, a second notice or the phone menu.
+    const renderNotice = (notice: React.ReactElement) =>
+        fullscreenBattleActive ? createPortal(notice, document.body) : notice;
+
     return (
         <div className="card pet-arena-screen pet-arena-lobby" data-arena-view={arenaView}>
             {showPetMentorGuide ? (
@@ -1893,8 +1915,9 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     />
                 </Suspense>
             ) : null}
-            {activeSettlementPresentation && !arenaMatch && typeof document !== "undefined" && createPortal(
+            {activeSettlementPresentation && !arenaMatch && typeof document !== "undefined" && renderNotice(
                 <aside
+                    ref={activeSettlementPresentation.status === "error" ? revealLobbyIssue : undefined}
                     className="pet-settlement-notice"
                     data-status={activeSettlementPresentation.status}
                     role={activeSettlementPresentation.status === "error" ? "alert" : "status"}
@@ -1915,11 +1938,10 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     ) : activeSettlementPresentation.status === "settled" ? (
                         <button type="button" onClick={() => setSettlementPresentation(null)}>Dismiss</button>
                     ) : null}
-                </aside>,
-                document.body,
+                </aside>
             )}
-            {activeBattleSetupIssue && typeof document !== "undefined" && createPortal(
-                <aside className="pet-settlement-notice" data-status="error" role="alert" aria-live="assertive" aria-atomic="true">
+            {activeBattleSetupIssue && typeof document !== "undefined" && renderNotice(
+                <aside ref={revealLobbyIssue} className="pet-settlement-notice" data-status="error" role="alert" aria-live="assertive" aria-atomic="true">
                     <span className="pet-settlement-notice__eyebrow">Battle setup</span>
                     <strong>Warfront needs attention</strong>
                     <p>{activeBattleSetupIssue.message}</p>
@@ -1933,8 +1955,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     >
                         Retry battle setup
                     </button>
-                </aside>,
-                document.body,
+                </aside>
             )}
             <header className={`pet-arena-command${isHollowGate ? " is-forced" : ""}`} style={arenaHeroStyle}>
                 <div className="pet-arena-command-topline">
@@ -1964,7 +1985,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     <span className="pet-arena-eyebrow">{arenaHeroEyebrow}</span>
                     <h1><GameLettering text={arenaHeroTitle} /></h1>
                     <p>{arenaHeroCopy}</p>
-                    <div className="pet-arena-readiness" aria-label="Arena readiness">
+                    <div className="pet-arena-readiness" role="group" aria-label="Arena readiness">
                         <div><GameIcon name="paw" size={20} /><span><small>Battle ready</small><strong>{availableArenaPetCount} companions</strong></span></div>
                         {arenaView === "tactical" && !isHollowGate ? (
                             <div><GameIcon name="target" size={20} /><span><small>Warfront band</small><strong>{tacticalPicks.length} / {tacticalSize} chosen</strong></span></div>
@@ -2106,7 +2127,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                             <>
                                                 {matches.map(p => (
                                                     <div className="pet-challenge-row" key={p.name}>
-                                                        <span className={`pet-online-dot ${p.online ? "on" : "off"}`} aria-label={p.online ? "Online" : "Offline"} />
+                                                        <span className={`pet-online-dot ${p.online ? "on" : "off"}`} role="img" aria-label={p.online ? "Online" : "Offline"} />
                                                         <span><strong>{displayPlayerName(p.name)}</strong><small>Level {p.level} · {p.village || "Unknown"}</small></span>
                                                         <button type="button" disabled={warfrontSetupPending} onClick={() => sendDirectPetChallenge(p.name)}><GameIcon name="sword" size={15} /> Invite to spar</button>
                                                     </div>
@@ -2158,6 +2179,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                             key={watchedDuel.id}
                             script={watchedDuel.script}
                             playerPets={watchedDuel.playerPets}
+                            inputLocked={Boolean(duelChronicleResultSupplement)}
                             sharedImages={sharedImages}
                             onExit={leaveCurrentPetBattle}
                         />
@@ -2182,6 +2204,14 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     role="dialog"
                     aria-modal="true"
                     aria-label="Pet Colosseum result"
+                    className="pet-duel-receipt"
+                    {...duelReceiptFocus}
+                    onKeyDownCapture={event => {
+                        if (event.key !== "Escape") return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        dismissDuelReceipt();
+                    }}
                     style={{
                         position: "fixed", inset: 0, zIndex: 1000000,
                         background: "rgba(4, 6, 12, 0.82)",
@@ -2300,7 +2330,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                             <div style={{ display: "grid", gap: "0.7rem" }}>
                                 <div className="pet-arena-tactical-top">
                                     <div style={{ display: "grid", gap: "0.7rem", alignContent: "start" }}>
-                                        <div className="wf-pregame-readout" aria-label="Beastbound Warfront battle laws">
+                                        <div className="wf-pregame-readout" role="group" aria-label="Beastbound Warfront battle laws">
                                             <div className="wf-pregame-readout-title">
                                                 <span>BATTLE LAWS</span>
                                                 <strong>BEASTBOUND WARFRONT · FORMATION COMBAT</strong>
@@ -2322,7 +2352,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                             formation/doctrine pickers lived here and did nothing once
                                             the lane war was replaced, so they are gone rather than
                                             left as decoration. */}
-                                        <div className="wf-pregame-readout" aria-label="Band composition">
+                                        <div className="wf-pregame-readout" role="group" aria-label="Band composition">
                                             <div className="wf-pregame-readout-title">
                                                 <span>YOUR BAND</span>
                                                 <strong>{bandElements.length} element{bandElements.length === 1 ? "" : "s"} · {bandElements.join(" · ") || "—"}</strong>

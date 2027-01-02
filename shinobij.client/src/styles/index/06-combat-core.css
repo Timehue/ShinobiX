@@ -497,8 +497,8 @@
 .spire-hero-name { font-family: var(--font-display, inherit); font-size: 1.55rem; line-height: 1; font-weight: 800; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
 .spire-hero-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .spire-tag {
-    font-size: 0.7rem; font-weight: 700; padding: 2px 8px;
-    border: 1px solid #57493a; white-space: nowrap;
+    max-width: 100%; padding: 2px 8px; border: 1px solid #57493a;
+    font-size: 12px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere;
 }
 .spire-tag.milestone { border-color: rgba(230, 196, 119, 0.6); color: var(--gold-300); background: rgba(230, 196, 119, 0.1); }
 .spire-tag.reward { border-color: rgba(125,211,252,0.5); color: var(--sj-gold-bright); background: rgba(56,189,248,0.08); }
@@ -526,7 +526,9 @@
 .spire-stepper button:disabled { color: #57493a; cursor: default; }
 .spire-stepper span { min-width: 76px; text-align: center; font-size: 0.82rem; font-weight: 700; color: #d8c6b0; }
 .spire-ascend {
-    flex: 1; min-width: 190px; padding: 0.66rem 1rem; border-radius: 10px; font-weight: 800; font-size: 0.95rem;
+    min-height: 48px;
+    flex: 1 1 190px; min-width: 0; padding: 0.66rem 1rem; border-radius: 10px; font-weight: 800; font-size: 0.95rem;
+    white-space: normal; overflow-wrap: anywhere;
     cursor: pointer; color: #12100f; border: 1px solid var(--boss-accent, #f0a15a);
     background: var(--sj-gold);
     box-shadow: 0 4px 16px rgba(240,161,90,0.28); transition: transform 0.1s, box-shadow 0.2s;
@@ -538,7 +540,7 @@
 .spire-ascend.locked { background: #241812; color: #d4c5b0; border-color: #3c2614; box-shadow: none; }
 
 /* ladder grid */
-.spire-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 7px; padding: 4px 16px 14px; }
+.spire-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 194px), 1fr)); gap: 7px; padding: 4px 16px 14px; }
 .spire-rung {
     position: relative; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px 6px 9px; overflow: hidden; cursor: pointer;
     border: 1px solid #33251a; transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
@@ -551,18 +553,18 @@
 .spire-rung.cleared { }
 .spire-rung.cleared .spire-rung-portrait img { filter: saturate(0.75) brightness(0.92); }
 .spire-rung.next { animation: spireNextPulse 2s ease-in-out infinite; border-color: var(--boss-accent, #f0a15a); }
-.spire-rung.locked { cursor: default; opacity: 0.5; }
-.spire-rung.locked .spire-rung-boss, .spire-rung.locked .spire-rung-mech { filter: blur(0.4px); }
+.spire-rung.locked { cursor: default; opacity: 0.8; }
 .spire-rung-num { flex-shrink: 0; width: 20px; text-align: center; font-weight: 800; font-size: 0.86rem; color: var(--band, #a99e8d); }
 .spire-rung-portrait {
     position: relative; flex-shrink: 0; width: 34px; height: 34px; border-radius: 8px; overflow: hidden;
     border: 1px solid var(--boss-accent, #57493a); background: #0b0705;
 }
-.spire-rung-portrait img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
+.spire-rung-portrait img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .spire-rung-lock { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 0.8rem; }
-.spire-rung-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
-.spire-rung-boss { font-size: 0.74rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spire-rung-mech { font-size: 0.75rem; color: #bfaf98; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spire-rung-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; overflow-wrap: anywhere; }
+.spire-rung:has(.spire-rung-star, .spire-rung-next, .spire-rung-check) { padding-right: 26px; }
+.spire-rung-boss { font-size: .8125rem; font-weight: 700; }
+.spire-rung-mech { font-size: .75rem; color: var(--sj-text-secondary); }
 .spire-rung-star { position: absolute; right: 6px; top: 4px; font-size: 0.72rem; color: var(--gold-300); text-shadow: none; }
 .spire-rung-check { position: absolute; right: 6px; bottom: 4px; font-size: 0.72rem; font-weight: 800; color: var(--green-400); }
 .spire-rung-next { position: absolute; right: 6px; bottom: 4px; font-size: 0.7rem; color: var(--boss-accent, #f0a15a); }
@@ -586,8 +588,9 @@
 @media (max-width: 560px) {
     .spire-hero { flex-direction: column; gap: 12px; }
     .spire-hero-portrait { width: 100%; height: 128px; }
-    .spire-ladder { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
-    .spire-ascend { min-width: 0; }
+    .spire-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 8px; }
+    .spire-rung { display: grid; grid-template-columns: auto 1fr; gap: 4px; align-content: start; }
+    .spire-rung-info { grid-column: 1 / -1; }
 }
 
 /* ═══ Endless Spire — fight theater (boss intro / phase banner / result) ═════════ */

@@ -35,7 +35,8 @@ export function CentralDestinationHeader({
 
     return (
         <header className={`central-destination-header${art ? " has-art" : ""}`} data-tone={tone} style={style}>
-            <button type="button" className="central-destination-back" disabled={backDisabled} onClick={onBack} aria-label={`Return to ${backLabel}`}>
+            <button type="button" className="central-destination-back" disabled={backDisabled} onClick={onBack}
+                aria-label={/^(?:Back\b|Return to )/.test(backLabel) ? undefined : `Return to ${backLabel}`}>
                 <span aria-hidden="true">←</span>
                 <span>{backLabel}</span>
             </button>
@@ -50,7 +51,7 @@ export function CentralDestinationHeader({
             </div>
 
             {statusLabel && (
-                <div className="central-destination-status" aria-label={`${statusLabel}: ${String(statusValue ?? "")}`}>
+                <div className="central-destination-status">
                     <span>{statusLabel}</span>
                     <strong>{statusValue}</strong>
                 </div>

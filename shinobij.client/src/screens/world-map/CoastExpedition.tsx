@@ -3,6 +3,7 @@
  * Every decision is sent to the server, which holds the run; this view only shows what it answers.
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { BattleResultDialog } from "../../components/BattleResultDialog";
 import type { Character } from "../../types/character";
 import { fetchTowerState, type TowerSession } from "../../lib/towers-api";
 import { setScreenFightActive } from "../../lib/screen-guards";
@@ -208,9 +209,8 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
             <BattleTowerFight character={character} sharedImages={sharedImages} runId={fight.runId} initialSession={fight.session}
                 settleFn={settleFight} settleOnAnyDone resumeFrom={run?.name ?? "the expedition"} onExit={closeFight} onLeaveActive={closeFight}
                 renderResult={({ won, settleState, settleResult, retry, onExit: exit }) => (
-                    <div className="battle-ended-overlay"><div className="card battle-ended-card" role="status">
-                        <h2>{won ? "You won the fight" : "You were beaten"}</h2>
-                        <p>{settleState === "failed" ? "The result is unconfirmed. Retry or check the expedition."
+                    <BattleResultDialog step={settleState} title={won ? "You won the fight" : "You were beaten"}>
+                        <p role="status">{settleState === "failed" ? "The result is unconfirmed. Retry or check the expedition."
                             : settleState !== "settled" ? "Saving the fight result…"
                             : settleResult === "none" ? "The party has already resolved this fight."
                             : run?.trial ? (won ? "The trial fight is won." : "The trial is over.")
@@ -219,7 +219,7 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
                         {settleState === "failed" && <button type="button" onClick={retry}>Retry</button>}
                         {settleState === "failed" ? <button type="button" onClick={closeFight}>Check expedition</button>
                             : <button type="button" disabled={settleState !== "settled"} onClick={exit}>Return to the expedition</button>}
-                    </div></div>
+                    </BattleResultDialog>
                 )} />
         </Suspense>;
     }

@@ -3,7 +3,8 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {test} from './helpers/reconnecting-request';
 import {prepareAtTower} from './helpers/first-pact-traveler';
 import {observeFerryWalk} from './helpers/ferry-observation';
-import {journeyArea,journeyWalkMask,traceJourneyTrail,type Tile} from '../../shared/first-pact-journey-world';
+import {answer} from '../e2e/helpers/first-pact-talk';
+import {journeyArea,journeyWalkMask,traceJourneyTrail,waitingJourneyEncounter,type Tile} from '../../shared/first-pact-journey-world';
 import {journeyPath} from '../../shared/first-pact-path';
 import type {JourneyChoice,JourneyProgress} from '../../shared/first-pact-journey';
 
@@ -103,6 +104,30 @@ async function walkTiles(request:APIRequestContext,player:Pick<Awaited<ReturnTyp
     return progress;
 }
 
+type Player=Pick<Awaited<ReturnType<typeof enterFromTower>>,'name'|'headers'|'state'>;
+/** The shortest way to one place in the same area. */
+const pathTo=(j:JourneyProgress,to:Tile)=>{
+    const area=journeyArea(j.position.area)!;
+    return journeyPath(area,journeyWalkMask(area,false),[j.position.x,j.position.y],to);
+};
+/** Fen holds the road until he has had one bout. Conceding it is enough. */
+async function meetFen(request:APIRequestContext,player:Player,j:JourneyProgress):Promise<JourneyProgress>{
+    const fen=journeyArea('home-bank')!.sites.find(site=>site.id==='fen')!;
+    async function post(url:string,data:Record<string,unknown>){
+        const response=await request.post(url,{headers:player.headers,data:{playerName:player.name,...data}});
+        expect(response.status(),await response.text()).toBe(200);
+        return response.json();
+    }
+    j=await walkTiles(request,player,j,pathTo(j,fen.approach??fen.tile));
+    const {state:{sessionId}}=await post('/api/pet/showdown',{action:'first-pact',journey:true,site:fen.id,
+        encounterId:'fen-first',revision:j.revision,petIds:j.party});
+    await post('/api/pet/showdown',{action:'forfeit',sessionId});
+    const settled:JourneyProgress=await player.state();
+    expect(settled.rival?.firstBout).toBe('faced');
+    expect(settled.position).toEqual(j.position);
+    return (await post('/api/first-pact/state',{action:'journey-ack-result',revision:settled.revision,sessionId})).progress.journey;
+}
+
 async function reachSlipwayRoad(request:APIRequestContext,player:Awaited<ReturnType<typeof enterFromTower>>){
     await expect.poll(async()=>(await player.state())?.scene?.id).toBe('wake');
     let j:JourneyProgress=await player.state();
@@ -124,14 +149,16 @@ async function reachSlipwayRoad(request:APIRequestContext,player:Awaited<ReturnT
     await walk([[20,32],[24,32]]);
     const party=(bowls.journeyChoices as JourneyChoice[]).filter(c=>!c.disabled).slice(0,4).map(c=>c.key);
     await act('party',{site:'bowls',party});
-    await walk([[24,32],[95,32]]);
-    await act('interact',{site:'to-floodbell-road'});
+    j=await meetFen(request,player,j);
+    const exit=journeyArea('home-bank')!.sites.find(site=>site.id==='to-floodbell-road')!;
+    j=await walkTiles(request,player,j,pathTo(j,exit.approach??exit.tile));
+    await act('interact',{site:exit.id});
 }
 
-type PaintedRoad = Window & { paintedJourneyPoses:Map<string,{x:number;y:number}> };
+type PaintedRoad = { paintedJourneyNames:Map<string,{x:number;y:number}> };
 
 test('two travelers meet on one road, recover the same challenge, and return to their own tiles',async({page,context,browser,request,baseURL},info)=>{
-    test.setTimeout(180_000);
+    test.setTimeout(480_000);
     const second=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     try{
         const other=await second.newPage();
@@ -139,18 +166,19 @@ test('two travelers meet on one road, recover the same challenge, and return to 
             localStorage.setItem('worldAvatarMode.v1','2d');
             localStorage.setItem('petVisualQuality','high');
             performance.setResourceTimingBufferSize(5000);
-            const original=CanvasRenderingContext2D.prototype.drawImage;
-            const poses=new Map<string,{x:number;y:number}>();
-            Object.assign(window,{paintedJourneyPoses:poses});
-            CanvasRenderingContext2D.prototype.drawImage=function(image:CanvasImageSource,...coordinates:number[]){
-                if(coordinates.length===4 && image instanceof HTMLImageElement && this.canvas.closest('.journey-field') && image.src.includes('/world-figures/v1/')){
-                    const [left,top,width,height]=coordinates;
-                    poses.set(new URL(image.src).pathname,{x:left+width/2,y:top+height*.32});
-                }
-                return Reflect.apply(original,this,[image,...coordinates]);
+            const original=CanvasRenderingContext2D.prototype.fillText;
+            const names=new Map<string,{x:number;y:number}>();
+            Object.assign(window,{paintedJourneyNames:names});
+            CanvasRenderingContext2D.prototype.fillText=function(text:string,x:number,y:number,...room:number[]){
+                if(this.canvas.closest('.journey-field'))names.set(text,{x,y});
+                return Reflect.apply(original,this,[text,x,y,...room]);
             };
         });
         const [left,right]=await Promise.all([enterFromTower(page,request,context,{owned:4}),enterFromTower(other,request,second,{starter:'starter-two',owned:4})]);
+        // The Tower button starts loading the field. Wait for both travelers
+        // to reach the opening scene before walking either one through it.
+        await Promise.all([page,other].map(view=>expect(view.getByRole('dialog')
+            .getByRole('button',{name:/^Skip(?: visual novel scene)?$/})).toBeVisible({timeout:60_000})));
         await reachSlipwayRoad(request,left);
         await page.reload({waitUntil:'domcontentloaded'});
         await expect(page.getByRole('heading',{name:'Slipway Road',exact:true})).toBeVisible();
@@ -161,16 +189,23 @@ test('two travelers meet on one road, recover the same challenge, and return to 
         await expect(other.getByRole('heading',{name:'Slipway Road',exact:true})).toBeVisible();
         const challenger=page.getByRole('button',{name:right.name,exact:true});
         await expect(challenger).toBeVisible({timeout:30_000});
-        await expect.poll(()=>page.evaluate(()=>[...(window as PaintedRoad).paintedJourneyPoses.keys()].filter(path=>path.includes('/starter-')).sort()))
-            .toEqual(['/world-figures/v1/starter-one.webp','/world-figures/v1/starter-two.webp']);
+        // The other traveler is painted on the road, with a name over them.
+        await expect.poll(()=>page.evaluate(name=>(window as unknown as PaintedRoad).paintedJourneyNames.has(name),right.name)).toBe(true);
         await page.getByRole('button',{name:'Back to the road'}).click();
         const field=page.locator('.journey-field canvas');
-        const position=await page.evaluate(()=>(window as PaintedRoad).paintedJourneyPoses.get('/world-figures/v1/starter-two.webp')!);
+        // The name hangs above its traveler. Press the body under it.
+        const tag=await page.evaluate(name=>(window as unknown as PaintedRoad).paintedJourneyNames.get(name)!,right.name);
+        const position={x:tag.x,y:tag.y+80};
         if(info.project.name==='chromium-mobile-live')await field.tap({position});
         else await field.click({position});
         await expect(page.getByRole('dialog',{name:'Traveler'}).getByRole('heading',{name:right.name})).toBeVisible();
-        await page.getByRole('button',{name:'Challenge companions'}).click();
-        await other.getByRole('button',{name:'Accept challenge'}).click({timeout:30_000});
+        // Opening the card must not press the button that appears under the finger.
+        const challenge=page.getByRole('button',{name:'Challenge companions'});
+        await expect(challenge).toBeEnabled();
+        await expect(page.getByRole('button',{name:'Invitation sent'})).toHaveCount(0);
+        if(info.project.use.isMobile)await challenge.tap();
+        else await challenge.click();
+        await other.getByRole('button',{name:'Accept challenge'}).tap({timeout:30_000});
         const joined=await right.state();
         expect(joined.spar.room).toEqual((await left.state()).spar.room);
         await Promise.all([page.reload({waitUntil:'domcontentloaded'}),other.reload({waitUntil:'domcontentloaded'})]);
@@ -180,8 +215,13 @@ test('two travelers meet on one road, recover the same challenge, and return to 
         await expect(formation.getByRole('heading',{name:'Your companions'})).toBeVisible();
         const cards=formation.locator('.muster-card');
         await expect(cards).toHaveCount(4);
-        await cards.nth(2).focus();
-        await page.keyboard.press('Space');
+        await formation.evaluate(async region=>{
+            await Promise.all([document.fonts.ready,...Array.from(region.querySelectorAll('img'),img=>img.decode())]);
+        });
+        await cards.nth(3).focus();
+        await page.keyboard.press('a');
+        await expect(cards.nth(2)).toBeFocused();
+        await page.keyboard.press('z');
         await expect(cards.nth(2)).toHaveAttribute('aria-pressed','true');
         await expect(formation.locator('.muster-card[aria-pressed="true"]')).toHaveCount(2);
         const viewport=page.viewportSize()!;
@@ -206,7 +246,22 @@ test('two travelers meet on one road, recover the same challenge, and return to 
                 .map(file=>new URL(file.name).pathname)
                 .filter(path=>/\/roster\/rare-(?:10|24|33|35)\.glb$/.test(path))
         ).size),{timeout:30_000}).toBe(4);
-        await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+        const orders=arena.locator('.pet-native-console .showdown-menu');
+        const tackle=orders.getByRole('button',{name:/^Tackle/});
+        if(info.project.use.isMobile)await tackle.tap();
+        else{
+            await tackle.focus();
+            await page.keyboard.press('z');
+        }
+        const targets=arena.locator('.pet-native-targets button');
+        await expect(targets).toHaveCount(2);
+        for(const target of await targets.all()){
+            await expect(target).toBeInViewport({ratio:0.95});
+            await expect(target.locator('.pact-target-hp')).toBeVisible();
+        }
+        if(info.project.use.isMobile)await orders.getByRole('button',{name:'Back',exact:true}).tap();
+        else await page.keyboard.press('x');
+        await expect(targets).toHaveCount(0);
         await page.screenshot({path:info.outputPath('paired-road-battle.png')});
         await other.getByRole('button',{name:'Forfeit the battle',exact:true}).click();
         await other.getByRole('button',{name:'Yes, concede',exact:true}).click();
@@ -243,7 +298,9 @@ test('a returning Pactbound player can visit the registrar and resume the slipwa
 });
 
 test('the Tower opens the historical map, walks on input and restores the same tile',async({page,request,context},info)=>{
-    const owned=info.project.name==='chromium-mobile-live'?2:4;
+    test.setTimeout(240_000);
+    // Two of them leave during this test, and one has to be left to walk on.
+    const owned=info.project.name==='chromium-mobile-live'?3:4;
     const {state,name,headers}=await enterFromTower(page,request,context,{owned});
     const skip=page.getByRole('dialog').getByRole('button',{name:/^Skip(?: visual novel scene)?$/}),canvas=page.locator('.journey-field canvas');
     await expect(skip).toBeVisible({timeout:60_000});await skip.click();
@@ -284,15 +341,12 @@ test('the Tower opens the historical map, walks on input and restores the same t
         else await page.keyboard.press('Arrow'+direction[0].toUpperCase()+direction.slice(1));
         await accepted;
     }
+    // Walking onto the sill goes straight through. Stop beside the door
+    // to exercise the explicit interaction and its confirmation instead.
     for(const direction of ['right','right','down','down','down'])await step(direction);
-    if(info.project.name==='chromium-mobile-live'){
-        // From the adjacent tile the prompt offers an explicit crossing.
-        await page.getByRole('button',{name:/Interact/}).click();
-        await page.getByRole('dialog',{name:'Talk'}).getByRole('button',{name:'Open the front door',exact:true}).click();
-    }else{
-        // Walking onto the threshold takes the traveler straight through.
-        await step('down');
-    }
+    expect((await state()).position).toEqual({area:'home',x:6,y:7});
+    await page.getByRole('button',{name:/Interact/}).click();
+    await answer(page,'Open the front door');
     await expect.poll(async()=>(await state()).position).toEqual({area:'home-bank',x:20,y:32});
     expect((await state()).scene?.id).toBe('doorstep');
     await expect(skip).toBeVisible();await skip.click();await expect(skip).toBeHidden();
@@ -323,25 +377,43 @@ test('the Tower opens the historical map, walks on input and restores the same t
     const pick=(name:string)=>options.getByRole('button').filter({has:page.getByText(name,{exact:true})});
     const oldName=await slots.last().locator('strong').innerText();
     await expect(options.getByRole('button')).toHaveCount(owned);
+    const marks=options.locator('button[aria-pressed=true] .pact-order-mark');
+    expect((await marks.allTextContents()).sort()).toEqual(Array.from({length:owned},(_,i)=>String(i+1)));
     await pick(oldName).click();
     await expect(slots).toHaveCount(owned-1);
+    await expect(pick(oldName).locator('.pact-order-mark')).toHaveText('+');
+    await expect(commit).toBeInViewport();
     await expect(commit).toBeEnabled();
     await pick(oldName).click();
+    await expect(pick(oldName).locator('.pact-order-mark')).toHaveText(String(owned));
     await change.click();
     await commit.click();
     await expect(page.getByRole('status').filter({hasText:'Mara · The path follows the scrape the keel made.'})).toBeVisible();
     const firstParty:JourneyProgress=await state();
     expect(firstParty.party.filter(key=>key.startsWith('owned:'))).toHaveLength(owned);
     expect(firstParty.members.map(m=>m.level)).toEqual(Array(owned).fill(1));
-    const movedKey=firstParty.party[0];
-    const transfer=await request.post('/api/pet/sanctuary/transfer',{headers,
-        data:{playerName:name,action:'to-sanctuary',petId:movedKey.slice('owned:'.length)}});
-    expect(transfer.status(),await transfer.text()).toBe(200);
+    const petCall=async(url:string,data:Record<string,unknown>)=>{
+        const reply=await request.post(url,{headers,data:{playerName:name,...data}});
+        expect(reply.status(),await reply.text()).toBe(200);
+    };
+    const plainId=(key:string)=>key.slice('owned:'.length);
+    // A companion that moves to the Sanctuary keeps its place on the road.
+    const restingKey=firstParty.party[0];
+    await petCall('/api/pet/sanctuary/transfer',{action:'to-sanctuary',petId:plainId(restingKey)});
     await page.reload({waitUntil:'domcontentloaded'});
     await page.getByRole('button',{name:/Interact/}).click();
+    await expect(slots).toHaveCount(owned);
+    await expect(slots.first()).toContainText('Sanctuary');
+    await expect(commit).toBeEnabled();
+    // One that leaves on an expedition does not.
+    const movedKey=firstParty.party[1];
+    await petCall('/api/missions/expedition-start',{expType:'scout',petId:plainId(movedKey)});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:/Interact/}).click();
+    await expect(slots.nth(1)).toContainText('is away on an expedition.');
     await expect(commit).toBeDisabled();
     await expect(selection.getByRole('status')).toHaveText('Remove the unavailable companion to continue.');
-    await selection.getByRole('button',{name:'Remove unavailable companion'}).click();
+    await slots.nth(1).getByRole('button',{name:/^Remove /}).click();
     await expect(slots).toHaveCount(owned-1);
     expect((await state()).party).toEqual(firstParty.party);
     await change.click();
@@ -350,8 +422,12 @@ test('the Tower opens the historical map, walks on input and restores the same t
     await commit.click();
     await expect(selection).toBeHidden();
     const repaired:JourneyProgress=await state();
-    expect(repaired.party).toEqual(firstParty.party.slice(1));
-    expect(repaired.members.find(member=>member.key===movedKey)).toEqual(firstParty.members[0]);
+    expect(repaired.party).toEqual(firstParty.party.filter(key=>key!==movedKey));
+    expect(repaired.members.find(member=>member.key===movedKey)).toEqual(firstParty.members.find(member=>member.key===movedKey));
+    const faced=await meetFen(request,{state,name,headers},repaired);
+    await walkTiles(request,{name,headers},faced,pathTo(faced,[repaired.position.x,repaired.position.y]));
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(canvas).toBeVisible({timeout:45_000});
     await expect(page.getByRole('button',{name:/Interact/})).toBeEnabled();
     const right=page.getByRole('button',{name:'Walk right',exact:true});
     const touch=await right.isVisible()?await context.newCDPSession(page):null;
@@ -378,18 +454,22 @@ test('the Tower opens the historical map, walks on input and restores the same t
     let road:JourneyProgress=await state();
     const area=journeyArea(road.position.area)!;
     const bridge=area.sites.find(site=>site.forced)!;
-    const path=journeyPath(area,journeyWalkMask(area,false),[road.position.x,road.position.y],bridge.tile);
+    const path=pathTo(road,bridge.tile);
     expect(path.length).toBeGreaterThan(0);
-    road=await walkTiles(request,{name,headers},road,path);
-    const stored=await request.post('/api/pet/sanctuary/transfer',{headers,data:{
-        playerName:name,action:'to-sanctuary',petId:repaired.party[0].slice('owned:'.length)}});
-    expect(stored.status(),await stored.text()).toBe(200);
+    // Trainers watch the lane. The walk ends on the first tile one of them can see.
+    const seen=path.findIndex(tile=>waitingJourneyEncounter(area,road,tile));
+    expect(seen).toBeGreaterThanOrEqual(0);
+    const watcher=waitingJourneyEncounter(area,road,path[seen])!;
+    expect(watcher.encounter).toBe('floodbell-road-linnet');
+    road=await walkTiles(request,{name,headers},road,path.slice(0,seen+1));
+    await petCall('/api/missions/expedition-start',{expType:'scout',petId:plainId(road.party.at(-1)!)});
     await page.reload({waitUntil:'domcontentloaded'});
-    await page.getByRole('button',{name:/Face Tovin/}).click();
+    // Caught in the lane, a party that cannot fight sees who is missing before anything starts.
+    await page.getByRole('button',{name:/Face Linnet/}).click();
     const formation=page.getByRole('dialog',{name:'Formation'});
     await expect(formation.getByRole('button',{name:'Begin battle'})).toBeDisabled();
     await expect(formation.getByRole('status')).toHaveText('A companion is unavailable. Return to your refuge to change party.');
-    await formation.getByRole('button',{name:'Return to saved refuge'}).click();
+    await formation.getByRole('button',{name:/^Return to saved refuge/}).click();
     await expect(formation).toBeHidden();
     expect((await state()).position).toEqual(road.refuge);
 });

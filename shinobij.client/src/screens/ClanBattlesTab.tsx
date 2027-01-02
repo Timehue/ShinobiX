@@ -449,7 +449,7 @@ export function ClanBattlesTab({
                         <>
                             <p style={{ fontSize: "0.82rem", color: "#e6c477" }}>100 Honor Seals (90 with Warmonger) · 24-hour preparation · 72-hour campaign. Win through the four battle queues and golden-shrine bonus fights. Three-day recovery; seven-day rematch cooldown.</p>
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                                <select aria-label="Rival clan" value={selectedTarget} onChange={e => setDeclareTarget(e.target.value)} style={{ padding: "0.35rem" }} disabled={busy}>
+                                <select aria-label="Enemy clan" value={selectedTarget} onChange={e => setDeclareTarget(e.target.value)} style={{ padding: "0.35rem" }} disabled={busy}>
                                     <option value="">Pick enemy clan…</option>
                                     {eligibleTargets.map(c => <option key={c} value={c}>{c}</option>)}
                                 </select>

@@ -108,10 +108,11 @@ export function useDungeonActions({
             if (!request.here(token) || result.character.activeDungeonRun?.token) return;
             if (!abandon) {
                 const gearFound = result.gearDropItemId;
+                const bonus = result.medallion ? `\n+1 ${result.medallion} · Use in Profile → Make Model\n` : " ";
                 const pay = hiddenDungeonVnEvent.currencyRewards;
                 alert(result.alreadyApplied
                     ? `${activeDungeonEvent.name} cleared. You already collected this reward.`
-                    : `${activeDungeonEvent.name} cleared. +${pay?.boneCharms ?? 0} Bone Charms, +${pay?.auraStones ?? 0} Aura Stones, +${pay?.fateShards ?? 0} Fate Shards, +1 Dungeon Legendary Relic.${gearFound ? `\n${gearDropRewardLine(gearFound) ?? ""}` : ""}`);
+                    : `${activeDungeonEvent.name} cleared.${bonus}+${pay?.boneCharms ?? 0} Bone Charms, +${pay?.auraStones ?? 0} Aura Stones, +${pay?.fateShards ?? 0} Fate Shards, +1 Dungeon Legendary Relic.${gearFound ? `\n${gearDropRewardLine(gearFound) ?? ""}` : ""}`);
             }
         } catch (error) {
             if (!request.here()) return;

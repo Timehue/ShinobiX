@@ -151,12 +151,20 @@
 .catacombs-inscriptions p { margin:0 0 8px; line-height:1.4; }
 .catacombs-inscriptions button { margin:0 5px 8px 0; min-height:44px; }
 .catacombs-inscriptions button[aria-pressed=true] { color:#c1fff1; border-color:#90cebd; }
-.catacombs-tablets { display:grid; max-width:340px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:10px; }
+.catacombs-tablets,.catacombs-order { display:grid; max-width:340px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:10px; }
+.catacombs-order button { position:relative; margin:0; min-width:0; padding:3px; color:#fff0ce; font:600 14px/1.2 "SJ Sans",sans-serif; background:#2d241a; border:1px solid #887154; border-radius:4px; }
+.catacombs-order button:disabled { opacity:1; cursor:default; }
+.catacombs-order button[aria-pressed=true] { background:#1b4b44; outline:2px solid #a3e7dc; }
+.catacombs-order small { position:absolute; left:1px; top:1px; padding:1px 4px; background:#241b0f; color:#ffe3a5; border-radius:50%; }
+.catacombs-inscriptions [data-fits=true] { color:#9ce7cd; }
+.catacombs-inscriptions [data-fits=false] { color:#ffb39c; }
 .catacombs-tablets button { display:grid; justify-items:center; gap:3px; margin:0; padding:5px 0; background:#111a21; color:#ddf4ee; border:1px solid #658274; border-radius:5px; font-size:12px; }
-.catacombs-tablets i { width:44px; height:44px; background:url('/underground/catacombs-tablets-v1.webp') 0 0 / 200% 200%; }
-.catacombs-tablets [data-sign=Bell] { background-position:100% 0; }
-.catacombs-tablets [data-sign=Cedar] { background-position:0 100%; }
-.catacombs-tablets [data-sign=Rain] { background-position:100% 100%; }
+.catacombs-inscriptions :where(i)[data-sign] { display:block; width:44px; height:44px; margin:auto; background:url(/underground/trials/tablets-v1.webp) 0 0 / 200% 200%; }
+.catacombs-tablets button:disabled i { background-image:url(/underground/catacombs-tablets-v1.webp); }
+.catacombs-inscriptions [data-sign=Bell] { background-position:100% 0; }
+.catacombs-inscriptions [data-sign=Cedar] { background-position:0 100%; }
+.catacombs-inscriptions [data-sign=Rain] { background-position:100% 100%; }
+.catacombs-order i { display:block; height:44px; }
 .catacombs-run [data-angled] .hg-avatar[data-flank=left] { translate:-74% -22%; }
 .catacombs-run [data-angled] .hg-avatar[data-flank=right] { translate:74% -22%; }
 .catacombs-run .hg-cave-waypoint[data-stair] { left:50%; transform:translateX(-50%); }

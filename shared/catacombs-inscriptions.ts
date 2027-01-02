@@ -1,4 +1,34 @@
 export const STAIR_SIGNS = ['Heron', 'Bell', 'Cedar', 'Rain'] as const;
+export type StairSign = typeof STAIR_SIGNS[number];
+type TabletOrder = [StairSign, StairSign, StairSign, StairSign];
+type Rule = { left: StairSign; right: StairSign; relation: 'next' | 'before' | 'between' };
+
+export function stairRuleFits({ left, right, relation }: Rule, tablets: readonly StairSign[]) {
+    const a = tablets.indexOf(left), b = tablets.indexOf(right);
+    if (a < 0 || b < 0) return false;
+    return relation === 'next' ? b === a + 1 : relation === 'before' ? a < b : Math.abs(a - b) === 2;
+}
+
+export function stairRuleText({ left, right, relation }: Rule) {
+    if (relation === 'between') return 'One tablet sits between ' + left + ' and ' + right + '.';
+    if (relation === 'next') return right + ' follows ' + left + ' immediately.';
+    return left + ' comes before ' + right + '.';
+}
+
+// Each pair of inscriptions admits exactly one of the 24 permutations.
+// Deeper floors trade explicit neighbors for relative positions and spacing.
+function inscriptions(floor: number, [a, b, c, d]: TabletOrder): [Rule[], Rule[]] {
+    const next = (left: StairSign, right: StairSign): Rule => ({ left, right, relation: 'next' });
+    const before = (left: StairSign, right: StairSign): Rule => ({ left, right, relation: 'before' });
+    const between = (left: StairSign, right: StairSign): Rule => ({ left, right, relation: 'between' });
+    switch (floor) {
+        case 1: return [[next(c, d)], [next(a, b), before(b, c)]];
+        case 2: return [[before(b, d), before(a, c)], [next(b, c)]];
+        case 3: return [[between(c, a)], [before(a, d), next(b, c)]];
+        case 4: return [[before(c, d), before(a, b)], [between(d, b), before(a, d)]];
+        default: return [[between(a, c), before(c, d)], [before(b, c), before(a, d)]];
+    }
+}
 
 export function stairCipher(seed: string, floor: number, stairTiles: number[]) {
     if (stairTiles.length < 2) return null;
@@ -9,15 +39,16 @@ export function stairCipher(seed: string, floor: number, stairTiles: number[]) {
         return Math.floor(hash * n / 4294967296);
     };
     const signs = [...STAIR_SIGNS];
-    const order = Array.from({ length: 4 }, () => signs.splice(pick(signs.length), 1)[0]!);
+    const draw = () => signs.splice(pick(signs.length), 1)[0]!;
+    const order: TabletOrder = [draw(), draw(), draw(), draw()];
     const stairs = stairTiles.map((tile, i) => ({ tile, number: i + 1 }));
     const first = stairs.splice(pick(stairs.length), 1)[0]!;
     const second = stairs[pick(stairs.length)]!;
-    const [a, b, c, d] = order;
-    return { order, clues: [
-        { ...first, text: b + ' follows ' + a + ' immediately.' },
-        { ...second, text: d + ' follows ' + c + ' immediately. ' + b + ' comes before ' + c + '.' },
-    ] };
+    const rules = inscriptions(floor, order);
+    const clues = [first, second].map((stair, i) => ({
+        ...stair, rules: rules[i]!, text: rules[i]!.map(stairRuleText).join(' '),
+    }));
+    return { order, clues };
 }
 
 // Return a single turn at a time. A rubbing is a bearing, never a map reveal or a move.

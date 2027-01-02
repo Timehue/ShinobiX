@@ -19,6 +19,7 @@ import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, writeSaveProje
 import { showdownBusyIssue } from './_showdown-readiness.js';
 import { beginJourneyFight, settleJourneyFight, journeyOrderPlan, resolveJourneyRound, applyJourneyCourtBudget } from '../first-pact/_journey-battle.js';
 import { courtTeam, JourneyError, requireCourtRegistrar } from '../first-pact/_journey-party.js';
+import { withStoredCompanions } from '../first-pact/_journey-storage.js';
 import { startNaturalWandererShowdown } from './_wanderer-showdown.js';
 import {
     mintHollowGatePetReceipt,
@@ -660,7 +661,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     throw error;
                 }
             } else if (standingRound && progress.journey) {
-                chosen = courtTeam(progress.journey, body.petIds, myChar);
+                chosen = courtTeam(progress.journey, body.petIds,
+                    await withStoredCompanions(playerName, myChar, progress.journey.party));
             } else {
                 const petIds: string[] = Array.isArray(body.petIds)
                     ? body.petIds.map((value: unknown) => String(value).slice(0, 96)).slice(0, FIRST_PACT_TEAM_SIZE)

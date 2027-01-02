@@ -6,6 +6,7 @@ import { isCombatConsumable, isGloveItem, normalizeEquipmentSlot } from "./equip
 import { parseSchematicItemId, STAT_SEAL_ID } from '../../../shared/schematic-roll';
 import { FUEL_IDS } from '../../../shared/cooking-recipes';
 import { RESOURCE_ITEMS } from '../../../shared/resource-items';
+import { medallionWeapon } from '../../../shared/model-medallions';
 
 export type ItemPresentation = {
     category: string;
@@ -15,6 +16,10 @@ export type ItemPresentation = {
 };
 
 export function presentItem(item: GameItem, petFoodXp?: number): ItemPresentation {
+    if (medallionWeapon(item.id)) {
+        return { category: "Weapon Medallion", use: "Profile → Make Model · New models only",
+            showPlayerSlot: false, effectLabel: "Combat style" };
+    }
     if (item.id === PROFESSION_CHANGE_APPROVAL_ID) {
         return { category: PROFESSION_CHANGE_APPROVAL_NAME, use: "Choose a new profession in the Grand Marketplace", showPlayerSlot: false, effectLabel: "Change profession" };
     }

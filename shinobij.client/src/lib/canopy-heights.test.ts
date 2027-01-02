@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canopyHeights } from './canopy-heights';
 import { sectorFloorLayout } from './sector-floor-layout';
+import { oldArtCheckSkipped } from '../../../shared/world-canvas-masks';
 
 const layout = sectorFloorLayout(12)!;
 
-test('the two halves of the root arch meet over the road and sort on opposite banks', () => {
+test('the two halves of the root arch meet over the road and sort on opposite banks', { skip: oldArtCheckSkipped(12) }, () => {
     const halves = canopyHeights.scenery.filter(piece => piece.source.includes('/vault-root-'));
     assert.equal(halves.length, 2);
     const [back, front] = halves.sort((a, b) => a.y - b.y);

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { normalizeFirstPactProgress, type FirstPactProgress } from '../../shared/first-pact-contract.js';
+import type { FirstPactProgress } from '../../shared/first-pact-contract.js';
 import { FIRST_PACT_MIN_LEVEL } from '../../shared/first-pact-entry.js';
+import { healJourney } from '../../shared/first-pact-health.js';
+import type { JourneyProgress } from '../../shared/first-pact-journey.js';
 import { offeredJourneyDrill } from '../../shared/first-pact-journey-world.js';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
@@ -32,7 +34,8 @@ export async function startJourneyDrill(name:string,revision:unknown,siteId:unkn
 }
 
 async function enrollJourneyDrill(name:string,revision:unknown,siteId:unknown) {
-    const key=firstPactStateKey(name),raw=await kv.get(key),progress=normalizeFirstPactProgress(raw),j=progress.journey;
+    // Read through the save move: an older save can stand where a town's painting now has a wall.
+    const key=firstPactStateKey(name),raw=await kv.get(key),progress=await readFirstPactProgress(name),j=progress.journey;
     if(!j)throw new JourneyError('Enter the crossing first.');
     if(j.drill)return progress;
     if(j.revision!==revision||j.scene||j.spar||j.fight||j.lobbyReturn)throw new JourneyError('Return to the field drill offer.');
@@ -96,9 +99,11 @@ export async function recoverJourneyDrill(name:string,progress:FirstPactProgress
     return updateFirstPactProgress(name,p=>{
         if(p.journey?.drill?.sessionId!==binding.sessionId)return p;
         const {drill,...journey}=p.journey;
-        return {...p,journey:{...journey,revision:journey.revision+1,
+        const next:JourneyProgress={...journey,revision:journey.revision+1,
             position:outcome==='win'?journey.position:{...journey.refuge},
             drillsWon:outcome==='win'?[...new Set([...(journey.drillsWon??[]),drill.area])]:journey.drillsWon??[],
-            drillResult:{...drill,outcome}}};
+            drillResult:{...drill,outcome}};
+        // A drill costs the companions nothing. Waking at the refuge restores them.
+        return {...p,journey:outcome==='win'?next:healJourney(next)};
     });
 }

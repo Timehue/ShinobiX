@@ -532,7 +532,7 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             if (actionQaEnabled) warfrontMetric(canvas, "RenderFrame", ++paintCount);
             const cssWidth = Math.max(1, canvas.clientWidth);
             const cssHeight = Math.max(1, canvas.clientHeight);
-            const dpr = Math.min(1.15, window.devicePixelRatio || 1);
+            const dpr = Math.min(quality.id === "low" ? 1 : 1.15, window.devicePixelRatio || 1);
             const pixelWidth = Math.round(cssWidth * dpr);
             const pixelHeight = Math.round(cssHeight * dpr);
             if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -1018,6 +1018,11 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                     const lightOriginX = lightMargin + baseSize * 0.5;
                     const lightOriginY = lightMargin + baseSize * 0.82;
                     for (const [surfaceContext, alpha] of [[actorLightContext, actorVisibility], [actorLightMaskContext, 1]] as const) {
+                        // Fully visible actors already have the exact coverage needed by the mask.
+                        if (surfaceContext === actorLightMaskContext && actorVisibility === 1) {
+                            surfaceContext.drawImage(actorLightSurface, 0, 0);
+                            continue;
+                        }
                         surfaceContext.save();
                         surfaceContext.translate(lightOriginX, lightOriginY);
                         surfaceContext.rotate(roll);
@@ -1044,14 +1049,11 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                     const courtGreen = Math.round(137 + (88 - 137) * sideMix);
                     const courtBlue = Math.round(153 + (84 - 153) * sideMix);
                     const multiplyAlpha = 0.10 + Math.abs(arenaSide) * 0.07;
-                    const multiplyGradient = actorLightMaskContext.createLinearGradient(0, 0, lightSize, 0);
-                    if (arenaSide <= 0) {
-                        multiplyGradient.addColorStop(0, `rgba(${courtRed}, ${courtGreen}, ${courtBlue}, ${multiplyAlpha})`);
-                        multiplyGradient.addColorStop(1, `rgba(${courtRed}, ${courtGreen}, ${courtBlue}, ${multiplyAlpha * 0.45})`);
-                    } else {
-                        multiplyGradient.addColorStop(0, `rgba(${courtRed}, ${courtGreen}, ${courtBlue}, ${multiplyAlpha * 0.45})`);
-                        multiplyGradient.addColorStop(1, `rgba(${courtRed}, ${courtGreen}, ${courtBlue}, ${multiplyAlpha})`);
-                    }
+                    // Reverse the gradient axis on the right half of the court.
+                    const start = arenaSide <= 0 ? 0 : lightSize;
+                    const multiplyGradient = actorLightMaskContext.createLinearGradient(start, 0, lightSize - start, 0);
+                    multiplyGradient.addColorStop(0, `rgba(${courtRed}, ${courtGreen}, ${courtBlue}, ${multiplyAlpha})`);
+                    multiplyGradient.addColorStop(1, `rgba(${courtRed}, ${courtGreen}, ${courtBlue}, ${multiplyAlpha * 0.45})`);
                     actorLightMaskContext.save();
                     actorLightMaskContext.globalCompositeOperation = "source-in";
                     actorLightMaskContext.fillStyle = multiplyGradient;
@@ -1066,21 +1068,16 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                     const recoveryRed = Math.round(118 + (237 - 118) * sideMix);
                     const recoveryGreen = Math.round(210 + (133 - 210) * sideMix);
                     const recoveryBlue = Math.round(230 + (116 - 230) * sideMix);
-                    const recoveryGradient = actorLightContext.createLinearGradient(0, 0, lightSize, 0);
-                    if (arenaSide <= 0) {
-                        recoveryGradient.addColorStop(0, `rgba(${recoveryRed}, ${recoveryGreen}, ${recoveryBlue}, ${recoveryAlpha})`);
-                        recoveryGradient.addColorStop(1, `rgba(${recoveryRed}, ${recoveryGreen}, ${recoveryBlue}, ${recoveryAlpha * 0.18})`);
-                    } else {
-                        recoveryGradient.addColorStop(0, `rgba(${recoveryRed}, ${recoveryGreen}, ${recoveryBlue}, ${recoveryAlpha * 0.18})`);
-                        recoveryGradient.addColorStop(1, `rgba(${recoveryRed}, ${recoveryGreen}, ${recoveryBlue}, ${recoveryAlpha})`);
-                    }
+                    const recoveryGradient = actorLightContext.createLinearGradient(start, 0, lightSize - start, 0);
+                    recoveryGradient.addColorStop(0, `rgba(${recoveryRed}, ${recoveryGreen}, ${recoveryBlue}, ${recoveryAlpha})`);
+                    recoveryGradient.addColorStop(1, `rgba(${recoveryRed}, ${recoveryGreen}, ${recoveryBlue}, ${recoveryAlpha * 0.18})`);
                     actorLightContext.save();
                     actorLightContext.globalCompositeOperation = "source-atop";
                     actorLightContext.fillStyle = recoveryGradient;
                     actorLightContext.fillRect(0, 0, lightSize, lightSize);
                     actorLightContext.restore();
                     context.save();
-                    if (fighter.pet.element === "Wind" || fighter.pet.element === "Earth") {
+                    if (quality.id !== "low" && (fighter.pet.element === "Wind" || fighter.pet.element === "Earth")) {
                         context.shadowColor = "rgba(218, 230, 226, 0.3)";
                         context.shadowBlur = Math.max(2, baseSize * 0.05);
                     }

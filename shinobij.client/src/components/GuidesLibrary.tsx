@@ -204,7 +204,7 @@ function Block({ block }: { block: GuideBlock }) {
 
 function GuideMeta({ guide }: { guide: Guide }) {
     return (
-        <div className="guide-meta" aria-label="Guide details">
+        <div className="guide-meta" role="group" aria-label="Guide details">
             <Badge tone="spirit">{guide.category}</Badge>
             <Badge tone="neutral" icon={<GiSandsOfTime />}>{guide.readMinutes} min read</Badge>
             <Badge tone="neutral">{guide.audience}</Badge>
@@ -522,7 +522,7 @@ export function GuidesLibrary({ onExit }: { onExit: () => void }) {
                             </label>
                         </div>
 
-                        <div className="guides-filters" aria-label="Guide categories">
+                        <div className="guides-filters" role="group" aria-label="Guide categories">
                             {(["All guides", ...GUIDE_CATEGORIES] as CategoryFilter[]).map((name) => {
                                 const count = name === "All guides"
                                     ? catalog.length

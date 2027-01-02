@@ -55,11 +55,12 @@ export function PetLadderQueuePanel(props: {
 }
 
 /** Recovery only: historical sealed receipts never admit another match. */
-function LegacyPetLadderQueuePanel({ character, sharedImages = {}, onVersionedCharacter, onLegacyComplete }: {
+function LegacyPetLadderQueuePanel({ character, sharedImages = {}, onVersionedCharacter, onLegacyComplete, onFullscreenActiveChange }: {
     character: Character;
     sharedImages?: Record<string, string>;
     onVersionedCharacter: (character: Character, version: number) => boolean;
     onLegacyComplete: () => void;
+    onFullscreenActiveChange?: (active: boolean) => void;
 }) {
     const [state, setState] = useState<PetRankedQueueState>({ state: "idle" });
     const [busy, setBusy] = useState(false);
@@ -74,6 +75,7 @@ function LegacyPetLadderQueuePanel({ character, sharedImages = {}, onVersionedCh
     // Read the current App commit callback without restarting playback when
     // adoption itself rerenders the parent. App rejects older/foreign saves.
     const receiveCharacter = useEffectEvent(onVersionedCharacter);
+    const setFullscreen = useEffectEvent((active: boolean) => onFullscreenActiveChange?.(active));
 
     useEffect(() => {
         mountedRef.current = true;
@@ -116,6 +118,7 @@ function LegacyPetLadderQueuePanel({ character, sharedImages = {}, onVersionedCh
         const token = state.matchToken;
         const opponent = state.opponent;
         let cancelled = false;
+        let presenting = false;
         // StrictMode's discarded effect must not start a second request chain.
         const timer = window.setTimeout(() => { void (async () => {
             setBusy(true); setError(null);
@@ -130,11 +133,18 @@ function LegacyPetLadderQueuePanel({ character, sharedImages = {}, onVersionedCh
                 if (cancelled) return;
                 receiveCharacter(snapshot.character, snapshot._saveVersion);
                 setWatch(watched);
+                // Defer any new banner until the replay closes, without marking a live battle.
+                presenting = true;
+                setFullscreen(true);
             } catch (cause) {
                 if (!cancelled) setError(String((cause as Error)?.message ?? cause));
             } finally { if (!cancelled) setBusy(false); }
         })(); }, 0);
-        return () => { cancelled = true; window.clearTimeout(timer); };
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+            if (presenting) setFullscreen(false);
+        };
     }, [character.name, state, retryAttempt, closingToken]);
 
     const closeReplay = async (token: string) => {

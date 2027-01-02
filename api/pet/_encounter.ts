@@ -101,12 +101,13 @@ export function grantWildPet(character: Record<string, unknown>, pet: Record<str
     const templateId = resolvePetTemplateId(pet);
     if (!templateId) return { ok: false as const, reason: 'invalid-pet-template' as const };
     const secureInt = (min: number, max: number) => min + Math.floor(Math.max(0, Math.min(0.999999999, random())) * (max - min));
-    // The rolled level only affects the wild battle; capture starts fresh at level 1.
+    // The rolled level and an elder's size only affect the wild battle; capture starts fresh at level 1.
+    const { elder: _elder, ...ordinary } = pet;
     const granted = createOwnedPet(templateId, {
         origin: 'wild',
         instanceId: String(pet.id ?? ''),
         existingIds: pets.map((entry) => String(entry.id ?? '')),
-        basePet: pet,
+        basePet: ordinary,
         ...(TRAITS.includes(pet.trait as WildPetTrait) ? { trait: pet.trait as WildPetTrait } : {}),
         secureInt,
     });

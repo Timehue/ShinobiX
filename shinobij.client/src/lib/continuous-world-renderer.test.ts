@@ -523,6 +523,17 @@ test('idle terrain reuses its raster but camera, image arrivals and resize repai
     canvas.clientWidth = 240; assert.equal(renderer.draw(point, 9).tilePx, 240 / 7); assert.equal(counts.paints, settled + 4);
 }));
 
+test('the view reports the snapped ground origin, so overlays line up with the terrain', () => harness(({ renderer }) => {
+    const point = { x: 6.37, y: 5.81 };
+    const view = settle(renderer, point);
+    assert.equal(view.dpr, 1);
+    assert.equal(view.scale, view.tilePx * view.dpr);
+    // The canvas is 120 device px: its top-left sits half a canvas before the camera, on whole pixels.
+    assert.equal(view.originX, Math.round(point.x * view.scale - 60));
+    assert.equal(view.originY, Math.round(point.y * view.scale - 60));
+    assert.ok(Number.isInteger(view.originX) && Number.isInteger(view.originY));
+}));
+
 test('the map shows a whole sector from 528 px and zooms a phone map in to 52 px tiles, at least 7 across', () => {
     assert.equal(worldTilesAcross(1080), 12);
     assert.equal(worldTilesAcross(528), 12);

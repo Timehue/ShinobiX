@@ -5,6 +5,17 @@ export const STEP = { ArrowUp: -GRID, ArrowDown: GRID, ArrowLeft: -1, ArrowRight
 export const col = (tile: number) => tile % GRID, row = (tile: number) => Math.floor(tile / GRID);
 export const centre = (tile: number) => ({ left: `${(col(tile) + .5) / GRID * 100}%`, top: `${(row(tile) + .5) / GRID * 100}%` });
 
+/** Blend the painted foot or cushion anchor into the first step. Adjacent
+ * tiles keep their actual centres, including the player's speaking spot. */
+export function residentFootPosition(tile: number, feet: readonly [number, number], x: number, y: number) {
+    const homeX = col(tile), homeY = row(tile);
+    const weight = Math.max(0, 1 - Math.hypot(x - homeX, y - homeY));
+    return {
+        x: x + weight * (feet[0] * GRID / 100 - .5 - homeX),
+        y: y + weight * (feet[1] * GRID / 100 - .5 - homeY),
+    };
+}
+
 /** Position a painted site's hit area by its centre on the coast grid. */
 export function footprintStyle(x: number, y: number, width: number, height = width) {
     const percent = (cells: number) => cells / GRID * 100 + "%";

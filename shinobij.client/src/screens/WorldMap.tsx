@@ -106,6 +106,8 @@ import { sameJsonValue } from "../lib/pvp-session-runtime";
 import { preloadScreen } from "../lib/screen-preload";
 import { weeklyBossFigure } from "../lib/weekly-boss-art";
 import { useWeeklyBossMap } from "../lib/use-weekly-boss-map";
+import { useEventRides } from "../lib/use-event-rides";
+import { useWorldEventMarks } from "../lib/use-world-event-marks";
 import { worldContextWinProofCount, type WorldAiFightContext, type WorldAiFightRequest } from "../../../shared/world-ai-fight";
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 import { banditAmbushReady, ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
@@ -124,6 +126,7 @@ import { FIELD_STORY_PREFIX, storyFieldAftermathEvent, storyFieldObjective } fro
 import { StoryFieldJournal } from "../components/StoryFieldJournal";
 import { StoryFieldRouteBoundary } from "../components/StoryFieldRouteBoundary";
 import { ScreenLoadingFallback } from "../components/ScreenLoadingFallback";
+import { setLocalWorldPosition } from "../lib/world-seam-peers";
 import { RIFT_GIVER_PREFIX, RIFT_ACCEPT_MARKER, RIFT_DESCEND_MARKER, RIFT_ABANDON_MARKER, riftBySynthId, riftIntroEvent, riftDescentEvent, riftByDescentEventId, isRiftDescentEventId, riftTargetSector, sectorPhrase, acceptRift, abandonRift } from "../lib/hollow-rifts";
 import { hollowRiftById, type HollowRift } from "../data/hollow-rifts";
 import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, SCRIBE_MIN_LEVEL, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
@@ -192,7 +195,7 @@ import { collectAmbushReward, takeAmbushResult, watchAmbushRecovery } from "../l
 import { ambushRewardFailureMessage } from "../lib/ambush-reward-feedback";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { roadBeastReadyPets, withRoadBeastIdentity } from "../lib/road-beast";
-import { buildPetEncounterVn } from "../lib/pet-encounter-vn";
+import { buildPetEncounterVn, petEncounterAt } from "../lib/pet-encounter-vn";
 import { canonicalNarrativeEvent } from "../lib/canonical-narrative";
 import { defaultAncientChestVn, defaultPetEncounterVn } from "../data/default-vn-events";
 import { biomeForWorldSector, sectorRegionName, villageOutskirtsSectorNumber, weatherForBiome } from "../data/sectors";
@@ -201,7 +204,8 @@ import { biomeLabel, weatherEffects } from "../data/world";
 import { builtinFetchMissions, builtinHuntMissions, missionRaidProgressKey, missionRaidRequirement, nextFieldMissionObjective } from "../data/missions";
 import { takeFieldMissionNavigationIntent } from "../lib/field-mission-navigation";
 import { makeId, playerSlug, sameSector } from "../lib/utils";
-import { setSectorReopen, takeSectorReopen, takeSectorTravelIntent, consumeReloadIntoSector, peekSectorReopen, peekReloadIntoSector } from "../lib/sector-return";
+import { setSectorReopen, takeSectorReopen, hasSectorTravelIntent, takeSectorTravelIntent, consumeReloadIntoSector, peekSectorReopen, peekReloadIntoSector } from "../lib/sector-return";
+import { getVillageView } from "../lib/village-view";
 import { isRecentlyStruckDown } from "../lib/sleeper-kill";
 import { useLiveSectorRoster, getLocalSectorTile, setLocalSectorTile, getLiveSectorRoster, useSectorRosterState, getSectorRosterState } from "../lib/presence-store";
 import { isSectorLivePeersEnabled } from "../components/sector-peers-flag";
@@ -273,7 +277,7 @@ import { huntReadyForFight, huntRequiredTracks, huntTrailSector, nextHuntAction 
 import { huntOpeningFor, huntPackMember, huntSignFor, type HuntChoice } from "../lib/hunt-encounter";
 import { postWorldHunt } from "../lib/world-hunt-api";
 import { useHuntTrails } from "../lib/use-hunt-trails";
-import { HuntEncounterCard, type HuntEncounterView } from "../components/HuntEncounterCard";
+import { HuntEncounterCard, type ActiveHuntTrail, type HuntEncounterState, type HuntToast } from "../components/HuntEncounterCard";
 import { useEncounterState } from "../lib/use-encounter-state";
 import { beastPortrait } from "../data/hunter-art";
 
@@ -294,12 +298,6 @@ import { useSectorTraces } from "../lib/use-sector-traces";
 // map jump that has no direction to preserve, and the initial standing tile.
 const SECTOR_CENTRE_TILE = 78;
 const WANDERER_GONE = "They have already moved on. Search another sector.";
-
-
-type ActiveHuntTrail = { mission: CreatorMission; sector: number; progress: number; requiredTracks: number };
-type HuntToast = { id: number; kicker: string; text: string };
-/** The open hunt encounter card: which trail, which beast, and what it's showing. */
-type HuntEncounterState = { trail: ActiveHuntTrail; ai: CreatorAi; sector: number; view: HuntEncounterView };
 
 function WorldMapContent({
     setCurrentBiome,
@@ -468,6 +466,8 @@ function WorldMapContent({
     // Once-per-session region-name splash + the hovered walking-route target.
     const [regionSplash, setRegionSplash] = useState<{ label: string; tint: string; stamp: number } | null>(null);
     const [routeHoverSector, setRouteHoverSector] = useState<number | null>(null);
+    // Opened to make one trip (walking out of a gate): the atlas would only flash by before the reply.
+    const [openingTrip, setOpeningTrip] = useState(() => hasSectorTravelIntent(character.name));
     const [selectedVillageTerritory, setSelectedVillageTerritory] = useState<typeof locations[number] | null>(null);
     // Restore the walked tile across battles and expose the latest position to
     // delayed quest, travel and combat responses.
@@ -852,6 +852,9 @@ function WorldMapContent({
     }
 
     const { view: worldBossView, event: worldBossEvent, sector: worldBossSector, queueOpen: worldBossQueueOpen, closeQueue: closeWorldBossQueue, standeeIn: worldBossStandeeIn } = useWorldBossMap(globalViewOpen, currentSector, isTraveling);
+    const { merchantRun, eventMarks } = useWorldEventMarks(character.name);
+    const rideHeld = isTraveling || combatActive || Boolean(character.hospitalized);
+    useEventRides(character.name, merchantRun, currentSector, rideHeld, isCombatActive, travelToSector);
     const { sector: clanBossSector, name: clanBossName, standeeIn: clanBossStandeeIn } = useClanBossMap(globalViewOpen && Boolean(character.clan), character.name, setScreen);
     const mercWanderers = useMemo(() => {
         if (!villageWarViewOpen || !isVillageWarMapEnabled() || mercRoster.sector !== selectedSector) return [];
@@ -1361,6 +1364,14 @@ function WorldMapContent({
         }
         setWandererDialog({ w, msg: wildPetEncounterFailureMessage(found) });
     }
+    /** A beast stalked in the migration is met like any wild pet (components/SectorBeastMigration.tsx). */
+    function openStalkedBeast(token: string, pet: Pet) {
+        petEncounterTrailId.current = "";
+        petEncounterToken.current = token;
+        petEncounterExploreOperationId.current = "";
+        setActivePetEncounter(pet);
+        setPetVnDone(false); setPetVnPage(0); setPetVnLine(0);
+    }
     async function startBountyHunterFight(w: Wanderer) {
         if (selectedSector == null) return;
         const isCurrent = captureSectorAction(selectedSector);
@@ -1402,7 +1413,7 @@ function WorldMapContent({
             return;
         }
         const amount = gate.bounty.amount;
-        const lvl = contractHunterLevel(character.level, amount);
+        const lvl = contractHunterLevel(character.level, amount); // the server settles the fight from the same function
         const ai = makeBuiltinAi(`bounty-ai-${w.id}`, w.name, "BH", lvl, "Bounty Board", [], contractHunterPower(amount), undefined, "boss");
         ai.image = wandererAvatar("bountyHunter");
         const admission = mutationAvailability();
@@ -2415,6 +2426,9 @@ function WorldMapContent({
         if (location.type === "boat") return docks.length > 1 ? setSelectedLandmark(location) : docks.length ? sail(docks[0].sector) : setTravelToast(mooredBoatToast());
         if (location.type === "village") {
             const home = location.name === character.village;
+            // The player already chose Enter at their own gate. Let the normal
+            // Village shortcut handle travel and admission without a second prompt.
+            if (home && atGate && getVillageView() === "walk") return setScreen("village");
             const outskirts = villageOutskirtsSector(location.name);
             if (!home && sameSector(getWorldPosition().sector, outskirts)) {
                 setSelectedSector(outskirts);
@@ -2508,6 +2522,7 @@ function WorldMapContent({
                     // Instant edge crossing: no mask at all — the board's
                     // directional slide-in is the whole transition.
                     setSelectedVillageTerritory(null);
+                    setLocalWorldPosition(data.worldPosition);
                     arrive(data.arrivalTile);
                     return;
                 }
@@ -2536,6 +2551,7 @@ function WorldMapContent({
                 });
             } finally {
                 if (presentation.isCurrent() && !arrivalScheduled) travelRequestInFlight.current = false;
+                setOpeningTrip(false);
             }
         })();
     }
@@ -2599,7 +2615,11 @@ function WorldMapContent({
             const reopen = takeSectorReopen();
             const reload = consumeReloadIntoSector();
             const destination = takeSectorTravelIntent(character.name);
-            if (destination !== null) { travelToSector(destination); return; }
+            if (destination !== null) {
+                travelToSector(destination);
+                if (!travelRequestInFlight.current) setOpeningTrip(false);
+                return;
+            }
             const intent = takeFieldMissionNavigationIntent(character.name);
             if (intent && acceptedMissionIds.includes(intent.missionId)) {
                 const mission = builtinFetchMissions.find((entry) => entry.id === intent.missionId);
@@ -3614,7 +3634,7 @@ function WorldMapContent({
     }
     if (activePetEncounter && !petVnDone) {
         const petActorImage = petCardImage(activePetEncounter, sharedImages);
-        const cinematicPetEvent = buildPetEncounterVn(canonicalNarrativeEvent(defaultPetEncounterVn, petEncounterVn, ['pet-encounter']), activePetEncounter, petActorImage);
+        const cinematicPetEvent = petEncounterAt(buildPetEncounterVn(canonicalNarrativeEvent(defaultPetEncounterVn, petEncounterVn, ['pet-encounter']), activePetEncounter, petActorImage), petVnPage, petVnLine);
         return (
             <TriggeredVisualNovel
                 event={cinematicPetEvent}
@@ -3635,7 +3655,7 @@ function WorldMapContent({
         return <Suspense fallback={<p role="status">Preparing encounter…</p>}><WildPetBinding
             character={character}
             token={petEncounterToken.current}
-            pet={activePetEncounter}
+            pet={activePetEncounter} land={biomeForWorldSector(selectedSector ?? currentSector)}
             sharedImages={sharedImages}
             onVersionedCharacter={onVersionedCharacter}
             onResolved={() => {
@@ -3975,6 +3995,12 @@ function WorldMapContent({
             ]} />;
     }
 
+    const roadNote = whisper && (
+        <SageWhisper key={whisper.text} {...whisper} atlas={wmZoom.active}
+            sector={!!selectedSector && selectedSector !== FESTIVAL_SECTOR}
+            onClose={() => setWhisper(null)} />
+    );
+
     if (selectedSector && selectedSector !== FESTIVAL_SECTOR) {
         const biome = biomeForSector(selectedSector);
         const sectorWeather = weatherForSector(selectedSector, biome);
@@ -4016,7 +4042,8 @@ function WorldMapContent({
         // vista fallback (with its per-sector art) was retired. A territory with
         // its own custom backdrop still gets the <SectorScene> stack below.
         const sectorMapSrc = territory.backgroundImage && !sectorWalkMask(selectedSector) ? undefined : sectorMapUrl(ambienceBiomeForSector(selectedSector), selectedSector);
-        const sectorOwnerLabel = territory.ownerClan ? `${territory.ownerClan} (${territory.ownerVillage})` : "Unclaimed";
+        const sectorOwnerLabel = !territory.ownerClan ? "Unclaimed"
+            : territory.ownerVillage ? `${territory.ownerClan} (${territory.ownerVillage})` : territory.ownerClan;
         // Clan territory is inert until a clan claims the sector. Collapse its five-row
         // card until it is owned, mid-capture, guarded, cooling down, or a live war
         // ground; untouched sectors would otherwise show rows of zeroes.
@@ -4170,7 +4197,7 @@ function WorldMapContent({
                         playerTile={sectorPlayerPos}
                         playerName={character.name}
                         gatheringCharacter={character}
-                        onGatheringCommit={onVersionedCharacter} onContestResource={handleSelectedSectorPlayerAttack}
+                        onGatheringCommit={onVersionedCharacter} onContestResource={handleSelectedSectorPlayerAttack} onWildEncounter={openStalkedBeast}
                         worldBossCrystals={{ active: worldBossView?.event?.active ?? false, eventId: worldBossView?.event?.eventId, minedNodeIds: worldBossView?.event?.minedCrystalNodeIds ?? [], bossSector: worldBossSector ?? undefined }}
                         playerAvatarImage={resolveOwnAvatar(character, sharedImages)}
                         starterWorldModel={character.starterWorldModel}
@@ -4212,6 +4239,7 @@ function WorldMapContent({
                         sectorContest={sectorWarContest} onOpenSectorContest={() => handleOpenSectorContest(false)}
                         sectorGarrisonReady={!garrisonAttack.busy && sectorContestGarrisonReady(sectorWarContest, serverNow())} onFightSectorGarrison={() => handleOpenSectorContest(true)}
                         rosterState={rosterState} playerAction={playerAction} onPlayerAction={playerAction.run} chatName={character.name} quest={questLines("sector")}
+                        roadNote={roadNote}
                         contacts={close => <>
                             {directions(close)}
                             {heldEpic && <button type="button" onClick={() => {
@@ -4407,13 +4435,6 @@ function WorldMapContent({
                                 />
                             )}
                             {huntEncounterCard}
-                            {whisper && (
-                                <SageWhisper
-                                    text={whisper.text}
-                                    {...(whisper.kicker ? { kicker: whisper.kicker } : {})}
-                                    onClose={() => setWhisper(null)}
-                                />
-                            )}
                             {sectorIsCurrent && topics.length > 0 && !encounterDialog && <Modal open title={topics[0].w.name} size="md" onClose={() => setSpeakingTo(null)}>
                                 <NearbyContacts contacts={topics} engage={w => { setSpeakingTo(null); handleWandererEngage(w); }} />
                             </Modal>}
@@ -4558,6 +4579,7 @@ function WorldMapContent({
         );
     }
 
+    if (openingTrip) return <ScreenLoadingFallback screen="worldMap" />;
     if (selectedLandmark?.type === "boat") return <Suspense fallback={null}><CoastCrossing docks={docks} sail={sail} leave={() => setSelectedLandmark(null)} /></Suspense>;
     if (selectedLandmark) {
         const villageImage =
@@ -4607,15 +4629,7 @@ function WorldMapContent({
                     onClick={() => currentSector === FESTIVAL_SECTOR ? setScreen("sunscarFestival") : isWildSector(currentSector) ? setSelectedSector(currentSector) : setScreen("village")}
                     label={currentSector === FESTIVAL_SECTOR ? "← Sunscar Festival" : isWildSector(currentSector) ? "← Return to Sector " + currentSector : "← Village"}
                 />
-                {whisper && (
-                    <SageWhisper
-                        key={whisper.text}
-                        atlas={wmZoom.active}
-                        text={whisper.text}
-                        {...(whisper.kicker ? { kicker: whisper.kicker } : {})}
-                        onClose={() => setWhisper(null)}
-                    />
-                )}
+                {roadNote}
                 {directions()}
             </div>
             {hollowGateMenu && (
@@ -4758,6 +4772,7 @@ function WorldMapContent({
                         )}
                         {weeklyHere && <span className="atlas-boss-flag" aria-hidden="true"><img src={weeklyImage} alt="" /></span>}
                         {clanHere && <span className="atlas-clan-flag" aria-hidden="true"><GameArtIcon kind="clanBoss" size={18} /></span>}
+                        {eventMarks.has(sector.id) && <span className="atlas-hunt-flag" data-event-flag title={eventMarks.get(sector.id)!.text}><GameArtIcon kind={eventMarks.get(sector.id)!.icon} size={18} title={eventMarks.get(sector.id)!.text} /></span>}
                         {huntTrail && (
                             <span
                                 className="atlas-hunt-flag"

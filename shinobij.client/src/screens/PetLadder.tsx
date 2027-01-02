@@ -473,7 +473,7 @@ function ColosseumRatingBoard({ rating }: { rating: number }) {
     }, [rating, attempt]);
     const retry = () => { setRows(null); setError(null); setAttempt(n => n + 1); };
     return <div className="pl-panel">
-        <h3 className="pl-h"><GameIcon name="medal" size={15} /> Pet Colosseum Elo leaderboard</h3>
+        <h2 className="pl-h"><GameIcon name="medal" size={15} /> Pet Colosseum Elo leaderboard</h2>
         {error ? <p role="alert" className="pl-err">{error} <button type="button" className="pl-btn" onClick={retry}>Retry</button></p>
             : rows === null ? <LoadingState />
                 : rows.length === 0 ? <p className="pl-empty">No rated tamers yet.</p>

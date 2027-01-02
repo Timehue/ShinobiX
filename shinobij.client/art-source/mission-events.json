@@ -1,0 +1,509 @@
+{
+  "totalBytes": 1763646,
+  "files": [
+    {
+      "file": "shinobij.client/public/combat-actors/forms/holdout-chief-breach-hammer.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 58640,
+      "sha256": "e01dd3a472aa6978c384a3e50f1c436c95ffaffb4288ac65b3e42b6b97785a02"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/forms/holdout-chief-powder-fury.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 57182,
+      "sha256": "3354d9ba23faab437163af3db35836ca319b9f693656b38deda4c1b5a86c72e9"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/forms/holdout-chief-stockade-guard.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 56970,
+      "sha256": "64ef3c96cc351ee6b809b14ea3452cb8442617d1de0c37b0ca81a3be1fb651fc"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/named/caravan-guard-idle.webp",
+      "width": 114,
+      "height": 148,
+      "bytes": 7838,
+      "sha256": "9054272deadd9d31d3317f4cdb286f28f57db288e80563d9e5c4f754ac8a29ac"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/named/cellar-sentry-idle.webp",
+      "width": 101,
+      "height": 148,
+      "bytes": 7708,
+      "sha256": "8bba7384d4b431d7d22bfd36f619549c4d0b9ccc01ef1ad618769d0bfddc10b3"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/named/manhunt-deserter-idle.webp",
+      "width": 109,
+      "height": 148,
+      "bytes": 7886,
+      "sha256": "7d13a452c75d5bb361999dc340e496760737bb11ee5be7020bb1be0a60a6b50a"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/named/messenger-guard-idle.webp",
+      "width": 108,
+      "height": 148,
+      "bytes": 7910,
+      "sha256": "5e796d2375c29a550d040a132c9390dee48df668e9d95db78ebbec8664eb1c24"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/named/wandering-master-idle.webp",
+      "width": 111,
+      "height": 148,
+      "bytes": 7928,
+      "sha256": "89e0bb772a23650d53711039016cff261315d98ce2b61fe5276d0f8a16aa77e4"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/named/wandering-master-rokuro-idle.webp",
+      "width": 103,
+      "height": 148,
+      "bytes": 7900,
+      "sha256": "4e75720af23f32192b0a793814a7e6c68e57c38061abc9455c72b0d3acd83aca"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/named/wandering-master-toma-idle.webp",
+      "width": 131,
+      "height": 148,
+      "bytes": 8056,
+      "sha256": "55bca842bb67a26562332ce908ad5eefe1cf5a5cac7dade23417a063ca86e323"
+    },
+    {
+      "file": "shinobij.client/public/combat-actors/named/weekly-captain-idle.webp",
+      "width": 111,
+      "height": 148,
+      "bytes": 7864,
+      "sha256": "42727381b41f00168fe32c64152aee69ac7c7eff036bef439328cda2c5226019"
+    },
+    {
+      "file": "shinobij.client/public/infiltration/exit.webp",
+      "width": 122,
+      "height": 192,
+      "bytes": 12170,
+      "sha256": "2e58acefd224a3ed0328d1001d43fc2677773505b890eb5d8752eb79946b5e6b"
+    },
+    {
+      "file": "shinobij.client/public/infiltration/sight-mark.webp",
+      "width": 256,
+      "height": 128,
+      "bytes": 12044,
+      "sha256": "8454d212863edf2fbb65c468dbc97de746af737c1ecccc612135cedbbe304dd0"
+    },
+    {
+      "file": "shinobij.client/public/portraits/caravan-guard.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 58070,
+      "sha256": "945b1dad241e251b58a7958bbdfddb64053a6b2c5aab0c7ab3f132ac968566e9"
+    },
+    {
+      "file": "shinobij.client/public/portraits/cellar-sentry.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 57742,
+      "sha256": "68ac28b7104be46dcbebd1363e3ec68f3becd62ead59b5d4424da3b990948445"
+    },
+    {
+      "file": "shinobij.client/public/portraits/holdout-chief.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 57858,
+      "sha256": "233287431d15e4bc970c8811f91aaa2195b4fd3fc27711c3d670b7806baa315a"
+    },
+    {
+      "file": "shinobij.client/public/portraits/manhunt-deserter.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 57616,
+      "sha256": "fa00dfc1d6aabed05e0d7b4410bc24c65835268ab06c66bcd6d2947d851e6b6e"
+    },
+    {
+      "file": "shinobij.client/public/portraits/messenger-guard.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 57076,
+      "sha256": "87d174a0bdb4ca8afc24864acf86e6b81c75bebcffd2f8e0a36b9ec382479bb4"
+    },
+    {
+      "file": "shinobij.client/public/portraits/wandering-master.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 57400,
+      "sha256": "85632300cdeb15b54e149765b74cd2bef0f9294a47fadf3a1abb1d7722feb624"
+    },
+    {
+      "file": "shinobij.client/public/portraits/wandering-master-rokuro.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 57686,
+      "sha256": "511c15e5cff168ddab213874d30cecb6fd608912d98bbf55a99dd32ea9f1ac20"
+    },
+    {
+      "file": "shinobij.client/public/portraits/wandering-master-toma.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 59692,
+      "sha256": "1eb7934282c5bdeabf70f0bd22237d85ea75f7c1fc7e2a6f8274b35797d1c4b7"
+    },
+    {
+      "file": "shinobij.client/public/portraits/weekly-captain.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 57232,
+      "sha256": "17318ee7f49ea73667ca93e4174fd6f3e21f672ab09f7a9bd438554991337cf8"
+    },
+    {
+      "file": "shinobij.client/public/ui/game-icons/condition-bare-handed.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 19808,
+      "sha256": "5c3c1555fecae91047bf50b8ceff7f6e404a271715c68acf9dc4bf24c141bc78"
+    },
+    {
+      "file": "shinobij.client/public/ui/game-icons/condition-unbroken.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 21992,
+      "sha256": "ee50de5bf6f5c568f24984bf531f4998f0c0a7224a8e83431d311a04aea05322"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/bandit-holdout.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 34376,
+      "sha256": "0f95ce6f5a5242fe5964bd74b096398466ecf35726dbb56035d6c3247aabed77"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/beast-migration.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 35602,
+      "sha256": "2252e8002c657ac6d0653efb177c0b6e18fb97491c63ea30ac3be2bd45f4050f"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/infiltration.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 24988,
+      "sha256": "3171b432f76ff872fc6cae58a455693550e9b1aeccbc491f74eca92525def4af"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/manhunt.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 32698,
+      "sha256": "ae36fa1d9db4d91cade2343dcf049126f2a0e2fc7ea13a032cfacab31088cf5e"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/merchant-run.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 31996,
+      "sha256": "012cbc1df4a09e5316c8a4030b71830b6bd6f52ee7dc104271cd7fd7fbd76f75"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/rift-surge.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 30194,
+      "sha256": "56f0b45ff6454e203c7507abc15387c5d79b73f92494539515bfb8cca0b88fe8"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/sealed-messenger.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 32946,
+      "sha256": "2aee9e8cb4bbebd58ffcceeef3335b56284c26fcafacc3a28da9662b29f0deed"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/smuggler-run.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 29696,
+      "sha256": "0e5b67c96847931f122c5ed4e7be311573afb3a8095c18e4abea49269f10fe81"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/wandering-master.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 37050,
+      "sha256": "deb3056aa5a36de15a88be4758008b8e4f27e306dddc4f1f7679d1952a4ba19d"
+    },
+    {
+      "file": "shinobij.client/public/ui/missions/weekly-operation.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 31022,
+      "sha256": "a61145654eb3890cede0f9117785ef415d734b30acc50eac541dc20cfe79667d"
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/cellar-sentry-idle-v1.webp",
+      "width": 576,
+      "height": 288,
+      "bytes": 41030,
+      "sha256": "922e62e19d32e9f95d46651eabc41396a312be396701b37cfa5c76b97da64217"
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/cellar-sentry-step-v1.webp",
+      "width": 576,
+      "height": 288,
+      "bytes": 36080,
+      "sha256": "b2efa8104d2ed534ce458920fec6eb818a49fd88af616102767edb5c9a83436b"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/cart/cart-robbed.webp",
+      "width": 284,
+      "height": 284,
+      "bytes": 38464,
+      "sha256": "3d84ffda685f38497ba5bdca7ef4c0811e2007f29dc4e6c90db1ff6defb53c15"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/caravan-guard.webp",
+      "width": 312,
+      "height": 312,
+      "bytes": 12622,
+      "sha256": "31d8a230d5aee53742c68be35071935ec6567ffa1f5c45e169306ddd5ea5180c"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/cellar-sentry.webp",
+      "width": 315,
+      "height": 315,
+      "bytes": 13636,
+      "sha256": "0a66efc985198767ae37a7d86ddbb03b9319c7fe87ee56a812ee42344276e413"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/manhunt-deserter.webp",
+      "width": 312,
+      "height": 312,
+      "bytes": 13250,
+      "sha256": "b41da90e956ae6a21274865d159591273d6349d07bd634f72342f56583d4ffe8"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/messenger-courier.webp",
+      "width": 309,
+      "height": 309,
+      "bytes": 12408,
+      "sha256": "97d9acb792badd7824f2927e669cf47b68e148c78c09c9b0429a16db3c2e2335"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/messenger-courier-2.webp",
+      "width": 315,
+      "height": 315,
+      "bytes": 13400,
+      "sha256": "73f24fe1dee50b2627050e45865e36b2fab7bd1de020df366681126f83cbb200"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/messenger-courier-3.webp",
+      "width": 303,
+      "height": 303,
+      "bytes": 12990,
+      "sha256": "4dd14440f8af4bf4128002dbd4db3ca8e37895411a575c5e8fbf0a06f8437b8f"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/messenger-guard.webp",
+      "width": 309,
+      "height": 309,
+      "bytes": 13552,
+      "sha256": "b341d572ff362e6de8dfad723238e510ce0419730710fa0f70773cd9d89047d3"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/messenger-informant.webp",
+      "width": 294,
+      "height": 294,
+      "bytes": 12800,
+      "sha256": "bb54eebd9c004fa47661e3aea0533dac42ed9cff877f861e9594cdeb7c8ecd5e"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/road-lookout.webp",
+      "width": 312,
+      "height": 312,
+      "bytes": 11878,
+      "sha256": "11cf4c2270b3bf2bc35788dfca78986aa5969756df110794a9a29d922bddd8c0"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/smuggler-buyer.webp",
+      "width": 309,
+      "height": 309,
+      "bytes": 12938,
+      "sha256": "e572658221746aeb1cb1913b8daaf6d9324ce830a9258e308b3d942d719b10db"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/wandering-master.webp",
+      "width": 306,
+      "height": 306,
+      "bytes": 12266,
+      "sha256": "773fdd7395139e9c34f11000d653834c62c51a5ff9690373887ca14cc262fb9f"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/wandering-master-rokuro.webp",
+      "width": 315,
+      "height": 315,
+      "bytes": 12622,
+      "sha256": "07f9f85ca5e9488dff19b542b5cf60220a3c535514f4b0437d7597052ed363be"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/wandering-master-toma.webp",
+      "width": 318,
+      "height": 318,
+      "bytes": 16142,
+      "sha256": "f03b749fe41d7daeb06a77d3936f7a542b73bad687ed099af2bc045ff81113c7"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/gestures/weekly-captain.webp",
+      "width": 318,
+      "height": 318,
+      "bytes": 13990,
+      "sha256": "4cd77d08e8af4443801ed588e947d8fd46fdb6c8743fcb0e02cbb1d857d245d8"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/bandit-holdout-ruin.webp",
+      "width": 187,
+      "height": 190,
+      "bytes": 36716,
+      "sha256": "57f25b6bc3827a51c2848bb553cd769974daf332aee7d608c895667e280ec6c7"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/bandit-holdout-tower-down.webp",
+      "width": 187,
+      "height": 190,
+      "bytes": 35086,
+      "sha256": "c30e85451b27febf5b5de443c763db2fff459292559d9a40b4f2389efe219b1a"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/bandit-holdout-wrecked.webp",
+      "width": 187,
+      "height": 190,
+      "bytes": 37184,
+      "sha256": "e1aa263f412a730c734627c751c84b53344c59cc72d7873705b652d906760130"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/caravan-guard.webp",
+      "width": 52,
+      "height": 102,
+      "bytes": 4694,
+      "sha256": "30aee72ed0938a5581ea3a59f28716ac2841590f8ce11025eba0a0c90fd8f2e2"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/cellar-sentry.webp",
+      "width": 58,
+      "height": 103,
+      "bytes": 4910,
+      "sha256": "dfc178dc99de3ac70239e4f993d72354d74eeb30a34f2da757a8e2c999e7c1a1"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/manhunt-deserter.webp",
+      "width": 60,
+      "height": 102,
+      "bytes": 5120,
+      "sha256": "e9bfafc05ca5f678138f76f000945431edafc363f256443ded8bf6384f86b851"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/messenger-courier.webp",
+      "width": 46,
+      "height": 101,
+      "bytes": 4532,
+      "sha256": "f20441494ed98c68cd406ddd6d3eb6ddd753c627796f244b5b0090a654625db3"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/messenger-courier-2.webp",
+      "width": 58,
+      "height": 103,
+      "bytes": 5032,
+      "sha256": "da8aec62970aeb8cefa561b34c5bef7c221439cb457cf004f2576f0c227d25d8"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/messenger-courier-3.webp",
+      "width": 56,
+      "height": 99,
+      "bytes": 4822,
+      "sha256": "e96bf91bc2696404f0b0755a2c01aaad6952a5a3862066543cb254f50d3d5b23"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/messenger-guard.webp",
+      "width": 48,
+      "height": 101,
+      "bytes": 4742,
+      "sha256": "1ddfd3f66c5381d672d96faaf6d74a02592036006ba5485f9b9682e21ae3aa48"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/messenger-informant.webp",
+      "width": 52,
+      "height": 96,
+      "bytes": 4626,
+      "sha256": "45aa199f0b81843e1d551a1215ffed3335f574a89c3ffc7393ecbf87018abf9f"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/relay-post.webp",
+      "width": 71,
+      "height": 110,
+      "bytes": 6128,
+      "sha256": "c1ec4534cbfcfdf32049b2e305a550e136558044ebf9572fca12127a63a18002"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/rift-mouth-closing.webp",
+      "width": 266,
+      "height": 190,
+      "bytes": 59306,
+      "sha256": "2d11bc6df637b7089db038e0c13d2424927a009be5e04f3e1f24f3ca99e433ea"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/rift-mouth-narrow.webp",
+      "width": 266,
+      "height": 190,
+      "bytes": 59948,
+      "sha256": "2f838fa394716a205fe8ec2234774bf021fa18eafe8189bedd015b46fcd86a1a"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/road-lookout.webp",
+      "width": 46,
+      "height": 102,
+      "bytes": 4472,
+      "sha256": "8816891492d99fee0ab8cd289f3804ba3649198b2d0785c60d76d369131eec00"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/smuggler-buyer.webp",
+      "width": 50,
+      "height": 101,
+      "bytes": 4438,
+      "sha256": "30333ea91433556c902f587d8f18a33e225e90140030059a3318e0a67d6dc4ea"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/wandering-master.webp",
+      "width": 48,
+      "height": 100,
+      "bytes": 4538,
+      "sha256": "cdd1481d666bd411ea6b6660ac0c1d0e628a5d874275cd7fe717634c118b2173"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/wandering-master-rokuro.webp",
+      "width": 46,
+      "height": 103,
+      "bytes": 4704,
+      "sha256": "e3754f40ead301663e5f4241efdb5e83dcf319ff377b1a8c03470adf6573b033"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/wandering-master-toma.webp",
+      "width": 70,
+      "height": 104,
+      "bytes": 5632,
+      "sha256": "f28c6eb2d35efa81bcd4221cb017f337ce76d8fa6cc4eb47b81126a1c84cfd00"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/weekly-camp.webp",
+      "width": 212,
+      "height": 190,
+      "bytes": 19034,
+      "sha256": "61b9c7ed9de9b7f7647edd32654e15c2fda284e59f94024694fd683c7f6fbd26"
+    },
+    {
+      "file": "shinobij.client/public/world-figures/v1/weekly-captain.webp",
+      "width": 58,
+      "height": 104,
+      "bytes": 5078,
+      "sha256": "8189f750b7b6f26fc083f539df5bf1642aaa7f3918c38cea3bf453963a3b6128"
+    }
+  ]
+}

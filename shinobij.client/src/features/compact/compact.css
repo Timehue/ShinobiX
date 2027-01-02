@@ -27,6 +27,8 @@
 .compact-rival-marker { background:none; border-color:transparent; box-shadow:none; padding:0; border-radius:0; }
 .compact-rival-marker .world-standing-figure { position:absolute; left:0; bottom:0; width:44px; height:42px; object-fit:contain; object-position:bottom;
     border-radius:0; filter:drop-shadow(0 .25rem .15rem #090507c9); }
+/* The same 85% as everyone else on the map (WORLD_FIGURE_SCALE). */
+:is(.compact-rival-marker, .compact-duty-post) .world-standing-figure { scale:.85; transform-origin:50% 100%; }
 .compact-duty-post { position:absolute; z-index:8; transform:translate(-50%,-50%); width:44px; height:44px; pointer-events:none; }
 .compact-duty-post .world-standing-figure { position:absolute; width:44px; height:58px; object-fit:contain;
     border-radius:0; left:0; bottom:0; pointer-events:none; }
@@ -89,3 +91,12 @@
     .compact-scenery--cart { transition:none; }
     .compact-scenery--lantern[data-lantern=swaying] .compact-lantern-lamp { animation:none; }
 }
+
+/* The cellar board (InfiltrationBoard). Its figures are the shared dungeon ones, whose own sheet loads only with a stronghold. */
+[data-infiltration-board] .stronghold-motion-avatar { position:absolute; z-index:var(--cellar-row,10); transform:translate(-50%,-50%); display:grid; place-items:center; transition:none; pointer-events:none; }
+[data-infiltration-board] .stronghold-avatar { position:absolute; bottom:50%; pointer-events:none; }
+[data-infiltration-board] .stronghold-avatar > .world-standing-figure { width:100%; height:100%; object-fit:contain; object-position:bottom; }
+[data-infiltration-board] .stronghold-motion-avatar > .sector-model-figure { top:50%; }
+[data-infiltration-board] .stronghold-motion-avatar.has-sector-model > .stronghold-avatar { visibility:hidden; }
+[data-infiltration-board] .compact-scene[data-glide] { transition:transform var(--cellar-step) linear; }
+.cellar-watched { position:absolute; z-index:3; translate:-50% -50%; pointer-events:none; background:url('/infiltration/sight-mark.webp') 0 0/200% 100% no-repeat; }

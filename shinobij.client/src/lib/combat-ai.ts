@@ -440,13 +440,14 @@ export const builtinAis: CreatorAi[] = [
     })(),
     // -- Hollow Gate Rift bosses (wandering-quest scaled event gates) ---------
     // A rift is a SHORT 1-3 floor event gate reached from a wandering-AI quest
-    // (data/hollow-rifts.ts). Its final boss is rebased to ~player+15 at 1.4x base
-    // HP by the shrine boss picker, so these are authored DELIBERATELY LIGHT (a
+    // (data/hollow-rifts.ts). The server fight takes the kit and rules from here
+    // and sets the level, HP and stats by the player's level (RIFT_BOSS_BY_LEVEL in
+    // api/hollow-gate/_encounter.ts). These are authored DELIBERATELY LIGHT (a
     // fraction of the 9000-HP Warden) — a single winnable mini-boss, not a
     // 9-floor grind. hpFloorExempt so the modest HP lands; isBossAi so
     // pickShrineEncounter selects them by variant.bossAiId. Stats owner-tunable.
     // The L12 legacy-intro boss is the SQUISHIEST of the set (lowest HP + bonus,
-    // gentle "balanced" loadout) so the player+15 rebase stays a very easy,
+    // gentle "balanced" loadout), meant as a very easy,
     // forgiving first taste of a rift for a brand-new player.
     ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-legacy-echo", "The Unremembered", "", 20, "Hollow Gate Rift", aiJutsuLoadout("balanced"), 8, 900, "balanced", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-legacy-echo.webp" }; })(),
     ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-hollow-stalker", "Hollow Stalker", "", 48, "Hollow Gate Rift", aiJutsuLoadout("bruiser"), 60, 3600, "bruiser", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-hollow-stalker.webp" }; })(),

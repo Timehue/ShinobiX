@@ -1,43 +1,28 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { IMAGE_GUARD_ATTRIBUTE } from "../src/lib/imageErrorGuard";
+import { DEEP_LINKABLE_SCREENS } from "../src/lib/screen-guards";
 import { sectorFloorImage, sectorFloorThumb } from "../src/lib/sector-floor-layout";
 import { writeFile } from "node:fs/promises";
 import { expectNoLargeOverlap, expectViewportSafe } from "./helpers/adaptive-assertions";
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
 
-const NON_COMBAT_SCREENS = [
-    "centralHub",
-    "village",
-    "profile",
-    "inventory",
-    "logbook",
-    "training",
-    "jutsuTraining",
-    "missions",
-    "bloodlineMaker",
-    "clan",
-    "worldMap",
-    "townHall",
-    "bank",
-    "shop",
-    "grandMarketplace",
-    "hospital",
-    "cafeteria",
-    "storyHall",
-    "sunscarFestival",
-    "home",
-    "pets",
-    "petLadder",
-    "hunting",
-    "tavern",
-    "hallOfLegends",
-    "shinobiCouncil",
-    "messages",
-    "professions",
-    "guides",
-    "shinobiTiles",
-    "echoesOfWar",
-] as const;
+// Keep the screen walk in sync with every safe, directly addressable game menu.
+const NON_COMBAT_SCREENS = DEEP_LINKABLE_SCREENS;
+
+// A button can fit the screen while its label, price or warning is cut off.
+async function expectLabelsToFit(page: Page, selector: string) {
+    const labels = page.locator(selector).filter({ visible: true });
+    await expect(labels.first()).toBeVisible();
+    const clipped = await labels.evaluateAll(async elements => {
+        await document.fonts.ready;
+        return elements.filter(el => {
+            const bounds = el.getBoundingClientRect();
+            return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1
+                || bounds.left < -1 || bounds.right > innerWidth + 1;
+        }).map(el => el.textContent?.trim());
+    });
+    expect(clipped, `The full text of ${selector} should be readable`).toEqual([]);
+}
 
 type AuditMetrics = {
     brokenBackgrounds: string[];
@@ -68,8 +53,6 @@ async function auditVisibleScreen(page: Page, rootSelector = ".center-game"): Pr
             const text = (element.getAttribute("aria-label") || element.textContent || element.tagName).trim();
             return text.replace(/\s+/g, " ").slice(0, 80);
         };
-        const controls = Array.from(main.querySelectorAll("button, a[href], input, select, textarea")).filter(visible);
-        const touchControls = Array.from(main.querySelectorAll("button, [role='button'], input:not([type='hidden']), select, textarea")).filter(visible);
         // Native checkbox/radio labels activate their associated input. Measure
         // that real pointer target while retaining compact painted controls.
         // An absent, hidden, pointer-disabled or undersized label cannot exempt
@@ -151,6 +134,11 @@ async function auditVisibleScreen(page: Page, rootSelector = ".center-game"): Pr
                 return `${url.href}${reason}`;
             });
 
+        // Lazy panels can replace controls while the artwork loads. Measure the
+        // controls that are mounted now, including any that just appeared.
+        if (!main.isConnected) throw new Error("The audited screen unmounted while loading artwork");
+        const controls = Array.from(main.querySelectorAll("button, a[href], input, select, textarea, details > summary")).filter(visible);
+        const touchControls = Array.from(main.querySelectorAll("button, [role='button'], input:not([type='hidden']), select, textarea, details > summary")).filter(visible);
         const targetSnapshot = touchControls
             .filter((control) => !control.matches(".atlas-sector, .atlas-hollowGate"))
             .map((control) => {
@@ -198,7 +186,7 @@ async function auditVisibleScreen(page: Page, rootSelector = ".center-game"): Pr
                 .filter((control) => {
                     const rect = touchTarget(control).getBoundingClientRect();
                     const ownsHorizontalScroll = Boolean(control.closest(
-                        ".table-scroll, .ui-tabs, .admin-tabs, .profile-mobile-tabs, .chronicle-hand, .world-map-scroll, .hol-tabs, .council-tabs, .town-tabs, .clan-tabs, .user-hub-tabs, .expanded-tabs, .pet-home-tabs, .pet-arena-mode-toggle, .pet-pick-strip, .guides-filters",
+                        ".table-scroll, .ui-tabs, .admin-tabs, .profile-mobile-tabs, .chronicle-hand, .world-map-scroll, .hol-tabs, .town-tabs, .clan-tabs, .expanded-tabs, .pet-home-tabs, .pet-arena-mode-toggle, .pet-pick-strip, .guides-filters",
                     ));
                     return !ownsHorizontalScroll && (rect.right > viewportWidth + 1 || rect.left < -1);
                 })
@@ -263,7 +251,13 @@ async function capture(page: Page, testInfo: TestInfo, screen: string) {
     });
 }
 
-test("touch audit measures active native labels and rejects ineffective label targets", async ({ page }) => {
+test("touch audit measures native disclosures and rejects ineffective label targets", async ({ page }) => {
+    await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><main class="center-game">
+        <details><summary style="height:20px">Practice rules</summary>Daily practice</details>
+    </main>`);
+    expect((await auditVisibleScreen(page)).undersizedControls).toEqual(["Practice rules"]);
+    await page.locator("summary").evaluate((element) => { element.style.minHeight = "48px"; });
+    expect((await auditVisibleScreen(page)).undersizedControls).toEqual([]);
     for (const type of ["checkbox", "radio"]) {
         // Match the game's standards-mode viewport. Safari auto-zooms a bare
         // fixture and reports a 48px label as 47.999996px, a false audit failure.
@@ -320,18 +314,19 @@ for (const destination of CENTRAL_MODAL_CARDS) {
         const runtimeErrors = collectRuntimeErrors(page);
         const runtime = await installUiAuditRuntime(page);
         await expectUiAuditBoot(page, runtime, "centralHub");
-        await page.locator(".central-card").filter({ hasText: destination.card }).click();
+        const opener = page.locator(".central-card").filter({ hasText: destination.card });
+        await opener.click();
         const dialog = page.getByRole("dialog", { name: destination.dialog });
         await expect(dialog).toBeVisible();
-        await expectViewportSafe(page);
-        // The modal's 160ms entrance scale can still make a 44px control read
-        // 43.9998px at 150ms. Measure after the dialog itself finishes entering;
-        // decorative subtree animations do not determine its layout readiness.
+        // A bottom sheet enters from below the viewport. Its 160ms scale can
+        // also make a 44px control read 43.9998px. Wait for the dialog itself.
+        // Decorative subtree animations do not determine its layout readiness.
         await dialog.evaluate(async (element) => {
             await Promise.all(element.getAnimations()
                 .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
                 .map((animation) => animation.finished.catch(() => undefined)));
         });
+        await expectViewportSafe(page);
         const metrics = await auditVisibleScreen(page, `[role="dialog"][aria-label="${destination.dialog}"]`);
         expect(metrics.emptyMain, `${destination.card} rendered no meaningful content`).toBe(false);
         expect(metrics.brokenBackgrounds, `${destination.card} has broken visible background artwork`).toEqual([]);
@@ -340,23 +335,19 @@ for (const destination of CENTRAL_MODAL_CARDS) {
         expect(metrics.undersizedControls, `${destination.card} has controls below the viewport touch-target minimum`).toEqual([]);
         expect(runtimeErrors, `${destination.card} emitted runtime errors`).toEqual([]);
         await capture(page, testInfo, destination.capture);
-        if (destination.screen === "arenaDistrict" && (page.viewportSize()?.width ?? 0) <= 600) {
-            const activityTabs = page.locator('.arena-lobby fieldset[aria-label="Arena activities"]');
-            await expect(page.locator(".arena-mode-scroll-hint")).toHaveText("Swipe to explore arena modes →");
-            const hasHiddenModes = await activityTabs.evaluate((element) => element.scrollWidth > element.clientWidth);
-            expect(hasHiddenModes, "phone layout should scroll its full mode list").toBe(true);
-            const lastMode = activityTabs.getByRole("button", { name: "Ranked Pet Battles" });
-            await page.mouse.move(400, 326);
-            await page.mouse.wheel(0, 320);
-            await expect.poll(() => activityTabs.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-            await expect(lastMode).toBeInViewport();
-            const fullyReachable = await lastMode.evaluate((element) => {
-                const rect = element.getBoundingClientRect();
-                const container = element.parentElement!.getBoundingClientRect();
-                return rect.left >= container.left && rect.right <= container.right;
-            });
-            expect(fullyReachable, "last arena mode should be fully visible after a horizontal swipe/scroll").toBe(true);
+        if (destination.card === "Ancient Archives") {
+            const last = dialog.locator(".archives-jutsu-row").last();
+            await last.evaluate(row => row.scrollIntoView({ block: "end", behavior: "instant" }));
+            await expect(last).toBeInViewport({ ratio: 0.98 });
+            const close = dialog.getByRole("button", { name: /Close/ });
+            await expect(close).toBeInViewport({ ratio: 0.98 });
+            await close.click();
+        } else {
+            await page.keyboard.press("Escape");
         }
+        await expect(dialog).toBeHidden();
+        await expect(opener).toBeFocused();
+        await expect(opener).toBeInViewport();
     });
 }
 
@@ -382,6 +373,26 @@ for (const destination of CENTRAL_ROUTE_CARDS) {
         expect(metrics.undersizedControls, `${destination.card} has controls below the viewport touch-target minimum`).toEqual([]);
         expect(runtimeErrors, `${destination.card} emitted runtime errors`).toEqual([]);
         await capture(page, testInfo, destination.capture);
+        if (destination.screen === "arenaDistrict" && (page.viewportSize()?.width ?? 0) <= 600) {
+            const activityTabs = page.getByRole("group", { name: "Arena activities" });
+            const hint = page.locator(".arena-mode-scroll-hint");
+            await expect(hint).toBeVisible();
+            await expect(hint).toHaveText("Swipe to explore arena modes →");
+            const lastMode = activityTabs.getByRole("button", { name: /ranked pet battles/i });
+            const distance = await activityTabs.evaluate(el => el.scrollWidth - el.clientWidth);
+            expect(distance, "phone layout should scroll its full mode list").toBeGreaterThan(0);
+            await activityTabs.scrollIntoViewIfNeeded();
+            // Exercise the wheel handler even on mobile WebKit, where the driver
+            // cannot send a physical wheel event. The row should scroll itself.
+            await activityTabs.dispatchEvent("wheel", { deltaY: distance, bubbles: true, cancelable: true });
+            await expect.poll(() => activityTabs.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+            await expect(lastMode).toBeInViewport({ ratio: 0.99 });
+            await expect.poll(() => lastMode.evaluate(el => {
+                const rect = el.getBoundingClientRect();
+                const row = el.parentElement!.getBoundingClientRect();
+                return rect.left >= row.left - 1 && rect.right <= row.right + 1;
+            }), { message: "last arena mode should be fully visible after a horizontal scroll" }).toBe(true);
+        }
     });
 }
 
@@ -424,6 +435,33 @@ for (const destination of CELESTIAL_DESTINATIONS) {
                 : `focus refused (activeElement=${document.activeElement?.tagName.toLowerCase() ?? "none"})`;
         });
         expect(focusable, "the destination screen's controls did not accept input").toBe(true);
+        if (destination.screen === "battleTowers") {
+            await expectLabelsToFit(page, ".spire-tag, .spire-ascend");
+            const spire = page.locator(".spire-ascend");
+            await expect(spire).toBeVisible();
+            expect(await spire.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
+            await expectLabelsToFit(page, ".tower-route-option strong");
+            const jumps = page.getByRole("navigation", { name: "Tower shortcuts" });
+            const back = jumps.getByRole("button", { name: "Back", exact: true });
+            await expect(back).toBeInViewport({ ratio: 1 });
+            await expect(page.locator(".tower-floor-empty")).toBeVisible();
+            await expect(jumps.getByRole("button", { name: "Story" })).toHaveCount(0);
+            for (const [label, heading] of [["Solo", "Endless Tower"], ["Spire", "The Endless Spire"]]) {
+                await jumps.getByRole("button", { name: label }).press("Enter");
+                const destinationTitle = page.getByRole("heading", { name: heading, exact: true });
+                await expect(destinationTitle).toBeFocused();
+                await expect(destinationTitle).toBeInViewport({ ratio: 1 });
+                await expect.poll(() => destinationTitle.evaluate(element => {
+                    const rect = element.getBoundingClientRect();
+                    const style = getComputedStyle(element);
+                    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+                    const space = Math.min(rect.top, rect.left, innerHeight - rect.bottom, innerWidth - rect.right);
+                    return element.matches(":focus-visible") && ring > 0 && space >= ring;
+                }), { message: `${heading} needs space for the entire keyboard outline` }).toBe(true);
+            }
+            await back.click();
+            await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "centralHub");
+        }
     });
 }
 
@@ -435,13 +473,79 @@ test("Central Pet Colosseum card is wired to the combat destination", async ({ p
     await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "petArena");
     await expect(page.locator(".pet-arena-screen")).toContainText("Pet Colosseum");
     await expect(page.locator(".lazy-screen-fallback")).toHaveCount(0);
+    const activities = page.getByRole("navigation", { name: "Pet Arena activities" });
+    const locked = activities.getByRole("button", { name: /Beastbound Warfront/ });
+    await expect(locked).toBeDisabled();
+    await expect(locked.locator("small")).toBeVisible();
+    await expect(locked.locator("small")).toContainText("0/4");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const clipped = await page.locator([
+        ".pet-arena-activity-nav strong", ".pet-arena-activity-nav small",
+        ".pet-arena-readiness strong", ".pet-home-tab-detail", ".pet-arena-section-title h2",
+    ].join(", ")).evaluateAll(elements => elements.filter(el => {
+        if (!el.getClientRects().length) return false;
+        if (el.clientWidth && el.scrollWidth > el.clientWidth + 1) return true;
+        const button = el.closest("button");
+        if (!button) return false;
+        const bounds = button.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const label = text.getBoundingClientRect();
+        return label.left < bounds.left - 1 || label.right > bounds.right + 1;
+    }).map(el => el.textContent));
+    expect(clipped, "Activity names, readiness and lock conditions should fit").toEqual([]);
+    if (await page.evaluate(() => matchMedia("(max-width: 979px) and (orientation: landscape)").matches)) {
+        const sections = page.getByRole("navigation", { name: "Companion Home sections" }).getByRole("button");
+        await expect(sections).toHaveCount(5);
+        await activities.locator("button:enabled").last().press("Tab");
+        for (const tab of await sections.all()) {
+            await expect(tab).toBeFocused();
+            await expectClearOfFixedBars(tab);
+            await tab.press("Tab");
+        }
+    }
     expect(runtimeErrors, "Pet Colosseum navigation emitted runtime errors").toEqual([]);
 });
+
+// Read the small print from the DOM even when a hidden label vanishes
+// from the button's accessible name.
+async function expectTileDetailsToFit(page: Page) {
+    const details = page.locator(".center-game .location-button:visible small");
+    await expect(details.first()).toBeVisible();
+    const unreadable = await details.evaluateAll(labels => labels.filter(label => {
+        const style = getComputedStyle(label);
+        const box = label.getBoundingClientRect();
+        const tile = label.closest(".location-button")?.getBoundingClientRect();
+        const reason = label.closest(".cafe-recipe")?.querySelector(".cafe-recipe-reason");
+        return !box.width || !box.height || style.visibility !== "visible" || Number(style.opacity) === 0
+            || parseFloat(style.fontSize) < 12 || !tile || box.top < tile.top - 1 || box.left < tile.left - 1
+            || box.bottom > tile.bottom + 1 || box.right > tile.right + 1
+            || (reason && reason.getBoundingClientRect().top < box.bottom);
+    }).map(label => label.textContent));
+    expect(unreadable, "Costs, recipe details, stat actions and record progress should stay legible").toEqual([]);
+}
 
 for (const screen of NON_COMBAT_SCREENS) {
     test(`${screen} is production-sized and artwork-safe`, async ({ page }, testInfo) => {
         const runtimeErrors = collectRuntimeErrors(page);
-        const runtime = await installUiAuditRuntime(page);
+        const save = uiAuditSave();
+        if (screen === "cafeteria") {
+            save.character = { ...save.character, inventory: ["gather-field-herb", "gather-timber", "hunt-beast-meat"] };
+        }
+        if (screen === "logbook") {
+            save.character = { ...save.character, defeatedAiIds: ["ridge-patrol"], aiKills: { "ridge-patrol": 13 } };
+        }
+        const runtime = await installUiAuditRuntime(page, save);
+        if (screen === "villageWarMap") {
+            await page.route("**/api/village/war-map", route => route.fulfill({ json: { ok: true, enabled: true, villages: [], contests: [] } }));
+        }
+        if (screen === "catacombs") {
+            await page.route("**/api/catacombs/state**", route => route.fulfill({ json: { run: null } }));
+            await page.route("**/api/catacombs/party**", route => route.fulfill({ json: {
+                party: null, invitations: [], entry: { slug: "auditninja", minLevel: 50, level: 85, eligible: true,
+                    clan: "Ember Court", runsToday: 0, runsPerDay: 2, activeRunId: null, activeRunEndsAt: null, closed: false },
+            } }));
+        }
         await expectUiAuditBoot(page, runtime, screen);
         // Pet Home is a lazy screen. The shell can be visible while its route
         // still shows "Loading Screen", which used to yield false-green artwork
@@ -456,9 +560,63 @@ for (const screen of NON_COMBAT_SCREENS) {
         }
         if (screen === "inventory") {
             await expect(page.locator(".inventory-page")).toBeVisible();
+            await expect(page.getByRole("img", { name: /^\d+ of \d+ equipment slots filled$/ })).toBeVisible();
         }
         if (screen === "shop") {
             await expect(page.locator(".shop-screen")).toBeVisible();
+            const tip = page.getByRole("button", { name: "Review Shop tip" });
+            await expect(tip).toBeVisible();
+            if (await page.evaluate(() => matchMedia("(min-width: 980px)").matches)) {
+                const rail = page.locator(".right-menu-panel.open");
+                const village = rail.locator(".realm-wayfinder");
+                await expect(village).toBeVisible();
+                const bounds = await tip.boundingBox();
+                if (!bounds) throw new Error("The Shop tip has no visible target.");
+                if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+                    const notice = rail.locator(".launch-notice a");
+                    await expect(notice).toBeVisible();
+                    for (const target of [tip, village, notice]) {
+                        await expect.poll(() => target.evaluate(el => {
+                            const { width, height } = el.getBoundingClientRect();
+                            return Math.min(width, height);
+                        }), { message: "Wide touchscreens need 48 px menu targets" }).toBeGreaterThanOrEqual(48);
+                    }
+                }
+                const clear = await rail.evaluate((panel, button) => {
+                    const rect = panel.getBoundingClientRect();
+                    const bottom = rect.top + panel.clientTop + panel.clientHeight;
+                    const home = panel.querySelector(".realm-wayfinder")?.getBoundingClientRect();
+                    if (!home) return false;
+                    return bottom <= button.y && bottom <= home.top && home.right <= button.x;
+                }, bounds);
+                expect(clear, "Neither footer control may cover the scrollable shortcut list or its neighbor").toBe(true);
+            } else {
+                const hud = page.locator(".mobile-top-hud");
+                await expect(hud).toBeVisible();
+                await expectNoLargeOverlap(hud.locator(".mthd-resources"), tip);
+                await expect.poll(() => tip.evaluate(el => {
+                    const bar = document.querySelector(".mobile-top-hud")?.getBoundingClientRect();
+                    const rect = el.getBoundingClientRect();
+                    return !!bar && rect.top >= bar.top && rect.bottom <= bar.bottom
+                        && rect.width >= 48 && rect.height >= 48;
+                }), { message: "The tip belongs inside the header, clear of purchase controls" }).toBe(true);
+            }
+            await tip.click();
+            const dialog = page.getByRole("dialog", { name: "Shop tip" });
+            const accept = dialog.getByRole("button", { name: "Got it", exact: true });
+            await expect(accept).toBeVisible();
+            await expect(accept).toHaveCSS("border-image-source", await goldBrushForDisplay(page));
+            await expect(accept).toHaveCSS("min-height", "48px");
+            await page.keyboard.press("Escape");
+            await expect(dialog).toBeHidden();
+            await expect(tip).toBeFocused();
+        }
+        if (screen === "training") {
+            const grounds = page.getByRole("region", { name: "Training Grounds", exact: true });
+            const actions = grounds.locator(".jutsu-hall-actions");
+            const tip = actions.getByRole("button", { name: "Review Training Grounds tip" });
+            await expect(tip).toBeVisible();
+            await expectNoLargeOverlap(actions.locator(".back-button"), tip);
         }
         if (screen === "worldMap") {
             // The route is lazy-loaded. A visible app shell and a non-empty
@@ -480,11 +638,9 @@ for (const screen of NON_COMBAT_SCREENS) {
                 ".profile-mobile-tabs",
                 ".chronicle-hand",
                 ".hol-tabs",
-                ".council-tabs",
                 ".expanded-tabs",
                 ".town-tabs",
                 ".clan-tabs",
-                ".user-hub-tabs",
                 ".pet-home-tabs",
                 ".pet-arena-mode-toggle",
                 ".guides-filters",
@@ -498,16 +654,93 @@ for (const screen of NON_COMBAT_SCREENS) {
         expect(metrics.brokenImages, `${screen} has broken visible artwork`).toEqual([]);
         expect(metrics.clippedControls, `${screen} has controls clipped by the viewport`).toEqual([]);
         expect(metrics.undersizedControls, `${screen} has controls below the viewport touch-target minimum`).toEqual([]);
+        if (screen === "storyHall") await expectLabelsToFit(page, ".story-archive-label strong");
+        if (screen === "training" || screen === "cafeteria" || screen === "shop" || screen === "logbook") {
+            await expectTileDetailsToFit(page);
+        }
+        if (screen === "hunting") {
+            await expectLabelsToFit(page, ".hunter-board .central-destination-copy h2");
+            await expectLabelsToFit(page, ".outpost-tabs > button");
+            const tabs = page.getByRole("tablist", { name: "Outpost activities" });
+            await expect(tabs.locator('[role="tab"][aria-controls="outpost-panel"]')).toHaveCount(5);
+            await expect(page.locator("#outpost-panel")).toHaveAttribute("aria-labelledby", "outpost-tab-hunting");
+        }
+        if (screen === "shinobiCouncil") {
+            await expect(page.locator(".council-tab")).toHaveCount(3);
+            await expectLabelsToFit(page, ".council-tab");
+            await expect(page.locator('.council-tab[aria-current="page"]')).toHaveCSS("text-decoration-line", "underline");
+        }
+        if (screen === "profile") await expectLabelsToFit(page, ".profile-dossier-row > span");
+        if (screen === "bank" || screen === "cafeteria" || screen === "hospital" || screen === "townHall") {
+            await expectLabelsToFit(page, ".facility-hero-metrics dd");
+            const actions = page.locator(".facility-hero-actions");
+            const tip = actions.getByRole("button", { name: /Review .+ tip/ });
+            await expect(tip).toBeVisible();
+            await expectNoLargeOverlap(actions.locator(".back-button"), tip);
+            await expect(page.locator("body > .screen-hint-banner")).toHaveCount(0);
+        }
+        if (screen === "bank") {
+            const shortcuts = page.getByRole("group", { name: "Quick amount choices" });
+            await expect(shortcuts.getByRole("button")).toHaveCount(3);
+            await expectLabelsToFit(page, ".bank-balance-rail strong, .bank-transfer-actions button, .bank-interest-copy strong");
+            const balances = page.locator(".bank-balance-rail strong");
+            await expect(balances).toHaveCount(2);
+            const lines = await balances.evaluateAll(elements => elements.map(el => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                return range.getClientRects().length;
+            }));
+            expect(lines, "Each balance should be readable on one line").toEqual([1, 1]);
+        }
+        if (screen === "clan") {
+            await expect(page.getByLabel("Clan Name", { exact: true })).toBeVisible();
+            const doctrine = page.getByRole("group", { name: "Clan Doctrine" });
+            await expect(doctrine.getByRole("button", { pressed: true })).toHaveCount(1);
+            const refresh = page.locator(".clan-section-title button");
+            await expect(refresh).toBeVisible();
+            expect(await refresh.evaluate(el => el.scrollWidth - el.clientWidth), "The clan list action should fit").toBeLessThanOrEqual(1);
+        }
+        if (screen === "villageWarMap") {
+            const title = page.locator(".vwm-mercs h2");
+            await expect(title).toBeVisible();
+            const inset = await title.evaluate(el => el.getBoundingClientRect().left - el.parentElement!.getBoundingClientRect().left);
+            expect(inset, "The heading should have space inside its border").toBeGreaterThanOrEqual(8);
+        }
+        if (screen === "grandMarketplace" || screen === "logbook") {
+            const category = screen === "grandMarketplace";
+            const labels = page.locator(category ? ".grand-marketplace-screen > div > h3" : ".logbook-screen .hint");
+            await expect(labels.first()).toBeVisible();
+            const sizes = await labels.evaluateAll(elements => elements
+                .filter(el => el.getClientRects().length > 0)
+                .map(el => parseFloat(getComputedStyle(el).fontSize)));
+            expect(sizes.length).toBeGreaterThan(0);
+            expect(Math.min(...sizes), "All visible categories and guidance should be legible").toBeGreaterThanOrEqual(category ? 18 : 14);
+        }
+        if (screen === "jutsuTraining") {
+            await expect(page.getByRole("group", { name: "Training hall status" })).toBeVisible();
+            const library = page.getByRole("group", { name: "Library view" });
+            await expect(library).toBeVisible();
+            const clipped = await page.locator(".jutsu-hall-stats strong, .jutsu-library .technique-view-toggle")
+                .evaluateAll((elements) => elements
+                    .filter((element) => element.scrollWidth > element.clientWidth + 1)
+                    .map((element) => element.getAttribute("aria-label") ?? element.textContent));
+            expect(clipped, "Training values and both library view buttons should fit").toEqual([]);
+        }
         if (screen === "centralHub") {
-            const districtLayout = await page.locator(".central-directory").evaluate((directory) => {
+            await expectLabelsToFit(page, ".central-hero-title");
+            const districtLayout = await page.getByRole("group", { name: "Central destinations" }).evaluate((directory) => {
                 const grid = directory.querySelector<HTMLElement>(".central-grid");
                 const firstCardCopy = grid?.querySelector<HTMLElement>(".central-card-content");
                 return {
                     width: directory.getBoundingClientRect().width,
                     columns: grid ? getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length : 0,
                     copyWidth: firstCardCopy?.getBoundingClientRect().width ?? 0,
+                    clippedBadges: Array.from(directory.querySelectorAll<HTMLElement>(".central-card-badge"))
+                        .filter((badge) => badge.scrollWidth > badge.clientWidth + 1 || badge.scrollHeight > badge.clientHeight + 1)
+                        .map((badge) => badge.textContent),
                 };
             });
+            expect(districtLayout.clippedBadges, "Central district status labels should fit in full").toEqual([]);
             if (districtLayout.width <= 620) {
                 expect(districtLayout.columns, "narrow Central content should stack district cards").toBe(1);
                 expect(districtLayout.copyWidth, "stacked Central cards should keep readable copy width").toBeGreaterThanOrEqual(180);
@@ -534,6 +767,55 @@ for (const screen of NON_COMBAT_SCREENS) {
         }
         expect(runtimeErrors, `${screen} emitted runtime errors`).toEqual([]);
         await capture(page, testInfo, screen);
+        if (screen === "cafeteria" && testInfo.project.use.browserName === "webkit") {
+            // A recipe can wrap onto a fourth line before the wide preset changes.
+            for (const width of [1440, 1400, 1399]) {
+                await page.setViewportSize({ width, height: 900 });
+                await expect(page.locator("html")).toHaveAttribute("data-vp", width < 1400 ? "lg" : "xl");
+                await expectTileDetailsToFit(page);
+            }
+        }
+        if (screen === "logbook") {
+            const overview = page.locator(".logbook-board-overview");
+            const summary = overview.locator("summary");
+            await expect(summary).toHaveCSS("color", "rgb(23, 18, 14)");
+            await summary.press("Enter");
+            await expect(overview.locator("p")).toBeVisible();
+            await summary.press("Enter");
+            await expect(overview.locator("p")).toBeHidden();
+        }
+        if (screen === "training") {
+            const stat = page.getByRole("button", { name: /Choose a timer/ }).first();
+            await stat.press("Enter");
+            const picker = page.getByRole("dialog", { name: /^Train / });
+            const durations = picker.getByRole("button", { name: /^Start .*stamina/i });
+            await expect(durations).toHaveCount(4);
+            const sizes = await durations.locator("small").evaluateAll(labels =>
+                labels.map(label => parseFloat(getComputedStyle(label).fontSize)));
+            expect(sizes).toHaveLength(8);
+            expect(Math.min(...sizes), "Training gains and costs should stay legible").toBeGreaterThanOrEqual(12);
+            await page.keyboard.press("Escape");
+            await expect(picker).toBeHidden();
+            await expect(stat).toBeFocused();
+        }
+    });
+}
+
+for (const [screen, before, after] of [
+    ["arena", "Team Arena 2v2", "Bounty Board"],
+    ["arenaDistrict", "Ranked", "Spectate"],
+] as const) {
+    test(`${screen} reveals the full activity label on keyboard focus`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== "chromium-mobile", "the next activity starts partly outside the phone tab row");
+        const runtime = await installUiAuditRuntime(page);
+        await page.addInitScript((route) => localStorage.setItem("lastScreen.v1", route), screen);
+        await expectUiAuditBoot(page, runtime, screen);
+        const tabs = page.locator(".clan-tabs.expanded-tabs:visible");
+        await tabs.getByRole("button", { name: before, exact: true }).focus();
+        await page.keyboard.press("Tab");
+        const destination = tabs.getByRole("button", { name: after, exact: true });
+        await expect(destination).toBeFocused();
+        await expect(destination).toBeInViewport({ ratio: 1 });
     });
 }
 
@@ -542,6 +824,18 @@ test("Jutsu Training opens mobile technique details with a training action", asy
     const runtimeErrors = collectRuntimeErrors(page);
     const runtime = await installUiAuditRuntime(page);
     await expectUiAuditBoot(page, runtime, "jutsuTraining");
+
+    const tip = page.getByRole("button", { name: "Review Jutsu Hall tip" });
+    await expect(tip).toHaveCount(1);
+    await expect(page.locator(".jutsu-hall-actions .screen-hint-docked")).toBeVisible();
+    await expect(page.locator("body > .screen-hint-jutsuTraining")).toHaveCount(0);
+    await tip.focus();
+    await page.keyboard.press("Enter");
+    const help = page.getByRole("dialog", { name: "Jutsu Hall tip", exact: true });
+    await expect(help).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(help).toBeHidden();
+    await expect(tip).toBeFocused();
 
     const slot = page.locator(".jutsu-library .technique-card-slot").nth(1);
     const technique = slot.locator(".technique-card");
@@ -640,6 +934,64 @@ test("mobile shell uses five anchors and a compact keyboard-safe destination cat
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(menuTrigger).toBeFocused();
+});
+
+test("the profile sheet returns keyboard focus to You after dismissal", async ({ page }, testInfo) => {
+    test.skip((page.viewportSize()?.width ?? 0) >= 980, "the profile sheet is mobile-only");
+    const save = uiAuditSave();
+    save.character = { ...save.character, village: "Moonshadow Village", storyVillage: "Moonshadow Village" };
+    // This player has already seen the interludes for this village.
+    if (Array.isArray(save.triggeredEvents)) {
+        save.triggeredEvents = save.triggeredEvents.map(id => id.replace("stormveil-village", "moonshadow-village"));
+    }
+    const runtime = await installUiAuditRuntime(page, save);
+    await expectUiAuditBoot(page, runtime, "inventory");
+    const you = page.getByRole("navigation", { name: "Primary game navigation" })
+        .getByRole("button", { name: "You", exact: true });
+    const sheet = page.getByRole("dialog", { name: "Your shinobi" });
+    await you.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+    await expect(sheet.locator(".mobile-profile-sheet-body")).toHaveCSS("background-image", /moonshadow\.webp/);
+    await expect(sheet.locator("[data-vital]")).toHaveCount(3);
+    await page.keyboard.press("Shift+Tab");
+    await expect(sheet.locator(":focus")).toHaveCount(1);
+    await capture(page, testInfo, "mobile-profile-sheet");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(you).toBeFocused();
+    await expect(you).toHaveAttribute("aria-expanded", "false");
+    await page.locator(".mobile-nav-btn.menu-btn").click();
+    await expect(page.locator(".mobile-char-card")).toHaveCSS("background-image", /moonshadow\.webp/);
+});
+
+test("desktop navigation discloses its state and keeps destination labels readable", async ({ page }, testInfo) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 980, "desktop navigation uses the right rail");
+    const save = uiAuditSave();
+    save.character = { ...save.character, profession: "petTamer" };
+    const runtime = await installUiAuditRuntime(page, save);
+    await expectUiAuditBoot(page, runtime, "inventory");
+    await expect(page.getByRole("complementary", { name: "Player status" })).toBeVisible();
+    const rail = page.getByRole("complementary", { name: "Game shortcuts" });
+    await expect(rail.getByRole("heading", { name: "Main Menu", level: 2 })).toBeVisible();
+    await expect(rail.getByRole("heading", { level: 3 })).toHaveCount(6);
+    const toggle = rail.locator(".right-menu-header-row button");
+    const menu = rail.getByRole("navigation", { name: "Main Menu" });
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('button[aria-current="page"]')).toHaveAccessibleName("Inventory");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.evaluate(() => document.fonts.ready);
+    const cutOff = await menu.locator(".right-menu-action-label").evaluateAll(labels =>
+        labels.filter(label => label.scrollWidth > label.clientWidth + 1 || label.scrollHeight > label.clientHeight + 1)
+            .map(label => label.textContent));
+    expect(cutOff).toEqual([]);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(menu).toBeHidden();
+    await capture(page, testInfo, "desktop-menu-folded");
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });
 
 test("open Fold landing uses compact navigation and keeps both entry actions clear", async ({ page }, testInfo) => {
@@ -830,6 +1182,10 @@ test("Inventory and Jutsu tabs keep selection, focus, and panels in sync", async
         const action = card.querySelector(".backpack-item-action")?.getBoundingClientRect();
         return {
             viewportWidth: window.innerWidth,
+            landscape: matchMedia("(min-width: 500px) and (max-width: 979px) and (max-height: 480px)").matches,
+            artRight: art?.right ?? 0,
+            copyLeft: copy?.left ?? 0,
+            actionLeft: action?.left ?? 0,
             artHeight: art?.height ?? 0,
             artBottom: art?.bottom ?? 0,
             copyTop: copy?.top ?? 0,
@@ -837,9 +1193,17 @@ test("Inventory and Jutsu tabs keep selection, focus, and panels in sync", async
             actionTop: action?.top ?? 0,
         };
     });
-    expect(backpackLayout.artBottom, "item artwork must end before its text begins").toBeLessThanOrEqual(backpackLayout.copyTop + 0.5);
+    if (backpackLayout.landscape) {
+        expect(backpackLayout.artRight, "item artwork must stay beside the description and action")
+            .toBeLessThanOrEqual(Math.min(backpackLayout.copyLeft, backpackLayout.actionLeft) + 0.5);
+        await page.locator(".inventory-search-row input").press("Tab");
+        await expect(firstBackpackItem).toBeFocused();
+        await expectClearOfFixedBars(firstBackpackItem);
+    } else {
+        expect(backpackLayout.artBottom, "item artwork must end before its text begins").toBeLessThanOrEqual(backpackLayout.copyTop + 0.5);
+    }
     expect(backpackLayout.copyBottom, "item text must end before the action row begins").toBeLessThanOrEqual(backpackLayout.actionTop + 0.5);
-    if (backpackLayout.viewportWidth <= 720) {
+    if (backpackLayout.viewportWidth <= 720 || backpackLayout.landscape) {
         expect(backpackLayout.artHeight, "phone artwork should use the compact 96px stage").toBeLessThanOrEqual(96.5);
     }
 
@@ -851,6 +1215,8 @@ test("Inventory and Jutsu tabs keep selection, focus, and panels in sync", async
     await expect(cardsTab).toHaveAttribute("tabindex", "-1");
     await expect(itemsTab).toHaveAttribute("aria-controls", "inventory-panel-items");
     await expect(page.locator("#inventory-panel-items")).toHaveAttribute("aria-labelledby", "inventory-tab-items");
+    await expect(page.locator("#inventory-panel-tile-cards")).toHaveAttribute("hidden", "");
+    await expect(page.locator("#inventory-panel-tile-cards")).toBeHidden();
     await itemsTab.focus();
     await itemsTab.press("ArrowRight");
     await expect(cardsTab).toBeFocused();
@@ -859,6 +1225,8 @@ test("Inventory and Jutsu tabs keep selection, focus, and panels in sync", async
     await expect(page.locator("#inventory-panel-tile-cards"))
         .toHaveAttribute("aria-labelledby", "inventory-tab-tile-cards");
     await expect(page.locator("#inventory-panel-tile-cards")).toBeVisible();
+    await expect(page.locator("#inventory-panel-items")).toHaveAttribute("hidden", "");
+    await expect(page.locator("#inventory-panel-items")).toBeHidden();
     await cardsTab.press("ArrowLeft");
     await expect(itemsTab).toHaveAttribute("aria-selected", "true");
 
@@ -895,6 +1263,18 @@ test("Inventory and Jutsu tabs keep selection, focus, and panels in sync", async
             rows: section.querySelector(".profile-dossier-rows")?.getBoundingClientRect().width ?? 0,
         }));
         expect(openWidths.rows, "opened Build content should fill its accordion content box").toBeGreaterThanOrEqual(openWidths.content - 0.5);
+        const editor = page.getByRole("textbox", { name: "Nindo, your public shinobi creed" });
+        await page.locator(".nindo-bg-option").last().press("Tab");
+        await expect(editor).toBeFocused();
+        await expectClearOfFixedBars(editor);
+        await editor.fill("Guard the village.");
+        await editor.press("Tab");
+        const clear = page.locator(".nindo-editor-actions").getByRole("button", { name: "Clear", exact: true });
+        await expect(clear).toBeFocused();
+        await clear.press("Shift+Tab");
+        await expect(editor).toBeFocused();
+        await expectClearOfFixedBars(editor);
+        await editor.fill("");
     }
     await page.locator(".profile-mobile-tabs").getByRole("button", { name: "Jutsu" }).click();
     const jutsuTabs = page.getByRole("tablist", { name: "Jutsu workspace" });
@@ -943,6 +1323,8 @@ test("Mission Hall Field board follows D-to-S progression and is alphabetized wi
 
         const firstCombatCard = page.locator(".mh-combat-card").first();
         await expect(firstCombatCard).toBeVisible();
+        await expectLabelsToFit(page, ".mh-combat-name, .mh-combat-enemy, .mh-combat-rewards");
+        await expectMissionTextClearOfActions(page.locator(".mh-combat-card"));
         const compactMetrics = await firstCombatCard.evaluate((card) => {
             const cardRect = card.getBoundingClientRect();
             const actionRect = card.querySelector(".mh-combat-btn")?.getBoundingClientRect();
@@ -957,6 +1339,10 @@ test("Mission Hall Field board follows D-to-S progression and is alphabetized wi
     await expect(fieldTab).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#mission-tab-panel")).toHaveAttribute("aria-labelledby", "mission-tab-field");
 
+    // The short missions are folded under the assignments and open with one press.
+    const quickWork = page.locator(".mh-field-quick");
+    await expect(quickWork.locator("summary")).toBeVisible();
+    if (!(await quickWork.evaluate((element) => (element as HTMLDetailsElement).open))) await quickWork.locator("summary").click();
     const fieldCards = page.locator(".mh-field-card");
     await expect(fieldCards.first()).toBeVisible();
     expect(await fieldCards.count()).toBeGreaterThan(0);
@@ -977,6 +1363,8 @@ test("Mission Hall Field board follows D-to-S progression and is alphabetized wi
                 actionHeight: actionRect?.height ?? 0,
             };
         });
+        await expectLabelsToFit(page, ".mh-field-mobile-sector, .mh-field-title-row h4, .mh-field-objectives, .mh-field-card .mh-fetch-rewards");
+        await expectMissionTextClearOfActions(fieldCards);
         expect(
             compactFieldMetrics.cardHeight,
             "mobile field cards should match the compact combat-card rhythm",
@@ -1015,8 +1403,14 @@ test("Mission Hall Field board follows D-to-S progression and is alphabetized wi
         || left.name.localeCompare(right.name));
     expect(renderedOrder, "field missions are not ordered D, C, B, A, S and then alphabetically by name").toEqual(expectedOrder);
 
-    await fieldCards.last().scrollIntoViewIfNeeded();
     const artwork = fieldCards.locator(".mh-field-art img");
+    // A short landscape viewport can skip the entire middle row when jumping
+    // to the last contract. Visit each lazy painting and verify its real pixels.
+    await expect(artwork).toHaveCount(renderedOrder.length);
+    for (const image of await artwork.all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
     const territories = await fieldCards.locator(".mh-field-sector small").allTextContents();
     const expectedBoards = territories.map(text => {
         const sector = Number(/^Sector (\d+)/.exec(text)?.[1]);
@@ -1031,6 +1425,36 @@ test("Mission Hall Field board follows D-to-S progression and is alphabetized wi
     await expectViewportSafe(page, { horizontalScrollers: [".expanded-tabs"] });
     expect(runtimeErrors, "the Field board emitted runtime errors").toEqual([]);
     await capture(page, testInfo, "missions-field");
+});
+
+test("Mission Hall shows a distinct opponent and a readable level requirement on locked assignments", async ({ page }) => {
+    const initialSave = uiAuditSave();
+    initialSave.character.level = 12;
+    const runtime = await installUiAuditRuntime(page, initialSave);
+    await expectUiAuditBoot(page, runtime, "missions");
+    await page.locator('button[data-tab="combat"]').click();
+
+    // The local roster has a mix of portrait uploads and bundled combat art.
+    // A generic placeholder for several opponents would also pass a load check.
+    const opponents = page.locator(".mh-combat-card .mh-combat-avatar img");
+    await expect(opponents).toHaveCount(6);
+    await expect.poll(() => opponents.evaluateAll(images => new Set(images.flatMap(element => {
+        const image = element as HTMLImageElement;
+        return image.naturalWidth > 0 ? [image.currentSrc] : [];
+    })).size)).toBe(6);
+
+    const compact = await page.evaluate(() => matchMedia("(max-width: 700px)").matches);
+    async function expectLocked(card: Locator) {
+        await expect(card).toHaveCSS("opacity", "1");
+        const requirement = card.getByRole("button", { name: /(?:Lv|Level) 15 required/i });
+        await expect(requirement).toBeDisabled();
+        if (compact) await expect(requirement.locator("svg")).toBeVisible();
+        else await expect(requirement).toHaveCSS("opacity", "1");
+    }
+    await expectLocked(page.locator(".mh-combat-card").filter({ hasText: "C-Rank Patrol" }));
+    await page.locator('button[data-tab="field"]').click();
+    await page.locator('.mh-field-quick > summary').click();
+    await expectLocked(page.locator(".mh-field-card").filter({ hasText: "C Rank Border Scout Run" }));
 });
 
 test("Mission Hall accepted Field cards show directions without an Explore action", async ({ page }) => {
@@ -1058,6 +1482,8 @@ test("Mission Hall accepted Field cards show directions without an Explore actio
     await expect(borderCard.getByRole("button", { name: "Explore Sector 32" })).toHaveCount(0);
 
     if ((page.viewportSize()?.width ?? 0) <= 700) {
+        await expectLabelsToFit(page, ".mh-field-accepted :is(.mh-fetch-rewards, .mh-fetch-progress-label, .mh-field-secondary-action)");
+        await expectMissionTextClearOfActions(page.locator(".mh-field-accepted"));
         const metrics = await card.evaluate((element) => {
             const cardRect = element.getBoundingClientRect();
             const secondaryRect = element.querySelector(".mh-field-secondary-action")?.getBoundingClientRect();
@@ -1079,6 +1505,22 @@ test("Mission Hall accepted Field cards show directions without an Explore actio
         expect(metrics.hasPrimaryAction, "exploration directions must not render as an action rail").toBe(false);
         expect(metrics.secondaryWidth, "Abandon should remain readable beside progress").toBeGreaterThanOrEqual(60);
         expect(metrics.secondaryHeight, "Abandon should meet the audit's minimum control height").toBeGreaterThanOrEqual(24);
+    } else if ((page.viewportSize()?.width ?? 0) > 1024) {
+        // With both side menus open the board can lose a column. On the
+        // way back, a taller briefing must push the buttons down with it.
+        for (const width of [1080, 1081, 1240, 1280, 1260]) {
+            await page.setViewportSize({ width, height: 768 });
+            await expectLabelsToFit(page, ".mh-field-title-row h4, .mh-field-objectives, .mh-field-card button");
+            const clipped = await page.locator(".mh-field-card").evaluateAll(cards => cards.flatMap(element => {
+                const rect = element.getBoundingClientRect();
+                const parts = element.querySelectorAll(".mh-field-status, .mh-field-objectives span, button");
+                return Array.from(parts).filter(part => {
+                    const box = part.getBoundingClientRect();
+                    return box.left < rect.left - 1 || box.right > rect.right + 1 || box.bottom > rect.bottom + 1;
+                }).map(part => part.textContent?.trim());
+            }));
+            expect(clipped, `Field objectives and actions must stay inside their card at ${width}px`).toEqual([]);
+        }
     }
     await expectViewportSafe(page, { horizontalScrollers: [".expanded-tabs"] });
     expect(runtimeErrors, "the accepted Field card emitted runtime errors").toEqual([]);
@@ -1101,15 +1543,9 @@ test("user directory routes into a production-safe public profile", async ({ pag
     }
     await users.click();
     await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "userHub");
-    // <UserHub> owns .user-hub-tabs, which the mobile layer makes a horizontal
-    // scroller on purpose ("section counts remain reachable without wrapping into
-    // tiny pills" -- overflow-x:auto + scroll-snap + touch scrolling). A tab past
-    // the inline viewport is therefore reachable, not escaped. This file already
-    // says so twice -- the clipped-control filter in auditVisibleScreen and the
-    // NON_COMBAT_SCREENS loop both list .user-hub-tabs -- and only this call left
-    // it out, so the check flagged the last tab whenever layout settled wide. That
-    // made the spec fail about one run in three with no product change behind it.
-    await expectViewportSafe(page, { horizontalScrollers: [".user-hub-tabs"] });
+    await expect(page.getByRole("group", { name: "Player lists" }).getByRole("button")).toHaveCount(4);
+    await expectLabelsToFit(page, ".user-hub-tab");
+    await expectViewportSafe(page);
     const directoryMetrics = await auditVisibleScreen(page);
     expect(directoryMetrics.emptyMain, "userHub rendered no meaningful main content").toBe(false);
     expect(directoryMetrics.brokenBackgrounds, "userHub has broken visible background artwork").toEqual([]);
@@ -1117,6 +1553,8 @@ test("user directory routes into a production-safe public profile", async ({ pag
     expect(directoryMetrics.clippedControls, "userHub has controls clipped by the viewport").toEqual([]);
     expect(directoryMetrics.undersizedControls, "userHub has controls below the viewport touch-target minimum").toEqual([]);
     const rival = page.locator(".user-hub-row").filter({ hasText: "RivalNinja" }).first();
+    await expect(rival.locator(".user-hub-sub")).toBeVisible();
+    expect(await rival.locator(".user-hub-sub").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await expect(rival).toBeVisible();
     await rival.locator(".user-hub-name").click();
     await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "userView");
@@ -1376,3 +1814,30 @@ test.describe("Awakening Stone cinematic", () => {
         expectAwakeningRuntimeClean(runtimeErrors, runtime.saveConflictCount(), "Two-element reroll reveal emitted runtime errors");
     });
 });
+
+async function expectClearOfFixedBars(control: Locator) {
+    await expect.poll(() => control.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        return [box.top + 3, box.bottom - 3].every(y => el.contains(document.elementFromPoint(x, y)));
+    }), { message: "Keyboard focus should reveal the entire control between fixed bars" }).toBe(true);
+}
+
+async function goldBrushForDisplay(page: Page) {
+    const dense = await page.evaluate(() => matchMedia("(min-resolution: 2.01dppx)").matches);
+    return dense ? /\/landing\/button-gold\.webp\b/ : /\/ui\/menu-v1\/brush-gold\.webp\b/;
+}
+
+// A complete line can still sit underneath a button in a neighboring column.
+async function expectMissionTextClearOfActions(cards: Locator) {
+    const covered = await cards.evaluateAll(elements => elements.flatMap(card => {
+        const actions = Array.from(card.querySelectorAll("button"), button => button.getBoundingClientRect());
+        const labels = card.querySelectorAll(".mh-combat-rewards, .mh-fetch-rewards, .mh-fetch-progress-wrap, .mh-field-objectives");
+        return Array.from(labels).filter(label => {
+            const box = label.getBoundingClientRect();
+            return actions.some(action => Math.min(box.right, action.right) - Math.max(box.left, action.left) > 1
+                && Math.min(box.bottom, action.bottom) - Math.max(box.top, action.top) > 1);
+        }).map(label => label.textContent?.trim());
+    }));
+    expect(covered, "Mission rewards and progress should stay clear of actions").toEqual([]);
+}

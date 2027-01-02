@@ -1,4 +1,5 @@
 import { foldItemCopies, spendStoredItems } from '../../shared/stacked-materials.js';
+import { riftConditionOfDay } from '../../shared/rift-conditions.js';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
@@ -188,6 +189,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const body = (typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {})) as Record<string, unknown>;
         const playerName = safeName(String(body.playerName ?? ''));
         const requestedVariantId = String(body.variantId ?? '').slice(0, 64);
+        const wantsRiftCondition = body.condition === true;
         const requestId = typeof body.requestId === 'string' && /^[A-Za-z0-9:_-]{8,96}$/.test(body.requestId) ? body.requestId : '';
         if (!playerName || !requestId) return res.status(400).json({ error: 'Missing playerName or requestId.' });
 
@@ -396,6 +398,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     variantId: riftDef.id,
                     variantLabel: `${riftDef.bossName} Rift`,
                     riftDistortionId: riftWeeklyDistortion().id,
+                // Opt-in, and the server names the day's condition itself: the client only says yes.
+                ...(wantsRiftCondition ? { riftConditionId: riftConditionOfDay(riftDef.id, Date.now()) } : {}),
                     riftQuestAcceptedAt: currentRiftSeal!.at,
                     bossProfileId: riftDef.bossAiId,
                     bossName: riftDef.bossName,
@@ -494,6 +498,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             floorWidth: committed.runToken.floorWidth,
             floorHeight: committed.runToken.floorHeight,
             riftDistortionId: committed.runToken.riftDistortionId,
+            riftConditionId: committed.runToken.riftConditionId,
             weeklyAffixId: committed.runToken.weeklyAffixId,
             bossProfileId: committed.runToken.bossProfileId,
             bossName: committed.runToken.bossName,

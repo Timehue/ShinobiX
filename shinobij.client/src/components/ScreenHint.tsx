@@ -58,8 +58,8 @@ export function ScreenHint({
 }) {
     const [detailsOpen, setDetailsOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
-    // Mission Hall owns a reserved header slot; never duplicate it over actions.
-    if (screen === "missions" && placement === "floating") return null;
+    // These halls reserve a header slot so help cannot cover a filter or action.
+    if ((screen === "missions" || screen === "jutsuTraining") && placement === "floating") return null;
     const text = HINTS[screen];
     if (!text) return null;
     // Don't compete with the guided coach; only ambient-hint once roaming freely.
@@ -77,7 +77,7 @@ export function ScreenHint({
             <div
                 className={placement === "inline" ? "screen-hint-docked" : `onboarding-coach-banner screen-hint-banner screen-hint-collapsed screen-hint-${screen}`}
                 style={placement === "inline" ? { display: "flex", marginTop: 12 } : bannerStyle}
-                role="note"
+                role={placement === "inline" ? "note" : "region"}
                 aria-label={`${subject} contextual tip`}
             >
                 <div className="screen-hint-inline" style={{ display: "none" }}>

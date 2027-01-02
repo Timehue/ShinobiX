@@ -112,7 +112,7 @@ export default function ClanTown({ character, sector, leave, open }: Props) {
 
     if (room && town) return <section className="card clan-town"><CoastLandingPlans player={character} tier={town.tier} avatar={character.avatarImage} leave={() => { setTown(null); setError(""); setRoom(false); }} /></section>;
     const mark = <ClanImageMark name={clan} image={image} />;
-    return <main className="clan-town" aria-label="Clan town">
+    return <section className="clan-town" aria-label="Clan town">
         {town && <><header className="stairs-header">{mark}<div><small>{clan} · Sector {sector}</small><h2>{town.name}</h2></div></header>
             <div className="clan-town-map">
                 <div className="clan-town-paint" style={{ backgroundImage: "url(/coast-map/town/tier-" + town.tier + ".webp)" }}>
@@ -134,5 +134,5 @@ export default function ClanTown({ character, sector, leave, open }: Props) {
             {error && !town && <button type="button" disabled={busy} onClick={() => { setError(""); retry(n => n + 1); }}>Try again</button>}
             {(town || error) && <button type="button" disabled={busy} onClick={() => void choose()}>Walk out to sector {sector}</button>}
         </footer>
-    </main>;
+    </section>;
 }

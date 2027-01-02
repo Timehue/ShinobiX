@@ -227,7 +227,8 @@ for(const sector of [2,15,23,31])test(`ownership cloth sector ${sector}: live se
     // Run the page clock between samples: a stalled frame loop repeats a mid-glide camera frame (see the gathering test).
     const stable=async()=>{let last='',count=0;await expect.poll(async()=>{await page.clock.runFor(250);const next=await terrain.evaluate(el=>(el as HTMLCanvasElement).toDataURL());count=next===last?count+1:0;last=next;return count;},{intervals:[150]}).toBeGreaterThanOrEqual(3);return last;};
     // Let floor decoding and native raster-cache arrival finish, and the camera's 1.5 s aim window close, before the baseline.
-    await expect(terrain).toHaveAttribute('data-world-floor',/\/sector-map\/.*\.(avif|webp)/);await page.clock.runFor(1_500);
+    // A district sector loads its /sector-map/ ground; a sector under the mainland painting keeps its /sector-life/ work painting.
+    await expect(terrain).toHaveAttribute('data-world-floor',/\/(sector-map|sector-life)\/.*\.(avif|webp)/);await page.clock.runFor(1_500);
     const initial=await stable(),states=new Set([initial]);let previous=initial;
     for(const [id,village] of [['moonshadow','Moonshadow Village'],['stormveil','Stormveil Village'],['ashen-leaf','Ashen Leaf Village'],['frostfang','Frostfang Village'],['neutral',undefined]] as const){
         const before=polls;ownerVillage=village;await page.clock.fastForward(16_000);await expect.poll(()=>polls).toBeGreaterThan(before);
@@ -727,7 +728,11 @@ async function doRoadWork(page:Page,view:ReturnType<typeof lifeEventView>,clocke
             if(!me||!goal)return Infinity;
             return Math.hypot(goal.x+goal.width/2-me.x-me.width/2,goal.y+goal.height/2-me.y-me.height)/goal.width;
         },{timeout:30_000,intervals:[1000]}).toBeLessThan(1.5);
-        await clickDrifting(target);
+        // The marker steps aside for whoever arrives beside it, so one tap can land where it just was.
+        await expect(async()=>{
+            if(!await dialog.isVisible())await clickDrifting(target);
+            await expect(dialog).toBeVisible({timeout:3_000});
+        }).toPass({timeout:45_000});
     }
     await page.getByRole('dialog').getByRole('button',{name:action,exact:true}).click();
     await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
@@ -1043,7 +1048,8 @@ test('helping the winter courier brings them back to the staffed warming stop',a
     }
     await page.locator('.continuous-world-map').screenshot({path:`${evidence}/${info.project.name}-winter-courier-search.png`});
     await doRoadWork(page,lifeEventView(31,state,start),true);await expect.poll(()=>actions).toBe(1);
-    await expect(courier).toBeVisible();await courier.click();await expect(page.getByRole('dialog')).toContainText('twisted my ankle');await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
+    await expect(courier).toBeVisible();await walkUntilOnMap(page, courier, ms => page.clock.runFor(ms));
+    await courier.click();await expect(page.getByRole('dialog')).toContainText('twisted my ankle');await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     await doRoadWork(page,lifeEventView(31,state,await page.evaluate(()=>Date.now())),true,courier);await expect.poll(()=>actions).toBe(2);
     if(info.project.use.hasTouch)await expect(page.locator('.mthd-ryo')).toHaveAttribute('title','Ryo 1,550');
     else await expect(page.getByText('A missing road courier: +250 Ryō',{exact:true})).toBeVisible();
@@ -1175,7 +1181,7 @@ for(const mode of ['round','rain'] as const)test(`Ashen herbalist ${mode}: inspe
     const sample=lifeActorsAt(sector,start,'clear').find(a=>a.id==='resident:9')!;
     const first=sample.phases![0].at,second=sample.phases![2].at;
     await page.clock.install({time:new Date(first+4000)});await page.clock.setFixedTime(new Date(first+4000));
-    const save=uiAuditSave();save.currentSector=sector;save.currentTile=39;
+    const save=uiAuditSave();save.currentSector=sector;save.currentTile=112;
     save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([sector],start)};
     await installUiAuditRuntime(page,save);
     await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
@@ -1216,6 +1222,7 @@ for(const mode of ['round','rain'] as const)test(`Ashen herbalist ${mode}: inspe
         expect(Math.min(name.x+name.width,box.x+box.width)<=Math.max(name.x,box.x)||Math.min(name.y+name.height,box.y+box.height)<=Math.max(name.y,box.y)).toBe(true);
     }
     await map.screenshot({path:`${evidence}/${info.project.name}-forager-${mode}-fern.png`});
+    await walkUntilOnMap(page, herbalist, ms => page.clock.runFor(ms));
     await herbalist.click();await expect(page.getByRole('dialog')).toContainText(FORAGER_LINES.inspect);
     await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     if(mode==='round'){

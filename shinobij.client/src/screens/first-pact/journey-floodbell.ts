@@ -1,11 +1,13 @@
-import {fieldPetFrame} from '../../lib/field-pet-motion';
-import {naturalPattern} from './journey-materials';
-import {canApproachWild,inMeadow,meadowSlot,WILD_SLOTS} from '../../../../shared/first-pact-meadows';
+import {fieldPetFrame,paintFieldPet} from '../../lib/field-pet-motion';
+import {canApproachWild,grassPatch,tallGrass,inMeadow,meadowSlot,WILD_SLOTS} from '../../../../shared/first-pact-meadows';
 import { journeyPath } from '../../../../shared/first-pact-path';
+import { exitTracks } from './journey-exits';
 import type { JourneyArea, Tile } from '../../../../shared/first-pact-journey-world';
 // The mask carries the road and banks. The paint retains its native brushwork as the player zooms.
 type Art = (key:string)=>HTMLImageElement|null;
 const ground=new Map<string,HTMLCanvasElement>();
+const revealedGround=new WeakMap<CanvasRenderingContext2D,string>();
+const exitPaths=new Map<string,[number,number][][]>();
 const palettes=new WeakMap<HTMLImageElement,HTMLCanvasElement[]>(),gradedPalettes=new WeakMap<HTMLImageElement,HTMLCanvasElement[]>();
 /**
  * Home Bank shares the slipway studies, whose water quarter is a blue-grey swell (mean RGB 99.5,111.1,105.7).
@@ -67,15 +69,12 @@ function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,r
     if(i===4){ctx.fillStyle='rgba(52,36,21,.60)';ctx.fillRect(0,0,res,res);}
 }
 export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:boolean,left:number,top:number,sx:number,sy:number,w:number,h:number,area:JourneyArea,kit?:string){
-    const town=area.id==='floodbell-town',forest=area.id==='lanternwood-road';
-    const patchX=forest?106:130,patchY=forest?17:19;
-    const guide=art(kit?kit+'-map':town?'lowbank-overview':forest?'lamp-walk-overview':'slipway-overview');
+    const guide=art(kit?kit+'-map':'lowbank-overview');
     if(guide)c.drawImage(guide,-left*sx,-top*sy,area.width*sx,area.height*sy);
     else{c.fillStyle='#79794b';c.fillRect(0,0,w,h);}
-    const atlas=art(kit?kit+'-soil':'slipway-studies'),base=art(kit?kit+(restored?'-open':'-wear'):town?'lowbank-groundmask':forest?'lamp-walk-groundmask':'slipway-meadow'),patch=!kit&&!town&&restored?art(forest?'lamp-walk-side-trail':'slipway-headland'):null;
-    const tide=town?art('lowbank-tide'):null;
-    const moss=forest?art('wickbridge-ground'):null,understory=forest?art('lamp-walk-understory'):null;
-    if(!base||!atlas||town&&!tide||forest&&(!moss||!understory))return false;
+    const atlas=art(kit?kit+'-soil':'slipway-studies'),base=art(kit?kit+(restored?'-open':'-wear'):'lowbank-groundmask');
+    const tide=kit?null:art('lowbank-tide');
+    if(!base||!atlas||!kit&&!tide)return false;
     const grade=kit?waterGrades[kit]:undefined,cache=grade?gradedPalettes:palettes;
     let materials=cache.get(atlas);
     if(!materials){
@@ -97,8 +96,20 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
             materials.push(tile);
         }
     }
-    const span=8,texels=sx*c.getTransform().a>64?96:64,res=span*texels,band=base.naturalHeight/4,density=base.naturalWidth/area.width,edge=span*density,extra=patch;
-    let built=0;
+    const span=8,texels=sx*c.getTransform().a>64?96:64,res=span*texels,band=base.naturalHeight/4,density=base.naturalWidth/area.width,edge=span*density;
+    // A way out to the frontier gets a footpath worn from the nearest lane, in the lane's own soil.
+    let tracks=exitPaths.get(base.src);
+    if(!tracks){
+        const lanes=canvas(area.width,area.height),read=lanes.getContext('2d',{willReadFrequently:true})!;
+        read.drawImage(base,0,0,base.naturalWidth,band,0,0,area.width,area.height);
+        const worn=read.getImageData(0,0,area.width,area.height).data;
+        tracks=exitTracks(area,restored,(tx,ty)=>worn[(ty*area.width+tx)*4+3]>120);
+        exitPaths.set(base.src,tracks);
+    }
+    const start=performance.now();
+    const viewKey=base.src+','+texels;
+    const tiles:{x:number;y:number;chunk:HTMLCanvasElement}[]=[];
+    let built=0,pending=false;
     const y0=Math.max(0,Math.floor(top/span)),y1=Math.min(Math.ceil(area.height/span),Math.ceil((top+h/sy)/span));
     const x0=Math.max(0,Math.floor(left/span)),x1=Math.min(Math.ceil(area.width/span),Math.ceil((left+w/sx)/span));
     // A wide view on a large monitor shows ~80 chunks. A fixed cache smaller than the view evicted
@@ -106,56 +117,69 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
     const capacity=Math.max(texels===96?24:48,(y1-y0)*(x1-x0)+8);
     for(let y=y0;y<y1;y++){
         for(let x=x0;x<x1;x++){
-            const usePatch=extra&&(x+1)*span>patchX&&x*span<patchX+extra.width/density&&(y+1)*span>patchY&&y*span<patchY+extra.height/(4*density);
-            const key=base.src+','+x+','+y+','+Number(!!usePatch)+','+texels;
+            const key=base.src+','+x+','+y+','+texels;
             let chunk=ground.get(key);
             // Least recently drawn chunks leave the cache first.
             if(chunk){ground.delete(key);ground.set(key,chunk);}
             if(!chunk){
-                if(built>=1)continue;
+                // Bake at least one tile per frame, with a little spare time
+                // for a faster device. Never let a new view stall movement.
+                if(built>=3 || built>0 && performance.now()-start>4){pending=true;continue;}
                 built++;
                 chunk=canvas(res,res);const dest=chunk.getContext('2d')!,layer=canvas(res,res),brush=layer.getContext('2d')!;
                 for(const i of [0,2,1,3,4]){
                     brush.clearRect(0,0,res,res);
                     brush.save();brush.scale(texels/64,texels/64);paintMaterial(brush,i,x,y,span*64,materials,tide);brush.restore();
-                    if(!i&&moss){
-                        brush.save();brush.translate(-x*res,-y*res);brush.fillStyle=naturalPattern(brush,moss,2,2,385);brush.globalAlpha=.52;brush.fillRect(x*res,y*res,res,res);brush.restore();
-                        if(understory&&x<8&&y<6){
-                            // Leaf litter catches the light in pockets before the path and bank masks cut through it.
-                            for(const [u,v,idx,width,lit] of [[25.3,23.4,0,2.5,0],[24.3,22.9,2,1.3,0],[33.2,18.9,2,2.4,1],[41.8,18.5,1,2.1,1],[12.1,27.5,0,1.8,1],[45.8,32.4,0,2.5,0],[44.6,31.8,2,1.4,0],[30.5,15.8,1,1.5,1]]){
-                                const cx=(u-x*span)*texels,cy=(v-y*span)*texels,r=4*texels;
-                                if(cx<-r||cy<-r||cx>res+r||cy>res+r)continue;
-                                const pool=brush.createRadialGradient(cx,cy,0,cx,cy,r);
-                                pool.addColorStop(0,lit?'#e5bc653d':'#20392270');pool.addColorStop(1,'transparent');
-                                brush.fillStyle=pool;brush.fillRect(cx-r,cy-r,2*r,2*r);
-                                const cell=understory.width/3,ww=width*texels;
-                                brush.save();brush.globalCompositeOperation='multiply';brush.globalAlpha=.81;
-                                brush.drawImage(understory,idx*cell,0,cell,understory.height,cx-ww*.5,cy-ww*.3,ww,ww*.6);brush.restore();
-                            }
-                        }
-                    }
                     if(i){
                         brush.globalCompositeOperation='destination-in';
-                        if(usePatch){
-                            const blend=canvas(edge,edge),b=blend.getContext('2d')!;
-                            b.drawImage(base,x*edge,(i-1)*band+y*edge,edge,edge,0,0,edge,edge);
-                            const dx=patchX*density-x*edge,dy=patchY*density-y*edge;
-                            const ph=extra.naturalHeight/4,pw=extra.naturalWidth;
-                            b.clearRect(dx,dy,pw,ph);b.drawImage(extra,0,(i-1)*ph,pw,ph,dx,dy,pw,ph);
-                            brush.drawImage(blend,0,0,res,res);
-                        }else brush.drawImage(base,x*edge,(i-1)*band+y*edge,edge,edge,0,0,res,res);
+                        brush.drawImage(base,x*edge,(i-1)*band+y*edge,edge,edge,0,0,res,res);
                         brush.globalCompositeOperation='source-over';
                     }
                     dest.drawImage(layer,0,0);
+                    const near=i===1?tracks.filter(t=>t.some(([tx,ty])=>tx>x*span-2&&tx<(x+1)*span+2&&ty>y*span-2&&ty<(y+1)*span+2)):[];
+                    if(near.length){
+                        // Narrowing strokes build a soft verge. The centre is bare soil like the lane it leaves.
+                        const cut=canvas(res,res),k=cut.getContext('2d')!;
+                        k.lineCap=k.lineJoin='round';
+                        for(let ring=0;ring<9;ring++){
+                            k.globalAlpha=ring===8?.9:.2;k.lineWidth=(1.75-ring*.13)*texels;
+                            for(const t of near){
+                                k.beginPath();
+                                t.forEach(([tx,ty],n)=>{const px=(tx-x*span)*texels,py=(ty-y*span)*texels;if(n)k.lineTo(px,py);else k.moveTo(px,py);});
+                                k.stroke();
+                            }
+                        }
+                        brush.clearRect(0,0,res,res);
+                        brush.save();brush.scale(texels/64,texels/64);paintMaterial(brush,1,x,y,span*64,materials,tide);brush.restore();
+                        brush.globalCompositeOperation='destination-in';brush.drawImage(cut,0,0);
+                        brush.globalCompositeOperation='source-over';
+                        dest.drawImage(layer,0,0);
+                    }
                 }
                 while(ground.size>=capacity)ground.delete(ground.keys().next().value!);
                 ground.set(key,chunk);
             }
-            const px=Math.round((x*span-left)*sx),py=Math.round((y*span-top)*sy);
-            c.drawImage(chunk,px,py,Math.round(((x+1)*span-left)*sx)-px,Math.round(((y+1)*span-top)*sy)-py);
+            tiles.push({x,y,chunk});
         }
     }
-    return true;
+    // Let the player walk on a continuous overview while the first view
+    // warms up. Reveal the detailed ground together, then stream only the
+    // edges as the camera moves. The tint keeps paths and banks readable.
+    if(pending){
+        c.save();
+        c.globalCompositeOperation='soft-light';
+        c.scale(sx/64,sy/64);
+        c.translate(-left*64,-top*64);
+        c.fillStyle=c.createPattern(materials[0],'repeat')!;
+        c.fillRect(left*64,top*64,w*64/sx,h*64/sy);
+        c.restore();
+        if(revealedGround.get(c)!==viewKey)return false;
+    }else if(revealedGround.get(c)!==viewKey)revealedGround.set(c,viewKey);
+    for(const {x,y,chunk} of tiles){
+        const px=Math.round((x*span-left)*sx),py=Math.round((y*span-top)*sy);
+        c.drawImage(chunk,px,py,Math.round(((x+1)*span-left)*sx)-px,Math.round(((y+1)*span-top)*sy)-py);
+    }
+    return !pending;
 }
 export function floodbellLight(c:CanvasRenderingContext2D,img:HTMLImageElement,i:number,x:number,y:number,w:number,h:number,strength:number){
     const unit=img.naturalWidth/2;
@@ -173,25 +197,30 @@ export function floodbellFlock(){
             const {center,disposition}=animal;
             const water=animal.terrain==='water';
             const [hx,hy]=center;
+            // Tall grass is the animal's whole range. Bare ground and water keep the old small circle.
+            const patch=grassPatch(area.id,center),grass=!water&&patch.size>=6;
+            const home=(x:number,y:number)=>grass?patch.has(x+','+y):inMeadow(center,x,y,2);
             const pet=actors[slot]??={x:hx+slot%2,y:hy,angle:slot,route:[],rest:slot*450,visit:0,intent:0,alert:false};
             const near=Math.hypot(px-pet.x,py-pet.y);
-            const notice=awake && disposition==='territorial' && (water?canApproachWild(animal,px,py):pet.alert?inMeadow(center,px,py,6):near<=3);
+            const notice=awake && disposition==='territorial' && (water?canApproachWild(animal,px,py):
+                grass?(pet.alert?canApproachWild(animal,px,py):near<=(tallGrass(area.id,px,py)?5:2)):pet.alert?inMeadow(center,px,py,6):near<=3);
             if(notice!==pet.alert){pet.route=[];pet.rest=0;pet.intent=0;pet.alert=notice;}
             if(notice){pet.intent+=dt;pet.angle=Math.atan2(px-pet.x,py-pet.y);}
             pet.rest=Math.max(0,pet.rest-dt);
             if(dt && !pet.route.length && !pet.rest && (!notice||pet.intent>=650)){
                 const from:Tile=[Math.round(pet.x),Math.round(pet.y)];
                 const cells:Tile[]=[];
-                for(let y=hy-2;y<=hy+2;y++)for(let x=hx-2;x<=hx+2;x++){
-                    if(water ? y===hy : inMeadow(center,x,y,2)&&mask[y*area.width+x])cells.push([x,y]);
+                const reach=grass?8:2;
+                for(let y=hy-reach;y<=hy+reach;y++)for(let x=hx-reach;x<=hx+reach;x++){
+                    if(water ? y===hy&&!mask[y*area.width+x] : home(x,y)&&mask[y*area.width+x])cells.push([x,y]);
                 }
                 let to=cells[(++pet.visit*7+slot*3)%cells.length]??center;
-                if(notice||disposition==='wary'&&near<2.2){
+                if(notice||disposition==='wary'&&near<(grass&&tallGrass(area.id,px,py)?3.2:2.2)){
                     const sign=notice?1:-1;
                     to=cells.sort((a,b)=>sign*(Math.hypot(a[0]-px,a[1]-py)-Math.hypot(b[0]-px,b[1]-py)))[0]??center;
                 }
                 // Swimmers follow a continuous run parallel to the bank. The traveler stays on dry land.
-                pet.route=water ? [[to[0],to[1]]] : journeyPath(area,mask,from,to,(_cell,_from,[x,y])=>!inMeadow(center,x,y,2));
+                pet.route=water ? [[to[0],to[1]]] : journeyPath(area,mask,from,to,(_cell,_from,[x,y])=>!home(x,y));
                 pet.rest=notice?120:1600+slot*190;
             }
             const next=pet.route[0],moving=Boolean(next && dt>0);
@@ -206,7 +235,12 @@ export function floodbellFlock(){
         }).filter(pet=>!gone[pet.slot]);
     };
 }
-export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,extent:number,angle:number,walk:boolean,now:number,id=''){
+export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,extent:number,angle:number,walk:boolean,now:number,id='',run=false){
+    if(img.naturalHeight>img.naturalWidth){
+        paintFieldPet(c,img,id,x,y,extent,angle,walk?(run?'run':'walk'):'idle',now);
+        return;
+    }
+    // Square sheets from the previous field set include a per-species step lift.
     const unit=img.naturalWidth/4;
     const {column,row,lift}=fieldPetFrame(id,now,walk,Math.cos(angle)<-.38);
     const side=extent*unit/(unit-4), inset=2*side/unit;

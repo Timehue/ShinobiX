@@ -17,9 +17,21 @@ import { SectorNpcLayerHost } from './SectorNpcLayerHost';
 import { ContinuousWorldTiles } from './ContinuousWorldTiles';
 import { ResourceWorld } from './ResourceWorld';
 import { SectorLife } from './SectorLife';
+import { useWorldPayouts } from '../lib/world-mode-store';
+import { SectorMerchantRun } from './SectorMerchantRun';
+import { SectorSmugglerRun } from './SectorSmugglerRun';
+import { SectorManhunt } from './SectorManhunt';
+import { SectorInfiltration } from './SectorInfiltration';
+import { SectorSealedMessenger } from './SectorSealedMessenger';
+import { SectorBanditHoldout } from './SectorBanditHoldout';
+import { SectorBeastMigration } from './SectorBeastMigration';
+import { SectorWanderingMaster } from './SectorWanderingMaster';
+import { SectorRiftSurge } from './SectorRiftSurge';
+import { SectorWeeklyOperation } from './SectorWeeklyOperation';
 import { SectorBuildings } from './SectorBuildings';
 import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { usePlayerGaits, useWorldModelArtBase } from '../lib/sector-obstacles';
+import { WORLD_FIGURE_SCALE } from '../lib/sector-marker';
 import { useSprintStyle, isPlayerModel, starterModel } from '../lib/player-model';
 import { WorldRunButton, useWorldRun } from './WorldRunButton';
 import { HEARTWOOD } from '../lib/heartwood-trial-assets';
@@ -44,10 +56,12 @@ function upright(crop: CoastPropPiece) {
 }
 
 export function ContinuousWorldSector(props: SectorViewProps) {
-    const canvas = useRef<HTMLCanvasElement>(null), chunk = useRef<HTMLDivElement>(null), marker = useRef<HTMLDivElement>(null);
+    const canvas = useRef<HTMLCanvasElement>(null), chunk = useRef<HTMLDivElement>(null), marker = useRef<HTMLDivElement>(null), mover = useRef<HTMLDivElement>(null);
     const latest = useRef(props), engine = useRef<Awaited<ReturnType<typeof mountContinuousWorld>> | null>(null);
     const model = useRef<SectorModelHandle>(null);
+    useWorldPayouts(props.playerName, props.onGatheringCommit);
     const foreground = useRef<HTMLDivElement>(null);
+    const ambientMotion = useRef<HTMLCanvasElement>(null), ambientLights = useRef<HTMLCanvasElement>(null);
     const sorted = props.foreground?.filter(p => p.sortActors);
     const legacy = props.foreground?.filter(p => !p.sortActors);
     const localCrops = useRef(legacy);
@@ -76,18 +90,25 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         lastRunResponseRef.current = 0;
         runningUntilRef.current = 0;
         const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        void mountContinuousWorld({ space, canvas: canvas.current!, chunk: chunk.current!, marker: marker.current!, signal: abort.signal,
+        void mountContinuousWorld({ space, canvas: canvas.current!, chunk: chunk.current!, mover: mover.current, marker: marker.current!, signal: abort.signal,
+            ambientMotion: space ? null : ambientMotion.current, ambientLights: space ? null : ambientLights.current,
+            weather: () => latest.current.weather,
             gait: () => gaitEnabled.current ? performance.now() < runningUntilRef.current ? 'run' : 'walk' : undefined,
             onRunWindow, sprintStyle: () => peerStyle.current,
             // The tile the player is arriving on: its ground paints during the position round trip.
             provisional: { sector: latest.current.sector, tile: latest.current.playerTile },
-            groundStride: (...args) => {
-                if (!motion.matches) return model.current?.ground(...args);
+            // A smaller figure covers less ground with each step. It steps that much quicker, so the
+            // player travels at the same speed and the feet stay planted.
+            groundStride: (direction, gait, seconds, allowance, afterBrake) => {
+                if (!motion.matches) {
+                    const step = model.current?.ground(direction, gait, seconds / WORLD_FIGURE_SCALE, allowance / WORLD_FIGURE_SCALE, afterBrake);
+                    return step && { ...step, distance: step.distance * WORLD_FIGURE_SCALE };
+                }
                 model.current?.unground();
                 return undefined;
             },
             clipPace: gait => model.current?.pace(gait),
-            onFigure: (x, y, width, moving, gait) => model.current?.place(x, y, width, moving && !motion.matches, gait),
+            onFigure: (x, y, width, moving, gait) => model.current?.place(x, y, width * WORLD_FIGURE_SCALE, moving && !motion.matches, gait),
             paused: () => Boolean(latest.current.suspended || latest.current.paused),
             blocked: () => Boolean(latest.current.suspended || latest.current.worldMovementBlocked?.()
                 || document.querySelector('[aria-modal=true],dialog[open]')),
@@ -100,7 +121,8 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 if (layer && ground) {
                     layer.style.width = ground.style.width;
                     layer.style.height = ground.style.height;
-                    layer.style.transform = ground.style.transform;
+                    // The camera's translate rides the mover wrapper, not the chunk (see the controller).
+                    layer.style.transform = (mover.current ?? ground).style.transform;
                     const x = (col + .5) / 12, feet = (row + .5) / 12;
                     localCrops.current?.forEach((crop, i) => {
                         const image = layer.children[i] as HTMLImageElement | undefined;
@@ -135,19 +157,24 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         {gaits && modelArtBase && <SectorModelFigure ref={model} kind={starter} accountName={name} equipped={equipped}
             style={sprintStyle} artBase={modelArtBase} terrainArt={terrainArt} self />}
         <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">
-            <WorldStandingFigure kind={starter} accountName={name} standing={terrainArt?.standing} />
+            <WorldStandingFigure kind={starter} accountName={name} />
         </span></span>
         {gaits && modelArtBase && <span className="sector-peer-label sector-self-label">{name}</span>}
     </div>;
-    return <main className={space ? "coast-sector tile-scene sector-stage-panel" : "tile-scene sector-stage-panel"}>
+    return <section className={space ? "coast-sector tile-scene sector-stage-panel" : "tile-scene sector-stage-panel"}>
         {!props.suspended && props.hudLayer}
         <div className="pixel-map walkable-sector-map sector-image-map continuous-world-map" data-tile={space && props.playerTile} data-ground-floor="true" aria-busy={!ready} data-suspended={props.suspended || undefined}>
             <canvas ref={canvas} onKeyDown={event => { if (showLandmarks && event.key === 'Enter') props.inspectTile?.(props.playerTile); }} className={props.suspended ? undefined : "world-terrain-visible"} tabIndex={0}
                 aria-label="World terrain. Hold WASD or arrows, tap, drag or hold to walk. Scroll or pinch to zoom." />
+            {/* Ambient overlays (lib/world-ambient). Each canvas sits in a wrapper so `.continuous-world-map > canvas`
+                still names only the terrain. Water and leaves go under the day/night veil, lamps above it. */}
+            {!space && <div className="world-ambient" aria-hidden="true"><canvas ref={ambientMotion} className="world-ambient-motion" aria-hidden="true" hidden /></div>}
             <DayNightSky className="on-floor" />
+            {!space && <div className="world-ambient" aria-hidden="true"><canvas ref={ambientLights} className="world-ambient-lights" aria-hidden="true" hidden /></div>}
             {!props.suspended && !props.paused && props.ambienceBiome && props.weather && <SceneAmbience biome={props.ambienceBiome} weather={props.weather} weatherSector={props.sector} weatherBiome={props.biome}
                 weatherOnly={!space && (props.sector===HEARTWOOD || districtPaintings.some(p => p.sector===props.sector))} />}
             {props.regionSplash && props.onRegionSplashDone && <RegionSplash {...props.regionSplash} onDone={props.onRegionSplashDone} />}
+            <div className="continuous-world-mover" ref={mover}>
             <div className="pixel-map continuous-world-chunk" ref={chunk} data-world-chunk={props.sector} data-foot-sort={sorted?.length || undefined}>
                 {ready && !props.suspended && !props.paused && <GroundContact key={props.sector} sector={props.sector} biome={props.biome}
                     player={position} weather={props.weather} mask={props.contactMask} />}
@@ -163,11 +190,22 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                         appear once the world can be walked and tapped, not during the first-frame preview. */}
                     {!space && !props.suspended && ready && <SectorLife key={`${props.playerName}:${props.sector}`} sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome}
                         traces={props.lifeTraces} openReports={props.onOpenLifeTraces} onTrack={props.onLifeTrack} commit={props.onGatheringCommit} walk={(sector, tile) => engine.current?.go(sector, tile)} />}
+                    {!space && !props.suspended && ready && <SectorMerchantRun sector={props.sector} player={props.playerName} level={props.gatheringCharacter?.level ?? 1} onAttack={props.onContestResource} />}
+                    {!space && !props.suspended && ready && <SectorSealedMessenger sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} onAttack={props.onContestResource} />}
+                    {!space && !props.suspended && ready && <SectorWeeklyOperation sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} />}
+                    {!space && !props.suspended && ready && <SectorSmugglerRun sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} />}
+                    {!space && !props.suspended && ready && <SectorManhunt sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} />}
+                    {!space && !props.suspended && ready && <SectorInfiltration sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} character={props.gatheringCharacter} />}
+                    {!space && !props.suspended && ready && <SectorWanderingMaster sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} character={props.gatheringCharacter} sharedImages={props.sharedImages} />}
+                    {!space && !props.suspended && ready && <SectorBeastMigration sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} sharedImages={props.sharedImages} onWildEncounter={props.onWildEncounter} />}
+                    {!space && !props.suspended && ready && <SectorBanditHoldout sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} character={props.gatheringCharacter} />}
+                    {!space && !props.suspended && ready && <SectorRiftSurge sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} commit={props.onGatheringCommit} />}
                     {!props.suspended && ready && props.gatheringCharacter && props.onGatheringCommit && <SectorBuildings key={props.gatheringCharacter.name} character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} onAtlas={props.onOpenAtlas} paintedRoadPlaces={!space} walk={(sector,tile)=>engine.current?.go(sector,tile)} />}
                 </WorldPlayerPosition.Provider>
                 </WorldCrossing.Provider>
                 </SectorNpcLayerHost>
                 {!props.suspended && props.gatheringCharacter && props.onGatheringCommit && <ResourceWorld character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} walk={(sector, tile) => { engine.current?.go(sector, tile); }} worldBossCrystals={props.worldBossCrystals} onContest={props.onContestResource} />}
+            </div>
             </div>
             {!space && selfFigure}
             {!props.suspended && ready && !!legacy?.length && <div ref={foreground} aria-hidden="true"
@@ -182,5 +220,5 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             </div>
         </div>
         {showLandmarks && props.children}
-    </main>;
+    </section>;
 }

@@ -128,7 +128,10 @@ test('a whistle marks a trail to a den once, and the beast is met only by walkin
     assert.equal(blown.character.coastGoods['tracked-whistle'], 1);
     const trail = blown.whistle.trail;
     const { coastRegionOf, COAST_WILD_PETS } = await import('../../shared/coast-wild-pets.js');
-    assert.ok(COAST_WILD_PETS[1].includes(trail.species), 'the beast is from the region\'s own table');
+    const { COAST_WHISTLE_LEGENDARIES } = await import('./_whistle.js');
+    // This request uses the live rarity split, including the 0.05% legendary roll.
+    assert.ok(COAST_WILD_PETS[1].includes(trail.species) || COAST_WHISTLE_LEGENDARIES.includes(trail.species),
+        `expected a region 1 beast or an eligible whistle legendary, got ${trail.species}`);
     assert.equal(trail.region, 1);
     assert.equal(trail.found, false);
     assert.equal(coastRegionOf(trail.sector), 1, 'the den is in that region');

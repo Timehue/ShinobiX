@@ -71,7 +71,7 @@ test("the council preserves a paid declaration through a missing receipt and sho
     await expect(declare).toHaveCount(0);
     officeOnline = true;
     await retry.click();
-    await page.getByLabel("Rival clan").selectOption(rival);
+    await page.getByLabel("Enemy clan").selectOption(rival);
     const confirm = page.getByRole("alertdialog", {name:"Confirm"});
     const seals = page.locator(".left-currency-row").filter({hasText:"Honor Seals"}).locator(".left-currency-value").first();
     await declare.click();

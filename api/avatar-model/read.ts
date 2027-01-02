@@ -12,6 +12,8 @@ import { paintedTemplates, sealModelRead } from './_private-files.js';
 import { moderateModelPortrait, runModelRead, workerFailureDetail } from './_read-provider.js';
 import { ensureModelOwner, modelOwnerProof } from './_owner.js';
 import { awaitPortraitCheck, endPortraitCheck } from './_auto-start.js';
+import { isModelWeapon, MODEL_MEDALLIONS, type ModelWeapon } from '../../shared/model-medallions.js';
+import { heldUnits } from '../../shared/stacked-materials.js';
 
 const prefix = 'avatar-model:';
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex');
@@ -29,6 +31,7 @@ const descriptions = new Map(Object.entries({
     'upright-character': 'Two-legged character',
 }));
 type ReadRow = { operation: string; stage: 'moderate' | 'read' | 'declined' | 'failed' | 'ready';
+    combatWeapon?: ModelWeapon;
     readToken?: string; summary?: string; frameHash?: string; expiresAt: number; startedAt?: number };
 const providers = { moderate: moderateModelPortrait, read: runModelRead, seal: sealModelRead };
 const READ_WINDOW_MS = 15 * 60_000;
@@ -37,7 +40,8 @@ const READ_WINDOW_MS = 15 * 60_000;
 export const READ_PATIENCE_MS = 2 * 60 * 60_000;
 
 /** `resumeOnly` (the model loop, _auto-start.ts) advances an existing check and never starts or pays for a new one. */
-export async function checkPlayerPortrait(owner: string, ports = providers, { resumeOnly = false } = {}) {
+export async function checkPlayerPortrait(owner: string, ports = providers,
+    { resumeOnly = false, combatWeapon }: { resumeOnly?: boolean; combatWeapon?: ModelWeapon } = {}) {
     if (!playerPortraitChecksEnabled()) return { error: 'disabled' } as const;
     const day = new Date().toISOString().slice(0, 10);
     const slot = prefix + 'slot:' + owner + ':' + day.slice(0, 7), active = prefix + 'active:' + owner;
@@ -65,7 +69,19 @@ export async function checkPlayerPortrait(owner: string, ports = providers, { re
         return next;
     };
     let row = await kv.get<ReadRow>(rowKey);
-    if (!row || row.expiresAt <= Date.now()) {
+    // The first check binds the choice. Polling, a second tab and the server's
+    // background continuation must all advance the same portrait and weapon.
+    // Admission consumes the read. Once a failed job releases
+    // the monthly slot, a fresh request must not replay the finished job.
+    const live = row && row.expiresAt > Date.now() && (row.stage !== 'ready' ||
+        !!(row.readToken && await kv.get(prefix + 'read:' + hash(Buffer.from(row.readToken)))));
+    if (live && row?.stage === 'declined') return { state: 'declined' } as const;
+    if (live && row?.stage === 'failed') return { error: 'failed' } as const;
+    if (live && !resumeOnly && row?.combatWeapon !== combatWeapon) return { error: 'choice-locked' } as const;
+    const weapon = live ? row?.combatWeapon : combatWeapon;
+    if (weapon !== undefined && (!isModelWeapon(weapon) || !heldUnits(identity.character, MODEL_MEDALLIONS[weapon].id)))
+        return { error: 'medallion' } as const;
+    if (!row || !live) {
         if (resumeOnly) return { error: 'expired' } as const;
         const globalKey = prefix + 'read-day:' + day, ownerKey = globalKey + ':' + owner + ':' + accountId;
         const [all, own, held] = await Promise.all([kv.get<number>(globalKey), kv.get<number>(ownerKey),
@@ -74,7 +90,8 @@ export async function checkPlayerPortrait(owner: string, ports = providers, { re
         // The day's counts are kept for the admin view; they never refuse a check (owner, 2026-11-20).
         const count = (v: number | null | undefined) => Number.isSafeInteger(v) && v! >= 0 ? v! : 0;
         const now = Date.now();
-        const next: ReadRow = { operation: randomUUID(), stage: 'moderate', startedAt: now, expiresAt: now + READ_WINDOW_MS };
+        const next: ReadRow = { operation: randomUUID(), stage: 'moderate', startedAt: now, expiresAt: now + READ_WINDOW_MS,
+            ...(weapon ? { combatWeapon: weapon } : {}) };
         const ownerGuards=await modelOwnerProof(owner,accountId);
         if(!ownerGuards) return {error:'unavailable'} as const;
         const won = await kv.compareSetMany?.([
@@ -103,6 +120,11 @@ export async function checkPlayerPortrait(owner: string, ports = providers, { re
             return { state: 'pending' } as const;
         }
         if (result.status === 'accepted') {
+            if (weapon && result.combatWeapons !== true) {
+                // No job has started. Do not keep polling an older worker or prevent an unarmed retry.
+                await persist(row, { ...row, stage: 'failed', expiresAt: Date.now() });
+                return { error: 'weapon-unavailable' } as const;
+            }
             const { receipt } = result;
             const summary = descriptions.get(receipt.style);
             const descriptor = Buffer.from(result.descriptor, 'base64'), sheet = Buffer.from(result.sheet, 'base64');
@@ -128,6 +150,7 @@ export async function checkPlayerPortrait(owner: string, ports = providers, { re
                 accountId,operation:row.operation,sheetSha256:receipt.sheetSha256,
                 expiresAt, revision: revision ?? 0, path: 'A', summary, kitVersion: fit.templateSha256,
                 pipelineVersion: result.pipelineVersion, ...(detail ? {profileSha256:thumbnail} : {}),
+                ...(weapon ? { combatWeapon: weapon } : {}),
                 ...(paintCostume ? {paintCostume:true} : {}) }, bytes, descriptor, sheet);
             row = await persist(row, { ...row, stage: 'ready', summary, readToken: token, expiresAt });
         } else if (result.status === 'declined' || result.status === 'failed') {
@@ -149,14 +172,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     try {
         const owner = await authedPlayer(req);
         if (!owner) return res.status(401).json({ error: 'auth' });
-        if (req.body != null && (typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).length))
+        if (req.body != null && (typeof req.body !== 'object' || Array.isArray(req.body) ||
+            Object.keys(req.body).some(key => key !== 'combatWeapon') ||
+            (Object.hasOwn(req.body, 'combatWeapon') && !isModelWeapon(req.body.combatWeapon))))
             return res.status(400).json({ error: 'input' });
+        const combatWeapon = req.body && Object.hasOwn(req.body, 'combatWeapon') ? req.body.combatWeapon : undefined;
         if (!modelCreationPolicy().enabled) return res.status(503).json({ error: 'disabled' });
         if (!await enforceRateLimitKv(req, res, 'avatar-model-screen', 24, 60_000, owner)) return;
-        const result = await withKvLock(prefix + 'screen-owner:' + owner, () => checkPlayerPortrait(owner),
+        const result = await withKvLock(prefix + 'screen-owner:' + owner, () => checkPlayerPortrait(owner, providers, { combatWeapon }),
             { ttlSec: 180, failClosed: true });
         if (result.error) return res.status(({ entitlement: 403, quota: 409, limit: 429, disabled: 503, busy: 503, unavailable: 503,
-            failed: 503, expired: 503 })[result.error]).json(result);
+            medallion: 409, 'choice-locked': 409, 'weapon-unavailable': 503, failed: 503, expired: 503 })[result.error]).json(result);
         // The player may now close the window: the model loop finishes this check and starts the model.
         // A busy list is retried by the page's next poll; it never fails the check itself. A declined portrait
         // replaces any older result the panel would otherwise still show.

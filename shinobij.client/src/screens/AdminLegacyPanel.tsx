@@ -349,7 +349,7 @@ function LegacyTools({ adminPw, settings }: { adminPw: string; settings: Setting
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>Player Inspector</h4>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <input placeholder="player name" value={inspectName} onChange={(e) => selectPlayer(e.target.value)} />
+                    <input aria-label="Player name" placeholder="player name" value={inspectName} onChange={(e) => selectPlayer(e.target.value)} />
                     <button disabled={busy || !playerSlug(inspectName)} onClick={() => inspect()}>Inspect</button>
                     {enabled && view && <button disabled={busy} onClick={forceSpawnSage}>Force-Spawn Sage</button>}
                 </div>
@@ -398,7 +398,7 @@ function LegacyTools({ adminPw, settings }: { adminPw: string; settings: Setting
                                 <option value="">— emergency legacy —</option>
                                 {defs.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.rarity})</option>)}
                             </select>
-                            <input placeholder="reason (required, audited)" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} style={{ minWidth: 220 }} />
+                            <input aria-label="Change reason" placeholder="reason (required, audited)" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} style={{ minWidth: 220 }} />
                             <button className="danger-button" disabled={busy || !changeLegacyId || !changeReason.trim()} onClick={() => void emergencyChange(false)}>Emergency Set</button>
                             <button className="danger-button" disabled={busy || !changeReason.trim()} onClick={() => emergencyChange(true)}>Emergency Clear</button>
                         </div>}
@@ -409,7 +409,7 @@ function LegacyTools({ adminPw, settings }: { adminPw: string; settings: Setting
             {/* Suspects */}
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>Suspicion Queue <button style={legacyLeftGap} onClick={() => read(loadSuspects, "Suspects refreshed.")}>Refresh</button></h4>
-                <input placeholder="clear-suspicion reason (required, audited)" value={suspectReason} onChange={(e) => setSuspectReason(e.target.value)} style={legacyWideField} />
+                <input aria-label="Reason to clear suspicion" placeholder="clear-suspicion reason (required, audited)" value={suspectReason} onChange={(e) => setSuspectReason(e.target.value)} style={legacyWideField} />
                 {!suspects ? <p style={legacyMutedNote}>Refresh to load flagged players.</p> : suspects.length === 0 ? <p style={legacyMutedNote}>No flagged players.</p>
                     : suspects.map((s) => (
                         <p key={s.player} style={legacyCompactNote}>
@@ -423,7 +423,7 @@ function LegacyTools({ adminPw, settings }: { adminPw: string; settings: Setting
             {/* Custom titles */}
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>Custom Titles <button style={legacyLeftGap} onClick={() => read(loadTitleLog, "Title log refreshed.")}>Refresh</button></h4>
-                <input placeholder="revocation reason or grant reason (required, audited)" value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} style={legacyWideField} />
+                <input aria-label="Revocation reason" placeholder="revocation reason or grant reason (required, audited)" value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} style={legacyWideField} />
                 {!titleLog ? <p style={legacyMutedNote}>Refresh to review recent titles.</p> : titleLog.length === 0 ? <p style={legacyMutedNote}>No recent custom titles.</p>
                     : titleLog.slice(0, 30).map((t, i) => (
                         <p key={i} style={legacyCompactNote}>
@@ -432,8 +432,8 @@ function LegacyTools({ adminPw, settings }: { adminPw: string; settings: Setting
                         </p>
                     ))}
                 {enabled && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, borderTop: '1px solid rgba(148,163,184,.15)', paddingTop: 8 }}>
-                    <input placeholder="player" value={grantPlayer} onChange={(e) => setGrantPlayer(e.target.value)} style={{ width: 130 }} />
-                    <input placeholder="registered earned title (exact)" value={grantTitle} onChange={(e) => setGrantTitle(e.target.value)} style={{ minWidth: 200 }} />
+                    <input aria-label="Player to receive title" placeholder="player" value={grantPlayer} onChange={(e) => setGrantPlayer(e.target.value)} style={{ width: 130 }} />
+                    <input aria-label="Registered title" placeholder="registered earned title (exact)" value={grantTitle} onChange={(e) => setGrantTitle(e.target.value)} style={{ minWidth: 200 }} />
                     <button disabled={!playerSlug(grantPlayer) || !grantTitle.trim() || !revokeReason.trim()} onClick={grantTitleAction}>Grant Title</button>
                 </div>}
             </section>
@@ -459,9 +459,9 @@ function LegacyTools({ adminPw, settings }: { adminPw: string; settings: Setting
                         <select aria-label="Announcement importance" value={annImportance} onChange={(e) => setAnnImportance(e.target.value)}>
                             {['low', 'medium', 'high', 'mythic'].map((i) => <option key={i} value={i}>{i}</option>)}
                         </select>
-                        <input placeholder="headline" maxLength={120} value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+                        <input aria-label="Announcement headline" placeholder="headline" maxLength={120} value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
                     </div>
-                    <textarea rows={2} placeholder="message" maxLength={500} value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} />
+                    <textarea aria-label="Announcement message" rows={2} placeholder="message" maxLength={500} value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} />
                     <button disabled={!annTitle.trim() || !annMessage.trim()} onClick={createAnnouncement}>Post to the World</button>
                 </div>
             </section>
@@ -469,7 +469,7 @@ function LegacyTools({ adminPw, settings }: { adminPw: string; settings: Setting
             {/* Eras */}
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>World Eras <button style={legacyLeftGap} onClick={() => read(loadEras, "Eras refreshed.")}>Refresh</button></h4>
-                <input placeholder="era action reason (required for force-unlock)" value={eraReason} onChange={(e) => setEraReason(e.target.value)} style={legacyWideField} />
+                <input aria-label="Era action reason" placeholder="era action reason (required for force-unlock)" value={eraReason} onChange={(e) => setEraReason(e.target.value)} style={legacyWideField} />
                 {eras.length === 0 && (
                     <p style={legacyMutedNote}>Press <b>Refresh</b> to load the five world eras and their live milestone counters.</p>
                 )}
@@ -511,7 +511,7 @@ function LegacyTools({ adminPw, settings }: { adminPw: string; settings: Setting
             {/* Hall corrections */}
             <section className="card" style={legacyPanelPadding}>
                 <h4 style={legacyTitleMargin}>Hall of Legends Corrections <button style={legacyLeftGap} onClick={() => read(loadHall, "Hall history refreshed.")}>Refresh</button></h4>
-                <input placeholder="correction note / reason (required, shown publicly on revoked entries)" maxLength={300} value={hallReason} onChange={(e) => setHallReason(e.target.value)} style={legacyWideField} />
+                <input aria-label="Correction note" placeholder="correction note / reason (required, shown publicly on revoked entries)" maxLength={300} value={hallReason} onChange={(e) => setHallReason(e.target.value)} style={legacyWideField} />
                 {!hallEntries ? <p style={legacyMutedNote}>Refresh to load Hall history.</p> : hallEntries.length === 0 ? <p style={legacyMutedNote}>No hall entries yet.</p>
                     : hallEntries.slice(0, 30).map((h) => (
                         <p key={h.id} style={legacyCompactNote}>
@@ -532,7 +532,7 @@ function MilestoneField({ era, milestone, onApply }: {
     const [raw, setRaw] = useState(String(milestone.required));
     const value = /^[0-9]+$/.test(raw) ? Number(raw) : NaN;
     return <>
-        <input type="number" aria-label={"Required " + milestone.label + " for " + era.name}
+        <input type="number" aria-label={`${era.name} target for ${milestone.label}`}
             value={raw} min={0} step={1} onChange={event => setRaw(event.target.value)} style={{ width: 90 }} />
         <button type="button" disabled={!count(value) || value === milestone.required} onClick={() => onApply(value)}>
             Review milestone

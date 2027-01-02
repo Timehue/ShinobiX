@@ -120,8 +120,8 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         }).toBe(true);
         await actor.evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
         const fallback = page.locator('.wild-binding-actor-sheet');
-        await expect(fallback).toHaveAttribute('src', '/pet-capture/standard-1.webp');
-        await expect.poll(() => fallback.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        await expect(fallback).toHaveAttribute('src', /^\/pet-capture\/standard-1\.webp(?:\?v=2)?$/);
+        await expect.poll(() => fallback.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1024, 256]);
         await expect(fallback).toHaveCSS('animation-name', 'none');
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await expect(fallback).toHaveCSS('animation-name', 'bind-companion-idle');
@@ -154,8 +154,8 @@ test('a Sanctuary capture without WebGL shows the awarded chromatic form and fol
     await expect(result.getByText('Eclipse Kitsune', { exact: true })).toBeVisible();
     await expect(result.getByText('Joined your Sanctuary.')).toBeVisible();
     const sheet = result.locator('.wild-binding-actor[data-chromatic] img');
-    await expect(sheet).toHaveAttribute('src', '/pet-capture/mythic-0.webp');
-    await expect.poll(() => sheet.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1024);
+    await expect(sheet).toHaveAttribute('src', /^\/pet-capture\/mythic-0\.webp(?:\?v=2)?$/);
+    await expect.poll(() => sheet.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1024, 256]);
     await expect(sheet).toHaveCSS('animation-name', 'none');
     const frameRatio = await sheet.evaluate(img => img.getBoundingClientRect().width / img.parentElement!.getBoundingClientRect().width);
     expect(frameRatio).toBeCloseTo(4, 2);
@@ -227,7 +227,7 @@ test('capture retires its effects and repeated encounters release WebGL canvases
         await expect(page.locator('.wild-binding-model[data-ready="true"] canvas')).toBeVisible();
         await expect(page.getByText('Cannot bind', { exact: false })).toHaveCount(0);
         await expect(page.getByTestId('pet-showdown-root')).not.toHaveAttribute('data-wild-binding', 'active');
-        await page.evaluate(() => (window as Window & { __wildBindingQa: { unmount(): void } }).__wildBindingQa.unmount());
+        await page.evaluate(() => (window as unknown as { __wildBindingQa: { unmount(): void } }).__wildBindingQa.unmount());
         await expect(page.locator('canvas')).toHaveCount(0);
         await page.waitForFunction((count) => (window as Window & { __wildBindingContextLosses?: number }).__wildBindingContextLosses === count, cycle + 1);
         await cdp.send('HeapProfiler.collectGarbage');
@@ -238,7 +238,7 @@ test('capture retires its effects and repeated encounters release WebGL canvases
         const afterIdle = await cdp.send('Performance.getMetrics');
         const taskAfter = afterIdle.metrics.find((entry) => entry.name === 'TaskDuration')?.value ?? taskBefore;
         idleTaskSamples.push(Math.round((taskAfter - taskBefore) * 1000));
-        if (cycle < cycles - 1) await page.evaluate(() => (window as Window & { __wildBindingQa: { mount(): void } }).__wildBindingQa.mount());
+        if (cycle < cycles - 1) await page.evaluate(() => (window as unknown as { __wildBindingQa: { mount(): void } }).__wildBindingQa.mount());
     }
     expect(errors).toEqual([]);
     // A cache may retain decoded models, so this is diagnostic evidence rather

@@ -36,6 +36,9 @@ for(const sector of [55,60])for(const mode of ['inspection','weather','task','fa
     const errors:string[]=[],mutations:string[]=[];page.on('pageerror',e=>errors.push(e.message));
     const ground = sector===55?'waymarker-road':'ashbrook-hills';
     if(mode==='fallback')await page.route(sector===60?'**/sector-map/waymarker-road/road-pack.avif*':`**/sector-map/${ground}/ground.avif*`,r=>r.abort());
+    // These cases certify the district paintings' work stop and floor fallback. The mainland world
+    // canvas replaces those floors; without canvas.json the sector paintings show as before.
+    await page.route('**/world-canvas/canvas.json*',r=>r.fulfill({status:404,body:''}));
     await page.route('**/api/world-state**',r=>r.fulfill({json:{territories:[{sector,ownerClan:'FrontierReview',weather,hp:100}],wars:[],standings:[]}}));
     await page.route('**/api/sector/life**',async r=>{if(r.request().method()!=='GET')mutations.push(r.request().method());if(offline){await r.abort();return;}const at=await page.evaluate(()=>Date.now());await r.fulfill({json:{ok:true,serverNow:at,view:scene(at)}});});
     await page.goto('/#/worldMap',{waitUntil:'domcontentloaded'});const map=page.locator('.continuous-world-map');

@@ -39,7 +39,7 @@ export type HollowGateStartResult = {
     floorDepth?: number;
     variantId?: string;
     variantLabel?: string;
-    riftDistortionId?: string;
+    riftDistortionId?: string; riftConditionId?: string;
     /** This week's affix, sealed into the run (shared/hollow-gate-depth.ts). */
     weeklyAffixId?: string;
     floorWidth?: number;
@@ -68,7 +68,7 @@ export type HollowGateSettleResult = {
 import { confirmedEconomySave, economyIntentSettled } from "./economy-request-intent";
 import { capturePlayerSession } from "../authFetch";
 import { rememberTrail } from './trail-invite';
-export async function startHollowGateServerRun(playerName: string, floorDepth: number, variantId?: string, recoveryRequestId?: string, relayCode?: string): Promise<HollowGateStartResult | null> {
+export async function startHollowGateServerRun(playerName: string, floorDepth: number, variantId?: string, recoveryRequestId?: string, relayCode?: string, condition?: boolean): Promise<HollowGateStartResult | null> {
     if (!playerName) return null;
     const requestId = recoveryRequestId && /^[A-Za-z0-9:_-]{8,96}$/.test(recoveryRequestId)
         ? recoveryRequestId
@@ -83,7 +83,7 @@ export async function startHollowGateServerRun(playerName: string, floorDepth: n
                 method: "POST", signal: AbortSignal.timeout(20_000),
                 headers: { "Content-Type": "application/json" },
                 body: relayCode && !variantId ? JSON.stringify({ playerName, floorDepth, requestId, relayCode })
-                    : JSON.stringify({ playerName, floorDepth, variantId, requestId }),
+                    : JSON.stringify({ playerName, floorDepth, variantId, requestId, ...(condition ? { condition: true } : {}) }),
             });
             const data = (await r.json().catch(() => ({}))) as HollowGateStartResult;
             if (!current()) return null;
@@ -366,6 +366,7 @@ export function attachStartedRun(res: HollowGateStartResult | null, opts: Hollow
     if (!res?.token) return;
     const token = res.token;
     const patch: Partial<HollowGateShrineRun> = { runToken: token, serverSeed: res.seed, augmentOffers: res.augmentOffers ?? [], riftDistortionId: res.riftDistortionId,
+        ...(res.riftConditionId ? { riftConditionId: res.riftConditionId, stepVersion: 0 } : {}),
         ...(res.weeklyAffixId ? { weeklyAffixId: res.weeklyAffixId } : {}) };
     // Attach to whatever the live run/character is now (resilient to a step taken
     // while start was in flight); skip if the run already ended.

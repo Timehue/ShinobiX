@@ -25,6 +25,8 @@ import { caravanPetDiscovery } from '../festival/_caravan-pet.js';
 import { loadTrackerTrail, saveTrackerTrail, trackerTrailCanFlush } from '../sector/_tracker-trail.js';
 import { coastWhistleCanFlush, coastWhistleKey, loadCoastWhistleTrail, type CoastWhistleTrail } from '../coast/_whistle.js';
 import { isCoastSector } from '../../shared/world-maps.js';
+import { loadMigrationThrow, meetMigrationThrow } from '../world/_beast-migration.js';
+import { isMigrationRequestId } from '../../shared/beast-migration.js';
 
 const ATTEMPT_RECEIPT_TTL_SECONDS = PET_ENCOUNTER_POINTER_TTL_SECONDS;
 
@@ -137,9 +139,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (coastWhistleId && !coastWhistleCanFlush(whistleTrail, coastWhistleId, stableRequestId, sector)) {
                 return { error: 'The trail has gone cold.', status: 409, reason: 'trail-cold' };
             }
+            // A beast stalked in the migration: the player's own throw, in this sector, under its sealed request id.
+            const herdRequest = isMigrationRequestId(stableRequestId);
+            const herdThrow = herdRequest ? await loadMigrationThrow(playerName, stableRequestId, sector) : null;
             const active = cleanPetEncounterPointer(await readActivePetEncounter(playerName));
             if(active?.journeyArea)return {error:'Finish the wild encounter in the Six Shrines.',status:409};
-            if ((caravanRunId || trackerTrailId || coastWhistleId) && active && active.requestId !== stableRequestId) return { error: 'Resolve your existing wild encounter in the world before following this trail.', status: 409 };
+            if ((caravanRunId || trackerTrailId || coastWhistleId || herdRequest) && active && active.requestId !== stableRequestId) return { error: 'Resolve your existing wild encounter in the world before following this trail.', status: 409 };
             if (active && active.playerName.toLowerCase() === playerName.toLowerCase()) {
                 let activeReceipt: PetAttemptReceipt = cleanReceipt(await kv.get(
                     petEncounterRequestKey(playerName, active.requestId),
@@ -230,12 +235,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     reason: 'daily-limit',
                 };
             }
+            if (herdRequest && !herdThrow) return { error: 'That beast has gone.', status: 409, reason: 'trail-cold' };
             const mintedAt = Date.now();
             // Stamp the trail BEFORE minting: a crash between the two leaves a
             // flushed trail that simply mints on the retry, never a minted pet
             // whose battle cannot prove where it came from.
             if (trackerTrail && !trackerTrail.flushedAt) await saveTrackerTrail(playerName, { ...trackerTrail, flushedAt: mintedAt }, mintedAt);
-
+            // A whistle trail is marked found with its encounter, in persistAuthority below.
+            if (herdThrow) await meetMigrationThrow(playerName, stableRequestId, mintedAt);
             // Deterministic discovery in the isolated, in-memory Express QA
             // server only. The admin secret prevents ordinary test players from
             // selecting a hit; production always uses crypto randomness.
@@ -247,6 +254,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // A whistle trail always yields the species the hunter chose; weather does not change it.
             const pet = whistleTrail
                 ? wildPetOfSpecies(whistleTrail.species, random, mintedAt)
+                : herdThrow ? wildPetOfSpecies(herdThrow.beast.species, random, mintedAt)
                 : rollWildPet(random, mintedAt, { weather: await sectorWeather(sector, mintedAt) }, { guaranteed: !!trackerTrail });
             const receipt: PetAttemptReceipt = {
                 version: 1,

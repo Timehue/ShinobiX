@@ -12,7 +12,10 @@ function prefixes(selector) {
     let index = 0;
     while (index < selector.length) {
         tag.lastIndex = index;
-        if (tag.test(selector)) index = tag.lastIndex;
+        if (tag.test(selector)) {
+            index = tag.lastIndex;
+            if (index >= 4) result.push(selector.slice(0, index));
+        }
         while (index < selector.length) {
             simple.lastIndex = index;
             if (!simple.test(selector)) break;
@@ -52,7 +55,13 @@ export function shareParents(container) {
                 }
                 const cost = prefix.length - offset;
                 const bytes = count * (cost - 1) - cost - 2;
-                if (bytes > saving) { best = prefix; end = j; saving = bytes; }
+                // Prefer a wider run while we can still group its subpaths.
+                // At the depth limit there is only room for one saving.
+                if (bytes > saving && (j >= end || depth + 1 === maxParents)) {
+                    best = prefix;
+                    end = j;
+                    saving = bytes;
+                }
             }
             if (!best) {
                 // Later exact matches stay in their own & rule to preserve the cascade.
@@ -61,15 +70,23 @@ export function shareParents(container) {
                 continue;
             }
             const selector = offset ? '&' + best.slice(offset) : best;
-            // A single exact match at the start already has the right selector
-            // and declaration order. Only later siblings need a nested rule.
-            const leading = lists[i].length === 1 && lists[i][0] === best;
-            const wrapper = leading ? rule : rule.clone({ selector, nodes: [] });
-            if (leading) wrapper.selector = selector;
-            else parent.insertBefore(rule, wrapper);
-            const firstChild = leading ? i + 1 : i;
-            for (let k = firstChild; k < end; k++) wrapper.append(nodes[k]);
-            group(wrapper, firstChild, end, best.length, depth + 1);
+            const wrapper = rule.clone({ selector, nodes: [] });
+            parent.insertBefore(rule, wrapper);
+            for (let k = i; k < end; k++) wrapper.append(nodes[k]);
+            group(wrapper, i, end, best.length, depth + 1);
+            // A generated parent has one selector, so its leading exact match
+            // can use the parent's declaration block at the same specificity.
+            // Keep later matches in order and leave adjacent duplicates together
+            // for the minifier to merge.
+            const [first, second] = wrapper.nodes;
+            if (first.selector === '&' && second?.selector !== '&' &&
+                (first.nodes.length > 1 || first.first?.prop !== second?.first?.prop)) {
+                // That authored rule already holds its declarations in order, so
+                // it takes the parent's place and only its later siblings nest.
+                first.selector = selector;
+                for (const node of wrapper.nodes.slice(1)) first.append(node);
+                wrapper.replaceWith(first);
+            }
             i = end;
         }
     }

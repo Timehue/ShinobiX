@@ -1,3 +1,4 @@
+import { worldCanvasShadedTile } from './world-canvas-hidden.js';
 import { sectorExits } from './sector-links.js';
 import { sectorWalkMask,tileNeighbors } from './sector-walk-mask.js';
 import { lifeWalkPath as walkPath } from './sector-life-path.js';
@@ -20,7 +21,7 @@ const routes=new Map<string,ReturnType<typeof buildRoute>>();
 function buildRoute(sector:number,stop:number,reserved:readonly number[]) {
     const exits=sectorExits(sector).filter(exit=>walkPath(sector,stop,exit.tile)),mask=sectorWalkMask(sector);
     const candidates=Array.from({length:144},(_,tile)=>({tile,path:walkPath(sector,tile,stop)}))
-        .filter(({tile,path})=>path&&path.length>=5&&!reserved.includes(tile)&&!exits.some(exit=>exit.tile===tile));
+        .filter(({tile,path})=>path&&path.length>=5&&!reserved.includes(tile)&&!exits.some(exit=>exit.tile===tile)&&!worldCanvasShadedTile(sector,tile));
     candidates.sort((a,b)=>Number(mask?.[Math.floor(b.tile/12)]?.[b.tile%12]==='.')-Number(mask?.[Math.floor(a.tile/12)]?.[a.tile%12]==='.')
         ||Math.abs(a.path!.length-8)-Math.abs(b.path!.length-8)||a.tile-b.tile);
     // The Waymarker search follows the tracks from the east road to its clearing.

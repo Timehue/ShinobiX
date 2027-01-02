@@ -10,6 +10,7 @@ import { sectorExits } from "../../shared/sector-links";
 import { sectorName } from "../../shared/sector-geo";
 import { worldPositionModel } from "../../shared/continuous-world-layout";
 import { quietRoadCooldowns } from "../e2e-live/helpers/quiet-road";
+import { WORLD_CANVAS_MASK_SECTORS } from "../../shared/world-canvas-masks";
 
 // Map journeys start in the field; the shared town fixture stays in town.
 const uiAuditSave = (): UiAuditSave => ({ ...townUiAuditSave(), currentSector: 40 });
@@ -189,7 +190,8 @@ for (const destination of villageDestinations) {
             await expect(canvas).toHaveAttribute('data-world-sector', String(boardSector));
             // Arriving shows the outskirts. The raid options wait for the gate.
             await expect(arrivalDialog).toHaveCount(0);
-            const ground = paintedFloorSource(boardSector) ?? worldFloorSource(boardSector);
+            // A sector drawn from the one world painting no longer loads its old district floor.
+            const ground = (!WORLD_CANVAS_MASK_SECTORS.has(boardSector) && paintedFloorSource(boardSector)) || worldFloorSource(boardSector);
             await expect(canvas).toHaveAttribute('data-world-floor', new URL(ground, page.url()).href);
             await openVillageDefenses(page, destination.name);
             const defenses = page.getByRole('dialog', { name: `${destination.name} defenses`, exact: true });

@@ -115,28 +115,31 @@ html body.ui-scroll-locked {
   overflow: hidden;
 }
 
-.app-shell:not(.screen-start) .next-goal-pin-compact__heading,
-.app-shell:not(.screen-start) .next-goal-pin-compact__body {
-  inline-size: 100%;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  box-sizing: border-box;
-  overflow: hidden;
+.next-goal-pin-compact__heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--sj-gold-bright);
 }
 
-.app-shell:not(.screen-start) .next-goal-pin-compact__close {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  min-width: 20px !important;
-  min-height: 20px !important;
-  font-size: 11px !important;
-}
-
-.app-shell:not(.screen-start) .next-goal-pin-compact__body {
+.next-goal-pin-compact__body {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.next-goal-pin-compact button {
+  min-height: 28px;
+  box-shadow: none;
+}
+
+@media (pointer: coarse) {
+  .left-profile-card :is(.next-goal-pin-compact button, .left-daily-briefing-button) {
+    min-width: 48px !important;
+    min-height: 48px !important;
+  }
 }
 
 .app-shell:not(.screen-start) .right-menu-panel {
@@ -159,7 +162,7 @@ html body.ui-scroll-locked {
 .app-shell:not(.screen-start) .left-profile-name {
   color: var(--sj-text-primary);
   font-family: var(--font-display);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.015em;
 }
 
 .app-shell:not(.screen-start) .left-profile-rank,
@@ -167,12 +170,11 @@ html body.ui-scroll-locked {
   color: var(--sj-text-secondary);
 }
 
-.app-shell:not(.screen-start) .right-menu-panel h3 {
-  margin: var(--space-3, 12px) 0 var(--space-2, 8px);
+.app-shell:not(.screen-start) .right-menu-panel > h2 {
+  margin: 0 0 6px;
+  text-align: center;
   color: var(--sj-gold-bright);
-  font-size: 0.78rem;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
+  font-size: 1.06rem;
 }
 
 .app-shell:not(.screen-start) .right-menu-header-row > button,
@@ -298,6 +300,22 @@ html body.ui-scroll-locked {
     transform var(--motion-instant) ease;
 }
 
+.app-shell .center-game :where(input[type="file"]) {
+  min-height: 48px;
+}
+
+.app-shell .center-game :where(input[type="file"])::file-selector-button {
+  min-height: 36px;
+  margin-inline-end: 10px;
+  padding-inline: 12px;
+  color: var(--sj-gold-bright);
+  border: 1px solid var(--sj-border-strong);
+  border-radius: 0;
+  background: var(--sj-surface-high);
+  font: 700 14px/1 var(--font-body);
+  cursor: pointer;
+}
+
 .ui-btn--primary {
   color: #17130d;
   border-color: var(--sj-gold-bright);
@@ -398,14 +416,12 @@ html body.ui-scroll-locked {
 
 /* -------------------------------------------------------- modal / toast depth */
 
-.ui-modal-backdrop,
-.achievement-detail-overlay {
+.ui-modal-backdrop {
   background: rgba(8, 11, 15, 0.84);
 }
 
 .ui-modal-card,
-.item-popup-card,
-.achievement-detail-card {
+.item-popup-card {
   color: var(--sj-text-primary);
   background:
     var(--sj-surface);
@@ -438,7 +454,7 @@ html body.ui-scroll-locked {
 }
 
 .item-popup-modal :where(.item-popup-detail-grid, .item-popup-effect-box) strong,
-.item-popup-modal .item-popup-effect-box h4 {
+.item-popup-modal .item-popup-effect-box h3 {
   color: var(--sj-text-primary);
 }
 
@@ -577,21 +593,19 @@ html body.ui-scroll-locked {
   max-width: 100%;
   color: var(--sj-text-secondary);
   font-family: var(--font-body);
-  font-size: 0.66rem;
+  font-size: 12px;
   font-weight: 750;
   line-height: 1.1;
-  letter-spacing: 0.055em;
+  letter-spacing: 0;
   overflow-wrap: anywhere;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .app-shell:not(.screen-start) .character-equip-slot.filled .equip-slot-label {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  padding: 2px 4px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 3px;
+  inset: 0 0 auto;
+  padding: 2px 0;
+  text-align: center;
   color: var(--sj-text-primary);
   background: rgba(5, 9, 14, 0.82);
 }
@@ -601,15 +615,22 @@ html body.ui-scroll-locked {
 }
 
 .app-shell:not(.screen-start) .character-equip-slot .equip-slot-item-name {
-  position: absolute !important;
-  right: 3px;
-  bottom: 3px;
-  left: 3px;
+  position: absolute;
+  inset: auto 1px 1px;
   z-index: 2;
   width: auto;
   margin: 0;
-  padding: 2px 3px !important;
-  background: rgba(5, 9, 14, 0.82) !important;
+  padding: 2px 0;
+  background: rgba(5, 9, 14, 0.82);
+  color: var(--sj-text-primary);
+  font-size: 10.5px;
+  line-height: 1.05;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .app-shell:not(.screen-start) :where(.rarity-common) { --item-rarity: var(--rarity-common); }
@@ -914,23 +935,6 @@ html body.ui-scroll-locked {
     gap: 5px !important;
   }
 
-  .app-shell:not(.screen-start) .right-menu-buttons button {
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: 100%;
-    min-height: 32px;
-    justify-content: flex-start;
-    gap: 4px;
-    padding: 5px 6px;
-    font-size: 0.75rem;
-    overflow: hidden;
-  }
-
-  .app-shell:not(.screen-start) .right-menu-buttons button > svg {
-    width: 14px;
-    height: 14px;
-  }
-
   .app-shell:not(.screen-start) .center-game > .card:has(> .training-guide-panel) {
     padding: clamp(18px, 1.5vw, 24px) !important;
   }
@@ -957,14 +961,12 @@ html body.ui-scroll-locked {
 /* Compact return-to-village icon in the lower right rail on village hubs. */
 .app-shell:not(.screen-start) .realm-wayfinder {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  width: 134px;
-  min-height: 146px;
-  margin: clamp(28px, 5vh, 54px) auto 10px;
-  padding: 8px 5px;
+  gap: 10px;
+  width: 100%;
+  margin: 10px auto 0;
+  padding: 2px;
   overflow: visible;
   color: #ead7a6;
   text-align: center;
@@ -984,18 +986,16 @@ html body.ui-scroll-locked {
 
 .app-shell:not(.screen-start) .realm-wayfinder > img {
   display: block;
-  width: 120px;
-  height: 120px;
+  width: clamp(40px, 6vh, 68px);
+  height: auto;
   object-fit: contain;
   border: 0;
   border-radius: 0;
 }
 
 .app-shell:not(.screen-start) .realm-wayfinder__label {
-  color: #ead7a6;
-  font: 800 0.56rem/1.2 var(--font-display);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  color: var(--sj-gold-bright);
+  font: 400 1rem/1.2 var(--font-display);
 }
 
 @media (max-width: 1100px) {
@@ -1005,11 +1005,6 @@ html body.ui-scroll-locked {
 }
 
 @media (min-width: 980px) and (max-width: 1100px) {
-  .app-shell:not(.screen-start) .right-menu-buttons button {
-    padding-inline: 5px;
-    font-size: 0.7rem;
-  }
-
   .app-shell:not(.screen-start) .center-game > .card:has(> .training-guide-panel) .stat-group-list {
     grid-template-columns: minmax(0, 1fr) !important;
   }
@@ -1118,7 +1113,7 @@ html body.ui-scroll-locked {
   .app-shell:not(.screen-start) .profile-page-card .sic-avatar-upload-button {
     width: 84px;
     padding: 6px 4px;
-    font-size: 0.65rem;
+    font-size: 12px;
   }
 
   .app-shell:not(.screen-start) .profile-page-card .sic-name-row,
@@ -1149,10 +1144,6 @@ html body.ui-scroll-locked {
   .app-shell:not(.screen-start) .center-game > .card:has(> .training-guide-panel) .location-button {
     min-height: 64px !important;
     font-size: 0.78rem !important;
-  }
-
-  .app-shell:not(.screen-start) .center-game > .card:has(> .training-guide-panel) .stat-group .location-button small {
-    display: none;
   }
 }
 
@@ -1224,18 +1215,18 @@ html body.ui-scroll-locked {
   }
 }
 
-/* Tavern intentionally stays pinned above the mobile navigation so its
-   transcript remains the sole scroller. Its own header supplies the route
-   context, so the fixed surface starts at the viewport edge. */
+/* Match the two-row header's 48px leading slot. The short atlas keeps
+   its separate compact control row. */
+@media (max-width: 559px) and (min-height: 481px) {
+  .app-shell[data-ui-mode="noncombat"]:not(.screen-worldMap) .mthd-back {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
 
 @media (max-width: 800px) {
-  .app-shell:not(.screen-start) .mthd-back {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-  }
-
   .app-shell.screen-tavern .tavern-compose :where(input, button) {
     min-height: 44px;
   }
@@ -1496,244 +1487,86 @@ body.coach-banner-open .coach-guide-actions .location-button {
   }
 }
 
-/* ------------------------------------------------------ command menu polish */
-
-/* The desktop rail is a compact command surface: restrained texture, readable
-   grouping, and a strong active-state signal without competing with the game
-   stage. These rules intentionally sit at the end of the studio theme so the
-   command hierarchy wins the older append-only menu passes. */
+/* Keep the destination grid usable in the 220px rail, including when the
+   browser reserves a scroll gutter. Longer labels may grow their row. */
 .app-shell:not(.screen-start) .right-menu-panel {
   isolation: isolate;
-  background-position: 52% center;
-  border-left-color: color-mix(in srgb, var(--village-accent-soft) 58%, var(--sj-border-soft));
-  box-shadow:
-    inset 1px 0 rgba(255, 255, 255, 0.04),
-    inset 12px 0 30px rgba(2, 5, 9, 0.28),
-    -12px 0 40px rgba(0, 0, 0, 0.24);
 }
 
 .app-shell:not(.screen-start) .right-menu-header-row {
   position: relative;
-  z-index: 1;
-  margin: 0 0 9px;
+  margin-bottom: 6px;
 }
 
-.app-shell:not(.screen-start) .right-menu-header-row > button:first-child {
-  min-height: 40px;
-  color: var(--sj-text-primary);
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  background:
-    var(--sj-surface-high);
-  border-color: color-mix(in srgb, var(--village-accent-soft) 35%, var(--sj-border-soft));
-  border-radius: 3px;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.055), 0 8px 20px rgba(0, 0, 0, 0.2);
+.app-shell:not(.screen-start) .right-menu-header-row > button {
+  min-width: 0;
+  width: auto !important;
+  padding: 6px 10px;
+  font-size: 0.8125rem;
 }
 
+.app-shell:not(.screen-start) .right-menu-panel.closed .right-menu-header-row > button {
+  padding-inline: 0;
+}
 
 .app-shell:not(.screen-start) .right-menu-buttons {
   position: relative;
-  z-index: 1;
-  gap: 9px !important;
-}
-
-.app-shell:not(.screen-start) .right-menu-section h4 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 2px 5px;
-  padding: 0;
-  border: 0;
-  color: color-mix(in srgb, var(--sj-text-secondary) 82%, var(--village-accent-soft));
-  font: 800 0.56rem/1 var(--font-display);
-  letter-spacing: 0.15em;
-}
-
-.app-shell:not(.screen-start) .right-menu-section h4::after {
-  flex: 1 1 auto;
-  height: 1px;
-  content: "";
-  background: transparent;
-}
-
-.app-shell:not(.screen-start) .right-menu-section h4 small {
-  order: 3;
-  color: var(--sj-text-muted);
-  font: 700 0.48rem/1 var(--font-mono, monospace);
-  letter-spacing: 0.08em;
+  gap: clamp(6px, 1vh, 12px) !important;
 }
 
 .app-shell:not(.screen-start) .right-menu-section-grid {
-  gap: 5px;
+  gap: 2px 4px;
 }
 
 .app-shell:not(.screen-start) .right-menu-buttons button {
   position: relative;
   width: 100% !important;
   min-width: 0 !important;
-  min-height: 37px !important;
+  min-height: clamp(34px, 4.55vh, 48px) !important;
   justify-content: flex-start;
   gap: 4px;
-  padding: 5px 4px !important;
-  overflow: hidden;
-  color: var(--sj-text-secondary);
-  font-size: 0.73rem !important;
-  line-height: 1;
-  background:
-    var(--sj-surface-high);
-  border: 1px solid rgba(143, 164, 181, 0.19);
-  border-radius: 3px !important;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.04), 0 5px 12px rgba(0, 0, 0, 0.16);
-  transition:
-    color 140ms ease,
-    border-color 140ms ease,
-    background 140ms ease,
-    box-shadow 140ms ease,
-    transform 90ms ease;
+  padding: 5px 3px !important;
+  font-size: 0.8125rem !important;
+  line-height: 1.2;
 }
 
-.app-shell:not(.screen-start) .right-menu-buttons button::after {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2px;
-  content: "";
-  background: var(--village-accent-soft);
-  opacity: 0;
-  box-shadow: none;
-  transition: opacity 140ms ease;
-}
-
-.app-shell:not(.screen-start) .right-menu-action-icon {
+.right-menu-action-icon {
   display: inline-grid;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 24px;
+  flex: 0 0 18px;
   place-items: center;
-  color: var(--village-accent-soft);
-  background: rgba(3, 8, 13, 0.32);
-  border: 1px solid rgba(174, 196, 210, 0.1);
-  border-radius: 2px;
-  transition: color 140ms ease, background 140ms ease, transform 140ms ease;
 }
 
-.app-shell:not(.screen-start) .right-menu-action-icon > svg {
-  width: 16px;
-  height: 16px;
-  opacity: 1;
-}
-
-.app-shell:not(.screen-start) .right-menu-action-icon > svg[data-game-icon="envelope"] {
-  color: #86e4ee;
-}
-
-.app-shell:not(.screen-start) .right-menu-action-icon > svg[data-game-icon="discord"] {
-  color: #a8bdff;
-}
-
-.app-shell:not(.screen-start) .right-menu-action-icon > svg[data-game-icon="admin"] {
-  color: #f0cb76;
-}
-
-.app-shell:not(.screen-start) .right-menu-action-icon > svg[data-game-icon="settings"] {
-  color: #add4df;
-}
-
-.app-shell:not(.screen-start) .right-menu-action-label {
+.right-menu-action-label {
   min-width: 0;
-  overflow: hidden;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-@media (hover: hover) {
-  .app-shell:not(.screen-start) .right-menu-buttons button:hover {
-    color: var(--sj-text-primary);
-    border-color: color-mix(in srgb, var(--village-accent-soft) 48%, var(--sj-border-soft));
-    background:
-      var(--sj-surface-high);
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.055), 0 7px 16px rgba(0, 0, 0, 0.22);
-    transform: translateY(-1px);
-  }
-}
-
-@media (hover: hover) {
-  .app-shell:not(.screen-start) .right-menu-buttons button:hover .right-menu-action-icon {
-    color: var(--sj-text-primary);
-    background: color-mix(in srgb, var(--village-accent) 18%, rgba(3, 8, 13, 0.58));
-    transform: translateX(1px);
-  }
-}
-
-.app-shell:not(.screen-start) .right-menu-buttons button[aria-current="page"] {
-  color: var(--sj-text-primary);
-  border-color: color-mix(in srgb, var(--village-accent-soft) 68%, var(--sj-border-strong));
-  background:
-    var(--sj-surface-high);
-  box-shadow:
-    inset 0 1px rgba(255, 255, 255, 0.075),
-    0 0 0 1px color-mix(in srgb, var(--village-accent-soft) 13%, transparent),
-    0 8px 20px rgba(0, 0, 0, 0.24);
-}
-
-.app-shell:not(.screen-start) .right-menu-buttons button[aria-current="page"]::after {
-  opacity: 1;
-}
-
-.app-shell:not(.screen-start) .right-menu-buttons button[aria-current="page"] .right-menu-action-icon {
-  color: var(--sj-text-primary);
-  background: color-mix(in srgb, var(--village-accent) 24%, rgba(3, 8, 13, 0.62));
-}
-
-.app-shell:not(.screen-start) .right-menu-section--support .right-menu-section-grid > button:last-child,
-.app-shell:not(.screen-start) .right-menu-section--system .right-menu-section-grid > button:only-child {
+:is(.right-menu-section-grid, .mobile-menu-grid) > button:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 
-@media (hover: hover) {
-  .app-shell:not(.screen-start) .right-menu-buttons .right-menu-logout:hover {
-    color: #f0c3ab;
-    border-color: rgba(248, 113, 113, 0.52);
-    background:
-      var(--sj-surface-high);
-  }
-}
-
-@media (hover: hover) {
-  .app-shell:not(.screen-start) .right-menu-buttons .right-menu-logout:hover .right-menu-action-icon {
-    color: #df9782;
-    background: rgba(127, 29, 29, 0.22);
-  }
-}
-
 .app-shell:not(.screen-start) .right-menu-panel :is(button, a):focus-visible {
-  outline: 2px solid var(--village-accent-soft);
-  outline-offset: 2px;
+  outline: 2px solid var(--sj-gold-bright);
+  outline-offset: 1px;
 }
 
-@media (min-width: 980px) and (max-height: 820px) {
-  .app-shell:not(.screen-start) .right-menu-buttons {
-    gap: 7px !important;
+@media (pointer: coarse) {
+  .app-shell:not(.screen-start) .right-menu-panel button {
+    min-height: 48px !important;
   }
+}
 
-  .app-shell:not(.screen-start) .right-menu-buttons button {
-    min-height: 34px !important;
-    padding-block: 4px !important;
-  }
-
-  .app-shell:not(.screen-start) .right-menu-action-icon {
-    width: 20px;
-    height: 22px;
-    flex-basis: 20px;
+/* Opening a native disclosure is a tap just like choosing a menu item. */
+@media (any-pointer: coarse) {
+  :is(.app-shell[data-screen], [role="dialog"]) details > summary {
+    min-height: 48px !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-shell:not(.screen-start) .right-menu-buttons button,
-  .app-shell:not(.screen-start) .right-menu-action-icon {
+  .app-shell:not(.screen-start) .right-menu-panel button {
     transition: none;
   }
 }

@@ -59,6 +59,8 @@ export type ListPetSanctuaryOptions = PetSanctuaryFilters & {
     cursor?: string;
     limit?: number;
     excludePetIds?: Iterable<string>;
+    /** More words a search may match for an entry, beyond what the index stores. */
+    extraText?: (entry: PetSanctuaryIndexEntry) => string;
 };
 
 export type PetSanctuaryListResult = {
@@ -85,7 +87,7 @@ export function petSanctuaryToken(playerName: string, petId: string): string {
 }
 
 const petSanctuaryItemKeyFromToken = (playerName: string, token: string) => `${sanctuaryPrefix(playerName)}:item:${token}`;
-const petSanctuaryItemKey = (playerName: string, petId: string) => petSanctuaryItemKeyFromToken(playerName, petSanctuaryToken(playerName, petId));
+export const petSanctuaryItemKey = (playerName: string, petId: string) => petSanctuaryItemKeyFromToken(playerName, petSanctuaryToken(playerName, petId));
 
 function text(value: unknown, max = 96): string {
     return typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -266,6 +268,7 @@ export async function getPetFromSanctuaryCore(store: KvLike, playerNameRaw: stri
     return store.get<PetSanctuaryItem>(petSanctuaryItemKey(playerName, petId));
 }
 
+/** Every row one removal rewrites, worked out before anything is written. */
 async function planSanctuaryRemoval(store: KvLike, playerNameRaw: string, petIdRaw: string): Promise<SanctuaryChange | null> {
     const playerName = safeName(playerNameRaw);
     const petId = text(petIdRaw);
@@ -331,15 +334,27 @@ export async function removePetFromSanctuaryCore(store: KvLike, playerNameRaw: s
     return plan.item;
 }
 
+/** Remove a pet and commit `guard` in the same transaction. Nothing changes and
+ * the answer is 'changed' when a guarded row moved. Same lock as above. */
+export async function removePetFromSanctuaryGuardedCore(
+    store: KvLike, playerNameRaw: string, petIdRaw: string, guard: readonly KvCasOp[],
+): Promise<PetSanctuaryItem | 'changed' | null> {
+    if (!store.compareSetMany) throw new Error('sanctuary-guard-unavailable');
+    const plan = await planSanctuaryRemoval(store, playerNameRaw, petIdRaw);
+    if (!plan) return null;
+    const committed = await store.compareSetMany([...guard, ...plan.ops]);
+    return committed ? plan.item : 'changed';
+}
+
 function cleanFilter(value: unknown): string {
     return text(value, 64).toLowerCase();
 }
 
-function matches(entry: PetSanctuaryIndexEntry, filters: PetSanctuaryFilters, excluded: Set<string>): boolean {
+function matches(entry: PetSanctuaryIndexEntry, filters: ListPetSanctuaryOptions, excluded: Set<string>): boolean {
     if (excluded.has(entry.petId)) return false;
     const search = cleanFilter(filters.search);
     if (search) {
-        const haystack = `${entry.name} ${entry.nickname ?? ''} ${entry.trait ?? ''} ${entry.element ?? ''}`.toLowerCase();
+        const haystack = `${entry.name} ${entry.nickname ?? ''} ${entry.trait ?? ''} ${entry.element ?? ''} ${filters.extraText?.(entry) ?? ''}`.toLowerCase();
         if (!haystack.includes(search)) return false;
     }
     const element = cleanFilter(filters.element);
@@ -416,20 +431,35 @@ export async function getPetFromSanctuary(playerName: string, petId: string): Pr
     return getPetFromSanctuaryCore(kv, playerName, petId);
 }
 
-export async function storedSanctuaryPetIds(playerName: string, ids: string[]): Promise<string[]> {
-    const found: string[] = [];
+/** Stored companions by id. A row whose pet id does not match is ignored. */
+export async function storedSanctuaryItems(playerName: string, ids: string[]): Promise<Map<string, PetSanctuaryItem>> {
+    const found = new Map<string, PetSanctuaryItem>();
     for (let offset = 0; offset < ids.length; offset += PET_SANCTUARY_LIST_MAX_LIMIT) {
         const page = ids.slice(offset, offset + PET_SANCTUARY_LIST_MAX_LIMIT);
         const records = await kv.mget<[PetSanctuaryItem]>(...page.map(id => petSanctuaryItemKey(playerName, id)));
-        found.push(...page.filter((id, index) => records[index]?.pet.id === id));
+        page.forEach((id, index) => {
+            const item = records[index];
+            if (item?.pet?.id === id) found.set(id, item);
+        });
     }
     return found;
+}
+
+export async function storedSanctuaryPetIds(playerName: string, ids: string[]): Promise<string[]> {
+    return [...(await storedSanctuaryItems(playerName, ids)).keys()];
 }
 
 export async function removePetFromSanctuary(playerNameRaw: string, petId: string): Promise<PetSanctuaryItem | null> {
     const playerName = safeName(playerNameRaw);
     if (!playerName) return null;
     return withKvLock(petSanctuaryMetaKey(playerName), () => removePetFromSanctuaryCore(kv, playerName, petId), { failClosed: true });
+}
+
+/** As above, but only while every `guard` row still holds. `guard` may be empty. */
+export async function removePetFromSanctuaryGuarded(playerNameRaw: string, petId: string, guard: readonly KvCasOp[]): Promise<PetSanctuaryItem | 'changed' | null> {
+    const playerName = safeName(playerNameRaw);
+    if (!playerName) return null;
+    return withKvLock(petSanctuaryMetaKey(playerName), () => removePetFromSanctuaryGuardedCore(kv, playerName, petId, guard), { failClosed: true });
 }
 
 export async function listPetSanctuary(playerName: string, options: ListPetSanctuaryOptions = {}): Promise<PetSanctuaryListResult> {

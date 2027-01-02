@@ -4,6 +4,7 @@ import { COOK_RECIPES, FUEL_IDS } from '../../../shared/cooking-recipes';
 import { outpostItems } from '../data/outpost-items';
 import type { GameItem } from "../types/combat";
 import { formatItemBonus, presentItem } from "./item-presentation";
+import { MODEL_MEDALLIONS } from "../../../shared/model-medallions";
 
 function item(overrides: Partial<GameItem>): GameItem {
     return {
@@ -19,6 +20,15 @@ function item(overrides: Partial<GameItem>): GameItem {
 }
 
 describe("item detail presentation", () => {
+    it("points every medallion at new model creation without offering a gear slot", () => {
+        for (const {id} of Object.values(MODEL_MEDALLIONS)) {
+            const view = presentItem(item({id}));
+            assert.equal(view.category, "Weapon Medallion");
+            assert.match(view.use, /Make Model.*New models only/);
+            assert.equal(view.showPlayerSlot, false);
+        }
+    });
+
     it("gives player equipment decision-focused labels", () => {
         assert.equal(presentItem(item({ slot: "hand", name: "Kunai" })).category, "Weapon");
         assert.equal(presentItem(item({ slot: "body", name: "Vest" })).category, "Armor");

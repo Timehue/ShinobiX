@@ -613,6 +613,32 @@ function startSfx(
   else source.start();
 }
 
+/** Play a short sound worked out in code instead of downloaded. The samples are kept after the first play. */
+export function playSynthSfx(key: string, sampleRate: number, render: () => Float32Array, options: { gain?: number; playbackRate?: number } = {}): void {
+  if (isAudioMuted() || isAudioBackgrounded() || mediaOnly()) return;
+  const ctx = audioContext();
+  if (!ctx) return;
+  if (ctx.state === "suspended") {
+    void ctx.resume().catch(() => {});
+    return;
+  }
+  let buffer = buffers.get("synth:" + key);
+  if (!buffer) {
+    const samples = render();
+    buffer = ctx.createBuffer(1, samples.length, sampleRate);
+    buffer.getChannelData(0).set(samples);
+    buffers.set("synth:" + key, buffer);
+  }
+  const source = ctx.createBufferSource(), gain = ctx.createGain();
+  source.buffer = buffer;
+  source.playbackRate.value = options.playbackRate ?? 1;
+  gain.gain.value = options.gain ?? 1;
+  source.connect(gain);
+  gain.connect(output(ctx));
+  source.addEventListener("ended", () => { source.disconnect(); gain.disconnect(); });
+  source.start();
+}
+
 const DEFAULT_PRIME_CUES: Array<GameSfxCue | GameAmbienceCue> = [
   "impact-light",
   "command",

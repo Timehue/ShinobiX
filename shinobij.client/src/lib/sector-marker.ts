@@ -19,8 +19,15 @@ export function sectorGridSpacing(style: CSSStyleDeclaration) {
     };
 }
 
+/**
+ * How large people stand on the world map, as a share of their painted size. Players, starters,
+ * villagers, road animals and the weekly boss all use it, so they keep their size next to each other.
+ * continuous-world.css repeats it for the player and for other players (.612 by .7956 tiles).
+ */
+export const WORLD_FIGURE_SCALE = 0.85;
+
 /** Shared width in tiles for players and other actors on a sector board. */
-export const SECTOR_MARKER_W = 0.72;
+export const SECTOR_MARKER_W = 0.72 * WORLD_FIGURE_SCALE;
 
 /** Standing figures share one footprint, with their feet at the tile centre. */
 export const SECTOR_MARKER_H = SECTOR_MARKER_W * 1.30;

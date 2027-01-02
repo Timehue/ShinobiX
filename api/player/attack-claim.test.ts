@@ -93,7 +93,9 @@ test('world exploration resumes world duel admission across a journey read and a
     const raider = nextRaider(), traveler = 'returningtraveler', sector = 12;
     await place(raider, sector, 50);
     await place(traveler, sector, 50);
-    const journey = { ...newJourney(), position: { area: 'floodbell-road', x: 58, y: 32 } };
+    const { journeyArea } = await import('../../shared/first-pact-journey-world.js');
+    const [x, y] = journeyArea('floodbell-road')!.sites.find(site => site.kind === 'door')!.tile;
+    const journey = { ...newJourney(), position: { area: 'floodbell-road', x, y } };
     await kvStore.set('first-pact:'+traveler, { ...createFirstPactProgress(), journey });
     const arrival = onlineStore.get(traveler)!.lastSeenAt + 1;
     visitJourney(traveler, 'road', journey, arrival);

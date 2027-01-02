@@ -43,8 +43,7 @@ const mutedTextColor="#9aa3b2";
 const smallTextSize=".74rem";
 const noteMargin="0 0 10px";
 const compactTextSize=".78rem";
-const choiceRow: CSSProperties = { display: "flex", gap: 8, justifyContent: "center" };
-const wrappingChoiceRow: CSSProperties = { ...choiceRow, flexWrap: "wrap" };
+const choiceRow: CSSProperties = { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" };
 const mutedAction: CSSProperties = { background: "transparent", borderColor: "var(--sj-border-soft)", color: mutedTextColor };
 const questHint: CSSProperties = { fontSize: ".76rem", fontStyle: "italic", color: "var(--slate-300)", margin: noteMargin };
 const shortNote: CSSProperties = { fontSize: ".8rem", margin: noteMargin };
@@ -160,19 +159,21 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
         && w.archetype === "bandit" && banditAmbushReady(character.robberStreak);
 
     return (
-        <div className="card world-wanderer-dialog" style={{ "--wanderer-tint": w.tellTint, maxWidth: 360, width: "88%", maxHeight: "88dvh", overflowY: "auto", textAlign: "center", padding: 16 } as CSSProperties} onClick={(event) => event.stopPropagation()}>
-            {w.id === "epic-journal" ? <GameArtIcon kind="scroll" size={40} /> : w.roadBeastArt
-                ? <RoadBeastPreview key={w.roadBeastArt.speciesId} speciesId={w.roadBeastArt.speciesId} name={w.name} portraitUrl={w.avatarImage} />
-                : <img className="world-wanderer-portrait" src={w.avatarImage || wandererAvatar(w.avatarKey)} alt={w.name} />}
-            <h3 style={{ margin: "0 0 2px" }}>{w.name}</h3>
-            {!gang && wandererDialog.encounter && <EncounterDifficultyBadge encounter={wandererDialog.encounter} showTell />}
-            <p style={{ fontSize: ".75rem", color: mutedTextColor, margin: noteMargin }}>{gang ? "Bandit ambush · 4 fights" : nemesis ? <><GameArtIcon kind="attack" size={15} /> Your rival · Lv {Math.min(100, character.level + (character.wandererNemesis?.tier ?? 1))}</> : w.verb === "trackerTrail" ? "On the trail" : w.id === "epic-journal" ? "Epic quest" : post ? "Field contact" : `${wandererKindLabel(w)} · Lv ${w.level}`}</p>
-            <p style={{ fontStyle: "italic", margin: "0 0 14px" }}>{msg ?? w.greeting}</p>
-            {gang && <p style={{ fontSize: ".84rem", color: "var(--sj-gold-bright)", margin: "0 0 14px" }}>
-                If you fight, you face three Road Bandits in a row, then the Bandit Warlord.
-            </p>}
-            {!msg && remembered && <p style={{ fontSize: ".72rem", color: "var(--green-300)", margin: "-8px 0 12px", fontStyle: "italic" }}>{remembered}</p>}
-            {!msg && standingLine && <p style={{ fontStyle: "italic", fontSize: ".8rem", color: peace ? "var(--green-300)" : "var(--slate-300)", margin: "-6px 0 14px" }}>{standingLine}</p>}
+        <div className="card world-wanderer-dialog" style={{ "--wanderer-tint": w.tellTint } as CSSProperties} onClick={(event) => event.stopPropagation()}>
+            <div className="road-speaker">
+                {w.id === "epic-journal" ? <GameArtIcon kind="scroll" size={40} /> : w.roadBeastArt
+                    ? <RoadBeastPreview key={w.roadBeastArt.speciesId} speciesId={w.roadBeastArt.speciesId} name={w.name} portraitUrl={w.avatarImage} />
+                    : <img className="world-wanderer-portrait" src={w.avatarImage || wandererAvatar(w.avatarKey)} alt={w.name} />}
+                <h3>{w.name}</h3>
+                {!gang && wandererDialog.encounter && <EncounterDifficultyBadge encounter={wandererDialog.encounter} showTell />}
+                <p><small>{gang ? "Bandit ambush · 4 fights" : nemesis ? <><GameArtIcon kind="attack" size={15} /> Your rival · Lv {Math.min(100, character.level + (character.wandererNemesis?.tier ?? 1))}</> : w.verb === "trackerTrail" ? "On the trail" : w.id === "epic-journal" ? "Epic quest" : post ? "Field contact" : `${wandererKindLabel(w)} · Lv ${w.level}`}</small></p>
+                <i>{msg ?? w.greeting}</i>
+                {gang && <p style={{ color: "var(--sj-gold-bright)" }}>
+                    If you fight, you face three Road Bandits in a row, then the Bandit Warlord.
+                </p>}
+                {!msg && remembered && <p style={{ color: "var(--green-300)" }}>{remembered}</p>}
+                {!msg && standingLine && <p style={{ color: peace ? "var(--green-300)" : "var(--slate-300)" }}>{standingLine}</p>}
+            </div>
             {!msg && wandererForcesChoice(w) ? (
                 peace ? (
                     <div style={choiceRow}>
@@ -180,19 +181,19 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                         <button onClick={() => startWandererAttack(w, false)} style={mutedAction}>Fight anyway</button>
                     </div>
                 ) : (
-                    <>
+                    <footer role="presentation">
                         {/* A hostile that has caught you is fought or fled, and the
                             flee price is shown before the choice, never after. */}
-                        <p style={{ fontSize: smallTextSize, color: mutedTextColor, margin: "-6px 0 12px" }}>{toll ? `Pay ${BANDIT_TOLL_RYO} ryo to pass without fighting. You will not lose HP.` : roadFleePriceLine(character)}</p>
-                        {wandererDialog.choiceError && <p role="alert" style={{ fontSize: ".76rem", color: "var(--red-300)", margin: "-6px 0 12px" }}>{wandererDialog.choiceError}</p>}
+                        <p>{toll ? `Pay ${BANDIT_TOLL_RYO} ryo to pass without fighting. You will not lose HP.` : roadFleePriceLine(character)}</p>
+                        {wandererDialog.choiceError && <p role="alert">{wandererDialog.choiceError}</p>}
                         <div style={choiceRow}>
                             <button disabled={busy} onClick={() => w.verb === "patrol" ? startPatrolFight(w) : startWandererAttack(w, !!nemesis)}>Fight</button>
                             <button disabled={busy} onClick={() => fleeWanderer(w)}>{toll ? `Pay ${BANDIT_TOLL_RYO} ryo` : 'Flee'}</button>
                         </div>
-                    </>
+                    </footer>
                 )
             ) : !msg && ordinary ? (
-                <div style={wrappingChoiceRow}>
+                <div style={choiceRow}>
                     {ordinary.map((item,index)=><button key={index} disabled={item.disabled} onClick={item.run} style={item.muted?mutedAction:undefined}>{item.label}</button>)}
                 </div>
             ) : !msg && w.archetype === "wanderingSage" ? <>
@@ -243,7 +244,7 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                                     <>
                                         {scalesRivalry && <p style={{ fontSize: ".75rem", color: "var(--red-300)", margin: "0 0 8px", fontWeight: 600 }}><GameArtIcon kind="attack" size={15} /> He has beaten you {rivalTier}×, and each win has made him stronger{rivalTier >= 4 ? ". He has risen in rank" : ""}.</p>}
                                         <p style={{ fontSize: smallTextSize, color: mutedTextColor, margin: noteMargin }}>Progress: {Math.min(got, stage.count)} / {stage.count} {metricLabel(stage.metric)}</p>
-                                        <div style={wrappingChoiceRow}>
+                                        <div style={choiceRow}>
                                             {done && isFinal ? (
                                                 actionButton('Claim reward',claimEpic)
                                             ) : done ? (
@@ -283,7 +284,7 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                 if (post) return <>
                     <p style={shortNote}><strong>{post.title}</strong></p>
                     <p style={questHint}>{post.stages[0].text}</p>
-                    <div style={wrappingChoiceRow}>
+                    <div style={choiceRow}>
                         {actionButton('Begin epic', w => acceptEpic(w, post.id))}
                         {leaveButton}
                     </div>
@@ -291,7 +292,7 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                 const def = questForWanderer(w, lockedQuestMetrics(character));
                 return <>
                     <p style={shortNote}>Task: {def.label}</p>
-                    <div style={wrappingChoiceRow}>{actionButton('Accept task', acceptWandererQuest)}{leaveButton}</div>
+                    <div style={choiceRow}>{actionButton('Accept task', acceptWandererQuest)}{leaveButton}</div>
                 </>;
             })()}</> : !msg && w.verb === "legacyQuest" ? (() => {
                 const em = EMISSARY_BY_SLUG.get(w.archetype as EmissarySlug);
@@ -340,7 +341,7 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                     </>
                 );
             })() : msg && isStoryReckoningId(w.id) && character.activeStoryReckoning?.id === w.id ? (
-                <div style={wrappingChoiceRow}>
+                <div style={choiceRow}>
                     {actionButton('Abandon reckoning',handleStoryReckoningAbandon,mutedAction)}
                     {leaveButton}
                 </div>

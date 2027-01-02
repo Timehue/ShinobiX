@@ -155,7 +155,7 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
         ...(worldBossCrystals?.active ? WORLD_BOSS_CRYSTAL_NODES.filter(candidate => !minedCrystals.has(candidate.id)) : []),
     ];
     return <>
-        {!coastNode && <div className="resource-node-layer" aria-label="Fishing, mining, harvesting, woodcutting, and event crystal nodes">
+        {!coastNode && <div className="resource-node-layer" role="group" aria-label="Fishing, mining, harvesting, woodcutting, and event crystal nodes">
         {/* The painted plant patch sits on the ground under each meadow marker. */}
         {meadows.map(meadow => <img key={`${meadow.id}-patch`} className="resource-meadow-patch" src={meadowPatchArt(meadow)} alt="" aria-hidden="true" draggable={false}
             style={{ left: `${(meadow.target % 12 + .5) / 12 * 100}%`, top: `${(Math.floor(meadow.target / 12) + .5) / 12 * 100}%`,
@@ -166,7 +166,15 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
             return <button type="button" key={candidate.id} className={`resource-world-node resource-world-node--${candidate.activity}${candidate.worldBossCrystal ? ' resource-world-node--world-boss-crystal' : ''}${remaining === 0 ? ' depleted' : ''}`}
                 style={{ left: `${pos.left}%`, top: `${pos.top}%` }} aria-label={`${candidate.name}, ${candidate.activity}, ${remaining} attempts remaining, skill ${candidateLevel}${sharedNode?.gatherer ? ', occupied by ' + sharedNode.gatherer : ''}`}
                 title={candidate.name + ' · Skill ' + candidateLevel + (candidate.worldBossCrystal ? ' · yields one Hollow Shard for the World Boss event' : ' · ' + remaining + '/3 attempts')}
-                onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); setSelected(resourceNode(candidate.id) ?? candidate); setReceipt(null); setError(''); }}>
+                onPointerDown={event => event.stopPropagation()}
+                onClick={event => {
+                    event.stopPropagation();
+                    // A tap in WebKit can open the dialog without focusing the node.
+                    event.currentTarget.focus({ preventScroll: true });
+                    setSelected(resourceNode(candidate.id) ?? candidate);
+                    setReceipt(null);
+                    setError('');
+                }}>
                 <span className="resource-node-medallion" aria-hidden="true">
                     <img className="resource-node-art" src={candidate.worldBossCrystal ? '/items/gather-stormglass-shard-v1.webp' : candidate.activity === 'fishing' ? '/items/gather-river-fish.svg'
                         : candidate.activity === 'harvesting' || candidate.activity === 'woodcutting' ? `/items/${candidate.family}-v1.webp` : gatheringToolArtwork('tool-basic-pickaxe')} alt="" draggable={false} />

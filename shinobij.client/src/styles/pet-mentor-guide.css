@@ -1,6 +1,5 @@
 .pet-mentor-backdrop {
-    background:
-        rgb(14 13 13 / 92%);
+    background: rgb(14 13 13 / 92%);
     padding: clamp(10px, 2.5vw, 30px);
 }
 
@@ -9,10 +8,10 @@
     max-width: 1180px;
     max-height: min(92dvh, 940px);
     overflow: hidden;
-    border: 1px solid rgba(244, 184, 96, .52);
-    border-radius: 22px;
+    border: 1px solid var(--sj-border-strong);
+    border-radius: var(--r-sm);
     background: var(--sj-surface);
-    box-shadow: 0 30px 90px rgba(0, 0, 0, .72);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 50%);
 }
 
 .ui-modal-card.pet-mentor-modal > .ui-modal-body--bare { overflow: hidden; }
@@ -22,10 +21,8 @@
     grid-template-rows: auto minmax(0, 1fr);
     height: min(790px, 88dvh);
     min-height: 0;
-    color: #e8edf5;
-    background:
-        linear-gradient(135deg, rgba(244, 184, 96, .035), transparent 42%),
-        linear-gradient(#0c131f, #080d15);
+    color: var(--sj-text-primary);
+    background: var(--sj-surface-low);
 }
 
 .pet-mentor-hero {
@@ -37,18 +34,16 @@
     gap: 22px;
     padding: 22px 28px 38px;
     overflow: hidden;
-    border-bottom: 1px solid rgba(244, 184, 96, .24);
-    background:
-        linear-gradient(90deg, rgba(4, 9, 15, .2), rgba(4, 9, 15, .83) 42%, rgba(4, 9, 15, .96)),
-        radial-gradient(circle at 14% 52%, rgba(244, 184, 96, .25), transparent 30%);
+    border-bottom: 1px solid var(--sj-border-soft);
+    background: radial-gradient(ellipse at left, var(--sj-surface-high), var(--sj-void) 75%);
 }
 
 .pet-mentor-hero::after {
     content: "";
     position: absolute;
     inset: auto 0 0;
-    height: 3px;
-    background: linear-gradient(90deg, #f4b860, #76c893 52%, transparent 88%);
+    height: 2px;
+    background: linear-gradient(90deg, var(--sj-gold-bright), transparent 82%);
     opacity: .72;
 }
 
@@ -64,39 +59,39 @@
     height: 112px;
     object-fit: contain;
     border-radius: 50%;
-    border: 3px solid #f4b860;
+    border: 2px solid var(--sj-gold-bright);
     box-shadow: 0 12px 32px rgba(0, 0, 0, .52);
 }
 
 .pet-mentor-portraits img:first-child { left: 0; top: 0; z-index: 2; }
-.pet-mentor-portraits img:last-child { right: 0; bottom: 0; border-color: #76c893; transform: scale(.82); }
+.pet-mentor-portraits img:last-child { right: 0; bottom: 0; border-color: var(--sj-success); transform: scale(.82); }
 
 .pet-mentor-hero-copy { min-width: 0; }
 .pet-mentor-kicker,
 .pet-mentor-lesson-topline,
 .pet-mentor-page > span {
-    color: #f4c77f;
-    font: 800 .7rem/1.2 "Source Sans 3", system-ui, sans-serif;
-    letter-spacing: .13em;
+    color: var(--sj-gold-bright);
+    font: 700 .75rem/1.3 var(--font-body);
+    letter-spacing: .09em;
     text-transform: uppercase;
 }
 
 .pet-mentor-hero h2 {
     margin: 5px 0 7px;
-    color: #fff4df;
-    font: 850 clamp(1.55rem, 3vw, 2.45rem)/1.02 var(--font-display, "Source Sans 3"), system-ui, sans-serif;
+    color: var(--sj-text-primary);
+    font: 400 clamp(1.55rem, 3vw, 2.45rem)/1.02 var(--font-display);
 }
 
-.pet-mentor-hero p { max-width: 720px; margin: 0; color: #bdc8d8; line-height: 1.55; }
+.pet-mentor-hero p { max-width: 720px; margin: 0; color: var(--sj-text-secondary); line-height: 1.55; }
 .pet-mentor-close {
     align-self: start;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     padding: 0;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, .16);
-    background: rgba(5, 9, 15, .64);
-    color: #eef2f7;
+    border-radius: var(--r-xs);
+    border: 1px solid var(--sj-border-soft);
+    background: var(--sj-surface);
+    color: var(--sj-text-primary);
     font-size: 1.55rem;
 }
 
@@ -108,12 +103,12 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    color: #91a0b4;
-    font-size: .72rem;
+    color: var(--sj-text-secondary);
+    font-size: .75rem;
 }
 
-.pet-mentor-progress-track { flex: 1; height: 5px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, .09); }
-.pet-mentor-progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f4b860, #76c893); transition: width .3s ease; }
+.pet-mentor-progress-track { flex: 1; height: 4px; overflow: hidden; background: var(--sj-surface-high); }
+.pet-mentor-progress-track > span { display: block; height: 100%; background: var(--sj-gold-bright); transition: width var(--motion-normal) ease; }
 
 .pet-mentor-layout { position: relative; display: grid; grid-template-columns: 275px minmax(0, 1fr); min-height: 0; }
 .pet-mentor-curriculum {
@@ -121,8 +116,8 @@
     padding: 18px 14px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-right: 1px solid rgba(255, 255, 255, .08);
-    background: rgba(5, 10, 17, .72);
+    border-right: 1px solid var(--sj-border-soft);
+    background: var(--sj-void);
 }
 
 .pet-mentor-curriculum button {
@@ -135,37 +130,37 @@
     padding: 11px 10px;
     text-align: left;
     border: 1px solid transparent;
-    border-radius: 11px;
+    border-radius: var(--r-xs);
     background: transparent;
-    color: #c7d0de;
+    color: var(--sj-text-secondary);
 }
 
 @media (hover: hover) {
-    .pet-mentor-curriculum button:hover:not([aria-disabled="true"]) { background: rgba(255, 255, 255, .045); border-color: rgba(244, 184, 96, .16); }
+    .pet-mentor-curriculum button:hover:not([aria-disabled="true"]) { background: rgba(255, 255, 255, .045); border-color: var(--sj-border-soft); }
 }
-.pet-mentor-curriculum button.is-active { background: var(--sj-surface-high); border-color: rgba(244, 184, 96, .4); color: #fff3dc; }
-.pet-mentor-curriculum button.is-complete .pet-mentor-chapter-number { background: rgba(118, 200, 147, .18); border-color: #76c893; color: #a7f3c1; }
-.pet-mentor-curriculum button[aria-disabled="true"] { opacity: .52; cursor: not-allowed; }
-.pet-mentor-curriculum strong { display: block; font-size: .83rem; }
-.pet-mentor-curriculum small { display: block; margin-top: 2px; color: var(--sj-text-secondary); font-size: .64rem; line-height: 1.25; }
-.pet-mentor-chapter-number { display: grid; place-items: center; width: 31px; height: 31px; border: 1px solid #465267; border-radius: 50%; color: var(--sj-text-primary); font-size: .68rem; font-weight: 900; }
-.pet-mentor-lock { color: #738096; font-size: .76rem; }
+.pet-mentor-curriculum button.is-active { background: var(--sj-surface-high); border-color: var(--sj-border-strong); color: var(--sj-text-primary); }
+.pet-mentor-curriculum button.is-complete .pet-mentor-chapter-number { background: rgba(118, 200, 147, .18); border-color: var(--sj-success); color: #a7f3c1; }
+.pet-mentor-curriculum button[aria-disabled="true"] { color: var(--sj-text-secondary); cursor: not-allowed; }
+.pet-mentor-curriculum button[aria-disabled="true"] .pet-mentor-chapter-number { opacity: .7; }
+.pet-mentor-curriculum strong { display: block; font-size: .875rem; }
+.pet-mentor-curriculum small { display: block; margin-top: 2px; color: var(--sj-text-secondary); font-size: .8125rem; line-height: 1.25; }
+.pet-mentor-chapter-number { display: grid; place-items: center; width: 31px; height: 31px; border: 1px solid var(--sj-border-strong); border-radius: 50%; color: var(--sj-text-primary); font-size: .8125rem; font-weight: 700; }
+.pet-mentor-lock { color: var(--sj-text-secondary); font-size: .76rem; }
 
 .pet-mentor-lesson { min-width: 0; min-height: 0; padding: 25px clamp(20px, 4vw, 48px) 22px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .pet-mentor-lesson-topline { display: flex; justify-content: space-between; gap: 20px; }
-.pet-mentor-lesson-topline span:last-child { color: #7f8da2; }
-.pet-mentor-lesson h3 { margin: 7px 0 4px; color: #fff6e7; font: 850 clamp(1.45rem, 2.5vw, 2.2rem)/1.08 var(--font-display, "Source Sans 3"), system-ui, sans-serif; }
-.pet-mentor-summary { margin: 0; color: #9daabe; line-height: 1.45; }
+.pet-mentor-lesson-topline span:last-child { color: var(--sj-text-secondary); }
+.pet-mentor-lesson h3 { margin: 7px 0 4px; color: var(--sj-text-primary); font: 400 clamp(1.45rem, 2.5vw, 2.2rem)/1.08 var(--font-display); }
+.pet-mentor-summary { margin: 0; color: var(--sj-text-secondary); line-height: 1.45; }
 
 .pet-mentor-story {
     position: relative;
     min-height: 142px;
     margin: 16px 0 1px;
     overflow: hidden;
-    border: 1px solid rgba(244, 184, 96, .27);
-    border-radius: 14px;
-    background: #070d14;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, .25);
+    border: 1px solid var(--sj-border-soft);
+    border-radius: var(--r-sm);
+    background: var(--sj-void);
 }
 
 /* The 16:9 story art is fitted whole into a much wider strip; `.art-backdrop`
@@ -175,67 +170,62 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: transparent;
+    background: linear-gradient(90deg, var(--sj-void), rgb(14 13 13 / 82%) 34%, transparent 72%);
 }
 
 .pet-mentor-story img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .pet-mentor-story figcaption { position: relative; z-index: 1; width: min(53%, 470px); padding: 17px 20px; }
-.pet-mentor-story figcaption > span { color: #f4c77f; font-size: .62rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
-.pet-mentor-story figcaption > strong { display: block; margin: 3px 0 5px; color: #fff4df; font: 800 1rem/1.2 var(--font-display, "Source Sans 3"), system-ui, sans-serif; }
-.pet-mentor-story figcaption > p { margin: 0; color: #c3cddd; font-size: .75rem; line-height: 1.45; }
-.pet-mentor-story.is-finale::after { background: transparent; }
+.pet-mentor-story figcaption > span { color: var(--sj-gold-bright); font-size: .75rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.pet-mentor-story figcaption > strong { display: block; margin: 3px 0 5px; color: var(--sj-text-primary); font: 400 1.25rem/1.2 var(--font-display); }
+.pet-mentor-story figcaption > p { margin: 0; color: var(--sj-text-secondary); font-size: .75rem; line-height: 1.45; }
 
 .pet-mentor-page-dots { display: flex; gap: 2px; margin: 5px 0; }
-.pet-mentor-page-dots button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
-.pet-mentor-page-dots button::before { content: ""; position: absolute; inset: 19px 5px; border-radius: 99px; background: #303b4d; }
-.pet-mentor-page-dots button.is-read::before { background: #557264; }
-.pet-mentor-page-dots button.is-active::before { background: #f4b860; box-shadow: 0 0 13px rgba(244, 184, 96, .42); }
+.pet-mentor-page-dots button { position: relative; width: 48px; height: 48px; padding: 0; border: 0; background: transparent; }
+.pet-mentor-page-dots button::before { content: ""; position: absolute; inset: 21px 5px; border-radius: var(--r-xs); background: var(--sj-surface-high); }
+.pet-mentor-page-dots button.is-read::before { background: var(--sj-success); }
+.pet-mentor-page-dots button.is-active::before { background: var(--sj-gold-bright); }
 
 .pet-mentor-page {
     min-height: 335px;
     padding: clamp(18px, 3vw, 30px);
-    border: 1px solid rgba(255, 255, 255, .09);
-    border-radius: 16px;
-    background:
-        linear-gradient(135deg, rgba(244, 184, 96, .07), transparent 42%),
-        rgba(15, 23, 36, .78);
-    box-shadow: inset 0 1px rgba(255, 255, 255, .025);
+    border: 1px solid var(--sj-border-soft);
+    border-radius: var(--r-sm);
+    background: var(--sj-surface);
 }
 
-.pet-mentor-page h4 { margin: 6px 0 11px; color: #edf3fb; font-size: clamp(1.2rem, 2.2vw, 1.65rem); }
-.pet-mentor-page p { margin: 0 0 16px; color: #c0cad8; line-height: 1.65; }
+.pet-mentor-page h4 { margin: 6px 0 11px; color: var(--sj-text-primary); font-size: clamp(1.2rem, 2.2vw, 1.65rem); }
+.pet-mentor-page p { margin: 0 0 16px; color: var(--sj-text-secondary); line-height: 1.65; }
 .pet-mentor-page ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
-.pet-mentor-page li { position: relative; padding-left: 22px; color: #aebaca; line-height: 1.45; }
-.pet-mentor-page li::before { content: "◆"; position: absolute; left: 2px; top: .15em; color: #76c893; font-size: .66rem; }
-.pet-mentor-page blockquote { margin: 18px 0 0; padding: 11px 14px; border-left: 3px solid #f4b860; border-radius: 0 9px 9px 0; background: rgba(244, 184, 96, .07); color: #f2d8aa; font-style: italic; }
+.pet-mentor-page li { position: relative; padding-left: 22px; color: var(--sj-text-secondary); line-height: 1.45; }
+.pet-mentor-page li::before { content: "◆"; position: absolute; left: 2px; top: .15em; color: var(--sj-success); font-size: .66rem; }
+.pet-mentor-page blockquote { margin: 18px 0 0; padding: 11px 14px; border-left: 3px solid var(--sj-gold-bright); border-radius: 0; background: rgba(244, 184, 96, .07); color: var(--sj-gold-bright); font-style: italic; }
 
 .pet-mentor-actions { display: flex; align-items: center; gap: 12px; margin-top: 17px; }
-.pet-mentor-actions button { min-height: 44px; padding: 9px 15px; border-radius: 10px; font-weight: 800; }
-.pet-mentor-primary { margin-left: auto; border-color: #d89a43; background: var(--sj-surface-low); color: #fff9ee; box-shadow: 0 8px 22px rgba(173, 99, 43, .2); }
-.pet-mentor-secondary { border-color: #445168; background: #151e2c; color: var(--sj-text-secondary); }
+.pet-mentor-actions button { min-height: 48px; padding: 9px 15px; border-radius: var(--r-xs); font-weight: 800; }
+.pet-mentor-primary { margin-left: auto; }
+.pet-mentor-secondary { border-color: var(--sj-border-strong); background: var(--sj-surface-high); color: var(--sj-text-secondary); }
 .pet-mentor-secondary:disabled { opacity: .35; }
-.pet-mentor-level-note { color: #91a0b4; font-size: .69rem; }
+.pet-mentor-level-note { color: var(--sj-text-secondary); font-size: .75rem; }
 .pet-mentor-final-actions { margin-left: auto; display: flex; gap: 9px; }
 .pet-mentor-final-actions .pet-mentor-primary { margin-left: 0; }
 
 .pet-mentor-guide button:focus-visible {
-    outline: 3px solid #f6d18f;
+    outline: 3px solid var(--sj-gold-bright);
     outline-offset: 3px;
 }
 
 
 @media (max-width: 760px) {
-    .ui-modal-card.pet-mentor-modal { width: 100%; max-height: 96dvh; border-radius: 15px; }
+    .ui-modal-card.pet-mentor-modal { width: 100%; max-height: 96dvh; }
     .pet-mentor-guide { height: min(900px, 92dvh); min-height: 0; }
-    .pet-mentor-hero { grid-template-columns: 96px minmax(0, 1fr) auto; min-height: 145px; gap: 8px; padding: 16px 14px 34px; }
+    .pet-mentor-hero { grid-template-columns: 96px minmax(0, 1fr) auto; min-height: 132px; gap: 8px; padding: 16px 14px 34px; }
     .pet-mentor-portraits { width: 96px; height: 83px; }
     .pet-mentor-portraits img { width: 70px; height: 70px; border-width: 2px; }
     .pet-mentor-portraits img:last-child { right: 0; bottom: 0; width: 59px; height: 59px; transform: none; }
     .pet-mentor-hero-copy p { display: none; }
-    .pet-mentor-kicker { font-size: .57rem; letter-spacing: .09em; }
-    .pet-mentor-hero h2 { font-size: 1.35rem; }
-    .pet-mentor-close { width: 44px; height: 44px; }
-    .pet-mentor-progress { left: 118px; right: 54px; bottom: 10px; }
+    .pet-mentor-kicker { font-size: .6875rem; letter-spacing: .06em; }
+    .pet-mentor-hero h2 { font-size: 1.35rem; overflow-wrap: anywhere; }
+    .pet-mentor-progress { left: 14px; right: 14px; bottom: 10px; }
     .pet-mentor-layout {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -244,15 +234,13 @@
         min-height: 0;
         overflow: hidden;
     }
-    .pet-mentor-curriculum { display: flex; gap: 7px; padding: 10px; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+    .pet-mentor-curriculum { display: flex; gap: 7px; padding: 10px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--sj-border-soft); }
     .pet-mentor-curriculum button { flex: 0 0 150px; grid-template-columns: 29px minmax(0, 1fr); margin: 0; padding: 8px; }
     .pet-mentor-lock { display: none; }
     .pet-mentor-chapter-number { width: 27px; height: 27px; }
     .pet-mentor-lesson { max-height: none; padding: 17px 14px 16px; }
     .pet-mentor-page { min-height: 0; padding: 17px; }
     .pet-mentor-story { min-height: 118px; margin-top: 13px; }
-    .pet-mentor-story::after,
-    .pet-mentor-story.is-finale::after { background: transparent; }
     .pet-mentor-story figcaption { width: 78%; padding: 13px 14px; }
     .pet-mentor-story figcaption > p { display: none; }
     .pet-mentor-actions { flex-wrap: wrap; }
@@ -260,6 +248,24 @@
     .pet-mentor-final-actions { width: 100%; margin-left: 0; }
     .pet-mentor-final-actions button { flex: 1; }
     .pet-mentor-actions > .pet-mentor-primary { margin-left: auto; }
+}
+
+@media (max-width: 375px) {
+    .pet-mentor-hero { grid-template-columns: minmax(0, 1fr) auto; min-height: 112px; }
+    .pet-mentor-portraits { display: none; }
+    .pet-mentor-page { padding: 12px; }
+    .pet-mentor-actions { gap: 6px; }
+    .pet-mentor-actions button { padding-inline: 9px; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+    .pet-mentor-hero { min-height: 80px; grid-template-columns: minmax(0, 1fr) auto; padding: 6px 14px 24px; gap: 8px; }
+    .pet-mentor-portraits, .pet-mentor-hero-copy p, .pet-mentor-kicker { display: none; }
+    .pet-mentor-progress { left: 14px; right: 14px; bottom: 6px; }
+    .pet-mentor-actions { flex-wrap: wrap; }
+    .pet-mentor-curriculum { padding-block: 6px; }
+    .pet-mentor-curriculum button { padding-block: 5px; min-height: 48px; }
+    .pet-mentor-lesson { padding: 12px 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -154,6 +154,19 @@ function quietTiles(run: LiveRun) {
     };
 }
 
+/** The seed playwright.live.config.ts pins (SHINOBIX_QA_CATACOMBS_SEED). */
+const QA_SEED = 'live-e2e-catacombs-6';
+
+/** The tiles of a floor-1 way that a mob could ever catch or see: within two tiles of a road, or in a room a road crosses. */
+function mobsReach(run: LiveRun, road: number[]) {
+    const { width } = catacombsFloors(run.seed)['1'];
+    const rooms = catacombsRoomIds(run.seed, 1);
+    const roads = run.mobs.filter((mob) => mob.floor === 1).flatMap((mob) => mob.path);
+    const watched = new Set(roads.map((tile) => rooms[tile]!).filter((room) => room >= 0));
+    const gap = (a: number, b: number) => Math.abs(a % width - b % width) + Math.abs(Math.floor(a / width) - Math.floor(b / width));
+    return road.filter((tile) => roads.some((at) => gap(at, tile) <= 2) || watched.has(rooms[tile]!));
+}
+
 /** How long one sealed step takes from send to reply, for projecting a run of steps ahead. */
 const STEP_ESTIMATE_MS = 150;
 
@@ -297,8 +310,13 @@ test('three clanmates answer one call and the boss fight opens for all of them',
     let caller: Member | null = null;
     for (const mate of mates) {
         const seen = await stateOf(mate);
+        // A random seed can put both floor-1 bosses behind one corridor that all four mobs patrol, and
+        // then no walk reaches a boss uncaught (about 1 run in 140). The QA server pins a seed whose way
+        // stays out of every mob's reach and room; if the floors change under it, fail here, not by chance.
+        expect(seen.seed, 'playwright.live.config.ts pins SHINOBIX_QA_CATACOMBS_SEED').toBe(QA_SEED);
         const bosses = Object.values(seen.bosses).filter((boss) => boss.floor === 1);
         const safest = bosses.map((boss) => ({ tile: boss.tile, cost: plan(seen, boss.tile).cost })).sort((a, b) => a.cost - b.cost)[0]!;
+        expect(mobsReach(seen, plan(seen, safest.tile).road), `seed ${QA_SEED} no longer gives a mob-free way to a boss: pick another`).toEqual([]);
         if (!await walkTo(request, mate, seen, safest.tile)) continue;
         await catacombs(request, mate, 'boss', { runId: seen.id, action: 'call' });
         caller = mate;

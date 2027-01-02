@@ -48,7 +48,8 @@ test("Supporter activation and a shard purchase wait for their own saved result"
     await expect(shop.getByRole("button", { name: "Shinobi Supporter is already active" })).toBeDisabled();
 
     const pack = shop.getByRole("button", { name: /^Buy 35 Fate Shards/ });
-    await expect(pack).toContainText("Price at checkout");
+    // No local quote: the tile shows the reference amount, marked as an estimate.
+    await expect(pack).toContainText("about $5 USD");
     await pack.click();
     await expect(check).toBeVisible();
     expect(baskets).toEqual([SUBSCRIPTION_ID, "shards-35"]);

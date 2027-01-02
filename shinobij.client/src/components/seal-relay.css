@@ -9,10 +9,17 @@
 .seal-relay input { background:#111113; width:10em; letter-spacing:.06em; font-size:16px; box-sizing:border-box; }
 .seal-relay > p:first-of-type strong { user-select:all; color:var(--exp-accent); letter-spacing:.1em; }
 .seal-relay-signs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
-.seal-relay-signs button { min-width:0; padding:5px 0; margin:3px 0 8px; font:clamp(12px,3.4vw,15px)/1.35 'Source Sans 3',sans-serif; }
+.seal-relay-signs button { min-width:0; padding:5px 0; margin:3px 0 8px; font:clamp(12px,3.4vw,15px)/1.35 'SJ Sans',sans-serif; }
 .seal-relay-signs button img { display:block; margin:0 auto 2px; width:min(80%,40px); height:auto; }
 .seal-relay-signs button[aria-pressed=true] { background:#7c2d23; border-color:#d0ac72; }
-.trail-party { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 10px; background:#171514; border-left:2px solid #b8975a; color:#eadfca; font:15px/1.35 'Source Sans 3',sans-serif; text-align:left; }
+.seal-relay .seal-relay-answer { padding-top:10px; border-top:1px solid #756246; }
+.seal-relay .seal-relay-answer strong { color:#aadfd6; }
+.seal-relay-signs button[data-received=true] { position:relative; background:#16433d; border:2px solid #a3f0db; padding-block:4px; }
+.seal-relay-signs button[data-received=true]::before {
+    content:''; position:absolute; left:50%; transform:translateX(-50%); top:-2px;
+    border:7px solid transparent; border-top:8px solid #a3f0db;
+}
+.trail-party { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 10px; background:#171514; border-left:2px solid #b8975a; color:#eadfca; font:15px/1.35 'SJ Sans',sans-serif; text-align:left; }
 .trail-party > div { flex:1 1 11em; overflow-wrap:anywhere; }
 .trail-party strong { color:#e3c28c; margin-right:4px; }
 .trail-party b { display:inline-block; margin-left:6px; padding:0 5px; background:#7c2d23; color:#fff4de; }

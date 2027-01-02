@@ -145,7 +145,7 @@ function TowerReadyRoomInvitations({
                 <summary>
                     <span>Other squad invitations</span>
                     <small>Leave this room before accepting another squad.</small>
-                    <b aria-label={`${invitations.length} invitation${invitations.length === 1 ? "" : "s"}`}>{invitations.length}</b>
+                    <b>{invitations.length}</b>
                 </summary>
                 {cards}
             </details>
@@ -159,7 +159,7 @@ function TowerReadyRoomInvitations({
                     <span>Join a waiting squad</span>
                     <h3 id="tower-ready-room-invitations-title">Incoming invitations</h3>
                 </div>
-                <b aria-label={`${invitations.length} invitation${invitations.length === 1 ? "" : "s"}`}>{invitations.length}</b>
+                <b>{invitations.length}</b>
             </header>
             {cards}
         </section>
@@ -663,7 +663,7 @@ export function TowerReadyRoomPanel({
                             <span>Squad assembly</span>
                             <h3 id="tower-ready-room-squad-title" ref={activeRoomHeadingRef} tabIndex={-1}>Your Tower squad</h3>
                         </div>
-                        <span className="tower-ready-room-capacity" aria-label={`${party.members.length} of ${party.sizeRequirements.max} squad slots filled`}>
+                        <span className="tower-ready-room-capacity">
                             <strong>{party.members.length}</strong>/{party.sizeRequirements.max} <small>slots</small>
                         </span>
                     </header>

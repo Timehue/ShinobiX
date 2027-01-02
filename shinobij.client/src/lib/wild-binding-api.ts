@@ -28,6 +28,12 @@ export type WildBindingView = {
     /** Seals that failed in this fight; each raises the next seal's odds. */
     failedAttempts?: number;
     loanerPet?: Pet;
+    /** What a win pays the companion that is out now. */
+    winPreview?: import('../../../shared/first-pact-experience').JourneyExperience;
+    /** Road party fights: what a win pays each companion, by its id in the battle. A
+     *  reserve shows its share if it came in now. One at its training limit is left out. */
+    winPreviews?: Record<string, import('../../../shared/first-pact-experience').JourneyExperience>;
+    training?: import('../../../shared/first-pact-journey').JourneyWildTraining;
     seals: WildSealView[];
 };
 
@@ -48,7 +54,10 @@ export type WildBattleResponse = {
     _saveVersion?: number;
 };
 
-type BindingError = { error: string; retryThrow?: boolean };
+/** `retryThrow`: a seal throw may have reached the server, so keep the same attempt
+ *  id and ask again. `uncertain`: no readable answer came back at all. A request to
+ *  wait or sign in again keeps the throw without being uncertain; a refusal is neither. */
+type BindingError = { error: string; uncertain: boolean; retryThrow?: boolean };
 
 function isPercent(value: number) {
     return Number.isFinite(value) && value >= 0 && value <= 100;
@@ -65,11 +74,11 @@ function hasSeals(wild: WildBindingView) {
         && new Set(wild.seals.map(seal => seal.id)).size === wild.seals.length;
 }
 
-async function post(playerName: string, token: string, action: string, fields: Record<string, unknown> = {}):
+async function post(playerName: string, token: string, action: string, fields: Record<string, unknown> = {}, checked = true):
     Promise<WildBattleResponse | BindingError> {
-    const unconfirmed = action === 'capture'
-        ? { error: 'The throw is unconfirmed. Retry the same seal to check the result.', retryThrow: true }
-        : { error: 'The wild encounter could not be reached. Try again.' };
+    const unconfirmed: BindingError = action === 'capture'
+        ? { error: 'The throw is unconfirmed. Retry the same seal to check the result.', uncertain: true, retryThrow: true }
+        : { error: 'The wild encounter could not be reached. Try again.', uncertain: false };
     try {
         const response = await fetch('/api/pet/wild-binding', {
             method: 'POST', signal: AbortSignal.timeout(30_000),
@@ -81,14 +90,16 @@ async function post(playerName: string, token: string, action: string, fields: R
             // A retry may be throttled or need a new session after the first throw committed.
             // Keep the original attempt id until the server confirms the spend or refuses the action.
             if (action === 'capture' && response.status === 401) {
-                return { ...unconfirmed, error: 'Sign in again, then retry the same seal to check the throw.' };
+                return { ...unconfirmed, uncertain: false, error: 'Sign in again, then retry the same seal to check the throw.' };
             }
             if (action === 'capture' && (response.status === 425 || response.status === 429)) {
-                return { ...unconfirmed, error: 'Wait a moment, then retry the same seal to check the throw.' };
+                return { ...unconfirmed, uncertain: false, error: 'Wait a moment, then retry the same seal to check the throw.' };
             }
             if (response.status === 408 || response.status >= 500) return unconfirmed;
-            return typeof data?.error === 'string' && data.error ? { error: data.error } : unconfirmed;
+            return typeof data?.error === 'string' && data.error ? { error: data.error, uncertain: false } : unconfirmed;
         }
+        // Only asked whether the battle exists: the reply itself is never drawn.
+        if (!checked) return data?.ok === true ? data : unconfirmed;
         if (data?.ok !== true || !hasBattle(data, token)) return unconfirmed;
         const capture = data.capture;
         if (data.character != null || capture != null || action === 'capture') {
@@ -119,6 +130,13 @@ async function post(playerName: string, token: string, action: string, fields: R
 
 export const startWildBattle = (playerName: string, token: string, petId: string) =>
     post(playerName, token, 'start', { petId });
+
+/** Reads an open battle. Unlike start, it can never begin one. */
+export const readWildBattle = (playerName: string, token: string) =>
+    post(playerName, token, 'state');
+
+/** Whether this encounter's fight has begun. A reload keeps the encounter either way. */
+export const wildBattleOpen = async (playerName: string, token: string) => !('error' in await post(playerName, token, 'state', {}, false));
 
 export const turnWildBattle = (playerName: string, token: string, commands: ShowdownCommand[], expectedRound: number, pendingAttemptId?: string) =>
     post(playerName, token, 'turn', { commands, expectedRound, pendingAttemptId });

@@ -33,10 +33,11 @@ export function dungeonProbeFailureMessage(error: unknown): string {
 }
 
 import { rememberTrail } from './trail-invite';
+import { medallionName } from '../../../shared/model-medallions';
 
-export async function mutateDungeonRunServer(playerName: string, action: 'start' | 'settle' | 'abandon', token = '', presentationEventId?: string, relayCode?: string): Promise<{ character: Character; token: string; _saveVersion: number; alreadyApplied: boolean; gearDropItemId?: string }> {
+export async function mutateDungeonRunServer(playerName: string, action: 'start' | 'settle' | 'abandon', token = '', presentationEventId?: string, relayCode?: string): Promise<{ character: Character; token: string; _saveVersion: number; alreadyApplied: boolean; gearDropItemId?: string; medallion?: string }> {
     const response = await fetch('/api/dungeon/run', { method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerName, action, token, relayCode, ...(action === 'start' && presentationEventId ? { presentationEventId } : {}) }) });
-    const data = await response.json().catch(() => null) as { ok?: boolean; character?: Character; token?: string; error?: string; alreadyApplied?: boolean; _saveVersion?: number; gearDrop?: { itemId?: string } } | null;
+    const data = await response.json().catch(() => null) as { ok?: boolean; character?: Character; token?: string; error?: string; alreadyApplied?: boolean; _saveVersion?: number; gearDrop?: { itemId?: string }; medallionId?: string } | null;
     if (!response.ok || !data || data.ok !== true || data.error || !hasPlayerSave(data, playerName) || data._saveVersion < 1
         || (data.alreadyApplied !== undefined && typeof data.alreadyApplied !== 'boolean')
         || typeof data.token !== 'string' || !data.token.trim()
@@ -48,7 +49,9 @@ export async function mutateDungeonRunServer(playerName: string, action: 'start'
     // invitation reserved a seat with this code.
     if (action === 'start' && relayCode && !data.alreadyApplied) rememberTrail('dungeon', playerName, relayCode);
     const gearDropItemId = typeof data.gearDrop?.itemId === 'string' && data.gearDrop.itemId ? data.gearDrop.itemId : undefined;
-    return { character: data.character, token: data.token, _saveVersion: data._saveVersion, alreadyApplied: data.alreadyApplied === true, ...(gearDropItemId ? { gearDropItemId } : {}) };
+    const medallion = medallionName(data.medallionId);
+    return { character: data.character, token: data.token, _saveVersion: data._saveVersion, alreadyApplied: data.alreadyApplied === true,
+        ...(gearDropItemId ? { gearDropItemId } : {}), ...(medallion ? { medallion } : {}) };
 }
 
 type DungeonProbeResult = {

@@ -58,14 +58,14 @@ function AssetDetails({ asset }: { asset: ExchangeAsset }) {
 type Props = { character: Character; onVersionedCharacter: VersionedCharacterCommit; setCreatorItems: Dispatch<SetStateAction<GameItem[]>>; onBack: () => void; onNavigate: (screen: Screen) => void };
 type Tab = 'browse' | 'sell' | 'listings' | 'activity';
 type ReadinessView = { kind: 'idle' | 'checking' | 'error'; message?: string } | { kind: 'result'; value: ExchangePurchaseReadiness };
-export function SunscarExchange({ character, onVersionedCharacter, setCreatorItems, onBack, onNavigate }: Props) {
+export function SunscarExchange({ character, onVersionedCharacter, setCreatorItems, onBack, onNavigate, fromFirstPact }: Props & {fromFirstPact?:boolean}) {
     const [returnContext] = useState(() => peekExchangeReturnContext(character.name));
     const [snapshot, setSnapshot] = useState<ExchangeSnapshot | null>(null);
     const [tab, setTab] = useState<Tab>('browse');
-    const [category, setCategory] = useState<ExchangeCategory>(returnContext?.market.category ?? 'all');
+    const [category, setCategory] = useState<ExchangeCategory>(returnContext?.market.category ?? (fromFirstPact?'pets':'all'));
     const [search, setSearch] = useState(returnContext?.market.search ?? '');
     const [rarity, setRarity] = useState(returnContext?.market.rarity ?? 'all');
-    const [currencyFilter, setCurrencyFilter] = useState<ExchangeCurrency | 'all'>(returnContext?.market.currency ?? 'all');
+    const [currencyFilter, setCurrencyFilter] = useState<ExchangeCurrency | 'all'>(returnContext?.market.currency ?? (fromFirstPact?'ryo':'all'));
     const [sort, setSort] = useState(returnContext?.market.sort ?? 'newest');
     const [affordable, setAffordable] = useState(returnContext?.market.affordable ?? false);
     const [page, setPage] = useState(returnContext?.market.page ?? 1);
@@ -407,10 +407,10 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
 
     return <div className="sx-hall sx-refined">
         <header className="sx-hero" style={{ backgroundImage: `linear-gradient(90deg, #090f16ef, #090f1660 60%, #090f1610), linear-gradient(0deg, var(--sj-background), transparent 70%), url(${exchangeArt})` }}>
-            <button className="sx-back" onClick={onBack}>← Sunscar Festival</button>
+            <button className="sx-back" onClick={onBack}>← {fromFirstPact?'First Pact':'Sunscar Festival'}</button>
             <div className="sx-hero-copy"><span className="sx-eyebrow">SUNSCAR / THE TRADING QUARTER</span><h1>Sunscar <em>Exchange</em></h1><p>A new chapter for every treasure.</p></div>
             <div className="sx-hero-footer"><span>Player marketplace</span><span>Free to list · {EXCHANGE_FEE_PERCENT}% fee on sales</span></div>
-            <div className="sx-wallet" aria-label="Your balances"><span>YOUR PURSE</span><div><strong>{money(balance)} <small>ryo</small></strong><strong className="sx-shard-balance">{money(shardBalance)} <small>Fate Shards</small></strong></div></div>
+            <div className="sx-wallet"><span>YOUR PURSE</span><div><strong>{money(balance)} <small>ryo</small></strong><strong className="sx-shard-balance">{money(shardBalance)} <small>Fate Shards</small></strong></div></div>
         </header>
         <nav className="sx-tabs" aria-label="Exchange sections">{([['browse', 'Browse market'], ['sell', 'Sell an asset'], ['listings', `My listings (${mine.length})`], ['activity', 'Trade history']] as const).map(([id, name]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); resetFilters(); }}>{name}</button>)}<button className="sx-refresh" aria-label={busy ? 'Updating Exchange' : 'Refresh Exchange'} onClick={() => void run(pendingRequest ?? { action: 'browse' })} disabled={busy}>↻ <span>{busy ? 'Updating…' : 'Refresh'}</span></button></nav>
         {error && <div className="sx-message sx-error" role="alert">{error}<button onClick={() => void run(pendingRequest ?? { action: 'browse' })} disabled={busy}>{pendingRequest ? 'Retry saved trade' : 'Try again'}</button></div>}

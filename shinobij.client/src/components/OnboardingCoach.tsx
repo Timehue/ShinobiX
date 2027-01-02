@@ -30,7 +30,7 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useBodyScrollLock } from "../lib/useBodyScrollLock";
+import { Modal } from "./ui/Modal";
 import { observeServerDeadline } from "../lib/server-clock";
 import { useLiveVitals } from "../lib/idle-vitals-store";
 import {
@@ -82,25 +82,6 @@ function TutorialCompanionModel({
     );
 }
 
-const overlayStyle: React.CSSProperties = {
-    position: "fixed",
-    inset: 0,
-    background: "rgba(0,0,0,0.72)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 9000,
-    padding: 16,
-};
-
-const cardStyle: React.CSSProperties = {
-    maxWidth: 460,
-    width: "100%",
-    maxHeight: "86vh",
-    overflowY: "auto",
-    textAlign: "center",
-};
-
 // Fixed anchor for the talking-companion banner. Centered like the old pill
 // bar (the left edge belongs to the desktop profile rail, z 10000 > our 9000);
 // index.css's `.onboarding-coach-banner` mobile override lifts `bottom` above
@@ -121,16 +102,6 @@ const trailChipWrapStyle: React.CSSProperties = {
     ...guideWrapStyle,
     width: "max-content",
     maxWidth: "calc(100% - 16px)",
-};
-
-const skipStyle: React.CSSProperties = {
-    background: "none",
-    border: "none",
-    color: "#9ca3af",
-    textDecoration: "underline",
-    cursor: "pointer",
-    fontSize: 12,
-    marginLeft: "auto",
 };
 
 export function OnboardingCoach({
@@ -264,7 +235,6 @@ export function OnboardingCoach({
     // checkout button sits below the fold on a phone, and locking scroll here would put
     // the one recovery action out of reach.
     const sparKnockedOut = character.hospitalized === true || character.hp <= 0;
-    useBodyScrollLock(confirmingSkip || (step === "academySpar" && !sparKnockedOut));
 
     // The first 15-minute training usually finishes mid-tutorial, and nothing
     // said so until the field journal after the Academy. Flip a flag when the
@@ -607,12 +577,17 @@ export function OnboardingCoach({
     const talking = bannerText !== null && typedCount < bannerText.length;
 
     if (confirmingSkip) {
-        return createPortal(
-            <div style={overlayStyle} role="dialog" aria-modal="true" aria-labelledby="skip-academy-title"
-                onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); dismissSkip(); } }}>
-                <div className="card" style={{ ...cardStyle, maxWidth: 380 }}>
-                    <h2 id="skip-academy-title" style={{ marginTop: 0 }}>Skip the Academy tutorial?</h2>
-                    <p style={{ lineHeight: 1.5, color: "var(--slate-300)" }}>
+        // The window can always be closed, even while the choice saves: a
+        // stalled save must not trap the player. Closing does not cancel a
+        // choice already sent, and a refused save is reported either here or,
+        // once the window is closed, in an alert.
+        return (
+            <Modal key="skip" open bare disableBackdropClose
+                className="academy-choice academy-choice--skip" ariaLabelledBy="academy-skip-title"
+                ariaDescribedBy="academy-skip-cost" onClose={dismissSkip}>
+                <div className="card">
+                    <h2 id="academy-skip-title">Skip the Academy tutorial?</h2>
+                    <p id="academy-skip-cost">
                         {skipBusy ? "Your choice has been sent. Closing this window won't cancel it." : <>
                             You can&apos;t restart the tutorial.
                             {!character.academyTrialClaimed && " You give up the Academy Trial's ryo."}
@@ -620,15 +595,14 @@ export function OnboardingCoach({
                         </>}
                     </p>
                     {skipError && <p role="alert">{skipError}</p>}
-                    <button type="button" autoFocus className="start-primary-btn" style={{ width: "100%" }} onClick={dismissSkip}>
+                    <button type="button" className="start-primary-btn" onClick={dismissSkip}>
                         {skipBusy ? "Close" : "Keep going"}
                     </button>
-                    <button disabled={skipBusy || logbookBusy} style={{ ...skipStyle, marginLeft: 0, marginTop: 10, display: "inline-block" }} onClick={() => { void doSkip(); }}>
+                    <button disabled={skipBusy || logbookBusy} className="academy-choice-skip" onClick={() => { void doSkip(); }}>
                         {skipBusy || logbookBusy ? "Saving…" : "Yes, skip the tutorial"}
                     </button>
                 </div>
-            </div>,
-            document.body,
+            </Modal>
         );
     }
 
@@ -816,9 +790,11 @@ export function OnboardingCoach({
                 <button className="start-primary-btn" onClick={() => setScreen("hospital")}>Go to Hospital</button>
             ));
         }
-        return createPortal(
-            <div style={overlayStyle}>
-                <div className="card" style={cardStyle}>
+        return (
+            <Modal key="spar" open bare disableBackdropClose disableEscapeClose
+                className="academy-choice" ariaLabelledBy="academy-trial-title"
+                ariaDescribedBy="academy-trial-instructions" onClose={requestSkip}>
+                <div className="card">
                     {guideArt && guidePet && (
                         <TutorialCompanionModel
                             fallbackSrc={guideArt}
@@ -829,32 +805,30 @@ export function OnboardingCoach({
                     <div style={{ color: "var(--gold)", fontWeight: 800, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 8 }}>
                         {guideProgressLabel}
                     </div>
-                    <h2 style={{ marginTop: 0 }}>The Resonance Trial</h2>
+                    <h2 id="academy-trial-title">The Resonance Trial</h2>
                     {/* Kept short: the fight's own guide teaches Move, jutsu and
                         targeting at the moment each one is needed. */}
                     {/* No stat-point detour here any more: the spar is now the
                         first coach beat, and the dummy is tuned for a fresh
                         level-1 kit. Points are pointed out on the Profile beat. */}
-                    <p style={{ lineHeight: 1.5 }}>
+                    <p id="academy-trial-instructions">
                         Knock the training dummy&apos;s <strong>HP</strong> to zero.
                         I&apos;ll show you each move as we go. <em>“{vow.quote}”</em>
                     </p>
                     <button
                         className="start-primary-btn academy-click-target"
                         data-academy-hint="Next · begin trial"
-                        style={{ width: "100%" }}
                         disabled={sparBusy}
                         aria-busy={sparBusy}
                         onClick={beginSpar}
                     >
                         {sparBusy ? "Starting trial…" : "Begin the Resonance Trial"}
                     </button>
-                    <button disabled={sparBusy} style={{ ...skipStyle, marginLeft: 0, marginTop: 10, display: "inline-block" }} onClick={requestSkip}>
+                    <button disabled={sparBusy} className="academy-choice-skip" onClick={requestSkip}>
                         Skip tutorial
                     </button>
                 </div>
-            </div>,
-            document.body,
+            </Modal>
         );
     }
 

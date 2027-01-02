@@ -44,6 +44,13 @@ test("delayed and missing premium art keep shard counts and stable tile sizes", 
     const runtime = await installUiAuditRuntime(page);
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/tebex/catalogue", async route => {
+        await gate;
+        await route.fulfill({ json: { prices: [
+            { packageId: "shards-35", amount: 4.25, currency: "EUR" },
+            { packageId: "shinobi-supporter", amount: 12.5, currency: "EUR" },
+        ] } });
+    });
     await page.route(/\/shards-35(?:-[\w-]+)?\.webp(?:\?.*)?$/, async route => {
         // The dev server also uses this URL for the module exporting the image path.
         if (route.request().resourceType() !== "image") return route.fallback();
@@ -53,7 +60,9 @@ test("delayed and missing premium art keep shard counts and stable tile sizes", 
     await page.route(/\/shards-155(?:-[\w-]+)?\.webp(?:\?.*)?$/, route =>
         route.request().resourceType() === "image" ? route.abort("failed") : route.fallback());
 
-    const tile = page.getByRole("button", { name: /^Buy 35 Fate Shards/ }).locator(".premium-offer-painting");
+    const pack = page.getByRole("button", { name: /^Buy 35 Fate Shards/ });
+    const supporter = page.getByRole("button", { name: /^Subscribe to Shinobi Supporter/ });
+    const tile = pack.locator(".premium-offer-painting");
     const measure = () => tile.evaluate(el => {
         const { width, height } = el.getBoundingClientRect();
         return { width, height };
@@ -61,6 +70,15 @@ test("delayed and missing premium art keep shard counts and stable tile sizes", 
     let before: Awaited<ReturnType<typeof measure>>;
     try {
         await expectUiAuditBoot(page, runtime, "premiumShop");
+        await expect(page.locator(".central-destination-back")).toHaveAccessibleName("Back");
+        for (const [button, title, suffix] of [
+            [pack, "Buy 35 Fate Shards", ""],
+            [supporter, "Subscribe to Shinobi Supporter", " per month"],
+        ] as const) {
+            const estimate = (await button.locator(":scope > span:last-child").innerText()).replace(" / month", "");
+            expect(estimate).toMatch(/^about \$[\d.]+ USD$/);
+            await expect(button).toHaveAccessibleName(`${title} for ${estimate}${suffix}`);
+        }
         await tile.scrollIntoViewIfNeeded();
         await expect(tile).toContainText("35 Fate Shards");
         await expect.poll(() => tile.locator("img").evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(0);
@@ -75,6 +93,14 @@ test("delayed and missing premium art keep shard counts and stable tile sizes", 
         release();
     }
     await decoded(tile.locator("img"));
+    const [packPrice, monthlyPrice] = await page.evaluate(() => {
+        const format = new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR" });
+        return [format.format(4.25), format.format(12.5)];
+    });
+    await expect(pack).toHaveAccessibleName(`Buy 35 Fate Shards for ${packPrice}`);
+    await expect(pack.locator(":scope > span:last-child")).toHaveText(packPrice);
+    await expect(supporter).toHaveAccessibleName(`Subscribe to Shinobi Supporter for ${monthlyPrice} per month`);
+    await expect(supporter.locator(":scope > span:last-child")).toHaveText(`${monthlyPrice} / month`);
     const after = await measure();
     expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
     expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);

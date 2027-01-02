@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { COMBAT_COVER_SELECTOR, combatCoverPresent, isCoveredByCombat, subscribeCombatCover } from "./combat-cover";
+import { afterCombat, COMBAT_COVER_SELECTOR, combatCoverPresent, isCoveredByCombat, subscribeCombatCover } from "./combat-cover";
 
 test("the cover selector names the fight boundary exactly as CombatInstance renders it", () => {
     assert.equal(COMBAT_COVER_SELECTOR, "body > .combat-instance");
@@ -25,4 +25,26 @@ test("without a document (node, SSR) nothing is covered and subscribing is harml
     assert.equal(typeof off, "function");
     off();
     assert.equal(calls, 0);
+});
+
+test("afterCombat runs at once with no fight up, and otherwise waits for the player to leave its result", () => {
+    let ran = 0;
+    afterCombat(() => { ran++; });
+    assert.equal(ran, 1);
+
+    let covered = true, changed = () => {};
+    const globals = globalThis as Record<string, unknown>;
+    globals.document = { body: {}, querySelector: () => (covered ? {} : null) };
+    globals.MutationObserver = class { constructor(run: () => void) { changed = run; } observe() {} };
+    try {
+        afterCombat(() => { ran++; });
+        assert.equal(ran, 1, "the result is still on screen");
+        covered = false; changed();
+        assert.equal(ran, 2);
+        covered = true; changed(); covered = false; changed();
+        assert.equal(ran, 2, "a later fight does not run it again");
+    } finally {
+        delete globals.document;
+        delete globals.MutationObserver;
+    }
 });

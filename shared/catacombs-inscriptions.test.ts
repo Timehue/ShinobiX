@@ -2,7 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { catacombsBoard, catacombsFloorFromBoard } from './catacombs.js';
 import { catacombsBossTiles, CATACOMBS_BOSSES_PER_FLOOR } from './catacombs-boss.js';
-import { stairBearing, stairCipher, stairLeg } from './catacombs-inscriptions.js';
+import { STAIR_SIGNS, stairBearing, stairCipher, stairLeg, stairRuleFits, type StairSign } from './catacombs-inscriptions.js';
+
+test('every floor needs both rubbings and every tablet order can be deduced exactly once', () => {
+    function permutations(signs: readonly StairSign[]): StairSign[][] {
+        return signs.length ? signs.flatMap(s => permutations(signs.filter(x => x !== s)).map(rest => [s, ...rest])) : [[]];
+    }
+    const orders = permutations(STAIR_SIGNS);
+    for (let floor = 1; floor <= 5; floor++) {
+        const seen = new Set<string>();
+        for (let n = 0; n < 1000 && seen.size < orders.length; n++) {
+            const { clues, order } = stairCipher('tablets-' + n, floor, [12, 21, 45])!;
+            if (seen.has(order.join())) continue;
+            seen.add(order.join());
+            const rules = clues.flatMap(clue => clue.rules);
+            const matching = (set: typeof rules) => orders.filter(row => set.every(rule => stairRuleFits(rule, row)));
+            assert.deepEqual(matching(rules), [order]);
+            for (const rule of rules) assert.ok(matching(rules.filter(r => r !== rule)).length > 1);
+        }
+        assert.equal(seen.size, 24);
+    }
+});
 
 test('all floors give the party distinct stairs and the same four unique signs', () => {
     for (let seed = 0; seed < 100; seed++) for (let floor = 1; floor <= 5; floor++) {

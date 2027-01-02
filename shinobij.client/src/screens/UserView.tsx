@@ -37,6 +37,7 @@ import { petVisualVariantClass } from "../lib/pet-visual-variant";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { GameArtIcon } from "../components/GameArtIcon";
 import { achievementBadgeSrc } from "../lib/achievement-badge";
+import { AchievementDialog } from "../components/AchievementDialog";
 import { artBackdropStyle } from "../lib/card-art-backdrop";
 import "../styles/art-backdrop.css";
 
@@ -95,13 +96,7 @@ export function UserView({
     const [followBusy, setFollowBusy] = useState(false);
     const [followError, setFollowError] = useState<string | null>(null);
     const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
-
-    useEffect(() => {
-        if (!selectedAchievement) return;
-        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedAchievement(null); };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [selectedAchievement]);
+    const achievementTrigger = useRef<HTMLButtonElement>(null);
 
     const [following, setFollowing] = useState<string[]>([]);
     const [challengeBusy, setChallengeBusy] = useState(false);
@@ -370,8 +365,12 @@ export function UserView({
                                             key={a.id}
                                             type="button"
                                             className={classes}
-                                            onClick={() => setSelectedAchievement(a)}
-                                            title={`${a.name}: click for details`}
+                                            aria-haspopup="dialog"
+                                            onClick={event => {
+                                                achievementTrigger.current = event.currentTarget;
+                                                setSelectedAchievement(a);
+                                            }}
+                                            title={`View ${a.name} details`}
                                         >
                                             <div className="achievement-icon">
                                                 {/* The image guard retries a failed badge; if the retry
@@ -399,41 +398,12 @@ export function UserView({
             </div>
 
             {selectedAchievement && (
-                <div className="achievement-detail-overlay" onClick={() => setSelectedAchievement(null)}>
-                    <div
-                        className={`achievement-detail-card ${selectedAchievement.hidden ? "is-secret" : ""}`}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <button
-                            className="achievement-detail-close"
-                            type="button"
-                            onClick={() => setSelectedAchievement(null)}
-                            aria-label="Close"
-                        >×</button>
-                        <div className="achievement-detail-badge">
-                            <img
-                                src={achievementBadgeSrc(selectedAchievement.id)}
-                                alt=""
-                                onLoad={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = ""; }}
-                                onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }}
-                            />
-                            <GameArtIcon className="achievement-detail-fallback" kind="crown" size={90} />
-                        </div>
-                        <p className="achievement-detail-category">
-                            {selectedAchievement.hidden ? "Secret · " : ""}{selectedAchievement.category}
-                        </p>
-                        <h2 className="achievement-detail-name">{selectedAchievement.name}</h2>
-                        <p className="achievement-detail-desc">{selectedAchievement.desc}</p>
-                        {(() => {
-                            const at = viewedCharacter.achievementUnlockedAt?.[selectedAchievement.id];
-                            return at ? (
-                                <p className="achievement-detail-date">
-                                    Unlocked {new Date(at).toLocaleString()}
-                                </p>
-                            ) : null;
-                        })()}
-                    </div>
-                </div>
+                <AchievementDialog
+                    achievement={selectedAchievement}
+                    unlockedAt={viewedCharacter.achievementUnlockedAt?.[selectedAchievement.id]}
+                    returnFocusRef={achievementTrigger}
+                    onClose={() => setSelectedAchievement(null)}
+                />
             )}
         </div>
     );

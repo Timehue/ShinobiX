@@ -301,7 +301,11 @@ export function ClanBoss({ character, clanmates, hostLoadout, sharedImages, onRe
                 <div><span>World Pressure</span><strong>{view.sectorState?.pressure ?? 100}%</strong><small>Boss assaults help your clan pressure its sector but do not transfer ownership.</small></div>
             </div>
 
-            <div className="clan-raid-hp" aria-label={`Clan boss health ${clan.pool} of ${clan.poolMax}`}>
+            <div className="clan-raid-hp"
+                role="meter" aria-label={clan.killed ? "Boss defeated" : "Clan boss health"}
+                aria-valuenow={clan.pool} aria-valuemax={clan.poolMax}
+                aria-valuetext={`${clan.pool} of ${clan.poolMax}`}
+            >
                 <div className="bar enemy-bar"><span className={clan.killed ? "is-defeated" : ""} style={{ width: `${hpPct}%` }} /></div>
                 <div className="clan-raid-hp-label"><span>{clan.killed ? "Boss defeated" : "Boss HP · your clan"}</span><span>{clan.pool.toLocaleString()} / {clan.poolMax.toLocaleString()}</span></div>
             </div>

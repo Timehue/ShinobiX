@@ -34,11 +34,12 @@ function FestivalDestination({ children }: { children: ReactNode }) {
     }, []);
     return children;
 }
-export function SunscarFestival({ character, onVersionedCharacter, setCreatorItems, setScreen, ...catalogs }: CaravanCombatCatalogs & {
+export function SunscarFestival({ character, onVersionedCharacter, setCreatorItems, setScreen, fromFirstPact, ...catalogs }: CaravanCombatCatalogs & {
+    fromFirstPact?:boolean;
     character: Character; onVersionedCharacter: VersionedCharacterCommit; setCreatorItems: Dispatch<SetStateAction<GameItem[]>>;
     setScreen: (screen: Screen) => void;
 }) {
-    const [mode, setMode] = useState<'hub' | 'rally' | 'caravan' | 'exchange'>(() => peekExchangeReturnContext(character.name) ? 'exchange' : 'hub');
+    const [mode, setMode] = useState<'hub' | 'rally' | 'caravan' | 'exchange'>(() => fromFirstPact || peekExchangeReturnContext(character.name) ? 'exchange' : 'hub');
     const hubPosition = useRef<{ document: number; center: number; selector: string } | null>(null);
     function openDestination(destination: 'rally' | 'caravan' | 'exchange') {
         hubPosition.current = {
@@ -90,7 +91,8 @@ export function SunscarFestival({ character, onVersionedCharacter, setCreatorIte
             setBrokerLog(res.reward.label + '. ' + describeReward(res.reward) + '.');
         } finally { bmBusyRef.current = false; setBmBusy(false); }
     }
-    if (mode === 'exchange') return <FestivalDestination key="exchange"><SunscarExchange key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} setCreatorItems={setCreatorItems} onNavigate={setScreen} onBack={() => setMode('hub')}/></FestivalDestination>;
+    if (mode === 'exchange') return <FestivalDestination key="exchange"><SunscarExchange key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} setCreatorItems={setCreatorItems} onNavigate={setScreen}
+        fromFirstPact={fromFirstPact} onBack={() => fromFirstPact?setScreen('firstPact'):setMode('hub')}/></FestivalDestination>;
     if (mode === 'rally' || mode === 'caravan') return <Suspense fallback={<div className="sunscar-mode sunscar-loading" role="status">Opening the festival grounds…</div>}><FestivalDestination key={mode}>{mode === 'rally'
         ? <PetRally key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} onBack={() => setMode('hub')}/>
         : <CaravanRun {...catalogs} key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} onBack={() => setMode('hub')}/>}</FestivalDestination></Suspense>;
@@ -105,7 +107,7 @@ export function SunscarFestival({ character, onVersionedCharacter, setCreatorIte
             <span className="sunscar-location">The Land of Wind / Sector 54</span>
             <div className="sunscar-hero-copy"><p className="sunscar-eyebrow">Cactus Flats</p><h1><GameLettering text="Sunscar Festival" /></h1><p>Where the desert gathers.</p><span>Race beneath the pennants. Find your fortune beyond the dunes.</span></div>
         </header>
-        <div className="sunscar-daily-ledger" aria-label="Today at Sunscar"><span><small>Grand Prix</small><strong>{rallyActive ? 'In progress' : rallyUsed ? 'Complete for today' : 'Entry available'}</strong></span><span><small>Caravan</small><strong>{caravanActive ? 'On the road' : caravanUsed ? 'Complete for today' : 'Departure available'}</strong></span><span><small>Race practice</small><strong>Always open</strong></span></div>
+        <div className="sunscar-daily-ledger" role="group" aria-label="Today at Sunscar"><span><small>Grand Prix</small><strong>{rallyActive ? 'In progress' : rallyUsed ? 'Complete for today' : 'Entry available'}</strong></span><span><small>Caravan</small><strong>{caravanActive ? 'On the road' : caravanUsed ? 'Complete for today' : 'Departure available'}</strong></span><span><small>Race practice</small><strong>Always open</strong></span></div>
         <div className="sunscar-hub-heading"><p className="sunscar-eyebrow">Beyond the gates</p><h2>Choose your adventure</h2></div>
         <div className="sunscar-attractions">
             <section className="sunscar-attraction sunscar-attraction-rally sunscar-poster"><div className="sunscar-attraction-art sunscar-poster-art"><img src={festBg} className="sunscar-racing-art" alt="The racing court beneath Sunscar’s pennants"/></div><div className="sunscar-attraction-copy sunscar-poster-copy">

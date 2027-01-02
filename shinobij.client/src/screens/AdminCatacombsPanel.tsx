@@ -4,6 +4,7 @@
  * Closing stops new parties and new runs. A run already open plays to its end.
  */
 import { useCallback, useEffect } from "react";
+import { gameConfirm } from "../components/GameAlert";
 import { useAdminView } from "../lib/use-admin-view";
 
 type View = {
@@ -31,7 +32,7 @@ function timeLeft(ms: number) {
 
 export function AdminCatacombsPanel({ adminPw, canSwitch }: { adminPw: string; canSwitch: boolean }) {
     const { request, view, busy, message } = useAdminView<View>(adminPw, canSwitch ? "manage" : "view");
-    const load = useCallback((closed?: boolean) => {
+    const load = useCallback((closed?: boolean, confirm?: (signal: AbortSignal) => Promise<boolean>) => {
         if (!adminPw || (closed !== undefined && !canSwitch)) return;
         return request(async signal => {
             const headers = { "Content-Type": "application/json", "x-admin-password": adminPw };
@@ -43,14 +44,17 @@ export function AdminCatacombsPanel({ adminPw, canSwitch }: { adminPw: string; c
                 throw new Error("Invalid Catacombs status.");
             }
             return data;
-        }, closed === undefined ? "" : closed ? "Closed to new runs." : "Open to new runs.");
+        }, closed === undefined ? "" : closed ? "Closed to new runs." : "Open to new runs.", confirm);
     }, [adminPw, canSwitch, request]);
     useEffect(() => { void load(); }, [load]);
 
     function toggleRunAdmission() {
         if (!view || !canSwitch || busy) return;
-        const prompt = view.closed ? "Reopen the Catacombs?" : "Close the Catacombs? Open runs play to their end.";
-        if (window.confirm(prompt)) void load(!view.closed);
+        const closed = view.closed;
+        const prompt = closed ? "Reopen the Catacombs?" : "Close the Catacombs? Open runs play to their end.";
+        void load(!closed, signal => gameConfirm(prompt, {
+            title: "Catacombs", confirmLabel: closed ? "Reopen" : "Close mode", danger: !closed, initialFocus: "cancel", signal,
+        }));
     }
 
     return (

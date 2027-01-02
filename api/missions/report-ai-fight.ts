@@ -88,6 +88,14 @@ import { recordWorldCrisisDefense } from '../world-crisis/_state.js';
 import { recordCoastGarrisonWin } from '../coast/_land.js';
 import { recordCoastRematchWin } from '../coast/_rematch.js';
 import { recordTideRunWin } from '../coast/_tide-run.js';
+import { recordMerchantFight } from '../world/_merchant-run.js';
+import { recordSmugglerFight } from '../world/_smuggler-run.js';
+import { recordManhuntFight } from '../world/_manhunt.js';
+import { recordInfilFight } from '../world/_infiltration.js';
+import { recordMessengerFight } from '../world/_sealed-messenger.js';
+import { recordHoldoutFight } from '../world/_bandit-holdout.js';
+import { recordMasterFight } from '../world/_wandering-master.js';
+import { recordWeeklyOpFight } from '../world/_weekly-operation.js';
 import { recordCoastPatrolWin } from '../coast/_patrols.js';
 import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
 import { noteCoastJobActivity } from '../coast/_faction-jobs.js';
@@ -216,7 +224,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // A rematch depot fight is the same: it takes a depot's mark and nothing more.
         const paysReward = aiFightPaysReward(outcome, sealedBattleKind) && !sealedRaidMissionId
             && sealedWorldContext?.kind !== 'coast-garrison' && sealedWorldContext?.kind !== 'coast-rematch'
-            && sealedWorldContext?.kind !== 'tide-run';
+            && sealedWorldContext?.kind !== 'tide-run'
+            // A fight beside the merchant pays nothing itself: the run pays on arrival.
+            && sealedWorldContext?.kind !== 'merchant-run'
+            // Nor does a fight for the road on a smuggler's run: the delivery pays.
+            && sealedWorldContext?.kind !== 'smuggler-run'
+            // Nor does the fight with a hunted deserter: the catch pays.
+            && sealedWorldContext?.kind !== 'manhunt'
+            // Nor does the fight with a cellar sentry: the job pays.
+            && sealedWorldContext?.kind !== 'infiltration'
+            // Nor does a sealed messenger fight: the event pays when it ends.
+            && sealedWorldContext?.kind !== 'messenger'
+            // Nor does a fight at the captain's camp: the week's Operation pays.
+            && sealedWorldContext?.kind !== 'weekly-op'
+            // Nor does a fight at the bandit holdout: the holdout pays when it falls.
+            && sealedWorldContext?.kind !== 'holdout'
+            // Nor does a fight with the Wandering Master: beating him pays, once.
+            && sealedWorldContext?.kind !== 'master';
         const requestedDailyDate = utcDateKey();
         let dailyCounterKey = aiFightDailyCounterKey(playerName, requestedDailyDate);
         // The upgrade gear piece this settle granted, for the result card. Reset
@@ -719,6 +743,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (sealedWorldContext.kind === 'tide-run' && outcome === 'win') {
                     // The chest moves for the player's side, counted once per fight token. Pays nothing.
                     await recordTideRunWin({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken });
+                }
+                if (sealedWorldContext.kind === 'merchant-run') {
+                    // Win or lose, the merchant run hears of it once per fight token: a win beats
+                    // a caravan guard or the bandits, anything else puts the fighter out for that stop.
+                    await recordMerchantFight({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken, won: outcome === 'win' });
+                }
+                if (sealedWorldContext.kind === 'weekly-op') {
+                    // A win puts a guard or the captain down; a loss costs the attempt. Once per fight token.
+                    await recordWeeklyOpFight({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken, won: outcome === 'win' });
+                }
+                if (sealedWorldContext.kind === 'holdout') {
+                    // Win or lose, the holdout hears of it once per fight token.
+                    await recordHoldoutFight({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken, won: outcome === 'win' });
+                }
+                if (sealedWorldContext.kind === 'master') {
+                    // Win or lose, his bout hears of it once per fight token, with the share of that fight's health he had left.
+                    const { hp, maxHp } = settledUsageSession.enemy;
+                    await recordMasterFight({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken, won: outcome === 'win', enemyShare: Number(hp) / Math.max(1, Number(maxHp)) });
+                }
+                if (sealedWorldContext.kind === 'messenger') {
+                    await recordMessengerFight({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken, won: outcome === 'win' });
+                }
+                if (sealedWorldContext.kind === 'infiltration') {
+                    // Win or lose, the job hears of it once per fight token: a win puts the sentry down, a loss ends the job.
+                    await recordInfilFight({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken, won: outcome === 'win' });
+                }
+                if (sealedWorldContext.kind === 'manhunt') {
+                    // Win or lose, the hunt hears of it once per fight token: a win is the catch, a loss lets him run.
+                    await recordManhuntFight({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken, won: outcome === 'win' });
+                }
+                if (sealedWorldContext.kind === 'smuggler-run') {
+                    // Win or lose, the smuggler's run hears of it once per fight token: a win keeps the load whole.
+                    await recordSmugglerFight({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken, won: outcome === 'win' });
                 }
                 if (sealedWorldContext.kind === 'coast-patrol' && outcome === 'win') {
                     // Driven off for the day: the same patrol cannot be fought again until tomorrow.

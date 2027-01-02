@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { BattleResultDialog } from "../../components/BattleResultDialog";
 import type { Character, VersionedCharacterCommit } from '../../types/character';
 import { readableBattle, type SoloPveSession } from '../../lib/solo-pve-api';
 import { MissionArenaFight } from '../../screens/MissionArenaFight';
@@ -53,15 +54,14 @@ export default function VillageCampaignBattle({ character, warId, run, sharedIma
             onExit={onBack} eventLabel='Village War Operation' recordMode='Village War' settleFn={settle} settleOnAnyDone
             renderResult={({ settleState, settleResult, retry }) => {
                 const result = (settleResult as CampaignBattle | undefined)?.warResult;
-                return <div className='battle-ended-overlay'><div className='card battle-ended-card' role="dialog" aria-label="War operation complete">
-                    <h2>War operation complete</h2>
+                return <BattleResultDialog step={settleState} title="War operation complete">
                     {settleState === 'failed' ? <>
                         <p role="alert">The report is unconfirmed. Retry to check the score.</p>
                         <button type="button" onClick={retry}>Retry report</button>
                     </> : <p role="status">{settleState === 'settled' && confirmedWarScore(result)
                         ? `${result.points} supporting War Points recorded.` : 'Reporting the battle…'}</p>}
                     <button type="button" onClick={onBack}>Back to war</button>
-                </div></div>;
+                </BattleResultDialog>;
             }} />;
     }
     if (run.status === 'done') return <div className='summary-box'><h3>Combat complete</h3>

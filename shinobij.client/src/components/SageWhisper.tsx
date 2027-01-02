@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { useNoticeTimeout } from "./useNoticeTimeout";
 import { Modal } from "./ui/Modal";
 import { createPortal } from "react-dom";
 import sageFace from "../assets/wanderers/legacy/wandering-sage.webp";
@@ -14,24 +15,18 @@ function watchHeight(update: () => void) {
     return () => query.removeEventListener("change", update);
 }
 
-export function SageWhisper({ text, kicker = "A whisper on the road", onClose, atlas = false }: {
+export function SageWhisper({ text, kicker = "A whisper on the road", onClose, atlas = false, sector = false }: {
     text: string;
     kicker?: string;
     onClose: () => void;
     atlas?: boolean;
+    sector?: boolean;
 }) {
     const short = useSyncExternalStore(watchHeight, isShort, () => false);
-    const compact = atlas && short;
+    const compact = sector || (atlas && short);
     const [reading, setReading] = useState(false);
     const [read, setRead] = useState(false);
-    const dismiss = useEffectEvent(onClose);
-    // Polling the map must not restart a visible card's countdown. Unopened
-    // portrait notes stay available, including while the player is panning.
-    useEffect(() => {
-        if (compact || reading) return;
-        const timer = setTimeout(() => dismiss(), AUTO_DISMISS_MS);
-        return () => clearTimeout(timer);
-    }, [text, kicker, compact, reading]);
+    // Unopened portrait notes stay available while the player pans the map.
 
     if (compact || reading) {
         return <>
@@ -41,6 +36,7 @@ export function SageWhisper({ text, kicker = "A whisper on the road", onClose, a
                     setReading(true);
                 }}>
                 <img src={sageFace} alt="" width="40" height="40" />
+                {sector && kicker}
                 {!read && <span aria-hidden="true">!</span>}
             </button>
             {reading && <Modal open title={kicker} size="sm" onClose={() => {
@@ -56,19 +52,13 @@ export function SageWhisper({ text, kicker = "A whisper on the road", onClose, a
         </>;
     }
 
+    return <RoadNotice text={text} kicker={kicker} onClose={onClose} />;
+}
+
+function RoadNotice({ text, kicker, onClose }: { text: string; kicker: string; onClose: () => void }) {
+    const pause = useNoticeTimeout(text, kicker, AUTO_DISMISS_MS, onClose);
     return createPortal(
-        <div
-            className="sage-whisper"
-            role="status"
-            style={{
-                position: "fixed", left: "50%", transform: "translateX(-50%)",
-                zIndex: 3000, width: "min(440px, calc(100vw - 28px))", boxSizing: "border-box",
-                display: "flex", gap: 12, alignItems: "center", cursor: "pointer",
-                padding: "12px 16px",
-                border: "1px solid var(--sj-gold)",
-                animation: "sage-whisper-in .45s ease-out",
-            }}
-        >
+        <div className="sage-whisper" role="status" {...pause}>
             <img
                 src={sageFace} alt=""
                 style={{ width: 52, height: 52, borderRadius: "50%", border: "2px solid var(--sj-gold)", flexShrink: 0, objectFit: "contain" }}
@@ -84,21 +74,6 @@ export function SageWhisper({ text, kicker = "A whisper on the road", onClose, a
             </div>
             <button type="button" className="sage-whisper-dismiss"
                 aria-label="Dismiss road message" onClick={onClose} />
-            <style>{`
-                .sage-whisper > .sage-whisper-dismiss {
-                    position: absolute; inset: 0; width: 100%; height: 100%; padding: 0;
-                    background: transparent; border: 0; box-shadow: none; cursor: pointer;
-                }
-                @media (prefers-reduced-motion: reduce) {
-                    .sage-whisper { animation: none !important; }
-                }
-                .sage-whisper { bottom: 24px; }
-                @media (max-width: 979px) {
-                    /* Clear the 44px context tip and its 8px gaps above navigation. */
-                    .sage-whisper { bottom: calc(var(--mobile-aaa-nav-height, 72px) + env(safe-area-inset-bottom, 0px) + 60px); }
-                }
-                @keyframes sage-whisper-in { from { opacity: 0; transform: translateX(-50%) translateY(14px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
-            `}</style>
         </div>,
         document.body,
     );

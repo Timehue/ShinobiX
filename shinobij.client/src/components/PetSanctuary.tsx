@@ -161,17 +161,17 @@ export function PetSanctuary({ character, updateCharacter, onVersionedCharacter,
     return <section className="pet-sanctuary" aria-labelledby="pet-sanctuary-title">
         <div className="pet-sanctuary-hero" style={{ backgroundImage: `linear-gradient(90deg,rgba(3,8,18,.94),rgba(3,8,18,.38) 62%,rgba(3,8,18,.72)),linear-gradient(0deg,rgba(3,8,18,.92),transparent 55%),url(${sanctuaryArt})` }}>
             <div><span className="pet-home-kicker">Unlimited bonded-companion preserve</span><h2 id="pet-sanctuary-title">Companion Sanctuary</h2><p>Companions rest here safely. Breeding eggs incubate here for 12 hours of gameplay and hatch automatically after your current battle or event.</p></div>
-            <div className="pet-sanctuary-ledger" aria-label="Companion capacity"><span><b>{eligibleCarried.length}/{carriedCapacity}</b> Combat-carried</span>{preservedOverflowCount > 0 ? <span><b>{preservedOverflowCount}</b> Preserved overflow</span> : null}<span><b>{total}</b> Sanctuary</span><strong>No ownership cap</strong></div>
+            <div className="pet-sanctuary-ledger" role="group" aria-label="Companion capacity"><span><b>{eligibleCarried.length}/{carriedCapacity}</b> Combat-carried</span>{preservedOverflowCount > 0 ? <span><b>{preservedOverflowCount}</b> Preserved overflow</span> : null}<span><b>{total}</b> Sanctuary</span><strong>No ownership cap</strong></div>
         </div>
         {character.petBreeding?.state === 'egg' && <PetEggCard session={character.petBreeding} />}
         <div className="pet-sanctuary-manager">
-            <div><span className="pet-home-kicker">Roster management</span><h3>Send a companion to rest</h3><p>Stored companions cannot enter PvE, Beastbound Warfront, Colosseum, training, expeditions, or breeding until returned to your carried roster.</p></div>
+            <div><span className="pet-home-kicker">Roster management</span><h3>Send a companion to rest</h3><p>Stored companions cannot enter PvE, Beastbound Warfront, Colosseum, training, expeditions, or breeding until returned to your carried roster. They can still travel with you in the First Pact.</p></div>
             <label><span>Owned companion</span><select value={selectedDepositPetId} onChange={(event) => setDepositPetId(event.target.value)} disabled={!character.pets.length || Boolean(busyPetId)}><option value="">No owned companions</option>{character.pets.map((pet) => <option key={pet.id} value={pet.id}>{petDisplayName(pet)} · Lv. {pet.level} · {title(pet.rarity)} · {eligibleCarriedIds.has(pet.id) ? "Carried" : "Preserved overflow"}</option>)}</select></label>
             <button type="button" className="pet-home-primary" disabled={!selectedDepositPetId || Boolean(busyPetId)} onClick={() => void moveToSanctuary()}>{busyPetId === selectedDepositPetId ? "Preparing habitat…" : "Move to Sanctuary"}</button>
         </div>
         {message && <p className="pet-sanctuary-message" role="status">{message}</p>}
 
-        <div className="pet-sanctuary-toolbar" aria-label="Filter Sanctuary companions">
+        <div className="pet-sanctuary-toolbar" role="group" aria-label="Filter Sanctuary companions">
             <label className="pet-search"><span>Search</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, nickname, trait…" /></label>
             <label><span>Element</span><select value={element} onChange={(event) => setElement(event.target.value)}>{ELEMENTS.map((value) => <option key={value} value={value}>{title(value)}</option>)}</select></label>
             <label><span>Rarity</span><select value={rarity} onChange={(event) => setRarity(event.target.value)}>{RARITIES.map((value) => <option key={value} value={value}>{title(value)}</option>)}</select></label>

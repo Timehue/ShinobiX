@@ -5,6 +5,7 @@ import { approach, assignment, acknowledgement, atHandover, closestGreeter, exch
 import { turnStep } from './npc-rest';
 import { castAt, lineTension, paintFishingTackle, setWorkGrip, sweepAt, workGrip } from './ground-work-tool';
 import { blendPose, postPose } from './post-pose';
+import { WORLD_FIGURE_SCALE } from './sector-marker';
 import { receptionFor } from '../screens/world-map/coast-duty';
 import { patrolCircuit } from '../screens/world-map/coast-grid';
 import type { LifeActor } from '../../../shared/sector-life';
@@ -188,7 +189,8 @@ test('still fishing follows a fitted grip and a new water tile without reanimati
     assert.equal(svg.style.visibility, 'hidden');
     draw(500);
     assert.equal(svg.style.visibility, 'visible');
-    assert.match(rod.getAttribute('d')!, /^M563 418 /);
+    // Before a fitted grip arrives the hand sits at the default spot, which shrinks with the world figures.
+    assert.ok(rod.getAttribute('d')!.startsWith(`M${550 + 13 * WORLD_FIGURE_SCALE} ${450 - 32 * WORLD_FIGURE_SCALE} `));
     const initial = writes;
     draw(1100);
     assert.equal(writes, initial, 'no idle animation or needless SVG work');

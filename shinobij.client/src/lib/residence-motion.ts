@@ -62,11 +62,13 @@ function arrange(skill: HomeSkill) {
     return { phases, total };
 }
 const routines = new Map((Object.keys(clips) as HomeSkill[]).map(skill => [skill, arrange(skill)]));
-export function practicePose(skill: HomeSkill, elapsed: number) {
+export function practicePose(skill: HomeSkill, elapsed: number, equipped = false) {
     const { phases, total } = routines.get(skill)!;
     const time = elapsed % total;
     const pose = phases.find(p => time < p.end)!;
-    return { frame: pose.frame, phase: Math.min(1, (time - pose.start) / pose.duration) };
+    // Equipped fighters reserve the lower row for taking damage.
+    const frame = equipped && skill === "vanguard" ? pose.frame % 4 : pose.frame;
+    return { frame, phase: Math.min(1, (time - pose.start) / pose.duration) };
 }
 export function practiceEffects(ctx: CanvasRenderingContext2D, skill: HomeSkill, frame: number, t: number, element: string, starter: "starter-one" | "starter-two" = "starter-one", rodTips?: [number, number][]) {
     // Positions are in the 256px local drawing space, before the court mirrors the actor.

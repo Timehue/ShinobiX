@@ -94,3 +94,64 @@ test('gathering tools equip into their own row of the active loadout', async ({ 
     expect(character.equipment).toEqual({ pickaxe: 'tool-golden-pickaxe' });
     expect(errors).toEqual([]);
 });
+
+test('stack counts and gathering wear leave the slot names and tool art visible', async ({ page }) => {
+    const save = uiAuditSave();
+    save.currentSector = 0;
+    save.character = {
+        ...save.character,
+        inventory: Array.from({ length: 101 }, () => 'thrown-shuriken'),
+        itemStacks: [],
+        equipment: { thrown: 'thrown-shuriken', kama: 'tool-basic-harvest-kama' },
+        gatheringToolUses: { 'tool-basic-harvest-kama': 120 },
+    };
+    const runtime = await installUiAuditRuntime(page, save);
+    await expectUiAuditBoot(page, runtime, 'inventory');
+    const thrown = page.getByRole('button', { name: /^Thrown equipment slot/ });
+    const harvest = page.getByRole('button', { name: /^Harvesting equipment slot/ });
+    await expect(thrown.locator('.equip-slot-count')).toHaveText('×101');
+    await expect(harvest.locator('.equip-slot-item-name')).toHaveText('Basic Harvest Kama');
+    await expect(harvest.locator('.equip-slot-durability')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+    const stack = page.locator('.backpack-item').filter({ hasText: '×101' });
+    await expect(stack.locator('.stack-count')).toBeVisible();
+    const card = await stack.evaluate(el => {
+        const rarity = el.querySelector('.backpack-item-rarity')!.getBoundingClientRect();
+        const count = el.querySelector('.stack-count')!.getBoundingClientRect();
+        const category = el.querySelector('.backpack-item-type')!;
+        const labels = el.querySelectorAll('.backpack-item-rarity, .backpack-item-type, .stack-count, .backpack-item-action');
+        return {
+            separate: rarity.right <= count.left || rarity.bottom <= count.top,
+            categoryFits: category.scrollHeight <= category.clientHeight + 1,
+            badgeFits: rarity.height <= 26,
+            readable: labels.length === 4 && Array.from(labels).every(label =>
+                parseFloat(getComputedStyle(label).fontSize) >= 11 && label.scrollWidth <= label.clientWidth + 1),
+        };
+    });
+    expect(card).toEqual({ separate: true, categoryFits: true, badgeFits: true, readable: true });
+
+    for (const slot of [thrown, harvest]) {
+        const layout = await slot.evaluate(button => {
+            const box = (selector: string) => button.querySelector(selector)!.getBoundingClientRect();
+            const label = button.querySelector('.equip-slot-label')!;
+            const text = document.createRange();
+            text.selectNodeContents(label);
+            const bounds = button.getBoundingClientRect();
+            const title = text.getBoundingClientRect();
+            const center = button.querySelector('.equip-slot-count')?.getBoundingClientRect() ?? box('img');
+            const name = box('.equip-slot-item-name');
+            const bar = button.querySelector('.equip-slot-durability');
+            return {
+                titleInside: title.left >= bounds.left && title.right <= bounds.right,
+                readableLabel: parseFloat(getComputedStyle(label).fontSize) >= 11,
+                labelClear: box('.equip-slot-label').bottom <= center.top + 1,
+                nameClear: center.bottom <= name.top + 1,
+                wearClear: name.bottom <= (bar?.getBoundingClientRect().top ?? bounds.bottom) + 1,
+            };
+        });
+        expect(layout).toEqual({
+            titleInside: true, readableLabel: true, labelClear: true, nameClear: true, wearClear: true,
+        });
+    }
+});

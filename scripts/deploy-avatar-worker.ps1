@@ -37,7 +37,7 @@ param(
     [switch]$CheckOnly,
     # Deploy after the game server can validate Home pages and terminal motion refusals.
     [switch]$PortraitMotion,
-    # With -PortraitMotion: paint walks and runs over the painted starter's frames, not the mannequin.
+    # New portrait jobs use starter poses by default. Pass -StarterGuide:$false for the mannequin.
     [switch]$StarterGuide
 )
 $ErrorActionPreference = 'Stop'
@@ -145,7 +145,9 @@ if (-not $SmokeOnly) {
     Step "Deploy $head ($dirty uncommitted worker files)"
     $env:SPRITE_PAINTED_COSTUMES = '1'
     $env:SPRITE_PORTRAIT_MOTION = if ($PortraitMotion) { '1' } else { '0' }
-    $env:SPRITE_PORTRAIT_GUIDE = if ($PortraitMotion -and $StarterGuide) { 'starter' } else { 'mannequin' }
+    $env:SPRITE_PORTRAIT_GUIDE = if ($PortraitMotion -and $PSBoundParameters.ContainsKey('StarterGuide')) {
+        if ($StarterGuide) { 'starter' } else { 'mannequin' }
+    } else { $null }
     $env:SPRITE_OPENAI_SECRET = 'openai-secret'
     $env:SPRITE_INTAKE_ZIP = $Intake
     $env:SPRITE_MOVEMENT_ZIP = $Movement
@@ -159,8 +161,17 @@ if (-not $SmokeOnly) {
     }
     $env:SPRITE_RECOGNITION_MODEL = $RecognitionModel
     $tag = if ($dirty) { "$head-dirty" } else { $head }
-    & $modal deploy --env $Environment --tag $tag workers/avatar-model/modal_sprite_worker.py 2>&1 | ForEach-Object { "$_" }
-    if ($LASTEXITCODE -ne 0) { Fail "modal deploy exited $LASTEXITCODE. The live version is still $previous." }
+    # The CLI prints Unicode progress bars even when this pipe redirects
+    # output. A Windows code page can abort the deploy while printing them.
+    $priorEncoding = $env:PYTHONIOENCODING
+    try {
+        $env:PYTHONIOENCODING = 'utf-8'
+        & $modal deploy --env $Environment --tag $tag workers/avatar-model/modal_sprite_worker.py 2>&1 | ForEach-Object { "$_" }
+        $deployExit = $LASTEXITCODE
+    } finally {
+        $env:PYTHONIOENCODING = $priorEncoding
+    }
+    if ($deployExit -ne 0) { Fail "modal deploy exited $deployExit. The live version is still $previous." }
 }
 
 Step 'Health checks and one portrait read on the deployed worker'

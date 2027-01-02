@@ -378,9 +378,8 @@ export function Inventory({
         { label: "Legs", equipmentSlot: "legs", accepts: "legs", className: "slot-legs" },
         { label: "Potion", equipmentSlot: "potion", accepts: "potion", className: "slot-left-item-3" },
         { label: "Feet", equipmentSlot: "feet", accepts: "feet", className: "slot-feet" },
-        // Gathering tools take the row under the feet. They are equipped for
-        // fishing and mining only; every combat read drops them
-        // (shared/gathering-tools.ts combatEquipment).
+        // Gathering tools take the row under the feet. Combat reads omit
+        // all four slots (shared/gathering-tools.ts combatEquipment).
         { label: "Fishing", equipmentSlot: "fishingPole", accepts: "fishingPole", className: "slot-fishing-pole" },
         { label: "Mining", equipmentSlot: "pickaxe", accepts: "pickaxe", className: "slot-pickaxe" },
         { label: "Harvesting", equipmentSlot: "kama", accepts: "kama", className: "slot-kama" },
@@ -830,11 +829,11 @@ export function Inventory({
                             <span className="inventory-panel-kicker">Active loadout</span>
                             <h2>Equipped</h2>
                         </div>
-                        <span className="inventory-panel-count" aria-label={`${equippedSlotCount} of ${visualSlots.length} equipment slots filled`}>
+                        <span className="inventory-panel-count" role="img" aria-label={`${equippedSlotCount} of ${visualSlots.length} equipment slots filled`}>
                             {equippedSlotCount}<small>/{visualSlots.length}</small>
                         </span>
                     </div>
-                    <p className="inventory-panel-intro">Select a slot to filter compatible gear, or inspect an equipped item. Fishing and Mining tools work only for gathering and are never used in battle.</p>
+                    <p className="inventory-panel-intro">Select a slot to see compatible gear or inspect an equipped item. Gathering tools have no effect in battle.</p>
 
                     <div className="inventory-character-layout">
                         <div className="inventory-silhouette">
@@ -913,20 +912,7 @@ export function Inventory({
 
                                     <span className="equip-slot-label">{slot.label}</span>
 
-                                    {equipped && (
-                                        <small
-                                            className="equip-slot-item-name"
-                                            style={{
-                                                position: "relative",
-                                                zIndex: 1,
-                                                background: "rgba(0,0,0,0.6)",
-                                                borderRadius: 3,
-                                                padding: "0 2px",
-                                            }}
-                                        >
-                                            {equipped.name}
-                                        </small>
-                                    )}
+                                    {equipped && <small className="equip-slot-item-name">{equipped.name}</small>}
 
                                     {equipped && isConsumableSlot && (
                                         <span className="equip-slot-count">×{remaining}</span>
@@ -987,12 +973,13 @@ export function Inventory({
                         </div>
                     </div>
 
-                    {inventoryTab === "items" && (
-                        <section
-                            id="inventory-panel-items"
-                            role="tabpanel"
-                            aria-labelledby="inventory-tab-items"
-                        >
+                    <section
+                        id="inventory-panel-items"
+                        role="tabpanel"
+                        aria-labelledby="inventory-tab-items"
+                        hidden={inventoryTab !== "items"}
+                    >
+                        {inventoryTab === "items" && <>
                             <div className="inventory-category-bar" role="tablist" aria-label="Backpack categories">
                                 <button
                                     type="button"
@@ -1117,15 +1104,16 @@ export function Inventory({
                                 </div>
                             )}
                             </div>
-                        </section>
-                    )}
+                        </>}
+                    </section>
 
-                    {inventoryTab === "tileCards" && (
-                        <section
-                            id="inventory-panel-tile-cards"
-                            role="tabpanel"
-                            aria-labelledby="inventory-tab-tile-cards"
-                        >
+                    <section
+                        id="inventory-panel-tile-cards"
+                        role="tabpanel"
+                        aria-labelledby="inventory-tab-tile-cards"
+                        hidden={inventoryTab !== "tileCards"}
+                    >
+                        {inventoryTab === "tileCards" && <>
                             <p className="tile-card-collection-summary">
                                 Collection: <strong>{character.tileCards.length}</strong> total cards |{" "}
                                 <strong>{tileCardStacks.length}</strong> unique cards
@@ -1205,8 +1193,8 @@ export function Inventory({
                                     </div>
                                 );
                             })()}
-                        </section>
-                    )}
+                        </>}
+                    </section>
                 </section>
             </div>
 
@@ -1306,7 +1294,7 @@ export function Inventory({
                                         </div>
                                         {selectedGameItem.weaponTags && selectedGameItem.weaponTags.length > 0 && (
                                             <div className="item-popup-effect-box">
-                                                <h4>Weapon Traits</h4>
+                                                <h3>Weapon Traits</h3>
                                                 <div className="item-popup-effect-grid">
                                                     {selectedGameItem.weaponTags.map((t, i) => (
                                                         <p key={i}><strong>{t.name}</strong> {weaponEffectDisplayValue(t.name, t.percent, selectedGameItem)}</p>
@@ -1322,7 +1310,7 @@ export function Inventory({
 
                                         {selectedPetFoodXp && (
                                             <div className="item-popup-effect-box">
-                                                <h4>Pet Training</h4>
+                                                <h3>Pet Training</h3>
                                                 <div className="item-popup-effect-grid">
                                                     <p><strong>Reward:</strong> +{selectedPetFoodXp} pet XP</p>
                                                     <p><strong>Consumed:</strong> after feeding</p>
@@ -1332,7 +1320,7 @@ export function Inventory({
 
                                         {selectedHasPassiveEffects && (
                                             <div className="item-popup-effect-box">
-                                                <h4>While Equipped</h4>
+                                                <h3>While Equipped</h3>
                                                 <div className="item-popup-effect-grid">
                                                     {selectedGameItem.armorQuality && (
                                                         <p><strong>Damage Reduction:</strong> {Math.round(armorReductionForItem(selectedGameItem) * 1000) / 10}%</p>

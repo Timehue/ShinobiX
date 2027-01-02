@@ -11,6 +11,7 @@ const BossFormCutscene = lazy(() => import("./BossFormCutscene"));
 const holdArt: Record<string, string> = {
     "quest-signal-shard": "smoke-hold",
     "quest-stand-down-order": "oath-guard",
+    "quest-lieutenants-writ": "oath-guard",
     "quest-woundroot-vial": "bitter-tide",
     "quest-clouding-ink": "mirror-hold",
     "quest-pact-cutter-snare": "beast-bond",
@@ -24,12 +25,13 @@ export function BossHoldChip({ hold }: { hold: SoloPveBossHoldView | undefined }
     const title = hold.broken ? `The ${hold.name} is broken. They can fall now.`
         : duel ? (hold.raised ? `The fight waits until you win the ${duel}.` : `At ${hold.thresholdPct ?? 0}% health the fight pauses until you win the ${duel}.`)
             : `They cannot fall while the ${hold.name} stands. Use your quest tool to break it.`;
-    const label = hold.broken ? "Broken" : duel ? (hold.raised ? `Win the ${duel}` : `At ${hold.thresholdPct ?? 0}%`) : "Use your quest tool";
+    const label = duel ? (hold.raised ? `Win the ${duel}` : `At ${hold.thresholdPct ?? 0}%`) : "Use your quest tool";
     return (
         <span className="boss-form-chip" role="status" aria-live="polite" title={title}>
             {holdArt[hold.breakerItemId] && <img src={`/combat-vfx/coast-${holdArt[hold.breakerItemId]}${hold.broken ? "-break" : ""}-v1.webp`} width="48" height="48" alt="" />}
-            <strong>{hold.name}</strong>
-            <span>{label}</span>
+            {/* The hint is hidden beside a phase chip, so "broken" belongs to the name. */}
+            <strong>{hold.name}{hold.broken && " broken"}</strong>
+            {!hold.broken && <span>{label}</span>}
         </span>
     );
 }

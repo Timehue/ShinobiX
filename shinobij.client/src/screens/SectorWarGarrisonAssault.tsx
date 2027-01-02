@@ -20,6 +20,7 @@
  * assault (garrisonMountPlan).
  */
 import { useLayoutEffect, useEffectEvent, useRef, useState } from "react";
+import { BattleResultDialog } from "../components/BattleResultDialog";
 import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import type { VersionedCharacterCommit } from "../types/character";
@@ -167,25 +168,18 @@ function GarrisonTable({ character, sharedImages, onVersionedCharacter, setScree
                 settleFn={settleGarrison}
                 settleOnAnyDone
                 renderResult={({ settleState, retry }) => (
-                    <div className="battle-ended-overlay">
-                        <div className="card battle-ended-card">
-                            {settleState === "failed" ? (
-                                <>
-                                    <h2>Report Failed</h2>
-                                    <p>The fight ended, but its report didn&apos;t load. Retry to confirm the score and your condition. Leaving returns you to the War Map.</p>
-                                    <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                                        <button className="start-primary-btn" onClick={retry}>Retry</button>
-                                        <button onClick={backToWarMap}>Leave</button>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <h2>Assault Resolved</h2>
-                                    <p>Reporting the outcome to the sector war…</p>
-                                </>
-                            )}
-                        </div>
-                    </div>
+                    <BattleResultDialog step={settleState}
+                        title={settleState === "failed" ? "Report Failed" : "Assault Resolved"}>
+                        {settleState === "failed" ? (
+                            <>
+                                <p role="status">The fight ended, but its report didn&apos;t load. Retry to confirm the score and your condition. Leaving returns you to the War Map.</p>
+                                <button onClick={retry}>Retry</button>
+                                <button onClick={backToWarMap}>Leave</button>
+                            </>
+                        ) : (
+                            <p role="status">Reporting the outcome to the sector war…</p>
+                        )}
+                    </BattleResultDialog>
                 )}
             />
         );

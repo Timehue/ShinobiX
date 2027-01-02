@@ -17,7 +17,7 @@
               "cssVariable": "--accent",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 270
+              "line": 274
             }
           }
         },
@@ -29,7 +29,7 @@
               "cssVariable": "--accent-strong",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 271
+              "line": 275
             }
           }
         },
@@ -41,7 +41,7 @@
               "cssVariable": "--blue-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 152
+              "line": 156
             }
           }
         },
@@ -53,7 +53,7 @@
               "cssVariable": "--blue-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 153
+              "line": 157
             }
           }
         },
@@ -65,7 +65,7 @@
               "cssVariable": "--blue-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 154
+              "line": 158
             }
           }
         },
@@ -77,7 +77,7 @@
               "cssVariable": "--border",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 256
+              "line": 260
             }
           }
         },
@@ -89,7 +89,7 @@
               "cssVariable": "--border-strong",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 257
+              "line": 261
             }
           }
         },
@@ -101,7 +101,7 @@
               "cssVariable": "--cyan-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 155
+              "line": 159
             }
           }
         },
@@ -113,7 +113,7 @@
               "cssVariable": "--cyan-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 156
+              "line": 160
             }
           }
         },
@@ -125,7 +125,7 @@
               "cssVariable": "--danger",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 274
+              "line": 278
             }
           }
         },
@@ -137,7 +137,7 @@
               "cssVariable": "--gold-2",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 267
+              "line": 271
             }
           }
         },
@@ -149,7 +149,7 @@
               "cssVariable": "--gold-200",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 131
+              "line": 135
             }
           }
         },
@@ -161,7 +161,7 @@
               "cssVariable": "--gold-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 132
+              "line": 136
             }
           }
         },
@@ -173,7 +173,7 @@
               "cssVariable": "--gold-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 133
+              "line": 137
             }
           }
         },
@@ -185,7 +185,7 @@
               "cssVariable": "--gold-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 134
+              "line": 138
             }
           }
         },
@@ -197,7 +197,7 @@
               "cssVariable": "--gold-600",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 135
+              "line": 139
             }
           }
         },
@@ -209,7 +209,7 @@
               "cssVariable": "--gold-700",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 136
+              "line": 140
             }
           }
         },
@@ -221,7 +221,7 @@
               "cssVariable": "--green-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 146
+              "line": 150
             }
           }
         },
@@ -233,7 +233,7 @@
               "cssVariable": "--green-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 147
+              "line": 151
             }
           }
         },
@@ -245,7 +245,7 @@
               "cssVariable": "--green-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 148
+              "line": 152
             }
           }
         },
@@ -257,7 +257,7 @@
               "cssVariable": "--green-600",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 149
+              "line": 153
             }
           }
         },
@@ -269,7 +269,7 @@
               "cssVariable": "--info",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 277
+              "line": 281
             }
           }
         },
@@ -281,7 +281,7 @@
               "cssVariable": "--ink",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 249
+              "line": 253
             }
           }
         },
@@ -293,7 +293,7 @@
               "cssVariable": "--line",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 255
+              "line": 259
             }
           }
         },
@@ -305,7 +305,7 @@
               "cssVariable": "--panel",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 250
+              "line": 254
             }
           }
         },
@@ -317,7 +317,7 @@
               "cssVariable": "--panel-2",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 251
+              "line": 255
             }
           }
         },
@@ -329,7 +329,7 @@
               "cssVariable": "--paper",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 269
+              "line": 273
             }
           }
         },
@@ -341,7 +341,7 @@
               "cssVariable": "--purple-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 159
+              "line": 163
             }
           }
         },
@@ -353,7 +353,7 @@
               "cssVariable": "--purple-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 160
+              "line": 164
             }
           }
         },
@@ -365,7 +365,7 @@
               "cssVariable": "--rarity-common",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 97
+              "line": 101
             }
           }
         },
@@ -377,7 +377,7 @@
               "cssVariable": "--rarity-epic",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 100
+              "line": 104
             }
           }
         },
@@ -389,7 +389,7 @@
               "cssVariable": "--rarity-legendary",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 101
+              "line": 105
             }
           }
         },
@@ -401,7 +401,7 @@
               "cssVariable": "--rarity-mythic",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 102
+              "line": 106
             }
           }
         },
@@ -413,7 +413,7 @@
               "cssVariable": "--rarity-rare",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 99
+              "line": 103
             }
           }
         },
@@ -425,7 +425,7 @@
               "cssVariable": "--rarity-uncommon",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 98
+              "line": 102
             }
           }
         },
@@ -437,7 +437,7 @@
               "cssVariable": "--red-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 139
+              "line": 143
             }
           }
         },
@@ -449,7 +449,7 @@
               "cssVariable": "--red-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 140
+              "line": 144
             }
           }
         },
@@ -461,7 +461,7 @@
               "cssVariable": "--red-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 141
+              "line": 145
             }
           }
         },
@@ -473,7 +473,7 @@
               "cssVariable": "--red-600",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 142
+              "line": 146
             }
           }
         },
@@ -485,7 +485,7 @@
               "cssVariable": "--red-700",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 143
+              "line": 147
             }
           }
         },
@@ -497,7 +497,7 @@
               "cssVariable": "--sj-background",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 58
+              "line": 62
             }
           }
         },
@@ -509,7 +509,7 @@
               "cssVariable": "--sj-border-faint",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 64
+              "line": 68
             }
           }
         },
@@ -521,7 +521,7 @@
               "cssVariable": "--sj-border-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 65
+              "line": 69
             }
           }
         },
@@ -533,7 +533,7 @@
               "cssVariable": "--sj-border-strong",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 66
+              "line": 70
             }
           }
         },
@@ -545,7 +545,7 @@
               "cssVariable": "--sj-danger",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 82
+              "line": 86
             }
           }
         },
@@ -557,7 +557,7 @@
               "cssVariable": "--sj-gold",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 73
+              "line": 77
             }
           }
         },
@@ -569,7 +569,7 @@
               "cssVariable": "--sj-gold-bright",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 74
+              "line": 78
             }
           }
         },
@@ -581,7 +581,7 @@
               "cssVariable": "--sj-gold-brush",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 316
+              "line": 320
             }
           }
         },
@@ -593,7 +593,7 @@
               "cssVariable": "--sj-info",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 83
+              "line": 87
             }
           }
         },
@@ -605,7 +605,7 @@
               "cssVariable": "--sj-ink-brush",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 315
+              "line": 319
             }
           }
         },
@@ -617,7 +617,7 @@
               "cssVariable": "--sj-seal",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 77
+              "line": 81
             }
           }
         },
@@ -629,7 +629,7 @@
               "cssVariable": "--sj-seal-bright",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 78
+              "line": 82
             }
           }
         },
@@ -641,7 +641,7 @@
               "cssVariable": "--sj-spirit",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 75
+              "line": 79
             }
           }
         },
@@ -653,7 +653,7 @@
               "cssVariable": "--sj-spirit-bright",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 76
+              "line": 80
             }
           }
         },
@@ -665,7 +665,7 @@
               "cssVariable": "--sj-success",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 80
+              "line": 84
             }
           }
         },
@@ -677,7 +677,7 @@
               "cssVariable": "--sj-surface",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 60
+              "line": 64
             }
           }
         },
@@ -689,7 +689,7 @@
               "cssVariable": "--sj-surface-high",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 61
+              "line": 65
             }
           }
         },
@@ -701,7 +701,7 @@
               "cssVariable": "--sj-surface-low",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 59
+              "line": 63
             }
           }
         },
@@ -713,7 +713,7 @@
               "cssVariable": "--sj-surface-raised",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 62
+              "line": 66
             }
           }
         },
@@ -725,7 +725,7 @@
               "cssVariable": "--sj-text-disabled",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 71
+              "line": 75
             }
           }
         },
@@ -737,7 +737,7 @@
               "cssVariable": "--sj-text-muted",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 70
+              "line": 74
             }
           }
         },
@@ -749,7 +749,7 @@
               "cssVariable": "--sj-text-primary",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 68
+              "line": 72
             }
           }
         },
@@ -761,7 +761,7 @@
               "cssVariable": "--sj-text-secondary",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 69
+              "line": 73
             }
           }
         },
@@ -773,7 +773,7 @@
               "cssVariable": "--sj-void",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 57
+              "line": 61
             }
           }
         },
@@ -785,7 +785,7 @@
               "cssVariable": "--sj-warning",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 81
+              "line": 85
             }
           }
         },
@@ -797,7 +797,7 @@
               "cssVariable": "--slate-100",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 119
+              "line": 123
             }
           }
         },
@@ -809,7 +809,7 @@
               "cssVariable": "--slate-200",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 120
+              "line": 124
             }
           }
         },
@@ -821,7 +821,7 @@
               "cssVariable": "--slate-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 121
+              "line": 125
             }
           }
         },
@@ -833,7 +833,7 @@
               "cssVariable": "--slate-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 122
+              "line": 126
             }
           }
         },
@@ -845,7 +845,7 @@
               "cssVariable": "--slate-50",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 118
+              "line": 122
             }
           }
         },
@@ -857,7 +857,7 @@
               "cssVariable": "--slate-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 123
+              "line": 127
             }
           }
         },
@@ -869,7 +869,7 @@
               "cssVariable": "--slate-600",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 124
+              "line": 128
             }
           }
         },
@@ -881,7 +881,7 @@
               "cssVariable": "--slate-700",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 125
+              "line": 129
             }
           }
         },
@@ -893,7 +893,7 @@
               "cssVariable": "--slate-800",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 126
+              "line": 130
             }
           }
         },
@@ -905,7 +905,7 @@
               "cssVariable": "--slate-900",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 127
+              "line": 131
             }
           }
         },
@@ -917,7 +917,7 @@
               "cssVariable": "--slate-950",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 128
+              "line": 132
             }
           }
         },
@@ -929,7 +929,7 @@
               "cssVariable": "--status-control",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 108
+              "line": 112
             }
           }
         },
@@ -941,7 +941,7 @@
               "cssVariable": "--status-negative",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 106
+              "line": 110
             }
           }
         },
@@ -953,7 +953,7 @@
               "cssVariable": "--status-neutral",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 107
+              "line": 111
             }
           }
         },
@@ -965,7 +965,7 @@
               "cssVariable": "--status-positive",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 105
+              "line": 109
             }
           }
         },
@@ -977,7 +977,7 @@
               "cssVariable": "--status-shield",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 109
+              "line": 113
             }
           }
         },
@@ -989,7 +989,7 @@
               "cssVariable": "--success",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 276
+              "line": 280
             }
           }
         },
@@ -1001,7 +1001,7 @@
               "cssVariable": "--surface",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 252
+              "line": 256
             }
           }
         },
@@ -1013,7 +1013,7 @@
               "cssVariable": "--surface-2",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 253
+              "line": 257
             }
           }
         },
@@ -1025,7 +1025,7 @@
               "cssVariable": "--surface-3",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 254
+              "line": 258
             }
           }
         },
@@ -1037,7 +1037,7 @@
               "cssVariable": "--text",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 260
+              "line": 264
             }
           }
         },
@@ -1049,7 +1049,7 @@
               "cssVariable": "--text-dim",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 261
+              "line": 265
             }
           }
         },
@@ -1061,7 +1061,7 @@
               "cssVariable": "--text-muted",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 262
+              "line": 266
             }
           }
         },
@@ -1073,7 +1073,7 @@
               "cssVariable": "--text-on-accent",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 263
+              "line": 267
             }
           }
         },
@@ -1085,7 +1085,7 @@
               "cssVariable": "--village-ashen",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 87
+              "line": 91
             }
           }
         },
@@ -1097,7 +1097,7 @@
               "cssVariable": "--village-ashen-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 88
+              "line": 92
             }
           }
         },
@@ -1109,7 +1109,7 @@
               "cssVariable": "--village-frost",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 91
+              "line": 95
             }
           }
         },
@@ -1121,7 +1121,7 @@
               "cssVariable": "--village-frost-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 92
+              "line": 96
             }
           }
         },
@@ -1133,7 +1133,7 @@
               "cssVariable": "--village-moon",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 93
+              "line": 97
             }
           }
         },
@@ -1145,7 +1145,7 @@
               "cssVariable": "--village-moon-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 94
+              "line": 98
             }
           }
         },
@@ -1157,7 +1157,7 @@
               "cssVariable": "--village-storm",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 89
+              "line": 93
             }
           }
         },
@@ -1169,7 +1169,7 @@
               "cssVariable": "--village-storm-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 90
+              "line": 94
             }
           }
         },
@@ -1181,7 +1181,7 @@
               "cssVariable": "--warning",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 278
+              "line": 282
             }
           }
         }
@@ -1195,7 +1195,7 @@
               "cssVariable": "--buff",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 309
+              "line": 313
             }
           }
         },
@@ -1207,7 +1207,7 @@
               "cssVariable": "--cyan",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 268
+              "line": 272
             }
           }
         },
@@ -1219,7 +1219,7 @@
               "cssVariable": "--damage",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 308
+              "line": 312
             }
           }
         },
@@ -1231,7 +1231,7 @@
               "cssVariable": "--debuff",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 310
+              "line": 314
             }
           }
         },
@@ -1243,7 +1243,7 @@
               "cssVariable": "--gold",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 266
+              "line": 270
             }
           }
         },
@@ -1255,7 +1255,7 @@
               "cssVariable": "--heal",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 307
+              "line": 311
             }
           }
         },
@@ -1267,7 +1267,7 @@
               "cssVariable": "--red",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 275
+              "line": 279
             }
           }
         }
@@ -1281,7 +1281,7 @@
               "cssVariable": "--dialog-viewport-margin",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 297
+              "line": 301
             }
           }
         },
@@ -1293,7 +1293,7 @@
               "cssVariable": "--shell-content-max",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 286
+              "line": 290
             }
           }
         },
@@ -1305,7 +1305,7 @@
               "cssVariable": "--shell-gap",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 287
+              "line": 291
             }
           }
         },
@@ -1317,7 +1317,7 @@
               "cssVariable": "--shell-left-rail",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 281
+              "line": 285
             }
           }
         },
@@ -1329,19 +1329,19 @@
               "cssVariable": "--shell-left-rail-compact",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 283
+              "line": 287
             }
           }
         },
         "shell-left-rail-padding": {
-          "$value": "48px 12px 16px",
-          "$type": "dimension",
+          "$value": "clamp(12px, 2.5vh, 28px) 10px 16px",
+          "$type": "string",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--shell-left-rail-padding",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 293
+              "line": 297
             }
           }
         },
@@ -1353,7 +1353,7 @@
               "cssVariable": "--shell-mobile-nav-clearance",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 292
+              "line": 296
             }
           }
         },
@@ -1365,7 +1365,7 @@
               "cssVariable": "--shell-mobile-nav-height",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 291
+              "line": 295
             }
           }
         },
@@ -1377,7 +1377,7 @@
               "cssVariable": "--shell-mobile-page-padding",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 290
+              "line": 294
             }
           }
         },
@@ -1389,7 +1389,7 @@
               "cssVariable": "--shell-page-padding-block",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 289
+              "line": 293
             }
           }
         },
@@ -1401,7 +1401,7 @@
               "cssVariable": "--shell-page-padding-inline",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 288
+              "line": 292
             }
           }
         },
@@ -1413,7 +1413,7 @@
               "cssVariable": "--shell-rail-content-gap",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 295
+              "line": 299
             }
           }
         },
@@ -1425,7 +1425,7 @@
               "cssVariable": "--shell-rail-font-size",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 296
+              "line": 300
             }
           }
         },
@@ -1437,7 +1437,7 @@
               "cssVariable": "--shell-right-rail",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 282
+              "line": 286
             }
           }
         },
@@ -1449,7 +1449,7 @@
               "cssVariable": "--shell-right-rail-collapsed",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 285
+              "line": 289
             }
           }
         },
@@ -1461,19 +1461,19 @@
               "cssVariable": "--shell-right-rail-compact",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 284
+              "line": 288
             }
           }
         },
         "shell-right-rail-padding": {
-          "$value": "clamp(132px, 17vh, 158px) 10px 12px",
+          "$value": "clamp(12px, 2.5vh, 28px) 8px 12px",
           "$type": "string",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--shell-right-rail-padding",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 294
+              "line": 298
             }
           }
         },
@@ -1485,21 +1485,21 @@
               "cssVariable": "--touch-target-min",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 298
+              "line": 302
             }
           }
         }
       },
       "typography": {
         "font-body": {
-          "$value": "\"Source Sans 3\", Geist, \"Segoe UI Variable\", \"Segoe UI\", Arial, sans-serif",
+          "$value": "\"SJ Sans\", Geist, \"Segoe UI Variable\", \"Segoe UI\", Arial, sans-serif",
           "$type": "fontFamily",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--font-body",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 189
+              "line": 193
             }
           }
         },
@@ -1511,7 +1511,7 @@
               "cssVariable": "--font-display",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 190
+              "line": 194
             }
           }
         },
@@ -1523,7 +1523,7 @@
               "cssVariable": "--font-mono",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 191
+              "line": 195
             }
           }
         },
@@ -1535,7 +1535,7 @@
               "cssVariable": "--fs-2xl",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 200
+              "line": 204
             }
           }
         },
@@ -1547,7 +1547,7 @@
               "cssVariable": "--fs-2xs",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 193
+              "line": 197
             }
           }
         },
@@ -1559,7 +1559,7 @@
               "cssVariable": "--fs-3xl",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 201
+              "line": 205
             }
           }
         },
@@ -1571,7 +1571,7 @@
               "cssVariable": "--fs-base",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 196
+              "line": 200
             }
           }
         },
@@ -1583,7 +1583,7 @@
               "cssVariable": "--fs-lg",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 198
+              "line": 202
             }
           }
         },
@@ -1595,7 +1595,7 @@
               "cssVariable": "--fs-md",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 197
+              "line": 201
             }
           }
         },
@@ -1607,7 +1607,7 @@
               "cssVariable": "--fs-sm",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 195
+              "line": 199
             }
           }
         },
@@ -1619,7 +1619,7 @@
               "cssVariable": "--fs-xl",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 199
+              "line": 203
             }
           }
         },
@@ -1631,7 +1631,7 @@
               "cssVariable": "--fs-xs",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 194
+              "line": 198
             }
           }
         },
@@ -1643,7 +1643,7 @@
               "cssVariable": "--fw-black",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 209
+              "line": 213
             }
           }
         },
@@ -1655,7 +1655,7 @@
               "cssVariable": "--fw-bold",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 208
+              "line": 212
             }
           }
         },
@@ -1667,7 +1667,7 @@
               "cssVariable": "--fw-medium",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 207
+              "line": 211
             }
           }
         },
@@ -1679,7 +1679,7 @@
               "cssVariable": "--fw-normal",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 206
+              "line": 210
             }
           }
         },
@@ -1691,7 +1691,7 @@
               "cssVariable": "--lh-base",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 204
+              "line": 208
             }
           }
         },
@@ -1703,7 +1703,7 @@
               "cssVariable": "--lh-tight",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 203
+              "line": 207
             }
           }
         }
@@ -1717,7 +1717,7 @@
               "cssVariable": "--motion-fast",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 112
+              "line": 116
             }
           }
         },
@@ -1729,7 +1729,7 @@
               "cssVariable": "--motion-instant",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 111
+              "line": 115
             }
           }
         },
@@ -1741,7 +1741,7 @@
               "cssVariable": "--motion-normal",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 113
+              "line": 117
             }
           }
         },
@@ -1753,7 +1753,7 @@
               "cssVariable": "--motion-scene",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 115
+              "line": 119
             }
           }
         },
@@ -1765,7 +1765,7 @@
               "cssVariable": "--motion-slow",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 114
+              "line": 118
             }
           }
         }
@@ -1779,7 +1779,7 @@
               "cssVariable": "--r-full",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 186
+              "line": 190
             }
           }
         },
@@ -1791,7 +1791,7 @@
               "cssVariable": "--r-lg",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 183
+              "line": 187
             }
           }
         },
@@ -1803,7 +1803,7 @@
               "cssVariable": "--r-md",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 182
+              "line": 186
             }
           }
         },
@@ -1815,7 +1815,7 @@
               "cssVariable": "--r-pill",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 185
+              "line": 189
             }
           }
         },
@@ -1827,7 +1827,7 @@
               "cssVariable": "--r-sm",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 181
+              "line": 185
             }
           }
         },
@@ -1839,7 +1839,7 @@
               "cssVariable": "--r-xl",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 184
+              "line": 188
             }
           }
         },
@@ -1851,7 +1851,7 @@
               "cssVariable": "--r-xs",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 180
+              "line": 184
             }
           }
         }
@@ -1865,7 +1865,7 @@
               "cssVariable": "--shadow-inset-top",
               "category": "shadow",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 215
+              "line": 219
             }
           }
         },
@@ -1877,7 +1877,7 @@
               "cssVariable": "--shadow-lg",
               "category": "shadow",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 214
+              "line": 218
             }
           }
         },
@@ -1889,7 +1889,7 @@
               "cssVariable": "--shadow-md",
               "category": "shadow",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 213
+              "line": 217
             }
           }
         },
@@ -1901,7 +1901,7 @@
               "cssVariable": "--shadow-sm",
               "category": "shadow",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 212
+              "line": 216
             }
           }
         }
@@ -1915,7 +1915,7 @@
               "cssVariable": "--sp-0",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 165
+              "line": 169
             }
           }
         },
@@ -1927,7 +1927,7 @@
               "cssVariable": "--sp-1",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 166
+              "line": 170
             }
           }
         },
@@ -1939,7 +1939,7 @@
               "cssVariable": "--sp-10",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 173
+              "line": 177
             }
           }
         },
@@ -1951,7 +1951,7 @@
               "cssVariable": "--sp-12",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 174
+              "line": 178
             }
           }
         },
@@ -1963,7 +1963,7 @@
               "cssVariable": "--sp-16",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 175
+              "line": 179
             }
           }
         },
@@ -1975,7 +1975,7 @@
               "cssVariable": "--sp-2",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 167
+              "line": 171
             }
           }
         },
@@ -1987,7 +1987,7 @@
               "cssVariable": "--sp-20",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 176
+              "line": 180
             }
           }
         },
@@ -1999,7 +1999,7 @@
               "cssVariable": "--sp-24",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 177
+              "line": 181
             }
           }
         },
@@ -2011,7 +2011,7 @@
               "cssVariable": "--sp-3",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 168
+              "line": 172
             }
           }
         },
@@ -2023,7 +2023,7 @@
               "cssVariable": "--sp-4",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 169
+              "line": 173
             }
           }
         },
@@ -2035,7 +2035,7 @@
               "cssVariable": "--sp-5",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 170
+              "line": 174
             }
           }
         },
@@ -2047,7 +2047,7 @@
               "cssVariable": "--sp-6",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 171
+              "line": 175
             }
           }
         },
@@ -2059,7 +2059,7 @@
               "cssVariable": "--sp-8",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 172
+              "line": 176
             }
           }
         }
@@ -2073,7 +2073,7 @@
               "cssVariable": "--z-background",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 218
+              "line": 222
             }
           }
         },
@@ -2085,7 +2085,7 @@
               "cssVariable": "--z-base",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 219
+              "line": 223
             }
           }
         },
@@ -2097,7 +2097,7 @@
               "cssVariable": "--z-combat",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 228
+              "line": 232
             }
           }
         },
@@ -2109,7 +2109,7 @@
               "cssVariable": "--z-combat-hud",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 229
+              "line": 233
             }
           }
         },
@@ -2121,7 +2121,7 @@
               "cssVariable": "--z-drawer",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 224
+              "line": 228
             }
           }
         },
@@ -2133,7 +2133,7 @@
               "cssVariable": "--z-mobile-nav",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 222
+              "line": 226
             }
           }
         },
@@ -2145,7 +2145,7 @@
               "cssVariable": "--z-modal",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 226
+              "line": 230
             }
           }
         },
@@ -2157,7 +2157,7 @@
               "cssVariable": "--z-notice",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 223
+              "line": 227
             }
           }
         },
@@ -2169,7 +2169,7 @@
               "cssVariable": "--z-overlay",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 225
+              "line": 229
             }
           }
         },
@@ -2181,7 +2181,7 @@
               "cssVariable": "--z-rail",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 221
+              "line": 225
             }
           }
         },
@@ -2193,7 +2193,7 @@
               "cssVariable": "--z-reauth",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 236
+              "line": 240
             }
           }
         },
@@ -2205,7 +2205,7 @@
               "cssVariable": "--z-sticky",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 220
+              "line": 224
             }
           }
         },
@@ -2217,7 +2217,7 @@
               "cssVariable": "--z-toast",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 227
+              "line": 231
             }
           }
         }
@@ -2329,6 +2329,43 @@
       {
         "direction": "max",
         "axis": "height",
+        "valuePx": 340,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 405
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 372
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 346,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 522
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 349,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 338
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
         "valuePx": 350,
         "occurrences": [
           {
@@ -2351,12 +2388,8 @@
         "valuePx": 350,
         "occurrences": [
           {
-            "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1361
-          },
-          {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 164
+            "line": 170
           }
         ]
       },
@@ -2367,7 +2400,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/ink-facilities.css",
-            "line": 346
+            "line": 385
           }
         ]
       },
@@ -2377,12 +2410,20 @@
         "valuePx": 359,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 212
+          },
+          {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 983
+            "line": 427
+          },
+          {
+            "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
+            "line": 992
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1182
+            "line": 1281
           }
         ]
       },
@@ -2405,7 +2446,7 @@
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 425
+            "line": 424
           },
           {
             "source": "shinobij.client/src/styles/sunscar-exchange.css",
@@ -2428,7 +2469,7 @@
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 780
+            "line": 782
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -2443,7 +2484,18 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/index/40-village-social-panels.css",
-            "line": 691
+            "line": 721
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 375,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/pet-mentor-guide.css",
+            "line": 253
           }
         ]
       },
@@ -2454,7 +2506,18 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5709
+            "line": 5568
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 379,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/pet-warfront-rite.css",
+            "line": 1513
           }
         ]
       },
@@ -2475,12 +2538,16 @@
         "valuePx": 380,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/PetShowdown.css",
+            "line": 433
+          },
+          {
             "source": "shinobij.client/src/styles/index/03-rails-daily-briefing.css",
-            "line": 357
+            "line": 354
           },
           {
             "source": "shinobij.client/src/styles/pet-chronicle-ceremony.css",
-            "line": 111
+            "line": 122
           }
         ]
       },
@@ -2491,7 +2558,29 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 991
+            "line": 1000
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 390,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 279
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 400,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 598
           }
         ]
       },
@@ -2502,7 +2591,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 208
+            "line": 209
           },
           {
             "source": "shinobij.client/src/styles/broker-certificates.css",
@@ -2513,11 +2602,26 @@
       {
         "direction": "max",
         "axis": "width",
+        "valuePx": 410,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/components/trial-panels.css",
+            "line": 33
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-tactics.css",
+            "line": 110
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
         "valuePx": 412,
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
-            "line": 1275
+            "line": 1281
           }
         ]
       },
@@ -2536,7 +2640,7 @@
           },
           {
             "source": "shinobij.client/src/styles/training-skin.css",
-            "line": 324
+            "line": 326
           }
         ]
       },
@@ -2550,8 +2654,20 @@
             "line": 97
           },
           {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 324
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 515
+          },
+          {
             "source": "shinobij.client/src/styles/battle-skin.css",
             "line": 2008
+          },
+          {
+            "source": "shinobij.client/src/styles/central-hub-forge.css",
+            "line": 96
           },
           {
             "source": "shinobij.client/src/styles/index/24-combat-mobile-restore.css",
@@ -2559,11 +2675,15 @@
           },
           {
             "source": "shinobij.client/src/styles/inventory-aaa.css",
-            "line": 671
+            "line": 685
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 646
+            "line": 749
+          },
+          {
+            "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
+            "line": 363
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-readiness.css",
@@ -2571,7 +2691,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
-            "line": 191
+            "line": 199
           }
         ]
       },
@@ -2597,15 +2717,11 @@
           },
           {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
-            "line": 553
+            "line": 541
           },
           {
             "source": "shinobij.client/src/styles/index/03-rails-daily-briefing.css",
-            "line": 350
-          },
-          {
-            "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
-            "line": 814
+            "line": 347
           },
           {
             "source": "shinobij.client/src/styles/pet-chronicle-progress.css",
@@ -2613,7 +2729,7 @@
           },
           {
             "source": "shinobij.client/src/styles/tower-lobby.css",
-            "line": 1348
+            "line": 1370
           }
         ]
       },
@@ -2628,7 +2744,7 @@
           },
           {
             "source": "shinobij.client/src/styles/hub-screens-skin.css",
-            "line": 1550
+            "line": 1549
           },
           {
             "source": "shinobij.client/src/styles/keeper-path-entrance.css",
@@ -2649,13 +2765,32 @@
         ]
       },
       {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 440,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/dojo-circuit/dojo-circuit.css",
+            "line": 52
+          }
+        ]
+      },
+      {
         "direction": "max",
         "axis": "height",
         "valuePx": 450,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 469
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 563
+          },
+          {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 652
+            "line": 755
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -2663,7 +2798,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 193
+            "line": 204
           }
         ]
       },
@@ -2674,18 +2809,22 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 133
+            "line": 134
           }
         ]
       },
       {
-        "direction": "min",
+        "direction": "max",
         "axis": "height",
-        "valuePx": 451,
+        "valuePx": 460,
         "occurrences": [
           {
-            "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 181
+            "source": "shinobij.client/src/styles/screen-status.css",
+            "line": 77
+          },
+          {
+            "source": "shinobij.client/src/styles/screen-status.css",
+            "line": 91
           }
         ]
       },
@@ -2696,18 +2835,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3341
-          }
-        ]
-      },
-      {
-        "direction": "max",
-        "axis": "height",
-        "valuePx": 475,
-        "occurrences": [
-          {
-            "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 238
+            "line": 3375
           }
         ]
       },
@@ -2722,7 +2850,7 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6913
+            "line": 6950
           }
         ]
       },
@@ -2737,19 +2865,39 @@
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1727
+            "line": 1775
           },
           {
             "source": "shinobij.client/src/screens/world-map/coast-run.css",
             "line": 434
           },
           {
-            "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 333
+            "source": "shinobij.client/src/styles/ink-combat.css",
+            "line": 24
+          },
+          {
+            "source": "shinobij.client/src/styles/inventory-aaa.css",
+            "line": 720
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 835
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 851
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 508
+            "line": 438
+          },
+          {
+            "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
+            "line": 613
+          },
+          {
+            "source": "shinobij.client/src/styles/profile-skin.css",
+            "line": 1594
           },
           {
             "source": "shinobij.client/src/styles/world-map-mobile.css",
@@ -2795,20 +2943,32 @@
             "line": 75
           },
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 584
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 605
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 246
+          },
+          {
             "source": "shinobij.client/src/styles/academy-jutsu-guide.css",
             "line": 61
           },
           {
             "source": "shinobij.client/src/styles/central-hub-forge.css",
-            "line": 415
+            "line": 437
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 848
+            "line": 850
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 2752
+            "line": 2744
           },
           {
             "source": "shinobij.client/src/styles/index/14-menu-panels-bloodline-vn.css",
@@ -2820,7 +2980,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/23-mobile-shell.css",
-            "line": 821
+            "line": 819
           },
           {
             "source": "shinobij.client/src/styles/index/38-account-recovery.css",
@@ -2836,15 +2996,15 @@
           },
           {
             "source": "shinobij.client/src/styles/logbook-career.css",
-            "line": 106
+            "line": 101
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
-            "line": 1032
+            "line": 1026
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1944
+            "line": 1992
           },
           {
             "source": "shinobij.client/src/styles/sunscar-exchange.css",
@@ -2860,7 +3020,7 @@
           },
           {
             "source": "shinobij.client/src/styles/training-skin.css",
-            "line": 406
+            "line": 408
           }
         ]
       },
@@ -2903,7 +3063,15 @@
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 476
+            "line": 475
+          },
+          {
+            "source": "shinobij.client/src/styles/screen-status.css",
+            "line": 77
+          },
+          {
+            "source": "shinobij.client/src/styles/screen-status.css",
+            "line": 91
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -2930,15 +3098,19 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 550
+            "line": 654
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 691
+            "line": 798
+          },
+          {
+            "source": "shinobij.client/src/styles/veiled-steel.css",
+            "line": 1220
           },
           {
             "source": "shinobij.client/src/styles/world-map-mobile.css",
-            "line": 496
+            "line": 543
           }
         ]
       },
@@ -2950,6 +3122,83 @@
           {
             "source": "shinobij.client/src/screens/world-map/coast-run.css",
             "line": 428
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 490,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/components/WorldWandererDialog.css",
+            "line": 31
+          },
+          {
+            "source": "shinobij.client/src/components/bell-shrine.css",
+            "line": 59
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 380
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 396
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 204
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 318
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
+            "line": 50
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 216
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 584
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 326
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 338
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 351
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "height",
+        "valuePx": 491,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 591
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 495,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 206
           }
         ]
       },
@@ -2968,7 +3217,7 @@
           },
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 135
+            "line": 136
           },
           {
             "source": "shinobij.client/src/components/resource-minigames.css",
@@ -2999,8 +3248,12 @@
             "line": 107
           },
           {
+            "source": "shinobij.client/src/features/dojo-circuit/dojo-circuit.css",
+            "line": 52
+          },
+          {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 78
+            "line": 109
           },
           {
             "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
@@ -3027,24 +3280,36 @@
             "line": 72
           },
           {
-            "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5092
+            "source": "shinobij.client/src/styles/central-hub-forge.css",
+            "line": 17
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5498
+            "line": 4945
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5998
+            "line": 5353
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5902
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 476
+            "line": 475
+          },
+          {
+            "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
+            "line": 318
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-mentor-guide.css",
+            "line": 261
           },
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
-            "line": 933
+            "line": 927
           },
           {
             "source": "shinobij.client/src/styles/sunscar-responsive.css",
@@ -3077,6 +3342,17 @@
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
             "line": 2044
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 500,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/inventory-aaa.css",
+            "line": 720
           }
         ]
       },
@@ -3116,6 +3392,17 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 510,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 388
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 520,
         "occurrences": [
@@ -3136,12 +3423,20 @@
             "line": 403
           },
           {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 559
+          },
+          {
             "source": "shinobij.client/src/styles/pet-yard-model-preview.css",
             "line": 43
           },
           {
+            "source": "shinobij.client/src/styles/premium-offers.css",
+            "line": 118
+          },
+          {
             "source": "shinobij.client/src/styles/training-skin.css",
-            "line": 310
+            "line": 312
           }
         ]
       },
@@ -3160,11 +3455,11 @@
           },
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 207
+            "line": 208
           },
           {
             "source": "shinobij.client/src/features/compact/compact.css",
-            "line": 52
+            "line": 54
           },
           {
             "source": "shinobij.client/src/styles/card-pack-opening.css",
@@ -3172,7 +3467,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/14-menu-panels-bloodline-vn.css",
-            "line": 1448
+            "line": 1390
           },
           {
             "source": "shinobij.client/src/styles/index/18-mobile-safe-adaptive.css",
@@ -3187,28 +3482,28 @@
             "line": 509
           },
           {
-            "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
-            "line": 802
-          },
-          {
             "source": "shinobij.client/src/styles/keeper-path-entrance.css",
             "line": 146
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
-            "line": 565
+            "line": 375
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 1030
+            "line": 1039
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
-            "line": 283
+            "line": 325
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 156
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
-            "line": 353
+            "line": 352
           },
           {
             "source": "shinobij.client/src/styles/pet-yard-refined.css",
@@ -3216,7 +3511,22 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1798
+            "line": 1631
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 520,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/components/WorldWandererDialog.css",
+            "line": 31
+          },
+          {
+            "source": "shinobij.client/src/components/bell-shrine.css",
+            "line": 59
           }
         ]
       },
@@ -3249,7 +3559,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 70
+            "line": 101
           }
         ]
       },
@@ -3266,24 +3576,39 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 539,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 293
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 540,
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1157
+            "line": 1152
+          },
+          {
+            "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
+            "line": 1195
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6578
+            "line": 6482
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6595
+            "line": 6499
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6865
+            "line": 6769
           }
         ]
       },
@@ -3293,12 +3618,54 @@
         "valuePx": 540,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 44
+          },
+          {
             "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
             "line": 287
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 70
+            "line": 75
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 540,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 318
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 326
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 338
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 351
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 851
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 541,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 23
           }
         ]
       },
@@ -3309,7 +3676,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5723
+            "line": 5582
           }
         ]
       },
@@ -3319,8 +3686,32 @@
         "valuePx": 550,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/PetShowdown.css",
+            "line": 433
+          },
+          {
+            "source": "shinobij.client/src/screens/PetShowdown.css",
+            "line": 440
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 538
+          },
+          {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
-            "line": 143
+            "line": 144
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 152
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 156
+          },
+          {
+            "source": "shinobij.client/src/styles/profile-skin.css",
+            "line": 1992
           }
         ]
       },
@@ -3330,8 +3721,35 @@
         "valuePx": 550,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 177
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
+            "line": 51
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 419
+          },
+          {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 7110
+            "line": 7014
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "height",
+        "valuePx": 551,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/hollowGate/pursuit.css",
+            "line": 45
+          },
+          {
+            "source": "shinobij.client/src/screens/PetShowdown.css",
+            "line": 430
           }
         ]
       },
@@ -3353,19 +3771,19 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1134
+            "line": 1182
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1523
+            "line": 1571
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1861
+            "line": 1909
           },
           {
             "source": "shinobij.client/src/styles/index/03-rails-daily-briefing.css",
-            "line": 414
+            "line": 424
           },
           {
             "source": "shinobij.client/src/styles/index/36-clan-boss-operation.css",
@@ -3373,15 +3791,15 @@
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 542
+            "line": 646
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 550
+            "line": 654
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 691
+            "line": 798
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-tools.css",
@@ -3389,19 +3807,23 @@
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 635
+            "line": 658
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 357
+            "line": 356
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 181
+            "line": 167
+          },
+          {
+            "source": "shinobij.client/src/styles/veiled-steel.css",
+            "line": 1220
           },
           {
             "source": "shinobij.client/src/styles/world-map-mobile.css",
-            "line": 496
+            "line": 543
           }
         ]
       },
@@ -3420,11 +3842,19 @@
           },
           {
             "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
-            "line": 728
+            "line": 762
           },
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
-            "line": 1284
+            "line": 1043
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-warfront-rite.css",
+            "line": 1291
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-warfront-rite.css",
+            "line": 1500
           }
         ]
       },
@@ -3435,7 +3865,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/EchoesOfWar.css",
-            "line": 996
+            "line": 995
           },
           {
             "source": "shinobij.client/src/screens/PetLadder.css",
@@ -3443,11 +3873,7 @@
           },
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
-            "line": 732
-          },
-          {
-            "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 120
+            "line": 734
           },
           {
             "source": "shinobij.client/src/styles/banner-rewards.css",
@@ -3455,15 +3881,15 @@
           },
           {
             "source": "shinobij.client/src/styles/central-hub-forge.css",
-            "line": 112
+            "line": 145
           },
           {
             "source": "shinobij.client/src/styles/central-hub-forge.css",
-            "line": 597
+            "line": 619
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 1818
+            "line": 1808
           },
           {
             "source": "shinobij.client/src/styles/chronicle-packs.css",
@@ -3471,7 +3897,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/03-rails-daily-briefing.css",
-            "line": 311
+            "line": 309
           },
           {
             "source": "shinobij.client/src/styles/index/06-combat-core.css",
@@ -3479,7 +3905,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/06-combat-core.css",
-            "line": 586
+            "line": 588
           },
           {
             "source": "shinobij.client/src/styles/index/18-mobile-safe-adaptive.css",
@@ -3495,7 +3921,7 @@
           },
           {
             "source": "shinobij.client/src/styles/jutsu-training-skin.css",
-            "line": 485
+            "line": 491
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -3523,11 +3949,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
-            "line": 520
-          },
-          {
-            "source": "shinobij.client/src/styles/landing-skin.css",
-            "line": 1003
+            "line": 353
           },
           {
             "source": "shinobij.client/src/styles/living-chronicle-spine.css",
@@ -3535,15 +3957,23 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-chronicle-ceremony.css",
-            "line": 104
+            "line": 115
           },
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
-            "line": 1046
+            "line": 1043
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-warfront-rite.css",
+            "line": 1224
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-warfront-rite.css",
+            "line": 1285
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 2079
+            "line": 2124
           },
           {
             "source": "shinobij.client/src/styles/sunscar-modes.css",
@@ -3555,11 +3985,11 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 810
+            "line": 831
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1077
+            "line": 1072
           },
           {
             "source": "shinobij.client/src/styles/world-boss-tabs.css",
@@ -3573,8 +4003,16 @@
         "valuePx": 560,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 204
+          },
+          {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 652
+            "line": 755
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-arena-lobby.css",
+            "line": 33
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -3582,7 +4020,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 193
+            "line": 204
           }
         ]
       },
@@ -3608,7 +4046,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1381
+            "line": 1324
           }
         ]
       },
@@ -3654,7 +4092,7 @@
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 425
+            "line": 424
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -3669,7 +4107,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 943
+            "line": 936
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -3731,8 +4169,12 @@
             "line": 12
           },
           {
-            "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 229
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 469
+          },
+          {
+            "source": "shinobij.client/src/styles/battle-skin.css",
+            "line": 6193
           },
           {
             "source": "shinobij.client/src/styles/bloodline-ritual.css",
@@ -3740,35 +4182,35 @@
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 1514
+            "line": 1511
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2669
+            "line": 2524
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5988
+            "line": 5892
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6578
+            "line": 6482
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6595
+            "line": 6499
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6865
+            "line": 6769
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 7062
+            "line": 6966
           },
           {
             "source": "shinobij.client/src/styles/index/11-sector-explore-village-themes.css",
-            "line": 498
+            "line": 520
           },
           {
             "source": "shinobij.client/src/styles/index/15-world-map-territory.css",
@@ -3780,11 +4222,11 @@
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 690
+            "line": 654
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 950
+            "line": 823
           },
           {
             "source": "shinobij.client/src/styles/index/39-sector-world.css",
@@ -3792,35 +4234,35 @@
           },
           {
             "source": "shinobij.client/src/styles/index/40-village-social-panels.css",
-            "line": 972
+            "line": 1002
           },
           {
             "source": "shinobij.client/src/styles/ink-companions.css",
-            "line": 79
+            "line": 82
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
-            "line": 340
+            "line": 380
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
-            "line": 353
+            "line": 393
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
-            "line": 152
+            "line": 160
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
-            "line": 179
+            "line": 187
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 644
+            "line": 662
           },
           {
             "source": "shinobij.client/src/styles/sunscar-hub.css",
-            "line": 73
+            "line": 72
           },
           {
             "source": "shinobij.client/src/styles/world-boss-queue-dialog.css",
@@ -3833,6 +4275,10 @@
         "axis": "width",
         "valuePx": 600,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 203
+          },
           {
             "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
             "line": 256
@@ -3863,6 +4309,10 @@
           {
             "source": "shinobij.client/src/components/veinbreaking.css",
             "line": 105
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 192
           }
         ]
       },
@@ -3874,6 +4324,10 @@
           {
             "source": "shinobij.client/src/components/WildPetBindingCinematic.css",
             "line": 244
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 293
           }
         ]
       },
@@ -3884,7 +4338,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 7253
+            "line": 7157
           },
           {
             "source": "shinobij.client/src/styles/world-map-mobile.css",
@@ -3899,7 +4353,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/index/03-rails-daily-briefing.css",
-            "line": 371
+            "line": 368
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -3907,11 +4361,15 @@
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 646
+            "line": 749
+          },
+          {
+            "source": "shinobij.client/src/styles/screen-status.css",
+            "line": 61
           },
           {
             "source": "shinobij.client/src/styles/ui.css",
-            "line": 191
+            "line": 193
           }
         ]
       },
@@ -3938,7 +4396,7 @@
           },
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 78
+            "line": 109
           },
           {
             "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
@@ -3962,15 +4420,27 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 163
+            "line": 186
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 232
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 380
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 392
           },
           {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
-            "line": 525
+            "line": 513
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 956
+            "line": 953
           },
           {
             "source": "shinobij.client/src/styles/index/14-menu-panels-bloodline-vn.css",
@@ -3978,7 +4448,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/14-menu-panels-bloodline-vn.css",
-            "line": 1311
+            "line": 1253
           },
           {
             "source": "shinobij.client/src/styles/index/29-clan-exchange-storefront.css",
@@ -3986,23 +4456,23 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
-            "line": 308
+            "line": 307
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
-            "line": 512
+            "line": 511
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
-            "line": 584
+            "line": 583
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
-            "line": 784
+            "line": 778
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1744
+            "line": 1577
           }
         ]
       },
@@ -4017,7 +4487,7 @@
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 361
+            "line": 360
           }
         ]
       },
@@ -4028,7 +4498,18 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 159
+            "line": 228
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 630,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/PetShowdown.css",
+            "line": 430
           }
         ]
       },
@@ -4039,7 +4520,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6012
+            "line": 5916
           }
         ]
       },
@@ -4069,7 +4550,7 @@
           },
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 64
+            "line": 95
           },
           {
             "source": "shinobij.client/src/screens/HunterBoard.apex.css",
@@ -4085,11 +4566,11 @@
           },
           {
             "source": "shinobij.client/src/styles/index/19-town-hall.css",
-            "line": 184
+            "line": 185
           },
           {
             "source": "shinobij.client/src/styles/index/19-town-hall.css",
-            "line": 259
+            "line": 260
           },
           {
             "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
@@ -4097,15 +4578,15 @@
           },
           {
             "source": "shinobij.client/src/styles/index/40-village-social-panels.css",
-            "line": 678
+            "line": 709
           },
           {
             "source": "shinobij.client/src/styles/ink-facilities.css",
-            "line": 435
+            "line": 474
           },
           {
             "source": "shinobij.client/src/styles/tower-lobby.css",
-            "line": 1374
+            "line": 1396
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -4140,19 +4621,19 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5624
+            "line": 5482
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5697
+            "line": 5556
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5709
+            "line": 5568
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5723
+            "line": 5582
           }
         ]
       },
@@ -4174,7 +4655,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 390
+            "line": 389
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-warfront-rite.css",
+            "line": 1285
           }
         ]
       },
@@ -4189,11 +4674,11 @@
           },
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 70
+            "line": 71
           },
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 135
+            "line": 136
           },
           {
             "source": "shinobij.client/src/features/dojo-circuit/dojo-circuit.css",
@@ -4202,6 +4687,10 @@
           {
             "source": "shinobij.client/src/features/sunscar/rally-render.css",
             "line": 86
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 439
           },
           {
             "source": "shinobij.client/src/styles/caravan-run.css",
@@ -4217,15 +4706,15 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 263
+            "line": 267
           },
           {
             "source": "shinobij.client/src/styles/pet-tactics.css",
-            "line": 88
+            "line": 105
           },
           {
             "source": "shinobij.client/src/styles/pet-tactics.css",
-            "line": 94
+            "line": 116
           },
           {
             "source": "shinobij.client/src/styles/sunscar-caravan.css",
@@ -4263,18 +4752,22 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1275
+            "line": 1081
           }
         ]
       },
       {
-        "direction": "min",
+        "direction": "max",
         "axis": "width",
-        "valuePx": 660,
+        "valuePx": 665,
         "occurrences": [
           {
-            "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 114
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 260
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 326
           }
         ]
       },
@@ -4285,11 +4778,15 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1022
+            "line": 997
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1369
+            "line": 1312
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 832
           }
         ]
       },
@@ -4303,6 +4800,10 @@
             "line": 69
           },
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 213
+          },
+          {
             "source": "shinobij.client/src/styles/battle-skin.css",
             "line": 1171
           },
@@ -4312,15 +4813,11 @@
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1563
+            "line": 1505
           },
           {
             "source": "shinobij.client/src/styles/jutsu-frames.css",
             "line": 320
-          },
-          {
-            "source": "shinobij.client/src/styles/landing-skin.css",
-            "line": 517
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-tools.css",
@@ -4328,7 +4825,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3293
+            "line": 3327
           },
           {
             "source": "shinobij.client/src/styles/story-archive-guidance.css",
@@ -4340,11 +4837,22 @@
           },
           {
             "source": "shinobij.client/src/styles/tower-lobby.css",
-            "line": 113
+            "line": 114
           },
           {
             "source": "shinobij.client/src/styles/tower-lobby.css",
-            "line": 1246
+            "line": 1268
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 690,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 326
           }
         ]
       },
@@ -4370,7 +4878,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/ink-combat.css",
-            "line": 345
+            "line": 380
           },
           {
             "source": "shinobij.client/src/styles/pvp-spectator.css",
@@ -4409,15 +4917,19 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 806
+            "line": 617
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1184
+            "line": 990
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1604
+            "line": 1652
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 288
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -4425,7 +4937,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
-            "line": 179
+            "line": 187
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -4440,11 +4952,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6191
+            "line": 6228
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 739
+            "line": 738
           }
         ]
       },
@@ -4463,7 +4975,7 @@
           },
           {
             "source": "shinobij.client/src/features/catacombs/catacombs.css",
-            "line": 173
+            "line": 181
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic-preview.css",
@@ -4471,7 +4983,7 @@
           },
           {
             "source": "shinobij.client/src/screens/EchoesOfWar.css",
-            "line": 841
+            "line": 840
           },
           {
             "source": "shinobij.client/src/screens/world-map/coast-run.css",
@@ -4487,11 +4999,11 @@
           },
           {
             "source": "shinobij.client/src/styles/hub-screens-skin.css",
-            "line": 1133
+            "line": 1184
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
-            "line": 303
+            "line": 302
           },
           {
             "source": "shinobij.client/src/styles/profile-ornaments.css",
@@ -4499,11 +5011,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1146
-          },
-          {
-            "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1759
+            "line": 1248
           },
           {
             "source": "shinobij.client/src/styles/world-boss-event.css",
@@ -4533,11 +5041,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 638
+            "line": 741
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 357
+            "line": 356
           }
         ]
       },
@@ -4567,35 +5075,35 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5103
+            "line": 4956
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5624
+            "line": 5482
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5697
+            "line": 5556
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5723
+            "line": 5582
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5968
+            "line": 5872
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 7074
+            "line": 6978
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 691
+            "line": 798
           },
           {
             "source": "shinobij.client/src/styles/world-map-mobile.css",
-            "line": 496
+            "line": 543
           }
         ]
       },
@@ -4611,41 +5119,56 @@
         ]
       },
       {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 720,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 515
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
+            "line": 152
+          }
+        ]
+      },
+      {
         "direction": "min",
         "axis": "height",
         "valuePx": 720,
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2888
+            "line": 2743
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4025
+            "line": 3878
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4354
+            "line": 4207
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6012
+            "line": 5916
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6025
+            "line": 5929
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6037
+            "line": 5941
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6101
+            "line": 6005
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 7080
+            "line": 6984
           }
         ]
       },
@@ -4664,55 +5187,71 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 759
+            "line": 577
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 806
+            "line": 617
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1184
+            "line": 990
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1242
+            "line": 1048
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1275
+            "line": 1081
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1296
+            "line": 1102
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1303
+            "line": 1109
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1317
+            "line": 1123
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1329
+            "line": 1135
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1348
+            "line": 1154
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1372
+            "line": 1178
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1381
+            "line": 1187
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
+            "line": 49
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 171
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 203
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
+            "line": 176
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 761
+            "line": 763
           },
           {
             "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
@@ -4720,19 +5259,19 @@
           },
           {
             "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
-            "line": 749
+            "line": 783
           },
           {
             "source": "shinobij.client/src/styles/inventory-aaa.css",
-            "line": 609
+            "line": 623
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
-            "line": 1022
+            "line": 879
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
-            "line": 1115
+            "line": 972
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
@@ -4740,15 +5279,26 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
-            "line": 595
+            "line": 589
           },
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
-            "line": 808
+            "line": 802
           },
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
-            "line": 926
+            "line": 920
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 720,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 204
           }
         ]
       },
@@ -4758,12 +5308,16 @@
         "valuePx": 740,
         "occurrences": [
           {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 542
+          },
+          {
             "source": "shinobij.client/src/styles/battle-skin.css",
             "line": 2152
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 364
+            "line": 363
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -4782,7 +5336,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1861
+            "line": 1909
           }
         ]
       },
@@ -4824,13 +5378,24 @@
         ]
       },
       {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 759,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 576
+          }
+        ]
+      },
+      {
         "direction": "min",
         "axis": "height",
         "valuePx": 760,
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2174
+            "line": 2158
           }
         ]
       },
@@ -4853,15 +5418,15 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 954
+            "line": 763
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 969
+            "line": 778
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1113
+            "line": 922
           },
           {
             "source": "shinobij.client/src/features/villageWar/town-hall-war-display.css",
@@ -4873,31 +5438,31 @@
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 1888
+            "line": 1934
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 2715
+            "line": 2699
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2427
+            "line": 2306
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2638
+            "line": 2493
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 3691
+            "line": 3544
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4747
+            "line": 4600
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5697
+            "line": 5556
           },
           {
             "source": "shinobij.client/src/styles/combat-hotkeys.css",
@@ -4905,11 +5470,11 @@
           },
           {
             "source": "shinobij.client/src/styles/index/01-base-app-chrome.css",
-            "line": 587
+            "line": 586
           },
           {
             "source": "shinobij.client/src/styles/index/06-combat-core.css",
-            "line": 674
+            "line": 677
           },
           {
             "source": "shinobij.client/src/styles/index/08-polish-nav-passes.css",
@@ -4933,11 +5498,11 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
-            "line": 268
+            "line": 315
           },
           {
             "source": "shinobij.client/src/styles/pet-mentor-guide.css",
-            "line": 227
+            "line": 218
           },
           {
             "source": "shinobij.client/src/styles/sunscar-exchange.css",
@@ -4952,11 +5517,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/EchoesOfWar.css",
-            "line": 167
+            "line": 166
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 187
+            "line": 257
           }
         ]
       },
@@ -4967,11 +5532,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 3908
+            "line": 3761
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4037
+            "line": 3890
           }
         ]
       },
@@ -4993,7 +5558,29 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 521
+            "line": 514
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 780,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 152
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 790,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/components/trial-panels.css",
+            "line": 37
           }
         ]
       },
@@ -5015,11 +5602,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 727
+            "line": 546
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 302
+            "line": 301
           }
         ]
       },
@@ -5045,11 +5632,11 @@
           },
           {
             "source": "shinobij.client/src/components/world-map-charting.css",
-            "line": 129
+            "line": 131
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1108
+            "line": 1103
           },
           {
             "source": "shinobij.client/src/features/warShrine/shrine-courtyard.css",
@@ -5057,15 +5644,27 @@
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 380
+            "line": 425
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 398
+            "line": 446
           },
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
-            "line": 719
+            "line": 721
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 394
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 571
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
+            "line": 171
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
@@ -5077,19 +5676,19 @@
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 808
+            "line": 810
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1022
+            "line": 997
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1183
+            "line": 1151
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1203
+            "line": 1171
           },
           {
             "source": "shinobij.client/src/styles/index/02-world-map.css",
@@ -5097,7 +5696,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/06-combat-core.css",
-            "line": 1414
+            "line": 1417
           },
           {
             "source": "shinobij.client/src/styles/index/08-polish-nav-passes.css",
@@ -5121,7 +5720,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/23-mobile-shell.css",
-            "line": 813
+            "line": 811
           },
           {
             "source": "shinobij.client/src/styles/index/25-mobile-profile-tabs.css",
@@ -5133,19 +5732,19 @@
           },
           {
             "source": "shinobij.client/src/styles/jutsu-training-skin.css",
-            "line": 426
+            "line": 432
           },
           {
             "source": "shinobij.client/src/styles/jutsu-training-skin.css",
-            "line": 462
+            "line": 468
           },
           {
             "source": "shinobij.client/src/styles/jutsu-training-skin.css",
-            "line": 536
+            "line": 553
           },
           {
             "source": "shinobij.client/src/styles/jutsu-training-skin.css",
-            "line": 546
+            "line": 563
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -5161,55 +5760,55 @@
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 364
+            "line": 363
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 251
+            "line": 255
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
-            "line": 119
+            "line": 120
           },
           {
             "source": "shinobij.client/src/styles/pet-tactics.css",
-            "line": 84
+            "line": 101
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1196
+            "line": 1295
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3188
+            "line": 3230
           },
           {
             "source": "shinobij.client/src/styles/start-skin.css",
-            "line": 568
+            "line": 557
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 775
+            "line": 796
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1022
+            "line": 1017
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1231
+            "line": 1229
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1365
+            "line": 1356
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1882
+            "line": 1715
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1936
+            "line": 1769
           },
           {
             "source": "shinobij.client/src/styles/village-war-map-skin.css",
@@ -5235,11 +5834,23 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 521
+            "line": 514
+          },
+          {
+            "source": "shinobij.client/src/screens/PetShowdown.css",
+            "line": 420
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 591
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
+            "line": 165
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1369
+            "line": 1312
           },
           {
             "source": "shinobij.client/src/styles/index/11-sector-explore-village-themes.css",
@@ -5259,15 +5870,52 @@
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 390
+            "line": 389
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 239
+            "line": 243
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1493
+            "line": 1484
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 810,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 250
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 566
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 811,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 3
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 815,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/pet-warfront-rite.css",
+            "line": 1500
           }
         ]
       },
@@ -5277,8 +5925,8 @@
         "valuePx": 820,
         "occurrences": [
           {
-            "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1717
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 3
           }
         ]
       },
@@ -5289,7 +5937,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 163
+            "line": 194
           },
           {
             "source": "shinobij.client/src/screens/PetLadder.css",
@@ -5305,19 +5953,19 @@
           },
           {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
-            "line": 518
+            "line": 506
           },
           {
             "source": "shinobij.client/src/styles/index/20-clan-town-hall-v5.css",
-            "line": 222
+            "line": 242
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 41
+            "line": 14
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 73
+            "line": 118
           },
           {
             "source": "shinobij.client/src/styles/pet-yard-refined.css",
@@ -5343,7 +5991,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 64
+            "line": 69
           },
           {
             "source": "shinobij.client/src/styles/sunscar-modes.css",
@@ -5358,7 +6006,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/index/06-combat-core.css",
-            "line": 1359
+            "line": 1362
           },
           {
             "source": "shinobij.client/src/styles/index/29-clan-exchange-storefront.css",
@@ -5366,15 +6014,26 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
-            "line": 799
+            "line": 793
           },
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
-            "line": 870
+            "line": 864
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3270
+            "line": 3304
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 880,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 521
           }
         ]
       },
@@ -5396,7 +6055,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2294
+            "line": 2231
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -5427,11 +6086,11 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 935
+            "line": 928
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 943
+            "line": 936
           },
           {
             "source": "shinobij.client/src/screens/WorldCrisis80.css",
@@ -5443,31 +6102,31 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4037
+            "line": 3890
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5092
+            "line": 4945
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5103
+            "line": 4956
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5498
+            "line": 5353
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5968
+            "line": 5872
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6012
+            "line": 5916
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 7074
+            "line": 6978
           },
           {
             "source": "shinobij.client/src/styles/identity-ornaments.css",
@@ -5499,11 +6158,15 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
-            "line": 475
+            "line": 803
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
-            "line": 997
+            "line": 835
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 851
           },
           {
             "source": "shinobij.client/src/styles/living-chronicle-spine.css",
@@ -5511,11 +6174,11 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
-            "line": 286
+            "line": 285
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 721
+            "line": 739
           },
           {
             "source": "shinobij.client/src/styles/sunscar-caravan.css",
@@ -5523,7 +6186,7 @@
           },
           {
             "source": "shinobij.client/src/styles/training-skin.css",
-            "line": 360
+            "line": 362
           },
           {
             "source": "shinobij.client/src/styles/village-transfer.css",
@@ -5546,23 +6209,27 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2888
+            "line": 2743
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4025
+            "line": 3878
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4354
+            "line": 4207
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6025
+            "line": 5929
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6037
+            "line": 5941
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 832
           }
         ]
       },
@@ -5574,10 +6241,6 @@
           {
             "source": "shinobij.client/src/screens/world-map/coast-run.css",
             "line": 406
-          },
-          {
-            "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
-            "line": 739
           },
           {
             "source": "shinobij.client/src/styles/town-hall-aaa.css",
@@ -5592,7 +6255,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 59
+            "line": 90
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 166
           }
         ]
       },
@@ -5603,11 +6270,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5092
+            "line": 4945
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5498
+            "line": 5353
           }
         ]
       },
@@ -5617,16 +6284,24 @@
         "valuePx": 979,
         "occurrences": [
           {
+            "source": "shinobij.client/src/components/LaunchNotice.css",
+            "line": 44
+          },
+          {
             "source": "shinobij.client/src/components/StoryFieldWork.css",
             "line": 74
           },
           {
             "source": "shinobij.client/src/components/world-map-charting.css",
-            "line": 167
+            "line": 169
+          },
+          {
+            "source": "shinobij.client/src/features/dojo-circuit/dojo-circuit.css",
+            "line": 52
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1491
+            "line": 1539
           },
           {
             "source": "shinobij.client/src/screens/world-map/ClanTown.css",
@@ -5634,7 +6309,7 @@
           },
           {
             "source": "shinobij.client/src/screens/world-map/CoastWorld.css",
-            "line": 139
+            "line": 143
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
@@ -5654,7 +6329,7 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 7015
+            "line": 7052
           },
           {
             "source": "shinobij.client/src/styles/combat-grid-appearance.css",
@@ -5662,7 +6337,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/14-menu-panels-bloodline-vn.css",
-            "line": 825
+            "line": 767
           },
           {
             "source": "shinobij.client/src/styles/index/18-mobile-safe-adaptive.css",
@@ -5682,11 +6357,11 @@
           },
           {
             "source": "shinobij.client/src/styles/index/23-mobile-shell.css",
-            "line": 468
+            "line": 466
           },
           {
             "source": "shinobij.client/src/styles/index/23-mobile-shell.css",
-            "line": 923
+            "line": 920
           },
           {
             "source": "shinobij.client/src/styles/index/24-combat-mobile-restore.css",
@@ -5698,19 +6373,35 @@
           },
           {
             "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
-            "line": 703
+            "line": 737
           },
           {
             "source": "shinobij.client/src/styles/index/40-village-social-panels.css",
-            "line": 670
+            "line": 701
+          },
+          {
+            "source": "shinobij.client/src/styles/ink-combat.css",
+            "line": 500
           },
           {
             "source": "shinobij.client/src/styles/ink-facilities.css",
             "line": 8
           },
           {
+            "source": "shinobij.client/src/styles/inventory-aaa.css",
+            "line": 720
+          },
+          {
             "source": "shinobij.client/src/styles/landing-home.css",
             "line": 362
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 559
+          },
+          {
+            "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
+            "line": 98
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
@@ -5718,27 +6409,31 @@
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 240
+            "line": 304
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 493
+            "line": 329
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 508
+            "line": 598
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 638
+            "line": 613
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 652
+            "line": 741
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 659
+            "line": 755
+          },
+          {
+            "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
+            "line": 766
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-stages.css",
@@ -5750,15 +6445,19 @@
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 650
+            "line": 673
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 728
+            "line": 757
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 1001
+            "line": 1010
+          },
+          {
+            "source": "shinobij.client/src/styles/premium-offers.css",
+            "line": 118
           },
           {
             "source": "shinobij.client/src/styles/profile-ornaments.css",
@@ -5766,31 +6465,43 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 981
+            "line": 1078
+          },
+          {
+            "source": "shinobij.client/src/styles/profile-skin.css",
+            "line": 1588
+          },
+          {
+            "source": "shinobij.client/src/styles/profile-skin.css",
+            "line": 1594
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 338
+            "line": 337
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 361
+            "line": 360
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 368
+            "line": 367
+          },
+          {
+            "source": "shinobij.client/src/styles/screen-status.css",
+            "line": 61
+          },
+          {
+            "source": "shinobij.client/src/styles/screen-status.css",
+            "line": 91
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 172
+            "line": 178
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 181
-          },
-          {
-            "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 193
+            "line": 204
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -5850,15 +6561,15 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 765
+            "line": 786
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1216
+            "line": 1207
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1862
+            "line": 1695
           },
           {
             "source": "shinobij.client/src/styles/village-map.css",
@@ -5869,8 +6580,16 @@
             "line": 41
           },
           {
+            "source": "shinobij.client/src/styles/village-walk.css",
+            "line": 26
+          },
+          {
             "source": "shinobij.client/src/styles/world-map-mobile.css",
             "line": 61
+          },
+          {
+            "source": "shinobij.client/src/styles/world-map-mobile.css",
+            "line": 489
           }
         ]
       },
@@ -5881,23 +6600,23 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 741
+            "line": 560
           },
           {
-            "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 786
+            "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
+            "line": 1195
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6030
+            "line": 5934
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 267
+            "line": 240
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
-            "line": 261
+            "line": 285
           }
         ]
       },
@@ -5908,11 +6627,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/world-map-charting.css",
-            "line": 109
+            "line": 111
           },
           {
             "source": "shinobij.client/src/components/world-map-charting.css",
-            "line": 290
+            "line": 292
           },
           {
             "source": "shinobij.client/src/styles/index/18-mobile-safe-adaptive.css",
@@ -5920,15 +6639,23 @@
           },
           {
             "source": "shinobij.client/src/styles/ink-records.css",
-            "line": 128
+            "line": 129
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 224
+            "line": 88
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 233
+            "line": 195
+          },
+          {
+            "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
+            "line": 313
+          },
+          {
+            "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
+            "line": 322
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -5936,7 +6663,11 @@
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 686
+            "line": 709
+          },
+          {
+            "source": "shinobij.client/src/styles/profile-skin.css",
+            "line": 589
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -5980,7 +6711,7 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 911
+            "line": 932
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
@@ -5988,15 +6719,11 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1483
+            "line": 1474
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1717
-          },
-          {
-            "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1980
+            "line": 1813
           },
           {
             "source": "shinobij.client/src/styles/village-map.css",
@@ -6011,26 +6738,19 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 727
+            "line": 521
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 542
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 546
           },
           {
             "source": "shinobij.client/src/styles/index/05-pet-yard.css",
             "line": 14
-          },
-          {
-            "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 571
-          }
-        ]
-      },
-      {
-        "direction": "max",
-        "axis": "width",
-        "valuePx": 1000,
-        "occurrences": [
-          {
-            "source": "shinobij.client/src/styles/pet-tactics.css",
-            "line": 87
           }
         ]
       },
@@ -6065,7 +6785,7 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6025
+            "line": 5929
           },
           {
             "source": "shinobij.client/src/styles/index/24-combat-mobile-restore.css",
@@ -6089,15 +6809,15 @@
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 335
+            "line": 334
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 390
+            "line": 389
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 476
+            "line": 475
           }
         ]
       },
@@ -6124,59 +6844,59 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4288
+            "line": 4141
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4337
+            "line": 4190
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4395
+            "line": 4248
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4436
+            "line": 4289
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4497
+            "line": 4350
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4532
+            "line": 4385
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4564
+            "line": 4417
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4606
+            "line": 4459
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4642
+            "line": 4495
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4752
+            "line": 4605
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4800
+            "line": 4653
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4963
+            "line": 4816
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6101
+            "line": 6005
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 7080
+            "line": 6984
           },
           {
             "source": "shinobij.client/src/styles/index/24-combat-mobile-restore.css",
@@ -6188,11 +6908,11 @@
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 279
+            "line": 278
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 302
+            "line": 301
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -6219,7 +6939,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3256
+            "line": 3290
           }
         ]
       },
@@ -6230,11 +6950,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 244
+            "line": 248
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
-            "line": 115
+            "line": 116
           }
         ]
       },
@@ -6244,12 +6964,16 @@
         "valuePx": 1080,
         "occurrences": [
           {
-            "source": "shinobij.client/src/styles/hub-screens-skin.css",
-            "line": 1129
+            "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
+            "line": 48
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 371
           },
           {
             "source": "shinobij.client/src/styles/jutsu-training-skin.css",
-            "line": 454
+            "line": 460
           }
         ]
       },
@@ -6260,15 +6984,15 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1316
+            "line": 1122
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2142
+            "line": 2132
           },
           {
             "source": "shinobij.client/src/styles/index/06-combat-core.css",
-            "line": 1399
+            "line": 1402
           },
           {
             "source": "shinobij.client/src/styles/index/07-combat-skin-battle-log.css",
@@ -6281,6 +7005,10 @@
           {
             "source": "shinobij.client/src/styles/landing-home.css",
             "line": 178
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-tactics.css",
+            "line": 104
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
@@ -6310,11 +7038,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2174
+            "line": 2158
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2294
+            "line": 2231
           }
         ]
       },
@@ -6357,8 +7085,16 @@
         "valuePx": 1179,
         "occurrences": [
           {
+            "source": "shinobij.client/src/styles/central-skin.css",
+            "line": 788
+          },
+          {
+            "source": "shinobij.client/src/styles/central-skin.css",
+            "line": 1873
+          },
+          {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 233
+            "line": 322
           }
         ]
       },
@@ -6373,11 +7109,11 @@
           },
           {
             "source": "shinobij.client/src/styles/inventory-aaa.css",
-            "line": 594
+            "line": 608
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1136
+            "line": 1241
           }
         ]
       },
@@ -6388,7 +7124,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 233
+            "line": 237
           }
         ]
       },
@@ -6399,11 +7135,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/ink-combat.css",
-            "line": 345
+            "line": 380
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 279
+            "line": 278
           },
           {
             "source": "shinobij.client/src/styles/pvp-spectator.css",
@@ -6426,15 +7162,15 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6191
+            "line": 6228
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
-            "line": 739
+            "line": 738
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 714
+            "line": 743
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -6464,7 +7200,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 73
+            "line": 118
           }
         ]
       },
@@ -6490,11 +7226,11 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1358
+            "line": 1349
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1876
+            "line": 1709
           }
         ]
       },

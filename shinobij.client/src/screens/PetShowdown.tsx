@@ -483,7 +483,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
 
             <div className="showdown-config">
                 <div className="showdown-config-block">
-                    <h3>Format</h3>
+                    <h2>Format</h2>
                     <div className="showdown-choice-row">
                         {FORMATS.map((f) => (
                             <button
@@ -508,7 +508,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                     bring and ignores anything sent — so offering the control
                     here would promise a choice that does not exist. */}
                 {bout === "practice" && <div className="showdown-config-block">
-                    <h3>Opposition</h3>
+                    <h2>Opposition</h2>
                     <div className="showdown-choice-row">
                         {TIERS.map((t) => (
                             <button
@@ -588,10 +588,10 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
             </details>
 
             <div className="showdown-roster-block">
-                <h3>
+                <h2>
                     Your team: pick {size} (plus up to {SHOWDOWN_BENCH_SIZE} bench)
                     {selected.length ? ` · ${selected.length}/${maxTeam}` : ""}
-                </h3>
+                </h2>
                 {pets.length === 0 && (
                     <p className="showdown-empty">You have no companions yet. Befriend a wild pet out in the world first!</p>
                 )}

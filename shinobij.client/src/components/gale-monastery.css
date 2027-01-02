@@ -3,23 +3,17 @@
 .gale-forecast b { color:#fae6bd; font:bold 23px/1.2 sans-serif; }
 .gale-forecast span:first-child b { font-size:28px; color:#ffd179; }
 .gale-range {
-    position:relative; display:grid; grid-template:repeat(4,1fr)/repeat(4,1fr); width:min(95%,346px); aspect-ratio:1;
-    margin:auto; isolation:isolate; overflow:hidden; border:1px solid #9d845b; box-sizing:border-box; background:#b4aa96;
+    grid-template:repeat(4,1fr)/repeat(4,1fr); overflow:hidden; border:1px solid #9d845b; background:#b4aa96;
 }
 .gale-range::before {
     content:''; position:absolute; inset:0; z-index:-2;
-    background:linear-gradient(160deg,#e9decb45,#d5c6b4c9),url(/underground/trial-wind-v1.webp) 74% center/cover;
+    background:linear-gradient(160deg,#e9decb45,#d5c6b477),url(/underground/trial-wind-v1.webp) 74% center/cover;
     box-shadow:inset 0 0 24px #2c201b8c;
 }
 .gale-spans,.gale-wind { position:absolute; width:100%; height:100%; inset:0; z-index:-1; pointer-events:none; }
-.gale-panel .gale-range button {
-    display:grid; place-items:center; position:relative; border:none; border-radius:0; padding:0; min-width:0; min-height:0; width:100%; height:100%;
-    box-shadow:none; background:none; opacity:1; filter:none; touch-action:manipulation; cursor:pointer;
-}
-.gale-range button:disabled { cursor:default; }
-.gale-range button svg { width:72%; height:72%; display:block; overflow:visible; filter:drop-shadow(0 4px 3px #1d1b18a3); }
+.gale-range button > svg { width:76%; height:76%; display:block; overflow:visible; filter:drop-shadow(0 4px 3px #1d1b18a3); }
 .gale-range button b {
-    position:absolute; bottom:3px; font:bold 11px/1.3 'Source Sans 3',sans-serif; color:#ffe7b0;
+    position:absolute; bottom:3px; font:bold 11px/1.3 'SJ Sans',sans-serif; color:#ffe7b0;
     background:#39271d; letter-spacing:.06em; padding:1px 5px; text-transform:uppercase;
 }
 .gale-range button[data-open=true]::before,.gale-range button[data-player=true]::before {
@@ -28,15 +22,10 @@
 }
 .gale-range button[data-player=true]::before { border-color:#f7edd5; background:#262820cd; }
 .gale-count strong { color:#ffcf87; }
-.gale-reader { position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; height:1px; }
-.gale-panel :focus-visible { outline:2px solid #fff2cd; outline-offset:2px; }
-.abbot-record { max-width:520px; margin:0 auto 12px; }
-.abbot-record img { width:min(60%,222px); display:block; margin:12px auto 0; filter:drop-shadow(0 6px 6px #0008); }
-.abbot-record figcaption { padding:12px 16px 16px; background:#191710eb; color:#eddcca; }
 .dungeon-map .hg-board [data-bridge] { background:repeating-linear-gradient(0deg,#67462b99 0 13%,#23191999 13% 16%); box-shadow:inset 3px 0 #d9b88f90,inset -3px 0 #d9b88f90; }
 .dungeon-map .hg-board [data-bridge=across] { background:repeating-linear-gradient(90deg,#67462b99 0 13%,#23191999 13% 16%); box-shadow:inset 0 3px #d9b88f90,inset 0 -3px #d9b88f90; }
 @media (hover: hover) {
-    .gale-range button:enabled:hover svg { transform:translateY(-2px); }
+    .gale-range button:enabled:hover > svg { transform:translateY(-2px); }
 }
 @media (prefers-reduced-motion: no-preference) {
     .gale-wind i {

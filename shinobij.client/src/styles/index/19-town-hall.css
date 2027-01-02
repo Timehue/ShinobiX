@@ -154,9 +154,10 @@
 }
 
 .cafe-recipe {
-    display: grid;
+    /* Let wrapped requirements determine the button height as columns resize. */
+    display: flex;
+    flex-direction: column;
     gap: 6px;
-    align-content: start;
 }
 
     .cafe-recipe .location-button {

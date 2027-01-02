@@ -42,8 +42,11 @@ import { heartbeatJourney, leaveJourney, readJourneyRoster, visitJourney } from 
 import { answerRoadInvite, inviteOnRoad, roadInvitation } from './_journey-spar.js';
 import { JourneyError, journeyOptions, requireCourtRegistrar } from './_journey-party.js';
 import { journeyCompanionRecords } from './_journey-battle.js';
+import { regionRecords, techniqueRecords } from './_journey-records.js';
 import { settleJourneyTraining } from './_journey-training.js';
-import { hasAllJourneyNotes, JOURNEY_ROADS } from '../../shared/first-pact-journey.js';
+import { journeyStorageKeys, listJourneyStorage, withStoredCompanions } from './_journey-storage.js';
+import { grantItemsToCharacter } from '../missions/_mission-catalog.js';
+import { hasAllJourneyNotes, JOURNEY_ROADS, type JourneyProgress } from '../../shared/first-pact-journey.js';
 
 import {readActivePetEncounter} from '../pet/_active-encounter.js';
 import {openMeadowBinding,pendingMeadowBinding} from './_journey-binding.js';
@@ -189,6 +192,38 @@ async function grantFirstPactCompletion(
     }
 }
 
+const FEN_SEALS = ["beast-seal-worn", "beast-seal-worn", "beast-seal-worn"];
+
+/**
+ * Fen hands over three Worn Beast Seals after his first bout, win or lose, once
+ * per account. `firstPactSealGift` lands in the same save commit as the seals,
+ * so a lost reply, a second tab or a restarted journey can never pay them twice.
+ *
+ * Play never waits for it. A write that fails is logged, and the next entry,
+ * state read or acknowledged result tries again.
+ */
+async function grantFenSeals(playerName: string): Promise<{ seals: number; character: Record<string, unknown>; saveVersion: number } | null> {
+    try {
+        const mutation = await mutatePlayerSave<number>(playerName, ({ character }) => character.firstPactSealGift === true
+            ? { ok: true, character, value: 0, write: false }
+            : {
+                ok: true, value: FEN_SEALS.length,
+                character: { ...character, ...grantItemsToCharacter(character, FEN_SEALS), firstPactSealGift: true },
+            });
+        if (mutation.ok) return { seals: mutation.value, character: mutation.character, saveVersion: mutation._saveVersion };
+        console.error("[first-pact/state] Fen's seals are still owed:", mutation.error);
+    } catch (error) {
+        console.error("[first-pact/state] Fen's seals are still owed:", error);
+    }
+    return null;
+}
+
+/** The companions a reply offers. Stored ones are attached to a private copy, so none reaches the save or the reply's character. */
+async function choicesFor(playerName: string, character: Record<string, unknown>, j: JourneyProgress | undefined, walking = false) {
+    const keys = !j ? [] : walking ? j.party : journeyStorageKeys(j);
+    return journeyOptions(await withStoredCompanions(playerName, character, keys), j);
+}
+
 function finiteCoordinate(value: unknown, max: number): number | null {
     const parsed = Math.floor(Number(value));
     return Number.isFinite(parsed) && parsed >= 0 && parsed <= max ? parsed : null;
@@ -228,6 +263,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // without ever being the thing that decides it.
         let grantedTitles: string[] = [];
         let grantedAuraStones = 0;
+        let grantedSeals = 0;
         let grantedSaveVersion: number | undefined;
         let grantedCharacter: Record<string, unknown> | undefined;
         let repairCompletionGrant = false;
@@ -241,11 +277,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if(action==='journey-leave'){leaveJourney(playerName,tab);return res.status(200).json({ok:true});}
         if(action==='journey-companions'){
             const {journey}=await readFirstPactProgress(playerName);
-            return res.status(200).json({companions:journey?journeyCompanionRecords(journey,character):[]});
+            return res.status(200).json({companions:journey?journeyCompanionRecords(journey,await withStoredCompanions(playerName,character,journeyStorageKeys(journey))):[]});
         }
+        if(action==='journey-records'){
+            const {journey}=await readFirstPactProgress(playerName);
+            return res.status(200).json(journey?{regions:regionRecords(journey),techniques:techniqueRecords(journey,await withStoredCompanions(playerName,character,journeyStorageKeys(journey)))}:{regions:[],techniques:[]});
+        }
+        // Browsing the Sanctuary changes nothing. Choosing from it still means standing at the bowls.
+        if(action==='journey-storage')return res.status(200).json(await listJourneyStorage(playerName,character,body));
         if(action==='journey-wild'){
             const result=await openMeadowBinding(playerName,body.area,body.slot,body.revision);
-            return res.status(200).json({...result,journeyChoices:journeyOptions(character,result.progress.journey)});
+            return res.status(200).json({...result,journeyChoices:await choicesFor(playerName,character,result.progress.journey)});
         }
         if(action==='journey-heartbeat'){
             const current=await readFirstPactProgress(playerName);
@@ -260,13 +302,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if(action==='journey-invite')await inviteOnRoad(playerName,body.target);
                 else await answerRoadInvite(playerName,safeName(String(body.from??'')),body.accept===true,body.expires);
                 const current=await readFirstPactProgress(playerName);
-                return res.status(200).json({ok:true,progress:current,journeyChoices:journeyOptions(character,current.journey),invitation:await roadInvitation(playerName)});
+                return res.status(200).json({ok:true,progress:current,journeyChoices:await choicesFor(playerName,character,current.journey),invitation:await roadInvitation(playerName)});
             }
             if(action==='journey-state'||action==='journey-enter'){
                 const previousBattle=await previousCourtBattle(playerName);
                 if(previousBattle){
                     const current=await readFirstPactProgress(playerName);
-                    return res.status(200).json({ok:true,previousBattle,progress:current,journeyChoices:journeyOptions(character,current.journey)});
+                    return res.status(200).json({ok:true,previousBattle,progress:current,journeyChoices:await choicesFor(playerName,character,current.journey)});
                 }
             }
             progress = await actJourney(playerName,character,body);
@@ -274,6 +316,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if(action==='journey-state'&&j?.drillResult&&!j.drill){
                 const refreshed=await kv.get<{character:Record<string,unknown>;_saveVersion:number}>('save:'+playerName);
                 if(refreshed){grantedCharacter=refreshed.character;grantedSaveVersion=refreshed._saveVersion;}
+            }
+            const entering=action==='journey-state'||action==='journey-enter';
+            if(j?.rival?.firstBout==='faced'&&(entering||action==='journey-ack-result')){
+                if(character.firstPactSealGift!==true){
+                    const gift=await grantFenSeals(playerName);
+                    if(gift){grantedSeals=gift.seals;grantedCharacter=gift.character;grantedSaveVersion=gift.saveVersion;}
+                }else if(entering&&!grantedCharacter&&!j.cleared.includes('floodbell-handler')){
+                    // The reply that announced the seals may have been lost, so for a while the
+                    // screen is still handed the save that holds them.
+                    grantedCharacter=character;grantedSaveVersion=Number(save!._saveVersion??0);
+                }
             }
             // Notes and spurs pay nothing until the journey closes (owner ruling
             // 2026-12-06), so an open journey has no grant to repair; asking for
@@ -365,7 +418,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({
             ok: true,
             progress,
-            ...(action.startsWith('journey-') ? { journeyChoices: journeyOptions(grantedCharacter ?? character,progress.journey) } : {}),
+            ...(action.startsWith('journey-') ? { journeyChoices: await choicesFor(playerName,grantedCharacter ?? character,progress.journey,action==='journey-walk') } : {}),
             ...(action.startsWith('journey-') && progress.journey && tab ? {roster: action==='journey-state'
                 ? readJourneyRoster(playerName,progress.journey,Date.now())
                 : (action==='journey-enter'?visitJourney:heartbeatJourney)(playerName,tab,progress.journey,Date.now(),grantedCharacter??character)} : {}),
@@ -373,6 +426,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ...(exhibition ? { exhibition } : {}),
             ...(grantedTitles.length ? { grantedTitles } : {}),
             ...(grantedAuraStones ? { grantedAuraStones } : {}),
+            ...(grantedSeals ? { grantedSeals } : {}),
             ...(grantedCharacter ? { character: grantedCharacter } : {}),
             ...(grantedSaveVersion === undefined ? {} : { _saveVersion: grantedSaveVersion }),
         });

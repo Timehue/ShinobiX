@@ -162,7 +162,7 @@ try {
         }
         await page.waitForFunction(() => document.querySelector('[data-testid="wfr-stage-curtain"]')?.getAttribute('data-stage-ready') === 'true', null, { timeout: 120_000 });
         const lockToReadyMs = Math.round(await page.evaluate(() => performance.now()) - started);
-        const sound = page.getByRole('button', { name: 'Enable combat sound' });
+        const sound = page.getByRole('button', { name: 'Game sound', pressed: false });
         if (await sound.isVisible()) await sound.click();
         await page.waitForTimeout(3500);
         const active = await sample();

@@ -20,7 +20,7 @@ export type VillageThumbKey = "frostfang" | "stormveil" | "ashen-leaf" | "moonsh
 
 // Painted village name → thumbnail folder key. An unknown/renamed village falls
 // back to the Frostfang set so the map still renders a full set of icons.
-const VILLAGE_TO_KEY: Record<string, VillageThumbKey> = {
+export const VILLAGE_TO_KEY: Record<string, VillageThumbKey> = {
     "Frostfang Village": "frostfang",
     "Stormveil Village": "stormveil",
     "Ashen Leaf Village": "ashen-leaf",

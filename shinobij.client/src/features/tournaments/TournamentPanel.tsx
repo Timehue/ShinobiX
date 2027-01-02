@@ -149,7 +149,7 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
             </div>}
             {event.champion && <p className="tournament-winner">Champion · {label(event.champion)}</p>}
             {event.message && <p role="status">{event.message}</p>}
-            {event.matches.length > 0 && <div className="tournament-bracket" aria-label="Tournament bracket">{Array.from({ length: event.rounds }, (_, r) => <section className="tournament-round" key={r}><h4>{r + 1 === event.rounds ? 'Final' : `Round ${r + 1}`}</h4>
+            {event.matches.length > 0 && <div className="tournament-bracket" role="group" aria-label="Tournament bracket">{Array.from({ length: event.rounds }, (_, r) => <section className="tournament-round" key={r}><h4>{r + 1 === event.rounds ? 'Final' : `Round ${r + 1}`}</h4>
                 {event.matches.filter(m => m.round === r + 1).map(m => <div className="tournament-match" data-mine={m.a === entry?.id || m.b === entry?.id} key={m.id}>
                     <p className={m.winner === m.a && m.a ? 'tournament-winner' : ''}>{label(m.a)}</p><small>vs</small><p className={m.winner === m.b && m.b ? 'tournament-winner' : ''}>{label(m.b)}</p>
                     <small>{m.reason ?? (m.status === 'active' ? 'In battle' : 'Ready check')}</small>

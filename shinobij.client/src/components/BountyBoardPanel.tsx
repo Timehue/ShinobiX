@@ -89,9 +89,8 @@ export function BountyBoardPanel({
                 }}>Restore {order.stake.toLocaleString()} ryo on {displayPlayerName(order.target)}</button>)}</div>
             </div>}
 
-            <label htmlFor="arena-bounty-target">Target player</label>
-            <input
-                id="arena-bounty-target"
+            <label htmlFor="bounty-target">Target player</label>
+            <input id="bounty-target"
                 disabled={!canPlaceBounty || posting}
                 list="arena-bounty-target-options"
                 value={bountyTarget}
@@ -104,9 +103,8 @@ export function BountyBoardPanel({
                     .map((p) => <option key={p.name} value={p.name} />)}
             </datalist>
 
-            <label htmlFor="arena-bounty-amount">Bounty (ryo)</label>
-            <input
-                id="arena-bounty-amount"
+            <label htmlFor="bounty-ryo">Bounty (ryo)</label>
+            <input id="bounty-ryo"
                 disabled={!canPlaceBounty || posting}
                 type="number"
                 min={BOUNTY_MIN_PLACE}

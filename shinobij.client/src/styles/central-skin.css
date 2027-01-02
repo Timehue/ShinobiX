@@ -139,8 +139,8 @@
     gap: 8px;
     margin-bottom: 10px;
     color: var(--central-azure);
-    font: 700 10px/1.2 "Source Sans 3", sans-serif;
-    letter-spacing: 0.19em;
+    font: 700 11px/1.2 "SJ Sans", sans-serif;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
 }
 
@@ -166,7 +166,9 @@
 }
 
 .central-hub .central-hero-title {
-    font: 800 clamp(36px, 4.3vw, 54px)/0.95 var(--font-display) !important;
+    /* Give the display face its full line box while keeping the cap-to-subtitle gap. */
+    font: 800 clamp(36px, 4.3vw, 54px)/1.25 var(--font-display) !important;
+    margin-block: -0.15em;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -182,7 +184,7 @@
     max-width: 34ch;
     margin: 0 !important;
     color: var(--sj-text-secondary) !important;
-    font: 450 13px/1.6 "Source Sans 3", sans-serif !important;
+    font: 450 13px/1.6 "SJ Sans", sans-serif !important;
     letter-spacing: 0.015em;
 }
 
@@ -209,8 +211,8 @@
 
 .central-level-seal span,
 .central-passport-copy > span {
-    font: 700 8px/1 "Source Sans 3", sans-serif;
-    letter-spacing: 0.18em;
+    font: 700 11px/1 "SJ Sans", sans-serif;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
 }
 
@@ -234,7 +236,7 @@
 }
 .central-passport-copy small {
     color: var(--central-gold-bright);
-    font: 500 10px/1.35 "Source Sans 3", sans-serif;
+    font: 500 10px/1.35 "SJ Sans", sans-serif;
     overflow-wrap: anywhere;
 }
 
@@ -261,7 +263,7 @@
 
 .central-passport-signals small {
     color: #7f91aa;
-    font: 650 8px/1.15 "Source Sans 3", sans-serif;
+    font: 650 11px/1.15 "SJ Sans", sans-serif;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -274,7 +276,7 @@
 .central-passport-signals strong em {
     margin-left: 2px;
     color: #8ba0bc;
-    font: 700 8px/1 "Source Sans 3", sans-serif;
+    font: 700 10px/1 "SJ Sans", sans-serif;
     font-style: normal;
 }
 
@@ -304,13 +306,13 @@
     display: grid;
     min-width: 0;
     gap: 2px;
-    font: 500 11px/1.45 "Source Sans 3", sans-serif;
+    font: 500 11px/1.45 "SJ Sans", sans-serif;
 }
 
 .central-log-copy strong {
     color: var(--central-azure);
-    font: 750 9px/1.2 "Source Sans 3", sans-serif;
-    letter-spacing: 0.16em;
+    font: 750 11px/1.2 "SJ Sans", sans-serif;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
 }
 
@@ -344,7 +346,7 @@
 .central-war-metrics {
     margin-top: 5px;
     color: var(--sj-text-secondary);
-    font: 500 11px/1.45 "Source Sans 3", sans-serif;
+    font: 500 11px/1.45 "SJ Sans", sans-serif;
 }
 .central-war-metrics { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .central-war-actions { display: grid; flex: 0 0 auto; gap: 5px; }
@@ -416,15 +418,15 @@
     border: 1px solid rgba(var(--district-accent-rgb), 0.34);
     border-radius: 9px;
     background: rgba(var(--district-accent-rgb), 0.07);
-    font: 800 11px/1 "Source Sans 3", sans-serif;
+    font: 800 11px/1 "SJ Sans", sans-serif;
     letter-spacing: 0.1em;
 }
 
 .central-district-title { display: grid; gap: 3px; }
 .central-district-title > span {
     color: var(--district-accent);
-    font: 750 8px/1.2 "Source Sans 3", sans-serif;
-    letter-spacing: 0.17em;
+    font: 750 11px/1.2 "SJ Sans", sans-serif;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
 }
 .central-district-title h2 {
@@ -437,7 +439,7 @@
 .central-district-heading > p {
     margin: 0;
     color: #9eacc0;
-    font: 450 10.5px/1.5 "Source Sans 3", sans-serif;
+    font: 450 13px/1.5 "SJ Sans", sans-serif;
 }
 
 .central-hub .central-grid {
@@ -570,6 +572,7 @@
 
 .central-card-meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     min-width: 0;
@@ -578,21 +581,20 @@
 
 .central-card-kicker {
     color: var(--district-accent);
-    font: 800 8px/1.2 "Source Sans 3", sans-serif;
-    letter-spacing: 0.17em;
+    font: 800 11px/1.2 "SJ Sans", sans-serif;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
 }
 
 .central-card-badge {
-    max-width: 58%;
+    max-width: 100%;
     padding: 3px 6px;
     border: 1px solid rgba(148, 163, 184, 0.17);
-    font: 700 8px/1.2 "Source Sans 3", sans-serif;
+    font: 700 11px/1.2 "SJ Sans", sans-serif;
     letter-spacing: 0.04em;
     text-align: right;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .central-card.is-featured .central-card-badge {
@@ -623,7 +625,7 @@
 
 .central-hub .central-card small {
     color: #b6c0cf !important;
-    font: 450 10.5px/1.45 "Source Sans 3", sans-serif !important;
+    font: 450 12.5px/1.45 "SJ Sans", sans-serif !important;
     letter-spacing: 0.005em;
 }
 
@@ -632,7 +634,7 @@
     place-items: center;
     width: 22px;
     height: 30px;
-    color: rgba(var(--district-accent-rgb), 0.48);
+    color: rgba(var(--district-accent-rgb), 0.72);
     border-left: 1px solid rgba(var(--district-accent-rgb), 0.14);
     font-size: 17px;
     transition: color 150ms ease, transform 150ms ease;
@@ -783,7 +785,7 @@
     .celestial-option-btn strong { font-size: .98rem; }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1179px) {
     .central-hub .central-hero {
         grid-template-columns: minmax(0, 1fr);
         min-height: 0;
@@ -904,9 +906,7 @@
     .central-card-content { padding-block: 11px; }
 
     .central-card-meta { align-items: flex-start; }
-    .central-card-badge { max-width: 55%; }
     .central-hub .central-card strong { font-size: 12.5px !important; }
-    .central-hub .central-card small { font-size: 10px !important; }
     .central-card-arrow { width: 16px; }
 }
 
@@ -935,12 +935,9 @@
     }
 
     .central-card-meta {
-        flex-wrap: wrap;
         gap: 6px 10px;
     }
 
-    .central-card-kicker { font-size: 9px; }
-    .central-card-badge { max-width: 100%; font-size: 9px; }
     .central-hub .central-card strong { font-size: 16px !important; }
     .central-hub .central-card small { font-size: 12px !important; line-height: 1.5; }
     .central-card-arrow {
@@ -995,7 +992,7 @@
     isolation: isolate;
     color: #f7efd8;
     background: #030608;
-    font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+    font-family: "SJ Sans", ui-sans-serif, system-ui, sans-serif;
     animation: caEnter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -1314,7 +1311,7 @@
     display: block;
     margin-bottom: 9px;
     color: #c9b477;
-    font: 600 clamp(9px, 0.85vw, 12px)/1.2 "Source Sans 3", sans-serif;
+    font: 600 clamp(9px, 0.85vw, 12px)/1.2 "SJ Sans", sans-serif;
     letter-spacing: 0.38em;
     text-indent: 0.38em;
     text-transform: uppercase;
@@ -1363,7 +1360,7 @@
 
 .ca-title strong {
     color: var(--aw-color);
-    font: 600 clamp(11px, 1.05vw, 14px)/1.2 "Source Sans 3", sans-serif;
+    font: 600 clamp(11px, 1.05vw, 14px)/1.2 "SJ Sans", sans-serif;
     letter-spacing: 0.29em;
     text-indent: 0.29em;
     text-transform: uppercase;
@@ -1381,7 +1378,7 @@
     border-radius: 4px;
     color: rgba(244, 236, 215, 0.75);
     background: rgba(3, 6, 8, 0.72);
-    font: 600 10px/1 "Source Sans 3", sans-serif;
+    font: 600 10px/1 "SJ Sans", sans-serif;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     cursor: pointer;
@@ -1610,7 +1607,7 @@
 }
 
 .central-destination-back > span:first-child {
-    color: rgb(var(--destination-rgb));
+    color: color-mix(in srgb, rgb(var(--destination-rgb)), #fff 25%);
     font: 400 26px/0.8 var(--font-display);
 }
 
@@ -1654,9 +1651,9 @@
     display: block;
     margin-bottom: 5px;
     color: rgb(var(--destination-rgb));
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 900;
-    letter-spacing: 0.19em;
+    letter-spacing: 0.13em;
     text-transform: uppercase;
 }
 
@@ -1689,9 +1686,9 @@
 
 .central-destination-status span {
     color: rgba(207, 218, 234, 0.58);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 800;
-    letter-spacing: 0.15em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
 }
 
@@ -1704,7 +1701,6 @@
 
 /* Shared destination surfaces. These selectors are intentionally limited to
    route lobbies and records/commerce screens; active combat remains untouched. */
-.app-shell[data-screen="arenaDistrict"] .arena-district-lobby,
 .app-shell[data-screen="shinobiCouncil"] .council-screen,
 .app-shell[data-screen="grandMarketplace"] .grand-marketplace-screen,
 .app-shell[data-screen="hallOfLegends"] .hol-screen {
@@ -1729,7 +1725,6 @@
 }
 
 .hunter-board > .central-destination-header,
-.arena-district-lobby > .central-destination-header,
 .council-screen > .central-destination-header,
 .hol-screen > .central-destination-header,
 .grand-marketplace-screen > .central-destination-header {
@@ -1778,15 +1773,6 @@
     border-color: rgba(183, 137, 255, 0.3);
     background:
         var(--sj-surface);
-}
-
-.app-shell[data-screen="grandMarketplace"] .grand-marketplace-screen > div > h3,
-.app-shell[data-screen="grandMarketplace"] .grand-marketplace-screen > h3 {
-    color: #e8d4ff !important;
-    font-size: 12px;
-    font-weight: 900;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
 }
 
 .app-shell[data-screen="grandMarketplace"] .grand-marketplace-screen .location-grid {
@@ -1859,8 +1845,7 @@
 }
 
 .app-shell[data-screen="hallOfLegends"] .hol-board,
-.app-shell[data-screen="shinobiCouncil"] .council-section,
-.app-shell[data-screen="arenaDistrict"] .arena-district-lobby > .summary-box {
+.app-shell[data-screen="shinobiCouncil"] .council-section {
     border-radius: 16px;
 }
 
@@ -1885,7 +1870,7 @@
     border-color: rgba(218, 181, 84, 0.3);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1179px) {
     .central-destination-header {
         grid-template-columns: minmax(0, 1fr) auto;
         gap: 12px;
@@ -1915,7 +1900,7 @@
         padding: 9px 11px;
     }
 
-    .central-destination-status span { font-size: 8px; }
+    .central-destination-status span { font-size: 11px; }
     .central-destination-status strong { font-size: 15px; }
 
     .central-destination-identity {
@@ -1942,11 +1927,11 @@
     }
 
     .central-destination-eyebrow {
-        font-size: 8px;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.09em;
     }
+}
 
-    .app-shell[data-screen="arenaDistrict"] .arena-district-lobby,
+@media (max-width: 760px) {
     .app-shell[data-screen="shinobiCouncil"] .council-screen,
     .app-shell[data-screen="grandMarketplace"] .grand-marketplace-screen,
     .app-shell[data-screen="hallOfLegends"] .hol-screen,
@@ -1984,7 +1969,6 @@
     }
 
     .app-shell[data-screen="hallOfLegends"] .hol-tabs,
-    .app-shell[data-screen="shinobiCouncil"] .council-tabs,
     .app-shell[data-screen="arenaDistrict"] .expanded-tabs {
         flex-wrap: nowrap;
         overflow-x: auto;
@@ -2000,7 +1984,7 @@
         gap: 7px;
         margin: -7px 8px 9px;
         color: rgba(225, 201, 151, 0.72);
-        font-size: 10px;
+        font-size: 12px;
         font-weight: 700;
         letter-spacing: 0.09em;
         line-height: 1.2;
@@ -2015,7 +1999,6 @@
     }
 
     .app-shell[data-screen="hallOfLegends"] .hol-tab,
-    .app-shell[data-screen="shinobiCouncil"] .council-tab,
     .app-shell[data-screen="arenaDistrict"] .expanded-tabs > button {
         flex: 0 0 auto;
         scroll-snap-align: start;
@@ -2089,13 +2072,13 @@
     border-radius: 12px;
     background: rgba(3, 8, 18, 0.66);
     cursor: pointer;
-    font: 800 19px/1 "Source Sans 3", sans-serif;
+    font: 800 19px/1 "SJ Sans", sans-serif;
     transition: border-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
 
 .relic-command-close span,
 .aw-command-close span {
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
 }
@@ -2132,7 +2115,7 @@
     align-items: center;
     gap: 7px;
     color: #70d7ff;
-    font: 800 9px/1.2 "Source Sans 3", sans-serif;
+    font: 800 11px/1.2 "SJ Sans", sans-serif;
     letter-spacing: 0.17em;
     text-transform: uppercase;
 }
@@ -2152,7 +2135,7 @@
     max-width: 650px;
     margin: 0;
     color: #c2cedd;
-    font: 450 12px/1.55 "Source Sans 3", sans-serif;
+    font: 450 12px/1.55 "SJ Sans", sans-serif;
 }
 
 .relic-command-header .relic-command-close { border:1px solid var(--exp-edge); border-radius:3px; align-self:center; }
@@ -2180,12 +2163,12 @@
 }
 .relic-command-card-icon { display:grid; align-self:start; place-items:center; height:50px; }
 .relic-command-card-copy { display:grid; align-content:start; gap:5px; min-width:0; }
-.relic-command-card-copy small { color:var(--exp-script); font:600 13px/1.25 'Source Sans 3',sans-serif; }
+.relic-command-card-copy small { color:var(--exp-script); font:600 13px/1.25 'SJ Sans',sans-serif; }
 .relic-command-card-copy strong { font:400 19px/1.2 Marcellus,serif; }
-.relic-command-card-copy > span { color:#dedbd4; font:14px/1.35 'Source Sans 3',sans-serif; }
+.relic-command-card-copy > span { color:#dedbd4; font:14px/1.35 'SJ Sans',sans-serif; }
 .relic-command-card-footer {
     grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
-    gap:6px; padding-top:10px; border-top:1px solid var(--exp-edge); font:600 13px/1.2 'Source Sans 3',sans-serif;
+    gap:6px; padding-top:10px; border-top:1px solid var(--exp-edge); font:600 13px/1.2 'SJ Sans',sans-serif;
 }
 .relic-command-card-footer b { color:var(--exp-script); }
 .relic-command-card:disabled b { color:#ffb4a4; }
@@ -2317,7 +2300,7 @@
 }
 
 .ui-modal-card.dlg-aw .aw-section h3 > span:last-child { display: grid; gap: 3px; }
-.ui-modal-card.dlg-aw .aw-section h3 small { color: #aebcca; font: 750 11px/1.2 "Source Sans 3", sans-serif; letter-spacing: 0.05em; }
+.ui-modal-card.dlg-aw .aw-section h3 small { color: #aebcca; font: 750 11px/1.2 "SJ Sans", sans-serif; letter-spacing: 0.05em; }
 
 .ui-modal-card.dlg-aw .aw-section-icon {
     display: grid;
@@ -2360,7 +2343,7 @@
     border: 1px solid rgba(222, 194, 127, 0.2);
     border-radius: 7px;
     background: rgba(3, 8, 17, 0.58);
-    font: 750 11px/1.2 "Source Sans 3", sans-serif;
+    font: 750 11px/1.2 "SJ Sans", sans-serif;
     letter-spacing: 0.05em;
     text-transform: uppercase;
 }
@@ -2405,12 +2388,12 @@
     border: 1px solid rgba(141, 160, 184, 0.2);
     border-radius: 50%;
     background: rgba(3, 8, 17, 0.72);
-    font: 800 11px/1.2 "Source Sans 3", sans-serif;
+    font: 800 11px/1.2 "SJ Sans", sans-serif;
 }
 
-.ui-modal-card.dlg-aw .aw-forge-journey small { color: #aebcca; font: 750 11px/1.2 "Source Sans 3", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
-.ui-modal-card.dlg-aw .aw-forge-journey strong { color: #aebccb; font: 700 12px/1.2 "Source Sans 3", sans-serif; }
-.ui-modal-card.dlg-aw .aw-forge-journey > i { color: #58697e; font: 400 13px/1.2 "Source Sans 3", sans-serif; }
+.ui-modal-card.dlg-aw .aw-forge-journey small { color: #aebcca; font: 750 11px/1.2 "SJ Sans", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
+.ui-modal-card.dlg-aw .aw-forge-journey strong { color: #aebccb; font: 700 12px/1.2 "SJ Sans", sans-serif; }
+.ui-modal-card.dlg-aw .aw-forge-journey > i { color: #bfa787; font: 400 13px/1.2 "SJ Sans", sans-serif; }
 .ui-modal-card.dlg-aw .aw-forge-journey .is-active b { color: #efd98f; border-color: rgba(231, 201, 124, 0.5); box-shadow: 0 0 13px rgba(231, 201, 124, 0.1); }
 .ui-modal-card.dlg-aw .aw-forge-journey .is-active strong { color: #efe3c3; }
 
@@ -2431,7 +2414,7 @@
     border-radius: 7px;
     color: #8fa0b4;
     background: rgba(2, 7, 15, 0.45);
-    font: 750 11px/1.2 "Source Sans 3", sans-serif;
+    font: 750 11px/1.2 "SJ Sans", sans-serif;
     letter-spacing: 0.05em;
     text-transform: uppercase;
 }
@@ -2488,8 +2471,8 @@
 }
 .ui-modal-card.dlg-aw .aw-action-seal { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid rgba(244, 216, 147, 0.32); border-radius: 50%; background: rgba(3, 8, 16, 0.43); font-size: 18px; }
 .ui-modal-card.dlg-aw .aw-action-copy { display: grid; gap: 4px; min-width: 0; }
-.ui-modal-card.dlg-aw .aw-action-copy strong { color: #f6e9c0; font: 760 13px/1.2 "Source Sans 3", sans-serif; letter-spacing: 0.015em; }
-.ui-modal-card.dlg-aw .aw-action-copy small { color: #b9a984; font: 600 12px/1.2 "Source Sans 3", sans-serif; opacity: 1; }
+.ui-modal-card.dlg-aw .aw-action-copy strong { color: #f6e9c0; font: 760 13px/1.2 "SJ Sans", sans-serif; letter-spacing: 0.015em; }
+.ui-modal-card.dlg-aw .aw-action-copy small { color: #b9a984; font: 600 12px/1.2 "SJ Sans", sans-serif; opacity: 1; }
 .ui-modal-card.dlg-aw .aw-action-arrow { position: relative; z-index: 1; color: #e8cd89; font-size: 18px; transition: transform 150ms ease; }
 @media (hover: hover) {
     .ui-modal-card.dlg-aw button:hover:not(:disabled) .aw-action-arrow { transform: translateX(3px); }
@@ -2542,7 +2525,7 @@
 }
 .ui-modal-card.dlg-aw .aw-forge-card-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .ui-modal-card.dlg-aw .aw-forge-card-header > div { display: grid; gap: 3px; }
-.ui-modal-card.dlg-aw .aw-forge-card-header small { color: #aebcca; font: 750 11px/1.2 "Source Sans 3", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
+.ui-modal-card.dlg-aw .aw-forge-card-header small { color: #aebcca; font: 750 11px/1.2 "SJ Sans", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
 .ui-modal-card.dlg-aw .aw-forge-tier { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; color: var(--forge-color); border: 1px solid rgba(var(--forge-rgb), .45); border-radius: 50%; background: var(--sj-surface); font: 820 17px/1 var(--font-display); }
 .ui-modal-card.dlg-aw .aw-forge-rank { font: 800 18px/1.2 var(--font-display); }
 .ui-modal-card.dlg-aw .aw-forge-readiness {
@@ -2552,7 +2535,7 @@
     border: 1px solid rgba(139, 158, 182, 0.16);
     border-radius: 5px;
     background: rgba(2, 7, 15, 0.55);
-    font: 750 11px/1.2 "Source Sans 3", sans-serif;
+    font: 750 11px/1.2 "SJ Sans", sans-serif;
     letter-spacing: 0.05em;
     text-transform: uppercase;
 }
@@ -2583,12 +2566,12 @@
     border-right: 0;
     border-top: 1px solid rgba(var(--forge-rgb), 0.13);
 }
-.ui-modal-card.dlg-aw .aw-forge-builder-spec b { color: var(--forge-color); font: 800 13px/1.2 "Source Sans 3", sans-serif; }
-.ui-modal-card.dlg-aw .aw-forge-builder-spec small { overflow-wrap: anywhere; color: #aebcca; font: 700 11px/1.2 "Source Sans 3", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
+.ui-modal-card.dlg-aw .aw-forge-builder-spec b { color: var(--forge-color); font: 800 13px/1.2 "SJ Sans", sans-serif; }
+.ui-modal-card.dlg-aw .aw-forge-builder-spec small { overflow-wrap: anywhere; color: #aebcca; font: 700 11px/1.2 "SJ Sans", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
 .ui-modal-card.dlg-aw .aw-forge-material { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid rgba(var(--forge-rgb), .14); border-radius: 8px; background: rgba(2, 7, 15, .5); }
 .ui-modal-card.dlg-aw .aw-forge-material > div { display: grid; gap: 3px; min-width: 0; }
-.ui-modal-card.dlg-aw .aw-forge-material strong { color: #d9e3ed; font: 700 13px/1.2 "Source Sans 3", sans-serif; }
-.ui-modal-card.dlg-aw .aw-forge-material small { color: #aebcca; font: 600 12px/1.2 "Source Sans 3", sans-serif; }
+.ui-modal-card.dlg-aw .aw-forge-material strong { color: #d9e3ed; font: 700 13px/1.2 "SJ Sans", sans-serif; }
+.ui-modal-card.dlg-aw .aw-forge-material small { color: #aebcca; font: 600 12px/1.2 "SJ Sans", sans-serif; }
 .ui-modal-card.dlg-aw .aw-forge-meter {
     height: 5px;
     overflow: hidden;
@@ -2617,8 +2600,8 @@
     box-shadow: inset 0 1px rgba(255,255,255,.04);
     text-align: left;
 }
-.ui-modal-card.dlg-aw .aw-forge-btn > span { align-self: end; font: 800 13px/1.2 "Source Sans 3", sans-serif; letter-spacing: .025em; }
-.ui-modal-card.dlg-aw .aw-forge-btn > small { grid-column: 1; align-self: start; color: #aebcca; font: 700 11px/1.2 "Source Sans 3", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
+.ui-modal-card.dlg-aw .aw-forge-btn > span { align-self: end; font: 800 13px/1.2 "SJ Sans", sans-serif; letter-spacing: .025em; }
+.ui-modal-card.dlg-aw .aw-forge-btn > small { grid-column: 1; align-self: start; color: #aebcca; font: 700 11px/1.2 "SJ Sans", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
 .ui-modal-card.dlg-aw .aw-forge-btn > b { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 17px; transition: transform 150ms ease; }
 @media (hover: hover) {
     .ui-modal-card.dlg-aw .aw-forge-btn:hover:not(:disabled) > b { transform: translateX(3px); }
@@ -2658,15 +2641,16 @@
 }
 
 .app-shell[data-screen="shinobiCouncil"] .council-tab {
+    min-width: 0;
     min-height: 48px;
     padding: 10px 14px;
     border: 1px solid transparent;
     border-radius: 9px;
     color: #8190a5;
     background: transparent;
-    font: 750 10px/1.2 "Source Sans 3", sans-serif;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font: 750 13px/1.3 var(--font-body);
+    white-space: normal;
+    text-wrap: balance;
 }
 
 @media (hover: hover) {
@@ -2739,8 +2723,16 @@
     .ui-modal-card.dlg-aw .aw-forge-grid { grid-template-columns: 1fr; }
     .ui-modal-card.dlg-aw .aw-forge-card { min-height: 0; }
 
-    .app-shell[data-screen="shinobiCouncil"] .council-tabs { display: flex; }
-    .app-shell[data-screen="shinobiCouncil"] .council-tab { min-height: 44px; }
+    .app-shell[data-screen="shinobiCouncil"] .council-tabs { gap: 5px; padding: 5px; }
+    .app-shell[data-screen="shinobiCouncil"] .council-tab {
+        display: grid;
+        grid-template-rows: 18px auto;
+        place-items: center;
+        gap: 4px;
+        padding: 7px 2px;
+        min-height: 56px;
+    }
+    .council-tab svg { font-size: 16px; }
     .app-shell[data-screen="shinobiCouncil"] .council-section { padding: 12px; }
     .app-shell[data-screen="shinobiCouncil"] .council-vs-row { display: grid; grid-template-columns: 1fr; }
     .app-shell[data-screen="shinobiCouncil"] .council-vs { width: 100%; height: 28px; border-radius: 8px; }

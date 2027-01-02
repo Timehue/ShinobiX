@@ -8,7 +8,7 @@ import { JutsuImage } from "./JutsuImage";
  * jutsuElements are imported back from ../App (same pattern as TagPicker).
  */
 /* eslint-disable react-hooks/set-state-in-effect */ // matches App.tsx's file-wide suppression; logic moved verbatim
-import { useState, useEffect, useMemo, type ReactNode } from "react";
+import { useId, useState, useEffect, useMemo, type ReactNode } from "react";
 import { allTags } from "../lib/tags";
 import { getJutsuSelectOptions, jutsuMatchesOffense } from "../lib/jutsu-options";
 import { specialties, jutsuElements } from "../data/jutsu";
@@ -86,6 +86,7 @@ export function JutsuDropdownList({
      */
     onShowInfo?: (jutsu: Jutsu) => void;
 }) {
+    const filterId = useId();
     const [view, setViewState] = useState<TechniqueView>(() => viewToggle ? initialTechniqueView() : "grid");
     const setView = (next: TechniqueView) => {
         setViewState(next);
@@ -194,7 +195,7 @@ export function JutsuDropdownList({
                                 {isBloodline && (
                                     <span className="technique-bloodline" title={bloodlineName ? `Bloodline jutsu — ${bloodlineName}` : "Bloodline jutsu"}>◆ Bloodline</span>
                                 )}
-                                <span className="technique-cost" aria-label={`${jutsu.ap} action points`} title={`${jutsu.ap} action points`}>{jutsu.ap}</span>
+                                <span className="technique-cost" title={`${jutsu.ap} action points`}>{jutsu.ap}<span className="ui-sr-only"> action points</span></span>
                             </button>
                         );
                         if (!onShowInfo) return card;
@@ -217,27 +218,27 @@ export function JutsuDropdownList({
                 </div>
 
                 <aside className="technique-filter-panel">
-                    <label>Name</label>
-                    <input value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} placeholder="Name" />
-                    <label>Offense</label>
-                    <select aria-label="Filter by offense" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as "All" | JutsuType)}>
+                    <label htmlFor={filterId + "-name"}>Name</label>
+                    <input id={filterId + "-name"} value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} placeholder="Name" />
+                    <label htmlFor={filterId + "-offense"}>Offense</label>
+                    <select id={filterId + "-offense"} aria-label="Filter by offense" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as "All" | JutsuType)}>
                         <option value="All">All offenses</option>
                         {specialties.map((type) => <option key={type} value={type}>{type}</option>)}
                     </select>
-                    <label>Element</label>
-                    <select aria-label="Filter by element" value={elementFilter} onChange={(e) => setElementFilter(e.target.value as "All" | JutsuElement)}>
+                    <label htmlFor={filterId + "-element"}>Element</label>
+                    <select id={filterId + "-element"} aria-label="Filter by element" value={elementFilter} onChange={(e) => setElementFilter(e.target.value as "All" | JutsuElement)}>
                         <option value="All">All elements</option>
                         {jutsuElements.map((element) => <option key={element} value={element}>{element}</option>)}
                     </select>
-                    <label>Effects</label>
-                    <select aria-label="Filter by effect" value={effectFilter} onChange={(e) => setEffectFilter(e.target.value)}>
+                    <label htmlFor={filterId + "-effects"}>Effects</label>
+                    <select id={filterId + "-effects"} aria-label="Filter by effect" value={effectFilter} onChange={(e) => setEffectFilter(e.target.value)}>
                         <option value="All">All effects</option>
                         {allTags.map((tagName) => <option key={tagName} value={tagName}>{tagName}</option>)}
                     </select>
                     {!reorderable && (
                         <>
-                            <label>Sort</label>
-                            <select aria-label="Sort jutsu" value={sortBy} onChange={(e) => setSortBy(e.target.value as JutsuSort)}>
+                            <label htmlFor={filterId + "-sort"}>Sort</label>
+                            <select id={filterId + "-sort"} aria-label="Sort jutsu" value={sortBy} onChange={(e) => setSortBy(e.target.value as JutsuSort)}>
                                 <option value="name">Name</option>
                                 <option value="type">Offense</option>
                                 <option value="element">Element</option>

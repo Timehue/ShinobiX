@@ -1,5 +1,6 @@
 import { jutsuArtSrc } from "../lib/jutsu-art";
 import { JutsuImage } from "../components/JutsuImage";
+import { ScreenHint } from "../components/ScreenHint";
 import { GameLettering } from "../components/GameLettering";
 import { playerLensDiscipline } from "../lib/player-lens-discipline";
 import { trainingRecommendation } from "../lib/training-recommendation";
@@ -83,7 +84,15 @@ function formatTrainingRemaining(ms: number): string {
     return `${h > 0 ? `${h}h ` : ""}${h > 0 ? m.toString().padStart(2, "0") : m}m ${s.toString().padStart(2, "0")}s`;
 }
 
-export function Training({ character: committedCharacter, savedBloodlines = [], onVersionedCharacter, activeTraining, setActiveTraining, onBack }: { character: Character; savedBloodlines?: SavedBloodline[]; onVersionedCharacter: VersionedCharacterCommit; activeTraining: ActiveTraining | null; setActiveTraining: (training: ActiveTraining | null) => void; onBack: () => void }) {
+export function Training({ character: committedCharacter, savedBloodlines = [], onVersionedCharacter, activeTraining, setActiveTraining, onBack, tip }: {
+    character: Character;
+    savedBloodlines?: SavedBloodline[];
+    onVersionedCharacter: VersionedCharacterCommit;
+    activeTraining: ActiveTraining | null;
+    setActiveTraining: (training: ActiveTraining | null) => void;
+    onBack: () => void;
+    tip?: React.ReactNode;
+}) {
     const character = useLiveVitals(committedCharacter); // idle regen ticks arrive here, not through an App render
     const confirmLesson = useLessonConfirm(character.name, activeTraining?.token, activeTraining?.endsAt);
     const recommendation = trainingRecommendation(character, savedBloodlines);
@@ -252,8 +261,11 @@ export function Training({ character: committedCharacter, savedBloodlines = [], 
     const remainingMs = activeTraining ? Math.max(0, activeTraining.endsAt - now) : 0;
     const trainingReady = !!activeTraining && remainingMs <= 0;
     return (
-        <div className="card training-screen" aria-labelledby="training-ground-title">
-            <BackToVillageButton onClick={onBack} label="← Back" />
+        <div className="card training-screen" role="region" aria-labelledby="training-ground-title">
+            <div className="jutsu-hall-actions">
+                <BackToVillageButton onClick={onBack} label="← Back" />
+                {tip}
+            </div>
             <h2 id="training-ground-title"><GameLettering text="Training Grounds" /></h2>
             <p>Stamina: {character.stamina}/{character.maxStamina} · Growth Bonus: <strong>{trainingXpBonus.toFixed(2)}%</strong></p>
             {trainingNotice && <p className="training-feedback" role="status">{trainingNotice}</p>}
@@ -323,7 +335,7 @@ export function Training({ character: committedCharacter, savedBloodlines = [], 
                                     >
                                         <span className="tile-icon">{info?.icon ?? "?"}</span>
                                         <span className="training-stat-name">{info?.label ?? stat}</span>
-                                        <small>{statCapped ? "Maxed at rank cap" : !activeTraining && recommendation.stat === stat ? "Recommended" : selectedStat === stat ? "Choose a timer" : "Click to train"}</small>
+                                        <small>{statCapped ? "Maxed at rank cap" : !activeTraining && recommendation.stat === stat ? "Recommended" : "Choose a timer"}</small>
                                     </button>
                                 );
                             })}
@@ -622,6 +634,7 @@ function JutsuSealPanel({
 
 export function JutsuTrainingHall({
     character,
+    updateCharacter,
     onVersionedCharacter,
     savedBloodlines,
     creatorJutsus,
@@ -630,6 +643,8 @@ export function JutsuTrainingHall({
     onBack,
 }: {
     character: Character;
+    /** Only the hall's hint uses this, to remember it was read. Training results commit through onVersionedCharacter. */
+    updateCharacter: (character: Character) => void;
     onVersionedCharacter: VersionedCharacterCommit;
     savedBloodlines: SavedBloodline[];
     creatorJutsus: Jutsu[];
@@ -993,7 +1008,7 @@ export function JutsuTrainingHall({
                     {activeRemaining <= 0 ? "Ready" : "In progress"}
                 </span>
             </div>
-            <div className="jutsu-level-route" aria-label={`Level ${activeJutsuTraining.fromLevel} to level ${activeJutsuTraining.toLevel}`}>
+            <div className="jutsu-level-route" role="img" aria-label={`Level ${activeJutsuTraining.fromLevel} to level ${activeJutsuTraining.toLevel}`}>
                 <strong>Lv {activeJutsuTraining.fromLevel}</strong>
                 <div className="jutsu-progress-track" aria-hidden="true"><span style={{ width: `${activeProgress}%` }} /></div>
                 <strong>Lv {activeJutsuTraining.toLevel}</strong>
@@ -1072,13 +1087,18 @@ export function JutsuTrainingHall({
 
     return (
         <div className="card jutsu-training-screen">
-            <BackToVillageButton onClick={onBack} label="← Back" />
+            <div className="jutsu-hall-actions">
+                <BackToVillageButton onClick={onBack} label="← Back" />
+                {character.name !== "Admin 1" && character.name !== "Admin 2" && (
+                    <ScreenHint screen="jutsuTraining" character={character} updateCharacter={updateCharacter} placement="inline" />
+                )}
+            </div>
 
             <header className="jutsu-hall-hero">
                 <span className="jutsu-eyebrow">Technique development</span>
                 <h2><GameLettering text="Jutsu Training Hall" /></h2>
                 <p>Study techniques with ryo through level 30, then with Honor Seals or ryo through level 40. Mastery from levels 41–50 is earned in battle.</p>
-                <div className="jutsu-hall-stats" aria-label="Training hall status">
+                <div className="jutsu-hall-stats" role="group" aria-label="Training hall status">
                     <span><small>Hall cap</small><strong>Lv {sealLessonCap(character)}</strong></span>
                     <span><small>Available ryo</small><strong>{character.ryo.toLocaleString()}</strong></span>
                     <span><small>Elements</small><strong>{ownedElements.length ? ownedElements.join(" · ") : "None awakened"}</strong></span>

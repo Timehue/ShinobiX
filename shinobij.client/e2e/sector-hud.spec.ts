@@ -14,6 +14,63 @@ mkdirSync(evidence, { recursive: true });
 const sectorInfo = (page: Page) => page.locator('.sector-hud-inline-info, .sector-hud-panel[aria-labelledby$="-info-title"]');
 const infoTrigger = (page: Page) => page.getByRole('button', {name:/^Sector info(?: · Claim ready)?$/});
 
+test('a late report receipt leaves the reopened form intact and focus returns to the flag', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const assetId = 'c'.repeat(32);
+    const version = 'd'.repeat(64);
+    let attempts = 0;
+    let release!: () => void;
+    const firstReply = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/report', async route => {
+        const attempt = ++attempts;
+        if (attempt === 1) await firstReply;
+        if (attempt === 2) return route.fulfill({ status: 503, json: {} });
+        return route.fulfill({ json: { ok: true } });
+    });
+    await page.route('**/api/world/sector-layout', route => route.fulfill({ json: { obstaclesEnabled: true, modelArtBase: null } }));
+    await page.goto('/e2e/fixtures/sector-hud.html?' + new URLSearchParams({ 'model-report': '', assetId, version }));
+    const flag = page.getByRole('button', { name: /Report .*world model/ });
+    const dialog = page.getByRole('dialog', { name: 'Report' });
+    const reason = dialog.getByLabel('Reason');
+    const details = dialog.getByLabel('Details');
+    const submit = dialog.getByRole('button', { name: 'Submit report' });
+    await flag.click();
+    await expect(submit).toBeDisabled();
+    await reason.selectOption('other');
+    await submit.press('Enter');
+    await expect.poll(() => attempts).toBe(1);
+    await expect(dialog.getByRole('button', { name: 'Submitting…' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(flag).toBeFocused();
+    await flag.press('Enter');
+    await expect(reason).toHaveValue('');
+    await details.fill('A separate draft');
+    const reply = page.waitForResponse('**/api/report');
+    release();
+    await (await reply).finished();
+    await page.setViewportSize({ width: 568, height: 320 });
+    await reason.selectOption('other');
+    await submit.press('Enter');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(submit).toBeFocused();
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    // The focused button can fit while its gold outline is still cut off.
+    await expect.poll(() => submit.evaluate(button => {
+        const area = button.closest('.ui-modal-body')!.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return Math.min(box.top - area.top, area.bottom - box.bottom);
+    })).toBeGreaterThanOrEqual(6);
+    await expect(dialog.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await expect(details).toHaveValue('A separate draft');
+    await submit.press('Enter');
+    await expect(dialog.getByRole('status')).toContainText('moderation team');
+    const close = dialog.locator('.ui-modal-body').getByRole('button', { name: 'Close' });
+    await expect(close).toBeFocused();
+    await close.press('Enter');
+    await expect(flag).toBeFocused();
+    expect(attempts).toBe(3);
+});
+
 test('players report an exact world model and staff can review and remove it', async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const rosterPath = process.env.SECTOR_MODEL_TEST_ROSTER;

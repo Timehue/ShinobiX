@@ -107,6 +107,9 @@ export const QUEST_ITEMS: readonly QuestItemDef[] = [
     material('quest-scent-carp', 'Scent Carp', 'A dark carp from the Scentwater Shelf. Left a day, it can be smelled across the basin.'),
     material('quest-icebell-smelt', 'Icebell Smelt', 'A pale smelt from under the Icebell Shelf. It keeps its scent in the cold.'),
     material('quest-scent-lure', 'Scent Lure', 'Fish oil worked into a twist of cord. Set downwind, it brings a beast to where you wait with your companion.'),
+
+    // The weekly Operation (shared/weekly-operation.ts): what the lieutenant gives up when he is run down.
+    usedTool('quest-lieutenants-writ', "Lieutenant's Stand-Down Writ", "A writ in the lieutenant's own hand, telling the captain's oath guard to stand down. Shown to them, they step aside."),
 ];
 
 const BY_ID: ReadonlyMap<string, QuestItemDef> = new Map(QUEST_ITEMS.map(item => [item.id, item]));

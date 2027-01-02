@@ -204,7 +204,7 @@ export function DailyBriefingModal({
         <Modal open={shouldShow} onClose={close} bare ariaLabel="Daily Briefing" size="lg" className="daily-briefing-modal-shell" returnFocusRef={openerRef}>
             <div
                 className="daily-briefing-card"
-                style={{ backgroundImage: `linear-gradient(180deg, rgba(8,12,24,0.42), rgba(8,12,24,0.86) 46%, rgba(8,12,24,0.95)), url(${briefingBg})` }}
+                style={{ backgroundImage: `linear-gradient(#100d0bbc, #171514ea 46%, var(--sj-surface-low)), url(${briefingBg})` }}
             >
                 <div className="daily-briefing-header">
                     <div className="daily-briefing-titles">

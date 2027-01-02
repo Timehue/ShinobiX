@@ -144,7 +144,7 @@ function VillageHires({ character, onChanged }: Props) {
 
     return (
         <div className="card vwm-mercs">
-            <h3>Mercenaries</h3>
+            <h2>Mercenaries</h2>
             {confirmed && <p role="status">The war ended. Your previous mercenary hire was confirmed.</p>}
             {MERC_RULES_LINES.map((line) => <p key={line} className="hint">{line}</p>)}
             {treasuryRule && (

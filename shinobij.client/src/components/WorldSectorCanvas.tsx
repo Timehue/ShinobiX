@@ -29,6 +29,8 @@ export type WorldSectorCanvasProps = {
     gatheringCharacter?: import('../types/character').Character;
     onGatheringCommit?: import('../types/character').VersionedCharacterCommit;
     onContestResource?: (player: import('../types/character').PlayerRecord) => void | Promise<void>;
+    /** A figure on the board led to a wild pet: open its capture, by the token the server minted for it. */
+    onWildEncounter?: (token: string, pet: import('../types/pet').Pet) => void;
     worldBossCrystals?: { active?: boolean; eventId?: string; minedNodeIds?: readonly string[]; bossSector?: number };
     sector: number;
     obstacles?: boolean;
@@ -112,7 +114,7 @@ export function WorldSectorCanvas(props: WorldSectorCanvasProps) { const {
         }
     }
     return (
-        <main className="tile-scene sector-stage-panel">
+        <section className="tile-scene sector-stage-panel">
             {!suspended && hudLayer}
 
             <div data-ground-floor={sectorWalkMask(sector) ? "true" : undefined} className={`pixel-map walkable-sector-map sector-image-map${enterDirection ? ` sector-enter-${enterDirection}` : ""}`}>
@@ -207,6 +209,6 @@ export function WorldSectorCanvas(props: WorldSectorCanvasProps) { const {
                 {encounterLayer}
                 </SectorNpcLayerHost>
             </div>
-        </main>
+        </section>
     );
 }

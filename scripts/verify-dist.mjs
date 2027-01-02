@@ -20,6 +20,7 @@ import { findCollapsedPrefixes } from './lib/css-prefix-collapse.mjs';
 import { assertNoRetiredPetUi } from './lib/retired-pet-ui.mjs';
 import { compactGlbDelivery } from '../shinobij.client/scripts/compact-glb-delivery.mjs';
 import { measureSectorSpriteDelivery, SECTOR_SPRITE_DELIVERY_LIMIT } from './lib/sector-sprite-delivery-budget.mjs';
+import { MAX_VILLAGE_WALK_CODE, villageWalkCodeBytes } from './lib/village-walk-budget.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const serverJs = join(root, 'dist', 'server.js');
@@ -215,7 +216,9 @@ const maxCoastSettlementArtBytes = 620_406;
 // In the server session the owner was shown 660,368 B of this (courtyard and halls) and said "i approve the size increase".
 // The rooms and residents (281,344 B) were added after that figure was quoted; they stand on the sentence above.
 // 2026-12-09: the old starters' room close-ups (41,910 B) were deleted with the remade starters, so the last term drops by that much.
-const maxCoastStreetAndHallsArtBytes = 364_914 + 295_454 + 131_860 + 32_260 + 75_314;
+// The street now reuses the world figures. The final terms cover the four
+// street masks with their 1,384 B reserve, then the three room close-ups.
+const maxCoastStreetAndHallsArtBytes = 364_914 + 295_454 + 131_860 + 7_340 + 100_062;
 // The owner saw the exact production partition increase of 641,986 B and delegated the decision:
 // "do what is best for the game" (2026-11-21). Only these three backdrop files count as town art.
 const maxCoastTownArtBytes = 576_374;
@@ -267,43 +270,46 @@ const maxIntroCutsceneArtBytes = 28_748_379 + 127_168 + 2_381_156;
 // The 20 new backdrops named in the Six Shrines scene book are part of the
 // owner's 8,000,000-byte campaign art allowance (2026-11-22). Only their
 // delivered bytes get a separate backdrop partition.
-const maxSixShrinesBackdropBytes = 2_401_960;
+// 2026-12-24: the three story-ending backdrops add 251,616 B.
+const maxSixShrinesBackdropBytes = 2_401_960 + 251_616;
+// 2026-12-24: every First Pact place outdoors and underground is one painting
+// (public/first-pact-plates). A road or frontier place ships one file for every screen; the older towns
+// and six side places also ship a phone size. They are AVIF, and a visit loads only the place it enters.
+// The two WebP pieces beside them (ink-sweep, name-board) count as general art. The old map
+// art they replaced was removed first, on the owner's "trim what you can then
+// raise the cap if theres nothing left to trim". Exact delivered bytes.
+const maxFirstPactPlateBytes = 22_100_000;
 // Only the new, reviewed map files qualify for this partition. Older map art
 // stays in the general budget. The campaign size check still counts all images.
 const reviewedJourneyArt = [
     'floodbell-wharf',
-    'slipway-bridge', 'slipway-casks', 'slipway-headland', 'slipway-light',
-    'slipway-meadow', 'slipway-overview', 'slipway-rail', 'slipway-reeds',
+    'slipway-casks', 'slipway-light', 'slipway-rail', 'slipway-reeds',
     'slipway-studies', 'slipway-stump', 'slipway-heron', 'slipway-rabbit', 'slipway-family-room',
     'slipway-crow', 'slipway-fox', 'slipway-hawk', 'slipway-otter', 'slipway-turtle',
     'lowbank-groundmask', 'lowbank-overview', 'lowbank-quay', 'lowbank-rope-loft',
-    'lowbank-tide', 'lowbank-weigh-house', 'lowbank-infirmary', 'wickbridge-lamp-ward', 'lamp-walk-bridge', 'lamp-walk-groundmask', 'lamp-walk-side-trail', 'lamp-walk-overview', 'two-wells-wash-house',
-    'lamp-walk-understory', 'chalkstep-rescue-ward', 'salt-quay-dry-berth',
+    'lowbank-tide', 'lowbank-weigh-house', 'lowbank-infirmary', 'wickbridge-lamp-ward', 'two-wells-wash-house',
+    'chalkstep-rescue-ward', 'salt-quay-dry-berth',
     'north-sill-stove-room', 'lowbank-punt-bowls', 'wickbridge-wick-chest',
-    'embervault-rescue-gallery', 'embervault-rockfall', 'skyweir-weather-hall', 'skyweir-pass-bar', 'skyweir-chart-desk', 'lanternwood-lamp-gallery', 'lanternwood-pear-lamp', 'lanternwood-west-shutter', 'siv-pear-kitchen', 'siv-pear-table', 'siv-place-settings', 'orchard-picker-bunk', 'kiln-night-watch', 'reedglass-sluice-house', 'reedglass-inspection-deck', 'saltwake-pilot-station', 'saltwake-rescue-berth', 'sheet-loft-room', 'kozo-wet', 'kozo-pressed', 'kozo-dry', 'court-register-hall', 'saltwake-town-map', 'saltwake-town-soil', 'saltwake-town-wear', 'salt-quay-bulkhead', 'embervault-road-map', 'embervault-road-open', 'embervault-road-soil', 'embervault-road-wear', 'echo-lamp-cut', 'echo-chalk-bench', 'echo-cut-blocks', 'echo-gorse', 'echo-haul-cart', 'echo-haul-ground', 'echo-spoil', 'millrace-bucket-wheel', 'millrace-headrace', 'reedglass-road-map', 'reedglass-road-open', 'reedglass-road-soil', 'reedglass-road-wear',
+    'embervault-rescue-gallery', 'embervault-rockfall', 'skyweir-weather-hall', 'skyweir-pass-bar', 'skyweir-chart-desk', 'lanternwood-lamp-gallery', 'lanternwood-pear-lamp', 'lanternwood-west-shutter', 'siv-pear-kitchen', 'siv-pear-table', 'siv-place-settings', 'orchard-picker-bunk', 'kiln-night-watch', 'reedglass-sluice-house', 'reedglass-inspection-deck', 'saltwake-pilot-station', 'saltwake-rescue-berth', 'sheet-loft-room', 'kozo-wet', 'kozo-pressed', 'kozo-dry', 'court-register-hall', 'salt-quay-bulkhead', 'echo-cut-blocks', 'echo-gorse', 'echo-haul-cart', 'echo-haul-ground', 'echo-spoil', 'millrace-headrace',
     // Individually reviewed fields and rooms.
-    'cartwright-slate-yard', 'chain-bait-pier', 'chain-packet-pier', 'chain-pan-pier',
-    'chain-shell-bank', 'chalkstep-cut-yard', 'chalkstep-dressed-blocks', 'chalkstep-lintel-frame',
+    'cartwright-slate-yard', 'chain-shell-bank', 'chalkstep-cut-yard', 'chalkstep-dressed-blocks', 'chalkstep-lintel-frame',
     'chalkstep-trough', 'chalkstep-verge', 'court-plaza-furniture', 'family-launch-slip',
-    'floodbell-wharf-preview', 'gull-rock-shelf', 'hatchery-nursery-banks', 'home-bank-map',
-    'home-bank-soil', 'home-bank-wear', 'kiln-drying-rack', 'kiln-firing-yard',
-    'lanternwood-town-map', 'lanternwood-town-open', 'lanternwood-town-soil', 'lanternwood-town-wear',
+    'floodbell-wharf-preview', 'gull-rock-shelf', 'hatchery-nursery-banks',
+    'kiln-drying-rack', 'kiln-firing-yard',
     'letter-mail-jetty', 'letter-post-terrace', 'moth-orchard-map', 'moth-orchard-open',
     'moth-orchard-soil', 'moth-orchard-wear', 'north-sill-apron', 'notch-scout-ledges',
     'orchard-hampers', 'orchard-lean-pear', 'orchard-lean-return', 'orchard-old-pear',
     'orchard-picking-banks', 'orchard-picking-ladder', 'orchard-propped-pear', 'orchard-young-pear',
-    'rag-mill-vat-house', 'reedglass-town-map', 'reedglass-town-open', 'reedglass-town-soil',
-    'reedglass-town-wear', 'ropewalk-landing', 'ropewalk-map', 'ropewalk-soil',
-    'ropewalk-spinning-run', 'ropewalk-wear', 'salt-evaporation-beds', 'salt-loading-apron',
-    'salt-loading-shed', 'salt-pans-map', 'salt-pans-open', 'salt-pans-soil',
-    'salt-pans-wear', 'salt-weaving-stool', 'saltwake-road-map', 'saltwake-road-open',
-    'saltwake-road-soil', 'saltwake-road-wear', 'shepherd-steps-tracks', 'shepherds-cut-benches',
+    'rag-mill-vat-house',
+    'ropewalk-landing',
+    'ropewalk-spinning-run', 'salt-evaporation-beds', 'salt-loading-apron',
+    'salt-loading-shed',
+    'salt-weaving-stool',
+    'shepherd-steps-tracks', 'shepherds-cut-benches',
     'sill-brake-bench', 'sill-kettle', 'siv-espalier', 'siv-graft-pear',
     'siv-orchard-floor', 'siv-press-yard', 'siv-yard-map', 'siv-yard-open',
-    'siv-yard-soil', 'siv-yard-wear', 'skyweir-road-map', 'skyweir-road-open',
-    'skyweir-road-soil', 'skyweir-road-wear', 'skyweir-town-map', 'skyweir-town-open',
-    'skyweir-town-soil', 'skyweir-town-wear', 'switchback-sun-shelf', 'tile-oven',
-    'tile-yard-map', 'tile-yard-open', 'tile-yard-soil', 'tile-yard-wear',
+    'siv-yard-soil', 'siv-yard-wear',
+    'switchback-sun-shelf', 'tile-oven',
     'tournament-arrivals', 'two-wells-paper-bank', 'wickbridge-wick-yard',
     'wick-dripstone-pool', 'shaft-speaking-gallery', 'salt-quay-rescue-deck',
 ];
@@ -380,7 +386,36 @@ const petMoveTakeGrowthBytes = 11_351_624 + 256 * 1024;
 // public/sector-starters, two sheets, a standing still and two manifests each. The tree read
 // 405,045 B over with them. Credit exactly the 2,948,350 B delivered.
 const paintedStarterArtBytes = 2_948_350;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes;
+// 2026-12-24 (owner: "yeah the assest size check doesnt matter we can raise it if the walk test
+// passes"): the one continuous world painting in public/world-canvas, 2,014 ground sheets and
+// 12,446 walk-behind cut-outs. The walk test passed on a slowed low-budget phone (median 41 fps).
+// The built tree read exactly this much over with it; credit that and no slack.
+// 2026-12-26: the half-sector gate villages and 447 road/seam repaints (2,075 sheets, 12,581
+// cut-outs) read 1,031,367 B over; credited exactly, still no slack.
+// 2026-12-26 later: the four remade walled gate villages and 32 more road/seam repaints
+// (12,586 cut-outs) read 173,421 B over; credited exactly, still no slack.
+// 2026-12-27: Codex repaint rounds 2 and 3 (59 seams, road joins and placeholder clean-ups,
+// 12,578 cut-outs) read 1,694,094 B over; credited exactly, still no slack.
+// 2026-12-27: sweep 9 (24 repairs, 13 woodcutting trunks). The local build read 38,140 B
+// under, but CI's Production Image reads 89,111 B above a local build, which would leave
+// it 50,971 B over; credited exactly.
+// 2026-12-27 merge of main: main's own new general art (First Pact pieces and story
+// scenes) used the room this credit had been measured against, and the merged tree read
+// 1,409,438 B over. Credit that plus the same 89,111 B CI reads above a local build.
+// A second merge of main the same day brought 566,333 B more of main's own general art, which
+// also used up the CI margin, so the 89,111 B CI reads above a local build is credited again.
+// 2026-12-28: 1,056 more walk-behind cut-outs for the painted houses, walls, towers, fences and
+// trees the 3D layout never had, less 212 retired outlines that covered bare ground (2,460,099 B).
+const worldCanvasArtBytes = 204_662_249 + 1_409_438 + 89_111 + 566_333 + 89_111 + 2_460_099;
+// 2026-12-28 (owner, on this work's size limits: "Trim and then raise"): the mission and world
+// event art. All 82 general files (2,128,472 B) are loaded by the game, so none was left to trim.
+// The world canvas credit above has no slack, and the merged local build read 2,135,240 B over.
+// Credit that, plus the 89,111 B CI's Production Image reads above a local build.
+// 2026-12-30 merge of main (world depth art, walkable villages): CI's Production Image read 95,173 B
+// above a local build, not 89,111 B, and the merge added 4,299 B of shared runtime files, so the
+// image was 9,762 B over. Credit that, plus 4 KiB for encoder differences.
+const missionEventArtBytes = 2_135_240 + 89_111 + 9_762 + 4 * 1024;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes + worldCanvasArtBytes + missionEventArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;
@@ -402,6 +437,13 @@ const maxPetPortraitBytes = 16 * 1024 * 1024;
 const sectorBuildingArtCount = 45;
 // Festival Grounds' two repaired houses now leave the public lane clear.
 const maxSectorBuildingArtBytes = 3_211_096;
+// The 116 painted NPCs each have a small rest page and two motion resolutions.
+// Account only for the delivered pages. Authoring sources stay outside public.
+const paintedNpcBytes = 58_137_280;
+// Per-fighter sheets are fetched on first appearance. The combat renderer
+// chooses one of the two sizes of the painted effects atlas.
+// Both starters include the painted hit reactions and healing poses.
+const combatMotionBytes = 34_071_698;
 // 2026-11-04 (owner approved): the painted Hollow Gate cave set (five chamber
 // floors, the passage floor and three decals; shinobij.client/art-source/hollow-gate-cavern-chambers.json)
 // gets the same exact-byte partition, so it neither consumes nor relaxes the
@@ -469,7 +511,11 @@ const maxCaptureArtBytes = 5_388_726;
 // Only the delivered rooms and figures count toward the production limit.
 const { files: RELIC_ART_FILES, delivered: maxRelicDeliveryBytes } = projectedRooms(
     'elemental-relic-dungeons.json', maxRelicArtBytes, 3_369_070, [['relic-wardens.json', 5, 297_606]]);
-const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
+// Five on-demand town maps, interiors, props, manifests and license plus
+// the display font. Allow 4 KiB for encoder and line-ending differences.
+const maxVillageWalkArtBytes = 26_546_800 + 15_220 + 4 * 1024;
+const maxClientArtifactBytes = combatMotionBytes + paintedNpcBytes + maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxFirstPactPlateBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT
+    + maxVillageWalkArtBytes + MAX_VILLAGE_WALK_CODE;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;
 
 function fail(msg) {
@@ -588,6 +634,16 @@ if (undergroundArt.size !== CAVERN_ART_FILES.length + RELIC_ART_FILES.length) fa
 // URLs. The bundler cannot warn us about a missing frame or a stale sheet.
 // Leave each file in its existing size budget and count the whole set once.
 const publicRoot = join(root, 'shinobij.client', 'public');
+// The field pages and combat motions have separate revision manifests.
+// Also check each on-demand portrait, still, gesture, prop and cellar clip.
+const eventFiles = paintedFigures('mission-events.json', 72, 1_763_646,
+  /^shinobij\.client\/public\/(?:world-figures\/(?:v1|cart|gestures)|portraits|combat-actors\/(?:named|forms)|underground\/actors|infiltration|ui\/(?:game-icons|missions))\/[a-z0-9-]+\.webp$/);
+for (const file of eventFiles) {
+    if (!clientRelativeFileSet.has(file) || !readFileSync(join(clientDist, file)).equals(readFileSync(join(publicRoot, file)))) {
+        fail('missing or stale mission art: ' + file);
+    }
+}
+console.log('[verify:dist] Mission and world event art: ' + eventFiles.length + ' files.');
 // These sheets are already included in the client budget. Check the full
 // manifest without adding a second allowance for the shared walking poses.
 const coastSheets = paintedFigures('coast-runs.json', 3, 1_247_992,
@@ -596,7 +652,7 @@ const coastClips = [
   ...paintedFigures('coast-outposts.json', 24, 1_023_272),
   ...paintedFigures('coast-reserves.json', 24, 1_078_156),
   ...paintedFigures('coast-champions.json', 9, 674_414),
-  ...paintedFigures('expedition-walk.json', 2, 129_692),
+  ...paintedFigures('expedition-walk.json', 2, 102_892),
 ];
 if (new Set(coastClips).size !== coastClips.length) fail('duplicate Coast motion receipt');
 for (const file of coastSheets) {
@@ -606,7 +662,7 @@ for (const file of coastSheets) {
 }
 const extraSheet = clientRelativeFiles.find(file => file.startsWith('coast/runs/') && !coastSheets.includes(file));
 if (extraSheet) fail('unregistered Coast sheet: ' + extraSheet);
-console.log('[verify:dist] Coast travel: 3 landscape sheets and 59 motion strips / 4,153,526 B including shared walks.');
+console.log('[verify:dist] Coast travel: 3 landscape sheets and 59 motion strips / 4,126,726 B including shared walks.');
 const undergroundFiles = new Set(clientRelativeFiles.filter(file => file.startsWith('underground/') && file.endsWith('.webp')));
 const undergroundCount = undergroundFiles.size;
 let undergroundBytes = 0, retiredBytes = 0;
@@ -633,6 +689,63 @@ try {
     fail(String(error));
 }
 console.log(`[verify:dist] Sprite bootstrap: ${sectorSpriteDelivery.files.length} objects / ${sectorSpriteDelivery.bytes} B (${SECTOR_SPRITE_DELIVERY_LIMIT} B ceiling).`);
+const npcVersions = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/painted-npcs.json'), 'utf8'));
+const npcPages = clientRelativeFiles.filter(file => file.startsWith('world-figures/painted/'));
+if (Object.keys(npcVersions).length !== 116 || npcPages.length !== 348) fail('Incomplete painted NPC roster');
+let deliveredNpcBytes = 0;
+for (const [id, revision] of Object.entries(npcVersions)) {
+    const hash = createHash('sha256');
+    for (const tier of ['idle', 'motion', 'motion-1x']) {
+        const path = 'world-figures/painted/' + tier + '/' + id + '.webp';
+        if (!clientRelativeFileSet.has(path)) fail('Missing NPC page ' + path);
+        const bytes = readFileSync(join(clientDist, path));
+        deliveredNpcBytes += bytes.length;
+        hash.update(bytes);
+    }
+    if (hash.digest('hex').slice(0, 16) !== revision) fail('Painted NPC revision mismatch for ' + id);
+}
+if (deliveredNpcBytes !== paintedNpcBytes) fail('Painted NPC pages differ from their receipt: ' + deliveredNpcBytes + ' B');
+console.log('[verify:dist] Painted NPCs: ' + npcPages.length + ' pages / ' + deliveredNpcBytes + ' B.');
+const roomGestures = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/post-joints.json'), 'utf8')).rooms;
+const roomPages = clientRelativeFiles.filter(file => file.startsWith('world-figures/room-gestures/'));
+if (roomPages.length !== 3 || Object.keys(roomGestures).length !== 3) fail('Incomplete room gesture set');
+for (const [id, { revision }] of Object.entries(roomGestures)) {
+    const path = 'world-figures/room-gestures/' + id + '.webp';
+    if (!clientRelativeFileSet.has(path)) fail('Missing room gestures for ' + id);
+    const bytes = readFileSync(join(clientDist, path));
+    if (bytes.length > 128_000 || createHash('sha256').update(bytes).digest('hex').slice(0, 12) !== revision)
+        fail('Room gesture size or revision mismatch for ' + id);
+}
+const motionVersions = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/combat-motion.json'), 'utf8'));
+const motionPages = clientRelativeFiles.filter(file => file.startsWith('combat-motion/'));
+if (Object.keys(motionVersions).length !== 290 || motionPages.length !== 290) fail('Incomplete combat sprite roster');
+let deliveredMotionBytes = 0;
+for (const [id, revision] of Object.entries(motionVersions)) {
+    const file = 'combat-motion/' + id + '.webp';
+    if (!clientRelativeFileSet.has(file)) fail('Missing combat sprite ' + file);
+    const bytes = readFileSync(join(clientDist, file));
+    if (createHash('sha256').update(bytes).digest('hex').slice(0, 16) !== revision) fail('Combat sprite revision mismatch for ' + id);
+    deliveredMotionBytes += bytes.length;
+}
+// Vite assigns opaque filenames. Check the actual bytes of both brush sets.
+const brushes = new Map();
+for (const file of ['combat-strokes.webp', 'combat-strokes-lite.webp']) {
+    const bytes = readFileSync(join(root, 'shinobij.client/src/assets', file));
+    brushes.set(bytes.length, bytes);
+}
+if (brushes.size !== 2) fail('Expected two resolutions of the combat effects atlas');
+for (const file of clientRelativeFiles) {
+    if (!brushes.size) break;
+    if (!file.startsWith('assets/') || !file.endsWith('.webp')) continue;
+    const target = join(clientDist, file);
+    const size = statSync(target).size;
+    if (!brushes.get(size)?.equals(readFileSync(target))) continue;
+    deliveredMotionBytes += size;
+    brushes.delete(size);
+}
+if (brushes.size) fail('Missing combat effects atlas');
+if (deliveredMotionBytes !== combatMotionBytes) fail('Combat sheets differ from their receipt: ' + deliveredMotionBytes + ' B');
+console.log('[verify:dist] Combat sprites: ' + motionPages.length + ' pages and two effects atlases / ' + deliveredMotionBytes + ' B.');
 const sectorBuildingFiles = clientRelativeFiles.filter((file) => file.startsWith('sector-buildings/'));
 if (sectorBuildingFiles.length !== sectorBuildingArtCount || sectorBuildingFiles.some((file) => !/^sector-buildings\/[a-z0-9-]+\.webp$/.test(file))) {
     fail(`sector buildings must ship exactly the ${sectorBuildingArtCount} reviewed WebP assets`);
@@ -869,7 +982,23 @@ const chronicleArtBytes = clientFiles
 if (chronicleArtBytes > maxChronicleArtBytes) {
     fail(`Chronicle art is ${(chronicleArtBytes / 1024 / 1024).toFixed(1)} MiB; ceiling is ${(maxChronicleArtBytes / 1024 / 1024).toFixed(1)} MiB`);
 }
-const otherClientBytes = clientArtifactBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - relicArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes;
+const firstPactPlateBytes = clientFiles
+    .filter((file) => /^first-pact-plates\/[a-z0-9-]+\.avif$/.test(relative(clientDist, file).replace(/\\/g, '/')))
+    .reduce((total, file) => total + statSync(file).size, 0);
+if (firstPactPlateBytes > maxFirstPactPlateBytes) {
+    fail(`First Pact place paintings total ${firstPactPlateBytes} B; limit ${maxFirstPactPlateBytes} B`);
+}
+const villageFont = clientManifest['../prototypes/frostfang/cinzel-latin-700-normal.woff2']?.file;
+const villageWalkArtBytes = clientRelativeFiles
+    .filter(file => file === villageFont || /^village-walk\/(?:[a-f0-9]{20}\.(?:webp|json)|Cinzel-OFL\.txt)$/.test(file))
+    .reduce((total, file) => total + statSync(join(clientDist, file)).size, 0);
+if (villageWalkArtBytes > maxVillageWalkArtBytes) {
+    fail(`Walkable village art totals ${villageWalkArtBytes} B, limit ${maxVillageWalkArtBytes} B`);
+}
+const villageWalkCode = villageWalkCodeBytes(clientDist, clientManifest);
+console.log(`[verify:dist] Walkable villages: ${villageWalkArtBytes} B artwork, ${villageWalkCode} B code.`);
+const otherClientBytes = clientArtifactBytes - deliveredMotionBytes - deliveredNpcBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - relicArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes - firstPactPlateBytes
+    - villageWalkArtBytes - villageWalkCode;
 if (otherClientBytes > maxOtherClientBytes) {
     fail(`general client assets total ${otherClientBytes} B (${(otherClientBytes / 1024 / 1024).toFixed(3)} MiB); ceiling is ${maxOtherClientBytes} B; over by ${otherClientBytes - maxOtherClientBytes} B`);
 }

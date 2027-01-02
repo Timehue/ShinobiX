@@ -142,6 +142,8 @@ export interface HollowGateRunToken {
     variantLabel?: string;
     /** Weekly map-information rule selected by the server for Rifts. */
     riftDistortionId?: string;
+    /** The breach condition the player took on at entry (shared/rift-conditions.ts). Absent = none. */
+    riftConditionId?: string;
     /** This week's Hollow Gate affix (shared/hollow-gate-depth.ts), sealed at
      *  the start so a run that crosses Monday keeps the one it began with.
      *  Absent on runs minted before affixes existed. */

@@ -1,5 +1,5 @@
 import type { FishingTackle } from '../../../shared/sector-angler-work';
-import { SECTOR_MARKER_H } from './sector-marker';
+import { SECTOR_MARKER_H, WORLD_FIGURE_SCALE } from './sector-marker';
 
 type Hand = { x: number; y: number };
 const grips = new WeakMap<HTMLElement, Hand & { height: number }>();
@@ -13,7 +13,7 @@ export function setWorkGrip(host: HTMLElement, grip?: Hand & { height: number })
 
 export function workGrip(host: HTMLElement, width: number, side: number): Hand {
     const grip = grips.get(host);
-    if (!grip) return { x: side * 13, y: -32 };
+    if (!grip) return { x: side * 13 * WORLD_FIGURE_SCALE, y: -32 * WORLD_FIGURE_SCALE };
     const scale = host.classList.contains('has-sector-model') ? Number(host.style.getPropertyValue('--post-scale')) : 0;
     const factor = scale ? 1200 * scale / width : 100 * SECTOR_MARKER_H * .88 / grip.height;
     return { x: grip.x * factor, y: grip.y * factor };

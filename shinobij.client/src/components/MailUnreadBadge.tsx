@@ -18,7 +18,7 @@ export function MailUnreadBadge() {
     useEffect(() => subscribeUnreadMail(setN), []);
     if (n <= 0) return null;
     return (
-        <span className="mail-unread-badge" aria-label={`${n} unread message${n === 1 ? "" : "s"}`}>
+        <span className="mail-unread-badge" role="img" aria-label={`${n} unread message${n === 1 ? "" : "s"}`}>
             {n > 9 ? "9+" : n}
         </span>
     );
@@ -28,5 +28,5 @@ export function MailUnreadDot() {
     const [n, setN] = useState(getUnreadMail());
     useEffect(() => subscribeUnreadMail(setN), []);
     if (n <= 0) return null;
-    return <span className="mobile-nav-unread-dot" aria-label="Unread mail" />;
+    return <span className="mobile-nav-unread-dot" role="img" aria-label="Unread mail" />;
 }

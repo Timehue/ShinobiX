@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { clanSlug } from "../lib/clan-api";
 import { useAdminView } from "../lib/use-admin-view";
+import { gameConfirm } from "./GameAlert";
 
 /*
  * Admin: one clan's objective state, with the narrow repairs the server
@@ -66,14 +67,14 @@ export function AdminClanObjectiveTools({ adminPw, reason, box }: { adminPw: str
 
     function call(change?: Change, label = "") {
         if (!adminPw || busy || clanSlug(clan) === "clan-") return;
-        if (change && (!s || !reason || (change.action && pending) || !window.confirm(`${label} for ${s.clan}?`))) return;
-        setSelection(null);
+        if (change && (!s || !reason || (change.action && pending))) return;
         const body = change && s ? {
             action: "repair-clan-objective", ...change, clan: s.clan, reason, confirm: true,
             ...(change.action ? { expectedRunId: s.run?.runId, expectedStatus: s.run?.status,
                 expectedFight: s.finale?.active?.towerRunId ?? null } : {}),
         } : null;
         void request(async signal => {
+            setSelection(null);
             const headers = { "Content-Type": "application/json", "x-admin-password": adminPw };
             const r = await fetch(body ? URL : `${URL}?clan=${encodeURIComponent(clan.trim())}`,
                 body ? { method: "POST", headers, signal, body: JSON.stringify(body) } : { headers, signal });
@@ -82,7 +83,9 @@ export function AdminClanObjectiveTools({ adminPw, reason, box }: { adminPw: str
             if (!validObjective(data.objective, clan) || (change && s
                 && (data.clan !== s.clan || !repaired(s, change, data.objective)))) throw new Error("Clan objective details did not match.");
             return data.objective;
-        }, label && `${label}: done, audited.`);
+        }, label && `${label}: done, audited.`, change && s ? signal => gameConfirm(`${label} for ${s.clan}?`, {
+            title: "Clan objective", confirmLabel: "Apply change", danger: true, initialFocus: "cancel", signal,
+        }) : undefined);
     }
     const post = (label: string, change: Change) => call(change, label);
 
@@ -101,7 +104,7 @@ export function AdminClanObjectiveTools({ adminPw, reason, box }: { adminPw: str
                     <button type="button" disabled={busy || (!s.blade?.holder && !s.blade2?.holder)} onClick={() => post("Clear the blade holder", { repair: "clear-blade-holder" })}>Clear blade holder</button>{" "}
                     <button type="button" disabled={busy || !s.beastSeal} onClick={() => post("End the beast seal", { repair: "end-beast-seal" })}>End beast seal</button>{" "}
                     <button type="button" disabled={busy || !s.rival} onClick={() => post("Clear the rival", { repair: "clear-rival" })}>Clear rival</button>{" "}
-                    <select aria-label="Hall tier" disabled={busy} value={tier} onChange={(e) => setSelection(Number(e.target.value))}>
+                    <select aria-label="Clan hall tier" disabled={busy} value={tier} onChange={(e) => setSelection(Number(e.target.value))}>
                         {HALLS.slice(0, s.hallTier.allowedByLevel + 1).map((name, index) => <option key={name} value={index}>{name}</option>)}
                     </select>{" "}
                     <button type="button" disabled={busy || tier === s.hallTier.stored} onClick={() => post(`Set the hall to ${HALLS[tier]}`, { repair: "set-hall-tier", hallTier: tier })}>Set hall</button>

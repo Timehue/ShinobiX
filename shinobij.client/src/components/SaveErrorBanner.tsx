@@ -1,6 +1,6 @@
 import { SAVE_REFRESH_REQUIRED, SAVE_REFRESH_REQUIRED_MESSAGE, type SaveBlockedState } from "../lib/save-persistence";
 
-// Fixed top banner shown when the client's save POST is persistently rejected
+// Persistent warning shown when the client's save POST is persistently rejected
 // (a 413 payload-too-large or a sustained 5xx/network streak). persistSave in
 // App.tsx otherwise retries silently forever, so without this the player has no
 // idea their progress isn't being stored until they refresh and lose it. Audit
@@ -21,17 +21,12 @@ import { SAVE_REFRESH_REQUIRED, SAVE_REFRESH_REQUIRED_MESSAGE, type SaveBlockedS
 export function SaveErrorBanner({ visible }: { visible: SaveBlockedState }) {
     if (!visible) return null;
     return (
-        <div
-            role="alert"
-            style={{
-                position: "fixed", top: 0, left: 0, right: 0, zIndex: 100001,
-                background: "var(--sj-seal, #a83e45)", color: "#fff", padding: "8px 14px",
-                textAlign: "center", fontSize: 13, fontWeight: 600,
-            }}
-        >
-            <img src="/ui/icon-96/warning.webp" alt="" aria-hidden="true" width={16} height={16} decoding="async" style={{ width: 16, height: 16, objectFit: "contain", verticalAlign: "middle", marginRight: 6 }} />{visible === SAVE_REFRESH_REQUIRED
+        <div role="alert" className="save-error-banner">
+            <img src="/ui/icon-96/warning.webp" alt="" width={20} height={20} decoding="async" />
+            <span>{visible === SAVE_REFRESH_REQUIRED
                 ? `Couldn't save your progress. ${SAVE_REFRESH_REQUIRED_MESSAGE}`
-                : <>Couldn't save your progress. Recent changes are only in this tab. Check your connection and keep playing; saving retries automatically. Do <strong>not</strong> refresh or close the tab until this clears, or those changes are lost.</>}
+                : <>Couldn't save your progress. Keep this tab open while saving retries automatically. Do <strong>not</strong> refresh or you may lose changes.</>}
+            </span>
         </div>
     );
 }

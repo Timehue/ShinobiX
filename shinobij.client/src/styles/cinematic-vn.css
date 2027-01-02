@@ -33,7 +33,7 @@
     overflow: clip;
     color: var(--sj-text-primary);
     background: #07090c;
-    font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+    font-family: "SJ Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
 
@@ -585,30 +585,6 @@
 .cvn-actor.enters-rise { animation: cvn-actor-rise 760ms cubic-bezier(.18, .78, .18, 1) both; }
 .cvn-actor.enters-fade { animation: cvn-actor-fade 520ms ease both; }
 
-.cvn-scene-caption {
-    position: absolute;
-    z-index: 22;
-    top: clamp(78px, 13vh, 132px);
-    left: 50%;
-    max-width: min(650px, 62vw);
-    margin: 0;
-    padding: 7px 14px;
-    border-radius: 3px;
-    background: rgba(5, 8, 11, .46);
-    color: rgba(231, 226, 214, .72);
-    font-family: var(--font-body);
-    font-size: clamp(.76rem, 1.1vw, .95rem);
-    font-style: italic;
-    letter-spacing: .035em;
-    text-align: center;
-    text-shadow: 0 2px 8px #000;
-    transform: translateX(-50%);
-}
-
-.cvn-dialogue-scene {
-    display: none;
-}
-
 .cvn-dialogue-shell {
     position: absolute;
     z-index: 50;
@@ -738,7 +714,7 @@
     flex: 1 1 250px;
     margin: 0;
     color: #aab7c2;
-    font: 500 .72rem/1.45 "Source Sans 3", sans-serif;
+    font: 500 .72rem/1.45 "SJ Sans", sans-serif;
 }
 
 .cvn-dialogue-footer .cvn-auto-status {
@@ -813,8 +789,7 @@
 
 /* The result of a choice takes the line's place inside the box, because a long
    result under a long line could not fit the fixed height. Results are
-   narration, so the last line's speaker tag and caption go with it. */
-.cvn-dialogue-shell:has(.vn-conclusion) .cvn-dialogue-scene,
+   narration, so the last line's speaker tag goes with it. */
 .cvn-dialogue-shell:has(.vn-conclusion) .cvn-dialogue-text,
 .cvn-dialogue-shell:has(.vn-conclusion) .cvn-speaker {
     display: none;
@@ -1128,13 +1103,6 @@
         font-size: clamp(1.55rem, 8vw, 2.6rem);
     }
 
-    .cvn-scene-caption {
-        top: 64px;
-        max-width: 76vw;
-        padding: 5px 9px;
-        font-size: .68rem;
-    }
-
     .cvn-actor {
         bottom: min(39dvh, 330px);
         width: 58vw;
@@ -1270,10 +1238,6 @@
         font-size: .68rem;
     }
 
-    .cvn-scene-caption {
-        display: none;
-    }
-
     .cvn-actor {
         bottom: var(--cvn-stage-floor);
         width: min(44vw, 200px);
@@ -1307,20 +1271,6 @@
         padding: 12px 14px 10px;
         overscroll-behavior: contain;
         scrollbar-width: thin;
-    }
-
-    .cvn-dialogue-scene {
-        display: -webkit-box;
-        overflow: hidden;
-        margin: 0 0 7px;
-        color: color-mix(in srgb, var(--cvn-accent) 54%, #d8dde2);
-        font-family: var(--font-body);
-        font-size: .68rem;
-        font-style: italic;
-        line-height: 1.25;
-        letter-spacing: .025em;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
     }
 
     .cvn-speaker {
@@ -1363,7 +1313,6 @@
     text-shadow: none;
 }
 
-.cvn-root.contrast-high .cvn-scene-caption,
 .cvn-root.contrast-high .cvn-speaker {
     background: #000;
     color: #fff;
@@ -1371,12 +1320,6 @@
 
 .cvn-root.contrast-high .cvn-speaker {
     color: var(--cvn-accent);
-}
-
-@media (max-width: 350px) {
-    .cvn-scene-caption {
-        display: none;
-    }
 }
 
 /* Short laptop windows have the width for columns, and stacking the choices
@@ -1406,7 +1349,6 @@
         --cvn-actor-height: min(66dvh, calc(100dvh - 184px));
     }
 
-    .cvn-scene-caption,
     .cvn-chapter-mark {
         display: none;
     }

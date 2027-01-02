@@ -52,6 +52,8 @@ for (const width of [1024, 1280, 1440, 1920]) {
         const runtime = await installUiAuditRuntime(page, uiAuditSave());
         await expectUiAuditBoot(page, runtime, "settings");
         const cells = page.locator(".left-profile-card .left-caps-label, .left-profile-card .left-caps-value");
+        // Nine daily counters, each with a label and value.
+        await expect(cells).toHaveCount(18);
         const rail = page.locator(".left-profile-card");
         await expect(rail.locator(".left-caps-label")).toHaveText([
             "Explores", "Missions", "Fishing", "Mining", "Harvesting", "Woodcutting",

@@ -105,6 +105,14 @@ test('White Silence opens on the new square and follows Harrow into the icehouse
     assert.equal(presentation(custom, 0).backgroundImage, '/uploads/new-square.webp');
 });
 
+test("preloading a saved page without scene text keeps the fallback artwork", () => {
+    const page = { title: "At the gate", speaker: "Keeper", dialogue: ["Safe travels."], scene: "" };
+    Reflect.deleteProperty(page, "scene");
+    const event = { ...opening(), id: "gate-conversation", image: undefined, cinematic: undefined, vnPages: [page] };
+    const pageImage = "/ui/menu-v1/backdrop-companion.webp";
+    assert.equal(resolveVnArtworkBackground({ event, page, lineIndex: 0, pageImage }), pageImage);
+});
+
 test("explicit art at every authoring level survives pilot and automatic direction", () => {
     const event = opening();
     const page = event.vnPages![5];

@@ -77,6 +77,7 @@ async function signIn(page: Page, account: Account) {
         localStorage.setItem('shinobix:activeTokenPersist', token);
         localStorage.setItem(`ninjav-save-preview-v1:${name.toLowerCase()}`, JSON.stringify(canonical));
         localStorage.setItem('shinobix:storage-notice-ack', '1');
+        localStorage.setItem('villageView.v1', 'menu');
         localStorage.setItem('patchNotes.lastSeenVersion.v1', patchVersion);
         localStorage.setItem('dailyBriefing.seen.v1', new Date().toISOString().slice(0, 10));
         localStorage.setItem('live-mmo-installed', name);
@@ -285,8 +286,7 @@ test('Stand & Fight starts the roaming Weekly Boss fight, and leaving it returns
     // next action learns the terminal state from the server's stale-version reply.
     if (await flee.isEnabled().catch(() => false)) await flee.click();
 
-    // The primary button's decorative ✦ glyphs are part of its accessible name.
-    const back = page.getByRole('button', { name: /Return to the World Map/ });
+    const back = page.getByRole('button', { name: 'Return to the World Map', exact: true });
     await expect(back, 'the result sends the hunter back to the map, not the tracker').toBeVisible({ timeout: 45_000 });
     await back.click();
     await expect(page.locator('.app-shell[data-screen="worldMap"]')).toBeVisible();

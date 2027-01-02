@@ -389,7 +389,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                         <p className="cc-kicker">Choose your look</p>
                         <h2>Two starter shinobi portraits</h2>
                         <p>Pick how your shinobi looks. The choice is only about looks, so it changes nothing about your stats or jutsu.</p>
-                        <div className="cc-avatar-grid" aria-label="Starter avatar choices">
+                        <div className="cc-avatar-grid" role="group" aria-label="Starter avatar choices">
                             {STARTER_AVATARS.map((avatar) => {
                                 const selected = avatar.id === avatarId;
                                 return (
@@ -497,7 +497,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                 </div>
 
                 <div className={`cc-layout${step === "village" || step === "bloodline" || step === "preview" ? " is-wide" : ""}`}>
-                    <main className="cc-stage">
+                    <div className="cc-stage">
                         {renderStep()}
                         {step === "identity" && (
                             <p className="cc-legal-consent">
@@ -516,7 +516,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                                 {primaryLabelByStep[step]}
                             </button>
                         </div>
-                    </main>
+                    </div>
 
                     <aside className="cc-preview" aria-label="Selected shinobi preview">
                         <div className="cc-preview-art">

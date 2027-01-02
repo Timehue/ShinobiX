@@ -284,6 +284,7 @@
             "items": [
               "Collect finished training and start the next timer.",
               "Complete up to 20 missions each UTC day. Choose work you can clear reliably.",
+              "With more time to spend, take a Field assignment or join the day's world event. Both are longer than a Combat mission.",
               "Use the Hunting tab at the Shinobi Outpost for combat materials. You begin with 20 hunts per day, and each Hunter Rank adds one more, up to 25.",
               "Look at Posted Contracts if you are already traveling; six rotate each UTC day.",
               "Check your recovery and equipment before a boss fight or PvP queue."
@@ -745,8 +746,8 @@
     "tagline": "Find your way through the connected world, read the ground, and prepare for trouble on the road.",
     "blurb": "Walking, exploration, gathering, road encounters, contracts, changing weather, and shared world events.",
     "audience": "All shinobi",
-    "readMinutes": 5,
-    "reviewedAt": "November 2026",
+    "readMinutes": 7,
+    "reviewedAt": "December 2026",
     "hero": "world",
     "heroAlt": "A lone shinobi looking across connected mountain roads, villages, and a distant storm.",
     "heroPosition": "center 52%",
@@ -763,7 +764,15 @@
       "crisis",
       "wanderer",
       "world boss",
-      "sunscar"
+      "sunscar",
+      "merchant",
+      "holdout",
+      "messenger",
+      "rift surge",
+      "migration",
+      "smuggler",
+      "manhunt",
+      "infiltration"
     ],
     "quickTake": [
       "The map has 74 ordinary sectors plus special destinations. Follow connected roads and learn the places you use most.",
@@ -864,6 +873,52 @@
             "tone": "tip",
             "label": "Sunscar Festival",
             "text": "The sun icon opens Sunscar Festival. Sector 54 is its entrance rather than an ordinary travel area. Check the festival's own rules before entering an event or placing a wager."
+          }
+        ]
+      },
+      {
+        "id": "field-assignments",
+        "heading": "Take a Field assignment",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Field assignments are on the Mission Hall's Field tab. Each one is played out in the world, and your choices on the way decide how it ends and what it pays."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Smuggler's Run: carry a load across several sectors. Pick each road, then decide how to get past whoever holds it.",
+              "Manhunt: read the marks a wanted man leaves, work out where he is going, and corner or ambush him.",
+              "Infiltration: take a ledger from a guarded storehouse. Watch where the sentries look, and use stones to draw them away."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "The Weekly tab's Operation links an infiltration, a manhunt, and a fight with a crew's captain. The better the first two go, the easier the third is."
+          }
+        ]
+      },
+      {
+        "id": "daily-world-events",
+        "heading": "Join the daily world events",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "One of five events is out each day. All of them start at 00:00 UTC, and the Mission Hall's World tab shows which one is on and where."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Bandit holdout: sabotage a stockade's defenses, then storm it. It lasts all day.",
+              "Sealed messenger: three couriers leave a village gate and only one carries the real message. One village escorts them and another hunts them.",
+              "Rift surge: close enough rifts together before the mouth closes by itself.",
+              "Wandering master: fight him to a halt, face him at cards or companions, then finish the fight. His stronger table pays more. He stays all day.",
+              "Beast migration: follow a herd, stalk a beast without scaring it, and try to bind it."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Two merchants also walk every other day, at 01:00 and 02:00 UTC. One village rides in the cart to defend it, and another attacks it. Defenders of level 30 or more earn a basic schematic when any cargo arrives."
           }
         ]
       },

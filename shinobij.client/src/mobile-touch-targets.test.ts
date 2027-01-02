@@ -45,8 +45,8 @@ test('clan boss party action remains a full-size touch target', () => {
 test('onboarding overlay and next-goal controls meet the phone touch target', () => {
     assert.match(introCss, /\.icx-skip\s*\{[^}]*min-width:\s*44px/s);
     assert.match(introCss, /\.icx-skip\s*\{[^}]*min-height:\s*44px/s);
-    assert.match(nextGoalSource, /minWidth:\s*compactButton \? 20 : 44/);
-    assert.match(nextGoalSource, /minHeight:\s*compactButton \? 20 : 44/);
+    assert.match(nextGoalSource, /minWidth:\s*compactButton \? 28 : 44/);
+    assert.match(nextGoalSource, /minHeight:\s*compactButton \? 28 : 44/);
 });
 
 test('visual novel skip stays visible in the header with a phone-size target', () => {
@@ -91,7 +91,7 @@ test('landing page nav and footer links keep 44px touch targets (SX-009)', () =>
     const landingCss = readFileSync(join(process.cwd(), 'shinobij.client', 'src', 'styles', 'landing-home.css'), 'utf8');
     assert.match(landingCss, /\.landing-navlink\s*\{[^}]*min-height:\s*44px/s, 'landing top-nav links need a 44px hit box');
     assert.match(landingCss, /\.landing-footer-links a,\s*\.landing-footer-links button\s*\{[^}]*min-height:\s*44px/s, 'landing footer links need a 44px hit box');
-    assert.match(landingCss, /\.landing-footer-policy-links a\s*\{[^}]*min-height:\s*44px/s, 'landing legal/policy links need a 44px hit box');
+    assert.match(landingCss, /\.landing-footer-policy-links a\s*\{[^}]*min-width:\s*48px;[^}]*min-height:\s*48px;/s, 'landing legal/policy links need a 48px hit box');
 });
 
 test('narrow landscape landing keeps both entry actions inside a compact hero', () => {

@@ -88,10 +88,9 @@ export function NindoEditor({ value, onSave }: { value: NindoValue; onSave: (v: 
             </summary>
             <div className="profile-title-manager-body">
             <p className="hint" style={{ marginTop: 0 }}>
-                Your shinobi creed, shown on your profile to everyone who views it. Safe BBCode only:
-                {" "}<code>[b] [i] [u] [color=gold] [size=22] [center] [quote] [url]</code>. Scripts and raw HTML
-                are stripped; links must be <code>https://</code> URLs. Images from other websites are not shown,
-                because they would let that site see who views your profile.
+                Select text and choose a style, or use BBCode like <code>[color=gold]</code>.
+                Links must start with <code>https://</code>. Profiles strip scripts and HTML and hide
+                external images to protect visitors.
             </p>
 
             <div className="nindo-toolbar" style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "0.5rem 0" }}>
@@ -101,6 +100,7 @@ export function NindoEditor({ value, onSave }: { value: NindoValue; onSave: (v: 
                         type="button"
                         className="profile-action-btn"
                         title={b.title}
+                        aria-label={b.title}
                         style={{ padding: "0.25rem 0.6rem", fontSize: "0.85rem" }}
                         onClick={() => wrap(b.open, b.close)}
                     >
@@ -137,10 +137,11 @@ export function NindoEditor({ value, onSave }: { value: NindoValue; onSave: (v: 
             <textarea
                 ref={ref}
                 className="nindo-textarea"
+                aria-label="Nindo, your public shinobi creed"
                 value={draft}
                 maxLength={NINDO_MAX}
                 onChange={(e) => setEdit({ nindo: e.target.value.slice(0, NINDO_MAX), nindoBg: bg })}
-                placeholder={"Write your ninja way…\n[center][size=24][color=gold]Never retreat. Never explain.[/color][/size][/center]\nSworn blade of [b]Frostfang[/b]."}
+                placeholder="Write the words you live by…"
                 rows={6}
                 style={{ width: "100%", resize: "vertical", fontFamily: "inherit", fontSize: "0.95rem", lineHeight: 1.5 }}
             />

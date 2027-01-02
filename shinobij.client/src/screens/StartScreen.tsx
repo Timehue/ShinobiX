@@ -218,7 +218,7 @@ export function StartScreen({ onCreate, onLogin, onAdmin, onContinueAs, onCancel
                                     ? "Step back into missions, rival clans, pet battles, world records, and the next chapter of your story."
                                     : "Sign in to pick up a shinobi you already have, or start a new one. Missions, rival clans, pet battles and world records are waiting either way."}
                             </p>
-                            <div className="landing-login-highlights" aria-label="World activity">
+                            <div className="landing-login-highlights" role="group" aria-label="World activity">
                                 <span><GameIcon name="sword" /> Clan wars</span>
                                 <span><GameIcon name="paw" /> Pet arena</span>
                                 <span><GameIcon name="medal" /> Hall records</span>

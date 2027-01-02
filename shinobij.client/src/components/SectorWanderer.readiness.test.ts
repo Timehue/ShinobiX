@@ -59,11 +59,13 @@ function mount({ boss = false, reduced = false, width = 0, height = width, near 
         safeSectorTile: (_sector: number, tile: number) => tile,
         isWalkableTile: () => true, sectorObstaclesOn: () => true,
         useSectorServiceRoutine: () => undefined,
-        lifeActorPosition: () => ({ col: 4, row: 5 }), loiterPositionAt: () => ({ col: 4, row: 5, facing: 1 }),
+        lifeActorPosition: () => ({ col: 4, row: 5 }), isPlaceFigure: () => false, loiterPositionAt: () => ({ col: 4, row: 5, facing: 1 }),
         serverNow: () => now, useSectorModelPins: () => ({ portraitModels: new Map() }),
         postRhythm, PET_MENTOR_WANDERER_ID, useNpcLook: (_id: string, _name: string, kind: string) => kind,
+        // The boss's painted stride is drawn by its own hook; this harness has no canvas.
+        useWeeklyBossStride: () => ({ canvas: { current: null }, pose: { current() {} } }),
         useWorldModelArtBase: () => undefined, usePlayerGaits: () => true, wandererAvatar: () => 'actor.webp',
-        SECTOR_MARKER_ANCHOR: 80,
+        SECTOR_MARKER_ANCHOR: 80, WORLD_FIGURE_SCALE: 1,
         sectorMarkerBox: (tile: number) => ({ w: tile * 0.58, h: tile }),
         publishFigureGroundPosition() {}, layoutWandererLabels() {}, paintGroundWorkTool() {},
         // No board layer: the NPC measures its own parent, as on any host without one.

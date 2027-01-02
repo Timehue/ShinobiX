@@ -239,6 +239,8 @@
 .pp-card-art {
     position: relative;
     display: block;
+    /* Without a set width, max-height narrows the plate through its aspect ratio. */
+    width: 100%;
     aspect-ratio: 4 / 3;
     max-height: 210px;
     overflow: hidden;
@@ -673,7 +675,7 @@
 /* Ornate buttons, sized for thumbs on mobile. */
 .pp-btn {
     appearance: none;
-    min-height: 44px;
+    min-height: 48px;
     padding: 11px 24px;
     border-radius: var(--r-md);
     cursor: pointer;

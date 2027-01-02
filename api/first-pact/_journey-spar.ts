@@ -5,8 +5,10 @@ import { safeName } from '../_utils.js';
 import { arriveInWildArea, firstPactStateKey, readFirstPactProgress } from './_state.js';
 import { normalizeFirstPactProgress, type FirstPactProgress } from '../../shared/first-pact-contract.js';
 import { journeyChallengeLocation, journeyOccupied, passedRoadInvitation } from './_journey-presence.js';
-import { validJourneyPartySize } from '../../shared/first-pact-journey.js';
+import { JOURNEY_PARTY_SIZE, validJourneyPartySize } from '../../shared/first-pact-journey.js';
+import { healJourney } from '../../shared/first-pact-health.js';
 import { JourneyError, journeyTeam } from './_journey-party.js';
+import { storedCompanionAsserts, withStoredCompanions } from './_journey-storage.js';
 import { sealArenaTeam } from '../_pet-tactics/arena-showdown.js';
 import { advanceTacticsSession,createArenaSession,joinArenaSession,tacticsRoomKey,tacticsPlayerKey,TACTICS_SESSION_TTL_SECONDS,
     type TacticsSession } from '../_pet-tactics/session.js';
@@ -61,7 +63,9 @@ export async function answerRoadInvite(name:string,from:string,accept:boolean,ex
             ops.push({op:'assert',key:saveKey,expected:save},{op:'cas',key:stateKey,expected:raw,
                 value:{...progress,journey:{...j,revision:j.revision+1,spar:{room:roomId,rival:i===0?name:from}}},ex:life},
                 {op:'cas',key:pointerKey,expected:pointer,value:roomId,ex:TACTICS_SESSION_TTL_SECONDS});
-            return sealArenaTeam(journeyTeam(j,j.party,save.character),i===0?'a':'b');
+            const traveler=await withStoredCompanions(player,save.character,j.party);
+            ops.push(...storedCompanionAsserts(player,traveler,j.party));
+            return sealArenaTeam(journeyTeam(j,j.party,traveler,true),i===0?'a':'b',JOURNEY_PARTY_SIZE);
         }));
         if(invitation.expires<=Date.now()||journeyChallengeLocation(from,name)!=='allowed')throw new JourneyError('The travelers are no longer available here.');
         const room=createArenaSession(roomId,from,teams[0],randomInt(0x7fffffff),Date.now());
@@ -87,12 +91,21 @@ export async function recoverJourneySpar(name:string,progress:FirstPactProgress)
         const ops:KvCasOp[]=[];
         if(room&&raw?.phase!=='finished'){room.revision++;ops.push({op:'cas',key,expected:raw,value:room,ex:TACTICS_SESSION_TTL_SECONDS});}
         for(const player of [name,spar.rival]){
-            const stateKey=firstPactStateKey(player),stored=await kv.get(stateKey),p=normalizeFirstPactProgress(stored),j=p.journey;
+            // Read through the save move, so a loser wakes in the bed where it stands now.
+            const stateKey=firstPactStateKey(player),stored=await kv.get(stateKey),p=await readFirstPactProgress(player),j=p.journey;
             if(!j||j.spar?.room!==spar.room)continue;
             const result=room?.arenaResult,seat=room?.names.a===player?'a':'b';
             const outcome=!result||result==='draw'?'draw':result===seat?'win':'loss';
             const position=outcome==='loss'?j.refuge:j.position;
-            const next={...j,revision:j.revision+1,spar:undefined,position,sparResult:{room:spar.room,rival:j.spar.rival,outcome}} satisfies typeof j;
+            const previous=j.sparRecord??{win:0,loss:0,draw:0,streak:0,best:0,recent:[]};
+            const streak=outcome==='win'?previous.streak+1:0;
+            const bout={rival:j.spar.rival,outcome,area:j.position.area} as const;
+            // An expired room returns both travelers safely without logging a draw.
+            const bouted={...j,revision:j.revision+1,spar:undefined,position,sparResult:{room:spar.room,rival:j.spar.rival,outcome},
+                ...(result && {sparRecord:{...previous,[outcome]:previous[outcome]+1,streak,best:Math.max(previous.best,streak),
+                    recent:[bout,...previous.recent].slice(0,8)}})} satisfies typeof j;
+            // A spar costs the companions nothing. The loser wakes at the refuge, restored.
+            const next=outcome==='loss'?healJourney(bouted):bouted;
             ops.push({op:'cas',key:stateKey,expected:stored,value:{...p,journey:position.area===j.position.area?next:arriveInWildArea(j,next,Date.now())},ex:life});
         }
         if(ops.length)await commit(ops);

@@ -61,7 +61,14 @@ for (const retryAfterMs of [2501, undefined]) {
         await expect(dialog).not.toContainText('lose everything');
         const stay = dialog.getByRole('button', { name: 'Stay in game' });
         const leave = dialog.getByRole('button', { name: 'Log out anyway' });
-        await expect(stay).toBeInViewport({ ratio: 1 });
+        // The painted primary brush fills the entire button. A red background
+        // alone cannot distinguish this choice if that brush still covers it.
+        await expect(leave).toHaveCSS('border-image-source', 'none');
+        await expect(stay).not.toHaveCSS('border-image-source', 'none');
+        for (const action of [stay, leave]) {
+            await expect(action).toBeInViewport({ ratio: 1 });
+            await expect.poll(() => action.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
+        }
         await expect(stay).toBeFocused();
         await expect(dialog).toHaveAccessibleDescription(/Previously saved progress is unchanged/);
         await page.keyboard.press('Shift+Tab');
@@ -119,6 +126,22 @@ test('a non-throttling save failure retains the existing stay-or-leave guard', a
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'village');
+    const banner = page.getByRole('alert').filter({ hasText: "Couldn't save your progress" });
+    await expect(banner).toBeInViewport({ ratio: 1, timeout: 35_000 }); // Two failed 15-second autosave cycles raise the banner.
+    if ((page.viewportSize()?.width ?? 0) < 980) {
+        const nav = page.locator('.mobile-bottom-nav');
+        await nav.getByRole('button', { name: 'Menu', exact: true }).click();
+        await page.getByRole('button', { name: 'Close menu', exact: true }).click();
+        await nav.locator('[data-tabletop-command="items"]').click();
+        await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'inventory');
+        await page.locator('.mthd-back').click();
+        await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'village');
+    } else {
+        await expect.poll(() => page.locator('.right-menu-panel').evaluate(rail => {
+            const notice = document.querySelector('.save-error-banner');
+            return !!notice && rail.getBoundingClientRect().top >= notice.getBoundingClientRect().bottom - 1;
+        })).toBe(true);
+    }
 });
 
 // A 426 means the server will never take a save from this build again, so the

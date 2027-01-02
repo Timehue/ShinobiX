@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { PUBLIC_CAPABILITY_IDS } from '../../shared/public-capabilities';
 import { reloadSettled } from './helpers/network-settle';
@@ -127,22 +127,117 @@ test('empty companion roster and maximum-rank progression remain useful', async 
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'pets');
 });
 
+// A reply behind the fixed resource bar still counts as visible to the browser.
+async function expectWardReply(reply: Locator) {
+    await expect(reply).toBeVisible();
+    await expect.poll(() => reply.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return [r.left + 4, r.left + r.width / 2, r.right - 4].every(x =>
+            [r.top + 4, r.top + r.height / 2, r.bottom - 4].every(y => el.contains(document.elementFromPoint(x, y))));
+    })).toBe(true);
+}
+
+test('hospital treatments identify each patient and distinguish waiting, success and refusal', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addInitScript(() => localStorage.setItem('menuSize.v1', 'full'));
+    const { runtime, character } = await boot(page, 'healer');
+    const now = Date.now();
+    const patients = ['Moonflower', 'DuskHeron'].map(name => ({
+        name, level: 39, hp: 103, maxHp: 43210, admittedAt: now - 8000, freeCheckoutAt: now + 52000,
+    }));
+    await page.route('**/api/player/hospital-ward?*', route => route.fulfill({ json: { patients } }));
+    const requests: string[] = [];
+    let respond!: () => void;
+    const pending = new Promise<void>(resolve => { respond = resolve; });
+    await page.route('**/api/player/heal', async route => {
+        requests.push(route.request().postDataJSON().targetName);
+        if (requests.length > 1) {
+            const error = requests.length === 2 ? 'That ally just left the ward.' : 'That ally has already recovered.';
+            await route.fulfill({ status: 409, json: { error } });
+            return;
+        }
+        await pending;
+        const version = runtime.currentVersion() + 1;
+        runtime.commitServerCharacter({ ...character, professionXp: 3090 }, version);
+        await route.fulfill({ json: { xpGained: 90, professionXp: 3090, professionRank: 5, _saveVersion: version } });
+    });
+    await expectUiAuditBoot(page, runtime, 'hospital');
+    const ward = page.locator('.hospital-roster-panel');
+    const row = (name: string) => ward.locator('.healer-patient-row').filter({ hasText: name });
+    const first = row('Moonflower');
+    const second = row('DuskHeron');
+    const heal = first.getByRole('button');
+    try {
+        await heal.click();
+        await expect(heal).toBeDisabled();
+        await expect(first.getByText('Healing…', { exact: true })).toHaveCount(1);
+        await expect(heal).toHaveAccessibleDescription('Moonflower');
+        await expect(heal).toHaveAttribute('aria-busy', 'true');
+        await expect(first.getByRole('alert')).toHaveCount(0);
+        await expect(second.getByRole('button')).toBeEnabled();
+    } finally {
+        respond();
+    }
+    const admitted = ward.getByRole('region', { name: /Admitted Players/ });
+    const receipt = admitted.getByRole('status').filter({ hasText: 'Healed Moonflower. +90 profession XP.' });
+    await expect(receipt).toBeInViewport({ ratio: 1 });
+    await expect(first).toHaveCount(0);
+    await expect(second.getByRole('button')).toHaveAccessibleDescription('DuskHeron');
+    // The action can sit just above the bottom bar with no room left for the reply.
+    const next = second.getByRole('button');
+    await next.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    await next.click();
+    await expect(second.getByRole('alert')).toContainText('That ally just left the ward.');
+    await expectWardReply(second.getByRole('alert'));
+    await expect(second.getByRole('button')).toBeEnabled();
+    await expect(receipt).toHaveCount(1);
+    expect(requests).toEqual(['Moonflower', 'DuskHeron']);
+
+    // At the edge of the dock, a player can still press the top of Heal.
+    // A locator click would scroll its center back into view before pressing.
+    const point = await next.evaluate(el => {
+        const dock = document.querySelector('.mobile-bottom-nav')!.getBoundingClientRect();
+        window.scrollBy({ top: el.getBoundingClientRect().top + 16 - dock.top, behavior: 'instant' });
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + 8;
+        return {
+            x, y, hit: el.contains(document.elementFromPoint(x, y)),
+            center: el.contains(document.elementFromPoint(x, r.top + r.height / 2)),
+        };
+    });
+    expect(point).toMatchObject({ hit: true, center: false });
+    if (testInfo.project.use.hasTouch) await page.touchscreen.tap(point.x, point.y);
+    else await page.mouse.click(point.x, point.y);
+    await expect(second.getByRole('alert')).toContainText('That ally has already recovered.');
+    await expectWardReply(second.getByRole('alert'));
+    await expectWardReply(next);
+    await expect(receipt).toHaveCount(1);
+    expect(requests).toEqual(['Moonflower', 'DuskHeron', 'DuskHeron']);
+});
+
 test('healer can treat a worldwide patient and receives a visible receipt', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.addInitScript(() => localStorage.setItem('menuSize.v1', 'full'));
     await page.clock.install();
     const { runtime, character } = await boot(page, 'healer', { professionRank: 10, professionXp: 100_000 });
     await page.route('**/api/player/injured-villagers?*', route => route.fulfill({ json: { injured: [{ name: 'WoundedAlly', level: 25, hp: 100, maxHp: 1000, hospitalized: false }] } }));
     let healBody: Record<string, unknown> | null = null;
     await page.route('**/api/player/heal', async route => {
         healBody = route.request().postDataJSON();
-        // Pause before the receipt so passive regeneration cannot race the debit assertion.
-        await page.clock.pauseAt(new Date(Date.now() + 1000));
+        // Pause relative to the browser clock so regeneration cannot race the debit assertion.
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter({ ...character, chakra: 8980, professionXp: 100090 }, version);
         await route.fulfill({ json: { ok: true, kind: 'healer', requestId: route.request().postDataJSON().requestId, xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'professions');
-    await page.getByRole('button', { name: 'Heal ally', exact: true }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Healed WoundedAlly. +90 profession XP.' })).toBeVisible();
+    const action = page.getByRole('button', { name: 'Heal ally', exact: true });
+    await action.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await action.click();
+    const worldwide = page.getByRole('region', { name: /Worldwide care/ });
+    const receipt = worldwide.getByRole('status').filter({ hasText: 'Healed WoundedAlly. +90 profession XP.' });
+    await expectWardReply(receipt);
     expect(healBody).toMatchObject({ healerName: 'AuditNinja', targetName: 'WoundedAlly', requestId: expect.stringMatching(/^heal_/) });
     await expect(page.getByRole('button', { name: 'Heal ally', exact: true })).toHaveCount(0);
     await expect(page.locator('.ph-metric').filter({ hasText: 'Chakra available' }).locator('dd')).toHaveText('8,980');
@@ -230,16 +325,23 @@ test('healer retries a failed request with the same receipt ID and clears pendin
             await route.fulfill({ status: 503, json: { error: 'Temporary failure' } });
             return;
         }
-        // Retry timers run normally; freeze only when the successful receipt arrives.
-        await page.clock.pauseAt(new Date(Date.now() + 1000));
+        // Let the retry finish before pausing the browser clock for the receipt.
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter({ ...character, chakra: 8980, professionXp: 100090 }, version);
         await route.fulfill({ json: { ok: true, kind: 'healer', requestId: route.request().postDataJSON().requestId, xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'professions');
     await page.getByRole('button', { name: 'Heal ally', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Healing…', exact: true })).toBeDisabled();
-    finishRequest();
+    try {
+        const waiting = page.getByRole('button', { name: 'Healing…', exact: true });
+        await expect(waiting).toBeDisabled();
+        await expect(waiting).toHaveAccessibleDescription('WoundedAlly');
+        await expect(waiting).toHaveAttribute('aria-busy', 'true');
+        await expect(page.getByText('Healing…', { exact: true })).toHaveCount(1);
+    } finally {
+        finishRequest();
+    }
     await expect(page.getByRole('status').filter({ hasText: 'Healed WoundedAlly. +90 profession XP.' })).toBeVisible();
     expect(requests).toHaveLength(2);
     expect(requests[0]).toEqual(requests[1]);
@@ -284,7 +386,7 @@ test('a stale healing response cannot overwrite current progress or leave a stuc
     await page.route('**/api/player/heal', route => route.fulfill({ json: { ok: true, kind: 'healer', requestId: route.request().postDataJSON().requestId, xpGained: 90, chakraCost: 20, professionXp: 100090, professionRank: 10, _saveVersion: 0 } }));
     await expectUiAuditBoot(page, runtime, 'professions');
     await page.getByRole('button', { name: 'Heal ally', exact: true }).click();
-    await expect(page.getByText('A newer save is already active. Reopen the ward to refresh.')).toBeVisible();
+    await expectWardReply(page.getByText('A newer save is already active. Reopen the ward to refresh.'));
     await expect(page.getByRole('button', { name: 'Heal ally', exact: true })).toBeEnabled();
     await expect(page.locator('.ph-metric').filter({ hasText: 'Chakra available' }).locator('dd')).toHaveText('9,000');
     await expect(page.locator('.ph-heal-receipt')).toHaveCount(0);

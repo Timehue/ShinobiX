@@ -30,6 +30,12 @@ export type RiftResponse = {
     firstClear?: boolean;
     firstClearAt?: number;
     completedRiftId?: string;
+    /** The breach condition taken on the run, whether it was kept, and what it added. */
+    conditionId?: string;
+    conditionMet?: boolean;
+    conditionBonusRyo?: number;
+    /** For a rift taken at a surge: whether closing it helped shut the mouth. */
+    surgeCounted?: boolean;
     /** The committed save, on a paid claim or an already-closed one. */
     character?: Character;
 };
@@ -51,8 +57,10 @@ async function postRift(body: { playerName: string } & Record<string, unknown>):
     }
 }
 
-export async function acceptRift(playerName: string, riftId: string): Promise<RiftResponse> {
-    const reply = await postRift({ action: "accept", playerName, riftId });
+/** Seal the rift baseline + target sector (rejected if a rift is already active
+ *  or on cooldown). With `surge`, the rift is taken at the open mouth of a rift surge. */
+export async function acceptRift(playerName: string, riftId: string, surge = false): Promise<RiftResponse> {
+    const reply = await postRift({ action: "accept", playerName, riftId, ...(surge ? { surge: true } : {}) });
     const quest = reply.activeRiftQuest;
     // The server can correct the preview sector. Only travel for the accepted quest.
     if (reply.ok && (!count(reply._saveVersion) || quest?.id !== riftId || quest.stage !== "travel"
@@ -164,7 +172,9 @@ export async function completeRiftRun(
     if (resp.fateShards) parts.push(`${resp.fateShards} fate shard${resp.fateShards === 1 ? "" : "s"}`);
     if (resp.boneCharms) parts.push(`${resp.boneCharms} bone charm${resp.boneCharms === 1 ? "" : "s"}`);
     if (resp.veils) parts.push(`${resp.veils} Veil of the Hollow`);
-    log(`Rift sealed. Quest reward: ${parts.join(", ")}.`);
+    const condition = !resp.conditionId ? "" : resp.conditionMet ? ` Breach condition kept: +${resp.conditionBonusRyo ?? 0} ryo.` : " Breach condition broken: no extra pay.";
+    const surge = resp.surgeCounted === undefined ? "" : resp.surgeCounted ? " It helped to shut the surge's mouth." : " The surge was already over, so it did not count toward the mouth.";
+    log(`Rift sealed. Quest reward: ${parts.join(", ")}.${condition}${surge}`);
     return resp;
 }
 

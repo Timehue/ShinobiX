@@ -35,7 +35,7 @@ test('run start is idempotent across a lost response and persists the run before
         'the durable run must be written before the paid character mutation is committed',
     );
     assert.match(client, /for \(let attempt = 0; attempt < 2/);
-    assert.match(client, /JSON\.stringify\(\{ playerName, floorDepth, variantId, requestId \}\)/);
+    assert.match(client, /JSON\.stringify\(\{ playerName, floorDepth, variantId, requestId, \.\.\.\(condition \? \{ condition: true \} : \{\}\) \}\)/);
     // Rift entry has no deck requirement, so the start request carries no deck.
     assert.doesNotMatch(client, /cardClashDeck/);
     assert.doesNotMatch(api, /cardClashDeck|rift-entry-not-ready/);

@@ -65,8 +65,13 @@ Only a one-style A request carrying the admitted portrait uses this path.
 Existing multi-style jobs keep their original movement contract. The new
 renderer checks the portrait, fitted master, costume and movement hashes
 before sending artwork. The first painting establishes the outfit. All other
-poses and the separate combat painting use that same reference. The guide
-`portrait-poses-v1.webp` supplies choreography only.
+poses and the separate combat painting use that same reference.
+`gallery-v1.png` contains four 144 px views each of the indigo and crimson
+starters, merchant and medic. It sets the finish of the human costume and
+first full figure. The portrait supplies identity and colors. New portrait
+jobs use `starter-poses-v1.webp` for walks and runs and `portrait-poses-v1.webp`
+for other world poses. Pass `-StarterGuide:$false` to use the mannequin for
+movement. Keep the original guide setting when resuming older submissions.
 
 - Each full first pass uses 22 image edits including combat. Repairs share
   the 32-edit render allowance, with at most three attempts per sheet.
@@ -111,6 +116,73 @@ poses and the separate combat painting use that same reference. The guide
 For offline coverage with the paint environment and its encoder installed,
 run `python -m unittest discover -s workers/avatar-model/tests -p 'test_paint_portrait_motion.py' -v`.
 The test substitutes the remote responses and exercises the actual packer.
+
+### Optional combat weapons
+
+Make Model defaults to unarmed. A new model can bind one Sword, Spear,
+Axe, Staff, Twin Daggers or War Fan Medallion. The portrait check records that
+choice and the background job resumes it even if the window closes. Existing
+models cannot be changed. This affects only the artwork and melee timing.
+Equipment, damage, spell range and world movement stay the same.
+
+The server rolls a separate bonus on each eligible reward. Relic Dungeon
+clears have a 10% chance. Weekly Boss and World Boss payouts each have a
+20% chance. A successful roll selects one of the six items with equal
+probability. Replaying settlement cannot grant another copy.
+
+The portrait motion worker advertises `combatWeapons` during the read.
+An earlier worker cannot accept an armed job. The renderer verifies
+`weapon-poses-v1.webp` and uses the appropriate pair of rows for the chosen
+weapon. Its first cell guides the combat guard. The normal outfit review
+identifies the portrait detail to echo and picks a motif, metal and inlay
+from a fixed vocabulary. The painter matches the portrait's palette and
+shapes the weapon around that motif. Only the motion comes from the guide.
+An unarmed job skips the design step and uses the last pair of rows for
+a straight punch and reactions. For armed models the approved stance
+supplies the outfit and weapon reference. The two paintings share the
+existing edit allowance. Review checks grip, weapon continuity, body motion,
+healing and hand seals. The reviewers reject generic
+equipment, color-only substitutions, mismatched themes and ornaments that
+change during a strike. The verified `technique-poses-v1.webp` guide shows
+the hand seals and palm releases for ranged casts, then the healing light
+and bandaging drill. These use the existing jutsu and healer pages.
+The healing review says what the hands hold in each pose, and
+`portrait_painter.POSE_ACTIONS` decides whether the action is there. Asked instead
+to name a fault called `heal`, the reviewer gave that name to correct healing
+sheets and refused all five of Rill's on 2026-12-31.
+
+With `SPRITE_PORTRAIT_MOTION=1` the costume sheet is only an outfit reference, so
+an arm painted on its torso is logged (`painted-arm-allowed`) and the sheet is kept.
+The rigged builder attaches separate arms to that torso and still refuses it.
+
+`portrait_details.py` lists up to six unmistakable details of the portrait once per
+model and, in a separate question, what the painted outfit shows on the hands and feet.
+Asked together, a sword the outfit painter had invented was listed as the character's
+own. It then looks at two poses in every row of the standing, walking and running
+sheets, each on its own and enlarged, and logs the tokens spent
+(`portrait-details-used`). Measured on 2027-01-01 a question costs about 1.3 cents
+and a model with no repairs about 70 cents. A standing pose that holds a hand out is replaced by a
+still one of its row (`arms_down`, no painting). Hands are not judged in views from behind, where the
+body hides them. When two poses of a sheet lack a detail the camera could show, or carry a weapon the portrait does not have,
+the painter edits that same sheet (at most twice). A detail alone never ends a job:
+if the allowance runs low, the best sheet is kept and `portrait-details-allowed` is
+logged. The number of tails, stray marks on the face and extra hands are not covered. The base sheet is painted from the five outfit views that do
+not face right (`leftward`). When the only fault of a standing sheet is that some figures
+turned, `reuse_poses` replaces them with good figures of the same row and the sheet is
+reviewed again (`portrait-poses-reused`). No painting is used for that.
+
+The worker marks new archives and delivery manifests with
+`combatReactions: "recoil-v1"`. The first row of the vanguard page contains
+stance, wind-up, contact and recovery. The second holds a light flinch,
+recoil, stagger and one-knee defeat. Older archives keep their original
+revision and use the legacy reaction sequence.
+
+The archive, delivery manifest and library entry record `combatWeapon`.
+An unarmed model omits this field. Only successful publication commits the
+matching one-item deduction, ready asset and monthly slot together.
+Declines, cancellations, failed paintings and failed publication leave
+the medallion in the backpack. The existing monthly cancellation rule
+still applies.
 
 ## One-time hosted setup
 
@@ -296,17 +368,30 @@ Every painted sheet is checked for likeness before the rig accepts it
 (`painted_likeness.py`, same key and pinned model). The head-and-torso row of
 all eight directions goes to the vision model beside the portrait, which says
 whether the species, the head and the main costume colors still match. A
-mismatch is refused like a geometry failure, so `paint_screened_upload` repairs
-the same sheet with the check's note, and a third refusal ends the job at once
-(a system failure, so the creation is returned). This exists because a raccoon
+mismatch is refused like a geometry failure, so `paint_screened_upload` asks for
+another painting with the check's note. After three refusals the costume call
+paints one more round of three, and then the job ends (a system failure, so the
+creation is returned). This exists because a raccoon
 was painted on 2026-11-19 as the black-haired human in a dark coat and red scarf
 from `sector-costume-light.png`, and only the blind review an hour later noticed.
 On 2026-11-22 Snow White was painted as that same person and the check passed
-her, because species, black hair and a red accent all matched. So the check is
-also shown the style reference itself: it describes both outfits, then says
-whether the garment is the same kind (a dress stays a dress) and whether the
-painting copies the reference's person instead of the portrait. Either one
-refuses the painting with a note that names what to change.
+her, because species, black hair and a red accent all matched. So the check
+describes both outfits, then says whether the garment is the same kind (a dress
+stays a dress) and whether the painting copies the reference's person instead of
+the portrait. Either one refuses the painting with a note that says what the
+portrait shows. The check is told about that person in words and must never be
+shown the picture: with it, the model described his outfit as the painting's and
+refused 21 of 45 correct rows (2027-01-01 trial; without it, 0 of 45).
+
+Only a job's first painting is shown `sector-costume-light.png` and, for a human,
+`gallery-v1.png`. An animal is never shown the gallery. The painter can copy the
+person in the reference, so every later painting gets
+its material directions in words (`MATERIALS` in `paint_portrait.py`). A wrong
+character is painted again from the layout and the portrait alone, without the
+refused sheet. A right character that does not fit the rig is repaired from its
+own sheet. The worker log has one `painting-refused <number> <reason>` line for
+every refused painting.
+
 The check asks twice at most. A provider error or a malformed answer accepts the
 painting, and the final review still decides.
 
@@ -392,6 +477,12 @@ the legacy video. Start with the current images. Unset the
 `SPRITE_TRIAL_READER_IMAGE_ID`, `SPRITE_TRIAL_MOTION_IMAGE_ID`,
 `SPRITE_TRIAL_ASSEMBLY_IMAGE_ID` and `SPRITE_TRIAL_ASSEMBLY_COMBINER`
 overrides. Omitting the switch retains the earlier three-style trial.
+
+For an armed private trial, add `--combat-weapon sword` alongside
+`--portrait-motion`. The other choices are `spear`, `axe`, `staff`,
+`daggers` and `fan`. Omit the weapon flag for unarmed. Submission, rendering,
+assembly and collection verify the same choice. The standalone trial has no
+access to a player's medallions or monthly allowance.
 
 The private motion trial reviews walking and running first, reserving the
 initial edit for every other sheet. If the art budget or quality limit

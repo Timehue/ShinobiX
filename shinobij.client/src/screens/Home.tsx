@@ -47,7 +47,7 @@ export function Home({ character, updateCharacter, onVersionedCharacter, beginCh
     useEffect(() => clearPetHomeTabHint(), []);
     const activePet = character.pets.find((pet) => pet.id === character.activePetId);
     const hero = HOME_SECTION_HERO[tab];
-    return <main className="pet-home-screen" data-section={tab}>
+    return <section className="pet-home-screen" data-section={tab}>
         <header className="pet-home-hero" style={{ backgroundImage: `linear-gradient(90deg,rgba(14,13,13,.96),rgba(14,13,13,.24) 62%,rgba(14,13,13,.76)),url(${hero.art})` }}>
             <button type="button" className="pet-home-back" onClick={onBack} aria-label={`Back to ${backLabel}`}>
                 <span aria-hidden="true">←</span>
@@ -70,5 +70,5 @@ export function Home({ character, updateCharacter, onVersionedCharacter, beginCh
             : tab === "sanctuary"
                 ? <PetSanctuary key={character.name} character={character} updateCharacter={updateCharacter} onVersionedCharacter={onVersionedCharacter} onServerVersion={onServerVersion} sharedImages={sharedImages} />
                 : <PetBreedingBarn key={character.name} character={character} updateCharacter={updateCharacter} onVersionedCharacter={onVersionedCharacter} beginCharacterSync={beginCharacterSync} onServerVersion={onServerVersion} sharedImages={sharedImages} onOpenSanctuary={() => setTab('sanctuary')} />}
-    </main>;
+    </section>;
 }

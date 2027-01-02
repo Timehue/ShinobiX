@@ -55,6 +55,7 @@ import { narrativeEnemyIdentity } from '../../../shared/narrative-enemy-identity
 import { riftCast } from '../../../shared/rift-guardians';
 import { deepArt, deepFigures } from '../../../shared/deep-shrine';
 import { parseWandererId, WANDERER_RIFT_INDEX } from '../../../shared/wanderer-roster';
+import { worldModePortrait } from '../../../shared/world-mode-portrait';
 
 const HOLLOW_HOUND_SPRITE = "/hollow-gate/hollow-hound-idle.webp";
 const STORY_KAGE_SPRITES: Record<string, string> = {
@@ -70,7 +71,14 @@ const NAMED_COMBAT_PORTRAITS = new Set([
     'quest-bosses/ashbound-raider', 'quest-bosses/bell-wraith', 'quest-bosses/bandit-captain-goro',
     'quest-bosses/puppeteer-itoguchi', 'quest-bosses/hunter-shirakawa', 'quest-bosses/house-kuroban',
     'quest-bosses/ashbound-cinder', 'quest-bosses/ashbound-slag', 'quest-bosses/kazan-ashbound',
+    'weekly-captain', 'wandering-master', 'wandering-master-rokuro', 'wandering-master-toma', 'manhunt-deserter',
+    'cellar-sentry', 'caravan-guard', 'messenger-guard',
 ]);
+// The chief carries his hammer until his first form raises the shield; the forms bring their own bodies.
+const MODE_BODIES: Record<string, string> = {
+    '/portraits/holdout-chief.webp': '/combat-actors/forms/holdout-chief-breach-hammer.webp',
+    '/portraits/wanderer-patrol.webp': '/underground/wanderer-patrol-v1.webp',
+};
 
 function namedPortraitSprite(portrait: string): string | undefined {
     const key = /^\/portraits\/(.+)\.webp$/.exec(portrait)?.[1];
@@ -231,7 +239,10 @@ export function battlefieldAiSprite(
     if (twin) return twin;
     const authored = STORY_COMBAT_IDENTITIES[id] ?? narrativeEnemyIdentity(id);
     if (authored) return namedPortraitSprite(authored.portrait) || authored.body || (authored.sprite && (ORDINARY_PVE_SPRITES[authored.sprite] || BUNDLED_AI_BATTLE_SPRITES[authored.sprite])) || rivalFallbackSprite;
-    const portraitKey = /^\/portraits\/pve\/([a-z]+)\.webp(?:[?#]|$)/i.exec(identity?.portrait ?? '')?.[1];
+    const mode = worldModePortrait(id, identity?.name);
+    const modeBody = mode && (namedPortraitSprite(mode) || MODE_BODIES[mode]);
+    if (modeBody) return modeBody;
+    const portraitKey = /^\/portraits\/pve\/([a-z]+)\.webp(?:[?#]|$)/i.exec(mode ?? identity?.portrait ?? '')?.[1];
     if (portraitKey && Object.hasOwn(ORDINARY_PVE_SPRITES, portraitKey)) return ORDINARY_PVE_SPRITES[portraitKey];
     if (/^Tsukika\b/i.test(identity?.name ?? '') && (id === 'nightblade' || identity?.archetype === 'assassin')) return tsukikaSprite;
     if (/^Kagero\b/i.test(identity?.name ?? '')) return kageroSprite;

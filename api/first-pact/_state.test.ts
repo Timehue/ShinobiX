@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
+import { FRONTIER_AREAS, RECUT_ROADS } from '../../shared/first-pact-frontier.js';
+import { newJourney, type JourneyProgress } from '../../shared/first-pact-journey.js';
+import { journeyArea, journeyWalkMask } from '../../shared/first-pact-journey-world.js';
 import {
     createFirstPactProgress, FIRST_PACT_DISTRICT_WRITS, FIRST_PACT_FINDING_COST,
     FIRST_PACT_STANDING_COURT_ROUNDS, type FirstPactProgress,
@@ -132,4 +135,71 @@ test('repeated CAS rejection is bounded and never falls through to an unconditio
     await assert.rejects(state.enterFirstPact(player), /first-pact-progress-conflict/);
     assert.equal(attempts, 5);
     assert.deepEqual(await kv.get(key), before);
+});
+
+const roadEnd = (road: string, end: 0 | 1) => {
+    const [x, y] = journeyArea(road)!.sites.find(site => site.id === FRONTIER_AREAS.get(road)!.road!.ends[end])!.tile;
+    return { area: road, x, y };
+};
+/** A save from before the roads were recut carries no mark. */
+async function olderJourney(patch: Partial<JourneyProgress>) {
+    const { roadCut: _unmarked, ...before } = newJourney();
+    const journey: JourneyProgress = { ...before, scene: null, revision: 7, ...patch };
+    await kv.set(key, { ...createFirstPactProgress(), journey });
+    return journey;
+}
+
+test('an older save on any road stands at the end it had reached, and loses nothing else', async () => {
+    for (const road of RECUT_ROADS) {
+        const handler = road.replace('-road', '-handler');
+        // Places on the old 160-tile map, on either side of its handler.
+        for (const [x, y] of [[0, 48], [24, 26], [40, 14], [100, 58], [159, 48]]) for (const cleared of [[], [handler]]) {
+            const before = await olderJourney({ position: { area: road, x, y }, cleared, notes: ['chalk'] });
+            const read = (await state.readFirstPactProgress(player)).journey!;
+            assert.deepEqual(read, { ...before, position: roadEnd(road, cleared.length && x >= 100 ? 1 : 0), roadCut: RECUT_ROADS }, road + ' ' + x);
+        }
+    }
+});
+
+test('a recut road is only settled once, so later steps are kept', async () => {
+    for (const road of RECUT_ROADS) {
+        await olderJourney({ position: { area: road, x: 140, y: 48 } });
+        await state.updateFirstPactProgress(player, progress => progress);
+        const area = journeyArea(road)!, floor = journeyWalkMask(area, false), i = floor.findIndex((open, at) => open === 1 && at > area.width * 10);
+        const position = { area: road, x: i % area.width, y: Math.floor(i / area.width) };
+        assert.notDeepEqual(position, roadEnd(road, 0));
+        await state.updateFirstPactProgress(player, progress => ({ ...progress, journey: { ...progress.journey!, position } }));
+        const again = (await state.readFirstPactProgress(player)).journey!;
+        assert.deepEqual(again.position, position);
+        assert.deepEqual(again.roadCut, RECUT_ROADS);
+    }
+});
+
+test('an open bout and a pending wild animal from an old road survive the move', async () => {
+    for (const road of RECUT_ROADS) {
+        const fight = { sessionId: 'open', encounter: road.replace('-road', '-handler'), party: ['loan:standard-1'] } as unknown as JourneyProgress['fight'];
+        const wildVisit = { enteredAt: 5, slots: { 2: 'token' } };
+        await olderJourney({ position: { area: road, x: 90, y: 48 }, fight, wildVisit });
+        const moved = (await state.updateFirstPactProgress(player, progress => progress)).journey!;
+        assert.deepEqual(moved.position, roadEnd(road, 0));
+        assert.deepEqual(moved.fight, fight);
+        assert.deepEqual(moved.wildVisit, wildVisit);
+        assert.equal(moved.revision, 7, 'the open bout still answers to its revision');
+    }
+});
+
+test('a road parked behind the Court lobby is moved too, and a place off the roads is left alone', async () => {
+    const lobby = { area: 'tournament-lobby', x: 4, y: 6 };
+    for (const road of RECUT_ROADS) {
+        await olderJourney({ position: lobby, lobbyReturn: { position: { area: road, x: 150, y: 48 }, scene: null }, cleared: [road.replace('-road', '-handler')] });
+        const read = (await state.readFirstPactProgress(player)).journey!;
+        assert.deepEqual(read.position, lobby);
+        assert.deepEqual(read.lobbyReturn, { position: roadEnd(road, 1), scene: null });
+    }
+    const home = await olderJourney({ position: { area: 'home-bank', x: 24, y: 33 } });
+    assert.deepEqual((await state.readFirstPactProgress(player)).journey!, { ...home, roadCut: RECUT_ROADS });
+    // A journey begun on the new roads is already marked, so nothing moves it.
+    const fresh: JourneyProgress = { ...newJourney(), scene: null, position: roadEnd('skyweir-road', 1) };
+    await kv.set(key, { ...createFirstPactProgress(), journey: fresh });
+    assert.deepEqual((await state.readFirstPactProgress(player)).journey, fresh);
 });

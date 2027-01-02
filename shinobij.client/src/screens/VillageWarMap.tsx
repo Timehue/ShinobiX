@@ -308,7 +308,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
             </div>
 
             <div className="card vwm-terrain-legend">
-                <h4><img src={WAR_CREST} alt="" style={{ height: 18, width: 18, verticalAlign: "middle", marginRight: 6, borderRadius: 4 }} />Terrain: home-ground edge</h4>
+                <h2><img src={WAR_CREST} alt="" style={{ height: 18, width: 18, verticalAlign: "middle", marginRight: 6, borderRadius: 4 }} />Terrain: home-ground edge</h2>
                 <div className="vwm-terrain-grid">
                     {TERRAIN_LEGEND.map((t) => (
                         <div key={t.key} className="vwm-terrain-cell">
@@ -333,7 +333,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                 <>
                     {myView && (
                         <div className="card vwm-resources" style={{ borderColor: villageAccent(myVillage) }}>
-                            <h3 style={{ color: villageAccent(myVillage) }}>{myVillage}: War Resources</h3>
+                            <h2 style={{ color: villageAccent(myVillage) }}>{myVillage}: War Resources</h2>
                             <div className="vwm-stats">
                                 <span>WR Pool <b>{myView.warResources}</b>/{myView.warResourcesCap}{myView.dormant && <em className="vwm-dormant"> · dormant</em>}</span>
                                 <span>Treasury Seals <b>{myView.treasurySeals}</b></span>
@@ -391,7 +391,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
 
                     {(data.villages ?? []).map((v) => (
                         <div key={v.village} className="card vwm-village" style={{ borderLeft: `4px solid ${villageAccent(v.village)}` }}>
-                            <h4 style={{ color: villageAccent(v.village) }}>{v.village}{v.village === myVillage ? " (yours)" : ""}</h4>
+                            <h2 style={{ color: villageAccent(v.village) }}>{v.village}{v.village === myVillage ? " (yours)" : ""}</h2>
                             <div className="vwm-grid">
                                 {v.sectors.map((sec) => {
                                     // Every tick-independent value is memoised in `sectorViews`;
@@ -533,7 +533,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
 
                     {(data.contests ?? []).length > 0 && (
                         <div className="card vwm-contests">
-                            <h4>Active Wars</h4>
+                            <h2>Active Wars</h2>
                             {data.contests.map((c) => (
                                 <div key={c.id} className="vwm-contest-row">
                                     <span style={{ color: villageAccent(c.attackerVillage) }}>{c.attackerVillage}</span>

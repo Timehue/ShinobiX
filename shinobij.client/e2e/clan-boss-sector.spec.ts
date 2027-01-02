@@ -82,7 +82,9 @@ async function openClanLobby(page: Page, boss: Locator) {
     await expect(page.locator(".continuous-world-map")).toHaveAttribute("aria-busy", "false");
     const shortcut = page.getByRole("button", { name: /Clan lobby for Ancient Stone Golem/ });
     // After an atlas jump the camera can retire the off-screen shortcut
-    // between the visibility check and the click. Use the current hit target.
+    // between the visibility check and the click. A patrolling boss near the
+    // screen edge also flips the off-screen beacon on and off as it crosses
+    // half visibility. Use whichever is the current hit target at the tap.
     await expect(async () => {
         if (await page.locator('.app-shell[data-screen="clan"]').isVisible()) return;
         if (await shortcut.isVisible()) {
@@ -95,7 +97,7 @@ async function openClanLobby(page: Page, boss: Locator) {
             return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
         })).toBe(true);
         await boss.click({ timeout: 3_000 });
-    }).toPass({ timeout: 30_000 });
+    }).toPass({ timeout: 45_000 });
 }
 
 test("a shared sector keeps the clan lobby and world raid distinct", async ({ page }) => {

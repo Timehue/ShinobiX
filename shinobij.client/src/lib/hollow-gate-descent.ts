@@ -96,7 +96,7 @@ export function openHollowGateDescent(ctx: HollowGateTileCtx, flavor: string, ov
                         ...next, ...hollowGateSealRunMarkers(sealed),
                         keys: run.keys, torch: result.torch ?? Math.min(10, run.torch + torchGain),
                         entryCurrencies: run.entryCurrencies, runToken: run.runToken, serverSeed: run.serverSeed,
-                        riftDistortionId: run.riftDistortionId, augmentOffers: run.augmentOffers, chosenAugment: run.chosenAugment,
+                        riftDistortionId: run.riftDistortionId, ...(run.riftConditionId ? { riftConditionId: run.riftConditionId, stepVersion: run.stepVersion } : {}), augmentOffers: run.augmentOffers, chosenAugment: run.chosenAugment,
                         secondWindArmed: run.secondWindArmed, earnedXp: run.earnedXp, earnedFragments: run.earnedFragments, earnedVeils: run.earnedVeils,
                         ...(depthCap ? { depthCap } : {}), ...(run.weeklyAffixId ? { weeklyAffixId: run.weeklyAffixId } : {}),
                     };

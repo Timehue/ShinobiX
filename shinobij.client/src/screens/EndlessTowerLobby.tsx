@@ -71,6 +71,9 @@ export function EndlessTowerLobby({
                     <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--sj-spirit-bright)" }}>Battle Towers · Solo climb</div>
                     <h1 id="endless-lobby-title" style={{ margin: "2px 0 0" }}><GameLettering text="Endless Tower" /></h1>
                 </div>
+                <button type="button" className="back-btn tower-return" onClick={onBack} disabled={actionLocked}>
+                    <span aria-hidden="true">←</span> Battle Towers
+                </button>
             </div>
             <div style={{ padding: "1rem 1.4rem 1.4rem" }}>
             <p style={{ color: "var(--text-dim)", marginTop: 0 }}>
@@ -131,7 +134,7 @@ export function EndlessTowerLobby({
             <p style={{ color: "var(--text-muted)", fontSize: "0.8rem", marginTop: "0.8rem" }}>
                 Next reward preview: {preview.ryo.toLocaleString()} ryo{preview.isMilestone ? " (milestone!)" : ""}.
             </p>
-            <button className="back-btn" style={{ marginTop: "0.6rem" }} onClick={onBack}>× Back to Battle Towers</button>
+            <button className="back-btn" style={{ marginTop: "0.6rem" }} onClick={onBack} disabled={actionLocked}>Back to Battle Towers</button>
             </div>
         </div>
     );

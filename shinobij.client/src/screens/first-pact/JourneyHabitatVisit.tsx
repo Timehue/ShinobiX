@@ -13,7 +13,7 @@ export function FenWildlifeJournal({journey,choices}:{journey:JourneyProgress;ch
     const observer=habitat && wildlifeObserver(journey,habitat.area,choices);
     return <details className="journey-directions">
         <summary>Show Fen your wildlife journal</summary>
-        <p>Fen wipes her hands on her trousers. “Can I see what you found up there?”</p>
+        <p>Fen wipes his hands on his trousers. “Can I see what you found up there?”</p>
         <div className="journey-options" role="group" aria-label="Choose a page">{Object.entries(HABITATS).map(([id,h])=>
             <button key={id} type="button" aria-pressed={id===page} onClick={()=>turn(id)}>{journeyArea(h.area)!.name}</button>)}</div>
         {page && habitat && <figure className="journey-home-visit" aria-live="polite">
@@ -23,11 +23,17 @@ export function FenWildlifeJournal({journey,choices}:{journey:JourneyProgress;ch
     </details>;
 }
 
-export function JourneyHabitatVisit({district, greeting, traveling}:{district:string; greeting:string; traveling:boolean}) {
-    const [watching,setWatching]=useState(false);
+export function JourneyHabitatVisit({district, greeting, traveling, open=false}:{
+    district:string; greeting:string; traveling:boolean;
+    /** The traveler already asked to watch, so the painting is there from the start. */
+    open?:boolean;
+}) {
+    const [watching,setWatching]=useState(open);
     const habitat=HABITATS[district];
     const showAnimal=traveling || watching;
     return <figure className="journey-home-visit">
+        {/* Asked for straight away, so the welcome comes with the painting instead of being skipped. */}
+        {open && !traveling && <p>{greeting}</p>}
         {showAnimal && <HabitatPainting district={district}/>}
         <figcaption aria-live="polite">{showAnimal?habitat.returningPartner:greeting}</figcaption>
         {!showAnimal && <button type="button" onClick={()=>setWatching(true)}>Watch the {habitat.partner}</button>}

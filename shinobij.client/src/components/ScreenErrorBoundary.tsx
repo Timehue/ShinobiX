@@ -8,15 +8,15 @@
  * card while the side menu / mobile nav keep working — and because it's keyed by
  * screen, navigating away remounts it and clears the error automatically.
  *
- * Inline (not full-screen) fallback. A lazy-chunk error (stale deploy) takes the
+ * Inline (not full-screen) fallback. A failed screen download takes the
  * same single automatic reload as the top-level boundary (lib/chunk-load-recovery);
  * when that reload has already been spent, this shows the card instead.
  */
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { RecoveryActions } from "./RecoveryActions";
+import { RecoveryActions, RecoveryMessage } from "./RecoveryActions";
 import { JourneySeal } from "./JourneySeal";
 import { reportError } from "../lib/sentry";
-import { chunkLoadNotice, isChunkLoadError, reloadOnceForChunkLoadError } from "../lib/chunk-load-recovery";
+import { isChunkLoadError, reloadOnceForChunkLoadError } from "../lib/chunk-load-recovery";
 import { captureProductEvent } from "../lib/analytics";
 
 const PRODUCT_ANALYTICS_ENABLED = import.meta.env.VITE_PRODUCT_ANALYTICS_ENABLED === "1";
@@ -48,18 +48,13 @@ export class ScreenErrorBoundary extends Component<Props, State> {
 
     render(): ReactNode {
         if (!this.state.error) return this.props.children;
-        const chunk = isChunkLoadError(this.state.error) ? chunkLoadNotice(this.state.error) : null;
+        const chunk = isChunkLoadError(this.state.error);
         return (
             <div role="alert" className="screen-status screen-recovery">
                 <JourneySeal />
-                <h2>{chunk ? chunk.heading : "This screen hit a snag"}</h2>
+                <h2>{chunk ? "Loading interrupted" : "This screen hit a snag"}</h2>
                 <p>
-                    {/* Never claim progress is saved — this boundary has no idea
-                        whether the last autosave landed, and saying so has talked
-                        players into reloading away unsaved state. */}
-                    {chunk
-                        ? chunk.message
-                        : "Something went wrong drawing this view. Going to another screen keeps this session (and any unsaved progress) alive. Reloading may lose changes since the last autosave."}
+                    <RecoveryMessage loadFailed={chunk} inline />
                 </p>
                 <button
                     type="button"
@@ -68,7 +63,7 @@ export class ScreenErrorBoundary extends Component<Props, State> {
                 >
                     {chunk ? "Reload to continue" : "Reload the game"}
                 </button>
-                <div style={{ marginTop: 12 }}><RecoveryActions /></div>
+                <div className="screen-recovery-actions"><RecoveryActions highlightVillage={!chunk} /></div>
             </div>
         );
     }

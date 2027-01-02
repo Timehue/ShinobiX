@@ -2442,6 +2442,19 @@ test('Tower combat shell keeps jutsu selection geometry stable', async ({ page, 
 
     const firstFloor = page.locator('button[aria-describedby="tower-story-floor-1-details"]');
     await expect(firstFloor).toBeVisible();
+    await expect(firstFloor).toHaveAccessibleDescription(/Defeat all.*Forest/i);
+    const story = page.getByRole('navigation', { name: 'Tower shortcuts' }).getByRole('button', { name: 'Story' });
+    await story.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Story Tower Campaign' })).toBeFocused();
+    // Milestones used to replace the entire title on narrow cards.
+    const labels = page.locator('.tower-story-floor-name b, .tower-story-milestone, .tower-story-floor-details');
+    await expect(page.locator('.tower-story-milestone').first()).toBeVisible();
+    const clipped = await labels.evaluateAll(async nodes => {
+        await document.fonts.ready;
+        return nodes.filter(el => !el.clientWidth || el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+            .map(el => el.textContent);
+    });
+    expect(clipped, 'Each floor title, milestone and objective should fit').toEqual([]);
     await firstFloor.click();
     const started = page.waitForResponse(response => response.url().includes('/api/towers/start') && response.request().method() === 'POST');
     await page.getByRole('button', { name: /Enter Floor 1/ }).click();

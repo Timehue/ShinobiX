@@ -44,7 +44,7 @@ def worker_image():
     image = image.add_local_file(manifest, "/opt/sprite/sprite-worker-release.json", copy=True)
     for name in (".python-version", "requirements-linux-paint.txt",
                  "install_sprite_worker.py", "finish_sprite.py", "player_tiers.py", "paint_sprite_style.py", "browser_motion.py", "battle_pose.py",
-                 "whole_figures.py", "portrait_archive.py", "portrait_frames.py", "portrait_rig.py",
+                 "whole_figures.py", "gallery_style.py", "gallery-v1.png", "portrait_archive.py", "portrait_frames.py", "portrait_rig.py",
                  "verify_moderated_frame.py", "recognition_lineup.py", "recognition_worker.py", "requirements-recognition.txt"):
         image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     if painted:
@@ -53,11 +53,13 @@ def worker_image():
             image = image.env({"SPRITE_PORTRAIT_MOTION": "1"})
             if os.environ.get("SPRITE_PORTRAIT_RIG") == "1":
                 image = image.env({"SPRITE_PORTRAIT_RIG": "1"})
-            if os.environ.get("SPRITE_PORTRAIT_GUIDE") == "starter":
-                image = image.env({"SPRITE_PORTRAIT_GUIDE": "starter"})
+            if os.environ.get("SPRITE_PORTRAIT_GUIDE"):
+                image = image.env({"SPRITE_PORTRAIT_GUIDE": os.environ["SPRITE_PORTRAIT_GUIDE"]})
         for name in ("paint_admitted_costume.py", "limb_repair.py", "paint_portrait.py", "closeup_portrait.py", "armored_raccoon.py",
                      "upright_animal.py", "animal_build.py", "painted_likeness.py", "costume_palette.py", "stocky_body_feet.py",
-                     "portrait_painter.py", "arm_lead.py", "portrait-poses-v1.webp", "starter-poses-v1.webp",
+                     "portrait_painter.py", "portrait_details.py", "arm_lead.py", "portrait-poses-v1.webp", "starter-poses-v1.webp",
+                     "weapon-poses-v1.webp",
+                     "technique-poses-v1.webp",
                      "sector-costume-light.png", "paint_battle_sprite.py", "battle-stance-reference.png"):
             image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     image = image.run_commands(
@@ -66,6 +68,13 @@ def worker_image():
         "/opt/sprite/paint/bin/pip install --no-cache-dir -r /opt/sprite/requirements-linux-paint.txt",
         "/opt/sprite/paint/bin/pip check",
     )
+    if painted and os.environ.get("SPRITE_PORTRAIT_MOTION") == "1":
+        # Exercise the real response decoder in the paint environment. A schema
+        # mismatch must stop the build before it replaces a working release.
+        check = "tests/test_paint_combat_review.py"
+        image = image.add_local_file(HERE / check, "/opt/sprite/" + check, copy=True).run_commands(
+            "/opt/sprite/paint/bin/python /opt/sprite/" + check
+        )
     # These archives are deployment inputs. Remote function imports use the baked installation.
     intake = Path(os.environ["SPRITE_INTAKE_ZIP"]).resolve(strict=True)
     movement = Path(os.environ["SPRITE_MOVEMENT_ZIP"]).resolve(strict=True)
@@ -282,6 +291,8 @@ def read_portrait(raw: bytes, expected_sha256: str, frame_hash: str, operation: 
                                  INSTALL / "reader/bin/python", frame_hash, painted_costumes=release.get("paintedCostumes",False),
                                  stocky=stocky)
     result["pipelineVersion"] = release["intake"]
+    if os.environ.get("SPRITE_PORTRAIT_MOTION") == "1":
+        result["combatWeapons"] = True
     if release.get("paintedCostumes"):
         result["paintedCostumes"] = True
         if "descriptor" in result:
@@ -538,11 +549,14 @@ render_secrets = ([modal.Secret.from_name(openai_secret_name or "shinobix-avatar
 @modal.concurrent(max_inputs=3)
 def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str,
                  expected_movement: str | None = None, asset_id: str | None = None, attempt: int | None = None,
-                 painted_for: str | None = None, portrait: bytes | None = None):
+                 painted_for: str | None = None, portrait: bytes | None = None, combat_weapon: str | None = None):
     """painted_for names the asset whose painted combat sprite to use when no server job reserved this call.
     portrait (style A of a one-style job) paints whole figures over the rig's standing, walking and running frames."""
     if style not in ("A", "B", "C"):
         raise ValueError("invalid-run-style")
+    if combat_weapon is not None and (combat_weapon not in ("sword", "spear", "axe", "staff", "daggers", "fan") or portrait is None
+                                      or os.environ.get("SPRITE_PORTRAIT_MOTION") != "1"):
+        raise ValueError("invalid-combat-weapon")
     fit = json.loads(descriptor)["fit"]
     if fit.get("requiresPainting"):
         raise ValueError("closeup-painting-required")
@@ -566,6 +580,8 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
                    "--style", style]
         if expected_movement is not None:
             command.extend(["--expected-movement", expected_movement])
+        if combat_weapon:
+            command.extend(["--combat-weapon", combat_weapon])
         owner = asset_id or painted_for
         painted = painted_battle_sprite(owner, master_sha256) if style == "A" and owner else None
         if painted is not None:
@@ -612,7 +628,7 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
             raise StepFailed(render.returncode, command, None, render.stderr)
         receipt = json.loads((work / "style.json").read_bytes())
         archive = (work / "style.zip").read_bytes()
-        if (receipt["style"] != style or receipt["master"] != master_sha256 or
+        if (receipt["style"] != style or receipt["master"] != master_sha256 or receipt.get("combatWeapon") != combat_weapon or
                 (expected_movement is not None and receipt["movement"] != expected_movement) or
                 hashlib.sha256(archive).hexdigest() != receipt["archive"]):
             raise ValueError("movement-style-binding")
@@ -846,7 +862,7 @@ def health_reader():
         ("paint-packages", runs(INSTALL / "paint/bin/python", "-c", "import cv2, mediapipe, PIL, numpy")),
         *([("painted-modules", imports_from_install("animal_build", "paint_admitted_costume")),
            ("painted-files", installed("paint_admitted_costume.py", "closeup_portrait.py", "paint_battle_sprite.py",
-                                       "sector-costume-light.png", "battle-stance-reference.png")),
+                                       "sector-costume-light.png", "gallery-v1.png", "battle-stance-reference.png")),
            ("openai-key", has_env("OPENAI_API_KEY"))] if painted else []),
     ])
 
@@ -859,7 +875,9 @@ def health_render():
         ("files", installed("paint_sprite_style.py", "paint/bin/python", "blender/blender")),
         *([("portrait-animation", runs(INSTALL / "paint/bin/python", "-c",
              f"import sys; sys.path.insert(0, {str(INSTALL)!r}); import portrait_painter as p; "
-             "p.guides(); p.combat.stance_reference()"))] if portrait_motion else []),
+             "p.guides(); p.combat.stance_reference(); "
+             "[p.weapon_reference('vanguard', key) for key in (*p.COMBAT_WEAPONS, None)]; "
+             "p.technique_reference('jutsu'); p.technique_reference('healer')"))] if portrait_motion else []),
         ("entry", entry_files()),
         ("blender", runs(INSTALL / "blender/blender", "--background", "--factory-startup", "--version")),
         ("paint-packages", runs(INSTALL / "paint/bin/python", "-c", "import cv2, mediapipe, imageio_ffmpeg")),

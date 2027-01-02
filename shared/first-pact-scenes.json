@@ -22,12 +22,12 @@
   },
   {
     "id": "first-pact-doorstep",
-    "name": "Four bowls",
+    "name": "The first crossing",
     "biome": "central",
     "icon": "📖",
     "eventKind": "visualNovel",
     "trigger": "manual",
-    "vnTitle": "Four bowls",
+    "vnTitle": "The first crossing",
     "vnScene": "Home Bank",
     "image": "/scenes/story/first-pact-four-bowls-v1.webp",
     "levelReq": 50,
@@ -40,7 +40,7 @@
       {"id":"first-pact-doorstep-2","image":"/scenes/story/first-pact-floodbell-challenge-v1.webp","speaker":"Mara","rightName":"Mara","rightImage":"/portraits/first-pact-mara-v1.webp","dialogue":["Last time the river flooded, Eda rang the bell and we got everyone out. Now it rings every morning."],"cinematic":{"shot":"medium"}},
       {"id":"first-pact-doorstep-3","image":"/scenes/story/first-pact-floodbell-challenge-v1.webp","speaker":"Fen","rightName":"Fen","rightImage":"/portraits/first-pact-fen-v1.webp","dialogue":["I went up to ask her why. She was still holding the rope."],"cinematic":{"shot":"medium"}},
       {"id":"first-pact-doorstep-4","speaker":"Mara","rightName":"Mara","rightImage":"/portraits/first-pact-mara-v1.webp","dialogue":["Six shrines sent for help. Eda’s is the one up the hill. If you want her to hear you out, bring your companions."],"cinematic":{"shot":"medium"}},
-      {"id":"first-pact-doorstep-5","speaker":"Mara","rightName":"Mara","rightImage":"/portraits/first-pact-mara-v1.webp","dialogue":["I’ve put four bowls out. Who’s coming with you?"],"cinematic":{"shot":"medium","backgroundPosition":"40% 62%"},"offscreenVoices":true}
+      {"id":"first-pact-doorstep-5","speaker":"Mara","rightName":"Mara","rightImage":"/portraits/first-pact-mara-v1.webp","dialogue":["Your first partner knows the way to the bowls. There’s room for six on the road. The others can rest here."],"cinematic":{"shot":"medium","backgroundPosition":"40% 62%"},"offscreenVoices":true}
     ]
   },
   {
@@ -83,7 +83,7 @@
       {"id":"first-pact-floodbell-challenge-2","speaker":"Fen","rightName":"Fen","rightImage":"/portraits/first-pact-fen-v1.webp","dialogue":["That was me. Mum says I slept through the whole thing."],"cinematic":{"shot":"medium"}},
       {"id":"first-pact-floodbell-challenge-3","speaker":"Eda","rightName":"Eda","rightImage":"/portraits/cinematic/storywide/kage-hoshina-enju-hollow-canon.webp","dialogue":["I asked the Gate to ring early. Now I can’t take my hand off this rope. Win the challenge and you can lift the hammer."],"cinematic":{"shot":"medium"}},
       {"id":"first-pact-floodbell-challenge-4","speaker":"Fen","rightName":"Fen","rightImage":"/portraits/first-pact-fen-v1.webp","dialogue":["I’ll watch the water. I can see the post from here."],"cinematic":{"shot":"medium"}},
-      {"id":"first-pact-floodbell-challenge-5","speaker":"Eda","rightName":"Eda","rightImage":"/portraits/cinematic/storywide/kage-hoshina-enju-hollow-canon.webp","dialogue":["All right. My near one will brace. Watch the other one."],"cinematic":{"shot":"medium"}}
+      {"id":"first-pact-floodbell-challenge-5","speaker":"Eda","rightName":"Eda","rightImage":"/portraits/cinematic/storywide/kage-hoshina-enju-hollow-canon.webp","dialogue":["All right. The one on your left will brace. Watch the other one."],"cinematic":{"shot":"medium"}}
     ]
   },
   {
@@ -697,6 +697,136 @@
     ]
   },
   {
+    "id": "first-pact-credits",
+    "name": "After the road",
+    "biome": "central",
+    "icon": "📖",
+    "eventKind": "visualNovel",
+    "trigger": "manual",
+    "vnTitle": "After the road",
+    "vnScene": "The six towns",
+    "image": "/scenes/story/first-pact-floodbell-challenge-v1.webp",
+    "levelReq": 50,
+    "xpReward": 0,
+    "ryoReward": 0,
+    "staminaReward": 0,
+    "dialogue": [
+      "The boats went back out from Lowbank the next morning. Eda let the tide through and stood on the step until it turned."
+    ],
+    "vnPages": [
+      {
+        "id": "first-pact-credits-1",
+        "speaker": "Narrator",
+        "dialogue": [
+          "The boats went back out from Lowbank the next morning. Eda let the tide through and stood on the step until it turned."
+        ],
+        "image": "/scenes/story/first-pact-floodbell-challenge-v1.webp",
+        "cinematic": {
+          "shot": "wide"
+        }
+      },
+      {
+        "id": "first-pact-credits-2",
+        "speaker": "Narrator",
+        "dialogue": [
+          "In Wickbridge the lamps were lit in every window, and Leth walked home without carrying one."
+        ],
+        "image": "/scenes/story/first-pact-lanternwood-challenge-v1.webp",
+        "cinematic": {
+          "shot": "wide"
+        }
+      },
+      {
+        "id": "first-pact-credits-3",
+        "speaker": "Narrator",
+        "dialogue": [
+          "Renn opened both wells. People who had not spoken all year stood in the same line with their buckets."
+        ],
+        "image": "/scenes/story/first-pact-reedglass-challenge-v1.webp",
+        "cinematic": {
+          "shot": "wide"
+        }
+      },
+      {
+        "id": "first-pact-credits-4",
+        "speaker": "Narrator",
+        "dialogue": [
+          "Oss let the kilns go cold for a day. It was the first quiet night Chalkstep could remember."
+        ],
+        "image": "/scenes/story/first-pact-embervault-challenge-v1.webp",
+        "cinematic": {
+          "shot": "wide"
+        }
+      },
+      {
+        "id": "first-pact-credits-5",
+        "speaker": "Narrator",
+        "dialogue": [
+          "Valeh rang the bell at Salt Quay, and this time the boats rang back."
+        ],
+        "image": "/scenes/story/first-pact-saltwake-challenge-v1.webp",
+        "cinematic": {
+          "shot": "wide"
+        }
+      },
+      {
+        "id": "first-pact-credits-6",
+        "speaker": "Narrator",
+        "dialogue": [
+          "Corre swept the snow off the last stair at North Sill. She left the gate standing open."
+        ],
+        "image": "/scenes/story/first-pact-skyweir-challenge-v1.webp",
+        "cinematic": {
+          "shot": "wide"
+        }
+      },
+      {
+        "id": "first-pact-credits-7",
+        "speaker": "Narrator",
+        "dialogue": [
+          "Fen kept the rope by the door. He tells anyone who asks which knot is yours."
+        ],
+        "image": "/scenes/story/first-pact-slipway-evening-v1.webp",
+        "cinematic": {
+          "shot": "wide"
+        }
+      },
+      {
+        "id": "first-pact-credits-8",
+        "speaker": "Narrator",
+        "dialogue": [
+          "First Pact: The Six Shrines. Thank you for walking the road with us. The gates beyond the city are open now."
+        ],
+        "image": "/scenes/story/first-pact-slipway-dawn-v1.webp",
+        "cinematic": {
+          "shot": "wide"
+        }
+      }
+    ]
+  },
+  {
+    "id": "first-pact-last-knot",
+    "name": "A place by the door",
+    "biome": "central",
+    "icon": "📖",
+    "eventKind": "visualNovel",
+    "trigger": "manual",
+    "vnTitle": "A place by the door",
+    "vnScene": "The slipway window",
+    "image": "/scenes/story/first-pact-slipway-dawn-v1.webp",
+    "levelReq": 50,
+    "xpReward": 0,
+    "ryoReward": 0,
+    "staminaReward": 0,
+    "dialogue": ["Hold that end. I want to see if it reaches."],
+    "vnPages": [
+      {"id":"first-pact-last-knot-1","speaker":"Fen","rightName":"Fen","rightImage":"/portraits/first-pact-fen-v1.webp","dialogue":["Hold that end. I want to see if it reaches."],"cinematic":{"shot":"wide"}},
+      {"id":"first-pact-last-knot-2","speaker":"Narrator","dialogue":["Fen stretches the ferry rope between two nails. The six knots hang just above the door. He clips one rubbing to each knot."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-last-knot-3","speaker":"Mara","rightName":"Mara","rightImage":"/portraits/first-pact-mara-v1.webp","dialogue":["The little ones keep asking which way the road goes after the bridge. Now I can show them."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-last-knot-4","speaker":"Fen","rightName":"Fen","rightImage":"/portraits/first-pact-fen-v1.webp","dialogue":["I left room at the end. There are more roads out there than six."],"cinematic":{"shot":"wide"}}
+    ]
+  },
+  {
     "id": "first-pact-postgame",
     "name": "The late sitting",
     "biome": "central",
@@ -1015,6 +1145,74 @@
       {"id":"first-pact-notch-late-wave-1","speaker":"Narrator","dialogue":["You haul up the white flag. Across the cut, the woman sets down her basket and dips hers twice."],"cinematic":{"shot":"wide"}},
       {"id":"first-pact-notch-late-wave-2","speaker":"Narrator","dialogue":["She points down the road. The keeper cups his hands around his mouth. “Front seat!” he calls. She puts a hand to her ear."],"cinematic":{"shot":"medium"}},
       {"id":"first-pact-notch-late-wave-3","speaker":"Flag keeper","rightName":"Flag keeper","rightImage":"/portraits/cinematic/side-stories/meru.webp","dialogue":["Too far. I’ll tell her over supper. She’ll want to hear every bit of it anyway."],"cinematic":{"shot":"medium"}}
+    ]
+  },
+  {
+    "id": "first-pact-gloved-stores",
+    "name": "The cages in the cellar",
+    "biome": "central",
+    "icon": "📖",
+    "eventKind": "visualNovel",
+    "trigger": "manual",
+    "vnTitle": "The cages in the cellar",
+    "vnScene": "Drowned Stores · First arch",
+    "image": "/scenes/story/first-pact-gloved-stores-v1.webp",
+    "levelReq": 50,
+    "xpReward": 0,
+    "ryoReward": 0,
+    "staminaReward": 0,
+    "dialogue": ["Somebody has carried a bed and a cook pot down here. Along the far wall stands a row of wicker cages, and every door is tied shut with grey cord."],
+    "vnPages": [
+      {"id":"first-pact-gloved-stores-1","speaker":"Narrator","dialogue":["Somebody has carried a bed and a cook pot down here. Along the far wall stands a row of wicker cages, and every door is tied shut with grey cord."],"cinematic":{"shot":"wide"}},
+      {"id":"first-pact-gloved-stores-2","speaker":"Narrator","dialogue":["Only one cage is full. The heron in it has clean water and a fresh fish. It has not touched either of them."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-gloved-stores-3","speaker":"Narrator","dialogue":["A grey glove lies on the crate beside the lantern. Its first finger has been cut away and the edge is neatly stitched, so somebody wears it like that on purpose."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-gloved-stores-4","speaker":"Narrator","dialogue":["Farther in, a voice counts slowly under its breath. It stops when your companion’s claws scrape on the stone."],"cinematic":{"shot":"medium"}}
+    ]
+  },
+  {
+    "id": "first-pact-seventh-shrine",
+    "name": "The seventh order",
+    "biome": "central",
+    "icon": "📖",
+    "eventKind": "visualNovel",
+    "trigger": "manual",
+    "vnTitle": "The seventh order",
+    "vnScene": "Undercourt · The seventh shrine",
+    "image": "/scenes/story/first-pact-seventh-shrine-v1.webp",
+    "levelReq": 50,
+    "xpReward": 0,
+    "ryoReward": 0,
+    "staminaReward": 0,
+    "dialogue": ["Mine was called Bramble. She was a brindled dog with one bad ear. We were crossing a river, and I let go of her to save myself."],
+    "vnPages": [
+      {"id":"first-pact-seventh-shrine-1","speaker":"Oriel","rightName":"Oriel","rightImage":"/portraits/first-pact-oriel-v1.webp","dialogue":["Mine was called Bramble. She was a brindled dog with one bad ear. We were crossing a river, and I let go of her to save myself."],"cinematic":{"shot":"wide"}},
+      {"id":"first-pact-seventh-shrine-2","speaker":"Oriel","rightName":"Oriel","rightImage":"/portraits/first-pact-oriel-v1.webp","dialogue":["I built all of this so that nobody would ever have to say that sentence. Then I shut forty one doors, and I called it keeping them safe."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-seventh-shrine-3","speaker":"Narrator","dialogue":["Oriel pulls off her cut glove and lays it on the shrine step. The old companion on the folded coat lifts its head to watch her."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-seventh-shrine-4","speaker":"Oriel","rightName":"Oriel","rightImage":"/portraits/first-pact-oriel-v1.webp","dialogue":["She is the first one I ever took in. She has waited by that stair for years, and I told everyone she was only sleeping there."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-seventh-shrine-5","speaker":"Narrator","dialogue":["Oriel unties the last grey cord. For a moment nothing moves. Then the whole floor is full of feet, and all of them are going up."],"cinematic":{"shot":"wide"}},
+      {"id":"first-pact-seventh-shrine-6","speaker":"Oriel","rightName":"Oriel","rightImage":"/portraits/first-pact-oriel-v1.webp","dialogue":["You go on ahead. She is slow on the stairs these days, and this time I will wait for her."],"cinematic":{"shot":"medium"}}
+    ]
+  },
+  {
+    "id": "first-pact-fen-knot",
+    "name": "A knot for winning",
+    "biome": "central",
+    "icon": "📖",
+    "eventKind": "visualNovel",
+    "trigger": "manual",
+    "vnTitle": "A knot for winning",
+    "vnScene": "Stilt Row · The quay",
+    "image": "/scenes/story/first-pact-stilt-quay-v1.webp",
+    "levelReq": 50,
+    "xpReward": 0,
+    "ryoReward": 0,
+    "staminaReward": 0,
+    "dialogue": ["All right, you won. You didn’t go easy on me, did you? You’d better not have."],
+    "vnPages": [
+      {"id":"first-pact-fen-knot-1","speaker":"Fen","rightName":"Fen","rightImage":"/portraits/first-pact-fen-v1.webp","dialogue":["All right, you won. You didn’t go easy on me, did you? You’d better not have."],"cinematic":{"shot":"wide"}},
+      {"id":"first-pact-fen-knot-2","speaker":"Narrator","dialogue":["Fen takes the free end of the ferry rope and ties one more knot beside the others. He pulls it tight with his teeth."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-fen-knot-3","speaker":"Fen","rightName":"Fen","rightImage":"/portraits/first-pact-fen-v1.webp","dialogue":["That one’s yours. The next one’s mine, so I’ve left plenty of rope."],"cinematic":{"shot":"medium"}},
+      {"id":"first-pact-fen-knot-4","speaker":"Fen","rightName":"Fen","rightImage":"/portraits/first-pact-fen-v1.webp","dialogue":["Mum says I can take the ferry over by myself tomorrow. Do you want to come? You can hold the pole."],"cinematic":{"shot":"medium"}}
     ]
   }
 ]

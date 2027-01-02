@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { LATEST_PATCH_NOTE } from "../src/data/patch-notes";
 import { expect, test, type Page, type Route, type TestInfo } from "@playwright/test";
 import type { PublicCapabilities } from "../../shared/public-capabilities";
 
@@ -99,17 +100,18 @@ async function installRuntime(page: Page) {
     let lastLoadedSave: RuntimeSaveLoad | null = null;
     let acknowledgedVersion = 0;
     let lastCommit: RuntimeSaveCommit | null = null;
-    await page.addInitScript(() => {
+    await page.addInitScript((patch) => {
         localStorage.setItem("ninjav-admin-build-v1", JSON.stringify({ currentAccountName: "VisualNinja" }));
         localStorage.setItem("ninjav-player-accounts-v1", JSON.stringify({ visualninja: { token: "visual-session-token" } }));
         localStorage.setItem("shinobix:activePlayerPersist", "VisualNinja");
         localStorage.setItem("shinobix:activeTokenPersist", "visual-session-token");
         localStorage.setItem("shinobix:storage-notice-ack", "1");
-        localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");
+        localStorage.setItem("villageView.v1", "menu");
+        localStorage.setItem("patchNotes.lastSeenVersion.v1", patch);
         const today = new Date().toISOString().slice(0, 10);
         if (localStorage.getItem("e2e:showBriefing") === "1") localStorage.removeItem("dailyBriefing.seen.v1");
         else localStorage.setItem("dailyBriefing.seen.v1", today);
-    });
+    }, LATEST_PATCH_NOTE?.version ?? "");
     await page.route("**/api/**", async (route) => {
         const request = route.request();
         const url = new URL(request.url());

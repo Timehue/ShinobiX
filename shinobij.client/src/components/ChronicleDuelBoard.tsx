@@ -36,6 +36,7 @@ import { figureFlip } from "../lib/chronicle-figure-facing";
 import { chronicleFigureSources, isLeviathan } from "../lib/chronicle-figure-art";
 import { prefersLiteCombatFx } from "../lib/device-tier";
 import { ChronicleCardInspector } from "./ChronicleCardInspector";
+import { ChronicleElementHelp } from "./ChronicleElementHelp";
 import { Modal } from "./ui/Modal";
 import { chronicleBattleLine, chronicleBeats, chronicleEventCopy } from "../lib/chronicle-presentation";
 import { ChronicleResolutionDirector } from "./ChronicleResolutionDirector";
@@ -603,6 +604,11 @@ export function ChronicleDuelBoard({
     return () => window.clearTimeout(timer);
   }, [forfeitArmed]);
 
+  const closeDuelMenu = useCallback(() => {
+    setForfeitArmed(false);
+    setDuelMenuOpen(false);
+  }, []);
+
   useEffect(() => {
     if (!duelMenuOpen) return;
     const focusTimer = window.setTimeout(
@@ -611,7 +617,7 @@ export function ChronicleDuelBoard({
     );
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      setDuelMenuOpen(false);
+      closeDuelMenu();
       duelMenuTriggerRef.current?.focus();
     };
     const closeOnOutsidePointer = (event: PointerEvent) => {
@@ -621,7 +627,7 @@ export function ChronicleDuelBoard({
         !duelMenuRef.current?.contains(targetNode) &&
         !duelMenuTriggerRef.current?.contains(targetNode)
       )
-        setDuelMenuOpen(false);
+        closeDuelMenu();
     };
     window.addEventListener("keydown", closeOnEscape);
     window.addEventListener("pointerdown", closeOnOutsidePointer);
@@ -630,7 +636,7 @@ export function ChronicleDuelBoard({
       window.removeEventListener("keydown", closeOnEscape);
       window.removeEventListener("pointerdown", closeOnOutsidePointer);
     };
-  }, [duelMenuOpen]);
+  }, [duelMenuOpen, closeDuelMenu]);
 
   const logTail = state.log.at(-1);
   const logBeforeTail = state.log.at(-2);
@@ -846,8 +852,7 @@ export function ChronicleDuelBoard({
     setFieldMonster(null);
     setGraveyardIndex(null);
     setInspect(null);
-    setForfeitArmed(false);
-    setDuelMenuOpen(false);
+    closeDuelMenu();
   }
 
   const responseForMe = state.responseWindow?.responder === meKey;
@@ -1264,6 +1269,7 @@ export function ChronicleDuelBoard({
                     : "Neutral Field • +200 elemental advantage wheel"}
                 </div>
               )}
+              <ChronicleElementHelp activeFieldId={state.activeField?.fieldId} />
             </div>
             <div className="chronicle-battle-message">
               <span className="eyebrow">{lastEffect ? "LAST EFFECT" : "LATEST ACTION"}</span>
@@ -1876,7 +1882,12 @@ export function ChronicleDuelBoard({
           ) : null}
         </div>
       ) : null}
-        <div className="chronicle-duel-utility">
+        <div
+          className="chronicle-duel-utility"
+          onBlur={(event) => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeDuelMenu();
+          }}
+        >
           <button
             ref={duelMenuTriggerRef}
             type="button"
@@ -1884,7 +1895,7 @@ export function ChronicleDuelBoard({
             aria-label="Match options"
             aria-expanded={duelMenuOpen}
             aria-controls="chronicle-match-options"
-            onClick={() => setDuelMenuOpen((open) => !open)}
+            onClick={() => duelMenuOpen ? closeDuelMenu() : setDuelMenuOpen(true)}
           >
             Match options
           </button>

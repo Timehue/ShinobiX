@@ -5,7 +5,7 @@ import { settleJourneyTraining } from '../first-pact/_journey-training.js';
 import { withKvLock } from '../_lock.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { safeLogValue } from '../_safe-log.js';
-import { kv } from '../_storage.js';
+import { kv, type KvCasOp } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { carriedRegenCursor, settleIdleRecovery, writeVersionedPlayerSave } from '../save/_mutate-player-save.js';
 import { settlePetBreedingSession } from './_breeding-requirements.js';
@@ -15,11 +15,52 @@ import { petBusyReason, petBusyMessage } from './_pet-busy.js';
 import { liveHomeCharacter } from '../village/_home-visit.js';
 import { getPetFromSanctuary, prepareSanctuaryDeposit, prepareSanctuaryWithdrawal, removePetFromSanctuary } from './_sanctuary.js';
 import { withoutUnbackedPetUnlocks } from './_pet-unlocks.js';
+import { normalizeFirstPactProgress } from '../../shared/first-pact-contract.js';
+import { battleStateKey, isBattleStateProjection } from '../_realtime/battle-projection.js';
 
 type SanctuaryAction = 'to-sanctuary' | 'to-roster' | 'release';
 type TransferResult =
     | { ok: true; character: Record<string, unknown>; pet: Record<string, unknown>; version: number; action: SanctuaryAction; replayed: boolean }
     | { ok: false; status: number; error: string; message?: string };
+
+/** True while an open First Pact battle was sealed with this companion. A road
+ *  battle holds the party still, but a Court sitting lets the player walk off
+ *  and change it. Only journey teams use the `owned:` key. */
+async function inOpenPactBattle(playerName: string, partyKey: string): Promise<boolean> {
+    const presence = await kv.get(battleStateKey(playerName));
+    if (!isBattleStateProjection(presence) || presence.kind !== 'pet-showdown') return false;
+    const session = await kv.get<{ finished?: boolean; player?: { id?: unknown }[] }>(`pet:showdown:${playerName}:${presence.sessionId}`);
+    return !!session && !session.finished && !!session.player?.some((pet) => pet?.id === partyKey);
+}
+
+/**
+ * What a release of this stored companion owes the First Pact: a refusal while
+ * it is traveling, otherwise the journey row to commit with the removal.
+ *
+ * The party check and the removal commit together. The release also touches the
+ * journey row (its visit time only), so a party save or battle admission racing
+ * it fails its own compare-and-set, reads again and finds the companion gone.
+ * The journey's lock is never taken here, so the two cannot deadlock.
+ * A player with no journey has nothing to guard.
+ */
+async function firstPactReleaseGuard(playerName: string, petId: string, pet: Record<string, unknown>): Promise<{ guard: KvCasOp[] } | Extract<TransferResult, { ok: false }>> {
+    // Imported on use: the journey state module reaches back into the pet save code.
+    const { FIRST_PACT_STATE_TTL_SECONDS, firstPactStateKey } = await import('../first-pact/_state.js');
+    const key = firstPactStateKey(playerName);
+    const partyKey = 'owned:' + petId;
+    const raw = await kv.get<Record<string, unknown>>(key);
+    const journey = normalizeFirstPactProgress(raw).journey;
+    if (!journey) return { guard: [] };
+    const traveling = journey.party.includes(partyKey) || !!journey.fight?.party.includes(partyKey);
+    if (traveling || await inOpenPactBattle(playerName, partyKey)) {
+        const name = String(pet.nickname || pet.name || 'This companion');
+        return { ok: false, status: 409, error: 'pet-is-traveling', message: traveling
+            ? `${name} is traveling with you in the First Pact. Let them rest at the bowls before you release them.`
+            : `${name} is still in a First Pact battle. Finish that battle before you release them.` };
+    }
+    const lastVisitedAt = Math.max(Date.now(), (Number(raw?.lastVisitedAt) || 0) + 1);
+    return { guard: [{ op: 'cas', key, expected: raw, value: { ...raw, lastVisitedAt }, ex: FIRST_PACT_STATE_TTL_SECONDS }] };
+}
 
 function defensePetIds(defense: unknown): string[] {
     if (!defense || typeof defense !== 'object') return [];
@@ -126,17 +167,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             if (carriedPet) return { ok: false, status: 409, error: 'pet-is-carried', message: 'Move this companion to the Sanctuary before releasing it.' };
-            const release = await prepareSanctuaryWithdrawal(playerName, petId);
-            if (!release) return { ok: false, status: 404, error: 'pet-not-in-sanctuary' };
-            if (body.storedAt !== undefined && body.storedAt !== release.item.storedAt) {
-                return { ok: false, status: 409, error: 'pet-habitat-changed', message: 'This companion returned after your last visit. Refresh before releasing it.' };
+            // The removal, the returned consumable and the First Pact guard commit
+            // in one transaction. When the journey row moved under it, nothing
+            // was written: plan again on the fresh rows.
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const release = await prepareSanctuaryWithdrawal(playerName, petId);
+                if (!release) return { ok: false, status: 404, error: 'pet-not-in-sanctuary' };
+                if (body.storedAt !== undefined && body.storedAt !== release.item.storedAt) {
+                    return { ok: false, status: 409, error: 'pet-habitat-changed', message: 'This companion returned after your last visit. Refresh before releasing it.' };
+                }
+                const pact = await firstPactReleaseGuard(playerName, petId, release.item.pet);
+                if ('ok' in pact) return pact;
+                const nextCharacter = returnPetConsumable(character, release.item.pet);
+                try {
+                    const written = await writeVersionedPlayerSave(`save:${playerName}`, record, nextCharacter, {}, {
+                        atomicProof: { ...release.atomicProof, additionalOps: [...(release.atomicProof.additionalOps ?? []), ...pact.guard] },
+                        regenAt: carriedRegenCursor(recovery.character, nextCharacter, recovery.regen),
+                    });
+                    return { ok: true, character: nextCharacter, pet: release.item.pet, version: written._saveVersion, action, replayed: false };
+                } catch (error) {
+                    // Without a journey row in the transaction there is nothing to read again.
+                    if (!pact.guard.length || !(error instanceof Error) || error.message !== 'player-save-version-conflict') throw error;
+                }
             }
-            const nextCharacter = returnPetConsumable(character, release.item.pet);
-            const written = await writeVersionedPlayerSave(`save:${playerName}`, record, nextCharacter, {}, {
-                atomicProof: release.atomicProof,
-                regenAt: carriedRegenCursor(recovery.character, nextCharacter, recovery.regen),
-            });
-            return { ok: true, character: nextCharacter, pet: release.item.pet, version: written._saveVersion, action, replayed: false };
+            return { ok: false, status: 409, error: 'journey-is-moving', message: 'Your First Pact journey was still moving. Try the release again.' };
         }, { failClosed: true });
 
         if (!result.ok) return res.status(result.status).json({ error: result.error, ...(result.message ? { message: result.message } : {}) });
