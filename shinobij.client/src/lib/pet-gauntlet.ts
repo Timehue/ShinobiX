@@ -23,6 +23,7 @@
 import type { Pet, PetRarity } from "../types/pet";
 import type { BoardMods } from "./pet-board-sim";
 import { rawPetPool } from "../data/pet-pool";
+import { GAUNTLET_POOL_VERSION, gauntletTemplate } from "../../../shared/pet-element-history";
 import { balanceBuiltInPetTemplate } from "./pet-balance";
 import { derivePetRole, type PetRole } from "./pet-roles";
 import { petStripVariant } from "./pet-presentation-keys";
@@ -303,9 +304,10 @@ export interface GauntletOffer { pet: Pet; cost: number; }
 export type GauntletStatus = "drafting" | "fighting" | "won" | "lost";
 
 /** Where a run's rolls come from: server-revealed `draws`, or one local `seed`. */
-export type GauntletDrawSource = { seed?: number; draws?: Record<string, number> };
+export type GauntletDrawSource = { poolVersion?: number; seed?: number; draws?: Record<string, number> };
 
 export interface GauntletRun {
+    poolVersion?: number;
     /** A practice run's (or a pre-2026-12-17 run's) single seed. */
     seed?: number;
     /** A rewarded run's server-revealed rolls, by gauntletDrawLabel. */
@@ -336,7 +338,7 @@ function rollShop(run: GauntletDrawSource, round: number, rerolls: number): Gaun
     return shopRaritiesForRound(round).slice(0, GAUNTLET_SHOP_SIZE).map((rarity) => {
         const tier = POOL_BY_RARITY[rarity] ?? [];
         const pet = tier.length ? tier[Math.floor(rng() * tier.length)] : POOL[0];
-        return { pet, cost: RARITY_COST[pet.rarity] };
+        return { pet: gauntletTemplate(pet, run.poolVersion), cost: RARITY_COST[pet.rarity] };
     });
 }
 
@@ -348,8 +350,9 @@ function rollRelicShop(run: GauntletDrawSource, round: number, rerolls: number, 
 }
 
 /** Start a fresh run. Deterministic from the seed, or from the server's revealed draws. */
-export function startGauntletRun(source: number | Record<string, number>): GauntletRun {
+export function startGauntletRun(source: number | Record<string, number>, poolVersion = GAUNTLET_POOL_VERSION): GauntletRun {
     const rolls: GauntletDrawSource = typeof source === "number" ? { seed: source >>> 0 } : { draws: { ...source } };
+    rolls.poolVersion = poolVersion;
     return {
         ...rolls,
         round: 1,
@@ -556,7 +559,7 @@ export function enemySquadForRound(run: GauntletRun): Pet[] {
     const size = enemySizeForRound(run.round);
     const mult = enemyStatMultForRound(run.round);
     const tier = POOL_BY_RARITY[rarity] ?? POOL_BY_RARITY.standard;
-    return pickN(tier, size, rng).map((tpl, i) => instantiate(tpl, 100000 + run.round * 10 + i, mult));
+    return pickN(tier, size, rng).map((tpl, i) => instantiate(gauntletTemplate(tpl, run.poolVersion), 100000 + run.round * 10 + i, mult));
 }
 
 /** Begin the current round's fight (requires at least one fielded pet). */

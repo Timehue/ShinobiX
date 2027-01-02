@@ -1,6 +1,12 @@
 import { writeWarfrontHeroMetrics } from "../lib/pet-warfront-hero-telemetry";
 import { clearWarfrontMetrics, warfrontMetric } from "../lib/pet-warfront-telemetry";
-import { buildWarfrontActionTimeline, warfrontActionProgress } from "../lib/pet-warfront-action-vfx";
+import { usesPetBill, usesPetFist, usesPetTalons } from "../lib/pet-cast-sockets";
+import { buildWarfrontActionTimeline, warfrontPerformances, warfrontActionProgress, warfrontContactStyle } from "../lib/pet-warfront-action-vfx";
+import { calibratePetMouth, petCastModelName } from "../lib/pet-mouth-anchor";
+import { warfrontFootContact, WARFRONT_MAX_FEET } from "../lib/pet-warfront-footing";
+import { collectPetFootPads, petFootPoint, type PetFootPad } from "../lib/pet-foot-pads";
+import { placeBattleAtlas } from "../lib/pet-warfront-release";
+import { createWarfrontRigImpacts, createWarfrontRigReleases } from "../lib/pet-warfront-rig-release";
 /* eslint-disable react-hooks/immutability --
  * READ THIS BEFORE REMOVING.
  *
@@ -50,7 +56,7 @@ import { PetWarfrontTechniques3D } from "./PetWarfrontTechniques3D";
 import { PetWarfrontTerrain3D } from "./PetWarfrontTerrain3D";
 import { PetSummon3D } from "./PetSummon3D";
 import { usePetRecallController } from './PetSceneRecall';
-import type { PetCardPresence } from "../lib/pet-summon-presentation";
+import { PET_KO_HOLD_SECONDS, type PetCardPresence } from "../lib/pet-summon-presentation";
 import { DUEL_TPS, type DuelEvent, type DuelResult } from "../lib/pet-duel-sim";
 import {
     WARFRONT_ARENA_X,
@@ -61,15 +67,20 @@ import { cachedPetElementImpactGeometry, preparePetElementImpactTexture } from "
 import { PET_ELEMENT_IMPACT_ATLAS_URL, petElementImpactUvCell } from "../lib/pet-element-vfx";
 import { petHeroMoveAt, petHeroMoveStyle, petHeroMoveWindows, type PetHeroMoveStyle } from "../lib/pet-hero-moves";
 import { warfrontCameraFrame } from "../lib/pet-warfront-camera";
-import { warfrontRigTrack, warfrontRigPhase, warfrontTravelFacing, createWarfrontWeight, stepWarfrontWeight, warfrontDeliveryAt } from "../lib/pet-warfront-rig-motion";
+import {
+    warfrontRigTrack, warfrontRigPhase, warfrontLastStrike, warfrontGestureAt, warfrontGestureReach, warfrontTravelFacing,
+    createWarfrontWeight, stepWarfrontWeight, warfrontDeliveryAt, warfrontCrossings,
+    createCrossingPose, warfrontStrideInto, warfrontStrideCell, warfrontTurnWindow, warfrontBankWeight,
+} from "../lib/pet-warfront-rig-motion";
 import {
     RITE_TEAM_COLOR as TEAM_COLOR,
     RITE_ACTOR_SCALE,
+    riteBillboardHeight,
+    riteRigHeight,
     RITE_WORLD_SCALE as WORLD_SCALE,
     allRiteFighterModelsReady,
     bucketEvents,
     createActorPoseSample,
-    dampRiteBodyValue,
     elementColor,
     riteBodyMotionGain,
     riteRigTimeline,
@@ -108,13 +119,15 @@ import {
 } from "../lib/pet-warfront-stage-fallback";
 import {
     ATTACK_STREAK_DURATION_MS,
-    BODY_KO_EXIT_DISTANCE,
-    BODY_LUNGE_DISTANCE,
-    BODY_RECOIL_DISTANCE,
+    ATTACK_STREAK_TRAIL_TICKS,
+    advanceWarfrontStageTick,
+    BODY_RECOIL_RECOVERY_TICKS,
+    warfrontBodyOffset,
     authoritativeGroundingActorAt,
     createWarfrontBodyReactionPhase,
     warfrontAttackCues,
     warfrontBodyContactBeats,
+    warfrontHeldContact,
     warfrontBodyReactionPhaseInto,
     warfrontContactDirection,
     type WarfrontAttackCue,
@@ -172,6 +185,7 @@ export type WarfrontRigFrame = {
     freezeFacing?: boolean;
     turnRate?: number;
     maxTurnPerFrame?: number;
+    turnWindow?: number;
     hit: number;
     impactPower?: number;
     casting: boolean;
@@ -180,12 +194,18 @@ export type WarfrontRigFrame = {
     victorious?: boolean;
     moveStyle?: PetHeroMoveStyle;
     moveName?: string;
+    moveKind?: string;
     attackPace?: number;
     performanceVariant?: 0 | 1 | 2;
     entranceProgress?: number;
     timeline?: number;
     contactPose?: boolean;
+    plantedStrike?: boolean;
+    crossing?: ReturnType<typeof createCrossingPose>;
     attackPhaseProgress?: number;
+    talonReach?: number;
+    fistReach?: number;
+    billOpen?: number;
 };
 
 const DEFAULT_WARFRONT_RIG_FRAME: WarfrontRigFrame = Object.freeze({
@@ -672,7 +692,9 @@ function RendererContextGuard({ onLost, onRestored }: { onLost: () => void; onRe
     return null;
 }
 
-function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reducedMotion, contactBeats, performanceProbeRef, SkinnedModel, onModelReady, onModelFail, entrancePlaying, onSummoned }: {
+type Footings = MutableRefObject<Map<string, readonly PetFootPad[]>>;
+
+function RiteFighter3D({ result, fighter, setFooting, clockRef, victorious, quality, reducedMotion, contactBeats, performanceProbeRef, SkinnedModel, onModelReady, onModelFail, entrancePlaying, onSummoned }: {
     result: DuelResult;
     fighter: StageFighter;
     clockRef: MutableRefObject<number>;
@@ -680,6 +702,7 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
     quality: PetVisualQualityConfig;
     reducedMotion: boolean;
     contactBeats: readonly FighterContactBeat[];
+    setFooting: (id: string, model: THREE.Group | null) => void;
     performanceProbeRef: MutableRefObject<boolean>;
     SkinnedModel: WarfrontSkinnedModelComponent;
     onModelFail: () => void;
@@ -697,6 +720,8 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
     }, [onModelFail, sourceConfig]);
     const fighterId = `${team}-${lane}`;
     const rigTrack = useMemo(() => warfrontRigTrack(result, fighterId), [result, fighterId]);
+    const crossings = useMemo(() => warfrontCrossings(result, fighterId), [result, fighterId]);
+    const stridePose = useRef(createCrossingPose());
     const facing = team === "player" ? 1 : -1;
     // Seed both the scene transform and model-performance ref from the same
     // authoritative snapshot. A cache-hot child may run before its parent's
@@ -724,19 +749,14 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
     const targetPoseSample = useRef(createActorPoseSample());
     const smoothedSpeed = useRef(0);
     const weight = useRef(createWarfrontWeight());
-    const deliveries = useMemo(() => warfrontAttackCues(result.events).filter(c => c.actorId === fighterId && c.ranged), [result, fighterId]);
+    const performances = useMemo(() => warfrontPerformances(result.events).filter(c => c.actorId === fighterId), [result, fighterId]);
+    const deliveries = useMemo(() => performances.filter(c => c.technique.delivery === "ranged"), [performances]);
     const impactPower = useRef(0.58);
-    const locomotionActive = useRef(false);
     const lastMoveFacing = useRef<{ x: number; z: number }>({ x: team === "player" ? 1 : -1, z: 0 });
     const lastFacing = useRef<{ x: number; z: number }>({ x: initialFaceX, z: initialFaceZ });
     const attackFacing = useRef({ x: initialFaceX, z: initialFaceZ, committed: false });
-    const deathAt = useRef<number | null>(null);
-    const cardPresence = useRef<PetCardPresence>({ present: initialPose.hp > 0, timeline: 0 });
-    const terminalTimeline = useRef<{ wall: number; base: number } | null>(null);
+    const cardPresence = useRef<PetCardPresence>({ present: initialPose.hp > 0, timeline: 0, skipEntrance: team !== 'player' });
     const visualTick = useRef(-1);
-    const contactCursor = useRef(0);
-    const contactHoldFrames = useRef(0);
-    const latestContact = useRef<FighterContactBeat | null>(null);
     const bodyReaction = useRef(createWarfrontBodyReactionPhase());
     const bodyReactionScratch = useRef(createWarfrontBodyReactionPhase());
     const heroMoveWindows = useMemo(
@@ -749,49 +769,35 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
     );
     // Four active pets need a little negative space between adjacent cells. Keep
     // the shipped rigs heroic, but never let long tails erase formation reads.
-    const scale = RITE_ACTOR_SCALE * (sourceConfig ? Math.min(1.08, 1.95 / Math.max(0.1, sourceConfig.targetHeight)) : 0.94);
-    const height = sourceConfig ? sourceConfig.targetHeight * scale : 1.25 * RITE_ACTOR_SCALE;
+    const scale = sourceConfig ? riteRigHeight(sourceConfig) / Math.max(.1, sourceConfig.targetHeight) : RITE_ACTOR_SCALE * .94;
     // Give React Three Fiber the authoritative committed pose immediately.
     // `useFrame` continues from this same tick-zero point, so even the first
     // painted frame cannot briefly stack all eight roots at world origin.
-    const reportModelReady = useCallback(() => onModelReady(fighterId), [fighterId, onModelReady]);
+    const reportModelReady = useCallback(() => {
+        setFooting(fighterId, body.current);
+        onModelReady(fighterId);
+    }, [fighterId, setFooting, onModelReady]);
+    useEffect(() => () => setFooting(fighterId, null), [fighterId, setFooting]);
 
     useFrame((state) => {
         const group = root.current;
         if (recallScene?.snapshot()) return;
         if (!group) return;
+        if (body.current && sourceConfig) calibratePetMouth(body.current, sourceConfig.yawOffset, sourceConfig.visualId);
         const t = clockRef.current;
         const priorVisualTick = visualTick.current;
         const restarted = priorVisualTick >= 0 && t < priorVisualTick - 0.5;
         visualTick.current = t;
         if (restarted) {
-            deathAt.current = null;
-            terminalTimeline.current = null;
             lastHp.current = initialPose.maxHp > 0 ? initialPose.hp / initialPose.maxHp : 0;
             smoothedSpeed.current = 0;
             impactPower.current = 0.58;
-            locomotionActive.current = false;
             lastMoveFacing.current.x = facing;
             lastMoveFacing.current.z = 0;
             lastFacing.current.x = initialFaceX;
             lastFacing.current.z = initialFaceZ;
-            contactCursor.current = 0;
-            contactHoldFrames.current = 0;
-            latestContact.current = null;
             attackFacing.current.committed = false;
         }
-        while (contactCursor.current < contactBeats.length && contactBeats[contactCursor.current].tick <= t) {
-            const beat = contactBeats[contactCursor.current++];
-            if (restarted || priorVisualTick < 0 || beat.tick > priorVisualTick + 1e-4) {
-                // A target reaction wins if this fighter both deals and receives
-                // damage on the same authoritative tick.
-                if (!latestContact.current || latestContact.current.tick !== beat.tick || beat.role === "target") {
-                    latestContact.current = beat;
-                }
-                contactHoldFrames.current = 2;
-            }
-        }
-        const heldContact = contactHoldFrames.current > 0 ? latestContact.current : null;
         const pose = sampleActorInto(result, team, lane, t, poseSample.current);
         group.position.x = pose.x * WORLD_SCALE;
         group.position.z = pose.z * WORLD_SCALE;
@@ -800,26 +806,16 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
         const hpFrac = pose.maxHp > 0 ? pose.hp / pose.maxHp : 0;
         const down = pose.hp <= 0 || pose.state === "dead";
 
-        // Simulation time correctly stops on the terminal snapshot. Continue a
-        // presentation-only clock so KO settles and victory clips do not freeze
-        // at age zero; authoritative positions and combat state remain frozen.
-        const baseTimeline = t / DUEL_TPS;
-        if (t >= result.ticks - 0.001) {
-            if (!terminalTimeline.current) terminalTimeline.current = { wall: state.clock.elapsedTime, base: baseTimeline };
-        } else terminalTimeline.current = null;
-        const presentationTimeline = terminalTimeline.current
-            ? terminalTimeline.current.base + Math.max(0, state.clock.elapsedTime - terminalTimeline.current.wall)
-            : baseTimeline;
-        const reactionTick = presentationTimeline * DUEL_TPS;
+        const presentationTimeline = t / DUEL_TPS;
+        const heldContact = warfrontHeldContact(contactBeats, t);
         const activeContact = sampleFighterBodyReaction(
             contactBeats,
-            reactionTick,
+            t,
             bodyReaction.current,
             bodyReactionScratch.current,
         );
-        if (down && deathAt.current === null) deathAt.current = presentationTimeline;
         cardPresence.current.present = !down;
-        cardPresence.current.timeline = clockRef.current > 0 ? presentationTimeline : undefined;
+        cardPresence.current.timeline = t > 0 ? presentationTimeline : undefined;
 
         // A trailing replay tangent cannot reveal future movement while the
         // formation clock is held at zero. It also avoids a direction change
@@ -855,11 +851,11 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
         }
 
         const committed = pose.state === "windup" || pose.state === "strike" || pose.state === "recover";
-        const rotationFrozen = down || pose.state === "stagger";
-        if (down || committed || pose.state === "stagger") locomotionActive.current = false;
-        else if (speed > 0.58) locomotionActive.current = true;
-        else if (speed < 0.16) locomotionActive.current = false;
-        const moving = !down && !committed && pose.state !== "stagger" && locomotionActive.current;
+        const crossing = down || committed || pose.state === "dodge" ? undefined
+            : warfrontStrideInto(crossings, t, pose, WORLD_SCALE / scale, stridePose.current);
+        const moving = !!crossing;
+        const rotationFrozen = down || (!moving && pose.state === "stagger");
+        const flinch = !moving && !committed && activeContact?.role === "target" && !activeContact.lethal;
         stepWarfrontWeight(weight.current, vx, vz, motionDelta, moving,
             restarted || priorVisualTick < 0 || reducedMotion);
 
@@ -874,12 +870,12 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
             desiredFacingZ = attackFacing.current.z;
         }
         attackFacing.current.committed = committed;
-        // Travel owns ordinary locomotion; the opponent owns anticipation,
-        // contact, and recovery. Dead/staggered actors retain their last yaw.
-        const travelFacing = warfrontTravelFacing(moving, rawSpeed, pose.state);
-        if (travelFacing) {
-            desiredFacingX = lastMoveFacing.current.x;
-            desiredFacingZ = lastMoveFacing.current.z;
+        // A crossing has a landing bearing of its own, including retreats.
+        // The heading stops changing when the weight returns to the feet.
+        const travelFacing = warfrontTravelFacing(moving, rawSpeed, moving ? "dash" : pose.state);
+        if (crossing) {
+            desiredFacingX = Math.sin(crossing.heading);
+            desiredFacingZ = Math.cos(crossing.heading);
         }
         if (Math.hypot(desiredFacingX, desiredFacingZ) < 0.05) {
             desiredFacingX = lastFacing.current.x;
@@ -891,24 +887,35 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
         }
 
         const f = frame.current;
+        // A blow during a move never arrests the feet while the replay
+        // keeps travelling. A stationary defender braces over its mark.
+        const returnPhase = warfrontLastStrike(pose.state, t, result.ticks);
+        const settled = returnPhase !== undefined
+            ? returnPhase === 1 : t >= result.ticks + ATTACK_STREAK_TRAIL_TICKS;
         f.motion = down ? "dead"
-            : heldContact?.role === "target" ? "stagger"
+            : settled ? "idle"
+            : moving ? "run"
+            : heldContact?.role === "target" || flinch ? "stagger"
             : heldContact?.role === "attacker" ? "strike"
+            : returnPhase !== undefined ? "recover"
             : pose.state === "windup" ? "windup"
             : pose.state === "strike" ? "strike"
             : pose.state === "recover" ? "recover"
-            : pose.state === "dash" ? "dash"
             : pose.state === "stagger" ? "stagger"
             : pose.state === "dodge" ? "dodge"
-            : moving ? "run" : "idle";
+            : "idle";
         f.moving = moving;
+        f.crossing = crossing;
         f.speed = Math.min(9, speed);
-        f.moveX = lastMoveFacing.current.x;
-        f.moveZ = lastMoveFacing.current.z;
+        f.moveX = crossing ? desiredFacingX : lastMoveFacing.current.x;
+        f.moveZ = crossing ? desiredFacingZ : lastMoveFacing.current.z;
         f.faceX = rotationFrozen ? lastFacing.current.x : desiredFacingX;
         f.faceZ = rotationFrozen ? lastFacing.current.z : desiredFacingZ;
         f.lockTargetFacing = !travelFacing;
-        f.freezeFacing = rotationFrozen;
+        // The victory take stays on the last prints. Re-aiming at an
+        // eliminated target would twist the planted feet on the way up.
+        f.freezeFacing = rotationFrozen || settled;
+        f.turnWindow = !moving && !committed ? warfrontTurnWindow(crossings, t, DUEL_TPS) : undefined;
         f.turnRate = committed ? 16 : 12;
         f.maxTurnPerFrame = 18 * Math.PI / 180;
         const damageTaken = Math.max(0, previous - hpFrac);
@@ -916,25 +923,56 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
         if (damageTaken > 0.0005) impactPower.current = THREE.MathUtils.clamp(0.84 + damageTaken * 4.2, 0.84, 1.24);
         else if (pose.state !== "stagger") impactPower.current = THREE.MathUtils.lerp(impactPower.current, 0.58, 1 - Math.exp(-10 * motionDelta));
         f.impactPower = pose.state === "strike" ? 1.04 : impactPower.current;
-        f.casting = pose.state === "windup";
+        const recovering = !restarted && f.motion === "recover";
+        if (!recovering) f.casting = false;
         f.desperate = !down && hpFrac * entryHp < 0.3;
         f.statuses = pose.statuses;
-        f.victorious = victorious.current[team] && !down;
+        f.victorious = settled && victorious.current[team] && !down;
         const heroMove = petHeroMoveAt(heroMoveWindows, t);
         f.moveStyle = heroMove?.style ?? fallbackMoveStyle;
-        f.moveName = heroMove?.move;
-        // Hold the contact for two painted frames without rewinding a rig that
-        // already advanced past the beat. A rewind resets the animation mixer.
+        const gestureTick = heldContact?.tick ?? (settled ? t : Math.min(t, result.ticks));
+        const gesture = warfrontGestureAt(performances, rigTrack, gestureTick, f.motion);
+        if ((f.motion !== "strike" && !recovering) || gesture || restarted) {
+            f.moveName = gesture?.technique.moveName || heroMove?.move;
+            f.moveKind = gesture?.technique.moveKind;
+        }
+        // A repeat draw of this replay tick must still sample the contact
+        // pose. Never rewind a rig that has already passed that beat.
         const previousTimeline = f.timeline ?? 0;
         f.timeline = riteRigTimeline(previousTimeline, heldContact ? heldContact.tick / DUEL_TPS : presentationTimeline, restarted);
         f.contactPose = f.motion === "strike";
-        f.attackPhaseProgress = warfrontRigPhase(rigTrack, (f.timeline ?? 0) * DUEL_TPS, f.motion);
-        const delivery = !down && f.motion !== "stagger" ? warfrontDeliveryAt(deliveries, t) : null;
+        f.attackPhaseProgress = flinch
+            ? THREE.MathUtils.clamp(((f.timeline ?? 0) * DUEL_TPS - activeContact.tick) / BODY_RECOIL_RECOVERY_TICKS, 0, 1)
+            : returnPhase ?? warfrontRigPhase(rigTrack, (f.timeline ?? 0) * DUEL_TPS, f.motion);
+        const delivery = !settled && !down && !moving && !heldContact && f.motion !== "stagger" ? warfrontDeliveryAt(deliveries, t) : null;
         if (delivery) {
             f.motion = delivery.motion;
             f.attackPhaseProgress = delivery.progress;
-            f.casting = delivery.motion === "windup";
+            f.casting = true;
             f.contactPose = false;
+            f.moving = false;
+        }
+        // Recover on the same body that launched the move, even when a
+        // seek or dropped frame skipped the release tick itself.
+        if (!delivery && gesture && (f.motion === "recover" || f.motion === "strike" || f.motion === "windup")) {
+            f.casting = gesture.technique.delivery === "ranged";
+            if (f.casting && f.motion === "strike") {
+                f.contactPose = false;
+                f.attackPhaseProgress = 1;
+            }
+        }
+        f.plantedStrike = !f.casting;
+        f.fistReach = f.talonReach = f.billOpen = 0;
+        if (sourceConfig && (f.motion === "windup" || f.motion === "strike" || (f.motion === "recover" && gesture))) {
+            const reach = warfrontGestureReach(f.motion, f.attackPhaseProgress ?? 0, f.casting);
+            const technique = gesture?.technique ?? {
+                moveName: f.moveName ?? "", moveKind: f.moveKind ?? "damage",
+                delivery: f.casting ? "ranged" : "melee",
+            };
+            const { visualId, profile } = sourceConfig;
+            if (usesPetBill(visualId, technique)) f.billOpen = reach;
+            if (usesPetFist(visualId, technique)) f.fistReach = reach;
+            if (profile === "avian" && usesPetTalons(visualId, technique)) f.talonReach = reach;
         }
         if (performanceProbeRef.current) {
             // Drive every hydrated rig through the same worst-case authored
@@ -946,6 +984,7 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
                     : stressPhase === 2 ? "stagger"
                         : "recover";
             f.moving = false;
+            f.crossing = undefined;
             f.casting = stressPhase === 0;
             f.hit = stressPhase === 2 ? 1 : 0;
             f.lockTargetFacing = true;
@@ -956,73 +995,17 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
         lastHp.current = hpFrac;
 
         if (body.current) {
-            const fade = team === 'player' || deathAt.current === null ? 0 : Math.min(1, Math.max(0, (presentationTimeline - deathAt.current) / 0.9));
-            // Warfront keeps the exact authored clip, then adds one bold
-            // centre-of-mass phrase around its authoritative state edge. The
-            // outer group never changes X/Z, so stronger anticipation/contact
-            // cannot create foot sliding or violate snapshot interpolation.
-            const reaction = bodyReaction.current;
-            const targetReaction = activeContact?.role === "target";
-            const attackerReaction = activeContact?.role === "attacker";
-            const bodyMotion = performanceProbeRef.current ? f.motion
-                : heldContact?.role === "target" ? "stagger"
-                : heldContact?.role === "attacker" ? "strike"
-                    : f.motion;
-            let actionScaleXz = bodyMotion === "windup" ? 1.07
-                : bodyMotion === "strike" ? 0.94
-                    : bodyMotion === "recover" ? 1.025
-                        : bodyMotion === "stagger" ? 1.055
-                            : 1;
-            let actionScaleY = bodyMotion === "windup" ? 0.87
-                : bodyMotion === "strike" ? 1.12
-                    : bodyMotion === "recover" ? 0.96
-                        : bodyMotion === "stagger" ? 0.89
-                            : 1;
-            let actionLift = bodyMotion === "windup" ? -height * 0.035
-                : bodyMotion === "strike" ? height * 0.055
-                    : bodyMotion === "stagger" ? -height * 0.025
-                        : 0;
-            if (attackerReaction) {
-                actionScaleXz = THREE.MathUtils.lerp(1.04, 0.91, reaction.lunge);
-                actionScaleY = THREE.MathUtils.lerp(0.9, 1.12, reaction.lunge);
-                actionLift = height * 0.08 * reaction.lunge;
-            } else if (targetReaction) {
-                actionScaleXz = 1 + reaction.recoil * 0.09 - reaction.koExit * 0.12;
-                actionScaleY = 1 - reaction.recoil * 0.13 - reaction.koExit * 0.18;
-                actionLift = -height * (reaction.recoil * 0.04 + reaction.koExit * 0.22);
-            }
-            const presentationDistance = reaction.lunge * BODY_LUNGE_DISTANCE
-                + reaction.recoil * BODY_RECOIL_DISTANCE
-                + reaction.koExit * BODY_KO_EXIT_DISTANCE;
-            const offsetX = activeContact ? activeContact.directionX * presentationDistance : 0;
-            const offsetZ = activeContact ? activeContact.directionZ * presentationDistance : 0;
-            const deathScale = Math.max(0.001, 1 - fade * 0.35);
-            const motionGain = riteBodyMotionGain(sourceConfig?.profile, reducedMotion);
-            const bodyDelta = restarted ? 0.05 : Math.max(0, (f.timeline ?? 0) - previousTimeline);
-            body.current.position.set(offsetX,
-                dampRiteBodyValue(body.current.position.y, -fade * height * 0.45 + actionLift * motionGain, bodyDelta), offsetZ);
-            const scaleXz = (1 + (actionScaleXz - 1) * motionGain) * deathScale;
-            const scaleY = (1 + (actionScaleY - 1) * motionGain) * deathScale;
-            body.current.scale.set(
-                dampRiteBodyValue(body.current.scale.x, scaleXz, bodyDelta),
-                dampRiteBodyValue(body.current.scale.y, scaleY, bodyDelta),
-                dampRiteBodyValue(body.current.scale.z, scaleXz, bodyDelta),
-            );
-            const directionalTilt = reaction.lunge * 0.12 + reaction.recoil * 0.24 + reaction.koExit * 0.58;
-            const pitch = activeContact ? activeContact.directionZ * directionalTilt : weight.current.pitch;
-            const roll = activeContact ? -activeContact.directionX * directionalTilt
-                : bodyMotion === "stagger" ? (team === "player" ? -0.11 : 0.11) : weight.current.roll;
-            body.current.rotation.x = dampRiteBodyValue(body.current.rotation.x, pitch * motionGain, bodyDelta);
-            body.current.rotation.z = dampRiteBodyValue(body.current.rotation.z, roll * motionGain, bodyDelta);
-            body.current.visible = fade < 0.995;
+            // The rig owns push-off, impact and landing. Only bank on a live crossing.
+            const bank = warfrontBankWeight(crossing) * riteBodyMotionGain(sourceConfig?.profile, reducedMotion);
+            body.current.rotation.x = weight.current.pitch * bank;
+            body.current.rotation.z = weight.current.roll * bank;
         }
-        if (contactHoldFrames.current > 0) contactHoldFrames.current -= 1;
-    }, -1);
+    }, -4);
 
     return (
         <group ref={root} position={[initialPose.x * WORLD_SCALE, 0, initialPose.z * WORLD_SCALE]}>
-            <PetSummon3D enabled={team === 'player'} presence={cardPresence} playing={entrancePlaying} recallDelay={.9} effectScale={.65} reducedMotion={reducedMotion} onComplete={team === 'player' ? () => onSummoned(fighterId) : undefined} onRecallComplete={team === 'player' ? () => onSummoned(fighterId) : undefined}>
-            <group ref={body}>
+            <PetSummon3D opponent={team === 'player' ? undefined : 'trained'} presence={cardPresence} playing={entrancePlaying} recallDelay={PET_KO_HOLD_SECONDS} effectScale={.65} reducedMotion={reducedMotion} onComplete={team === 'player' ? () => onSummoned(fighterId) : undefined} onRecallComplete={team === 'player' ? () => onSummoned(fighterId) : undefined}>
+            <group ref={body} name={petCastModelName(fighterId)}>
                 {sourceConfig ? (
                     <group scale={scale}>
                         <SkinnedModel pet={pet} frame={frame} quality={quality} onReady={reportModelReady} onFail={onModelFail} />
@@ -1034,8 +1017,6 @@ function RiteFighter3D({ result, fighter, clockRef, victorious, quality, reduced
     );
 }
 
-const IMPOSTOR_ATLAS_COLUMNS = 4;
-const IMPOSTOR_ATLAS_ROWS = 4;
 function criticalSoftwareImpostorUrl(pet: Pet): string | null {
     const sourceUrl = petCombatModel(pet)?.url;
     return sourceUrl ? warfrontImpostorAtlasUrl(sourceUrl) : null;
@@ -1060,6 +1041,8 @@ function SoftwareRiteFighter3D({ result, fighter, clockRef, impostorUrl, contact
     const recallScene = usePetRecallController();
     const fighterId = `${team}-${lane}`;
     const config = useMemo(() => petCombatModel(pet), [pet]);
+    const crossings = useMemo(() => warfrontCrossings(result, fighterId), [result, fighterId]);
+    const stridePose = useRef(createCrossingPose());
     const sourceTexture = useLoader(THREE.TextureLoader, impostorUrl);
     const texture = useMemo(() => {
         const clone = sourceTexture.clone();
@@ -1069,7 +1052,7 @@ function SoftwareRiteFighter3D({ result, fighter, clockRef, impostorUrl, contact
         clone.generateMipmaps = false;
         clone.minFilter = THREE.LinearFilter;
         clone.magFilter = THREE.LinearFilter;
-        clone.repeat.set(1 / IMPOSTOR_ATLAS_COLUMNS, 1 / IMPOSTOR_ATLAS_ROWS);
+        clone.repeat.set(.25, .25);
         clone.needsUpdate = true;
         return clone;
     }, [sourceTexture]);
@@ -1077,33 +1060,25 @@ function SoftwareRiteFighter3D({ result, fighter, clockRef, impostorUrl, contact
     const root = useRef<THREE.Group>(null);
     const sprite = useRef<THREE.Mesh>(null);
     const poseSample = useRef(createActorPoseSample());
-    const priorSample = useRef(createActorPoseSample());
-    const nextSample = useRef(createActorPoseSample());
+    const mouth = useRef<THREE.Object3D>(null);
     const targetSample = useRef(createActorPoseSample());
     const lastState = useRef("");
     const stateSince = useRef(0);
-    const lastFrame = useRef(-1);
     const lastFacingSign = useRef(team === "player" ? 1 : -1);
     const facingCandidate = useRef({ sign: team === "player" ? 1 : -1, since: 0 });
-    const bodyPose = useRef({ x: 1, y: 1, roll: 0, lift: 0, tick: 0 });
     const visualTick = useRef(-1);
-    const contactCursor = useRef(0);
-    const contactHoldFrames = useRef(0);
-    const latestContact = useRef<FighterContactBeat | null>(null);
     const bodyReaction = useRef(createWarfrontBodyReactionPhase());
     const bodyReactionScratch = useRef(createWarfrontBodyReactionPhase());
-    const terminalTimeline = useRef<{ wall: number; baseTick: number } | null>(null);
     const cameraRight = useMemo(() => new THREE.Vector3(), []);
-    const height = RITE_ACTOR_SCALE * (config?.targetHeight ? Math.min(1.7, config.targetHeight * 1.08) : 1.5);
+    const height = riteBillboardHeight(config);
     const initialPose = useMemo(() => sampleActor(result, team, lane, 0), [lane, result, team]);
-    const cardPresence = useRef<PetCardPresence>({ present: initialPose.hp > 0, timeline: 0 });
-    const heroMoveWindows = useMemo(
-        () => petHeroMoveWindows(result.events, fighterId, { id: pet.id, name: pet.name, profile: config?.profile }),
-        [config?.profile, fighterId, pet.id, pet.name, result.events],
-    );
+    const cardPresence = useRef<PetCardPresence>({ present: initialPose.hp > 0, timeline: 0, skipEntrance: team !== 'player' });
+    const performances = useMemo(() => warfrontPerformances(result.events)
+        .filter(c => c.actorId === fighterId), [result, fighterId]);
+    const deliveries = useMemo(() => performances.filter(c => c.technique.delivery === "ranged"), [performances]);
     const reportReady = useCallback(() => onModelReady(fighterId), [fighterId, onModelReady]);
 
-    useFrame(({ camera, clock }) => {
+    useFrame(({ camera }) => {
         if (recallScene?.snapshot()) return;
         const group = root.current;
         const plane = sprite.current;
@@ -1113,35 +1088,17 @@ function SoftwareRiteFighter3D({ result, fighter, clockRef, impostorUrl, contact
         const restarted = priorVisualTick >= 0 && t < priorVisualTick - 0.5;
         visualTick.current = t;
         if (restarted) {
-            contactCursor.current = 0;
-            contactHoldFrames.current = 0;
-            latestContact.current = null;
-            terminalTimeline.current = null;
             lastState.current = "";
             stateSince.current = 0;
-            lastFrame.current = -1;
         }
-        while (contactCursor.current < contactBeats.length && contactBeats[contactCursor.current].tick <= t) {
-            const beat = contactBeats[contactCursor.current++];
-            if (restarted || priorVisualTick < 0 || beat.tick > priorVisualTick + 1e-4) {
-                if (!latestContact.current || latestContact.current.tick !== beat.tick || beat.role === "target") latestContact.current = beat;
-                contactHoldFrames.current = 2;
-            }
-        }
-        const heldContact = contactHoldFrames.current > 0 ? latestContact.current : null;
         const pose = sampleActorInto(result, team, lane, t, poseSample.current);
         group.position.set(pose.x * WORLD_SCALE, 0, pose.z * WORLD_SCALE);
-        if (t >= result.ticks - 0.001) {
-            if (!terminalTimeline.current) terminalTimeline.current = { wall: clock.elapsedTime, baseTick: t };
-        } else terminalTimeline.current = null;
-        const presentationTick = terminalTimeline.current
-            ? terminalTimeline.current.baseTick + Math.max(0, clock.elapsedTime - terminalTimeline.current.wall) * DUEL_TPS
-            : t;
+        const heldContact = warfrontHeldContact(contactBeats, t);
         cardPresence.current.present = pose.hp > 0 && pose.state !== 'dead';
-        cardPresence.current.timeline = t > 0 ? presentationTick / DUEL_TPS : undefined;
+        cardPresence.current.timeline = t > 0 ? t / DUEL_TPS : undefined;
         const activeContact = sampleFighterBodyReaction(
             contactBeats,
-            presentationTick,
+            t,
             bodyReaction.current,
             bodyReactionScratch.current,
         );
@@ -1149,15 +1106,12 @@ function SoftwareRiteFighter3D({ result, fighter, clockRef, impostorUrl, contact
             lastState.current = pose.state;
             stateSince.current = t;
         }
-        const stateAge = Math.max(0, (pose.state === "dead" ? presentationTick : t) - stateSince.current);
-        const before = sampleActorInto(result, team, lane, Math.max(0, t - 0.7), priorSample.current);
-        const after = sampleActorInto(result, team, lane, t, nextSample.current);
-        const vx = after.x - before.x;
-        const vz = after.z - before.z;
-        const moving = t > 0.01 && Math.hypot(vx, vz) > 0.018 && pose.state !== "windup" && pose.state !== "strike" && pose.state !== "recover";
-        let faceX = moving ? vx : pose.faceX;
-        let faceZ = moving ? vz : pose.faceZ;
-        if (pose.targetId) {
+        const stateAge = Math.max(0, t - stateSince.current);
+        const stride = warfrontStrideInto(crossings, t, pose, WORLD_SCALE, stridePose.current);
+        const moving = !!stride && pose.state !== "dead";
+        let faceX = moving ? Math.sin(stride.heading) : pose.faceX;
+        let faceZ = moving ? Math.cos(stride.heading) : pose.faceZ;
+        if (!moving && pose.targetId) {
             const target = sampleActorByIdInto(result, pose.targetId, t, targetSample.current);
             const dx = target.x - pose.x;
             const dz = target.z - pose.z;
@@ -1173,115 +1127,37 @@ function SoftwareRiteFighter3D({ result, fighter, clockRef, impostorUrl, contact
             facingCandidate.current.since = t;
         } else if (t - facingCandidate.current.since >= 2) lastFacingSign.current = desiredSign;
 
-        const heroMove = petHeroMoveAt(heroMoveWindows, t);
-        const castLike = heroMove?.style.includes("cast") || heroMove?.style.includes("wave") || heroMove?.style.includes("undertow");
-        const visualState = heldContact?.role === "target" ? "stagger"
+        const delivery = !moving && pose.state !== "dead" && pose.state !== "stagger"
+            ? warfrontDeliveryAt(deliveries, Math.min(t, result.ticks)) : null;
+        const visualState = moving ? "dash"
+            : pose.state === "dead" ? "dead"
+            : t >= result.ticks + ATTACK_STREAK_TRAIL_TICKS ? "idle"
+            : heldContact?.role === "target" || activeContact?.role === "target" ? "stagger"
             : heldContact?.role === "attacker" ? "strike"
-                : pose.state;
+            : delivery?.motion ?? pose.state;
         let frameIndex = Math.floor(t * 0.12) % 4;
         if (visualState === "dead") frameIndex = 12 + Math.min(2, Math.floor(stateAge / 7));
         else if (visualState === "stagger") frameIndex = 11;
-        else if (visualState === "strike") frameIndex = heldContact ? 9 : 9 + Math.min(1, Math.floor(stateAge / 2));
-        else if (visualState === "windup") frameIndex = castLike ? 15 : 8;
+        else if (visualState === "strike") frameIndex = delivery ? 15 : heldContact ? 9 : 9 + Math.min(1, Math.floor(stateAge / 2));
+        else if (visualState === "windup") frameIndex = 8;
         else if (visualState === "recover") frameIndex = 10;
-        else if (visualState === "dash" || visualState === "dodge") frameIndex = 6 + (Math.floor(t * 0.35) & 1);
-        else if (moving) frameIndex = 4 + (Math.floor(t * 0.28) & 1);
+        else if (moving) frameIndex = warfrontStrideCell(stride);
+        else if (visualState === "dodge") frameIndex = 6 + (Math.floor(stateAge * .35) & 1);
 
-        const facingSign = lastFacingSign.current;
-        const atlasFacingSign = -facingSign;
-        if (frameIndex !== lastFrame.current || Math.sign(texture.repeat.x) !== atlasFacingSign) {
-            const column = frameIndex % IMPOSTOR_ATLAS_COLUMNS;
-            const row = Math.floor(frameIndex / IMPOSTOR_ATLAS_COLUMNS);
-            texture.repeat.x = atlasFacingSign / IMPOSTOR_ATLAS_COLUMNS;
-            texture.offset.x = atlasFacingSign > 0
-                ? column / IMPOSTOR_ATLAS_COLUMNS
-                : (column + 1) / IMPOSTOR_ATLAS_COLUMNS;
-            texture.offset.y = 1 - (row + 1) / IMPOSTOR_ATLAS_ROWS;
-            texture.updateMatrix();
-            lastFrame.current = frameIndex;
-        }
+        const gesture = performances.find(c => t >= c.tellTick && t <= c.contactTick + .5);
 
         plane.quaternion.copy(camera.quaternion);
-        const phase = Math.min(1, stateAge / 5);
-        let scaleX = 1;
-        let scaleY = 1;
-        let lift = Math.sin(t * 0.24 + lane) * 0.025;
-        let roll = 0;
-        if (moving) {
-            scaleX = 1.025;
-            scaleY = 0.985;
-            lift += Math.abs(Math.sin(t * 0.45)) * 0.055;
-            roll = -facingSign * 0.045;
-        }
-        if (visualState === "windup") {
-            scaleX = 1.1;
-            scaleY = 0.84 + phase * 0.08;
-            roll = facingSign * 0.08;
-        } else if (visualState === "strike") {
-            scaleX = 0.92;
-            scaleY = 1.13;
-            lift += Math.sin(Math.min(1, phase) * Math.PI) * 0.16;
-            roll = -facingSign * 0.12;
-        } else if (visualState === "recover") {
-            scaleX = 1.04;
-            scaleY = 0.94;
-            roll = facingSign * 0.1 * (1 - phase);
-        } else if (visualState === "stagger") {
-            roll = facingSign * 0.25;
-            scaleX = 1.08;
-            scaleY = 0.88;
-            lift -= height * 0.035;
-        } else if (visualState === "dead") {
-            const settle = Math.min(1, stateAge / 18);
-            roll = facingSign * settle * 1.15;
-            lift -= settle * height * 0.27;
-            scaleX = 1 - settle * 0.12;
-            scaleY = 1 - settle * 0.28;
-        }
-        const reaction = bodyReaction.current;
-        const presentationDistance = reaction.lunge * BODY_LUNGE_DISTANCE
-            + reaction.recoil * BODY_RECOIL_DISTANCE
-            + reaction.koExit * BODY_KO_EXIT_DISTANCE;
-        const bodyOffsetX = activeContact ? activeContact.directionX * presentationDistance : 0;
-        const bodyOffsetZ = activeContact ? activeContact.directionZ * presentationDistance : 0;
-        const screenDirection = activeContact
-            ? activeContact.directionX * cameraRight.x + activeContact.directionZ * cameraRight.z
-            : 0;
-        if (activeContact?.role === "attacker") {
-            scaleX = THREE.MathUtils.lerp(1.04, 0.91, reaction.lunge);
-            scaleY = THREE.MathUtils.lerp(0.9, 1.12, reaction.lunge);
-            lift += height * 0.08 * reaction.lunge;
-            roll = -screenDirection * 0.14 * reaction.lunge;
-        } else if (activeContact?.role === "target") {
-            scaleX *= 1 + reaction.recoil * 0.09 - reaction.koExit * 0.12;
-            scaleY *= 1 - reaction.recoil * 0.13 - reaction.koExit * 0.18;
-            lift -= height * (reaction.recoil * 0.04 + reaction.koExit * 0.22);
-            roll = -screenDirection * (reaction.recoil * 0.28 + reaction.koExit * 0.62);
-        }
-        const authoredOffsetX = activeContact
-            ? 0
-            : facingSign * (visualState === "strike" ? 0.13 : visualState === "windup" ? -0.06 : 0);
-        const motionGain = riteBodyMotionGain(config?.profile);
-        const bodyDelta = restarted ? 0.05 : (presentationTick - bodyPose.current.tick) / DUEL_TPS;
-        bodyPose.current.tick = presentationTick;
-        scaleX = bodyPose.current.x = dampRiteBodyValue(bodyPose.current.x, 1 + (scaleX - 1) * motionGain, bodyDelta);
-        scaleY = bodyPose.current.y = dampRiteBodyValue(bodyPose.current.y, 1 + (scaleY - 1) * motionGain, bodyDelta);
-        lift = bodyPose.current.lift = dampRiteBodyValue(bodyPose.current.lift, lift * motionGain, bodyDelta);
-        roll = bodyPose.current.roll = dampRiteBodyValue(bodyPose.current.roll, roll * motionGain, bodyDelta);
-        plane.position.set(bodyOffsetX + authoredOffsetX, height * 0.62 + lift, bodyOffsetZ);
-        plane.rotation.z = roll;
-        plane.scale.set(height * 1.48 * scaleX, height * 1.48 * scaleY, 1);
-        const material = plane.material as THREE.MeshBasicMaterial;
-        material.opacity = team !== 'player' && visualState === "dead" ? Math.max(0, 1 - Math.max(0, stateAge - 18) / 10) : 1;
-        plane.visible = material.opacity > 0.001;
-        if (contactHoldFrames.current > 0) contactHoldFrames.current -= 1;
-    });
+        // Keep the baked feet anchored throughout the collapse and recall.
+        plane.scale.set(height * 1.48, height * 1.48, 1);
+        placeBattleAtlas(plane, texture, mouth.current, config?.visualId, frameIndex, -lastFacingSign.current, gesture?.technique);
+    }, -1);
 
     return (
         <group ref={root} position={[initialPose.x * WORLD_SCALE, 0, initialPose.z * WORLD_SCALE]}>
-            <PetSummon3D enabled={team === 'player'} presence={cardPresence} playing={entrancePlaying} recallDelay={.9} effectScale={.65} reducedMotion={reducedMotion} onComplete={team === 'player' ? () => onSummoned(fighterId) : undefined} onRecallComplete={team === 'player' ? () => onSummoned(fighterId) : undefined}>
-            <mesh ref={sprite} renderOrder={4}>
+            <PetSummon3D opponent={team === 'player' ? undefined : 'trained'} presence={cardPresence} playing={entrancePlaying} recallDelay={PET_KO_HOLD_SECONDS} effectScale={.65} reducedMotion={reducedMotion} onComplete={team === 'player' ? () => onSummoned(fighterId) : undefined} onRecallComplete={team === 'player' ? () => onSummoned(fighterId) : undefined}>
+            <mesh ref={sprite} name={petCastModelName(fighterId)} renderOrder={4}>
                 <planeGeometry args={[1, 1]} />
+                <object3D ref={mouth} name="mouth_socket" />
                 <meshBasicMaterial map={texture} transparent alphaTest={0.035} depthWrite={false} toneMapped={false} />
             </mesh>
             </PetSummon3D>
@@ -1295,13 +1171,18 @@ function SoftwareRiteFighter3D({ result, fighter, clockRef, impostorUrl, contact
  * forty-eight per-fighter meshes/materials. */
 // `reducedMotion` stays in the prop contract (callers pass it and the layer may
 // need it again) but is not destructured, because nothing in the body reads it.
-function FighterReadabilityLayer({ result, fighters, cues, clockRef }: {
+function FighterReadabilityLayer({ result, fighters, cues, clockRef, footings, softwareImpostors }: {
+    softwareImpostors: boolean;
+    footings: Footings;
     result: DuelResult;
     fighters: readonly StageFighter[];
     cues: readonly WarfrontAttackCue[];
     clockRef: MutableRefObject<number>;
     reducedMotion: boolean;
 }) {
+    // Use the same draw as the soft centre shadow. Feet are evaluated
+    // after the skinned pose and contribute only while close to the tile.
+    const footPoint = useMemo(() => new THREE.Vector3(), []);
     const pools = useRef<THREE.InstancedMesh>(null);
     const rims = useRef<THREE.InstancedMesh>(null);
     const canvas = useThree((state) => state.gl.domElement);
@@ -1344,12 +1225,12 @@ function FighterReadabilityLayer({ result, fighters, cues, clockRef }: {
     }, []);
     const metrics = useMemo(() => fighters.map((fighter) => {
         const config = petCombatModel(fighter.pet);
-        const scale = RITE_ACTOR_SCALE * (config ? Math.min(1.08, 1.7 / Math.max(0.1, config.targetHeight)) : 0.94);
         return {
-            height: config ? config.targetHeight * scale : 1.25 * RITE_ACTOR_SCALE,
+            height: softwareImpostors ? riteBillboardHeight(config)
+                : config ? Math.min(1.7 * RITE_ACTOR_SCALE, riteRigHeight(config)) : 1.25 * RITE_ACTOR_SCALE,
             teamColor: TEAM_COLOR[fighter.team],
         };
-    }), [fighters]);
+    }), [fighters, softwareImpostors]);
 
     useEffect(() => {
         warfrontMetric(canvas, "GroundingPermanentPads", "0");
@@ -1392,6 +1273,7 @@ function FighterReadabilityLayer({ result, fighters, cues, clockRef }: {
         let idleGroundingRings = 0;
         let deadGroundingRings = 0;
         let submittedAoCount = 0;
+        let footSlot = fighters.length;
         let submittedAoMaxRadiusWorld = 0;
         let submittedAoMaxRadiusPx = 0;
         let submittedAoMaxRadiusRatio = 0;
@@ -1438,6 +1320,23 @@ function FighterReadabilityLayer({ result, fighters, cues, clockRef }: {
             transform.updateMatrix();
             poolMesh.setMatrixAt(index, transform.matrix);
             if (alive && !groundingSuppressedForQa) {
+                const pads = footings.current.get(fighterId);
+                if (pads) for (const pad of pads) {
+                    petFootPoint(pad, footPoint);
+                    // Fade from the sole's height. The original curve
+                    // measured from a small ankle just above the pad.
+                    const contact = warfrontFootContact(footPoint.y + .055 * metric.height, metric.height);
+                    if (contact <= 0) continue;
+                    const size = markerScale * contact;
+                    // Project the contact slightly towards the near edge of the
+                    // pad so a planted ankle doesn't cover the whole penumbra.
+                    const rim = size * .066;
+                    transform.position.set(footPoint.x + screenDownX * rim, .012, footPoint.z + screenDownZ * rim);
+                    transform.scale.set(size, size, 1);
+                    transform.updateMatrix();
+                    poolMesh.setMatrixAt(footSlot++, transform.matrix);
+                    submittedAoCount++;
+                }
                 const aoRadiusWorld = markerScale * 0.28;
                 submittedAoCount++;
                 submittedAoMaxRadiusWorld = Math.max(submittedAoMaxRadiusWorld, aoRadiusWorld);
@@ -1468,6 +1367,7 @@ function FighterReadabilityLayer({ result, fighters, cues, clockRef }: {
                 submittedRimMaxRadiusWorld = Math.max(submittedRimMaxRadiusWorld, markerScale * 0.17);
             }
         }
+        poolMesh.count = footSlot;
         for (const mesh of [poolMesh, rimMesh]) {
             mesh.instanceMatrix.needsUpdate = true;
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -1495,7 +1395,7 @@ function FighterReadabilityLayer({ result, fighters, cues, clockRef }: {
 
     return (
         <group name="wfr-batched-fighter-readability">
-            <instancedMesh ref={pools} args={[undefined, undefined, fighters.length]} frustumCulled={false} renderOrder={1}>
+            <instancedMesh ref={pools} args={[undefined, undefined, fighters.length * (1 + WARFRONT_MAX_FEET)]} frustumCulled={false} renderOrder={1}>
                 <circleGeometry args={[0.28, 24]} />
                 <meshBasicMaterial color="#071112" alphaMap={shadowAlphaMap} transparent opacity={0.42} depthWrite={false} toneMapped={false} />
             </instancedMesh>
@@ -1622,7 +1522,8 @@ function HeroFireImpactTexturePreloader({ onReady }: { onReady: () => void }) {
 /** One authoritative visual sentence: attacker origin -> target streak ->
  * contact flash. Fixed pools carry overlapping cues, and all atlas cells share
  * one material, so AOE does not create a material/program per attack. */
-function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, reducedMotion }: {
+function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, reducedMotion, effects }: {
+    effects: WarfrontEffects;
     result: DuelResult;
     cues: readonly WarfrontAttackCue[];
     clockRef: MutableRefObject<number>;
@@ -1675,7 +1576,6 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
     const budgetPhase = useMemo(() => createWarfrontSpectaclePhase(), []);
     const heroCue = useMemo(() => warfrontHeroAttackCue(cues), [cues]);
     const heroTargetPose = useMemo(() => createActorPoseSample(), []);
-    const heroOriginPose = useMemo(() => createActorPoseSample(), []);
     const heroActorPresencePose = useMemo(() => createActorPoseSample(), []);
     const heroTargetPresencePose = useMemo(() => createActorPoseSample(), []);
     const heroHpBeforePose = useMemo(() => createActorPoseSample(), []);
@@ -1801,7 +1701,7 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
         };
     }, [canvas, cues.length, heroCue, heroDamageText, heroImpactAssetReady, heroImpactTexture, qaEnabled]);
 
-    useFrame(() => {
+    useFrame(({ scene }) => {
         const streakMesh = streaks.current;
         const tellMesh = tells.current;
         const contactMesh = contacts.current;
@@ -1904,36 +1804,31 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
             const phase = warfrontSpectaclePhaseInto(cue, tick, spectaclePhases[slot]);
             if (!phase.visible) continue;
 
-            // Freeze the line endpoints at contact during the post-hit trail;
-            // otherwise recovery movement bends the causal arrow after damage.
-            // Melee roots converge at contact, so sampling both at the hit edge
-            // collapses the causal line into an unreadable dot. The tell origin
-            // and authoritative target contact remain stable for the whole
-            // sentence and expose who crossed the board to cause the damage.
+            // The cue and its elemental trail share a single shot. A claw
+            // tracks its paw through impact, while a shot detaches on release.
+            const action = effects.timeline[cue.contactTick]?.find(a =>
+                a.actorId === cue.actorId && a.contact === cue.contactTick);
+            const start = action && effects.release(scene, action, tick);
             const origin = sampleActorByIdInto(result, cue.actorId, cue.tellTick, originSamples[slot]);
             const target = sampleActorByIdInto(result, cue.targetId, cue.contactTick, targetSamples[slot]);
-            const ox = origin.x * WORLD_SCALE;
-            const oz = origin.z * WORLD_SCALE;
-            const tx = target.x * WORLD_SCALE;
-            const tz = target.z * WORLD_SCALE;
-            const dx = tx - ox;
-            const dz = tz - oz;
-            const distance = Math.max(0.001, Math.hypot(dx, dz));
             const isHero = cue === heroCue;
+            const ox = start?.x ?? origin.x * WORLD_SCALE;
+            const oy = start?.y ?? .95;
+            const oz = start?.z ?? origin.z * WORLD_SCALE;
+            const hit = action?.targetId === cue.targetId ? effects.impact(action, tick) : undefined;
+            const tx = hit?.x ?? target.x * WORLD_SCALE;
+            const ty = hit?.y ?? (isHero ? .78 : .95);
+            const tz = hit?.z ?? target.z * WORLD_SCALE;
+            const dx = tx - ox, dy = ty - oy, dz = tz - oz;
+            const distance = Math.max(.001, Math.hypot(dx, dy, dz));
             let impactTx = tx;
             let impactTz = tz;
             if (isHero && heroTargetBeat) {
                 const currentTarget = sampleActorByIdInto(result, cue.targetId, tick, heroTargetPose);
-                const contactOrigin = sampleActorByIdInto(result, cue.actorId, cue.contactTick, heroOriginPose);
-                const contactTarget = sampleActorByIdInto(result, cue.targetId, cue.contactTick, heroHpAfterPose);
-                const direction = warfrontContactDirection(
-                    contactOrigin.x, contactOrigin.z, contactTarget.x, contactTarget.z,
-                    contactOrigin.faceX, contactOrigin.faceZ,
-                );
                 warfrontBodyReactionPhaseInto(heroTargetBeat, tick, heroReaction);
                 heroTargetRecoil = heroReaction.recoil;
-                impactTx = (currentTarget.x + direction.x * heroReaction.recoil * BODY_RECOIL_DISTANCE) * WORLD_SCALE;
-                impactTz = (currentTarget.z + direction.z * heroReaction.recoil * BODY_RECOIL_DISTANCE) * WORLD_SCALE;
+                impactTx = hit?.x ?? currentTarget.x * WORLD_SCALE;
+                impactTz = hit?.z ?? currentTarget.z * WORLD_SCALE;
                 const before = sampleActorByIdInto(result, cue.targetId, Math.max(0, cue.contactTick - 1), heroHpBeforePose);
                 const after = sampleActorByIdInto(result, cue.targetId, cue.contactTick, heroHpAfterPose);
                 heroHpDelta = Math.max(0, before.hp - after.hp);
@@ -1954,8 +1849,8 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
             const overlapGain = Math.min(1.16, 1 + (cue.hits - 1) * 0.08);
 
             if (isHero) {
-                heroProjectedA.set(ox, 0.62, oz).project(camera);
-                heroProjectedB.set(tx, 0.62, tz).project(camera);
+                heroProjectedA.set(ox, oy, oz).project(camera);
+                heroProjectedB.set(tx, ty, tz).project(camera);
                 const fullScreenDx = (heroProjectedB.x - heroProjectedA.x) * viewport.width * 0.5;
                 const fullScreenDy = (heroProjectedB.y - heroProjectedA.y) * viewport.height * 0.5;
                 const fullScreenLength = Math.max(0.001, Math.hypot(fullScreenDx, fullScreenDy));
@@ -1964,31 +1859,23 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
                 heroTravelScreenAngle = Math.atan2(heroTravelAxisY, heroTravelAxisX);
             }
 
-            // The streak grows out of the attacker in the final two sim ticks
-            // (~67ms at 30Hz) before the hit, holds across contact, then leaves
-            // a short colored afterimage beneath the body-led contact phrase.
-            const travel = phase.travel;
-            const tailFraction = signature.shape === "crescent" ? 0.28 : signature.shape === "fault" ? 0.14 : 0.2;
-            const tail = isHero ? 0 : Math.max(0, travel - tailFraction);
-            const tracerMid = (travel + tail) * 0.5;
+            // The trailing segment ends at the moving head. On a hit it
+            // dissolves in place, even if the caster has already stepped away.
+            const travel = action ? warfrontActionProgress(action, tick) : Math.min(1, phase.travel);
+            const tailFraction = signature.shape === "crescent" ? .28 : signature.shape === "fault" ? .14 : .2;
+            const tail = Math.max(0, travel - tailFraction);
+            const tracerMid = (travel + tail) * .5;
             const tracerLength = distance * Math.max(0, travel - tail);
-            transform.position.set(ox + dx * tracerMid, 0.52, oz + dz * tracerMid);
-            transform.rotation.set(0, Math.atan2(dx, dz), 0);
-            let streakCrossScale = isHero ? 2.4 : signature.shape === "fault" ? 1.45 : signature.shape === "bolt" ? 0.75 : 1.3;
-            if (isHero && phase.travel > 0) {
-                heroScreenPoint.copy(transform.position);
-                const worldPerPixel = worldUnitsPerScreenPixel(
-                    camera,
-                    heroScreenPoint,
-                    viewport.height,
-                    heroCameraSpace,
-                );
-                streakCrossScale = Math.max(streakCrossScale, worldPerPixel * WARFRONT_HERO_TRAVEL_CORE_PX / 0.09);
-            }
-            transform.scale.set(!isHero && phase.travel > 0 ? streakCrossScale : 0, !isHero && phase.travel > 0 ? 1 : 0, tracerLength);
+            transform.position.set(ox + dx * tracerMid, oy + dy * tracerMid, oz + dz * tracerMid);
+            transform.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, "YXZ");
+            const thick = signature.shape === "fault" ? 1.45 : signature.shape === "bolt" ? .75 : 1.3;
+            const visibility = !isHero && phase.travel > 0 ? phase.travel : 0;
+            transform.scale.set(thick * visibility, visibility, tracerLength);
             transform.updateMatrix();
             streakMesh.setMatrixAt(slot, transform.matrix);
-            streakMesh.setColorAt(slot, tint.set(elementColor).multiplyScalar(Math.max(0.14, phase.travel) * overlapGain));
+            streakMesh.setColorAt(slot, tint.set(elementColor).multiplyScalar(Math.max(.14, visibility) * overlapGain));
+            transform.rotation.order = "XYZ";
+
 
             const heroTravelStrength = isHero && tick < cue.contactTick ? phase.travel : 0;
             const travelCore = heroTravelCore.current;
@@ -1997,7 +1884,7 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
                 heroTravelSpanFraction = warfrontHeroTravelSpanFraction(heroTravelStrength);
                 heroScreenPoint.set(
                     ox + dx * heroTravelSpanFraction,
-                    0.62,
+                    oy + dy * heroTravelSpanFraction,
                     oz + dz * heroTravelSpanFraction,
                 );
                 const worldPerPixel = worldUnitsPerScreenPixel(
@@ -2006,7 +1893,7 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
                     viewport.height,
                     heroCameraSpace,
                 );
-                heroProjectedA.set(ox, 0.62, oz).project(camera);
+                heroProjectedA.set(ox, oy, oz).project(camera);
                 heroProjectedB.copy(heroScreenPoint).project(camera);
                 const screenDx = (heroProjectedB.x - heroProjectedA.x) * viewport.width * 0.5;
                 const screenDy = (heroProjectedB.y - heroProjectedA.y) * viewport.height * 0.5;
@@ -2034,7 +1921,7 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
 
             const tellStrength = isHero ? 0 : phase.tell;
             const tellScale = tellStrength > 0 ? 0.34 + tellStrength * 0.34 : 0;
-            transform.position.set(ox, signature.shape === "flare" || signature.shape === "bolt" ? 0.72 : 0.08, oz);
+            transform.position.set(ox, oy, oz);
             transform.rotation.set(
                 signature.shape === "flare" || signature.shape === "bolt" ? Math.PI / 2 : 0,
                 cueIndex * 0.61 + tick * (signature.shape === "crescent" ? 0.08 : 0.025),
@@ -2050,7 +1937,7 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
             tellMesh.setColorAt(slot, tint.set(elementColor).multiplyScalar(0.46 + tellStrength * 0.54));
             if (phase.tell > 0) tellCount++;
             if (isHero && phase.tell > 0 && phase.travel <= 0 && heroFlare.current) {
-                heroScreenPoint.set(ox, 0.58, oz);
+                heroScreenPoint.set(ox, oy, oz);
                 const worldPerPixel = worldUnitsPerScreenPixel(
                     camera,
                     heroScreenPoint,
@@ -2073,7 +1960,7 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
             const contactScale = impactStrength > 0
                 ? (0.18 + impactStrength * (cue.hits > 1 ? 0.54 : 0.43)) * (cue.lethal ? 1.18 : 1)
                 : 0;
-            transform.position.set(impactTx, 0.7, impactTz);
+            transform.position.set(impactTx, ty, impactTz);
             transform.rotation.set(tick * 0.17 + cueIndex, cueIndex * 0.73, -tick * 0.11);
             if (isHero) transform.scale.setScalar(0);
             else if (signature.shape === "bolt") {
@@ -2092,9 +1979,9 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
             if (!isHero && impactStrength > 0 && impactCell) {
                 const impactMesh = impactMeshes[impactCell.column + impactCell.row * 3];
                 if (impactMesh) {
-                    elementImpactPoint.set(impactTx, 0.82, impactTz);
-                    camera.getWorldDirection(heroCameraForward);
-                    elementImpactPoint.addScaledVector(heroCameraForward, -WARFRONT_THREE_HERO_CONTACT_DEPTH_OFFSET_WORLD);
+                    elementImpactPoint.set(impactTx, ty, impactTz);
+                    // This overlay already bypasses depth testing. A second
+                    // camera offset shifts the flash off the torso at the edges.
                     const impactWorldPerPixel = worldUnitsPerScreenPixel(
                         camera,
                         elementImpactPoint,
@@ -2103,8 +1990,8 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
                     );
                     const targetWidthPx = WARFRONT_THREE_HERO_TARGET_WIDTH_WORLD / Math.max(0.001, impactWorldPerPixel);
                     const spriteWidthPx = Math.max(36, Math.min(92, targetWidthPx * 0.9)) * impactStrength;
-                    heroProjectedA.set(ox, 0.62, oz).project(camera);
-                    heroProjectedB.set(impactTx, 0.62, impactTz).project(camera);
+                    heroProjectedA.set(ox, oy, oz).project(camera);
+                    heroProjectedB.set(impactTx, ty, impactTz).project(camera);
                     const impactScreenDx = (heroProjectedB.x - heroProjectedA.x) * viewport.width * 0.5;
                     const impactScreenDy = (heroProjectedB.y - heroProjectedA.y) * viewport.height * 0.5;
                     transform.position.copy(elementImpactPoint);
@@ -2124,7 +2011,7 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
                 const burstHold = warfrontHeroBurstHold(cue, tick);
                 const damageHold = warfrontHeroDamageHold(cue, tick);
                 const contactSpriteHold = Math.min(impactHold, burstHold);
-                heroScreenPoint.set(impactTx, 0.78, impactTz);
+                heroScreenPoint.set(impactTx, ty, impactTz);
                 const impactWorldPerPixel = worldUnitsPerScreenPixel(
                     camera,
                     heroScreenPoint,
@@ -2138,7 +2025,11 @@ function AttackCausalityLayer({ result, cues, clockRef, heroImpactAssetReady, re
                 heroContactSpanPx = contactWidthPx;
                 const impactScreenAngle = heroTravelScreenAngle;
                 const impactWorldAngle = Math.atan2(dz, dx);
-                camera.getWorldDirection(heroCameraForward);
+                // Separate the front and rear layers along the viewing ray.
+                // The tactical camera can swap projections on the same object.
+                if (camera.projectionMatrix.elements[15] === 0) {
+                    camera.getWorldPosition(heroCameraForward).sub(heroScreenPoint).normalize().negate();
+                } else camera.getWorldDirection(heroCameraForward);
                 heroContactBehindPoint.copy(heroScreenPoint).addScaledVector(
                     heroCameraForward,
                     WARFRONT_THREE_HERO_CONTACT_DEPTH_OFFSET_WORLD,
@@ -2620,7 +2511,7 @@ function CombatPulse({ slot, clockRef, sparkCount }: {
 
 function fxKind(event: DuelEvent): CombatFxKind | null {
     if (event.type === "hit") return event.crit ? "crit" : "hit";
-    if (event.type === "heal") return "heal";
+    if (event.type === "heal") return event.dmg === 0 ? null : "heal";
     if (event.type === "shield" || event.type === "buff") return "guard";
     if (event.type === "cast" || event.type === "windup") return "cast";
     if (event.type === "ultimate") return "ultimate";
@@ -2663,7 +2554,7 @@ function ImpactLayer({ result, clockRef, quality, batched = false }: {
     const cursor = useRef(0);
 
     useFrame(() => {
-        const tick = Math.floor(clockRef.current);
+        const tick = Math.min(result.ticks, Math.floor(clockRef.current));
         if (tick === lastTick.current) return;
         const from = lastTick.current < 0 || tick < lastTick.current ? tick : lastTick.current + 1;
         for (let t = from; t <= tick; t++) {
@@ -2726,10 +2617,18 @@ const PROJECTILE_GLYPH_INDEX: Readonly<Record<(typeof PROJECTILE_GLYPHS)[number]
     flare: 0, ripple: 1, crescent: 2, fault: 3, bolt: 4, impact: 5,
 };
 
+function warfrontEffects(result: DuelResult, fighters: StageFighter[], cues: readonly WarfrontAttackCue[],
+    impact: ReturnType<typeof createWarfrontRigImpacts>["point"]) {
+    const timeline = buildWarfrontActionTimeline(result, new Map(fighters.map(fighter =>
+        [`${fighter.team}-${fighter.lane}`, fighter.pet.element])));
+    return { timeline, impact, release: createWarfrontRigReleases(), hero: warfrontHeroAttackCue(cues) };
+}
+type WarfrontEffects = ReturnType<typeof warfrontEffects>;
+
 /** Every pet action gets an element silhouette. Fixed pools and a tick index
  * keep work bounded by eight actors, with no post-hit duplicate projectiles. */
-function ProjectileLayer({ result, fighters, clockRef, reducedMotion }: {
-    result: DuelResult;
+function ProjectileLayer({ effects, fighters, clockRef, reducedMotion }: {
+    effects: WarfrontEffects;
     fighters: StageFighter[];
     clockRef: MutableRefObject<number>;
     reducedMotion: boolean;
@@ -2748,8 +2647,6 @@ function ProjectileLayer({ result, fighters, clockRef, reducedMotion }: {
     const projectedTarget = useMemo(() => new THREE.Vector3(), []);
     const cameraSpace = useMemo(() => new THREE.Vector3(), []);
     const actionColor = useMemo(() => new THREE.Color(), []);
-    const timeline = useMemo(() => buildWarfrontActionTimeline(result, new Map(fighters.map((fighter) =>
-        [`${fighter.team}-${fighter.lane}`, fighter.pet.element]))), [result, fighters]);
     const seenActors = useRef(new Set<string>());
     const qaEnabled = useMemo(() => new URLSearchParams(window.location.search).get("ritemotionqa") === "1", []);
     useEffect(() => () => { for (const resource of [...geometries, ...materials]) resource.dispose(); }, [geometries, materials]);
@@ -2761,31 +2658,53 @@ function ProjectileLayer({ result, fighters, clockRef, reducedMotion }: {
             mesh.count = 0;
         }
     }, [capacity]);
-    useFrame(() => {
+    useFrame(({ scene }) => {
         for (const mesh of meshes.current) if (mesh) {
             mesh.count = 0;
             (mesh.material as THREE.MeshBasicMaterial).userData.replayTime.value = reducedMotion ? 0 : clockRef.current / DUEL_TPS;
         }
         const tick = clockRef.current;
-        const actions = timeline[Math.floor(tick)] ?? [];
+        const actions = effects.timeline[Math.floor(tick)] ?? [];
         for (const action of actions) {
+            // The featured fire technique already has a full corridor, core
+            // and trail. It should never send a second projectile after it.
+            const hero = effects.hero;
+            if (hero && hero.actorId === action.actorId && hero.contactTick === action.contact) {
+                if (qaEnabled) seenActors.current.add(action.actorId);
+                continue;
+            }
             const progress = warfrontActionProgress(action, tick);
-            const x = (action.ox + (action.tx - action.ox) * progress) * WORLD_SCALE;
-            const z = (action.oz + (action.tz - action.oz) * progress) * WORLD_SCALE;
-            transform.position.set(x, 0.95, z);
-            projectedOrigin.set(action.ox * WORLD_SCALE, 0.95, action.oz * WORLD_SCALE).project(camera);
-            projectedTarget.set(action.tx * WORLD_SCALE, 0.95, action.tz * WORLD_SCALE).project(camera);
+            const origin = effects.release(scene, action, tick);
+            const ox = origin?.x ?? action.ox * WORLD_SCALE;
+            const oy = origin?.y ?? .95;
+            const oz = origin?.z ?? action.oz * WORLD_SCALE;
+            const hit = effects.impact(action, tick);
+            let dx = (hit?.x ?? action.tx * WORLD_SCALE) - ox;
+            let dz = (hit?.z ?? action.tz * WORLD_SCALE) - oz;
+            const ty = hit?.y ?? .95;
+            const dy = ty - oy;
+            if (action.effect === "miss") {
+                const side = .78 / Math.max(.001, Math.hypot(dx, dz));
+                [dx, dz] = [dx - dz * side, dz + dx * side];
+            }
+            const x = ox + dx * progress, z = oz + dz * progress;
+            transform.position.set(x, oy + dy * progress, z);
+            projectedOrigin.set(ox, oy, oz).project(camera);
+            projectedTarget.set(ox + dx, ty, oz + dz).project(camera);
             const angle = Math.atan2((projectedTarget.y - projectedOrigin.y) * viewport.height,
                 (projectedTarget.x - projectedOrigin.x) * viewport.width);
             transform.quaternion.copy(camera.quaternion);
             transform.rotateZ(angle + Math.PI / 2);
             const worldPerPixel = worldUnitsPerScreenPixel(camera, transform.position, viewport.height, cameraSpace);
-            const fade = tick <= action.contact ? 1 : Math.max(0, 1 - (tick - action.contact) / 3);
-            const size = Math.max(0.68, worldPerPixel * (action.kind === "support" ? 25 : 39)) * fade;
+            const fade = action.effect === "fizzle" ? 1 - THREE.MathUtils.smoothstep(progress, .45, 1)
+                : tick <= action.contact ? 1 : Math.max(0, 1 - (tick - action.contact) / (action.end - action.contact));
+            if (fade === 0) continue;
+            const size = Math.max(0.68, worldPerPixel * (action.kind === "support" ? 25 : 39)) * fade * (.42 + .58 * THREE.MathUtils.smoothstep(progress, 0, .24));
             transform.scale.setScalar(size);
             transform.updateMatrix();
             const signature = warfrontElementSignature(action.element);
-            const glyph = signature.shape;
+            const aid = progress === 1 ? warfrontContactStyle(action.effect) : null;
+            const glyph = aid?.glyph ?? signature.shape;
             const mesh = meshes.current[PROJECTILE_GLYPH_INDEX[glyph]];
             const submit = (color: string) => {
                 if (!mesh || mesh.count >= capacity) return;
@@ -2793,6 +2712,25 @@ function ProjectileLayer({ result, fighters, clockRef, reducedMotion }: {
                 mesh.setMatrixAt(mesh.count, transform.matrix);
                 mesh.setColorAt(mesh.count++, actionColor.set(color));
             };
+            if (aid) {
+                const ward = action.effect === "ward";
+                const phase = reducedMotion ? .45 : 1 - fade;
+                // A standing shell closes around protected bodies. Recovery
+                // rises in paired streams from the recipient's feet.
+                for (let i = 0; i < 8; i++) {
+                    const a = i * Math.PI / 4 + phase * .7;
+                    const radius = ward ? .86 - phase * .18 : .38;
+                    transform.position.set(x + Math.cos(a) * radius,
+                        ward ? .95 + Math.sin(a) * radius : .22 + (i % 4) * .24 + phase * .8,
+                        z + (ward ? 0 : Math.sin(a) * radius));
+                    transform.quaternion.copy(camera.quaternion);
+                    transform.rotateZ(ward ? a : 0);
+                    transform.scale.setScalar(size * (ward ? .79 : .53));
+                    submit(i % 2 ? aid.color : signature.highlight);
+                }
+                if (qaEnabled) seenActors.current.add(action.actorId);
+                continue;
+            }
             submit(signature.primary);
             transform.scale.setScalar(size * 0.48);
             submit(signature.highlight);
@@ -2800,19 +2738,15 @@ function ProjectileLayer({ result, fighters, clockRef, reducedMotion }: {
             // moves stay local instead of drawing a screen-spanning beam.
             for (let segment = 1; segment <= 3; segment++) {
                 const p = Math.max(0, progress - segment * 0.085);
-                transform.position.set(
-                    (action.ox + (action.tx - action.ox) * p) * WORLD_SCALE,
-                    0.95,
-                    (action.oz + (action.tz - action.oz) * p) * WORLD_SCALE,
-                );
+                transform.position.set(ox + dx * p, oy + dy * p, oz + dz * p);
                 transform.scale.setScalar(size * (0.64 - segment * 0.12));
                 submit(signature.primary);
             }
-            if (tick >= action.contact) {
+            if (tick >= action.contact && action.effect !== "miss") {
                 const burst = (tick - action.contact) / 3;
                 for (let shard = 0; shard < 4; shard++) {
                     const a = shard * Math.PI / 2 + action.contact * 0.17;
-                    transform.position.set(x + Math.cos(a) * (0.16 + burst * 0.55), 0.95 + Math.sin(a) * (0.16 + burst * 0.55), z);
+                    transform.position.set(x + Math.cos(a) * (0.16 + burst * 0.55), ty + Math.sin(a) * (0.16 + burst * 0.55), z);
                     transform.scale.setScalar(size * 0.32);
                     transform.rotateZ(Math.PI / 2);
                     submit(shard % 2 ? signature.highlight : signature.primary);
@@ -3085,11 +3019,11 @@ function BodyReactionProbe({ result, beatsByActor, clockRef }: {
     })), [beatsByActor]);
     const maxActive = useRef(0);
     const maxOffset = useRef(0);
+    const origin = useMemo(() => new THREE.Vector3(), []);
+    const anchor = useMemo(() => createActorPoseSample(), []);
     const lungeSeen = useRef(false);
     const recoilSeen = useRef(false);
     const koExitSeen = useRef(false);
-    const visualTick = useRef(-1);
-    const terminalTimeline = useRef<{ wall: number; baseTick: number } | null>(null);
     useEffect(() => {
         if (!enabled) return;
         let beatCount = 0;
@@ -3107,17 +3041,9 @@ function BodyReactionProbe({ result, beatsByActor, clockRef }: {
             clearWarfrontMetrics(canvas, /^riteBody/);
         };
     }, [canvas, enabled, slots]);
-    useFrame(({ clock }) => {
+    useFrame(({ scene }) => {
         if (!enabled) return;
         const tick = clockRef.current;
-        if (visualTick.current >= 0 && tick < visualTick.current - 0.5) terminalTimeline.current = null;
-        visualTick.current = tick;
-        if (tick >= result.ticks - 0.001) {
-            if (!terminalTimeline.current) terminalTimeline.current = { wall: clock.elapsedTime, baseTick: tick };
-        } else terminalTimeline.current = null;
-        const presentationTick = terminalTimeline.current
-            ? terminalTimeline.current.baseTick + Math.max(0, clock.elapsedTime - terminalTimeline.current.wall) * DUEL_TPS
-            : tick;
         let active = 0;
         let lunges = 0;
         let lethalLunges = 0;
@@ -3129,7 +3055,7 @@ function BodyReactionProbe({ result, beatsByActor, clockRef }: {
         let lethalBeat: FighterContactBeat | null = null;
         for (let index = 0; index < slots.length; index++) {
             const slot = slots[index];
-            const beat = sampleFighterBodyReaction(slot.beats, presentationTick, slot.phase, slot.scratch);
+            const beat = sampleFighterBodyReaction(slot.beats, tick, slot.phase, slot.scratch);
             if (!beat) continue;
             active++;
             const phase = slot.phase;
@@ -3142,8 +3068,16 @@ function BodyReactionProbe({ result, beatsByActor, clockRef }: {
             }
             if (phase.recoil > 0.01) { recoils++; recoilSeen.current = true; }
             if (phase.koExit > 0.01) { koExits++; koExitSeen.current = true; }
-            maxOffset.current = Math.max(maxOffset.current,
-                phase.lunge * BODY_LUNGE_DISTANCE + phase.recoil * BODY_RECOIL_DISTANCE + phase.koExit * BODY_KO_EXIT_DISTANCE);
+            const actor = scene.getObjectByName(petCastModelName(slot.actorId));
+            // The billboard's own origin is its centre. Its parent marks the feet.
+            const mark = actor instanceof THREE.Mesh ? actor.parent : actor;
+            if (mark) {
+                mark.getWorldPosition(origin);
+                sampleActorByIdInto(result, slot.actorId, tick, anchor);
+                maxOffset.current = Math.max(maxOffset.current, warfrontBodyOffset(
+                    origin.x, origin.z, anchor.x * WORLD_SCALE, anchor.z * WORLD_SCALE,
+                ));
+            }
             if (!lastBeat || beat.tick > lastBeat.tick) {
                 lastActor = slot.actorId;
                 lastBeat = beat;
@@ -3174,6 +3108,13 @@ function BodyReactionProbe({ result, beatsByActor, clockRef }: {
 }
 
 function Scene({ result, fighters, clockRef, quality, winnerRef, reducedMotion, onReady, onLoadProgress, onRouteTransition, onGraphicsFailure, entrancePlaying = true, paused = false, onSummonsComplete }: PetWarfrontRiteStage3DProps) {
+    const footings = useRef(new Map<string, readonly PetFootPad[]>());
+    const impacts = useMemo(() => createWarfrontRigImpacts(), []);
+    const setFooting = useCallback((id: string, model: THREE.Group | null) => {
+        impacts.bind(id, model);
+        if (model) footings.current.set(id, collectPetFootPads(model));
+        else footings.current.delete(id);
+    }, [impacts]);
     const summoned = useRef(new Set<string>());
     const summonsReported = useRef(false);
     useEffect(() => { if (!entrancePlaying) { summoned.current.clear(); summonsReported.current = false; } }, [entrancePlaying]);
@@ -3241,8 +3182,13 @@ function Scene({ result, fighters, clockRef, quality, winnerRef, reducedMotion, 
     const routeSwitches = useRef(0);
     const softwareImpostors = runtimeRoute.mode === "model-impostor" && impostorAssetsAvailable;
     const SkinnedModel = skinnedModule?.PetWarfrontSkinnedModel3D ?? null;
-    const routedClockRef = runtimeRoute.status === "probing" ? preflightClockRef : clockRef;
+    const stageClock = useRef(0);
+    useFrame((_, delta) => {
+        stageClock.current = advanceWarfrontStageTick(stageClock.current, clockRef.current, result.ticks, paused ? 0 : delta);
+    }, -8);
+    const routedClockRef = runtimeRoute.status === "probing" ? preflightClockRef : stageClock;
     const attackCues = useMemo(() => warfrontAttackCues(result.events), [result.events]);
+    const effects = useMemo(() => warfrontEffects(result, fighters, attackCues, impacts.point), [result, fighters, attackCues, impacts]);
     const preflightStartTick = Math.max(0, (attackCues[0]?.tellTick ?? 0) - 2);
     const contactBeatsByActor = useMemo(() => {
         const authored = warfrontBodyContactBeats(attackCues);
@@ -3490,11 +3436,12 @@ function Scene({ result, fighters, clockRef, quality, winnerRef, reducedMotion, 
             ) : null}
             {hydrationPhase >= 2 ? (
                 <>
-                    <FighterReadabilityLayer result={result} fighters={fighters} cues={attackCues} clockRef={routedClockRef} reducedMotion={reducedMotion} />
+                    <FighterReadabilityLayer footings={footings} result={result} fighters={fighters} cues={attackCues} clockRef={routedClockRef} reducedMotion={reducedMotion} softwareImpostors={softwareImpostors} />
                     <Suspense fallback={null}>
                         <HeroFireImpactTexturePreloader onReady={handleHeroImpactAssetReady} />
                         <AttackCausalityLayer
                             result={result}
+                            effects={effects}
                             cues={attackCues}
                             clockRef={routedClockRef}
                             heroImpactAssetReady={heroImpactAssetReady}
@@ -3537,6 +3484,7 @@ function Scene({ result, fighters, clockRef, quality, winnerRef, reducedMotion, 
                 </Suspense>
             ) : SkinnedModel ? (
                 <RiteFighter3D
+                    setFooting={setFooting}
                     key={`${fighter.team}-${fighter.lane}`}
                     result={result}
                     fighter={fighter}
@@ -3555,7 +3503,7 @@ function Scene({ result, fighters, clockRef, quality, winnerRef, reducedMotion, 
             ) : null) : null}
             {hydrationPhase >= 3 ? (
                 <>
-                    <ProjectileLayer result={result} fighters={fighters} clockRef={routedClockRef} reducedMotion={reducedMotion} />
+                    <ProjectileLayer effects={effects} fighters={fighters} clockRef={routedClockRef} reducedMotion={reducedMotion} />
                     <PetWarfrontTechniques3D result={result} clockRef={routedClockRef} quality={quality} reducedMotion={reducedMotion} />
                     <ImpactLayer result={result} clockRef={routedClockRef} quality={quality} batched={batchedBattle} />
                 </>
@@ -3563,7 +3511,7 @@ function Scene({ result, fighters, clockRef, quality, winnerRef, reducedMotion, 
             {hydrationPhase >= 5 ? (
                 <>
                     <MotionReadabilityProbe key={runtimeRoute.mode} result={result} clockRef={clockRef} />
-                    <BodyReactionProbe result={result} beatsByActor={contactBeatsByActor} clockRef={clockRef} />
+                    <BodyReactionProbe result={result} beatsByActor={contactBeatsByActor} clockRef={stageClock} />
                 </>
             ) : null}
         </>

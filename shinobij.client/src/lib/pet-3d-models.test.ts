@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { PET_RUSH_OUTLINE, PET_WINDUP_BOUNDS } from "../generated/pet-windup-bounds.ts";
 import {
     PET_COMBAT_MODEL_IDS,
     STARTER_MODEL_ASSET_REVISION,
@@ -14,9 +15,18 @@ import { PET_SHOWDOWN_ANIMATION_ASSET_REVISION } from "./pet-showdown-animation-
 
 const pet = (id: string, evolutionStage?: 0 | 1 | 2, rarity: "standard" | "rare" | "legendary" = "standard") => ({ id, evolutionStage, rarity });
 
-test("Cinder Cub's concave flame keeps its authored contours without a leaking inverted hull", () => {
-    assert.equal(petCombatModel(pet("starter-fire", 0))?.outlineScale, 1);
-    assert.equal(petCombatModel(pet("starter-water", 0))?.outlineScale, 1.026);
+test("all painted faces and armor use their inked surface without a leaking inverted hull", () => {
+    for (const id of [...PET_COMBAT_MODEL_IDS, ...APPROVED_ROSTER_MODEL_IDS]) {
+        assert.equal(petCombatModel(pet(id))?.outlineScale, 1, id);
+    }
+    for (const element of ["fire", "water", "wind", "lightning", "earth"]) {
+        for (const stage of [0, 1, 2] as const) {
+            const saved = pet(`starter-${element}`, stage, (["standard", "rare", "legendary"] as const)[stage]);
+            const config = petCloseupPresentationModel(saved);
+            assert.equal(config?.visualId, saved.id + ["", "-r", "-l"][stage]);
+            assert.equal(config?.outlineScale, 1, config?.visualId);
+        }
+    }
 });
 
 test("all five base starter forms have an approved combat model", () => {
@@ -29,13 +39,31 @@ test("all five base starter forms have an approved combat model", () => {
     }
 });
 
+test("each evolution fills more space at Arena scale, including during the approach", () => {
+    for (const element of ["fire", "water", "wind", "lightning", "earth"]) {
+        const stages = ([0, 1, 2] as const).map(stage => {
+            const saved = pet(`starter-${element}`, stage, (["standard", "rare", "legendary"] as const)[stage]);
+            const config = petCombatModel(saved);
+            assert.ok(config);
+            const [height, radius] = PET_WINDUP_BOUNDS[config.visualId];
+            const [, , , , crest, reach] = PET_RUSH_OUTLINE[config.visualId];
+            return { id: config.visualId, height, radius, crest, reach };
+        });
+        for (const [i, next] of stages.slice(1).entries()) {
+            for (const key of ["height", "radius", "crest", "reach"] as const) {
+                assert.ok(next[key] >= stages[i][key] * 1.05, `${next.id} should grow in ${key}`);
+            }
+        }
+    }
+});
+
 test("Pebble Tortoise owns a distinct asset in close-ups and combat", () => {
     const pebble = petCombatModel({ ...pet("starter-earth", 0), name: "Pebble Tortoise" });
     const stone = petCombatModel({ ...pet("standard-5"), name: "Stone Turtle" });
     assert.equal(pebble?.visualId, "starter-earth");
     assert.notEqual(pebble?.url.split("?")[0], stone?.url.split("?")[0]);
     assert.equal(petCloseupPresentationModel(pet("starter-earth", 0))?.visualId, "starter-earth");
-    assert.equal(pebble?.profile, "biped");
+    assert.equal(pebble?.profile, "heavy");
     assert.equal(pebble?.targetHeight, 1.95, "Pebble retains its starter scale");
 });
 
@@ -93,9 +121,16 @@ test("malformed legacy identities fall back instead of crashing model resolution
 });
 
 test("all built-in Coliseum AI opponents resolve to approved roster models", () => {
-    assert.equal(petCombatModel(pet("generic-ai-pet-sparrow"))?.url, `/pet-models/roster/standard-44.glb?v=${PET_RIG_REPAIR_REVISIONS["standard-44"] ?? ROSTER_MODEL_ASSET_REVISION}`);
-    assert.equal(petCombatModel(pet("generic-ai-pet-guardhound"))?.url, `/pet-models/roster/rare-24.glb?v=${PET_RIG_REPAIR_REVISIONS['rare-24'] ?? ROSTER_MODEL_ASSET_REVISION}`);
-    assert.equal(petCombatModel(pet("generic-ai-pet-emberlynx"))?.url, `/pet-models/roster/rare-26.glb?v=${PET_RIG_REPAIR_REVISIONS['rare-26'] ?? ROSTER_MODEL_ASSET_REVISION}`);
+    for (const [alias, id] of [
+        ["generic-ai-pet-sparrow", "standard-39"],
+        ["generic-ai-pet-guardhound", "mythic-4"],
+        ["generic-ai-pet-emberlynx", "rare-29"],
+    ]) {
+        const model = petCombatModel(pet(alias));
+        assert.equal(model?.visualId, id);
+        assert.equal(model?.url, petCombatModel(pet(id))?.url);
+        assert.ok(APPROVED_ROSTER_MODEL_IDS.has(id));
+    }
 });
 
 test("all 146 approved roster models have a certified motion family", () => {
@@ -148,10 +183,10 @@ test("legacy evolved saves infer the model from rarity", () => {
     assert.equal(petCombatModel(pet("starter-water", undefined, "legendary"))?.url, `/pet-models/starter-water-l.glb?v=${PET_RIG_REPAIR_REVISIONS['starter-water-l'] ?? STARTER_MODEL_ASSET_REVISION}`);
 });
 
-test("close-up presentation falls back only for the unapproved legendary Wind model", () => {
+test("close-up presentation keeps every stage of the painted Wind family", () => {
     assert.equal(petCloseupPresentationModel(pet("starter-wind", 0))?.visualId, "starter-wind");
     assert.equal(petCloseupPresentationModel(pet("starter-wind", 1, "rare"))?.visualId, "starter-wind-r");
-    assert.equal(petCloseupPresentationModel(pet("starter-wind", 2, "legendary")), null);
+    assert.equal(petCloseupPresentationModel(pet("starter-wind", 2, "legendary"))?.visualId, "starter-wind-l");
     assert.equal(petCloseupPresentationModel(pet("starter-fire", 0))?.visualId, "starter-fire");
 });
 

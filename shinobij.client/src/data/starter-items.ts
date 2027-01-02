@@ -306,10 +306,8 @@ const baseStarterItems: GameItem[] = [
         description: `A chakra-threaded pet collar. Equip it in a pet's Collar slot to wrap the pet in a glow colored ${collar.tint} during pet battles and when it's summoned into a PvE fight.`,
         bonuses: {},
     })),
-    // PVP battle gear — one buyable item per gear (see petPvpGear). Each grants
-    // stat modifiers applied to the pet in pet arena battles when equipped in
-    // the PVP slot. Sold for Fate Shards in the Grand Marketplace; buy once, equip
-    // on any pet (the last copy stays while a pet wears it: api/pet/_pet-unlocks.ts).
+    // The saved PVP slot also equips the offline pet ladder.
+    // Live Pet Arena teams keep their cosmetics and omit equipment effects.
     ...petPvpGear.map((gear): GameItem => ({
         id: gear.id,
         image: petItemImage(gear.id),
@@ -317,7 +315,7 @@ const baseStarterItems: GameItem[] = [
         slot: "item",
         rarity: gear.rarity,
         cost: gear.cost,
-        description: `Pet battle gear. ${gear.desc} while equipped in a pet's PVP slot. Boosts your pet in pet arena battles.`,
+        description: `Pet battle gear. ${gear.desc} in solo Colosseum battles and the offline pet ladder. Inactive in live ranked and sparring matches.`,
         bonuses: {},
     })),
     // PVE companion gear — boosts the pet when summoned into a PvE ninja fight
@@ -333,8 +331,7 @@ const baseStarterItems: GameItem[] = [
         description: `Pet companion gear (PVE slot). While summoned into a PvE fight: ${gear.desc}. Wears out after 20 summons.`,
         bonuses: {},
     })),
-    // Battle consumables — one-use boosts equipped in a pet's Consumable slot,
-    // spent the next time the pet fights (pet battle or PvE summon).
+    // Single-use supplies for eligible pet battles and adventure summons.
     ...petConsumables.map((c): GameItem => ({
         id: c.id,
         image: petItemImage(c.id),
@@ -342,7 +339,7 @@ const baseStarterItems: GameItem[] = [
         slot: "item",
         rarity: c.rarity,
         cost: c.cost,
-        description: `Pet battle consumable (Consumable slot). ${c.desc}. Consumed for the pet battle even if its effect never triggers. When summoned in PvE instead, the pet consumes it to restore 25% of your max HP. Single use.`,
+        description: `Pet battle consumable. ${c.desc}. A reward battle spends it on entry. A PvE summon uses it to restore 25% of your max HP. Inactive in live ranked and sparring matches.`,
         bonuses: {},
     })),
     // -- Hunting materials ----------------------------------------------------

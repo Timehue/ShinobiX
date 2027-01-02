@@ -18,7 +18,7 @@ import {
 import { applySynergiesToSquad } from '../../shinobij.client/src/lib/pet-synergies.js';
 import { runPetGridBattle, BOARD_COLS } from '../../shinobij.client/src/lib/pet-board-sim.js';
 import type { Pet } from '../../shinobij.client/src/types/pet.js';
-import { replayGauntlet, type GauntletAction } from './gauntlet-sim.js';
+import { replayGauntlet, replayGauntletRun, type GauntletAction } from './gauntlet-sim.js';
 
 /*
  * The reward-integrity property: the server RE-SIMULATES the run from the sealed
@@ -57,8 +57,8 @@ function clientFightWon(run: ReturnType<typeof startGauntletRun>, place: Place[]
 }
 
 // Drive the CLIENT engine with a transcript, mirroring replayGauntlet's dispatch.
-function runClient(seed: number | Record<string, number>, actions: GauntletAction[]) {
-    let run = startGauntletRun(seed);
+function runClient(seed: number | Record<string, number>, actions: GauntletAction[], poolVersion?: number) {
+    let run = startGauntletRun(seed, poolVersion);
     for (const a of actions) {
         if (run.status === 'won' || run.status === 'lost') break;
         switch (a.k) {
@@ -164,4 +164,27 @@ test('premium currency cannot be minted without a re-simulated round-9 clear', (
 test('replay is robust to a malformed / non-array transcript', () => {
     assert.deepEqual(replayGauntlet(1, null), { roundsCleared: 0, heartsLeft: 3, boughtFateShard: false, boughtBoneCharm: false, status: 'drafting' });
     assert.equal(replayGauntlet(1, [{ k: 'bogus' } as unknown as GauntletAction, { k: 'buy', i: 999 }]).roundsCleared, 0);
+});
+
+test('a run started before the element changes keeps its shop, opponents and results', () => {
+    const actions = scriptedActions();
+    // This draft loses round three under the old elements, but clears five
+    // rounds under the new ones. A replay must use the version at admission.
+    for (const source of [11, revealedDraws(11)]) {
+        const legacy = replayGauntletRun(source, actions, 0);
+        assert.deepEqual(runClient(source, actions, 0), {
+            roundsCleared: legacy.roundsCleared, heartsLeft: legacy.hearts, status: legacy.status,
+            boughtFateShard: legacy.boughtFateShard, boughtBoneCharm: legacy.boughtBoneCharm,
+        });
+        const original = startGauntletRun(source, 0);
+        const resumed = { ...original, poolVersion: undefined };
+        const fresh = startGauntletRun(source);
+        const offers = (run: ReturnType<typeof startGauntletRun>) => run.shop.map(({ pet, cost }) => [pet.id, pet.rarity, cost]);
+        assert.deepEqual(offers(original), offers(fresh));
+        assert.deepEqual(rerollShop(resumed).shop, rerollShop(original).shop);
+        assert.deepEqual(enemySquadForRound(resumed), enemySquadForRound(original));
+        assert.deepEqual(enemySquadForRound(original).map(p => p.id), enemySquadForRound(fresh).map(p => p.id));
+    }
+    assert.equal(replayGauntletRun(11, actions, 0).roundsCleared, 2);
+    assert.equal(replayGauntletRun(11, actions).roundsCleared, 5);
 });

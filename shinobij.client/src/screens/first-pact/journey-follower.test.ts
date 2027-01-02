@@ -8,6 +8,7 @@ import { petCloseupPresentationModel } from '../../lib/pet-3d-models';
 import { meadowSlot } from '../../../../shared/first-pact-meadows';
 import { closestPartyBowls, closestWildTrack, localAtlasMark, padHeading, nextJourneyStop, readAtlasMark } from './journey-directions';
 import { paintPet } from './journey-floodbell';
+import { PET_FIELD_CONTACTS, PET_TRAVEL_MS } from '../../generated/pet-travel';
 import { petScenicPortraitImage } from '../../lib/pet-scenic-portrait';
 import { PET_SCENIC_PORTRAITS } from '../../lib/pet-portrait-assets.generated';
 import type { Pet } from '../../types/pet';
@@ -140,18 +141,45 @@ it('tracks only fresh discoveries across visited roads and hands navigation to t
     assert.equal(closestWildTrack({...here,party:[]},'standard-1'),undefined);
 });
 
-it('selects separate grounded idle, walk and run rows for each of eight painted headings', () => {
+it('keeps the ground or hover pivot fixed through every idle, walk and run in eight headings', () => {
     const atlas = { naturalWidth: 768, naturalHeight: 2304 } as HTMLImageElement;
     const draws: number[][] = [];
     const c = { drawImage: (_: unknown, ...args: number[]) => draws.push(args) } as unknown as CanvasRenderingContext2D;
-    for (let turn = 0; turn < 8; turn++) {
-        for (let phase = 0; phase < 3; phase++) {
-            paintPet(c, atlas, 35, 72, 48, turn * Math.PI / 4, phase > 0, 0, species, phase === 2);
-            const [left, top, w, h, x, y, width, height] = draws.at(-1)!;
-            const cell = atlas.naturalWidth / 8;
-            assert.deepEqual([left, top, w, h], [0, (turn * 3 + phase) * cell, cell, cell]);
-            assert.equal(x + width / 2, 35);
-            assert.equal(y + height * .965, 72);
+    const cell = atlas.naturalWidth / 8;
+    // Both bats, Tide Minnow and Marsh Eel hover above the field. No other
+    // sheet in the roster may fall back to the center of the cell.
+    const hovering = Object.keys(PET_TRAVEL_MS).filter(id => !PET_FIELD_CONTACTS[id]);
+    assert.deepEqual(hovering.sort(), ['rare-18', 'standard-18', 'standard-32', 'standard-34']);
+    for (const [id, durations] of Object.entries(PET_TRAVEL_MS)) {
+        // Each heading has its own floor pivot, including the airborne part of a stride.
+        const contacts = PET_FIELD_CONTACTS[id];
+        if (contacts) assert.equal(contacts.length, 16, id);
+        assert.equal(durations.length, 3, id);
+        for (let turn = 0; turn < 8; turn++) {
+            const footX = contacts ? contacts[2 * turn] / 1000 : .5;
+            const footY = contacts ? contacts[2 * turn + 1] / 1000 : .965;
+            for (const [phase, duration] of durations.entries()) {
+                for (let frame = 0; frame < 8; frame++) {
+                    const ms = duration * (frame + .5) / 8;
+                    paintPet(c, atlas, 35, 72, 48, turn * Math.PI / 4, phase > 0, ms, id, phase === 2);
+                    assert.equal(draws.length, 1, id);
+                    const [left, top, w, h, x, y, width, height] = draws.pop()!;
+                    assert.deepEqual([left, top, w, h], [frame * cell, (turn * 3 + phase) * cell, cell, cell], id);
+                    assert.ok(width > 0 && width === height, id);
+                    assert.equal(x, 35 - width * footX, id);
+                    assert.equal(y, 72 - height * footY, id);
+                }
+            }
         }
     }
+});
+
+it('centers an unrecognized sheet on the fallback ground line', () => {
+    const atlas = { naturalWidth: 768, naturalHeight: 2304 } as HTMLImageElement;
+    const draws: number[][] = [];
+    const c = { drawImage: (_: unknown, ...args: number[]) => draws.push(args) } as unknown as CanvasRenderingContext2D;
+    paintPet(c, atlas, 35, 72, 48, 0, false, 0);
+    const [, , , , x, y, width, height] = draws[0];
+    assert.equal(x + width / 2, 35);
+    assert.equal(y + height * .965, 72);
 });

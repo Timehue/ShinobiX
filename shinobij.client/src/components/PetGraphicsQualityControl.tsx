@@ -41,7 +41,8 @@ export function PetGraphicsQualityControl({ value, onChange, compact = false }: 
                 value={value}
                 onChange={(event) => onChange(event.currentTarget.value as PetVisualQuality)}
                 style={{
-                    width: compact ? 104 : 120,
+                    width: compact ? 112 : 120,
+                    paddingInline: 0,
                     border: 0,
                     outline: 0,
                     background: "var(--sj-surface-low)",

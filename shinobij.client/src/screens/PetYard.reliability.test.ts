@@ -62,7 +62,7 @@ test("Pet Yard form labels are programmatically associated", () => {
   assert.doesNotMatch(source, /id="pet-training-type"/, "training focus was removed so XP sources cannot alter stat growth");
   assert.doesNotMatch(
     source,
-    /<label htmlFor="pet-pvp-gear">PVP Gear<\/label>\s*\{ownedGear\.length === 0/,
+    /<label htmlFor="pet-pvp-gear">[^<]+<\/label>\s*\{ownedGear\.length === 0/,
     "the PVP label must not point at a select that is absent in the empty state",
   );
 });

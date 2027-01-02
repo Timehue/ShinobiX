@@ -7,11 +7,13 @@ export function petAnimationBlend(delta: number, rate: number): number {
     return 1 - Math.exp(-Math.max(0, delta) * rate);
 }
 
-export function advancePetAnimationMixer(mixer: THREE.AnimationMixer, delta: number): void {
+/** A travelling strike can drive the current crossfade from distance
+ * through the dash. All untimed transitions stay on the mixer clock. */
+export function advancePetAnimationMixer(mixer: THREE.AnimationMixer, delta: number, phase?: number): void {
     const fades = pendingFades.get(mixer);
     const nextTime = mixer.time + delta * mixer.timeScale;
     if (fades) for (const [action, blend] of fades) {
-        const progress = THREE.MathUtils.clamp((nextTime - blend.start) / (blend.end - blend.start), 0, 1);
+        const progress = THREE.MathUtils.clamp(phase ?? (nextTime - blend.start) / (blend.end - blend.start), 0, 1);
         const eased = progress * progress * (3 - 2 * progress);
         action.setEffectiveWeight(THREE.MathUtils.lerp(blend.from, blend.to, eased));
         if (progress >= 1) { if (blend.to === 0) action.stop(); fades.delete(action); }

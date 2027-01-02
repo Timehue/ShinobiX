@@ -35,7 +35,7 @@ import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { useSectorModelPins } from '../lib/sector-model-pins';
 import { WorldStandingFigure } from './WorldStandingFigure';
 import { PostGesture } from './PostGesture';
-import { petHeading } from "../lib/field-pet-motion";
+import { petDirection } from "../lib/field-pet-motion";
 import { RoadBeastFigure } from './RoadBeastFigure';
 import { PET_MENTOR_WANDERER_ID } from "../lib/pet-tutorial-mentor";
 import { sectorTrackerAway } from '../lib/sector-life-art';
@@ -158,7 +158,6 @@ export function SectorWanderer({
         : { col: colOf(homeTile), row: rowOf(homeTile) };
     const posRef = useRef<{ col: number; row: number; pause?: { start: number; end: number } }>(initialPose);
     const facingRef = useRef(1);
-    const petDirection = useRef({ right: true, rear: false });
     const sizeRef = useRef({ w: 0, h: 0 });
     const metricsRef = useRef({ padX: PAD, padY: PAD, gapX: GAP, gapY: GAP });
     const rafRef = useRef(0);
@@ -260,6 +259,7 @@ export function SectorWanderer({
     useLayoutEffect(()=>{paint();},[paint,routine,modelKind,modelArtBase]);
     function setWalking(on: boolean, modelMoving = on, gait?: SectorGait) {
         figRef.current?.classList.toggle("is-walking", on);
+        if (wandererRef.current.roadBeastArt) figRef.current?.classList.toggle("pet-running", on && gait === "run");
         modelWalking.current = modelMoving;
         travelGait.current = gait;
         if (!modelMoving) modelRef.current?.stop();
@@ -267,10 +267,12 @@ export function SectorWanderer({
     function faceTravel(from: {col: number; row: number}, horizontal: number, threshold: number) {
         if (wandererRef.current.roadBeastArt) {
             const { col, row } = posRef.current;
-            const heading = petHeading(col - from.col, row - from.row, petDirection.current);
-            petDirection.current = heading;
-            spriteRef.current?.classList.toggle("pet-facing-away", heading.rear);
-            facingRef.current = heading.right ? 1 : -1;
+            const dx = col - from.col, dy = row - from.row;
+            if (Math.hypot(dx, dy) > .00001) {
+                const direction = petDirection(Math.atan2(dx, dy));
+                spriteRef.current?.style.setProperty("--pet-direction", String(direction));
+            }
+            facingRef.current = 1;
         } else if (Math.abs(horizontal) > threshold) facingRef.current = horizontal < 0 ? -1 : 1;
         applyFacing();
     }

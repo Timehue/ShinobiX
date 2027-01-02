@@ -1,6 +1,6 @@
-import { describeShowdownBeat } from "../lib/showdown-event-text";
+import { declaredTechnique, describeShowdownBeat } from "../lib/showdown-event-text";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
-import { type DisplayEntry, TeamPanel } from './pet-showdown/team-panel';
+import { type DisplayEntry, MatchupBadge, TeamPanel } from './pet-showdown/team-panel';
 import { journeyWildBattlePlace, journeyBattlePlace, type JourneyBattlePlace } from '../lib/journey-battle-place';
 import { ELEMENT_TINT, elementCrest, KIND_FAMILY } from './pet-showdown/presentation-tokens';
 /*
@@ -23,6 +23,7 @@ import { ELEMENT_TINT, elementCrest, KIND_FAMILY } from './pet-showdown/presenta
  * unresolved battle) through callbacks the host screen owns.
  */
 
+import { ARENA_CEILING, arenaWallProfile, createShowdownTerrace } from "../lib/showdown-terrace";
 import { Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { JourneySpriteView } from '../screens/first-pact/use-journey-options';
@@ -38,11 +39,12 @@ import "../styles/pet-battle-theme.css";
 import "../styles/layout/adaptive-stages.css";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RendererRetirement } from "./RendererRetirement";
-import { Billboard, Html, Sparkles } from "@react-three/drei";
+import { Billboard, Html, Sparkles, useGLTF } from "@react-three/drei";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { coverVacantShowdownLights, createShowdownWarmup, prepareShowdownReserve } from "../lib/showdown-lighting";
 import { SHOWDOWN_POST_SHADER } from "../lib/showdown-post";
 import { createShowdownLightShaftMaterial } from "../lib/showdown-light-shafts";
 import { createShowdownTimerScope } from "../lib/showdown-timers";
@@ -50,39 +52,57 @@ import { useShowdownPointGeometry } from "./use-showdown-point-geometry";
 import { petBloomEnabled } from "../lib/pet-coliseum-flag";
 import * as THREE from "three";
 import { PetModel3D, DEFAULT_PET_MODEL_FRAME, type PetModelFrame } from "./PetModel3D";
-import { calibratePetMouth, petCastModelName } from "../lib/pet-mouth-anchor";
+import { playArenaMove, playArenaHit, arenaCall } from "../lib/arena-sounds";
+import { primeArenaSounds } from "../lib/pet-combat-sounds";
+import { directArenaMove } from "../lib/arena-direction";
+import { arenaActionDuration, petArenaStyle } from "../lib/pet-arena-style";
+import { calibratePetMouth, createPetMouthTracker, petCastModelName } from "../lib/pet-mouth-anchor";
+import { petIdleMouth, usesPetBill, usesPetFist, usesPetTalons } from "../lib/pet-cast-sockets";
 import { measurePetWard, PET_WARD_BASE, PET_WARD_MIN_RADIUS, petWardFit, releasePetWard } from "../lib/pet-ward-fit";
 import { PetCollarAura } from './PetCollarAura';
 import { petModelVariantSurface } from '../lib/pet-visual-variant';
 import type { PetModelSurfaceTreatment } from '../lib/pet-model-surface';
 import { PetModelBoundary } from "./PetModelBoundary";
+import { alternateBattleModel } from "../lib/pet-warfront-model-lod";
+import { warfrontImpostorAtlasUrl } from "../lib/pet-warfront-impostor-url";
+import { placeBattleAtlas } from "../lib/pet-warfront-release";
+import { showdownAtlasFrame, showdownAtlasSign } from "../lib/pet-showdown-atlas";
+import { paintedPetUrl } from "../lib/companion-animation";
+import { preloadPetGlbAtlas } from "../lib/pet-glb-atlas";
 import { WildBindingArenaFx, type WildBindingCinematic } from "./WildBindingArenaFx";
 import { PetSwitchSealFx } from "./pet-showdown/pet-switch-seal-fx";
 import { PetSummon3D } from "./PetSummon3D";
 import { withPetSceneRecall, usePetRecallController, usePetSceneIsRecalling } from './PetSceneRecall';
-import type { PetCardPresence } from "../lib/pet-summon-presentation";
+import { advanceShowdownPresence, type ShowdownPresence } from "../lib/pet-summon-presentation";
 import { useBattleFrameloop } from "../lib/use-battle-frameloop";
-import { supportsPetWebGl2 } from "../lib/pet-webgl-capability";
+import { petWebGlMode } from "../lib/pet-webgl-capability";
 import { PetGraphicsQualityControl } from "./PetGraphicsQualityControl";
 import { prisonDuelArt } from "../../../shared/drowned-prison";
 import { deepDuelArt } from "../../../shared/deep-shrine";
 import { riftDuelArt } from "../../../shared/rift-guardians";
 import { petCombatModel, showdownFighterIdentity, type PetCombatModelConfig } from "../lib/pet-3d-models";
 import { petDuelModelCalibration } from "../lib/pet-duel-model-presentation";
+import { PET_WINDUP_BOUNDS } from "../generated/pet-windup-bounds";
+import { PetGroundMark } from "./PetGroundMark";
+import { createGuardSurface, guardFragment, guardVertex } from "../lib/pet-guard-surface";
+import { collectPetFootPads, createPetPadProjection, type PetFootPad } from "../lib/pet-foot-pads";
 import { petHeroMoveStyle, type PetHeroMoveStyle } from "../lib/pet-hero-moves";
 import {
-    ScarLayer, ResidueFx, ClimateLayer, KindAccentFx, CastGlyphFx, ChargeOrbFx, StreakBurstFx, DebrisFx, kindAccentFamily,
-    type BattleScar, type ResidueSpawn, type ClimateState, type KindAccentSpawn, type StreakBurstSpawn,
+    ScarLayer, ResidueFx, ClimateLayer, KindAccentFx, CastLightFx, StreakBurstFx, DebrisFx,
+    type BattleScar, type ResidueSpawn, type ClimateState, type StreakBurstSpawn,
 } from "./PetShowdownVfx3d";
+import type { KindAccentSpawn } from "../lib/arena-move-accents";
 import { petBattlefieldArt } from "../lib/pet-battle-anim";
 import { petScenicPortraitImage } from "../lib/pet-scenic-portrait";
 import { startBattleMusic, stopBattleMusic, setBattleMusicIntensity } from "../lib/pet-music";
-import { playPetSfx, primePetSfx, petHaptic } from "../lib/pet-sfx";
+import { playPetSfx, petHaptic } from "../lib/pet-sfx";
+import { playGameSfx, usesNativeDuelAudio } from "../lib/game-audio";
 import { appendCapped, petDuelImpactStrength } from "../lib/pet-duel-presentation";
 import { companionsWhoFought, companionToReplace, entranceHoldMs, promptablePets } from "../lib/showdown-turn";
-import { showdownCritChance, showdownMatchupElement } from "../lib/showdown-hud";
+import { ALLY_MOVE_KINDS, SELF_MOVE_KINDS, showdownCritChance, showdownMatchupElement } from "../lib/showdown-hud";
 import { showdownMoveAvailability } from "../lib/showdown-move-availability";
-import { showdownActionTargetId, showdownContactEffectKind } from "../lib/showdown-contact-vfx";
+import { showdownActionTargetId, showdownContactEffectKind, showdownImpactPaint, showdownProjectilePath } from "../lib/showdown-contact-vfx";
+import { moveContactPaint } from "../lib/showdown-vfx-map";
 import { prefersReducedMotion } from "../lib/device-tier";
 import {
     ShowdownVfxLayer,
@@ -101,18 +121,29 @@ import { ShowdownIcon, type ShowdownIconName } from "./icons/ShowdownIcon";
 import { SceneAmbience } from "./SceneAmbience";
 import type { Biome, WeatherType } from "../types/core";
 import { GameArtIcon, type GameArtIconKind } from "./GameArtIcon";
-import { fitDistance, framedExtent, SHOWDOWN_PORTRAIT_FRAMING, showdownBackdropOffset, showdownCameraBlend, showdownFov, showdownPortraitComposition, shotWeight, type ShotWeight } from "../lib/showdown-camera";
+import { fitDistance, framedExtent, SHOWDOWN_PORTRAIT_FRAMING, showdownBackdropOffset, showdownWallRepeat, showdownCameraBlend, showdownFov, showdownPortraitComposition, showdownSkyInset, shotWeight, type ShotWeight } from "../lib/showdown-camera";
 import { journeyOrderCamera, journeyOrderLens, journeyRankSlot } from "../screens/first-pact/journey-camera";
 import { resolveOpponentFacing } from "../lib/pet-combat-performance";
-import { pairedShowdownOpponentId, showdownLaneFacing, showdownSlotLane } from "../lib/pet-showdown-facing";
+import { fieldSwitch, formationProgress, FORMATION_SPEED, lineupAfterSwitch, lineupFromState, lineupPets, usesPairedLanes, type Lineup } from "../lib/pet-showdown-lineup";
+import { pairedShowdownOpponentId, showdownFocusId, showdownLaneFacing, showdownSlotLane } from "../lib/pet-showdown-facing";
 import {
     showdownBodyRadius,
     showdownAttackRhythm,
     showdownAttackPhase,
     showdownCastRelease,
+    showdownTalonCastReach,
+    showdownCastExtension,
+    showdownCastGather,
+    showdownFistExtension,
+    showdownContactDepth,
+    showdownStrikeExtension,
+    showdownCoiledStriker,
     showdownRecoveryLift,
     showdownCinematicImpulse,
-    showdownDodgeOffset,
+    showdownDodgeLanding,
+    showdownDodgeStep,
+    showdownCoverReach, showdownCoverPhase,
+    showdownDodgePhase,
     showdownMeleeContact,
     showdownMeleeDrive,
     showdownMeleeRoute,
@@ -122,21 +153,21 @@ import {
     showdownPerformanceVariant,
     showdownReactionAge,
     showdownReactionRecoil,
-    showdownReactionPosition,
     showdownRarityScale,
 } from "../lib/pet-showdown-choreography";
-import { showdownBeatProgress, showdownDodgeCues, showdownImpactClock, showdownPresentationEvent, type ShowdownImpactClock } from "../lib/showdown-playback";
+import { showdownBeatProgress, showdownDodgeCues, showdownImpactClock, showdownPresentationQueue, type ShowdownImpactClock } from "../lib/showdown-playback";
 import { buildMovePresentations, resolveMovePresentation, showdownTechniqueHitIds, type MovePresentation } from "../lib/showdown-move-presentation";
-import { showdownTechniqueCamera } from "../lib/showdown-camera";
+import { showdownArrivalClearance, showdownLaneCut, showdownRushCamera, showdownRushFrame, showdownCoverCamera, showdownSignatureCamera, showdownExchangeCamera, showdownPairCommandExtent, showdownPairCommandFrame, showdownPairFieldFov, showdownPairMark, showdownPairOverview, showdownTechniqueCamera, showdownWardFrame, showdownWindupCamera, showdownWinnersCamera } from "../lib/showdown-camera";
 import { petSignaturePerformance, type PetSignaturePerformance } from "../lib/pet-signature-performance";
 import {
     PET_VISUAL_QUALITY_PRESETS,
+    softwareBattleDpr,
     petVisualQuality,
     savePetVisualQuality,
     type PetVisualQuality,
     type PetVisualQualityConfig,
 } from "../lib/pet-visual-quality";
-import { showdownBondsFor, showdownGaugePercent, SHOWDOWN_ELEMENT_BEATS, SHOWDOWN_GUARD_COST, SHOWDOWN_REST_PCT, SHOWDOWN_METER_ON_GUARDED_HIT, SHOWDOWN_METER_ON_HIT_TAKEN, SHOWDOWN_WEATHER_BOOST, SHOWDOWN_WEATHER_DAMPEN, SHOWDOWN_WEATHER_ROUNDS } from "../../../shared/pet-showdown-contract";
+import { showdownBondsFor, showdownGaugePercent, SHOWDOWN_ELEMENT_BEATS, SHOWDOWN_GUARD_COST, SHOWDOWN_GUARD_MULT, SHOWDOWN_REST_PCT, SHOWDOWN_METER_ON_GUARDED_HIT, SHOWDOWN_METER_ON_HIT_TAKEN, SHOWDOWN_WEATHER_BOOST, SHOWDOWN_WEATHER_DAMPEN, SHOWDOWN_WEATHER_ROUNDS } from "../../../shared/pet-showdown-contract";
 import type { Pet } from "../types/pet";
 import type {
     ShowdownCommand,
@@ -160,14 +191,8 @@ const ENEMY_Z = -4.1;
 
 const SLOT_SPACING = 3.6;
 const FLOOR_Y = 0;
-const BACKDROP_REPEAT = 2.5;
-/** KO withdrawal: how long a fallen body may lie in its slot before it leaves
- *  regardless of the queue (the queue normally moves it on sooner), and how
- *  long the sink-out itself takes. */
-const KO_MAX_HOLD_MS = 2400;
-const KO_SINK_MS = 480;
 
-// ── Arena roster: five painted stages, picked per session. ──────────────────
+// Painted stages are stable across both seats and replays.
 // Crowd-integrated backdrops were tried (round 34) and REVERTED by owner
 // ruling (2026-08-13): the painted spectators read as blobs in close-ups.
 // The stages keep the original scenery art; the crowd exists only as the
@@ -198,6 +223,21 @@ const STAGES = {
         floor: new URL("../assets/coliseum/volcano-floor.webp", import.meta.url).href,
         bg: new URL("../assets/coliseum/volcano-bg.webp", import.meta.url).href,
         ember: "#ff5a2c", ambient: "#ffb08a",
+    },
+    cascade: {
+        floor: new URL("../assets/coliseum/cascade-floor.webp", import.meta.url).href,
+        bg: new URL("../assets/coliseum/cascade-bg.webp", import.meta.url).href,
+        ember: "#8bf9ff", ambient: "#acdcfa",
+    },
+    wisteria: {
+        floor: new URL("../assets/coliseum/wisteria-floor.webp", import.meta.url).href,
+        bg: new URL("../assets/coliseum/wisteria-bg.webp", import.meta.url).href,
+        ember: "#ffb178", ambient: "#ffe2ff",
+    },
+    sunscar: {
+        floor: new URL("../assets/coliseum/sunscar-floor.webp", import.meta.url).href,
+        bg: new URL("../assets/coliseum/sunscar-bg.webp", import.meta.url).href,
+        ember: "#ffe6ae", ambient: "#cfe6ff",
     },
 } as const;
 type StageKey = keyof typeof STAGES;
@@ -258,7 +298,7 @@ function kindGlyph(kind: string, element?: string): ShowdownIconName {
 /** A weather technique turns the arena's sky, and it uses the SAME weather the
  *  overworld already runs (SceneAmbience) rather than a second private system:
  *  a Water sage makes it rain on the field exactly like rain in a sector, and a
- *  Lightning sage brings the same thunderstorm with its procedural bolts.
+ *  Lightning sage brings the same thunderstorm with sheet lightning above the arena.
  *
  *  The pairing is the element's real-world weather, which is also the one that
  *  reads as "this is boosting that element":
@@ -278,10 +318,6 @@ const ELEMENT_WEATHER: Record<string, { weather: WeatherType; biome: Biome }> = 
     Wind: { weather: "tornado", biome: "forest" },
     Earth: { weather: "ashfall", biome: "central" },
 };
-
-// Moves that never point at an enemy (mirror of the server's routing).
-const SELF_MOVE_KINDS = new Set(["buff", "haste", "move", "shield", "barrier", "absorb", "taunt", "protect", "weather"]);
-const ALLY_MOVE_KINDS = new Set(["heal", "cleanse"]);
 
 type ActionEvent = Extract<ShowdownEvent, { t: "action" }>;
 
@@ -308,7 +344,7 @@ function sceneRand(seed: number): () => number {
     };
 }
 
-function beatDurationMs(event: ShowdownEvent, speed: number, reducedMotion: boolean): number {
+function beatDurationMs(event: ShowdownEvent, speed: number, reducedMotion: boolean, visualId?: string): number {
     // Staged casts (signatures and heavies — the ones that earn a volumetric
     // set-piece) own their WHOLE choreography: the piece spawns at the shared
     // attack rhythm's contact point and runs 2100/1150ms, so the beat must hold
@@ -327,7 +363,7 @@ function beatDurationMs(event: ShowdownEvent, speed: number, reducedMotion: bool
     const koAir = event.t === "action" && event.targets.some((t) => t.ko && t.id !== event.actorId) ? 1100 : 0;
     const base = koAir + (event.t === "action" ? (
         event.super ? 6400
-        : (event.moveKind === "guard" || event.moveKind === "rest") ? 1200
+        : (event.moveKind === "guard" || event.moveKind === "cover" || event.moveKind === "rest") ? 1200
         : event.weight === "heavy" ? 4100
         : 2700)
         : event.t === "roundStart" ? 950
@@ -340,7 +376,10 @@ function beatDurationMs(event: ShowdownEvent, speed: number, reducedMotion: bool
         // shorter beat cuts the KO fade off mid-fall.
         : event.t === "end" ? 1700
         : 350);
-    return base / speed;
+    const duration = !reducedMotion && event.t === "action"
+        ? koAir + arenaActionDuration(petArenaStyle(visualId), base - koAir, event.delivery, event.weight, event.super)
+        : base;
+    return duration / speed;
 }
 
 /** One source of truth for skeletal motion, travel FX and authoritative contact. */
@@ -369,15 +408,17 @@ export interface SceneBeat {
 }
 
 interface SceneFx {
+    /** Headroom above the resting silhouette for the next camera pass. */
+    arrivalLift: Map<string, number>;
     /** petId → timestamp of the last landed hit (drives stagger + hit flash). */
     hitAt: Map<string, number>;
+    /** A contact freeze only belongs to the pets struck by that action. */
+    reactionHold: Map<string, number>;
     /** petId → damage-scaled recoil weight for that hit. PetModel3D reads
      *  this as impactPower (0.45-1.25) to drive pitch, squash and weight —
      *  left unset it pinned every hit to the same restrained flinch. */
     hitPower: Map<string, number>;
-    /** petId → normalized attacker-to-victim direction. The visible stagger
-     *  travels away from the blow instead of folding in place. */
-    hitDirection: Map<string, readonly [number, number]>;
+    /** Direction of displacement for the unrigged battle fallback. */
     /** Reactive dodge items trigger a real one-shot body evade on every rig. */
     dodgeAt: Map<string, number>;
     shakeUntil: number;
@@ -414,6 +455,10 @@ function slotPositions(count: number, side: "player" | "enemy"): [number, number
     const z = side === "player" ? PLAYER_Z : ENEMY_Z;
     return Array.from({ length: count }, (_, i) => {
         const x = showdownSlotLane(i, count, side) * SLOT_SPACING;
+        if (count === 2) {
+            const [across, along] = showdownPairMark(x, z);
+            return [across, FLOOR_Y, along] as [number, number, number];
+        }
         // Alternate slots step off the baseline: a staggered line has depth
         // and silhouette, a flat rank reads as a queue.
         const depth = (i % 2 === 0 ? 0 : 0.9) * (side === "player" ? 1 : -1);
@@ -421,23 +466,6 @@ function slotPositions(count: number, side: "player" | "enemy"): [number, number
     });
 }
 
-/** Who stands where. Fielded pets hold the front slots; sealed reserves wait
- *  offstage until a Beast Seal releases one into the vacated field mark. */
-interface Lineup {
-    playerField: string[];
-    playerBench: string[];
-    enemyField: string[];
-    enemyBench: string[];
-}
-
-function lineupFromState(state: ShowdownStateView): Lineup {
-    return {
-        playerField: state.player.filter((p) => !p.benched).map((p) => p.id),
-        playerBench: state.player.filter((p) => p.benched).map((p) => p.id),
-        enemyField: state.enemy.filter((p) => !p.benched).map((p) => p.id),
-        enemyBench: state.enemy.filter((p) => p.benched).map((p) => p.id),
-    };
-}
 
 function computeArrangement(lineup: Lineup, ranks: boolean): Map<string, [number, number, number]> {
     const out = new Map<string, [number, number, number]>();
@@ -465,21 +493,6 @@ function computeArrangement(lineup: Lineup, ranks: boolean): Map<string, [number
     return out;
 }
 
-/** Moves a pet between the field and bench lists of its side. The incoming
- *  pet inherits the outgoing pet's formation index and exact arena position. */
-function lineupAfterSwitch(lineup: Lineup, side: "player" | "enemy", outId: string, inId: string, reinforcement: boolean): Lineup {
-    const fieldKey = side === "player" ? "playerField" : "enemyField";
-    const benchKey = side === "player" ? "playerBench" : "enemyBench";
-    const field = lineup[fieldKey].map((id) => (id === outId ? inId : id));
-    if (!field.includes(inId)) field.push(inId);
-    return {
-        ...lineup,
-        [fieldKey]: field,
-        [benchKey]: lineup[benchKey]
-            .filter((id) => id !== inId)
-            .concat(!reinforcement && outId !== inId ? [outId] : []),
-    };
-}
 
 // ─── Stage environment (lifted from the proven Coliseum recipe) ──────────────
 
@@ -531,11 +544,18 @@ function StageEnvironment({ stage, place, beatRef, fxRef, quality, reduced }: {
     reduced: boolean;
 }) {
     const art = place ?? STAGES[stage];
+    const falls = !place && stage === "cascade";
+    const lamps = !place && stage === "wisteria";
+    const sunlit = !place && stage === "sunscar";
+    const terrace = useMemo(() => place ? null : createShowdownTerrace(), [place]);
+    useEffect(() => () => { terrace?.dispose(); }, [terrace]);
     const wallRadius = place ? 23 : 19;
     const textures = useMemo(() => {
         const loader = new THREE.TextureLoader();
         const floor = loader.load(art.floor);
         floor.colorSpace = THREE.SRGBColorSpace;
+        // Keep the painted stone joints readable at the low windup angles.
+        if (!place && quality.id !== "low") floor.anisotropy = 4;
         if (place && place.id !== "tournament") {
             floor.wrapS = floor.wrapT = THREE.MirroredRepeatWrapping;
             floor.repeat.set(3, 3);
@@ -544,19 +564,22 @@ function StageEnvironment({ stage, place, beatRef, fxRef, quality, reduced }: {
         backdrop.colorSpace = THREE.SRGBColorSpace;
         // Each district painting includes the reverse view for action-camera cuts.
         backdrop.wrapS = place ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping;
-        const repeat = place ? 1 : BACKDROP_REPEAT;
-        backdrop.repeat.set(repeat, place ? 2.1 : 1);
-        if (place) backdrop.offset.y = -.42;
+        const repeat = place ? 1 : showdownWallRepeat(falls || lamps || sunlit);
+        // Seat the painted lower galleries behind the last step.
+        backdrop.repeat.set(repeat, place ? 2.1 : lamps ? 1.112 : 1.15);
+        backdrop.offset.y = place ? -.42 : falls ? -.245 : lamps ? -.112 : -.15;
         // Every source image has a centred landmark, but the broadcast camera
         // is deliberately off-axis. Align that landmark with the floor seal and
         // the centre of play instead of leaving it a quarter-screen to the left.
         backdrop.offset.x = showdownBackdropOffset(WIDE_POS[0], WIDE_POS[2], repeat);
         return { floor, backdrop };
-    }, [art, place]);
+    }, [art, place, quality.id, falls, lamps, sunlit]);
     useEffect(() => () => { textures.floor.dispose(); textures.backdrop.dispose(); }, [textures]);
     const ambient = useRef<THREE.AmbientLight>(null);
     const sun = useRef<THREE.DirectionalLight>(null);
     const ember = useRef<THREE.PointLight>(null);
+    const wall = useRef<THREE.MeshBasicMaterial>(null);
+    const stones = useRef<THREE.MeshStandardMaterial>(null);
     const dim = useRef(1);
     useFrame((state, delta) => {
         const t = state.clock.elapsedTime;
@@ -579,6 +602,17 @@ function StageEnvironment({ stage, place, beatRef, fxRef, quality, reduced }: {
             const frac = (now - beat.startedAt) / beat.durationMs;
             if (frac > 0.08 && frac < 0.53) dimTarget = beat.event.super ? 0.4 : 0.7;
         }
+        // The painted wall is unlit, so lowering the stage lights alone
+        // left bright windows competing with the caster. Fade the gallery
+        // over the whole charge, leaving the actual companion paints intact.
+        if (wall.current && stones.current) {
+            const p = !reduced && beat.event?.t === "action" && beat.presentation?.area
+                ? showdownBeatProgress(beat, now) : 0;
+            const shade = THREE.MathUtils.smoothstep(p, 0, .27) * (1 - .54 * THREE.MathUtils.smoothstep(p, .38, .6))
+                * (1 - THREE.MathUtils.smoothstep(p, .8, .985));
+            wall.current.color.setRGB(1 - .81 * shade, 1 - .78 * shade, 1 - .59 * shade);
+            stones.current.color.setScalar(1 - shade * .41);
+        }
         dim.current = THREE.MathUtils.lerp(dim.current, dimTarget, Math.min(1, delta * (dimTarget < dim.current ? 3.2 : 9)));
         if (ambient.current) ambient.current.intensity = (0.5 + Math.sin(t * 7.3) * 0.02 + Math.sin(t * 12.7) * 0.014) * dim.current + punch * 0.9;
         if (sun.current) sun.current.intensity = (1.15 + Math.sin(t * 9.1) * 0.035) * dim.current;
@@ -599,7 +633,7 @@ function StageEnvironment({ stage, place, beatRef, fxRef, quality, reduced }: {
                 ref={sun}
                 position={[5, 10, 6]}
                 intensity={1.15}
-                color="#ffe0b5"
+                color={falls ? "#e8f4ff" : lamps ? "#ffe2cc" : "#ffe0b5"}
                 castShadow
                 shadow-mapSize-width={1024}
                 shadow-mapSize-height={1024}
@@ -617,21 +651,25 @@ function StageEnvironment({ stage, place, beatRef, fxRef, quality, reduced }: {
                 cuts looked straight through the gap into raw void, and a third
                 of the frame went black mid-beat. MirroredRepeat makes the extra
                 arc seamless; the cap closes the sky the low shots tilt into. */}
-            <mesh position={[0, 6.0, 0]}>
-                <cylinderGeometry args={[wallRadius, wallRadius, 21, 60, 1, true]} />
-                <meshBasicMaterial map={textures.backdrop} side={THREE.BackSide} toneMapped={false} fog={false} />
+            <mesh position={[0, place ? 6 : 0, 0]}>
+                {place ? <cylinderGeometry args={[wallRadius, wallRadius, 21, 60, 1, true]} />
+                    : <latheGeometry args={[arenaWallProfile, 60]} />}
+                <meshBasicMaterial ref={wall} map={textures.backdrop} side={THREE.BackSide} toneMapped={false} fog={false} />
             </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 16.4, 0]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, place ? 16.4 : ARENA_CEILING, 0]}>
                 <circleGeometry args={[wallRadius + 0.2, 48]} />
-                <meshBasicMaterial color={place?.sky ?? '#0b0704'} toneMapped={false} fog={false} />
+                <meshBasicMaterial color={place?.sky ?? (falls ? "#426fab" : lamps ? "#39234f" : sunlit ? "#65a3ce" : "#0b0704")} toneMapped={false} fog={false} />
             </mesh>
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>
                 <circleGeometry args={[place ? wallRadius + 0.2 : 14, 64]} />
-                <meshStandardMaterial map={textures.floor} roughness={0.95} />
+                <meshStandardMaterial ref={stones} map={textures.floor} roughness={0.95} />
             </mesh>
+            {terrace && <mesh position={[0, FLOOR_Y, 0]} geometry={terrace} receiveShadow>
+                <meshStandardMaterial map={textures.floor} vertexColors roughness={0.92} />
+            </mesh>}
             {/* Stage-tinted drifting motes — living air (embers/spores/snow). */}
-            {!place && <StageSparkles count={quality.ambientParticles} color={art.ember} />}
-            {(!place || !reduced) && <StageAmbient stage={stage} particleCount={quality.ambientParticles} />}
+            {!place && !reduced && <StageSparkles count={quality.ambientParticles} color={art.ember} />}
+            {!reduced && <StageAmbient stage={stage} particleCount={quality.ambientParticles} fxRef={fxRef} />}
             <CrowdEruption fxRef={fxRef} ember={art.ember} />
             {!reduced && quality.id !== "low" && <SuperLightRig beatRef={beatRef} />}
         </group>
@@ -653,12 +691,25 @@ function StageSparkles({ count, color }: { count: number; color: string }) {
     return <Sparkles count={count} scale={[16, 6, 14]} position={[0, 3, 0]} size={2.6} speed={0.28} color={colors} opacity={0.5} />;
 }
 
-function StageAmbient({ stage, particleCount }: { stage: StageKey; particleCount: number }) {
+function StageAmbient({ stage, particleCount, fxRef }: {
+    stage: StageKey; particleCount: number; fxRef: React.MutableRefObject<SceneFx>;
+}) {
     const geometry = useShowdownPointGeometry(particleCount);
     const points = useRef<THREE.Points>(null);
     const flash = useRef<THREE.DirectionalLight>(null);
+    const wind = useRef(0);
+    const flakes = useRef<THREE.ShaderMaterial>(null);
     const nextFlash = useRef(0);
-    const kind = stage === "frost" ? "snow" : stage === "grove" ? "leaves" : stage === "volcano" ? "embers" : stage === "storm" ? "storm" : "none";
+    const litAt = useRef(-1);
+    const kind = stage === "wisteria" ? "petals" : stage === "cascade" ? "spray" : stage === "sunscar" ? "dust"
+        : stage === "frost" ? "snow" : stage === "grove" ? "leaves" : stage === "volcano" ? "embers" : stage === "storm" ? "storm" : "none";
+    const color = kind === "petals" ? "#ffc0f4" : kind === "spray" ? "#adfaff" : kind === "dust" ? "#ffda97"
+        : kind === "snow" ? "#e8f4ff" : kind === "leaves" ? "#9fd8a0" : "#ffb066";
+    const soft = kind === "petals" || kind === "leaves";
+    const ink = useMemo(() => ({
+        tint: { value: new THREE.Color(color) }, petal: { value: soft ? 1 : 0 },
+        age: { value: 0 }, scale: { value: 1 },
+    }), [color, soft]);
     const params = useMemo(() => {
         let h = 0;
         for (const c of stage) h = (h * 31 + c.charCodeAt(0)) | 0;
@@ -671,40 +722,69 @@ function StageAmbient({ stage, particleCount }: { stage: StageKey; particleCount
             sway: 0.4 + rand() * 1.1,
         }));
     }, [particleCount, stage]);
-    useFrame((state) => {
+    useFrame((state, dt) => {
+        const fx = fxRef.current;
+        const force = fx.shakeUntil > performance.now() ? Math.min(1, fx.shakeAmp * 4) : 0;
+        wind.current += (force - wind.current) * (1 - Math.exp(-dt * 6));
         const t = state.clock.elapsedTime;
         if (points.current && kind !== "none" && kind !== "storm") {
+            if (flakes.current) {
+                flakes.current.uniforms.age.value = t;
+                flakes.current.uniforms.scale.value = state.viewport.dpr;
+            }
             const attr = points.current.geometry.attributes.position as THREE.BufferAttribute;
             const pos = attr.array as Float32Array;
             for (let i = 0; i < params.length; i++) {
                 const p = params[i];
                 const cycle = (t * p.speed * 0.12 + p.phase) % 1;
-                pos[i * 3] = p.x + Math.sin(t * 0.5 + p.phase * 9) * p.sway;
+                pos[i * 3] = p.x + Math.sin(t * 0.5 + p.phase * 9) * (p.sway + .81 * wind.current);
                 // Snow/leaves sink; embers climb.
-                pos[i * 3 + 1] = kind === "embers" ? 0.3 + cycle * 9 : 9.5 - cycle * 9;
+                if (kind === "dust") pos[i * 3] += cycle * 4;
+                pos[i * 3 + 1] = kind === "embers" ? 0.3 + cycle * 9 : kind === "spray" || kind === "dust"
+                    ? .08 + Math.sin(cycle * Math.PI) * 1.53 + (1 - p.speed) * .5 : 9.5 - cycle * 9;
                 pos[i * 3 + 2] = p.z + Math.cos(t * 0.4 + p.phase * 7) * p.sway * 0.7;
+                pos[i * 3 + 1] += wind.current * p.speed;
             }
             attr.needsUpdate = true;
         }
         if (flash.current && kind === "storm") {
             const now = t;
             if (now >= nextFlash.current) {
-                // Two-pulse strike, then quiet for 6-12 seconds.
+                // One short rise and fall, then 6 to 12 seconds of stillness.
+                litAt.current = now;
                 nextFlash.current = now + 6 + (Math.sin(now * 13.7) * 0.5 + 0.5) * 6;
             }
-            const sinceScheduled = nextFlash.current - now;
-            const active = sinceScheduled > 5.72 || (sinceScheduled < 5.5 && sinceScheduled > 5.38);
-            flash.current.intensity = active ? 1.9 : 0;
+            const age = (now - litAt.current) / .57;
+            flash.current.intensity = age < 1 ? 1.27 * Math.sin(age * Math.PI) : 0;
         }
     });
     if (kind === "none") return null;
     if (kind === "storm") {
         return <directionalLight ref={flash} position={[6, 14, -8]} intensity={0} color="#cdd8ff" />;
     }
-    const color = kind === "snow" ? "#e8f4ff" : kind === "leaves" ? "#9fd8a0" : "#ffb066";
     return (
         <points ref={points} geometry={geometry}>
-            <pointsMaterial color={color} size={kind === "leaves" ? 5.5 : 4.5} transparent opacity={0.75} depthWrite={false} sizeAttenuation={false} />
+            <shaderMaterial ref={flakes} uniforms={ink} transparent depthWrite={false} toneMapped={false}
+                vertexShader={`uniform float scale,age,petal;varying vec3 spin;
+                    void main(){
+                        float n=float(gl_VertexID)*2.39;
+                        float a=n+age*(.85+.43*sin(n));
+                        spin=vec3(cos(a),sin(a),.74+.26*cos(a*2.7));
+                        vec4 p=modelViewMatrix*vec4(position,1.);
+                        gl_Position=projectionMatrix*p;
+                        gl_PointSize=scale*(4.+petal*5.)*clamp(13./max(1.,-p.z),.59,1.38);
+                    }`}
+                fragmentShader={`uniform vec3 tint;uniform float petal;varying vec3 spin;
+                    void main(){
+                        vec2 p=gl_PointCoord*2.-1.;
+                        p=mat2(spin.x,spin.y,-spin.y,spin.x)*p;
+                        p.x+=petal*.17*(p.y*p.y-.4);
+                        p.x*=mix(1.,1.58/spin.z,petal);
+                        float d=length(p);
+                        float a=1.-smoothstep(.04+.48*petal,.98,d);
+                        gl_FragColor=vec4(tint*(.81+.13*petal*(p.y-p.x)),a*(.65+.22*petal));
+                        #include <colorspace_fragment>
+                    }`} />
         </points>
     );
 }
@@ -713,7 +793,9 @@ function StageAmbient({ stage, particleCount }: { stage: StageKey; particleCount
  * supply the directional rays; this pass lifts their HDR bloom, resolves edges,
  * and adds the contact-only chromatic/zoom punch without a second renderer
  * framework in the production bundle. */
-function ShowdownPostStack({ fxRef, bloomIntensity, distortion }: {
+function ShowdownPostStack({ fxRef, beatRef, lightSlots, bloomIntensity, distortion }: {
+    lightSlots: number;
+    beatRef: React.MutableRefObject<SceneBeat>;
     fxRef: React.MutableRefObject<SceneFx>;
     bloomIntensity: number;
     distortion: boolean;
@@ -722,7 +804,8 @@ function ShowdownPostStack({ fxRef, bloomIntensity, distortion }: {
     const scene = useThree((s) => s.scene);
     const camera = useThree((s) => s.camera);
     const size = useThree((s) => s.size);
-    const stackRef = useRef<{ composer: EffectComposer; finish: ShaderPass } | null>(null);
+    const standby = useRef<THREE.Group>(null);
+    const stackRef = useRef<{ composer: EffectComposer; finish: ShaderPass; warm: ReturnType<typeof createShowdownWarmup> } | null>(null);
     useEffect(() => {
         const composer = new EffectComposer(gl);
         // The depth-resolve crash came from an MSAA composer. Keep the native
@@ -740,17 +823,8 @@ function ShowdownPostStack({ fxRef, bloomIntensity, distortion }: {
         // Balanced/Cinematic rendered directly to the display in linear space,
         // crushing dark coats and the entire arena compared with Performance.
         composer.addPass(output);
-        // Cinematic renders into a linear target, which selects different
-        // shaders from direct canvas rendering. Warm hidden, pooled effects
-        // against that actual target before the first signature exposes them.
-        const previousTarget = gl.getRenderTarget();
-        try {
-            gl.setRenderTarget(composer.readBuffer);
-            gl.compile(scene, camera);
-        } finally {
-            gl.setRenderTarget(previousTarget);
-        }
-        stackRef.current = { composer, finish };
+        const warm = createShowdownWarmup(gl, scene, camera);
+        stackRef.current = { composer, finish, warm };
         return () => {
             stackRef.current = null;
             render.dispose();
@@ -777,15 +851,20 @@ function ShowdownPostStack({ fxRef, bloomIntensity, distortion }: {
             punch = Math.min(1, fx.shakeAmp * k * k * 4);
         }
         if (distortion) {
-            stack.finish.uniforms.offset.value.set(punch * 0.75, punch * 0.4);
-            stack.finish.uniforms.strength.value = punch * 0.028;
+            stack.finish.uniforms.offset.value.set(punch * 0.34, punch * 0.16);
+            stack.finish.uniforms.strength.value = punch * 0.009;
         } else {
             stack.finish.uniforms.offset.value.set(0, 0);
             stack.finish.uniforms.strength.value = 0;
         }
+        // Count the actual occupants after this frame's recall and release.
+        if (standby.current) coverVacantShowdownLights(standby.current);
+        stack.warm(stack.composer.readBuffer, beatRef.current);
         stack.composer.render();
     }, 1);
-    return null;
+    return lightSlots ? <group ref={standby}>
+        {Array.from({ length: lightSlots }, (_, i) => <pointLight key={i} intensity={0} visible={false} />)}
+    </group> : null;
 }
 
 /** The stands ERUPT: confetti bursting inward off the bowl rim on a landed
@@ -896,13 +975,18 @@ const CAM_SCRATCH = {
 /** Read-only: the portrait master-shot position, as a Vector3 for `lerp`. */
 const CAM_PORTRAIT_POS = new THREE.Vector3(...SHOWDOWN_PORTRAIT_FRAMING.position);
 
-function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, framedCommands = false, orderLens, journey, recordedReplay }: {
+function CameraDirector({ hud, beatRef, fxRef, posRef, lineup, slots, reduced, wildBinding, headerHeight, customPlace, winners, framedCommands = false, orderLens, journey, recordedReplay }: {
     beatRef: React.MutableRefObject<SceneBeat>;
     fxRef: React.MutableRefObject<SceneFx>;
     posRef: React.MutableRefObject<Map<string, [number, number, number]>>;
     lineup: Lineup;
+    slots: ReadonlyMap<string, FighterSlotInfo>;
     reduced: boolean;
     wildBinding?: WildBindingCinematic | null;
+    headerHeight: React.RefObject<number>;
+    customPlace: boolean;
+    hud: React.RefObject<HTMLDivElement | null>;
+    winners: readonly string[] | null;
     framedCommands?: boolean;
     journey?: boolean;
     orderLens?: React.RefObject<ReturnType<typeof journeyOrderLens>>;
@@ -912,11 +996,27 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
     const look = useRef(new THREE.Vector3(0, 1.1, -0.4));
     // Cut at the start of a new shot. Ease within a single take.
     const shotKey = useRef("");
+    // Changing the order tray resizes the drawing buffer between animation
+    // frames. Repaint before the browser composites the cleared canvas. A
+    // single observer callback spans both the pixel ratio and size writes.
+    const get = useThree((s) => s.get);
+    useLayoutEffect(() => {
+        const canvas = get().gl.domElement;
+        const repaint = new MutationObserver(() => {
+            const state = get();
+            if (canvas.isConnected && state.frameloop !== "never" && !document.hidden) {
+                state.advance(performance.now(), false);
+            }
+        });
+        repaint.observe(canvas, { attributeFilter: ["width", "height"] });
+        return () => repaint.disconnect();
+    }, [get]);
     // Camera + size come from the frame-callback state (not render-scope
     // useThree destructuring) so the mutation stays outside render.
     useFrame((frameState, delta) => {
         const camera = frameState.camera;
         const size = frameState.size;
+        const aspect = size.width / Math.max(1, size.height);
         const beat = beatRef.current;
         const fx = fxRef.current;
         const now = performance.now();
@@ -926,13 +1026,41 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
         // close-up rather than a match in an arena.
         const targetPos = CAM_SCRATCH.targetPos.set(WIDE_POS[0], WIDE_POS[1], WIDE_POS[2]);
         const targetLook = CAM_SCRATCH.targetLook.set(WIDE_LOOK[0], WIDE_LOOK[1], WIDE_LOOK[2]);
+        const pairs = !journey && usesPairedLanes(lineup);
+        const hasPartners = lineup.playerField.length > 1 || lineup.enemyField.length > 1;
         let nextShot = "wide";
         let cutOnChange = false;
+        let trackBodies = false;
+        let flightProgress = 0;
+        let coverFrame: Parameters<typeof showdownRushFrame>[8];
+        let signatureFov: number | undefined;
         // Every body that is IN the shot, and how much room this beat's element
         // work needs around them — both feed the fit-to-frame dolly below.
         const bodies: Array<readonly [number, number, number]> = [];
         let weight: ShotWeight = "quiet";
-        if (!reduced && beat.event && beat.event.t === "action" && beat.event.moveKind !== "guard" && beat.event.moveKind !== "rest") {
+        let framingWidth = 0;
+        let wardHeight = 0;
+        if (!reduced && winners?.length) {
+            // A roundEnd may follow the verdict. Hold the final composition
+            // through that bookkeeping beat while both winners celebrate.
+            const radii = [];
+            for (const id of winners) {
+                const at = posRef.current.get(id);
+                if (!at) continue;
+                bodies.push(at);
+                const model = slots.get(id)?.model;
+                radii.push(model ? PET_WINDUP_BOUNDS[model.visualId]?.[1] : undefined);
+            }
+            if (bodies.length) {
+                const shot = showdownWinnersCamera(bodies, aspect,
+                    beat.event?.t === "end" ? showdownBeatProgress(beat, now) : 1, radii);
+                nextShot = "end";
+                cutOnChange = true;
+                targetPos.set(...shot.position);
+                targetLook.set(...shot.look);
+                framingWidth = shot.horiz;
+            }
+        } else if (!reduced && beat.event && beat.event.t === "action" && beat.event.moveKind !== "guard" && beat.event.moveKind !== "rest") {
             const actorPos = posRef.current.get(beat.event.actorId);
             const victimId = showdownActionTargetId(beat.event);
             const victimPos = victimId ? posRef.current.get(victimId) : undefined;
@@ -952,13 +1080,69 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
                 // yours. Enemy actions are shot from the SIDE or high, with
                 // the player's half of the arena kept toward the lens.
                 const enemyActing = beat.event.actorSide === "enemy";
-                if (beat.event.super) {
+                const rhythm = actionRhythm(beat.event);
+                const ranged = beat.event.delivery === "ranged";
+                // Read the push through the shoulders before cutting to
+                // the projectile in flight. Keep the approach visible.
+                const release = showdownCastRelease(rhythm);
+                const cutToLane = ranged
+                    ? showdownLaneCut(release, rhythm.contact, aspect, pairs && !beat.event.super)
+                    : rhythm.dashStart;
+                const act = beat.presentation?.arena;
+                const style = act?.style;
+                const variant = !beat.event.super && style ? style.flight ? 2 : style.heavy ? 0
+                    : Math.abs(Math.round(style.approach * 12) + v) % 3 : v % 3;
+                const defender = victimPos ?? actorPos;
+                // Catch the actual release in close-up. A signature still needs
+                // the full field by the time its secondary targets are hit.
+                const windup = beat.event.super ? ranged && beat.presentation?.area
+                    : beat.event.delivery !== "self" && victimId !== beat.event.actorId && !(journey && victimPos);
+                if (windup && frac < cutToLane) {
+                    cutOnChange = true;
+                    nextShot = `windup:${beat.index}:${variant}`;
+                    weight = "windup";
+                    bodies.length = 1;
+                    const model = slots.get(beat.event.actorId)?.model;
+                    const bounds = model && PET_WINDUP_BOUNDS[model.visualId];
+                    let oppositeRadius = 0;
+                    if (pairs) {
+                        for (const id of enemyActing ? lineup.playerField : lineup.enemyField) {
+                            const mark = posRef.current.get(id);
+                            const rival = slots.get(id)?.model;
+                            if (mark && rival && Math.abs(mark[0] - actorPos[0]) < 1) {
+                                oppositeRadius = PET_WINDUP_BOUNDS[rival.visualId]?.[1] ?? 0;
+                            }
+                        }
+                    }
+                    const shot = showdownWindupCamera(actorPos, defender, enemyActing, frac / cutToLane, variant,
+                        pairs, bounds ?? undefined, oppositeRadius);
+                    framingWidth = shot.horiz;
+                    targetPos.set(...shot.position);
+                    targetLook.set(...shot.look);
+                    if (!beat.event.super && style) {
+                        // Reveal a coiled neck or a crouched shoulder from lower
+                        // down. Start above the wing roots before a diving pass.
+                        const lift = style.flight ? .55 : style.heavy ? -.46 : style.strike === "coil" ? -.32 : -.11;
+                        targetPos.y += lift * (.62 + .38 * frac / cutToLane);
+                        targetLook.y += style.flight ? .16 : style.heavy ? -.13 : -.05;
+                    }
+                } else if (beat.event.super) {
                     nextShot = `super:${beat.index}`;
                     weight = "super";
                     const swoop = reduced ? 1 : frac;
                     if (beat.presentation?.area) {
-                        targetPos.set(0, 8.6, 13.8);
-                        targetLook.set(0, 2.3, enemyActing ? .8 : -.8);
+                        cutOnChange = true;
+                        if (journey) {
+                            // The painted road uses wider, aligned ranks and its own lens.
+                            targetPos.set(0, 8.6, 13.8);
+                            targetLook.set(0, 2.3, enemyActing ? .8 : -.8);
+                        } else {
+                            const shot = showdownSignatureCamera(aspect, (frac - cutToLane) / (1 - cutToLane),
+                                beat.event.element, Math.max(lineup.playerField.length, lineup.enemyField.length), actorPos, defender);
+                            signatureFov = shot.fov;
+                            targetPos.set(...shot.position);
+                            targetLook.set(...shot.look);
+                        }
                         for (const target of beat.event.targets) {
                             const at = posRef.current.get(target.id);
                             if (at) bodies.push([at[0], at[1], at[2]]);
@@ -989,11 +1173,40 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
                 } else if (beat.event.delivery === "self" || victimId === beat.event.actorId) {
                     nextShot = `utility:${beat.index}`;
                     weight = "normal";
-                    targetPos.copy(a).add(CAM_SCRATCH.tmp.set(4.8, 3.6, enemyActing ? -5.5 : 5.5));
-                    targetLook.copy(a).setY(1.1);
+                    if (act?.assisted && victimPos) {
+                        // At the arena wall the dolly can go no farther. Fit
+                        // both outlines so the near partner keeps its tail.
+                        trackBodies = pairs;
+                        // Face both partners from the open side of their line.
+                        // Stay on one side of the axis until the channel ends.
+                        cutOnChange = true;
+                        targetLook.copy(a).lerp(b, .5).setY(1.15);
+                        const normal = CAM_SCRATCH.perp.set(b.z - a.z, 0, a.x - b.x).normalize();
+                        if ((enemyActing ? -1 : 1) * normal.z < 0) normal.negate();
+                        targetPos.copy(targetLook).addScaledVector(normal, 8.9 - .79 * frac);
+                        targetPos.y += 3.4;
+                        // Allow for both silhouettes and the arriving heal or ward.
+                        const source = slots.get(beat.event.actorId)?.model?.visualId;
+                        const receiver = slots.get(act.assisted)?.model?.visualId;
+                        framingWidth = .5 * a.distanceTo(b) + Math.max(2.38,
+                            source ? PET_WINDUP_BOUNDS[source]?.[1] ?? 0 : 0,
+                            receiver ? PET_WINDUP_BOUNDS[receiver]?.[1] ?? 0 : 0);
+                    } else if (["shield", "barrier", "protect"].includes(beat.event.moveKind)) {
+                        // A ward is measured around the entire body, including
+                        // the tail. See the front plates from the outer flank.
+                        cutOnChange = true;
+                        const { radius, base, height } = petWardFit(beat.event.actorId);
+                        const vault = showdownWardFrame(radius, height + base, beat.event.moveKind === "protect");
+                        framingWidth = vault.horiz;
+                        wardHeight = vault.vert;
+                        targetLook.copy(a).setY(vault.focusY);
+                        targetPos.copy(targetLook).add(CAM_SCRATCH.tmp.set(a.x < 0 ? -7 : 7, vault.lift, 1.5));
+                    } else {
+                        targetPos.copy(a).add(CAM_SCRATCH.tmp.set(4.8, 3.6, enemyActing ? -5.5 : 5.5));
+                        targetLook.copy(a).setY(1.1);
+                    }
                 } else if (journey && victimPos) {
                     const event = beat.event;
-                    const rhythm = actionRhythm(event);
                     const end = beat.meleeRoute?.points.at(-1);
                     const impact = !!end && frac >= (rhythm.dashStart + rhythm.contact) / 2;
                     // See a projectile in profile. On contact frame the last step
@@ -1009,74 +1222,64 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
                     weight = shotWeight({ superMove:false, heavy:event.weight === 'heavy', ranged:event.delivery === 'ranged', windup:false });
                     if (impact) bodies[0] = [end.x,0,end.z];
                 } else {
-                    // Establish the contact angle before the effect starts.
                     cutOnChange = true;
-                    const dir = CAM_SCRATCH.dir.copy(b).sub(a);
-                    dir.y = 0;
-                    if (dir.lengthSq() < 0.05) dir.set(0, 0, -1);
-                    dir.normalize();
-                    const perp = CAM_SCRATCH.perp.set(-dir.z, 0, dir.x);
-                    const ranged = beat.event.delivery === "ranged";
                     const heavy = beat.event.weight === "heavy" || beat.event.targets.some((t) => t.ko);
-                    const rhythm = actionRhythm(beat.event);
-                    // Establish the contact angle before the dash/release so
-                    // the cut cannot swallow the final approach to the target.
-                    if (frac < (ranged ? rhythm.windupStart : rhythm.dashStart)) {
-                        const variant = v % 3;
-                        nextShot = `windup:${beat.index}:${variant}`;
-                        weight = "windup";
-                        if (ranged || enemyActing) {
-                            // Slot line: sit off the axis so the action travels
-                            // across frame rather than into the lens. ALSO the
-                            // only windup an enemy gets — behind-the-shoulder
-                            // is player grammar (orientation rule above). An
-                            // enemy windup rides a touch higher: reading down
-                            // the lane keeps YOUR pets' backs toward the lens.
-                            const mid = CAM_SCRATCH.mid.copy(a).lerp(b, 0.5);
-                            targetPos.copy(mid)
-                                .add(CAM_SCRATCH.tmp.copy(perp).multiplyScalar(variant === 1 ? -8.6 : 8.6))
-                                .setY(enemyActing ? (variant === 2 ? 5.2 : 4.4) : variant === 2 ? 4.4 : 3.6);
-                            targetLook.copy(mid).setY(1.2);
-                        } else {
-                            const lateral = CAM_SCRATCH.lateral.copy(perp).multiplyScalar(variant === 1 ? -2.6 : 2.6);
-                            targetPos.copy(a)
-                                .sub(CAM_SCRATCH.tmp.copy(dir).multiplyScalar(variant === 2 ? 7.6 : 6.8))
-                                .add(lateral)
-                                .setY(variant === 2 ? 3.7 : 3.0);
-                            targetLook.copy(b).setY(1.2);
+                    nextShot = `strike:${beat.index}:${variant}`;
+                    weight = shotWeight({ superMove: false, heavy, ranged, windup: false });
+                    if (!ranged && beat.meleeRoute) {
+                        const drive = showdownMeleeDrive(frac, rhythm);
+                        const runner = showdownRoutePoint(beat.meleeRoute, drive);
+                        const follow = [runner.x, a.y, runner.z] as const;
+                        bodies[0] = follow;
+                        flightProgress = drive;
+                        let nearHeight = 0;
+                        if (pairs && enemyActing) {
+                            const id = lineup.playerField.find(pet => pet !== victimId);
+                            const other = id ? slots.get(id)?.model : undefined;
+                            if (other) nearHeight = PET_WINDUP_BOUNDS[other.visualId]?.[0] ?? 0;
+                        }
+                        const shot = showdownRushCamera(actorPos, defender, follow, aspect, drive, nearHeight);
+                        framingWidth = shot.horiz;
+                        trackBodies = true;
+                        targetPos.set(...shot.position);
+                        targetLook.set(...shot.look);
+                        if (style) {
+                            const arc = Math.sin(Math.PI * drive);
+                            targetPos.y += style.flight ? arc * .98 : style.heavy ? -.51 * drive : -.32 * arc;
+                            targetLook.y += style.flight ? .44 * arc : style.strike === "skitter" ? -.19 * drive : 0;
                         }
                     } else {
-                        // Keep the same side of the action axis across the cut.
-                        const variant = v % 3;
-                        nextShot = `strike:${beat.index}:${variant}`;
-                        weight = shotWeight({ superMove: false, heavy, ranged, windup: false });
-                        // A heavy or lethal blow pushes the lens IN — but only
-                        // relatively. The old close numbers (3.2 side / 1.7 high)
-                        // were authored against a mid-sized pet; on a big species
-                        // they buried the lens in the body and the hit read as a
-                        // wall of texture. Heavy is now "closer than a normal
-                        // strike", not "inside the creature" — and the whole pair
-                        // has since been loosened again so even the tight beat
-                        // keeps the victim's full silhouette inside the frame.
-                        const sideDist = heavy ? 7.0 : 8.4;
-                        const height = heavy ? 2.8 : 3.2;
-                        targetPos.copy(b)
-                            .add(CAM_SCRATCH.tmp.copy(perp).multiplyScalar(variant === 1 ? -sideDist : sideDist))
-                            .add(CAM_SCRATCH.tmp2.copy(dir).multiplyScalar(variant === 2 ? -4.0 : -2.8))
-                            .setY(variant === 2 ? height + 0.7 : height);
-                        targetLook.copy(b).setY(1.05);
-                        if (ranged) {
-                            const mid = CAM_SCRATCH.mid.copy(a).lerp(b, 0.5);
-                            targetPos.copy(mid).add(CAM_SCRATCH.tmp.copy(perp).multiplyScalar(variant === 1 ? -9 : 9)).setY(4.2);
-                            targetLook.copy(mid).setY(1.2);
-                        }
+                        const phase = (frac - cutToLane) / Math.max(.01, rhythm.contactEnd - cutToLane);
+                        const paint = journey ? undefined : act?.paint;
+                        const shot = showdownExchangeCamera(actorPos, defender, aspect, phase, pairs, paint);
+                        targetPos.set(...shot.position);
+                        targetLook.set(...shot.look);
+                        if (paint) trackBodies = true;
                     }
                 }
-                // Once the impact pose releases, return to the arena master
-                // shot. Staying tight on the victim cropped the attacker as
-                // it bounded home, especially during Fast playback.
-                if (beat.event.delivery === "melee" && frac >= actionRhythm(beat.event).contactEnd) {
+                if (act?.protector && !beat.event.super && !journey && frac >= cutToLane &&
+                    frac < (ranged ? rhythm.recoverEnd : rhythm.contactEnd)) {
+                    const anchor = posRef.current.get(act.protector);
+                    const guard = slots.get(act.protector)?.model;
+                    if (anchor && guard && bodies.length === 2) {
+                        const d = showdownCoverPhase(frac, rhythm).distance;
+                        const at = [anchor[0] + (act.intercept?.x ?? 0) * d, anchor[1],
+                            anchor[2] + (act.intercept?.z ?? 0) * d] as const;
+                        const shot = showdownCoverCamera(bodies[0], bodies[1], at, aspect);
+                        bodies.push(at);
+                        coverFrame = { at, id: guard.visualId };
+                        trackBodies = true;
+                        targetLook.set(...shot.look);
+                        targetPos.set(...shot.position);
+                    }
+                }
+                // Return to the wide view once the impact releases so a
+                // bounding attacker stays in frame on its way home.
+                if ((beat.event.delivery === "melee" && frac >= rhythm.contactEnd)
+                    || (!beat.event.super && beat.event.delivery === "ranged" && frac >= rhythm.recoverEnd)) {
                     nextShot = `recover:${beat.index}`;
+                    trackBodies = false;
+                    framingWidth = 0;
                     cutOnChange = true;
                     targetPos.set(WIDE_POS[0], WIDE_POS[1], WIDE_POS[2]);
                     targetLook.set(WIDE_LOOK[0], WIDE_LOOK[1], WIDE_LOOK[2]);
@@ -1098,25 +1301,10 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
                 targetPos.copy(p).add(CAM_SCRATCH.tmp.set(7.2, 5.8, 7.2));
                 targetLook.copy(p).setY(2.1);
             }
-        } else if (!reduced && beat.event && beat.event.t === "end") {
-            // Orbit the survivor under the result panel — beatRef is never
-            // cleared, so this keeps turning behind the scrim.
-            // An animal that slipped away has left its spot empty.
-            const winners = beat.event.outcome === "win" || beat.event.slippedAway ? lineup.playerField : lineup.enemyField;
-            const focusId = winners[0];
-            const at = focusId ? posRef.current.get(focusId) : undefined;
-            if (at) {
-                const p = CAM_SCRATCH.a.set(at[0], at[1], at[2]);
-                bodies.push([p.x, p.y, p.z]);
-                nextShot = "end";
-                const th = (now - beat.startedAt) * 0.00045;
-                targetPos.copy(p).add(CAM_SCRATCH.tmp.set(Math.sin(th) * 7.4, 3.6, Math.cos(th) * 7.4));
-                targetLook.copy(p).setY(1.15);
-            }
         }
         // Idle drift: a slow broadcast-crane sway so the wide shot never sits
         // dead still between actions.
-        if (!reduced && (!beat.event || beat.event.t === "roundStart" || beat.event.t === "roundEnd")) {
+        if (!reduced && nextShot === "wide" && (!beat.event || beat.event.t === "roundStart" || beat.event.t === "roundEnd")) {
             targetPos.x += Math.sin(now * 0.00013) * 1.1;
             targetPos.y += Math.sin(now * 0.00009 + 1.7) * 0.35;
         }
@@ -1134,13 +1322,20 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
         // measured, and the lens dollies straight out along its own view vector
         // until that radius fits the tighter frame axis — so the authored angle
         // survives untouched and only the distance changes.
-        const aspect = size.width / Math.max(1, size.height);
         const portrait = showdownPortraitComposition(aspect);
-        if (nextShot === "wide" || nextShot.startsWith("recover:")) {
-            if (journey) {
-                targetPos.set(...journeyOrderCamera);
-                targetLook.set(0,1,0);
-            } else targetPos.lerp(CAM_PORTRAIT_POS, portrait);
+        const overview = nextShot === "wide" || nextShot.startsWith("recover:");
+        // A guard can begin on the first frame after a seal. Return to
+        // the whole field before its shield goes up on the opposite lane.
+        if (overview && shotKey.current.startsWith("switch:")) cutOnChange = true;
+        if (overview && journey) {
+            targetPos.set(...journeyOrderCamera);
+            targetLook.set(0, 1, 0);
+        } else if (pairs && !wildBinding && overview) {
+            const shot = showdownPairOverview(aspect, !framedCommands);
+            targetPos.set(...shot.position);
+            targetLook.set(...shot.look);
+        } else if (overview) {
+            targetPos.lerp(CAM_PORTRAIT_POS, portrait);
         }
         const view = CAM_SCRATCH.view.copy(targetPos).sub(targetLook);
         if (view.lengthSq() < 0.01) view.set(0, 2, 6);
@@ -1151,11 +1346,15 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
             weight,
             journey ? Infinity : undefined,
         );
-        const horiz = Math.max(extent.horiz, nextShot === "wide" ? BOARD_RADIUS : 0);
+        const horiz = Math.max(extent.horiz, framingWidth, nextShot === "wide" ? BOARD_RADIUS : 0);
         // The lens itself is responsive: a narrow viewport opens it rather than
         // trying to buy horizontal coverage with distance alone, which on a
         // phone would push the camera through the backdrop wall.
-        const baseFov = showdownFov(aspect);
+        // Reserve the full lane for a crossing charge even if one side has
+        // three pets or a fighter has left the field.
+        const groupFrame = pairs || (trackBodies && hasPartners);
+        const openLens = !journey && groupFrame && !wildBinding && (overview || nextShot.startsWith("strike:"));
+        const baseFov = signatureFov ?? (openLens ? showdownPairFieldFov(aspect, overview) : showdownFov(aspect));
         const lensDuration = Math.max(1, fx.lensUntil - fx.lensStartedAt);
         const lensProgress = Math.max(0, Math.min(1, (now - fx.lensStartedAt) / lensDuration));
         const lensPunch = !reduced && now < fx.lensUntil
@@ -1165,29 +1364,7 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
         // a clean settle. It is lensing—not another positional shake—so heavy
         // hits gain scale without making the target unreadable.
         const fov = baseFov + lensPunch;
-        const needed = fitDistance(horiz, extent.vert, fov, aspect);
-        if (camera instanceof THREE.PerspectiveCamera) {
-            const lens = nextShot === 'wide' || nextShot.startsWith('recover:') ? orderLens?.current : undefined;
-            // At the arena wall widen the lens instead of cropping the ends of a long cast.
-            const zoom = lens?.zoom ?? (journey && needed > 0 ? Math.min(1, (18-targetLook.length())/needed) : 1);
-            if (Math.abs(camera.fov - fov) > 0.01 || camera.zoom !== zoom) {
-                camera.zoom = zoom;
-                camera.fov = fov;
-                camera.updateProjectionMatrix();
-            }
-            // Arena already reserves the command deck's height. On phones,
-            // lower its optical centre slightly to clear the overhead HUD
-            // controls. All world effects share this lens shift with the pets.
-            // Replays have the full height between team panels, so center the action.
-            // Other modes retain their original portrait command framing.
-            const offsetY = lens?.offsetY ?? (journey && orderLens ? 0 : framedCommands
-                ? size.width <= 650 ? -Math.round(size.height * .12) : 0
-                : recordedReplay ? 0 : Math.round(size.height * SHOWDOWN_PORTRAIT_FRAMING.opticalShift * portrait));
-            const offsetX = lens?.offsetX ?? 0;
-            if ((offsetX || offsetY) && (!camera.view?.enabled || camera.view.offsetX !== offsetX || camera.view.offsetY !== offsetY || camera.view.fullWidth !== size.width || camera.view.fullHeight !== size.height)) {
-                camera.setViewOffset(size.width, size.height, offsetX, offsetY, size.width, size.height);
-            } else if (!offsetX && !offsetY && camera.view?.enabled) camera.clearViewOffset();
-        }
+        const needed = fitDistance(horiz, Math.max(wardHeight, extent.vert), fov, aspect);
         if (view.length() < needed) {
             targetPos.copy(targetLook).add(CAM_SCRATCH.tmp.copy(viewDir).multiplyScalar(needed));
         }
@@ -1217,7 +1394,7 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
             }
         }
         // Containment: never below the floor, never outside the arena shell
-        // (floor radius 14, backdrop wall at 19, night cap at y 16.4). Raised
+        // (floor radius 14, backdrop wall at 19). Raised
         // from 13, then 16.5, alongside the framing floors above — a pushed-back
         // shot has to be allowed to actually reach its new distance or the clamp
         // undoes the fix. 18 keeps the lens inside the backdrop cylinder even at
@@ -1236,15 +1413,21 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
         }
         // Apply a cut only after fitting and containment. Cutting to the raw
         // authored angle exposed a cropped frame, followed by a corrective zoom.
-        if (nextShot !== shotKey.current) {
-            shotKey.current = nextShot;
-            if (cutOnChange) {
-                pos.current.copy(targetPos);
-                look.current.copy(targetLook);
-            }
+        const fittingOrders = pairs && framedCommands && overview && !wildBinding;
+        if (trackBodies || fittingOrders || (cutOnChange && nextShot !== shotKey.current)) {
+            pos.current.copy(targetPos);
+            look.current.copy(targetLook);
+        } else {
+            pos.current.lerp(targetPos, showdownCameraBlend(delta, 3.4));
+            look.current.lerp(targetLook, showdownCameraBlend(delta, 4.7));
         }
-        pos.current.lerp(targetPos, showdownCameraBlend(delta, 3.4));
-        look.current.lerp(targetLook, showdownCameraBlend(delta, 4.7));
+        // React can deliver the verdict a frame before the lens cuts.
+        // Mirror just the visible plates in the same frame as the reversal.
+        if (nextShot !== shotKey.current) {
+            hud.current?.toggleAttribute("data-facing-winners",
+                nextShot === "end" && pos.current.z < look.current.z && lineup.playerField.length > 1);
+        }
+        shotKey.current = nextShot;
         camera.position.copy(pos.current);
         // Impact shake — decaying, deterministic-feel sin mix.
         if (now < fx.shakeUntil) {
@@ -1254,7 +1437,56 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
             camera.position.y += Math.sin(now * 0.117 + 2.1) * amp * 0.7;
         }
         camera.lookAt(look.current);
-    });
+        if (camera instanceof THREE.PerspectiveCamera) {
+            let orders;
+            if (fittingOrders) {
+                const band = { upper: 0, lower: 0, left: 0, right: 0 };
+                for (const side of [lineup.playerField, lineup.enemyField]) for (const id of side) {
+                    const at = posRef.current.get(id);
+                    const form = slots.get(id)?.model?.visualId;
+                    if (at && form) showdownPairCommandExtent(band, targetPos, targetLook, baseFov, at, form, fx.arrivalLift.get(id));
+                }
+                orders = showdownPairCommandFrame(aspect, size.height, headerHeight.current, band);
+            }
+            let rush: ReturnType<typeof showdownRushFrame> | undefined;
+            if (trackBodies && beat.event?.t === "action") {
+                const actor = slots.get(beat.event.actorId)?.model;
+                const targetId = showdownActionTargetId(beat.event);
+                const defender = targetId && slots.get(targetId)?.model;
+                if (actor && defender) {
+                    rush = showdownRushFrame(targetPos, targetLook, bodies[0], bodies[1],
+                        actor.visualId, defender.visualId, aspect, baseFov, coverFrame, flightProgress);
+                }
+            }
+            const lens = overview ? orderLens?.current : undefined;
+            // The road party uses a different formation and reserves the two portrait banks.
+            const zoom = lens?.zoom ?? orders?.zoom ?? rush?.zoom ??
+                (wardHeight ? Math.min(1, targetPos.distanceTo(targetLook) / needed)
+                    : journey && needed > 0 ? Math.min(1, (18 - targetLook.length()) / needed) : 1);
+            if (Math.abs(camera.fov - fov) > 0.01 || camera.zoom !== zoom) {
+                camera.fov = fov;
+                camera.zoom = zoom;
+                camera.updateProjectionMatrix();
+            }
+            // The models, their ground marks and effects share the same projection.
+            const offsetX = lens?.offsetX ?? (orders?.offsetX ?? rush?.offsetX ?? 0) * size.width;
+            // Playback has no order tray. Lifting the stage for one would put
+            // the last defender behind the clock and speed controls.
+            let offsetY = lens?.offsetY ?? orders?.offsetY ?? (journey && orderLens ? 0 : framedCommands
+                ? size.width <= 650 ? -Math.round(size.height * (pairs ? .16 : .12)) : 0
+                : recordedReplay ? 0 : Math.round(size.height * (wildBinding ? SHOWDOWN_PORTRAIT_FRAMING.opticalShift : -.02) * portrait));
+            if (!lens && !customPlace && !wildBinding) {
+                const inset = showdownSkyInset(camera.position, look.current, camera.fov, zoom, orders || wardHeight ? ARENA_CEILING : undefined);
+                offsetY = Math.max(offsetY, inset * size.height);
+            }
+            if ((offsetX || offsetY) && (!camera.view?.enabled || camera.view.offsetX !== offsetX || camera.view.offsetY !== offsetY || camera.view.fullWidth !== size.width || camera.view.fullHeight !== size.height)) {
+                camera.setViewOffset(size.width, size.height, offsetX, offsetY, size.width, size.height);
+            } else if (!offsetX && !offsetY && camera.view?.enabled) camera.clearViewOffset();
+        }
+        // Publish the cut before the fighters (-4) project their facing, even
+        // when a model or its replacement mounted after the camera.
+        camera.updateMatrixWorld();
+    }, -5);
     return null;
 }
 
@@ -1271,18 +1503,47 @@ function ArrivalReady({ id, notify }: { id: string; notify: (id: string) => void
     return null;
 }
 
+// Request paint and geometry together. FileLoader can then share one
+// response, even on a cold connection without a cached model.
+function recoverBattleRig(model: PetCombatModelConfig) {
+    const next = alternateBattleModel(model);
+    if (next) {
+        const url = paintedPetUrl(next.url);
+        useGLTF.preload(url);
+        void preloadPetGlbAtlas(url);
+    }
+    return next;
+}
+
 /** Calibrates cast origins from outside the reviewed pet renderer. It sits
  * before the model so its frame hook sees each new rig before the mixer does. */
 function PetMouthCalibration({ model }: { model: PetCombatModelConfig }) {
     const ref = useRef<THREE.Group>(null);
-    useFrame(() => { if (ref.current?.parent) calibratePetMouth(ref.current.parent, model.yawOffset, model.visualId); });
+    useFrame(() => { if (ref.current?.parent) calibratePetMouth(ref.current.parent, model.yawOffset, model.visualId); }, -3);
     return <group ref={ref} />;
 }
 
 /** Measures the posed model so its shields can enclose all of it. */
-function PetWardMeasure({ actorId }: { actorId: string }) {
+function PetWardMeasure({ actorId, onPose, prepareReserve }: {
+    actorId: string;
+    prepareReserve: boolean;
+    onPose: (pivot: THREE.Object3D | null, pads: PetFootPad[]) => void;
+}) {
     const ref = useRef<THREE.Group>(null);
-    useFrame(() => { if (ref.current?.parent) measurePetWard(actorId, ref.current.parent); });
+    const carrier = useRef<{ body: THREE.Object3D; pivot: THREE.Object3D | null; pads: PetFootPad[]; prepared: boolean } | null>(null);
+    useFrame(({ gl }) => {
+        const cast = ref.current?.parent;
+        if (!cast) return;
+        measurePetWard(actorId, cast);
+        if (carrier.current?.body !== cast) {
+            carrier.current = { body: cast, pivot: cast.getObjectByName("root") ?? null, pads: collectPetFootPads(cast), prepared: false };
+        }
+        if (prepareReserve && !carrier.current.prepared) {
+            prepareShowdownReserve(gl, cast);
+            carrier.current.prepared = true;
+        }
+        onPose(carrier.current.pivot, carrier.current.pads);
+    }, -1);
     useEffect(() => {
         const cast = ref.current?.parent;
         return () => { if (cast) releasePetWard(actorId, cast); };
@@ -1290,9 +1551,10 @@ function PetWardMeasure({ actorId }: { actorId: string }) {
     return <group ref={ref} />;
 }
 
-function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victorious, introActive, journeyArrival, onArrival, beatRef, fxRef, posRef, radii, benchedRef, restingTargetId, popups, highlight, targetable, quality, reduced, wildBinding, onPick, onHover }: {
+function ShowdownFighter({ info, pact, incoming, displayHp, ko, guarding, statuses, victorious, introActive, journeyArrival, onArrival, onLanded, beatRef, fxRef, posRef, radii, benchedRef, restingTargetId, popups, highlight, targetable, quality, reduced, speed, wild, wildBinding, onPick, onHover }: {
     info: FighterSlotInfo;
     pact: boolean;
+    incoming: boolean;
     displayHp: number;
     ko: boolean;
     guarding: boolean;
@@ -1301,6 +1563,7 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
     introActive: boolean;
     journeyArrival?: boolean;
     onArrival?: (id: string) => void;
+    onLanded?: (id: string) => void;
     beatRef: React.MutableRefObject<SceneBeat>;
     fxRef: React.MutableRefObject<SceneFx>;
     /** petId → assigned home position (field slot or bench row). A pet with no
@@ -1320,6 +1583,8 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
     /** One battle-selected preset owns model materials, identity VFX, and lights. */
     quality: PetVisualQualityConfig;
     reduced: boolean;
+    speed: number;
+    wild: boolean;
     wildBinding?: WildBindingCinematic | null;
     onPick: (petId: string) => void;
     onHover: (petId: string | null) => void;
@@ -1328,33 +1593,59 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
     const impactRing = useRef<THREE.Mesh>(null);
     const impactMat = useRef<THREE.MeshBasicMaterial>(null);
     const guardBubble = useRef<THREE.Mesh>(null);
-    const guardMat = useRef<THREE.MeshBasicMaterial>(null);
+    const tint = ELEMENT_TINT[info.view.element] ?? ELEMENT_TINT.None;
+    const guard = useMemo(() => createGuardSurface(tint), [tint]);
     const reticle = useRef<THREE.Mesh>(null);
     const selRing = useRef<THREE.Mesh>(null);
+    const teamRing = useRef<THREE.Mesh>(null);
+    const shadow = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null);
     const hitBox = useRef<THREE.Mesh>(null);
     /** Where this fighter currently stands — switches hold a fixed field mark. */
     const standing = useRef<[number, number, number] | null>(null);
+    const reposition = useRef<{ x: number; z: number; distance: number; elapsed: number; retreat: boolean } | null>(null);
+    const evade = useRef<{ at: number; path: ReturnType<typeof showdownDodgeLanding> } | null>(null);
+    const fallbackInk = useRef<THREE.MeshBasicMaterial>(null);
+    const fallbackPlane = useRef<THREE.Mesh>(null);
+    const fallbackSocket = useRef<THREE.Object3D>(null);
     /** Hit-stop-aware presentation clock fed to the skeletal mixer. */
     const timeline = useRef(0);
-    const cardPresence = useRef<PetCardPresence>({ present: !ko });
-    const cardGone = useRef(false);
+    const cardPresence = useRef<ShowdownPresence>({ present: !ko });
+    const cardGone = useRef(ko);
+    const sealReady = useRef(false);
+    const landed = useRef(false);
+    const [lateRig, setLateRig] = useState(false);
+    const settleSeal = useCallback(() => { sealReady.current = true; }, []);
+    const opponent = info.side === "enemy" ? wild ? "wild" : "trained" : undefined;
     /** Opening pet entrance begins once the VS card clears. */
     const entranceAt = useRef<number | null>(null);
-    /** When this pet went down (0 = standing) and the beat it fell on, which
-     *  together decide when the body withdraws from the field. */
-    const koAt = useRef(0);
-    const koBeat = useRef(-1);
-    /** When the withdrawal itself started (0 = not yet). */
-    const koSinkAt = useRef(0);
-    /** False until the first frame, so a match resumed with a pet already down
-     *  starts withdrawn instead of replaying an exit it never earned. */
-    const mounted = useRef(false);
-    const [modelFailed, setModelFailed] = useState(false);
+    // An unavailable primary mesh still has its own fully rigged battle
+    // model. Remount once for that URL before using its baked poses.
+    const [failed, setFailed] = useState<{ source?: string; next: PetCombatModelConfig | null }>();
+    const rig = failed && failed.source === info.model?.url ? failed.next : info.model;
     const modelCalibration = useMemo(
         () => info.model ? petDuelModelCalibration(info.model) : null,
         [info.model],
     );
     const rarityScale = showdownRarityScale(info.view.rarity);
+    const shadowOpacity = ko ? .14 : (modelCalibration?.shadowOpacity ?? .34) + .16;
+    const shadowPoint = useMemo(() => new THREE.Vector3(), []);
+    const projectPads = useMemo(() => createPetPadProjection(), []);
+    const updateShadow = useCallback((pivot: THREE.Object3D | null, pads: PetFootPad[]) => {
+        const mark = shadow.current;
+        if (!mark || !group.current?.visible) return;
+        // The formation slot stays home. The shadow follows the body in XZ
+        // but never leaves the floor during a leap, switch or withdrawal.
+        mark.position.y = (FLOOR_Y + .018 - group.current.position.y) / group.current.scale.y;
+        const height = pivot ? pivot.getWorldPosition(shadowPoint).y - FLOOR_Y : 0;
+        if (pivot) {
+            const axis = pivot.matrixWorld.elements;
+            mark.rotation.z = Math.atan2(axis[8], axis[10]) - (info.model?.yawOffset ?? 0);
+        }
+        const airborne = THREE.MathUtils.smoothstep(height, .015, .8);
+        const uniforms = mark.material.uniforms;
+        uniforms.strength.value = shadowOpacity * (1 - .63 * airborne);
+        uniforms.aspect.value = projectPads(pads, mark, uniforms.pads.value);
+    }, [info.model, projectPads, shadowOpacity, shadowPoint]);
     // Species performance identity (pet-hero-moves): the stalk idles, charger
     // drives and dragon looms authored for the coliseum were NEVER wired into
     // Showdown — every pet fell to the EMPTY_POSE generic. The base style
@@ -1381,23 +1672,48 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
         faceX: showdownLaneFacing(info.side)[0],
         faceZ: showdownLaneFacing(info.side)[1],
         lockTargetFacing: true,
+        turnRate: 10,
+        maxTurnPerFrame: Math.PI / 12,
         statuses: [],
         signature,
     });
     const statusKinds = useMemo(() => statuses.map(status => status.kind), [statuses]);
     const recallScene = usePetRecallController();
     const [failedSprite, setFailedSprite] = useState<string>();
-    const sprite = failedSprite === info.art.sprite ? info.art.fallback : info.art.sprite;
+    const [failedAtlas, setFailedAtlas] = useState<string>();
+    // A stalled model can outlast the VS card. Give only that fighter its
+    // own animated poses until Suspense swaps in the loaded skeleton.
+    useEffect(() => {
+        if (introActive || !onLanded || !rig) return;
+        const timer = window.setTimeout(() => {
+            if (!sealReady.current) setLateRig(true);
+        }, 1200);
+        return () => window.clearTimeout(timer);
+    }, [introActive, onLanded, rig]);
+    const needsSheet = !rig || lateRig;
+    const sheet = needsSheet && info.model ? warfrontImpostorAtlasUrl(info.model.url) : null;
+    const atlas = sheet === failedAtlas ? null : sheet;
+    const sprite = atlas ?? (failedSprite === info.art.sprite ? info.art.fallback : info.art.sprite);
     const fallbackTexture = useMemo(() => {
-        if (info.model && !modelFailed) return null;
+        if (!needsSheet) return null;
         const t = new THREE.TextureLoader().load(sprite, undefined, undefined, () => {
-            if (sprite !== info.art.fallback) setFailedSprite(sprite);
+            if (atlas) setFailedAtlas(atlas);
+            else if (sprite !== info.art.fallback) setFailedSprite(sprite);
         });
         t.colorSpace = THREE.SRGBColorSpace;
+        if (atlas) {
+            t.generateMipmaps = false;
+            t.minFilter = THREE.LinearFilter;
+            t.repeat.set(.25, .25);
+            t.offset.y = .75;
+        }
         return t;
-    }, [info.model, modelFailed, sprite, info.art.fallback]);
+    }, [needsSheet, atlas, sprite, info.art.fallback]);
     useEffect(() => () => fallbackTexture?.dispose(), [fallbackTexture]);
 
+    // A fighter writes the beat (-4), the mount identifies its skin (-3),
+    // the pose mixer advances (-2), then travel (-1) and paint (0) sample it.
+    // Suspense can mount any of these components after their siblings.
     useFrame((_, delta) => {
         const f = frame.current;
         if (recallScene?.snapshot()) return;
@@ -1411,7 +1727,10 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
         if (!standing.current) standing.current = [home[0], home[1], home[2]];
         const stand = standing.current;
         let walkX = 0, walkZ = 0, walking = false;
-        const walkSpeed = 7.2;
+        // Preserve the last planted heading when the final target disappears.
+        f.freezeFacing = ko || victorious;
+        const actorScale = (modelCalibration?.modelScale ?? 1) * rarityScale;
+        f.crossing = undefined;
         const switchMotion = beat.switches?.get(info.view.id);
         const switchFraction = switchMotion ? showdownBeatProgress(beat, now) : 0;
         let switchScale = 1, switchLift = 0, switchHidden = false;
@@ -1445,21 +1764,32 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
                 const dx = home[0] - stand[0];
                 const dz = home[2] - stand[2];
                 const dist = Math.hypot(dx, dz);
-                if (dist > 0.06) {
+                const prior = reposition.current;
+                const route = prior?.x === home[0] && prior.z === home[2] ? prior : null;
+                if (!reduced && dist > 0 && (route || dist > .06)) {
                     walking = true;
-                    const step = Math.min(dist, delta * 7.2);
+                    const shift = route ?? {
+                        x: home[0], z: home[2], distance: dist, elapsed: 0,
+                        retreat: dx * f.faceX + dz * f.faceZ < 0,
+                    };
+                    reposition.current = shift;
+                    shift.elapsed += delta;
+                    const left = shift.distance * (1 - formationProgress(shift.distance, shift.elapsed));
                     walkX = dx / dist; walkZ = dz / dist;
-                    stand[0] += walkX * step;
-                    stand[2] += walkZ * step;
+                    stand[0] = home[0] - walkX * left;
+                    stand[2] = home[2] - walkZ * left;
                 } else {
                     stand[0] = home[0]; stand[2] = home[2];
                 }
             }
         }
+        if (!walking) reposition.current = null;
         let px = stand[0], pz = stand[2];
         let py = home[1];
         const laneFacing = showdownLaneFacing(info.side);
-        const restingTarget = restingTargetId ? posRef.current.get(restingTargetId) : undefined;
+        const watchId = showdownFocusId(info.view.id, info.side, restingTargetId,
+            !reduced && beat.event?.t === "action" ? beat.event : undefined);
+        const restingTarget = watchId ? posRef.current.get(watchId) : undefined;
         let [faceX, faceZ] = restingTarget
             ? resolveOpponentFacing(stand[0], stand[2], restingTarget[0], restingTarget[2], laneFacing[0], laneFacing[1])
             : laneFacing;
@@ -1467,46 +1797,23 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
         f.speed = 0;
         f.casting = false;
         f.attackPhaseProgress = undefined;
+        f.attackTravel = undefined;
+        f.attackCurve = undefined;
+        f.dodgeProgress = undefined;
+        f.talonReach = 0;
+        f.plantedStrike = false;
+        f.fistReach = 0;
+        f.billOpen = 0;
 
-        // KO WITHDRAWAL. The fallen body holds where it dropped through the
-        // fall and the KO ritual — that beat is the point — and then LEAVES.
-        // Player pets return to their Beast Seal after the fallen pose holds.
-        // Opponent withdrawal keeps its existing floor exit.
-        if (ko) {
-            if (!koAt.current) {
-                koAt.current = now;
-                koBeat.current = beat.index;
-                // Already down when this fighter first mounted (a resumed
-                // match): start withdrawn — there is no ritual to honour.
-                if (!mounted.current) koSinkAt.current = now - KO_SINK_MS;
-            }
-            // The exit is keyed off the ARENA MOVING ON — the beat this pet
-            // died on giving way to the next — so it lands on the same cadence
-            // at every playback speed instead of a wall-clock guess. The
-            // ceiling covers the case where the queue drains to a stop and
-            // waits on your orders: the body still leaves before you command.
-            if (!koSinkAt.current && (beat.index !== koBeat.current || now - koAt.current > KO_MAX_HOLD_MS)) {
-                koSinkAt.current = now;
-            }
-        } else if (koAt.current) {
-            koAt.current = 0;
-            koSinkAt.current = 0;
-            koBeat.current = -1;
-            cardGone.current = false;
-        }
-        mounted.current = true;
-        const koSink = koSinkAt.current
-            ? Math.max(0, Math.min(1, (now - koSinkAt.current) / KO_SINK_MS))
-            : 0;
-        const withdrawn = koSink >= 1;
+        // Leave the actor at the floor through impact, settling and recall.
+        if (!ko) cardGone.current = false;
 
         // A reserve parked at its off-stage tunnel is not drawn. During a
         // switch, only the companion currently being sealed or released is
         // visible; neither one walks to a different slot.
         if (group.current) {
-            // Only a replaced companion is both down and benched, and it has left.
-            const visibleForSwitch = switchMotion ? !switchHidden : !benchedRef.current.has(info.view.id) || walking;
-            group.current.visible = visibleForSwitch && (info.side === 'player' ? !cardGone.current : !withdrawn);
+            const visibleForSwitch = switchMotion ? !switchHidden : !benchedRef.current.has(info.view.id) || walking || (ko && !pact);
+            group.current.visible = visibleForSwitch && !cardGone.current;
         }
 
         // Hit-stop-aware presentation clock: skeletal time crawls during the
@@ -1514,12 +1821,11 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
         const presentationScale = now < fx.hitStopUntil ? 0.06 : now < fx.slowUntil ? fx.slowScale : 1;
         timeline.current += delta * presentationScale;
         f.timeline = timeline.current;
-        cardPresence.current.present = !koSinkAt.current;
-        cardPresence.current.timeline = f.timeline;
+        advanceShowdownPresence(cardPresence.current, ko, now, beat.index, f.timeline, delta, speed);
         f.contactPose = true;
         f.performanceVariant = performanceVariant;
         f.signature = signature;
-        if (journeyArrival === false) {
+        if (journeyArrival === false || (reduced && !pact)) {
             f.entranceProgress = 1;
         } else if (journeyArrival || !introActive) {
             if (entranceAt.current === null) entranceAt.current = timeline.current;
@@ -1528,11 +1834,38 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
             entranceAt.current = null;
             f.entranceProgress = undefined;
         }
+        // A late model can finish its seal after the landing animation.
+        // Report the first planted frame only when both have completed.
+        if (onLanded && !landed.current && sealReady.current && f.entranceProgress === 1 && (!fallbackPlane.current || fallbackTexture?.image)) {
+            landed.current = true;
+            onLanded(info.view.id);
+        }
+        // Reserve the opening arc while the intro is up. The camera runs
+        // before each fighter, so it has room for the first visible pose.
+        if (!pact && rig && f.entranceProgress !== 1) {
+            const height = rig.targetHeight * (modelCalibration?.modelScale ?? 1) * rarityScale;
+            fx.arrivalLift.set(info.view.id, showdownArrivalClearance(signature, height, f.entranceProgress ?? 0));
+        } else if (fx.arrivalLift.size) {
+            fx.arrivalLift.delete(info.view.id);
+        }
         const beatFraction = showdownBeatProgress(beat, now);
+        // Keep one cast origin throughout the attack. A rig that finished
+        // decoding mid-strike takes over on recovery, with its pose already running.
+        if (lateRig && sealReady.current && (beat.event?.t !== "action" || beatFraction >= .96)) {
+            setLateRig(false);
+        }
+        if (!reduced && beat.meleeRoute?.detoured && beat.event?.t === "action"
+            && watchId === beat.event.actorId && showdownActionTargetId(beat.event) === info.view.id) {
+            // Follow the attacker around the obstacle so the two muzzles
+            // face the same point when the impact effect fires.
+            const drive = showdownMeleeDrive(beatFraction, actionRhythm(beat.event));
+            const runner = showdownRoutePoint(beat.meleeRoute, drive);
+            [faceX, faceZ] = resolveOpponentFacing(stand[0], stand[2], runner.x, runner.z, laneFacing[0], laneFacing[1]);
+        }
 
         const lastHit = fx.hitAt.get(info.view.id) ?? 0;
         const wallSinceHit = now - lastHit;
-        const reactionAge = showdownReactionAge(now, lastHit, fx.hitStopUntil);
+        const reactionAge = showdownReactionAge(now, lastHit, fx.reactionHold.get(info.view.id) ?? 0);
         const lastDodge = fx.dodgeAt.get(info.view.id) ?? 0;
         const dodgeAge = now - lastDodge;
 
@@ -1543,17 +1876,19 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
         } else if (beat.event && beat.event.t === "action" && beat.event.actorId === info.view.id) {
             const ev = beat.event as ActionEvent;
             const frac = beatFraction;
-            if (ev.moveKind === "guard") {
+            if (ev.moveKind === "guard" || ev.moveKind === "cover") {
                 // Guard and Rest used to leave every pet in its ordinary idle.
                 // The model layer now gives both actions a rig-safe full-body
                 // performance, so utility turns remain as alive as attacks.
                 f.motion = frac < 0.88 ? "guard" : "idle";
+                if (f.motion === "guard") f.attackPhaseProgress = frac / .88;
                 f.moveStyle = baseStyle;
                 f.moveName = ev.moveName;
                 f.moveKind = ev.moveKind;
                 f.attackPace = undefined;
             } else if (ev.moveKind === "rest") {
                 f.motion = frac < 0.88 ? "rest" : "idle";
+                if (f.motion === "rest") f.attackPhaseProgress = frac / .88;
                 f.moveStyle = baseStyle;
                 f.moveName = ev.moveName;
                 f.moveKind = ev.moveKind;
@@ -1574,7 +1909,8 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
                 f.moveName = ev.moveName;
                 f.moveKind = ev.moveKind;
                 const rhythm = actionRhythm(ev);
-                f.attackPhaseProgress = showdownAttackPhase(frac, rhythm, ev.delivery === "melee");
+                f.attackPhaseProgress = showdownAttackPhase(frac, rhythm, ev.delivery === "melee",
+                    ev.super && ev.delivery === "ranged" ? ev.element : undefined);
                 // Attack take pacing and pose windows use the same weight-aware
                 // phrase as contact side effects and travel VFX.
                 f.attackPace = rhythm.attackPace;
@@ -1585,19 +1921,43 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
                     const dz = targetPos[2] - stand[2];
                     const len = Math.hypot(dx, dz) || 1;
                     faceX = dx / len; faceZ = dz / len;
-                    if (ev.delivery === "melee") {
+                    const talons = info.model?.profile === "avian" && usesPetTalons(info.model.visualId, ev);
+                    if (beat.presentation?.arena?.paint === "tentacle") {
+                        // The arm, followed by a crest of water, crosses the lane.
+                        // The animal's mantle and seven supporting arms stay home.
+                        f.plantedStrike = true;
+                        f.motion = frac < rhythm.windupStart ? "idle" : frac < rhythm.contact ? "windup"
+                            : frac < rhythm.contactEnd ? "strike" : frac < rhythm.recoverEnd ? "recover" : "idle";
+                        f.fistReach = THREE.MathUtils.smoothstep(frac, rhythm.dashStart - .06, rhythm.dashStart + .093)
+                            * (1 - THREE.MathUtils.smoothstep(frac, rhythm.contact, rhythm.recoverEnd));
+                        if (f.motion === "windup") f.attackPhaseProgress = THREE.MathUtils.clamp(
+                            (frac - rhythm.windupStart) / (rhythm.contact - rhythm.windupStart), 0, 1);
+                    } else if (ev.delivery === "melee") {
+                        const radius = radii.get(info.view.id) ?? .82;
                         // Species-sized contact: compact pets close farther;
                         // legendary bodies stop earlier. The same radii place the
                         // VFX burst, so body and light agree on where impact is.
                         const contact = showdownMeleeContact(
                             stand[0], stand[2], targetPos[0], targetPos[2],
-                            radii.get(info.view.id) ?? 0.82,
+                            radius,
                             radii.get(targetId) ?? 0.82,
-                            signature.strikeDrive,
+                            signature.strikeDrive, showdownStrikeExtension(info.model?.visualId, radius, talons),
                         );
                         const drive = showdownMeleeDrive(frac, rhythm);
-                        if (frac >= rhythm.contactEnd && frac <= rhythm.recoverEnd) {
-                            py += showdownRecoveryLift(f.attackPhaseProgress, info.model?.profile ?? "quadruped", beat.meleeRoute?.length ?? contact.travel);
+                        if (info.model && usesPetFist(info.model.visualId, ev)) {
+                            f.fistReach = THREE.MathUtils.smoothstep(drive, .08, .93);
+                        }
+                        if (talons) {
+                            f.talonReach = THREE.MathUtils.smoothstep(drive, .1, .94);
+                        }
+                        const travel = beat.meleeRoute?.length ?? contact.travel;
+                        // The skeleton computes its own lift and foot targets.
+                        // Undo the presentation scale outside PetModel3D here.
+                        f.attackTravel = travel / actorScale;
+                        if (!rig && !atlas && ((frac >= rhythm.dashStart && frac < rhythm.contact)
+                            || (frac >= rhythm.contactEnd && frac < rhythm.recoverEnd))
+                            && !showdownCoiledStriker(info.model?.visualId)) {
+                            py += showdownRecoveryLift(f.attackPhaseProgress, info.model?.profile ?? "quadruped", travel);
                         }
                         px = stand[0] + faceX * contact.travel * drive;
                         pz = stand[2] + faceZ * contact.travel * drive;
@@ -1607,13 +1967,13 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
                             // start, then converge on the shared contact route.
                             px = point.x + (stand[0] - beat.meleeRoute.points[0].x) * (1 - drive);
                             pz = point.z + (stand[2] - beat.meleeRoute.points[0].z) * (1 - drive);
-                            if (beat.meleeRoute.detoured && frac >= rhythm.dashStart && frac < rhythm.contact) {
+                            if (beat.meleeRoute.detoured && travel > 0 && frac < rhythm.recoverEnd) {
+                                // Backstep along the same tangent on the way home.
+                                // The final segment points directly at the target.
                                 faceX = point.dx;
                                 faceZ = point.dz;
-                            } else if (beat.meleeRoute.detoured && frac >= rhythm.contact) {
-                                const targetDistance = Math.hypot(targetPos[0] - px, targetPos[2] - pz) || 1;
-                                faceX = (targetPos[0] - px) / targetDistance;
-                                faceZ = (targetPos[2] - pz) / targetDistance;
+                                const route = beat.meleeRoute;
+                                f.attackCurve = { length: travel, sample: at => showdownRoutePoint(route, at) };
                             }
                         }
                         f.motion = frac < rhythm.windupStart ? "idle"
@@ -1621,35 +1981,50 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
                             : frac < rhythm.contact ? "dash"
                             : frac < rhythm.contactEnd ? "strike"
                             : frac < rhythm.recoverEnd ? "recover" : "idle";
-                        if (f.motion === "dash") { f.moving = true; f.speed = 9; f.moveX = faceX; f.moveZ = faceZ; }
+                        if (f.motion === "dash" && travel > 0) {
+                            f.moving = true;
+                            f.moveX = faceX;
+                            f.moveZ = faceZ;
+                            const previous = showdownMeleeDrive(frac - .005, rhythm);
+                            f.speed = (drive - previous) * travel / (.005 * beat.durationMs / 1000);
+                        }
                     } else {
-                        f.motion = frac < rhythm.windupStart ? "idle"
+                        if (talons) f.talonReach = showdownTalonCastReach(frac, rhythm);
+                        if (info.model && usesPetBill(info.model.visualId, ev)) {
+                            f.billOpen = showdownCastExtension(frac, rhythm);
+                        }
+                        if (info.model && usesPetFist(info.model.visualId, ev)) {
+                            f.fistReach = showdownFistExtension(frac, rhythm);
+                        }
+                        f.motion = frac < showdownCastGather(rhythm) ? "idle"
                             : frac < showdownCastRelease(rhythm) ? "windup"
                             : frac < rhythm.contactEnd ? "strike"
                             : frac < rhythm.recoverEnd ? "recover" : "idle";
                         // Keep the dedicated cast take alive through release and
                         // recovery so it cannot snap back to the melee bank on
                         // the exact impact frame.
-                        f.casting = frac < rhythm.recoverEnd;
+                        f.casting = f.motion !== "idle";
                     }
                 } else {
-                    f.motion = frac < rhythm.windupStart ? "idle"
+                    f.motion = frac < (ev.delivery === "melee" ? rhythm.windupStart : showdownCastGather(rhythm)) ? "idle"
                         : frac < (ev.delivery === "melee" ? rhythm.contact : showdownCastRelease(rhythm)) ? "windup"
                         : frac < rhythm.contactEnd ? "strike"
                         : frac < rhythm.recoverEnd ? "recover" : "idle";
-                    f.casting = ev.delivery !== "melee" && frac < rhythm.recoverEnd;
+                    f.casting = ev.delivery !== "melee" && f.motion !== "idle";
                 }
             }
         } else if (switchMotion && !ko) {
+            // The summoning seal supplies the light. Starting a cast here
+            // pitches the rear feet through the floor before the seal lifts.
             f.motion = switchMotion.role === "seal" && switchFraction >= .2 && switchFraction < .59 ? "stagger" : "idle";
             f.moveStyle = baseStyle;
             f.moveName = undefined;
             f.moveKind = undefined;
             f.attackPace = undefined;
-            f.casting = switchMotion.role === "seal" && switchFraction < .6;
         } else if (reactionAge >= 0 && reactionAge < 520 && lastHit > 0) {
             f.motion = "stagger";
-            f.hit = Math.max(0, 1 - reactionAge / 520);
+            f.attackPhaseProgress = reactionAge / 520;
+            f.hit = 1 - f.attackPhaseProgress;
             f.impactPower = fx.hitPower.get(info.view.id) ?? 0.55;
             f.moveStyle = baseStyle;
             f.moveName = undefined;
@@ -1657,6 +2032,7 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
             f.attackPace = undefined;
         } else if (dodgeAge >= 0 && dodgeAge < 520 && lastDodge > 0) {
             f.motion = "dodge";
+            f.dodgeProgress = showdownDodgePhase(dodgeAge, info.model?.profile);
             f.hit = 0;
             f.moveStyle = baseStyle;
             f.moveName = undefined;
@@ -1665,9 +2041,19 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
         } else if (walking) {
             f.motion = "run";
             f.moving = true;
-            f.speed = walkSpeed;
+            f.speed = FORMATION_SPEED;
             f.moveX = walkX; f.moveZ = walkZ;
-            faceX = walkX; faceZ = walkZ;
+            // Keep watching the opposing line. The feet travel sideways or
+            // backwards relative to that gaze, including on the landing.
+            const route = reposition.current;
+            if (route) {
+                const remaining = Math.hypot(route.x - stand[0], route.z - stand[2]);
+                f.crossing = {
+                    time: Math.max(0, 1 - remaining / route.distance), distance: route.distance / actorScale,
+                    steps: Math.max(1, Math.round(route.distance / 2.6)),
+                    angle: Math.atan2(walkX, walkZ) - Math.atan2(faceX, faceZ), retreat: route.retreat,
+                };
+            }
             f.moveStyle = baseStyle;
             f.moveName = undefined;
             f.moveKind = undefined;
@@ -1683,34 +2069,99 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
             f.moveKind = undefined;
             f.attackPace = undefined;
         }
-        // The skeleton folds on impact; the group travels away from its source.
-        // The separation remains visible through hit-stop and eases home after.
-        const reactionStartX = px, reactionStartZ = pz;
-        const hitDirection = fx.hitDirection.get(info.view.id);
-        if (!ko && hitDirection && lastHit > 0) {
-            const recoil = showdownReactionRecoil(
-                fx.hitPower.get(info.view.id) ?? 0.55,
-                info.model?.profile ?? "quadruped",
-                reactionAge,
-            ) * signature.recoil;
-            px += hitDirection[0] * recoil;
-            pz += hitDirection[1] * recoil;
+        // Even if the model fails to load, keep the illustration over its
+        // own shadow. A hit flashes through the ink on the existing frame.
+        if (fallbackInk.current) {
+            const energy = !ko && lastHit > 0 ? showdownReactionRecoil(
+                fx.hitPower.get(info.view.id) ?? .55, info.model?.profile ?? "quadruped", reactionAge,
+            ) * signature.recoil : 0;
+            const tint = 1 - Math.min(.64, energy);
+            fallbackInk.current.color.setRGB(1, tint, tint);
         }
-        if (!ko && lastDodge > 0 && dodgeAge >= 0 && dodgeAge < 520) {
-            const offset = showdownDodgeOffset(dodgeAge, info.model?.profile ?? "quadruped", performanceVariant)
-                * THREE.MathUtils.clamp(signature.agility, 0.86, 1.18);
-            px += -faceZ * offset;
-            pz += faceX * offset;
-        }
-        if (px !== reactionStartX || pz !== reactionStartZ) {
-            const neighbours = [...posRef.current]
-                .filter(([id]) => id !== info.view.id && !benchedRef.current.has(id))
-                .map(([id, pos]) => ({ x: pos[0], z: pos[2], radius: radii.get(id) ?? 0.82 }));
-            const safe = showdownReactionPosition(
-                { x: reactionStartX, z: reactionStartZ }, { x: px, z: pz },
-                radii.get(info.view.id) ?? 0.82, neighbours,
-            );
-            px = safe.x; pz = safe.z;
+        if (f.motion === "dodge" && f.dodgeProgress !== undefined && f.dodgeProgress < 1) {
+            if (evade.current?.at !== lastDodge) {
+                const neighbours = [...posRef.current]
+                    .filter(([id]) => id !== info.view.id && !benchedRef.current.has(id))
+                    .map(([id, pos]) => ({ x: pos[0], z: pos[2], radius: radii.get(id) ?? 0.82 }));
+                const path = showdownDodgeLanding({ x: px, z: pz }, faceX, faceZ,
+                    radii.get(info.view.id) ?? .82, neighbours, info.model?.profile ?? "quadruped",
+                    performanceVariant, signature.agility);
+                evade.current = { at: lastDodge, path };
+            }
+            const path = evade.current.path;
+            const step = showdownDodgeStep(f.dodgeProgress, path.angle);
+            faceX = path.faceX;
+            faceZ = path.faceZ;
+            px += path.x * step.amount;
+            pz += path.z * step.amount;
+            if (path.distance > .01) {
+                f.crossing = { distance: path.distance / actorScale, steps: 1, time: step.time, angle: step.angle };
+            }
+            if (!rig && !atlas) py += .25 * Math.sin(Math.PI * step.time);
+        } else evade.current = null;
+        if (reduced || !rig || ko || walking) f.reaction = undefined;
+        else {
+            const own = info.view.id;
+            const action = beat.event?.t === "action" ? beat.event : undefined;
+            const direction = beat.presentation?.arena;
+            const target = action && showdownActionTargetId(action);
+            let glanceAt: string | undefined;
+            let protect = 0, threatened = 0, acknowledge = 0, mourn = 0;
+            if (action && direction) {
+                const rhythm = actionRhythm(action), u = beatFraction;
+                const reach = THREE.MathUtils.smoothstep(u, rhythm.windupStart, rhythm.contact - .03);
+                const settle = 1 - THREE.MathUtils.smoothstep(u, rhythm.contactEnd, .94);
+                const answer = Math.sin(Math.PI * THREE.MathUtils.smoothstep(u, rhythm.contact, .95));
+                if (direction.protector === own || target === own && action.actorId !== own && action.actorSide !== info.side) {
+                    if (direction.protector === own) {
+                        protect = reach * settle;
+                        glanceAt = target;
+                        if (direction.intercept && f.motion === "idle") {
+                            const travel = direction.intercept;
+                            const dash = showdownCoverPhase(u, rhythm);
+                            px += travel.x * dash.distance;
+                            pz += travel.z * dash.distance;
+                            if (dash.time > 0 && dash.time < 1) {
+                                const scale = (dash.back ? -1 : 1) / travel.distance;
+                                f.motion = "run";
+                                f.moving = true;
+                                f.moveX = travel.x * scale;
+                                f.moveZ = travel.z * scale;
+                                f.speed = FORMATION_SPEED;
+                                f.crossing = {
+                                    distance: travel.distance / actorScale, steps: 1, time: dash.time,
+                                    angle: Math.atan2(f.moveX * faceZ - f.moveZ * faceX, f.moveX * faceX + f.moveZ * faceZ),
+                                    retreat: dash.back,
+                                };
+                            }
+                        }
+                        const attacker = posRef.current.get(action.actorId);
+                        if (attacker) [faceX, faceZ] = resolveOpponentFacing(px, pz, attacker[0], attacker[2], faceX, faceZ);
+                    } else {
+                        threatened = reach * (1 - THREE.MathUtils.smoothstep(u, rhythm.contact - .03, rhythm.contact));
+                    }
+                }
+                if (own === direction.helper || own === direction.assisted) {
+                    glanceAt = action.actorId;
+                    acknowledge = direction.helper === own ? reach * settle : answer;
+                } else if (own === action.actorId && direction.helper) {
+                    glanceAt = direction.helper;
+                    acknowledge = answer * .73;
+                }
+                if (own === direction.partnerLost) {
+                    mourn = answer;
+                    glanceAt = action.targets.find(t => t.ko)?.id;
+                }
+            }
+            const gaze = glanceAt && posRef.current.get(glanceAt);
+            let glance = 0;
+            if (gaze) {
+                const gx = gaze[0] - px, gz = gaze[2] - pz;
+                glance = Math.atan2(gx * faceZ - gz * faceX, gx * faceX + gz * faceZ)
+                    * Math.max(acknowledge, mourn, protect * .26);
+            }
+            f.reaction = { health: displayHp / Math.max(1, info.view.maxHp), glance, acknowledge,
+                protect, threatened, mourn, intensity: f.impactPower ?? .55 };
         }
         f.faceX = faceX;
         f.faceZ = faceZ;
@@ -1724,14 +2175,25 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
         }
         const beingBound = wildBinding && !ko && info.view.id === wildBinding.enemyId;
         const pull = beingBound && !reduced ? THREE.MathUtils.smoothstep(bindingT, .48, .87) : 0;
-        if (beingBound && pull > 0) f.motion = "stagger";
+        if (beingBound && pull > 0 && f.motion !== "stagger") {
+            f.motion = "stagger";
+            f.attackPhaseProgress = undefined;
+        }
+        if (atlas && fallbackTexture && fallbackPlane.current && info.model) {
+            // Set the plane before placing it and sampling its socket (-1).
+            // A billboard updated at paint time would fire from the previous shot.
+            fallbackPlane.current.quaternion.copy(_.camera.quaternion);
+            const sign = showdownAtlasSign(_.camera, px, py, pz, faceX, faceZ, fallbackTexture.repeat.x);
+            const cell = showdownAtlasFrame(f, info.model.targetHeight, now - (cardPresence.current.koAt ?? now), reduced);
+            const move = beat.event?.t === "action" && beat.event.actorId === info.view.id ? beat.event : undefined;
+            placeBattleAtlas(fallbackPlane.current, fallbackTexture, fallbackSocket.current, info.model.visualId, cell, sign, move);
+        } else if (fallbackPlane.current) {
+            fallbackPlane.current.rotation.set(0, _.camera.rotation.y, 0);
+        }
         if (group.current) {
-            // The withdrawal rides on the group transform, so it composes with
-            // whatever pose the death clip left the rig in.
-            const ease = info.side === 'player' ? 0 : koSink * koSink;
-            const calibratedGround = info.model && !modelFailed ? modelCalibration?.groundOffset ?? 0 : 0;
-            group.current.position.set(px, py + calibratedGround - ease * 1.7 + pull * 2.35 + switchLift, pz);
-            group.current.scale.setScalar(Math.max(0.02, 1 - ease * 0.55) * (1 - pull * .98) * switchScale);
+            const calibratedGround = rig && !fallbackPlane.current ? modelCalibration?.groundOffset ?? 0 : 0;
+            group.current.position.set(px, py + calibratedGround + pull * 2.35 + switchLift, pz);
+            group.current.scale.setScalar((1 - pull * .98) * switchScale);
             if (beingBound && bindingT > .91) group.current.visible = false;
         }
 
@@ -1756,10 +2218,18 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
         // The ring, the tap box and the shells were one size for every pet;
         // they follow the measured body, never smaller than before.
         const body = petWardFit(info.view.id).body;
+        // Leave the formation mark on the floor. Only the contact shadow
+        // follows a moving animal, so a leap clears its original footprint.
+        const mark = selRing.current ?? teamRing.current;
+        if (mark) {
+            mark.position.x = stand[0] - px;
+            mark.position.z = stand[2] - pz;
+            mark.visible = !switchMotion || switchScale > .95;
+        }
         if (selRing.current) {
-            const pulse = reduced && pact ? 1 : 1 + Math.sin(now * 0.006) * 0.05;
-            const extent = Math.max(1, (body?.reach ?? 0) * 0.8 / 0.95);
-            selRing.current.scale.setScalar(pulse * (pact ? Math.min(1.5, extent) : extent));
+            const footprint = Math.min(1.8, Math.max(1.2, (body?.reach ?? 0) * .7));
+            const pulse = footprint * (reduced ? 1 : 1 + Math.sin(now * .004) * .025);
+            selRing.current.scale.set(pulse, pulse, pulse);
         }
         if (hitBox.current && body) {
             // Capped so a long pet's box cannot reach over a neighbour in a lineup.
@@ -1767,29 +2237,41 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
             hitBox.current.scale.set(wide, tall, wide);
             hitBox.current.position.y = 1.05 * tall;
         }
-        // Guard bubble: a soft breathing shell while the pet holds Guard.
-        if (guardBubble.current && guardMat.current) {
+        // Keep the pet visible through the shield. Only a real block
+        // sends a wave out from the side that took the hit.
+        if (guardBubble.current) {
             guardBubble.current.visible = guarding && !ko;
             if (guarding && !ko) {
-                const pulse = 1 + Math.sin(now * 0.006) * 0.03;
-                // The shell (radius 1.35 about y 1.0) grows to hold the whole pet.
+                const pulse = reduced ? 1 : 1 + Math.sin(now * .004) * .012;
                 const ward = petWardFit(info.view.id);
-                const wide = Math.max(1, ward.radius / 1.35), tall = Math.max(1, (ward.base + ward.height - 1.0) / 1.35);
+                const wide = Math.max(1.35, ward.radius), tall = Math.max(1.35, ward.base + ward.height - 1);
                 guardBubble.current.scale.set(pulse * wide, pulse * tall, pulse * wide);
-                guardMat.current.opacity = 0.16 + Math.sin(now * 0.006) * 0.04;
+                const blocked = lastHit >= beat.startedAt && beat.event?.t === "action"
+                    && beat.event.targets.some(target => target.id === info.view.id && target.guarded && target.damage > 0);
+                guard.update(now, blocked ? lastHit : 0, faceX, faceZ, reduced);
             }
         }
-    });
+    }, -4);
 
-    const tint = ELEMENT_TINT[info.view.element] ?? ELEMENT_TINT.None;
     const myPopups = popups.filter((p) => p.petId === info.view.id);
-    const labelY = info.model && !modelFailed
-        ? info.model.targetHeight * (modelCalibration?.modelScale ?? 1) * rarityScale
+    const labelY = rig
+        ? rig.targetHeight * (modelCalibration?.modelScale ?? 1) * rarityScale
             + (modelCalibration?.labelOffset ?? 0.5)
         : 2.5;
 
+    const bakedPet = fallbackTexture && (
+        <PetSummon3D dynamicLight={!rig && quality.dynamicPetLight} opponent={opponent} summonOnMount={introActive && !info.view.benched && !ko} presence={cardPresence} reducedMotion={reduced} onComplete={rig ? undefined : settleSeal} onRecallComplete={() => { cardGone.current = ko; }}>
+            {onArrival && <ArrivalReady id={info.view.id} notify={onArrival} />}
+            <mesh key={sprite} ref={fallbackPlane} name={petCastModelName(info.view.id)} position={[0, 1.05, 0]}
+                scale={atlas && info.model ? info.model.targetHeight * (modelCalibration?.modelScale ?? 1) * rarityScale * 1.5 : 2}>
+                <object3D ref={fallbackSocket} name="mouth_socket" position={petIdleMouth(info.model?.visualId ?? info.view.templateId, 1, 1)} />
+                <planeGeometry args={[1, 1]} />
+                <meshBasicMaterial ref={fallbackInk} map={fallbackTexture} {...TRANSPARENT_UNLIT_PROPS} alphaTest={0.06} />
+            </mesh>
+        </PetSummon3D>
+    );
     return (
-        <group ref={group} position={info.basePos}>
+        <group ref={group} position={info.basePos} userData={{ showdownLights: Number(!!rig) + Number(!opponent && !reduced) }}>
             {/* Invisible hit volume — the creature itself is the target button.
                 Sized generously so a tap lands on a phone, and only interactive
                 while this pet is a legal pick (so it never steals a stray click
@@ -1806,48 +2288,46 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
                 <boxGeometry args={[2.1, 2.4, 2.1]} />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
-            {info.model && !modelFailed ? (
-                <PetModelBoundary onFail={() => setModelFailed(true)}>
-                    <Suspense fallback={null}>
-                        <PetSummon3D dynamicLight={quality.dynamicPetLight} enabled={info.side === 'player'} summonOnMount={introActive && !info.view.benched && !ko} presence={cardPresence} reducedMotion={reduced} onRecallComplete={() => { cardGone.current = ko; }}>
+            {bakedPet}
+            {rig && (
+                <PetModelBoundary key={rig.url} onFail={() => setFailed({ source: info.model?.url, next: recoverBattleRig(rig) })}>
+                    {/* The coat and the friendly seal each add a light. Hold
+                        their slots while loading so late arrivals reuse the
+                        same lighting programs as their teammates. */}
+                    <Suspense fallback={<>
+                        {quality.dynamicPetLight && <pointLight intensity={0} />}
+                        {quality.dynamicPetLight && !opponent && !reduced && <pointLight intensity={0} />}
+                    </>}>
+                        <PetSummon3D reserveAura={quality.dynamicPetLight} dynamicLight={quality.dynamicPetLight} opponent={opponent} summonOnMount={introActive && !info.view.benched && !ko} presence={cardPresence} reducedMotion={reduced} onComplete={settleSeal} onRecallComplete={() => { cardGone.current = ko; }}>
                         {/* Physical presence follows rarity — a mythic stands
                             visibly larger than a standard. Purely visual; the
                             reticle, rings and popups are siblings and keep
                             their shared scale. */}
-                        <group name={petCastModelName(info.view.id)} scale={(modelCalibration?.modelScale ?? 1) * rarityScale}>
-                            <PetMouthCalibration model={info.model} />
-                            <PetWardMeasure actorId={info.view.id} />
-                            <PetModel3D config={info.model} frame={frame} element={info.view.element} signature={signature} quality={quality} surfaceTreatment={info.surface} />
+                        <group visible={!lateRig} name={lateRig ? "" : petCastModelName(info.view.id)} scale={(modelCalibration?.modelScale ?? 1) * rarityScale}>
+                            <PetMouthCalibration model={rig} />
+                            {!lateRig && <PetWardMeasure actorId={info.view.id} onPose={updateShadow} prepareReserve={incoming} />}
+                            <PetModel3D config={rig} frame={frame} poseBeforeEffects element={info.view.element} signature={signature} quality={quality} surfaceTreatment={info.surface} />
                             {!ko && info.collarId && <PetCollarAura collarId={info.collarId} timeline={timeline} haloVisible={quality.id !== 'low'} />}
                         </group>
                         </PetSummon3D>
                         {onArrival && <ArrivalReady id={info.view.id} notify={onArrival} />}
                     </Suspense>
                 </PetModelBoundary>
-            ) : (
-                // The battle sprite stands in when the model is unavailable.
-                <PetSummon3D dynamicLight={quality.dynamicPetLight} enabled={info.side === 'player'} summonOnMount={introActive && !info.view.benched && !ko} presence={cardPresence} reducedMotion={reduced} onRecallComplete={() => { cardGone.current = ko; }}><Billboard lockX lockZ>
-                    {onArrival && <ArrivalReady id={info.view.id} notify={onArrival} />}
-                    <mesh position={[0, 1.05, 0]}>
-                        <planeGeometry args={[2.0, 2.0]} />
-                        <meshBasicMaterial map={fallbackTexture} {...TRANSPARENT_UNLIT_PROPS} alphaTest={0.06} />
-                    </mesh>
-                </Billboard></PetSummon3D>
             )}
-            {/* Contact blob shadow grounds the silhouette. */}
-            <mesh
+            {/* The broad shadow and individual paw contacts share this plane. */}
+            <mesh ref={shadow}
                 rotation={[-Math.PI / 2, 0, 0]}
                 position={[0, 0.02, 0]}
-                scale={info.model && !modelFailed && modelCalibration
+                scale={rig && modelCalibration
                     ? [
-                        Math.max(0.9, info.model.targetHeight * 0.72 * modelCalibration.modelScale * rarityScale * modelCalibration.shadowWidth),
-                        Math.max(0.9, info.model.targetHeight * 0.72 * modelCalibration.modelScale * rarityScale * modelCalibration.shadowWidth) * modelCalibration.shadowDepth,
+                        Math.max(0.92, rig.targetHeight * modelCalibration.modelScale * rarityScale
+                            * (rig.profile === "serpentine" ? .74 : modelCalibration.shadowDepth * 1.14)),
+                        Math.max(1.1, rig.targetHeight * .83 * modelCalibration.modelScale * rarityScale * modelCalibration.shadowWidth),
                         1,
                     ]
                     : [0.85, 0.5, 1]}
             >
-                <circleGeometry args={[1, 24]} />
-                <meshBasicMaterial color="#000" transparent opacity={ko ? 0.14 : modelCalibration?.shadowOpacity ?? 0.34} depthWrite={false} />
+                <PetGroundMark kind="shadow" color="#130f1c" opacity={shadowOpacity} />
             </mesh>
             {/* Impact shockwave ring (visibility driven per-frame). */}
             <mesh ref={impactRing} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} visible={false}>
@@ -1856,15 +2336,15 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
             </mesh>
             {/* Guard shell. */}
             <mesh ref={guardBubble} position={[0, 1.0, 0]} visible={false}>
-                <sphereGeometry args={[1.35, 20, 14]} />
-                <meshBasicMaterial ref={guardMat} color="#8ecdf7" {...TRANSPARENT_UNLIT_PROPS} opacity={0.16} depthWrite={false} />
+                <sphereGeometry args={[1, 48, 32]} />
+                <shaderMaterial vertexShader={guardVertex} fragmentShader={guardFragment}
+                    uniforms={guard.uniforms} transparent depthWrite={false} toneMapped={false} />
             </mesh>
             {/* Persistent painted status auras: burning pets burn, frozen pets frost. */}
-            {!ko && <StatusAuraFx statuses={statuses} actorId={info.view.id} />}
+            {!ko && !victorious && <StatusAuraFx statuses={statuses} actorId={info.view.id} reduced={reduced} />}
             {highlight !== "none" && (
                 <mesh ref={selRing} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-                    <ringGeometry args={[0.95, 1.12, 32]} />
-                    <meshBasicMaterial color={highlight === "focused" ? "#fff4a2" : highlight === "commander" ? "#e6c477" : "#f87171"} {...TRANSPARENT_UNLIT_PROPS} opacity={0.85} />
+                    <PetGroundMark kind="selected" color={highlight === "focused" ? "#fff4a2" : highlight === "commander" ? "#ffe2a0" : "#ff8470"} opacity={.96} />
                 </mesh>
             )}
             {/* Floating reticle: the "this is clickable" affordance. */}
@@ -1877,9 +2357,8 @@ function ShowdownFighter({ info, pact, displayHp, ko, guarding, statuses, victor
                 </Billboard>
             )}
             {!ko && highlight === "none" && (
-                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
-                    <ringGeometry args={[0.9, 0.97, 32]} />
-                    <meshBasicMaterial color={tint} {...TRANSPARENT_UNLIT_PROPS} opacity={0.35} />
+                <mesh ref={teamRing} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
+                    <PetGroundMark kind="team" color={tint} opacity={.58} />
                 </mesh>
             )}
             {myPopups.map((p) => (
@@ -1914,6 +2393,7 @@ interface InspectorSpec {
 type MenuAction =
     | { t: "move"; moveIndex: number; super: boolean }
     | { t: "guard" }
+    | { t: "cover"; allyId: string }
     | { t: "rest" }
     | { t: "beginSwitch" };
 
@@ -1958,8 +2438,8 @@ function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaN
         category: move.signature
             ? `Signature · ${clsLabel}`
             : `${element === "None" ? "Neutral" : element} · ${clsLabel} · ${move.kind}`,
-        description: [
-            (partnerNote || move.synergyElement) && move.effect && !/[.!?]$/.test(move.effect) ? move.effect + "." : move.effect,
+        description: [move.effect && !/[.!?]$/.test(move.effect.trimEnd()) && (partnerNote || move.synergyElement)
+            ? move.effect.trimEnd() + "." : move.effect,
             move.synergyElement ? `Synergy: a fielded ${move.synergyElement} ally empowers it.` : '',
             partnerNote,
         ].filter(Boolean).join(' '),
@@ -1990,11 +2470,12 @@ function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaN
  *  Attack/Skill submenu in front of them, which cost a tap every single round
  *  to reach the only decision the round actually asks. */
 function buildMenuRows({
-    commander, mustSwitch, moves, signature, staminaNow, meterNow, benchCount, fieldCount, commandRound, partnerNote,
+    commander, mustSwitch, moves, signature, staminaNow, meterNow, benchCount, fieldCount, commandRound, partnerNote, coverAlly,
 }: {
     commander: ShowdownPetView | null;
     /** The commander's active role bonds, when the session seals partner rules. */
     partnerNote?: string;
+    coverAlly?: ShowdownPetView;
     mustSwitch: boolean;
     /** Non-signature moves, each carrying its REAL index in `commander.moves`. */
     moves: { move: ShowdownMoveView; index: number }[];
@@ -2142,6 +2623,21 @@ function buildMenuRows({
         },
     });
     rows.push(switchRow);
+    if (coverAlly) {
+        const cost = SHOWDOWN_GUARD_COST;
+        const block = Math.round((1 - SHOWDOWN_GUARD_MULT) * 100) + "%";
+        rows.push({
+            key: "cover", icon: "brace", family: "sup", tone: "utility", label: "Cover", chip: true,
+            note: String(cost), disabled: staminaNow < cost,
+            action: { t: "cover", allyId: coverAlly.id },
+            detail: {
+                title: "Cover " + coverAlly.name, element, category: "Partner",
+                description: `Block ${block} of the first direct hit on ${coverAlly.name} this round. ${commander.name} stays exposed. No stacking with Guard.`,
+                warn: staminaNow < cost ? `Needs ${cost} stamina.` : undefined,
+                stats: [{ k: "BLOCK", v: block }, { k: "STA", v: String(cost) }, { k: "PACE", v: "Fastest" }],
+            },
+        });
+    }
     return rows;
 }
 
@@ -2203,17 +2699,18 @@ function ActionMenu({ rows, focus, onFocusRow, onSelect }: {
             key={row.key}
             type="button"
             aria-disabled={row.disabled || undefined}
+            aria-label={row.action.t === "cover" ? row.detail.title + ", " + row.note + " stamina. " + row.detail.description : undefined}
             className={[row.chip ? "showdown-stance-chip" : "showdown-tech-pill", row.tone ?? "", row.element ? "technique" : "", row.disabled ? "is-disabled" : "", i === focus ? "focused" : ""].join(" ")}
             style={row.element
                 ? { "--elem-tint": ELEMENT_TINT[row.element] ?? ELEMENT_TINT.None } as React.CSSProperties
                 : undefined}
-            onMouseEnter={() => { if (i !== focus) playPetSfx("uiMove"); onFocusRow(i); }}
-            onFocus={() => { if (i !== focus) playPetSfx("uiMove"); onFocusRow(i); }}
+            onMouseEnter={() => onFocusRow(i)}
+            onFocus={() => onFocusRow(i)}
             onClick={() => {
                 // An unavailable row must SOUND unavailable: silence is
                 // indistinguishable from a dropped input, and the player just
                 // presses again.
-                if (row.disabled) { playPetSfx("uiDenied"); return; }
+                if (row.disabled) { playGameSfx("card-place", { gain: .36 }); return; }
                 playPetSfx("uiConfirm");
                 petHaptic(12);
                 onSelect(row.action);
@@ -2226,7 +2723,10 @@ function ActionMenu({ rows, focus, onFocusRow, onSelect }: {
                 <span className="showdown-menu-label pact-art-label">
                     <b>{row.label}</b><small>{row.roadHint}</small>
                 </span>
-            ) : <span className="showdown-menu-label">{row.label}{!row.chip && <small>{row.detail.category}</small>}</span>}
+            ) : <span className="showdown-menu-label">{row.label}
+                {row.action.t === "cover" && <small className="showdown-cover-hint">½ first hit</small>}
+                {!row.chip && <small>{row.detail.category}</small>}
+            </span>}
             {row.note && <span className="showdown-menu-note">
                 {row.roadHint && /^\d+$/.test(row.note) && <ShowdownIcon name="stamina" size={12} title="Stamina"/>}
                 {row.note}
@@ -2285,6 +2785,15 @@ function TurnTimer({ deadline, onLapse }: { deadline: number; onLapse: () => voi
 function TargetingPanel({ title, sub, choices, onBack }: { title: string; sub?: string; choices?: React.ReactNode; /** Absent when the choice has to be made. */ onBack?: () => void }) {
     const rowsRef = useRef<HTMLDivElement>(null);
     useReclaimFocus(rowsRef, choices && onBack ? 1 : 0);
+    useEffect(() => {
+        // A technique near the bottom of the list can leave the next choice
+        // above the scroll position. Keep the target and Back in view together.
+        const panel = rowsRef.current?.closest<HTMLElement>(".pet-native-console");
+        if (!panel) return;
+        const previous = panel.scrollTop;
+        panel.scrollTop = 0;
+        return () => { panel.scrollTop = previous; };
+    }, []);
     return (
         <div className="showdown-menu targeting" ref={rowsRef}>
             <div className="showdown-targeting-ask">
@@ -2454,9 +2963,10 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     exitCopy?: ShowdownExitCopy;
 }) {
     const sprites = useContext(JourneySpriteView);
-    const [webGlAvailable] = useState(() => !sprites && supportsPetWebGl2());
+    const [renderer] = useState(() => sprites ? null : petWebGlMode());
+    const webGlAvailable = renderer !== null;
     useEffect(() => { onRenderMode?.(webGlAvailable); }, [onRenderMode, webGlAvailable]);
-    const [qualityId, setQualityId] = useState<PetVisualQuality>(() => petVisualQuality().id);
+    const [qualityId, setQualityId] = useState<PetVisualQuality>(() => petVisualQuality(renderer === "software").id);
     const renderQuality = PET_VISUAL_QUALITY_PRESETS[qualityId];
     const [stateView, setStateView] = useState(initialState);
     const [phase, setPhase] = useState<"command" | "playing" | "finished">("command");
@@ -2464,6 +2974,9 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     const recalling = usePetSceneIsRecalling();
     const [display, setDisplay] = useState<Record<string, DisplayEntry>>(() => buildDisplay(initialState));
     const [queue, setQueue] = useState<ShowdownEvent[]>([]);
+    // Prepare only the reserves named in this round, while orders are
+    // revealed. An unused bench never needs its full textures on the GPU.
+    const incoming = useMemo(() => new Set(queue.flatMap(event => event.t === "switch" ? [event.inId] : [])), [queue]);
     const [queueIndex, setQueueIndex] = useState(0);
     const [banner, setBanner] = useState<{ key: number; text: string; cls: string } | null>(null);
     const [popups, setPopups] = useState<PopupEntry[]>([]);
@@ -2484,9 +2997,6 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     const [finisher, setFinisher] = useState<{ key: number; actor: string; move: string; element: string } | null>(null);
     /** Super-strike vignette breath — edges clamp and release. */
     const [vignette, setVignette] = useState(0);
-    /** God-ray source (the charge orb's core) — the post stack mounts once
-     *  the sun mesh exists. */
-    const [godRaySun, setGodRaySun] = useState<THREE.Mesh | null>(null);
     const [endOutcome, setEndOutcome] = useState<"win" | "loss" | "slipped" | null>(null);
     /** Snapshotted from the tally when the battle ends (never read in render). */
     const [recap, setRecap] = useState<{ pet: ShowdownPetView; dmg: number; kos: number; supers: number; mvp: boolean }[]>([]);
@@ -2551,6 +3061,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
      *  other way, and this is it. */
     const [announcement, setAnnouncement] = useState("");
     const takeoverRef = useRef<HTMLDivElement>(null);
+    const headerHeight = useRef(0);
     const hasExternalControls = !!externalControls;
     const reducedMotion = motionPreference ?? prefersReducedMotion();
     const journeyBattle = Boolean(initialState.journeyEncounterId);
@@ -2566,7 +3077,18 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     const seeFighter = useCallback((id: string) => setArrived(ids => ids.includes(id) ? ids : [...ids, id]), []);
     const missing = (pet: ShowdownPetView) => !pet.benched && !pet.ko && !arrived.includes(pet.id);
     const waitingForPair = journeyBattle && intro && webGlAvailable && initialState.enemy.some(missing);
-    const waitingForTeam = journeyBattle && webGlAvailable && (initialState.player.some(missing) || initialState.enemy.some(missing));
+    const [awaitingLanding, setAwaitingLanding] = useState(!journeyBattle && webGlAvailable && intro);
+    const missingFighters = (journeyBattle || awaitingLanding) && webGlAvailable && (initialState.player.some(missing) || initialState.enemy.some(missing));
+    const waitingForTeam = journeyBattle && missingFighters;
+    // Accept orders and fetch replays immediately. Only the first beat waits
+    // for the VS card and each active pet's landing. Bound the wait even if
+    // a model never loads, and never re-arm it during a switch or quality change.
+    const holdOpening = !journeyBattle && (intro || awaitingLanding);
+    useEffect(() => {
+        if (intro || !awaitingLanding) return;
+        const timer = window.setTimeout(() => setAwaitingLanding(false), missingFighters ? 4500 : 0);
+        return () => window.clearTimeout(timer);
+    }, [intro, awaitingLanding, missingFighters]);
     // Only a slow opening needs a second stage. Keep the same targets under
     // the player's fingers until the current choice or attack is complete.
     const [standIns, setStandIns] = useState(false);
@@ -2590,13 +3112,14 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
         const playback = framingOrders && phase === 'playing';
         const plates = spriteStage || playback ? root.querySelector('.showdown-playerbar') : null;
         const fallback = !webGlAvailable && !spriteStage;
-        const header = fallback || spriteStage || playback ? root.querySelector('.showdown-topbar')
-            : framingOrders ? root.querySelector('.showdown-team-panel.enemy') : null;
+        const header = framingOrders && !spriteStage && !playback
+            ? root.querySelector('.showdown-team-panel.enemy') : root.querySelector('.showdown-topbar');
         const tell = spriteStage || framingOrders ? root.querySelector('.journey-battle-tell') : null;
         const arena = framingOrders ? root.querySelector('.showdown-scene-viewport') : null;
         let frame = 0;
         const measure = () => {
             const height = (node: Element | null) => Math.ceil(node?.getBoundingClientRect().height ?? 0);
+            headerHeight.current = height(header);
             const reserve = (key: string, px: number) => {
                 if (root.style.getPropertyValue(key) !== px + 'px') root.style.setProperty(key, px + 'px');
             };
@@ -2674,7 +3197,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
 
     const beatRef = useRef<SceneBeat>({ event: null, startedAt: 0, durationMs: 1, index: 0 });
     const fxRef = useRef<SceneFx>({
-        hitAt: new Map(), hitPower: new Map(), hitDirection: new Map(), dodgeAt: new Map(),
+        arrivalLift: new Map(),
+        hitAt: new Map(), reactionHold: new Map(), hitPower: new Map(), dodgeAt: new Map(),
         shakeUntil: 0, shakeAmp: 0, hitStopUntil: 0,
         slowUntil: 0, slowScale: 1,
         lensStartedAt: 0, lensUntil: 0, lensAmp: 0,
@@ -2687,6 +3211,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     // assignment when needed; switch partners hold the outgoing slot for the
     // scroll handoff.
     const [lineup, setLineup] = useState<Lineup>(() => lineupFromState(initialState));
+    // One aura per active body, plus a seal light for each friendly slot.
+    const [lightSlots] = useState(() => lineup.playerField.length * 2 + lineup.enemyField.length);
     const posRef = useRef(computeArrangement(lineup, ranks));
     /** Who is benched right now, for the fighters' visibility check — a ref
      *  because it is read per-frame inside useFrame, never during render. */
@@ -2706,7 +3232,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     useEffect(() => {
         document.body.classList.add("pet-combat-active");
         startBattleMusic("showdown");
-        primePetSfx();
+        primeArenaSounds();
         return () => {
             document.body.classList.remove("pet-combat-active");
             stopBattleMusic();
@@ -2884,24 +3410,30 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
         const to = posRef.current.get(victimId);
         if (!from || !to) return;
         const key = popupKey.current++;
+        // This layer is created when the attack has already landed.
+        // Let a wave break across the victim from the near edge instead
+        // of sending a second wave across the arena from the caster.
+        const edge = element === "Water" && casterId !== victimId ? showdownProjectilePath(
+            from[0], from[2], to[0], to[2], fighterRadii.get(casterId) ?? .82, fighterRadii.get(victimId) ?? .82,
+        ) : null;
         setSetPieces((list) => appendCapped(list, {
             key, element,
-            from: [from[0], from[1], from[2]] as const,
+            from: [edge?.toX ?? from[0], from[1], edge?.toZ ?? from[2]] as const,
             to: [to[0], to[1], to[2]] as const,
             startedAt: performance.now(), durationMs,
             ...(superCast ? { superCast: true } : {}),
         }, Math.max(1, renderQuality.translucentLayers + 1)));
         effectTimers.schedule(() => setSetPieces((list) => list.filter((s) => s.key !== key)), durationMs + 400);
-    }, [effectTimers, fxStretch, renderQuality.translucentLayers]);
+    }, [effectTimers, fighterRadii, fxStretch, renderQuality.translucentLayers]);
 
-    const spawnFlipbook = useCallback((petId: string, frames: string, scale: number, durationMs: number, yLift = 1.0, aspect = 1, tint?: string, normalBlend = false, plateOnly = false) => {
+    const spawnFlipbook = useCallback((petId: string, frames: string, scale: number, durationMs: number, yLift = 1.0, aspect = 1, tint?: string, normalBlend = false, plateOnly = false, strike?: VfxSpawn["strike"]) => {
         // An empty key means "this action detonates nothing" (Rest).
         if (!frames) return;
         const at = posRef.current.get(petId);
         if (!at) return;
         const key = popupKey.current++;
         setVfx((list) => appendCapped(list, {
-            key, frames, scale, durationMs, aspect, tint, normalBlend, plateOnly,
+            key, frames, scale, durationMs, aspect, tint, normalBlend, plateOnly, strike,
             pos: [at[0], at[1] + yLift, at[2]] as [number, number, number],
             startedAt: performance.now(),
         }, Math.max(6, renderQuality.impactDebris + renderQuality.impactSparks)));
@@ -2932,7 +3464,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
 
     // ── Beat player ─────────────────────────────────────────────────────────
     useEffect(() => {
-        if (phase !== "playing") return;
+        if (phase !== "playing" || holdOpening) return;
         if (queueIndex >= queue.length) {
             // Response still in flight: this is the anticipation hold, not the
             // end of the script. Reconciling here fired on the emptied queue
@@ -2951,7 +3483,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                     setStateView(response.state);
                     setWeatherPreview(null);
                     setDisplay(buildDisplay(response.state));
-                    setLineup(lineupFromState(response.state));
+                    const settled = response.state;
+                    setLineup(current => lineupFromState(settled, current));
                     if (response.state.finished) {
                         setPhase("finished");
                         setRecap(buildRecap(partyFight ? companionsWhoFought(response.state.player, foughtRef.current) : response.state.player, tallyRef.current));
@@ -2968,8 +3501,10 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             }, 0);
             return clearTimers;
         }
-        const event = queue[queueIndex];
-        let durationMs = beatDurationMs(event, speed, reducedMotion);
+        const next = queue[queueIndex];
+        const event = next.t === "switch" ? fieldSwitch(lineup, next, display) : next;
+        const visualId = event.t === "action" ? slots.get(event.actorId)?.model?.visualId : undefined;
+        let durationMs = beatDurationMs(event, speed, reducedMotion, visualId);
         let switches: SceneBeat["switches"];
         if (event.t === "switch") {
             const anchor = posRef.current.get(event.outId) ?? posRef.current.get(event.inId);
@@ -2984,12 +3519,31 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             }
             switches = cues;
         }
-        const presentation = event.t === "action" ? resolveMovePresentation(fighterMoves.get(event.actorId), event) : undefined;
+        const partner = (id: string) => {
+            const field = lineup.playerField.includes(id) ? lineup.playerField : lineup.enemyField;
+            return field.includes(id) ? field.find(other => other !== id && !display[other]?.ko) : undefined;
+        };
+        const directionFor = (action: ActionEvent, id?: string) =>
+            directArenaMove(id, slots.get(action.actorId)?.view.element ?? action.element, action, partner, reducedMotion);
+        const presentation = event.t === "action" ? {
+            ...resolveMovePresentation(fighterMoves.get(event.actorId), event),
+            arena: directionFor(event, visualId),
+        } : undefined;
         const primaryTargetId = event.t === "action" ? showdownActionTargetId(event) : undefined;
         const authoredTargets = new Set(event.t === "action" ? showdownTechniqueHitIds(presentation, event) : []);
         const dodgeCues = showdownDodgeCues(queue);
         beatRef.current = { event, startedAt: performance.now(), durationMs, index: queueIndex, switches, presentation };
-        if (event.t === "action" && event.delivery === "melee" && primaryTargetId !== event.actorId) {
+        if (event.t === "action" && presentation?.arena) {
+            playArenaMove(presentation.arena, event, actionRhythm(event), stage, durationMs, later);
+        }
+        const following = queue[queueIndex + 1];
+        if (following?.t === "action" && usesNativeDuelAudio()) {
+            const id = slots.get(following.actorId)?.model?.visualId;
+            const direction = directionFor(following, id);
+            if (direction) playArenaMove(direction, following, actionRhythm(following), stage,
+                beatDurationMs(following, speed, reducedMotion, id), null);
+        }
+        if (event.t === "action" && event.delivery === "melee" && primaryTargetId !== event.actorId && presentation?.arena?.paint !== "tentacle") {
             const targetId = primaryTargetId;
             const from = posRef.current.get(event.actorId);
             const to = targetId ? posRef.current.get(targetId) : undefined;
@@ -2997,10 +3551,19 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 const obstacles = [...posRef.current]
                     .filter(([id]) => id !== event.actorId && id !== targetId && !benchedRef.current.has(id) && !display[id]?.ko)
                     .map(([id, pos]) => ({ x: pos[0], z: pos[2], radius: fighterRadii.get(id) ?? 0.82 }));
+                const model = slots.get(event.actorId)?.model;
+                const radius = fighterRadii.get(event.actorId) ?? .82;
+                const talons = model?.profile === "avian" && usesPetTalons(model.visualId, event);
+                const direction = petArenaStyle(model?.visualId);
+                const depth = showdownContactDepth(model?.visualId, slots.get(targetId)?.model?.visualId,
+                    talons || (!!model && usesPetFist(model.visualId, event)), event,
+                    event.moveName === "Tackle" ? direction?.take : undefined);
                 beatRef.current.meleeRoute = showdownMeleeRoute(
                     { x: from[0], z: from[2] }, { x: to[0], z: to[2] },
-                    fighterRadii.get(event.actorId) ?? 0.82, fighterRadii.get(targetId) ?? 0.82,
+                    radius, fighterRadii.get(targetId) ?? 0.82,
                     obstacles, fighterSignatures.get(event.actorId)?.strikeDrive ?? 1,
+                    depth ?? showdownStrikeExtension(model?.visualId, radius, talons),
+                    reducedMotion ? 0 : direction?.approach,
                 );
             }
         }
@@ -3009,6 +3572,15 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
         // fade in 1.25s and the verdicts live in banners — neither reaches a
         // screen reader, so the same numbers go out on the live region at the
         // moment of contact rather than when the beat opens.
+        const call = presentation?.arena;
+        if (!reducedMotion && event.t === "action" && call?.protector && primaryTargetId) {
+            const point = (id: string) => {
+                const at = posRef.current.get(id);
+                return at && { x: at[0], z: at[2], radius: fighterRadii.get(id) ?? .82 };
+            };
+            const from = point(call.protector), to = point(primaryTargetId), attacker = point(event.actorId);
+            if (from && to && attacker) call.intercept = showdownCoverReach(from, to, from.radius, attacker, beatRef.current.meleeRoute);
+        }
         const spoken = event.t === "end" && event.slippedAway
             ? `${slippedAnimalName(stateView)} slipped away. Nobody won this fight.`
             : describeShowdownBeat(event, (id) => nameOf(stateView, id));
@@ -3048,7 +3620,6 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 addPopup(event.actorId, `-${event.selfDamage}`, "damage");
                 applyToDisplay(setDisplay, event.actorId, (d) => ({ ...d, hp: Math.max(0, d.hp - event.selfDamage), ko: event.ko }));
                 fxRef.current.hitAt.set(event.actorId, performance.now());
-                fxRef.current.hitDirection.delete(event.actorId);
             }, durationMs * 0.5);
         } else if (event.t === "switch") {
             // Wait until the outgoing pet has vanished into its scroll before
@@ -3061,7 +3632,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             if (!event.reinforcement) {
                 later(() => playPetSfx("sealClose", { gain: .72, channel: "pet-switch" }), durationMs * .4);
             }
-            later(() => playPetSfx("sealOpen", { gain: .72, channel: "pet-switch" }), durationMs * sealOpen);
+            later(() => playGameSfx("duel-vanish", { gain: .62, channel: "pet-switch" }), durationMs * sealOpen);
             later(() => {
                 const inName = nameOf(stateView, event.inId);
                 showBanner(
@@ -3073,7 +3644,6 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 );
                 petHaptic(24);
             }, durationMs * release);
-            playPetSfx("command", { gain: .48 });
         } else if (event.t === "dot") {
             later(() => {
                 addPopup(event.targetId, `-${event.damage}`, "dot");
@@ -3082,17 +3652,15 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 // bleed, which is the mechanic that ENDS long fights.
                 spawnFlipbook(
                     event.targetId,
-                    event.kind === "attrition" ? "shadow" : event.kind === "wound" ? "poison" : "burn",
-                    event.kind === "attrition" ? 2.0 : 1.7,
+                    event.kind === "attrition" ? "shadow" : event.kind === "wound" ? "slash" : "burn",
+                    event.kind === "attrition" ? 2.0 : event.kind === "wound" ? 1.1 : 1.7,
                     460 / speed,
                     0.95,
                     1,
-                    event.kind === "attrition" ? "#e0556f" : undefined,
+                    event.kind === "attrition" ? "#e0556f" : event.kind === "wound" ? "#f49d84" : undefined,
                 );
                 fxRef.current.hitAt.set(event.targetId, performance.now());
                 fxRef.current.hitPower.set(event.targetId, 0.4);
-                fxRef.current.hitDirection.delete(event.targetId);
-                playPetSfx("dot");
                 applyToDisplay(setDisplay, event.targetId, (d) => ({ ...d, hp: Math.max(0, d.hp - event.damage), ko: event.ko }));
             }, durationMs * 0.35);
         } else if (event.t === "consumable") {
@@ -3102,19 +3670,17 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             later(() => {
                 if (!dodgeCues.attachedReactions.has(queueIndex)) addPopup(event.petId, CONSUMABLE_CALLOUT[event.effect], "proc");
                 showBanner(`${nameOf(stateView, event.petId)}'s ${event.itemName}!`, "status", durationMs * 0.8);
-                playPetSfx(event.effect === "thorns" ? "hit" : event.effect === "lifeline" ? "heal" : "buff");
-                if (event.effect === "dodge" && !dodgeCues.attachedReactions.has(queueIndex)) fxRef.current.dodgeAt.set(event.petId, performance.now());
+                if (event.effect === "thorns" && event.damage > 0) playGameSfx("impact-light", { gain: .48 });
+                if ((event.effect === "lifeline" && event.heal > 0) || event.effect === "cleanse") {
+                    playGameSfx("arena-restore", { gain: .64 });
+                }
+                if (event.effect === "dodge" && !dodgeCues.attachedReactions.has(queueIndex)) {
+                    fxRef.current.dodgeAt.set(event.petId, performance.now());
+                    playGameSfx("duel-vanish", { gain: .46 });
+                }
                 if (event.damage > 0) {
                     addPopup(event.targetId, `-${event.damage}`, "damage");
                     fxRef.current.hitAt.set(event.targetId, performance.now());
-                    const from = posRef.current.get(event.petId);
-                    const to = posRef.current.get(event.targetId);
-                    if (from && to) {
-                        const [dx, dz] = resolveOpponentFacing(from[0], from[2], to[0], to[2]);
-                        fxRef.current.hitDirection.set(event.targetId, [dx, dz]);
-                    } else {
-                        fxRef.current.hitDirection.delete(event.targetId);
-                    }
                     applyToDisplay(setDisplay, event.targetId, (d) => ({
                         ...d, hp: Math.max(0, d.hp - event.damage), ko: event.ko,
                     }));
@@ -3132,6 +3698,13 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             later(() => showBanner(`${slippedAnimalName(stateView)} slipped away!`, "status", 2400 / speed), durationMs * 0.2);
         } else if (event.t === "end") {
             setEndOutcome(event.outcome);
+            const field = event.outcome === "win" ? lineup.playerField : lineup.enemyField;
+            const survivor = field.find(id => !display[id]?.ko);
+            const voice = survivor ? slots.get(survivor) : undefined;
+            if (voice?.model) {
+                const id = voice.model.visualId;
+                later(() => arenaCall(id, voice.view.rarity, true), durationMs * (event.byJudge ? .29 : .52));
+            }
             // A judged finish names itself BEFORE the verdict: the fight hit
             // the turn cap and went to the ladder, and the player deserves to
             // know which rung separated the sides.
@@ -3144,14 +3717,17 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             }
             later(() => {
                 showBanner(event.outcome === "win" ? "VICTORY!" : "DEFEAT", event.outcome === "win" ? "victory" : "defeat", 2400 / speed);
-                playPetSfx(event.outcome === "win" ? "victory" : "ko");
-                if (event.outcome === "win") playPetSfx("crowd");
+                if (event.outcome === "win") {
+                    playPetSfx("victory", { gain: .76 });
+                    playPetSfx("crowd", { gain: .31 });
+                } else playGameSfx("duel-collapse", { gain: .48, playbackRate: .86 });
             }, durationMs * (event.byJudge ? 0.55 : 0.2));
         } else if (event.t === "action") {
             const dodging = dodgeCues.byAction.get(queueIndex) ?? [];
             if (dodging.length) {
                 later(() => {
                     for (const id of dodging) fxRef.current.dodgeAt.set(id, performance.now());
+                    playGameSfx("duel-vanish", { gain: .46 });
                 }, Math.max(0, durationMs * actionRhythm(event).contact - 180));
                 later(() => {
                     for (const id of dodging) addPopup(id, "DODGED!", "proc");
@@ -3161,29 +3737,31 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 later(() => {
                     showBanner(event.moveName, "super", durationMs * 0.6);
                     setBattleMusicIntensity("climax");
-                    playPetSfx("finisher");
                 }, 0);
             }
             // The Colosseum declaration: "Red Fox used Flame Bolt!" opens every
             // non-super action (supers already banner their own name larger).
             if (!event.super && event.moveKind !== "guard" && event.moveKind !== "rest") {
-                later(() => showBanner(`${nameOf(stateView, event.actorId)} used ${event.moveName}!`, "declare", durationMs * 0.42), 0);
+                const actor = nameOf(stateView, event.actorId);
+                const technique = declaredTechnique(actor, event.moveName);
+                later(() => showBanner(`${actor} used ${technique}!`, "declare", durationMs * 0.42), 0);
             }
-            // Windup: intent-specific paint. Utility, control and offense no
-            // longer all gather the same generic aura/charge on the caster.
+            // Directional moves gather light on the attacker. Only a
+            // self-cast needs the stationary aura around the whole body.
             const geometricDefense = ["barrier", "shield", "protect"].includes(event.moveKind);
-            const castKey = geometricDefense ? "" : event.super ? "charge" : castFlipbookKey(event.moveKind, event.delivery);
-            if (castKey) {
-                later(() => spawnFlipbook(event.actorId, castKey, event.super ? 2.6 : 1.7, durationMs * (event.delivery === "melee" ? 0.28 : 0.36), 1.05), durationMs * 0.04);
+            if (event.delivery === "self" && !geometricDefense) {
+                const key = event.super ? "charge" : castFlipbookKey(event.moveKind, event.delivery);
+                if (key) later(() => spawnFlipbook(event.actorId, key, event.super ? 2.6 : 1.7, durationMs * .36, 1.05), durationMs * .04);
             }
             // Strike moment: damage numbers, HP drains, shake, effectiveness call.
             later(() => {
                 let anyKo = false;
-                let anyHeal = false;
                 let anySynergy = false;
                 let bestEffect: "super" | "weak" | null = null;
                 for (const target of event.targets) {
-                    const contactKind = showdownContactEffectKind(event.moveKind, target);                    // A hit the shield ate entirely arrives as damage 0, and the
+                    const contactKind = showdownContactEffectKind(event.moveKind, target);
+                    const contactPaint = moveContactPaint(contactKind ?? "");
+                    // A hit the shield ate entirely arrives as damage 0, and the
                     // whole impact block used to be gated on damage > 0 — so the
                     // attacker lunged, and the victim reacted in no way at all.
                     // `applied` excludes deliberate zero-damage casts: a
@@ -3194,13 +3772,15 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         later(() => {
                             addPopup(target.id, "ABSORBED", "guarded");
                             spawnFlipbook(target.id, "eshield", 2.2, 520 / speed, 1.0, 1, "#8ecdf7");
-                            playPetSfx("shield");
                         }, 0);
+                    }
+                    if (target.coveredBy) {
+                        addPopup(target.coveredBy, "BLOCK " + target.prevented, "guarded");
                     }
                     if (target.damage > 0) {
                         // Numbers carry the hit's WEIGHT: chips whisper, a hit
                         // over ~18% of the bar lands big, a signature shouts.
-                        const dmgCls = target.guarded ? "guarded"
+                        const dmgCls = target.guarded || target.coveredBy ? "guarded"
                             : event.super ? "super"
                             : target.damage >= stateMaxHp(stateView, target.id) * 0.18 ? "big"
                             : "damage";
@@ -3215,12 +3795,6 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         );
                         const impactFrom = posRef.current.get(event.actorId);
                         const impactTo = posRef.current.get(target.id);
-                        if (impactFrom && impactTo) {
-                            const [dx, dz] = resolveOpponentFacing(impactFrom[0], impactFrom[2], impactTo[0], impactTo[2]);
-                            fxRef.current.hitDirection.set(target.id, [dx, dz]);
-                        } else {
-                            fxRef.current.hitDirection.delete(target.id);
-                        }
                         // Painted impact: the element's flipbook detonates on the
                         // victim (splash hits get a smaller wash).
                         // Size the paint off the SAME damage fraction the body
@@ -3248,7 +3822,14 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         // piece owns the frame. Previously the full-size white
                         // spark, generic explosion and KO smoke all landed on
                         // top of the signature painting and erased its shape.
-                        spawnFlipbook(target.id, "spark", burst * (staged ? 0.34 : 0.72), (staged ? 145 : 200) / speed, 1.0, 1, "#ffffff");
+                        // Leave room around a close strike for the actual paw, jaw
+                        // or talon and the immediate surface flash to stay visible.
+                        const paint = showdownImpactPaint(burst, event.delivery === "melee", event.super);
+                        const strike = event.delivery === "melee" && presentation?.arena?.paint !== "tentacle" && !target.splash && target.id === primaryTargetId
+                            && impactFrom && impactTo && !reducedMotion
+                            ? { actorId: event.actorId, moveName: event.moveName, moveKind: event.moveKind, delivery: event.delivery,
+                                sample: createPetMouthTracker(), dx: impactTo[0] - impactFrom[0], dz: impactTo[2] - impactFrom[2] } : undefined;
+                        spawnFlipbook(target.id, "spark", paint.scale * (staged ? 0.34 : 0.72), (staged ? 145 : 200) / speed, 1.0, 1, "#ffffff", false, false, strike);
                         if (staged && !authoredTechnique) {
                             // A signature stages its element's SUPER sequence —
                             // longer, layered, and choreographed down the lane.
@@ -3261,16 +3842,15 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                             // below the 2100ms signature showcase.
                             spawnSetPiece(event.element, event.actorId, target.id, (event.super ? 2100 : elementalTechnique ? 1550 : 1150) / speed, event.super);
                         }
-                        // The arena keeps the receipts: signatures and killing
-                        // blows scar the boards where they land, and a
-                        // signature's element LINGERS as ambient residue for a
-                        // few beats after its set-piece clears.
-                        if (!reducedMotion && (event.super || target.ko || event.weight === "heavy" || event.moveKind === "crush") && !target.splash) {
+                        // Only the primary damage result disturbs the ground.
+                        const major = event.super || target.ko || event.weight === "heavy" || event.moveKind === "crush";
+                        if (!reducedMotion && !target.splash && (major || event.element !== "None")) {
                             const at = posRef.current.get(target.id);
                             if (at) {
                                 const [sx, , sz] = at;
                                 const scarKey = popupKey.current++;
-                                setScars((list) => appendCapped(list, { key: scarKey, x: sx, z: sz, element: event.element, bornAt: performance.now() }, renderQuality.decalLimit));
+                                setScars((list) => appendCapped(list.filter(s => Math.hypot(s.x - sx, s.z - sz) > .6),
+                                    { key: scarKey, x: sx, z: sz, element: event.element, major, bornAt: performance.now() }, renderQuality.decalLimit));
                                 if (event.super) {
                                     const residueKey = popupKey.current++;
                                     later(() => {
@@ -3292,26 +3872,28 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         // its own small burst at contact beside the painting.
                         if (!authoredTechnique) later(() => spawnFlipbook(
                             target.id,
-                            physicalBasic ? "slash" : impactFlipbookKey(event.element, event.moveKind, event.super),
-                            staged ? burst * 1.05 : burst,
-                            ((staged ? 620 : 440) + Math.min(1, frac * 2.4) * 380) / speed,
-                            1.0,
-                            1,
+                            physicalBasic ? "slash" : impactFlipbookKey(event.element, contactKind ?? event.moveKind, event.super),
+                            paint.scale,
+                            ((staged ? 620 : 440) + Math.min(1, frac * 2.4) * 380) * contactPaint.duration / speed,
+                            paint.height,
+                            contactPaint.aspect,
                             physicalBasic ? "#f0dfc2" : elementVfxTint(event.element),
+                            false, false, staged ? undefined : strike,
                         ), (staged ? (event.super ? 840 : 460) : 60) / speed);
                         // An authored technique owns its contact, but its
                         // shader burst has no painted body: the element's
                         // painting blooms underneath it, without the frames.
                         else later(() => spawnFlipbook(
                             target.id,
-                            impactFlipbookKey(event.element, event.moveKind, event.super),
-                            burst * 1.25,
-                            (560 + Math.min(1, frac * 2.4) * 320) / speed,
-                            1.0,
-                            1,
+                            impactFlipbookKey(event.element, contactKind ?? event.moveKind, event.super),
+                            paint.scale,
+                            (560 + Math.min(1, frac * 2.4) * 320) * contactPaint.duration / speed,
+                            paint.height,
+                            contactPaint.aspect,
                             elementVfxTint(event.element),
                             false,
                             true,
+                            strike,
                         ), 40 / speed);
                         // A heavy or lethal blow gets a second, larger shell over
                         // the first — `explosion` and `bighit` ship in the bundle
@@ -3331,24 +3913,18 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                                 (staged ? 980 : 40) / speed,
                             );
                         }
-                        if (!staged && (target.ko || event.weight === "heavy" || event.super)) {
+                        // Close attacks already have a flash on the contacting limb.
+                        // A second full-height ring would slice through the arena floor.
+                        if (!staged && event.delivery !== "melee" && (target.ko || event.weight === "heavy" || event.super)) {
                             later(() => spawnFlipbook(
                                 target.id,
                                 target.ko ? "explosion" : "bighit",
-                                burst * 1.35,
+                                paint.scale,
                                 460 / speed,
-                                1.05,
+                                paint.height,
                                 1,
                                 elementVfxTint(event.element),
                             ), 70 / speed);
-                        }
-                        // Lightning ranged attacks STRIKE FROM THE SKY — a tall
-                        // bolt drops on the victim (there was no travel to
-                        // watch). A STAGED cast already strikes with the painted
-                        // stormbolt piece; doubling it with the chunky flipbook
-                        // bolt was exactly the "two different vfx firing" read.
-                        if (event.element === "Lightning" && event.delivery === "ranged" && !target.splash && !staged) {
-                            spawnFlipbook(target.id, "lightning", 2.9, 520, 2.6, 2.2);
                         }
                         // A signature also detonates its ELEMENT large over the
                         // kaboom, so every super reads as its nature — but only
@@ -3367,10 +3943,9 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                     if (target.heal > 0) {
                         addPopup(target.id, `+${target.heal}`, "heal");
                         spawnFlipbook(target.id, "heal", 2.2, 700);
-                        anyHeal = true;
                     }
                     if (target.applied && target.damage === 0 && target.heal === 0) {
-                        addPopup(target.id, String(target.applied).toUpperCase(), "status");
+                        addPopup(target.id, target.conditionApplied === false ? "RESISTED" : String(target.applied).toUpperCase(), "status");
                         // Preserve the authored kind here. `applied` is the
                         // normalized stored status (barrier -> shield, move ->
                         // haste), which used to erase the move's own identity.
@@ -3379,7 +3954,6 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         // materialize at contact.
                         if (contactKind && !geometricDefense) {
                             spawnFlipbook(target.id, impactFlipbookKey(event.element, contactKind, false), 1.9, 620 / speed, 1.0, 1, contactKind === "protect" ? "#8ecdf7" : undefined);
-                            if (target.guarded && target.applied === "protect") playPetSfx("shield");
                         } else if (contactKind && geometricDefense && target.applied !== "failed") {
                             // The geometric ward keeps its own shape; the
                             // painted ward glows in the element's colour behind it.
@@ -3392,12 +3966,13 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                             setWeatherPreview({ element: event.element });
                         }
                     }
-                    // The moveset reads — PER-TARGET scope, not inside the
-                    // damage branch: a buff deals 0 damage, and gating the kind
-                    // accent on damage meant the Swords Dance shaft cage could
-                    // never fire for an actual stat-up. Accents fire for any
-                    // landed effect; streaks and debris stay damage-gated.
-                    if ((!target.splash || presentation?.area) && contactKind && (!authoredTargets.has(target.id) || contactKind === "protect") && (target.damage > 0 || target.heal > 0 || (target.applied && target.applied !== "failed"))) {
+                    // Give the condition its own beat just after the hit.
+                    // A shield, immunity or a cleanse can separate the two.
+                    const paintedHit = authoredTargets.has(target.id);
+                    const condition = target.conditionApplied === true && !target.ko && !target.splash;
+                    if ((!target.splash || presentation?.area) && contactKind
+                        && (!paintedHit || condition || contactKind === "protect")
+                        && (target.damage > 0 || target.heal > 0 || (target.applied && target.applied !== "failed"))) {
                         const at = posRef.current.get(target.id);
                         const from = posRef.current.get(event.actorId);
                         if (at) {
@@ -3405,7 +3980,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                             const len = from ? Math.hypot(kx - from[0], kz - from[2]) || 1 : 1;
                             const dirX = from ? (kx - from[0]) / len : 0;
                             const dirZ = from ? (kz - from[2]) / len : 1;
-                            if (kindAccentFamily(contactKind)) {
+                            if (contactPaint.accent) {
                                 const kKey = popupKey.current++;
                                 setKindFx((list) => appendCapped(list, {
                                     key: kKey,
@@ -3419,19 +3994,19 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                                     z: kz,
                                     dirX,
                                     dirZ,
-                                    startedAt: performance.now(),
+                                    startedAt: performance.now() + (condition && target.damage > 0 ? 140 / speed : 0),
                                     durationMs: 1000 / speed,
                                     reducedMotion,
                                     ward: petWardFit(target.id),
                                 }, Math.max(2, renderQuality.translucentLayers * 2)));
                                 effectTimers.schedule(() => setKindFx((list) => list.filter((k) => k.key !== kKey)), 1400 / speed);
                             }
-                            if (target.damage > 0 && (event.super || event.weight === "heavy" || target.ko)) {
+                            if (!paintedHit && event.delivery !== "melee" && target.damage > 0 && (event.super || event.weight === "heavy" || target.ko)) {
                                 const sKey = popupKey.current++;
                                 setStreakFx((list) => appendCapped(list, { key: sKey, element: event.element, x: kx, z: kz, startedAt: performance.now(), durationMs: 750 / speed, heavy: event.super || target.ko }, Math.max(2, Math.ceil(renderQuality.impactSparks / 2))));
                                 effectTimers.schedule(() => setStreakFx((list) => list.filter((s) => s.key !== sKey)), 1100 / speed);
                             }
-                            if (target.damage > 0 && (event.moveKind === "crush" || (event.element === "Earth" && (event.super || event.weight === "heavy")))) {
+                            if (!paintedHit && target.damage > 0 && (event.moveKind === "crush" || (event.element === "Earth" && (event.super || event.weight === "heavy")))) {
                                 const dKey = popupKey.current++;
                                 setDebrisFx((list) => appendCapped(list, { key: dKey, element: event.element, x: kx, z: kz, startedAt: performance.now(), durationMs: 1300 / speed, heavy: event.super || event.weight === "heavy" }, Math.max(2, Math.ceil(renderQuality.impactDebris / 2))));
                                 effectTimers.schedule(() => setDebrisFx((list) => list.filter((d) => d.key !== dKey)), 1700 / speed);
@@ -3452,12 +4027,10 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                     guarding: event.moveKind === "guard",
                 }));
                 const totalDamage = event.targets.reduce((sum, t) => sum + t.damage, 0);
-                // The killing blow is the fight's headline moment and gets the
-                // full anime ceremony: a LONG contact freeze, the manga impact
-                // frame (radial lines + desaturation), the hardest shake, and
-                // the crowd erupting — before the extended beat lets the fall
-                // and the silence land.
+                // Give a knockout its full freeze and fall. The hit itself
+                // sounds once, even when both opponents drop together.
                 const kill = event.targets.some((t) => t.ko && t.id !== event.actorId);
+                playArenaHit(event, kill, presentation?.arena?.style, beatRef.current.startedAt + durationMs - 24);
                 if (totalDamage > 0) {
                     const impactNow = performance.now();
                     const peakDamageFraction = event.targets.reduce(
@@ -3475,13 +4048,16 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                     fxRef.current.shakeAmp = reducedMotion
                         ? 0
                         : kill ? 0.42 : event.super ? 0.34 : Math.min(0.24, 0.08 + totalDamage / 900);
-                    playPetSfx(kill ? "ko" : event.super ? "crit" : "hit");
-                    if (kill || event.super) later(() => playPetSfx("crowd"), kill ? 420 : 260);
                     // Damage-scaled hit-stop (fighting-game contact freeze),
                     // heavier for Lightning per the electric-hitlag convention.
                     const impactClock = showdownImpactClock(beatRef.current, impactNow, actionRhythm(event).contact, cinematic);
                     beatRef.current.impact = impactClock;
                     fxRef.current.hitStopUntil = impactClock.hitStopUntil;
+                    // A shared freeze would rewind every earlier flinch
+                    // whenever another fighter made contact across the ring.
+                    for (const target of event.targets) {
+                        if (target.damage > 0) fxRef.current.reactionHold.set(target.id, impactClock.hitStopUntil);
+                    }
                     fxRef.current.slowScale = impactClock.slowScale;
                     fxRef.current.slowUntil = impactClock.slowUntil;
                     fxRef.current.lensStartedAt = impactNow;
@@ -3535,15 +4111,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                             later(() => setVignette(0), 760);
                         }
                     }
-                } else if (event.moveKind === "guard") {
-                    playPetSfx("shield");
-                    spawnFlipbook(event.actorId, "eshield", 2.0, 600);
-                } else if (anyHeal) {
-                    playPetSfx("heal");
-                } else if (event.targets.some((t) => t.applied === "failed")) {
-                    playPetSfx("uiDenied");
-                } else if (event.targets.some((t) => t.applied && t.applied !== "failed")) {
-                    playPetSfx("buff");
+                } else if (event.moveKind === "guard" || event.moveKind === "cover") {
+                    spawnFlipbook(event.targetId ?? event.actorId, "eshield", 2.0, 600 / speed);
                 }
                 // Overdraft: the actor bleeds for the deficit (the reference model's chip).
                 if (event.overexertDamage) {
@@ -3577,7 +4146,6 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 if (anySynergy && event.actorSide === "player") showBanner("SYNERGY", "effective", 850 / speed);
                 else if (bestEffect === "super") {
                     showBanner("Super effective!", "effective", 900 / speed);
-                    playPetSfx("superEffective");
                     // "The screen practically vibrates with that classic
                     // super-effective energy" — the type win is a physical
                     // event, not a caption: a harder, longer shake on top of
@@ -3588,7 +4156,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                     }
                 }
                 else if (bestEffect === "weak") showBanner("Not very effective…", "weak", 900 / speed);
-                if (anyKo) later(() => { showBanner("KO!", "ko", 900 / speed); playPetSfx("ko"); }, 220);
+                if (anyKo) later(() => showBanner("KO!", "ko", 900 / speed), 220);
                 if (event.overexerted) later(() => addPopup(event.actorId, "OVEREXERTED!", "overexert"), 300);
             }, durationMs * actionRhythm(event).contact);
         }
@@ -3599,19 +4167,13 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
         // would re-apply the strike side effects (double damage numbers). A
         // fast-forward toggle takes effect from the next beat's fresh closure.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [phase, queue, queueIndex]);
+    }, [phase, queue, queueIndex, holdOpening]);
 
     // ── Command flow ────────────────────────────────────────────────────────
-    // Only FIELD pets act and can be targeted; the bench waits its turn.
-    const livingPlayer = lineup.playerField
-        .map((id) => stateView.player.find((p) => p.id === id))
-        .filter((p): p is ShowdownPetView => !!p && !(display[p.id]?.ko ?? p.ko));
-    const livingEnemies = lineup.enemyField
-        .map((id) => stateView.enemy.find((p) => p.id === id))
-        .filter((p): p is ShowdownPetView => !!p && !(display[p.id]?.ko ?? p.ko));
-    const livingBench = lineup.playerBench
-        .map((id) => stateView.player.find((p) => p.id === id))
-        .filter((p): p is ShowdownPetView => !!p && !(display[p.id]?.ko ?? p.ko));
+    // The panel follows the lanes. Commands retain server roster order.
+    const livingPlayer = stateView.player.filter(p => lineup.playerField.includes(p.id) && !(display[p.id]?.ko ?? p.ko));
+    const livingEnemies = stateView.enemy.filter(p => lineup.enemyField.includes(p.id) && !(display[p.id]?.ko ?? p.ko));
+    const livingBench = stateView.player.filter(p => lineup.playerBench.includes(p.id) && !(display[p.id]?.ko ?? p.ko));
     // Rules live in lib/showdown-turn.ts so the EMPTY case is testable — see
     // the soft-lock guard below.
     const promptable = promptablePets(livingPlayer, livingBench.length);
@@ -3623,6 +4185,24 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     const commander = phase === "command" && !outgoing && !journeyEntrance && !spectator ? promptable[draft.length] ?? null : null;
     const commanderMustSwitch = !!commander && commander.skipsNextAction;
     const commanderDisplay = commander ? display[commander.id] : null;
+    const waitingVoice = commander && (commanderDisplay?.hp ?? commander.hp) > .28 * commander.maxHp
+        ? slots.get(commander.id) : undefined;
+    const lastRumble = useRef(-Infinity);
+    const listening = !intro && !ranks && !confirmForfeit && !expired && !failedOrders && !inputLocked
+        && !choosingReserve && !commanderMustSwitch && !stateView.finished;
+    useEffect(() => {
+        if (!listening || !waitingVoice?.model) return;
+        const id = waitingVoice.model.visualId;
+        const strike = petArenaStyle(id)?.strike;
+        if (strike !== "bite" && strike !== "pounce") return;
+        const timer = window.setTimeout(() => {
+            const now = performance.now();
+            if (document.hidden || now - lastRumble.current < 28000) return;
+            lastRumble.current = now;
+            arenaCall(id, waitingVoice.view.rarity, false);
+        }, 7300);
+        return () => window.clearTimeout(timer);
+    }, [listening, waitingVoice]);
     // SOFT-LOCK GUARD. `promptable` can legitimately come back EMPTY — every
     // living pet winded by overdraft (which bars switching) or stunned with no
     // bench to rotate to. The command deck is gated on `commander`, and the
@@ -3691,14 +4271,15 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
             if (ev.super) row.supers += 1;
             tallyRef.current.set(ev.actorId, row);
         }
-        setQueue(response.events.map(showdownPresentationEvent));
+        setQueue(showdownPresentationQueue(response.events));
         setQueueIndex(0);
         if (!response.events.length && response.state) {
             // Terminal payout retry or stale-round recovery: refresh without replaying combat.
             setStateView(response.state);
             setWeatherPreview(null);
             setDisplay(buildDisplay(response.state));
-            setLineup(lineupFromState(response.state));
+            const settled = response.state;
+            setLineup(current => lineupFromState(settled, current));
             if (response.state.finished) {
                 setPhase("finished");
                 setRecap(buildRecap(partyFight ? companionsWhoFought(response.state.player, foughtRef.current) : response.state.player, tallyRef.current));
@@ -3835,6 +4416,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
      *  result is already banked on the server, so from here a forfeit is a
      *  stale question about a fight that is over. */
     const battleDecided = phase === "finished" || !!endOutcome || stateView.finished;
+    const winners = endOutcome && (endOutcome === "win" || stateView.slippedAway ? lineup.playerField : lineup.enemyField)
+        .filter(id => !display[id]?.ko);
     /** Exactly ONE full-screen panel, in this order. They used to be
      *  independent siblings, so a forfeit prompt opened during the last
      *  exchange stayed up over the victory screen and its scrim — and the
@@ -3885,6 +4468,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
         () => Object.fromEntries([...slots.values()].map((i) => [i.view.id, i.cardImage])),
         [slots],
     );
+    const playerPanel = lineupPets(stateView.player, lineup.playerField, lineup.playerBench);
+    const enemyPanel = lineupPets(stateView.enemy, lineup.enemyField, lineup.enemyBench, true);
     const playerBenchedIds = useMemo(() => new Set(lineup.playerBench), [lineup.playerBench]);
     const enemyBenchedIds = useMemo(() => new Set(lineup.enemyBench), [lineup.enemyBench]);
 
@@ -3913,9 +4498,12 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     const commanderElement = commander?.element ?? "None";
     const commanderBonds = stateView.partnerRules && commander ? showdownBondsFor(commander, livingPlayer) : [];
     const partnerNote = commanderBonds.length ? commanderBonds.map(bond => `Partner bond ${bond.name}: ${bond.text}`).join(' ') : undefined;
+    const incomingCover = commander && draft.some(order => order.kind === "guard" && order.coverId === commander.id);
     const menuRows = buildMenuRows({
         commander,
         partnerNote,
+        coverAlly: stateView.coverRules && !incomingCover ? livingPlayer.find(mate => mate.id !== commander?.id && !(mate.skipsNextAction && livingBench.length)
+            && !draft.some(order => order.petId === mate.id && (order.kind === "switch" || order.kind === "guard" && !order.coverId))) : undefined,
         mustSwitch: commanderMustSwitch,
         moves: commanderMoves,
         signature: commanderSignature,
@@ -3925,11 +4513,17 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
         fieldCount: livingPlayer.length,
         commandRound: stateView.round + 1,
     });
+    if (incomingCover && !commanderMustSwitch) for (const row of menuRows) {
+        if (row.action.t !== "guard" && row.action.t !== "beginSwitch") continue;
+        row.disabled = true;
+        row.detail.warn = "Undo Cover first. Switching or guarding would waste your partner’s action.";
+    }
     const runMenuAction = (action: MenuAction) => {
         if (!commander) return;
         switch (action.t) {
             case "move": return chooseMove(action.moveIndex, action.super);
             case "guard": return pushCommand({ kind: "guard", petId: commander.id });
+            case "cover": return pushCommand({ kind: "guard", petId: commander.id, coverId: action.allyId });
             case "rest": return pushCommand({ kind: "rest", petId: commander.id });
             case "beginSwitch": setPickingSwitch(true); setFocusRow(0); return;
         }
@@ -3965,7 +4559,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     const hoveredName = activeHover
         ? [...stateView.player, ...stateView.enemy].find((p) => p.id === activeHover)?.name ?? null
         : null;
-    const auditedAction = queue[queueIndex]?.t === "action" ? queue[queueIndex] as ActionEvent : null;
+    const playingEvent = phase === "playing" && !holdOpening ? queue[queueIndex] : undefined;
+    const auditedAction = playingEvent?.t === "action" ? playingEvent : null;
     const visualAudit = useMemo(() => JSON.stringify({
         renderer: "PetShowdownBattle",
         quality: renderQuality.id,
@@ -4024,6 +4619,16 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
         },
     }), [auditedAction, debrisFx.length, fighterMoves, kindFx.length, renderQuality, residues.length, scars.length, setPieces.length, slots, streakFx.length, vfx.length]);
 
+    const undoOrder = draft.length > 0 && !pendingMove && !pickingSwitch && (
+        <button type="button" className="showdown-chip showdown-undo" onClick={() => {
+            playPetSfx("uiCancel");
+            setFocusRow(0);
+            setDraft((d) => d.slice(0, -1));
+        }}>
+            <ShowdownIcon name="caret-back" size={13} /> {incomingCover ? "Undo Cover" : "Undo last order"}
+        </button>
+    );
+
     const targetChoices = (pendingMove || choosingReserve) && (
         <div className="pet-native-targets" role="group" aria-label={choosingReserve ? 'Reserve choices' : 'Target choices'}>
             {(choosingReserve ? livingBench : targetingAllies ? livingPlayer : livingEnemies).map(pet => {
@@ -4037,7 +4642,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                     {panelArt[pet.id] && <img src={panelArt[pet.id]} alt="" />}
                     <span><strong>{pet.name}</strong>
                         {pactOrders && <i className="pact-target-hp" aria-hidden="true"><i style={{width: hp + '%'}}/></i>}
-                        <small>{hp}% HP{pactOrders && (hint || pet.element !== 'None') && ' · ' + (hint || pet.element)}</small>
+                        <small>{!pactOrders && pet.element + ' · '}{hp}% HP{pactOrders && (hint || pet.element !== 'None') && ' · ' + (hint || pet.element)}</small>
+                        {!pactOrders && !choosingReserve && !targetingAllies && <MatchupBadge attack={matchupElement} defense={pet.element} />}
                         {choosingReserve && winPreview?.(pet.id, true)}
                     </span>
                 </button>;
@@ -4058,15 +4664,16 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
     const shownOutcome = slippedAway ? null : outcome;
     const closingLine = shownOutcome && (entrance?.result?.[shownOutcome] ?? resultNote?.(shownOutcome));
     // Only a replaced companion is both down and benched. It is no reserve.
-    const playerPlates = stateView.player.filter((p) => !(p.ko && p.benched));
+    const playerPlates = playerPanel.filter((p) => !(p.ko && p.benched));
     const arrangement = wildBinding ? computeArrangement(lineup, ranks) : null;
-    const beat = spriteStage && phase === 'playing' ? queue[queueIndex] : undefined;
+    const beat = spriteStage ? playingEvent : undefined;
     const action = beat?.t === 'action' ? beat : undefined;
     const overlay = (
         <div
             ref={takeoverRef}
             className={`pet-combat-takeover showdown-takeover pet-battle-theme pta-hud ${hasExternalControls ? '' : 'pet-native-hud'}`}
             data-testid="pet-showdown-root"
+            data-field-pairs={usesPairedLanes(lineup) || undefined}
             data-pact-sprites={spriteStage || undefined}
             data-pact-arriving={waitingForTeam || undefined}
             data-wild-habitat={initialState.journeyWildPlace?.habitat}
@@ -4103,16 +4710,17 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 // Keep the stage painting behind the VS card while WebGL warms up.
                 style={recordedReplay && intro ? { opacity: 0 } : undefined}
                 frameloop={battleFrameloop}
+                resize={{ debounce: 0 }}
                 key={renderQuality.id}
                 onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV; }}
                 shadows={renderQuality.modelShadows ? "percentage" : false}
-                dpr={renderQuality.dpr}
+                dpr={renderer === "software" && qualityId === "low" ? softwareBattleDpr(window.innerWidth, window.innerHeight) : renderQuality.dpr}
                 gl={{ antialias: renderQuality.id !== 'low', preserveDrawingBuffer: fxStretch > 1 || captureFlag, toneMappingExposure: 1.12 }}
                 camera={{ fov: 48, position: [...WIDE_POS], near: 0.1, far: 80 }}
             >
                 <RendererRetirement />
                 <StageEnvironment stage={stage} place={place} beatRef={beatRef} fxRef={fxRef} quality={renderQuality} reduced={reducedMotion} />
-                <CameraDirector beatRef={beatRef} fxRef={fxRef} posRef={posRef} lineup={lineup} reduced={reducedMotion} wildBinding={wildBinding}
+                <CameraDirector hud={takeoverRef} winners={winners} customPlace={!!place} slots={slots} headerHeight={headerHeight} beatRef={beatRef} fxRef={fxRef} posRef={posRef} lineup={lineup} reduced={reducedMotion} wildBinding={wildBinding}
                     recordedReplay={recordedReplay} journey={ranks} orderLens={framingOrders ? orderLens : undefined}
                     framedCommands={hasExternalControls || (phase === 'command' && !journeyEntrance && !spectator)} />
                 {wildBinding && <WildBindingArenaFx
@@ -4132,15 +4740,14 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 <ScarLayer scars={scars} />
                 {residues.map((r) => <ResidueFx key={r.key} spawn={r} particleBudget={renderQuality.setPieceParticles} />)}
                 <ClimateLayer element={climateElement} reduced={reducedMotion} warmElements={[...slots.values()].map(info => info.view.element)} />
-                {/* The moveset READS: casting glyph + charge orb during ranged
-                    channels, per-kind accents, streak-throughs and debris. */}
-                <CastGlyphFx beatRef={beatRef} posRef={posRef} reduced={reducedMotion} />
-                <ChargeOrbFx beatRef={beatRef} posRef={posRef} onSun={setGodRaySun} quality={renderQuality} reduced={reducedMotion} />
-                {kindFx.map((k) => <KindAccentFx key={k.key} spawn={k} />)}
+                <CastLightFx beatRef={beatRef} posRef={posRef} reduced={reducedMotion} />
+                <KindAccentFx spawns={kindFx} layers={renderQuality.translucentLayers} />
                 {streakFx.map((s) => <StreakBurstFx key={s.key} spawn={s} budget={renderQuality.impactSparks} />)}
                 {debrisFx.map((d) => <DebrisFx key={d.key} spawn={d} budget={renderQuality.impactDebris} />)}
-                {renderQuality.bloomIntensity > 0 && (renderQuality.id === "high" || petBloomEnabled()) && !reducedMotion && godRaySun && (
+                {renderQuality.bloomIntensity > 0 && (renderQuality.id === "high" || petBloomEnabled()) && !reducedMotion && (
                     <ShowdownPostStack
+                        lightSlots={renderQuality.dynamicPetLight ? lightSlots : 0}
+                        beatRef={beatRef}
                         fxRef={fxRef}
                         bloomIntensity={renderQuality.bloomIntensity}
                         distortion={renderQuality.distortion}
@@ -4150,6 +4757,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                     <ShowdownFighter
                         key={info.view.id}
                         info={info}
+                        incoming={incoming.has(info.view.id)}
                         displayHp={display[info.view.id]?.hp ?? info.view.hp}
                         ko={display[info.view.id]?.ko ?? info.view.ko}
                         guarding={display[info.view.id]?.guarding ?? false}
@@ -4162,6 +4770,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         introActive={intro}
                         journeyArrival={journeyArrival}
                         onArrival={waitingForTeam && missing(info.view) ? seeFighter : undefined}
+                        onLanded={awaitingLanding && missing(info.view) ? seeFighter : undefined}
                         beatRef={beatRef}
                         fxRef={fxRef}
                         posRef={posRef}
@@ -4178,6 +4787,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                             : commander?.id === info.view.id ? "commander"
                             : pendingMove && ((info.side === "enemy" && !targetingAllies) || (info.side === "player" && targetingAllies)) && !(display[info.view.id]?.ko) ? "targeted"
                             : "none"}
+                        speed={speed}
+                        wild={!!initialState.journeyWildPlace}
                         targetable={!wildBinding && isTargetable(info)}
                         quality={renderQuality}
                         reduced={reducedMotion}
@@ -4191,7 +4802,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 <JourneySpriteBattle stage={place || STAGES[stage]}
                     players={lineup.playerField.map(spriteActor)} rivals={slippedAway ? [] : lineup.enemyField.map(spriteActor)}
                     commander={commander?.id} hover={activeHover} reduced={reducedMotion}
-                    action={action} hitAt={action ? beatDurationMs(action,speed,reducedMotion) * actionRhythm(action).contact : 0}
+                    action={action} hitAt={action ? beatDurationMs(action, speed, reducedMotion, slots.get(action.actorId)?.model?.visualId) * actionRhythm(action).contact : 0}
                     popups={popups} pick={pickTarget} aim={setHoveredTarget}/>
             </Suspense> : !webGlAvailable && (
                 <div
@@ -4217,9 +4828,11 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 <SceneAmbience
                     biome={ELEMENT_WEATHER[climateElement].biome}
                     weather={ELEMENT_WEATHER[climateElement].weather}
-                    intensity={1.5}
+                    intensity={1.14}
+                    distantLightning
                     hazeStyle="wisps"
-                    className="showdown-sky"
+                    className={phase === "playing" && auditedAction?.super && auditedAction.element !== climateElement
+                        ? "showdown-sky receding" : "showdown-sky"}
                 />
             )}
 
@@ -4230,7 +4843,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 <div
                     key={flash}
                     className="showdown-flash element"
-                    style={{ background: `radial-gradient(circle at 50% 45%, ${flashTint}70 0%, ${flashTint}2e 48%, ${flashTint}00 100%)` }}
+                    style={{ background: `radial-gradient(circle at 50% 45%, ${flashTint}28 0%, ${flashTint}19 48%, ${flashTint}00 100%)` }}
                 />
             )}
             {/* The killing blow's impact frame: white core, manga radial
@@ -4287,7 +4900,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                 <div className="showdown-topbar" inert={Boolean(panel)}>
                     <TeamPanel
                         side="enemy"
-                        pets={stateView.enemy}
+                        pets={enemyPanel}
                         guardId={phase==='command' ? stateView.journeyGuardId : undefined}
                         display={display}
                         targeting={!!pendingMove && !targetingAllies}
@@ -4439,7 +5052,7 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                         </section>
                     )}
                     {!panel && phase === "command" && commander && !failedOrders && !externalControls && (
-                        <section className="pta-console pet-native-console" aria-label="Battle commands">
+                        <section className={`pta-console pet-native-console${stateView.coverRules ? " pet-cover-orders" : ""}`} aria-label="Battle commands">
                             <div className="pta-orders">
                             <header className="pta-orders-heading">
                                 {pactOrders ? <>
@@ -4451,7 +5064,8 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                                     </span>
                                 </> : <>
                                     <div><span className="pta-kicker">Pet Arena · Round {stateView.round + 1}</span><strong>Plan your next play</strong></div>
-                                    <span className="pet-native-prompt">Choose an order for <b>{commander.name}</b></span>
+                                    <span className="pet-native-prompt">{incomingCover ? "Covered · ½ first hit" : "Choose an order for"} <b>{commander.name}</b></span>
+                                    {stateView.coverRules && undoOrder}
                                 </>}
                             </header>
                             <div className="pet-native-layout">
@@ -4474,11 +5088,9 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                             {/* The target plates and the arena both accept a selection. */}
                             {(pendingMove || pickingSwitch) ? (
                                 <TargetingPanel
-                                    title={pickingSwitch ? "Send in…" : "Choose a target"}
+                                    title={pickingSwitch ? "Send in…" : targetingAllies ? "Choose an ally" : "Choose a target"}
                                     choices={pactOrders ? targetChoices : undefined}
-                                    sub={pactOrders ? undefined : pickingSwitch
-                                        ? "Choose a reserve below or on the field"
-                                        : `Choose a ${targetingAllies ? "team-mate" : "rival"} below or on the field`}
+                                    sub={pactOrders ? undefined : `${commander.name} · ${pickingSwitch ? "Switch" : pendingMoveView?.name ?? "Technique"}`}
                                     onBack={() => {
                                         if (pickingSwitch) { setPickingSwitch(false); return; }
                                         setPendingMove(null);
@@ -4493,23 +5105,15 @@ function PetShowdownBattleView({ initialState, land, resumed = false, journeySpa
                                     onSelect={runMenuAction}
                                 />
                             )}
+                                {!pactOrders && targetChoices}
                             </div>
                             <div className="showdown-bottombar-right pet-native-detail">
-                                {draft.length > 0 && !pendingMove && !pickingSwitch && (
-                                    <button type="button" className="showdown-chip showdown-undo" onClick={() => {
-                                        playPetSfx("uiCancel");
-                                        setFocusRow(0);
-                                        setDraft((d) => d.slice(0, -1));
-                                    }}>
-                                        <ShowdownIcon name="caret-back" size={13} /> Undo last order
-                                    </button>
-                                )}
+                                {!stateView.coverRules && undoOrder}
                                 <MoveInspector spec={inspectorSpec} targetName={hoveredName} />
-                                {!pactOrders && targetChoices}
                             </div>
                             </div>
                             <footer className="pet-native-review"><b>{draft.length}/{promptable.length} orders chosen</b><span>The final choice sends this round. Earlier orders can be undone.</span>
-                                <details><summary>Battle rules</summary><p>Guard reduces direct-hit damage. Rest restores stamina and uses your action. Switching changes who receives the next attacks.</p>
+                                <details><summary>Battle rules</summary>{stateView.coverRules && <p>Cover gives your partner half damage on the first direct hit. It ends when you fall or the round ends. Area damage to the second target passes through.</p>}<p>Guard reduces direct-hit damage. Rest restores stamina and uses your action. Switching changes who receives the next attacks.</p>
                                     {stateView.rulesetVersion === 'progression-v3' ? <p>Earned abilities are sealed on entry. Healing and shielding have reuse windows. Mark, Empower or favorable weather prepare stronger signatures; level 75 mastery rewards preparation. Guard, shields and switching offer counterplay.</p> : stateView.damageRules === 'response-v2' && <p>Unprepared signatures approach 60% of maximum HP. Empower, Mark or a favorable field raises that limit to 75%. Guard and shields reduce the hit further; wounded pets can still be finished.</p>}
                                 </details>
                             </footer>
@@ -4658,7 +5262,7 @@ function describeCommand(state: ShowdownStateView, command: ShowdownCommand): st
     const actor = nameOf(state, command.petId);
     switch (command.kind) {
         case "guard":
-            return `${actor} — Guard`;
+            return command.coverId ? `${actor} — Cover ${nameOf(state, command.coverId)}` : `${actor} — Guard`;
         case "rest":
             return `${actor} — Catch Breath`;
         case "switch":

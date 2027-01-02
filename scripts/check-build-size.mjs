@@ -1417,7 +1417,9 @@ try {
     // Six older towns followed under the same request, also at two sizes (3,728,260 B).
     // The last two towns and six side places followed (5,777,187 B). The 48 old map files the paintings
     // replaced were removed first (2,947,500 B).
-    const campaignArtLimit = 62_627_315 + 920_910 + 4_917_851 + 3_728_260 + 5_777_187 - 2_947_500 + 64 * 1024;
+    // Replace the four-row wildlife sheets with 161 eight-direction idle, walk and run sheets.
+    const campaignArtLimit = 62_627_315 + 920_910 + 4_917_851 + 3_728_260 + 5_777_187 - 2_947_500
+        - 10_055_426 + 63_818_356 + 64 * 1024;
     console.log(`[sizecheck] Six Shrines art: ${exact(campaignBytes)} across ${campaignArt.length} delivered images.`);
     if (campaignBytes > campaignArtLimit) failures.push(`Six Shrines art is ${exact(campaignBytes)}; approved limit is ${exact(campaignArtLimit)}`);
     const byFile = new Map(entries.map(([key, value]) => [value.file, { key, ...value }]));

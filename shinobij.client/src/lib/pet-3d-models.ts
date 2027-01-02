@@ -20,12 +20,6 @@ export type PetCombatModelConfig = {
     outlineScale: number;
 };
 
-/** Models that remain combat-readable at arena distance but do not yet meet the
- * identity bar for large, first-impression portraits. */
-const CLOSEUP_MODEL_FALLBACKS: ReadonlySet<string> = new Set([
-    "starter-wind-l",
-]);
-
 /** Cache revision shared by all 15 starter production GLBs. */
 export const STARTER_MODEL_ASSET_REVISION = PROPER_PET_ANIMATION_ASSET_REVISION;
 
@@ -50,7 +44,7 @@ const MODEL_PROFILES: Readonly<Record<string, PetCombatModelProfile>> = {
     "starter-lightning": "quadruped",
     "starter-lightning-r": "quadruped",
     "starter-lightning-l": "quadruped",
-    "starter-earth": "biped",
+    "starter-earth": "heavy",
     "starter-earth-r": "heavy",
     "starter-earth-l": "heavy",
 };
@@ -67,7 +61,11 @@ const MODEL_TARGET_HEIGHTS: Readonly<Record<string, number>> = {
     "starter-fire-r": 3.3,
     "starter-fire-l": 3.55,
     "starter-water": 1.5,
+    // Storm Hawk's long streamers fill more space per unit of body height.
+    // Size the whole spread so Tempest Roc still grows when it opens its wings.
     "starter-wind": 1.8,
+    "starter-wind-r": 2.1,
+    "starter-wind-l": 2.8,
     "starter-lightning": 2.05,
     "starter-earth": 1.95,
 };
@@ -124,9 +122,9 @@ export function petCombatModel(pet: PetCombatModelIdentity): PetCombatModelConfi
         targetHeight: targetHeight ?? (isRareWaterSelkie ? 1.65 : visualId.endsWith("-l") ? 2.6 : 2.35),
         fit: MODEL_FIT_OVERRIDES[visualId] ?? (isRareWaterSelkie ? "height" : profile === "serpentine" ? "longest" : "height"),
         yawOffset: (STARTER_YAW_CORRECTIONS[visualId] ?? 0) + petShowdownAnimationYawOffset(visualId),
-        // These split-UV surfaces already carry their authored dark contours.
-        // A scaled hull leaks through Raijin's face and Cinder's concave flame.
-        outlineScale: ["starter-lightning-l", "starter-fire", "starter-earth"].includes(visualId) ? 1 : 1.026,
+        // The paint shader inks the actual posed surface. A second, inflated
+        // rig can cover the thin head plates, feathers and headband knots.
+        outlineScale: 1,
     };
 }
 
@@ -187,13 +185,12 @@ export function showdownFighterIdentity(
         loadout: { ...identity.loadout, collar: view.appearance.collarId } } : identity;
 }
 
-/** Returns a model only when it is approved for a large cinematic portrait.
- * Callers with pose artwork use null as the deliberate 2D fallback signal. */
+/** A close-up uses the same painted identity and heading as its arena model.
+ * Unknown records in older saves can still use their pose artwork. */
 export function petCloseupPresentationModel(
     pet: PetCombatModelIdentity,
 ): PetCombatModelConfig | null {
-    const config = petCombatModel(pet);
-    return config && !CLOSEUP_MODEL_FALLBACKS.has(config.visualId) ? config : null;
+    return petCombatModel(pet);
 }
 
 /** Root-hop scale for the one-shot winner celebration. Winged pets already gain

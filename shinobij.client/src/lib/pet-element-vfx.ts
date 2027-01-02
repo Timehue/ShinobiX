@@ -51,3 +51,11 @@ export function petElementImpactUvCell(value: string | null | undefined): Readon
     if (cell === null) return null;
     return { column: cell % PET_ELEMENT_IMPACT_ATLAS_COLUMNS, row: Math.floor(cell / PET_ELEMENT_IMPACT_ATLAS_COLUMNS) };
 }
+
+// Pixel coordinates of the brightest 32 × 32 patch in each painted cell.
+// A flame or wave lands at its leading edge. Its trail stays behind the hit.
+const IMPACT_POINTS = [[418, 280], [363, 296], [390, 268], [265, 281], [346, 260]] as const;
+
+export function petElementImpactPoint(cell: { column: number; row: number }) {
+    return IMPACT_POINTS[cell.row * PET_ELEMENT_IMPACT_ATLAS_COLUMNS + cell.column];
+}

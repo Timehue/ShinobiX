@@ -6,6 +6,8 @@ import { petTamerExpeditionMult, petTamerTrainingSpeedPct } from "../lib/profess
 import { PetBattleReadiness } from "../components/PetBattleReadiness";
 import { PetRankedTechniques } from "../components/PetRankedTechniques";
 import { PetYardModelPreview } from "../components/PetYardModelPreview";
+import { petLevelGains, spreadPetGrowth } from "../lib/pet-level-progress";
+import { PetLevelProgress } from "../components/PetLevelProgress";
 import { petBattleJutsus } from "../../../shared/pet-battle-loadout";
 import { petBattleChannels, petBattleStamina } from "../../../shared/pet-battle-stats";
 import { petCareReactionKind, type PetCareAction, type PetCareCue } from '../lib/pet-yard-interactions';
@@ -20,7 +22,7 @@ import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { Pet, PetExpeditionProvision, PetExpeditionReturnChoice, PetExpeditionRisk, PetExpeditionType, PetGrowthAllocation, PetTrainingType } from "../types/pet";
 import type { Screen } from "../types/core";
 import { getPetXpBonus } from "../lib/village-upgrades";
-import { derivePetGrowthStats, emptyPetGrowthAllocation, petGrowthAttributeCap, petGrowthPointsEarned, petTrainingPreview, petXpNeeded } from "../lib/pet-balance";
+import { derivePetGrowthStats, emptyPetGrowthAllocation, petGrowthAttributeCap, petGrowthPointsEarned, petTrainingPreview } from "../lib/pet-balance";
 import { nextEvolution, EVOLUTION_STONE_NAMES, petVisualId } from "../data/pet-evolutions";
 import { petEvolveCutsceneEnabled } from "../lib/pet-coliseum-flag";
 import { gameConfirm } from "../components/GameAlert";
@@ -147,6 +149,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         : committedGrowth;
     const growthEarned = petGrowthPointsEarned(selectedPet?.level ?? 1);
     const growthSpent = Object.values(growthDraft).reduce((sum, value) => sum + value, 0);
+    const growthInvested = Object.values(committedGrowth).reduce((sum, value) => sum + value, 0);
     const growthUnspent = Math.max(0, growthEarned - growthSpent);
     const growthCap = petGrowthAttributeCap(selectedPet?.level ?? 1);
     const foodAllowance = petFoodAllowance(selectedPet ?? {}, now);
@@ -340,7 +343,8 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         if (action === 'feed' && selectedPet.level >= selectedPet.maxLevel) throw new Error('This companion is fully trained.');
         const data = await runPetProgress(action, action === 'feed' ? { itemId } : {});
         const name = petDisplayName(data.pet ?? selectedPet);
-        return action === 'pet' ? `${name} enjoyed your company.` : action === 'feed' ? `${name} enjoyed the treat.` : `${name} finished training.`;
+        const message = action === 'pet' ? `${name} enjoyed your company.` : action === 'feed' ? `${name} enjoyed the treat.` : `${name} finished training.`;
+        return message + petLevelGains(selectedPet, data.pet);
     }
 
     function setGrowthDraft(update: PetGrowthAllocation | ((current: PetGrowthAllocation) => PetGrowthAllocation)) {
@@ -378,7 +382,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     }
 
     async function commitGrowth() {
-        if (!selectedPet || growthBusy || growthUnspent === growthEarned - Object.values(committedGrowth).reduce((sum, value) => sum + value, 0)) return;
+        if (!selectedPet || growthBusy || growthSpent <= growthInvested) return;
         setGrowthBusy(true);
         try {
             await runPetProgress('allocate-growth', { allocation: growthDraft });
@@ -390,8 +394,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
 
     async function resetGrowth() {
         if (!selectedPet || growthBusy) return;
-        const committedSpent = Object.values(committedGrowth).reduce((sum, value) => sum + value, 0);
-        if (committedSpent <= 0) return;
+        if (growthInvested <= 0) return;
         if (!(await gameConfirm(`Respec ${petDisplayName(selectedPet)}? All committed Growth Points will be returned.`, { confirmLabel: "Respec" }))) return;
         setGrowthBusy(true);
         try {
@@ -495,7 +498,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         setPetTrainingBusy(true);
         try {
             const data = await runPetProgress('complete-training');
-            gameToast(`Collected ${petDisplayName(selectedPet)}'s finished training.${data.pet && data.pet.level > selectedPet.level ? ` Now Level ${data.pet.level}.` : ""}`);
+            gameToast(`Collected ${petDisplayName(selectedPet)}'s finished training.${petLevelGains(selectedPet, data.pet)}`);
         } catch (error) {
             const msg = error instanceof Error ? error.message : '';
             alert(/not complete/i.test(msg) ? `${petDisplayName(selectedPet)} has no unclaimed training to collect.` : (msg || 'Could not collect training.'));
@@ -721,7 +724,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         let data: Awaited<ReturnType<typeof runPetProgress>>;
         try {
             data = await runPetProgress('complete-training');
-            gameToast(`${selectedPet.name} completed ${focus} training.${data.pet && data.pet.level > selectedPet.level ? ` Now Level ${data.pet.level}.` : ""}`);
+            gameToast(`${selectedPet.name} completed ${focus} training.${petLevelGains(selectedPet, data.pet)}`);
         } catch (error) {
             alert(error instanceof Error ? error.message : 'Training could not be collected.');
             return;
@@ -820,7 +823,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
 
         try {
             const data = await runPetProgress('feed', { itemId: treat.id });
-            gameToast(`${selectedPet.name} ate ${treat.name} and gained ${treat.xp} XP. Happiness +10%.${data.pet && data.pet.level > selectedPet.level ? ` Now Level ${data.pet.level}.` : ""}`);
+            gameToast(`${selectedPet.name} ate ${treat.name} and gained ${treat.xp} XP. Happiness +10%.${petLevelGains(selectedPet, data.pet)}`);
         } catch (error) { alert(error instanceof Error ? error.message : 'Feeding failed.'); }
     }
 
@@ -1166,18 +1169,19 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                 })()}
                                 {petHeartBurst > 0 && <span key={petHeartBurst} className="pet-heart-pop">♥</span>}
                             </div>
+                            <div className="pet-profile-title">
+                                <h3>{petDisplayName(selectedPet)}</h3>
+                                <p>{selectedPet.nickname && <>{selectedPet.name} · </>}
+                                    {selectedPet.element && selectedPet.element !== "None" ? selectedPet.element : "Neutral"} · {selectedPet.rarity}
+                                </p>
+                            </div>
                             <PetYardModelPreview key={selectedPet.id} pet={selectedPet} sharedImages={sharedImages}
                                 character={character} busy={progressBusy || petTrainingBusy}
                                 lockedReason={selectedPetBreedingLocked ? 'This companion is reserved for breeding.' : undefined}
                                 careCue={petCareCue?.petId === selectedPet.id ? petCareCue : undefined} onCare={inspectCompanionCare}
                                 onSaveLoadout={async build => { await runPetProgress('ranked-build', { build }); }}
                                 onEquipCollar={async collarId => { await runPetProgress('equip', { slot: 'collar', itemId: collarId }); }} />
-                            <h3>{petDisplayName(selectedPet)}</h3>
-                            {selectedPet.nickname && <p className="hint" style={{ fontSize: "0.72rem", marginTop: -4 }}>({selectedPet.name})</p>}
-                            <p>Level {selectedPet.level} | {selectedPet.rarity}</p>
-                            <p className="pet-xp-line">
-                                XP {selectedPet.level >= selectedPet.maxLevel ? "MAX" : `${selectedPet.xp}/${petXpNeeded(selectedPet.level)}`}
-                            </p>
+                            <PetLevelProgress pet={selectedPet} />
                             {/* Upkeep details are available on the happiness meter. */}
                             <div className="pet-happiness-meter" style={{ ["--pet-happiness" as string]: `${selectedPetHappiness}%` }} title={selectedPetHappinessSummary}>
                                 <div className="pet-happiness-meter-top">
@@ -1204,7 +1208,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                 <span> Special DEF: {battleChannels?.spDefense}{previewChannels && previewChannels.spDefense !== battleChannels?.spDefense ? ` → ${previewChannels.spDefense}` : ""}</span>
                                 <span> Colosseum STA: {petBattleStamina({ ...selectedPet, growthAllocation: growthDraft })}</span>
                             </div>
-                            <p className="pet-growth-stat-explanation">Special channels derive from Attack and Defense with this companion&apos;s role. Battle gear and effects are applied on entry. Agility affects initiative where the format orders pet actions by speed; adventure companions act in a fixed summon phase. Happiness affects adventure summons and training; sealed Colosseum stats do not use happiness.</p>
+                            <p className="pet-growth-stat-explanation">Special channels derive from Attack and Defense with this companion&apos;s role. Gear effects depend on the battle mode. Agility affects speed-based initiative. Adventure companions act in a fixed summon phase. Happiness affects adventure summons and training. Colosseum stats exclude happiness.</p>
                             {selectedPet.description && <p className="pet-description">{selectedPet.description}</p>}
                             <div className="menu">
                                 <button disabled={progressBusy || selectedPetBreedingLocked || selectedPetIsOverflow} aria-describedby={selectedPetBreedingLocked || selectedPetIsOverflow ? "pet-yard-roster-lock" : undefined} onClick={() => void assignRosterRole("active")}>
@@ -1278,9 +1282,18 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                             {yardSection === "growth" && <><div className="pet-yard-section-heading"><span className="pet-yard-kicker">Shape their potential</span><h3>Growth & training</h3><p>Town Hall bonus · +{petXpBonus.toFixed(2)}% pet XP</p></div>                            <section className="pet-evolve-panel" style={{ marginTop: 8, width: "100%", border: "1px solid rgba(56,189,248,.55)", borderRadius: 8, padding: 10, background: "rgba(14,116,144,.10)" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
                                     <h4 style={{ margin: 0 }}>Growth Build</h4>
-                                    <strong style={{ color: growthUnspent > 0 ? "var(--sj-spirit-bright)" : "var(--sj-text-secondary)" }}>{growthUnspent} unspent / {growthEarned} earned points</strong>
+                                    <strong role="status" style={{ color: growthUnspent > 0 ? "var(--sj-spirit-bright)" : "var(--sj-text-secondary)" }}>{growthUnspent} unspent / {growthEarned} earned points</strong>
                                 </div>
-                                <p className="hint" style={{ margin: "4px 0 8px" }}>Each level after 1 grants 3 Growth Points and +0.75% base stats automatically. Specialize freely: each attribute gives +1% base stat per point for its first 20 points, +0.5% for its next 30, then +0.25%. Agility gives half those rates. {Object.values(committedGrowth).reduce((sum, value) => sum + value, 0)} points invested; {growthSpent - Object.values(committedGrowth).reduce((sum, value) => sum + value, 0)} staged.</p>
+                                <p className="hint" style={{ margin: "4px 0 8px" }}>Each level after 1 grants 3 Growth Points and +0.75% to base stats. Each attribute adds 1% per point for the first 20, 0.5% for the next 30, then 0.25%. Agility gains half as much.</p>
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                                    <button type="button" onClick={() => setGrowthDraft(current => spreadPetGrowth(current, selectedPet.level))} disabled={growthBusy || !growthUnspent}>Spread unspent</button>
+                                    <button type="button" onClick={() => setGrowthDraft({ ...committedGrowth })} disabled={growthBusy || !hasGrowthDraft}>Clear preview</button>
+                                </div>
+                                <p className="hint" aria-live="polite" style={{ margin: "4px 0 8px" }}>
+                                    {growthInvested} invested · {growthSpent - growthInvested} staged. {hasGrowthDraft
+                                        ? "Review the changes below. Commit build to save."
+                                        : growthUnspent > 0 && "The preview fills the lowest attributes first. You can adjust the preview before saving."}
+                                </p>
                                 {([
                                     ["vitality", "Vitality", "HP / survival"],
                                     ["power", "Power", "Physical & special offense"],
@@ -1294,9 +1307,9 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                         <button type="button" onClick={() => adjustGrowth(key, 1)} disabled={growthBusy || growthUnspent <= 0 || growthDraft[key] >= growthCap} aria-label={`Add ${label} point`}>+</button>
                                     </div>
                                 ))}
-                                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                                    <button type="button" className="admin-button" onClick={() => void commitGrowth()} disabled={growthBusy || growthSpent === Object.values(committedGrowth).reduce((sum, value) => sum + value, 0)}>{growthBusy ? "Saving…" : "Commit build"}</button>
-                                    <button type="button" onClick={() => void resetGrowth()} disabled={growthBusy || Object.values(committedGrowth).every((value) => value <= 0)}>Respec</button>
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                                    <button type="button" className="admin-button" onClick={() => void commitGrowth()} disabled={growthBusy || growthSpent <= growthInvested}>{growthBusy ? "Saving…" : "Commit build"}</button>
+                                    <button type="button" onClick={() => void resetGrowth()} disabled={growthBusy || growthInvested <= 0}>Respec</button>
                                 </div>
                                 <p className="hint" style={{ margin: "6px 0 0" }}>Respecs are free and refund every invested point. Finish active battles, collect training and expeditions, and finish Hatchery incubation first.</p>
                                 <p className="hint">Existing invested and unspent points were tripled once. Your pets, levels, XP, evolution, equipment and inventory are preserved. Agility changes speed and initiative in formats that use it; it currently has no combat effect for adventure summons, which act in a fixed phase.</p>
@@ -1406,7 +1419,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                             </>}
                             {yardSection === "loadout" && <>                        <div className="pet-loadout-panel">
                                 <h4>Loadout</h4>
-                                <p className="hint" style={{ margin: "0 0 4px" }}>Choose a battle glow, PvP gear, PvE summon gear, and one-use combat support.</p>
+                                <p className="hint" style={{ margin: "0 0 4px" }}>Choose a glow, gear and supplies. In live ranked and sparring matches, the glow stays visible and gear and consumables are inactive.</p>
                                 <div className="pet-loadout-grid">
                                     {PET_LOADOUT_SLOTS.map((slot) => {
                                         const equippedId = selectedPet.loadout?.[slot.key];
@@ -1505,12 +1518,12 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                         <div className="pet-gear-picker">
                                             {ownedGear.length === 0 ? (
                                                 <>
-                                                    <span>PVP Gear</span>
-                                                    <p className="hint" style={{ margin: "2px 0 0" }}>No arena gear owned. Visit the Grand Marketplace to find some.</p>
+                                                    <span>Battle gear</span>
+                                                    <p className="hint" style={{ margin: "2px 0 0" }}>No battle gear owned. Live Pet Arena matches use no gear.</p>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <label htmlFor="pet-pvp-gear">PVP Gear</label>
+                                                    <label htmlFor="pet-pvp-gear">Battle gear</label>
                                                     <select id="pet-pvp-gear" value={selectedPet.loadout?.pvp ?? ""} onChange={(e) => equipPvpGear(e.target.value || undefined)}>
                                                         <option value="">None</option>
                                                         {ownedGear.map((g) => (
@@ -1562,7 +1575,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                         return (
                                             <div className="pet-gear-picker">
                                                 <span>Consumable</span>
-                                                <p className="hint" style={{ margin: "2px 0 0" }}>Craft in Supplies or find in the ryo Shop. Used in your next pet battle.</p>
+                                                <p className="hint" style={{ margin: "2px 0 0" }}>Craft supplies or visit the ryo Shop for items to use in reward battles and adventure summons.</p>
                                             </div>
                                         );
                                     }
@@ -1684,9 +1697,9 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
 // Equipped gear and support for the selected companion.
 const PET_LOADOUT_SLOTS: Array<{ key: "collar" | "pvp" | "pve" | "consumable"; label: string; icon: "sparkle" | "sword" | "shield" | "flask"; hint: string }> = [
     { key: "collar", label: "Collar", icon: "sparkle", hint: "Glowing battle aura" },
-    { key: "pvp", label: "Arena gear", icon: "sword", hint: "PvP gear" },
+    { key: "pvp", label: "Battle gear", icon: "sword", hint: "Solo and ladder" },
     { key: "pve", label: "Summon gear", icon: "shield", hint: "PvE gear" },
-    { key: "consumable", label: "Consumable", icon: "flask", hint: "Used in PvP & PvE" },
+    { key: "consumable", label: "Consumable", icon: "flask", hint: "Single use" },
 ];
 
 const YARD_SECTION_LABELS = { care: "Care", growth: "Growth & training", loadout: "Equipment", techniques: "Battle & techniques", expeditions: "Expeditions" } as const;

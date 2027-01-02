@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Pet } from "../types/pet";
-import { RAIJIN_ART_REVISION } from "./pet-art-revision";
+import { PET_ART_REVISION, versionPetArtUrl } from "./pet-art-revision";
 import {
     buildPetAnimationEvents,
     petPoseForAvatar,
@@ -60,18 +60,34 @@ test("petBattleSprite: an evolved starter prefers its stage art, else falls back
 test("petCardImage: a starter falls back to its idle pose (no inline image)", () => {
     // Starters ship NO inline image but DO have a baked idle pose — this is the
     // pet-yard bug fix: without the pose fallback the card shows name initials.
-    assert.equal(petCardImage(mkPet({ id: "starter-fire", rarity: "standard" })), "/pet-poses/starter-fire-idle.webp?v=6");
+    assert.equal(petCardImage(mkPet({ id: "starter-fire", rarity: "standard" })), "/pet-poses/starter-fire-idle.webp?v=7");
 });
 
 test("tutorial starter cards use the refreshed Ripple Seal and Spark Pup art", () => {
-    assert.equal(petPoseImage(mkPet({ id: "starter-water", rarity: "standard" })), "/pet-poses/starter-water-idle.webp?v=6");
-    assert.equal(petPoseImage(mkPet({ id: "starter-lightning", rarity: "standard" })), "/pet-poses/starter-lightning-idle.webp?v=6");
+    assert.equal(petPoseImage(mkPet({ id: "starter-water", rarity: "standard" })), "/pet-poses/starter-water-idle.webp?v=7");
+    assert.equal(petPoseImage(mkPet({ id: "starter-lightning", rarity: "standard" })), "/pet-poses/starter-lightning-idle.webp?v=7");
+});
+
+test("version only known bundled art with a bare path or single revision query", () => {
+    const pose = "/pet-poses/starter-lightning-idle.webp";
+    for (const path of [pose, "/pet-evos/starter-earth-l.webp", "/pet-portraits/breeding-mythics/mythic-11.webp"]) {
+        for (const suffix of ["", "?v=4", "?v=original-v1"]) {
+            const art = versionPetArtUrl(path + suffix);
+            assert.equal(art, path + "?v=" + PET_ART_REVISION);
+            assert.equal(versionPetArtUrl(art), art);
+        }
+    }
+    for (const path of [pose + "#crop", pose + "?v=5#crop", pose + "?v=1&color=red",
+        pose + "?crop=1", "/pet-poses/custom-idle.webp", "https://example.test" + pose,
+        "/pet-evos/starter-new-r.webp", "data:image/webp;base64,AA=="]) {
+        assert.equal(versionPetArtUrl(path), path);
+    }
 });
 
 test("Raijin's saved portrait and pose paths resolve to the current art", () => {
     const raijin = mkPet({ id: "starter-lightning", evolutionStage: 2, image: "/pet-evos/starter-lightning-l.webp" });
-    const portrait = `/pet-evos/starter-lightning-l.webp?v=${RAIJIN_ART_REVISION}`;
-    const idle = `/pet-poses/starter-lightning-l-idle.webp?v=${RAIJIN_ART_REVISION}`;
+    const portrait = `/pet-evos/starter-lightning-l.webp?v=${PET_ART_REVISION}`;
+    const idle = `/pet-poses/starter-lightning-l-idle.webp?v=${PET_ART_REVISION}`;
     assert.equal(petCardImage(raijin), portrait);
     assert.deepEqual(petBattleSprite(raijin), { mode: "circleFallback", src: portrait });
     assert.equal(petPoseImage(raijin), idle);
@@ -80,8 +96,8 @@ test("Raijin's saved portrait and pose paths resolve to the current art", () => 
 
 test("base Pebble Tortoise ignores old saved and shared art on cards, tokens, and sprites", () => {
     const old = "/pet-poses/starter-earth-idle.webp?v=5";
-    const portrait = "/pet-portraits/pebble-tortoise-chibi-v2.webp";
-    const cutout = "/pet-portraits/pebble-tortoise-chibi-v2-cutout.webp";
+    const portrait = "/pet-portraits/pebble-tortoise-chibi-v2.webp?v=7";
+    const cutout = "/pet-portraits/pebble-tortoise-chibi-v2-cutout.webp?v=7";
     const shared = {
         "pet:starter-earth": old,
         "petbody:starter-earth": old,
@@ -105,9 +121,9 @@ test("base Pebble Tortoise ignores old saved and shared art on cards, tokens, an
         assert.equal(petBattleLayers(pet, shared), null);
     }
     const evolved = mkPet({ id: "starter-earth", rarity: "rare", evolutionStage: 1, image: "/pet-evos/starter-earth-r.webp" });
-    assert.equal(petCardImage(evolved), "/pet-evos/starter-earth-r.webp");
-    assert.deepEqual(petBattleSprite(evolved), { mode: "circleFallback", src: "/pet-evos/starter-earth-r.webp" });
-    assert.equal(petPoseImage(evolved), "/pet-poses/starter-earth-r-idle.webp?v=6");
+    assert.equal(petCardImage(evolved), "/pet-evos/starter-earth-r.webp?v=7");
+    assert.deepEqual(petBattleSprite(evolved), { mode: "circleFallback", src: "/pet-evos/starter-earth-r.webp?v=7" });
+    assert.equal(petPoseImage(evolved), "/pet-poses/starter-earth-r-idle.webp?v=7");
 });
 
 test("circular pet tokens prefer shared portraits over body sprites", () => {
@@ -117,7 +133,7 @@ test("circular pet tokens prefer shared portraits over body sprites", () => {
 });
 
 test("petCardImage: Snow Rabbit uses clean card art for wild and owned instances", () => {
-    const portrait = "/pet-portraits/standard-1-card-v2.webp";
+    const portrait = "/pet-portraits/standard-1-card-v2.webp?v=7";
     assert.equal(petCardImage(mkPet({ id: "standard-1-1700000000000" })), portrait);
     assert.equal(petCardImage(mkPet({ id: "owned-rabbit", templateId: "standard-1" })), portrait);
     assert.equal(petCardImage(mkPet({ id: "standard-1", image: "published.png" })), "published.png");
@@ -134,7 +150,7 @@ const reviewedCardPoses = [
 
 test("petCardImage: reviewed static poses follow template identity for wild and owned pets", () => {
     for (const [templateId, file] of reviewedCardPoses) {
-        const expected = `/pet-poses/${file}?v=6`;
+        const expected = `/pet-poses/${file}?v=7`;
         assert.equal(petCardImage(mkPet({ id: templateId })), expected, templateId);
         assert.equal(petCardImage(mkPet({
             id: `${templateId}:550e8400-e29b-41d4-a716-446655440000`,
@@ -168,13 +184,13 @@ test("petCardImage: reviewed fallbacks preserve shared, inline, and palette art 
 test("reviewed card fallbacks do not replace battle sprites or pose-first billboard images", () => {
     for (const [id] of reviewedCardPoses) {
         const pet = mkPet({ id });
-        assert.equal(petPoseImage(pet), `/pet-poses/${id}-idle.webp?v=6`, id);
+        assert.equal(petPoseImage(pet), `/pet-poses/${id}-idle.webp?v=7`, id);
         assert.deepEqual(petBattleSprite(pet), { mode: "circleFallback", src: "" }, id);
     }
 });
 
 test("petCardImage: an inline image (e.g. evolved art) wins over the pose", () => {
-    assert.equal(petCardImage(mkPet({ id: "starter-fire", image: "/pet-evos/starter-fire-r.webp" })), "/pet-evos/starter-fire-r.webp");
+    assert.equal(petCardImage(mkPet({ id: "starter-fire", image: "/pet-evos/starter-fire-r.webp" })), "/pet-evos/starter-fire-r.webp?v=7");
 });
 
 test("petCardImage: a published shared image wins over everything", () => {
@@ -188,14 +204,14 @@ test("petCardImage: Storm Gull uses its curated anatomy-safe portrait over stale
         image: "legacy-three-foot-gull.png",
         bodyImage: "legacy-three-foot-gull-body.png",
     });
-    assert.equal(petCardImage(stormGull), "/pet-portraits/standard-17-card-v2.webp");
+    assert.equal(petCardImage(stormGull), "/pet-portraits/standard-17-card-v2.webp?v=7");
 });
 
 test("petCardImage: Storm Gull also replaces the known-bad generic shared portrait", () => {
     const stormGull = mkPet({ id: "standard-17" });
     assert.equal(petCardImage(stormGull, {
         "pet:standard-17": "legacy-shared-three-foot-gull.png",
-    }), "/pet-portraits/standard-17-card-v2.webp");
+    }), "/pet-portraits/standard-17-card-v2.webp?v=7");
 });
 
 test("petCardImage: a deliberately published Storm Gull variant still overrides the curated portrait", () => {
@@ -222,7 +238,7 @@ test("petCardImage: an owned palette variant prefers variant-specific shared art
 
 test("petCardImage: a UUID-owned pet falls back to its template idle pose", () => {
     const owned = mkPet({ id: "rare-26:550e8400-e29b-41d4-a716-446655440000", templateId: "rare-26" });
-    assert.equal(petCardImage(owned), "/pet-poses/rare-26-idle.webp?v=6");
+    assert.equal(petCardImage(owned), "/pet-poses/rare-26-idle.webp?v=7");
 });
 
 test("petCardImage: a UUID-owned chromatic prefers template variant art", () => {
@@ -243,20 +259,20 @@ test("breeding-exclusive Mythics resolve authored portraits and dedicated idle p
         templateId: "mythic-13",
         rarity: "mythic",
     });
-    assert.equal(petCardImage(owned), "/pet-portraits/breeding-mythics/mythic-13.webp");
-    assert.equal(petBattleSprite(owned).src, "/pet-portraits/breeding-mythics/mythic-13.webp");
-    assert.equal(petPoseImage(owned), "/pet-poses/mythic-13-idle.webp?v=6");
+    assert.equal(petCardImage(owned), "/pet-portraits/breeding-mythics/mythic-13.webp?v=7");
+    assert.equal(petBattleSprite(owned).src, "/pet-portraits/breeding-mythics/mythic-13.webp?v=7");
+    assert.equal(petPoseImage(owned), "/pet-poses/mythic-13-idle.webp?v=7");
 });
 
 test("breeding Mythics resolve their own idle pose sprites", () => {
     for (const id of ["mythic-10", "mythic-11", "mythic-12", "mythic-13", "mythic-14", "mythic-15"]) {
         const pet = mkPet({ id: `${id}:550e8400-e29b-41d4-a716-446655440000`, templateId: id, rarity: "mythic" });
-        assert.equal(petPoseImage(pet), `/pet-poses/${id}-idle.webp?v=6`, id);
+        assert.equal(petPoseImage(pet), `/pet-poses/${id}-idle.webp?v=7`, id);
     }
 });
 
 test("Celestial Lion keeps its own portrait and uses its own idle pose", () => {
-    const portrait = "/pet-portraits/breeding-mythics/mythic-15.webp";
+    const portrait = "/pet-portraits/breeding-mythics/mythic-15.webp?v=7";
     const owned = mkPet({
         id: "mythic-15:550e8400-e29b-41d4-a716-446655440000",
         templateId: "mythic-15",
@@ -264,7 +280,7 @@ test("Celestial Lion keeps its own portrait and uses its own idle pose", () => {
     });
     assert.equal(petCardImage(owned), portrait);
     assert.equal(petBattleSprite(owned).src, portrait);
-    assert.equal(petPoseImage(owned), "/pet-poses/mythic-15-idle.webp?v=6");
+    assert.equal(petPoseImage(owned), "/pet-poses/mythic-15-idle.webp?v=7");
     assert.equal(petCardImage(mkPet({ id: "mythic-15", rarity: "mythic" })), portrait);
 });
 
@@ -275,16 +291,16 @@ test("petCardImage: a UUID-owned evolved starter resolves its stage pose", () =>
         rarity: "rare",
         evolutionStage: 1,
     });
-    assert.equal(petCardImage(evolved), "/pet-poses/starter-fire-r-idle.webp?v=6");
+    assert.equal(petCardImage(evolved), "/pet-poses/starter-fire-r-idle.webp?v=7");
 });
 
 test("petCardImage: an evolved starter prefers its stage pose", () => {
     // visualId starter-fire-r has an idle pose in the manifest.
-    assert.equal(petCardImage(mkPet({ id: "starter-fire", rarity: "rare", evolutionStage: 1 })), "/pet-poses/starter-fire-r-idle.webp?v=6");
+    assert.equal(petCardImage(mkPet({ id: "starter-fire", rarity: "rare", evolutionStage: 1 })), "/pet-poses/starter-fire-r-idle.webp?v=7");
 });
 
 test("petCardImage: an encounter clone resolves the pose by variant-stripped base id", () => {
-    assert.equal(petCardImage(mkPet({ id: "standard-2-1700000000000" })), "/pet-poses/standard-2-idle.webp?v=6");
+    assert.equal(petCardImage(mkPet({ id: "standard-2-1700000000000" })), "/pet-poses/standard-2-idle.webp?v=7");
 });
 
 test("petCardImage: an id with no pose and no image → empty string (caller shows initials)", () => {
@@ -584,7 +600,7 @@ test("animation aliases cannot replace any breeding Mythic's own portrait", () =
     for (const [id, alias] of [["mythic-10", "mythic-5"], ["mythic-11", "mythic-6"], ["mythic-12", "mythic-3"], ["mythic-13", "legendary-24"], ["mythic-14", "mythic-9"]]) {
         const pet = mkPet({ id: id + ":owned", templateId: id, rarity: "mythic" });
         const images = { ["pet:" + alias]: "wrong-species.png", ["petbody:" + alias]: "wrong-body.png" };
-        const expected = "/pet-portraits/breeding-mythics/" + id + ".webp";
+        const expected = "/pet-portraits/breeding-mythics/" + id + ".webp?v=7";
         assert.equal(petCardImage(pet, images), expected, id);
         assert.equal(petBattleSprite(pet, images).src, expected, id);
         assert.equal(petCardImage(pet, { ...images, ["pet:" + id]: "own-species.png" }), "own-species.png");
@@ -616,10 +632,10 @@ test("animation sheets read frame counts from the exact selected identity and pa
 
 test('field pets retain their species and stage when portraits or published body art are unavailable', () => {
     const pet = mkPet({ id: 'owned-uuid', templateId: 'starter-fire', evolutionStage: 1, image: '/portraits/custom.webp' });
-    const pose = '/pet-poses/starter-fire-r-idle.webp?v=6';
+    const pose = '/pet-poses/starter-fire-r-idle.webp?v=7';
     assert.deepEqual(petBattlefieldArt(pet, pet.id), { sprite: pose, fallback: pose });
     assert.deepEqual(petBattlefieldArt(pet, pet.id, { 'petbody:starter-fire-r': '/api/img?id=body' }), { sprite: '/api/img?id=body', fallback: pose });
     assert.equal(petBattlefieldArt(undefined, 'starter-fire-r').sprite, pose);
-    assert.equal(petBattlefieldArt(undefined, 'rare-27:old-id').sprite, '/pet-poses/rare-27-idle.webp?v=6');
+    assert.equal(petBattlefieldArt(undefined, 'rare-27:old-id').sprite, '/pet-poses/rare-27-idle.webp?v=7');
     assert.match(petBattlefieldArt(undefined, 'unknown').sprite, /generic-ai-pet-guardhound-idle/);
 });

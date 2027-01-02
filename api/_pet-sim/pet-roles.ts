@@ -27,6 +27,7 @@
 
 type JutsuElement = "Earth" | "Wind" | "Lightning" | "Fire" | "Water" | "None";
 import type { Pet } from "./pet-types.js";
+import { previousPetElement } from "../../shared/pet-element-history.js";
 
 export type PetRole = "defender" | "tracker" | "assassin" | "sage";
 
@@ -204,7 +205,9 @@ export function derivePetRole(pet: Pick<Pet, "id" | "name" | "element" | "rarity
     if (pet.rarity === "mythic" && pet.name && MYTHIC_ROLE[pet.name]) return MYTHIC_ROLE[pet.name];
     const variant = petVariantOf(pet.id);
     const role = ROLE_CYCLE[(variant % ROLE_CYCLE.length + ROLE_CYCLE.length) % ROLE_CYCLE.length];
-    return { role, subRole: subRoleFor(pet.element, role, variant) };
+    // Repainting a species for a different element must not reroll its
+    // sub-role, trained base stats or the utility slots of its native kit.
+    return { role, subRole: subRoleFor(previousPetElement(pet.id) ?? pet.element, role, variant) };
 }
 
 /** Convenience: just the role. */

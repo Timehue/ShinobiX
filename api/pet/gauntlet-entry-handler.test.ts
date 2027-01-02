@@ -1,3 +1,4 @@
+import { GAUNTLET_POOL_VERSION } from '../../shared/pet-element-history.js';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -37,7 +38,7 @@ after(() => {
 
 function request(body: Record<string, unknown> = {}, authToken = token) {
     return {
-        method: 'POST', body: { action: 'start', drawMode: 'reveal', ...body },
+        method: 'POST', body: { action: 'start', drawMode: 'reveal', poolVersion: GAUNTLET_POOL_VERSION, ...body },
         headers: { 'content-type': 'application/json', 'x-player-token': authToken },
         socket: { remoteAddress: '127.0.0.1' },
     } as never;

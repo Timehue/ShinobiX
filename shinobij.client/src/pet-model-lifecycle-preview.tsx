@@ -8,10 +8,14 @@ import { PET_VISUAL_QUALITY_PRESETS, type PetVisualQuality } from "./lib/pet-vis
 
 const config = petCombatModel({ id: "starter-water", evolutionStage: 0, rarity: "standard" })!;
 
-function Fighter({ index, quality }: { index: number; quality: PetVisualQuality }) {
+// The painted surface supplies its own ink. Also exercise the more costly
+// optional outline so the test still catches leaks in either skeleton.
+const outlined = { ...config, outlineScale: 1.02 };
+
+function Fighter({ index, quality, hull }: { index: number; quality: PetVisualQuality; hull: boolean }) {
     const frame = useRef({ ...DEFAULT_PET_MODEL_FRAME, motion: "run" as const, moving: true, speed: 0.4 });
     return <group position={[(index % 4 - 1.5) * 2.1, 0, index < 4 ? -1.6 : 1.6]}>
-        <PetModel3D config={config} frame={frame} quality={PET_VISUAL_QUALITY_PRESETS[quality]} element="Water" showIdentity={false} />
+        <PetModel3D config={hull ? outlined : config} frame={frame} quality={PET_VISUAL_QUALITY_PRESETS[quality]} element="Water" showIdentity={false} />
     </group>;
 }
 
@@ -31,15 +35,17 @@ function ResourceSample({ label }: { label: string }) {
 
 export function ModelLifecyclePreview() {
     const [quality, setQuality] = useState<PetVisualQuality>("medium");
+    const [hull, setHull] = useState(false);
     const [visible, setVisible] = useState(true);
     const [generation, setGeneration] = useState(0);
     const fighters = useMemo(() => Array.from({ length: 8 }, (_, index) => index), []);
-    const label = `${generation}:${quality}:${visible}`;
+    const label = `${generation}:${quality}:${visible}:${hull}`;
     return <main style={{ background: "#101b29", color: "white", minHeight: "100vh" }}>
         <div style={{ display: "flex", gap: 8, padding: 8, flexWrap: "wrap" }}>
             <button onClick={() => setVisible(value => !value)}>{visible ? "Retire fighters" : "Mount fighters"}</button>
             <button onClick={() => setGeneration(value => value + 1)}>Replace fighters</button>
             {(["low", "medium", "high"] as const).map(value => <button key={value} onClick={() => setQuality(value)}>{value}</button>)}
+            <button onClick={() => setHull(value => !value)}>{hull ? "Use painted surface" : "Exercise outline"}</button>
             <output data-testid="model-resource-state">{label}</output>
         </div>
         {/* Resource ownership depends on the eight real rigs, not pixel count.
@@ -49,7 +55,7 @@ export function ModelLifecyclePreview() {
                 <ambientLight intensity={2} />
                 <directionalLight position={[3, 6, 4]} intensity={3} />
                 <Suspense fallback={null}>
-                    {visible && fighters.map(index => <Fighter key={`${generation}:${index}`} index={index} quality={quality} />)}
+                    {visible && fighters.map(index => <Fighter key={`${generation}:${index}`} index={index} quality={quality} hull={hull} />)}
                     <ResourceSample key={label} label={label} />
                 </Suspense>
             </Canvas>

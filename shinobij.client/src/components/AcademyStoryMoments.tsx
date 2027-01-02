@@ -10,7 +10,7 @@ import { FIRST_CONTRACT_COPY } from '../lib/first-contract';
 import { openFirstContractActivity } from '../lib/first-contract-navigation';
 import { buildAcademyHandoff } from '../lib/academy-handoff';
 import { FirstContractRoutes } from './FirstContractRoutes';
-import { petPoseImage } from "../lib/pet-battle-anim";
+import { petDialogueImage } from "../lib/pet-dialogue-art";
 import { villagePageImage } from "../lib/village-page-image";
 import { useBodyScrollLock } from "../lib/useBodyScrollLock";
 import academyDummyArt from "../assets/academy/academy-training-dummy.webp";
@@ -66,7 +66,7 @@ function StoryMoment({ art, alt, variant, beats, doneLabel, onDone, onSkip, pet 
 }
 
 function PetWitness({ pet, images }: { pet: Pet | null; images: Record<string, string> }) {
-    return pet ? <img className="asm-pet" src={petPoseImage(pet, images)} alt={`${pet.name}, your companion`} /> : null;
+    return pet ? <img className="asm-pet" src={petDialogueImage(pet, images)} alt={`${pet.name}, your companion`} /> : null;
 }
 
 async function persistMilestone(props: SharedProps, action: AcademyNarrativeAction, sector?: number) {

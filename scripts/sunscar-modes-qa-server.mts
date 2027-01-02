@@ -4,6 +4,7 @@ process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = 'sunscar-modes-local-browser-only';
 delete process.env.ADMIN_PASSWORD;
 const { fileURLToPath } = await import('node:url');
+const { companionAssets } = await import('../shinobij.client/scripts/painted-companions/http.mjs');
 const { kv } = await import('../api/_storage.js');
 const { issuePlayerToken } = await import('../api/_auth.js');
 const { createOwnedPet } = await import('../api/pet/_owned-pet.js');
@@ -88,6 +89,7 @@ for (const [path, source] of [
     const module = await import(source), handler = typeof module.default === 'function' ? module.default : module.default.default;
     app.all('/api' + path, async (req, res) => { await handler(req as never, res as never); });
 }
+app.use(companionAssets(fileURLToPath(new URL('../shinobij.client/', import.meta.url))));
 app.use(express.static(fileURLToPath(new URL('../.tmp/sunscar-modes-qa-dist/', import.meta.url))));
 app.use(express.static(fileURLToPath(new URL('../shinobij.client/public/', import.meta.url))));
 const port = Number(process.env.SUNSCAR_QA_PORT || 5199);

@@ -54,12 +54,23 @@ const tempo: TacticsAllocation = { vitality: 12, power: 12, guard: 0, agility: 2
  *  the first of which the Tactics preset equips, and the signature's name. */
 type SpeciesKit = { extras: readonly [string, string]; signatureName: string };
 
+function elementalMoves(element: TacticsElement) {
+    const key = element.toLowerCase();
+    const coverage = `${({ Fire: 'Earth', Water: 'Wind', Wind: 'Water', Lightning: 'Fire', Earth: 'Lightning', None: 'Earth' } as const)[element].toLowerCase()}-pulse`;
+    return [`${key}-strike`, `${key}-pulse`, `${key}-breaker`, coverage];
+}
+
+/** Reconstruct a former built-in pool for reading saved choices. */
+export function tacticsPoolForElement(pet: TacticsSpecies, element: TacticsElement): string[] {
+    return [...elementalMoves(element), ...pet.pool.slice(4, 8),
+        petTacticsElementMove(element, pet.role), ...pet.pool.slice(9)];
+}
+
 function species(id: string, name: string, element: TacticsElement, rarity: string, role: string,
     trait: TacticsSpecies['trait'], tools: string[], signatureKind: 'damage' | 'heal' | 'shield' | 'buff' = 'damage',
     kit?: SpeciesKit): TacticsSpecies {
-    const key = element.toLowerCase();
-    const coverage = `${({ Fire: 'Earth', Water: 'Wind', Wind: 'Water', Lightning: 'Fire', Earth: 'Lightning', None: 'Earth' } as const)[element].toLowerCase()}-pulse`;
-    const base = [`${key}-strike`, `${key}-pulse`, `${key}-breaker`, coverage];
+    const base = elementalMoves(element);
+    const coverage = base[3];
     const pool = [...base, ...tools, ...(kit?.extras ?? [])];
     const traitText = { steady: 'First cast earns 5 extra meter once per battle.', medic: 'Healing you cast is 10% stronger.', sentinel: 'Shields you cast are 10% stronger.', scout: 'Rest restores 5 extra stamina.' }[trait];
     const signature = move(`${id}-signature`, kit?.signatureName ?? `${name}: ${signatureKind === 'damage' ? 'Final Art' : signatureKind === 'heal' ? 'Renewal' : signatureKind === 'shield' ? 'Sanctuary' : 'Ascendance'}`,

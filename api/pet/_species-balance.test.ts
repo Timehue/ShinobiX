@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { formerPetElements, previousElementTemplate } from '../../shared/pet-element-history.js';
 import { PET_CATALOG } from './_catalog.js';
 import { createOwnedPet, migrateCharacterOwnedPets, migrateOwnedPet, projectCurrentPetSpecies } from './_owned-pet.js';
 import { derivePetGrowthStats, normalizePetGrowth } from './_growth.js';
@@ -182,4 +183,76 @@ test('a generic save cannot forge, erase, or advance the authoritative species s
         sanitizePetRoster(incoming, { pets: [stored] }, false);
         assert.equal(incoming.pets[0].speciesBalanceVersion, 1);
     }
+});
+
+test('a trained stone fist retains its earned power, cooldown and ability ID when an old label changes', () => {
+    const id = 'legendary-27';
+    const pet = createOwnedPet(id, { origin: 'wild', trait: 'Loyal', secureInt: min => min });
+    const old = 'Titan Golem Fang Art';
+    const kit = pet.jutsus as Record<string, unknown>[];
+    const active = kit.find(j => j.name === 'Quarry Fist')!;
+    const trained = { ...active, power: Number(active.power) + 7, currentCooldown: 2 };
+    const extra = { ...trained, name: 'Private Fang Art' };
+    const saved = { ...pet, jutsus: [extra, ...kit.filter(m => m !== active), { ...trained, name: old }] };
+    const snapshot = structuredClone(saved);
+    const result = migrateOwnedPet('RILL', saved);
+    assert.equal(result.changed, true);
+    const moves = result.pet.jutsus as Record<string, unknown>[];
+    assert.deepEqual(moves.at(-1), trained);
+    assert.deepEqual(moves[0], extra);
+    assert.deepEqual(migrateOwnedPet('RILL', result.pet), { pet: result.pet, changed: false });
+    const sealed = sealShowdownPet(result.pet as unknown as Pet, 'progression-v3');
+    assert.equal(sealed.moves[1].name, 'Quarry Fist');
+    assert.equal(sealed.moves[1].abilityId, 'legendary-27:titan-golem-fang-art:basic');
+    assert.deepEqual(saved, snapshot);
+});
+
+// An old save may predate the first stat pass, or already have those
+// stats. Affinity alone must never cause a second stat or training gain.
+test('every former affinity migrates once, preserving extra slots, upgrades and sealed progress', () => {
+    let changed = 0;
+    for (const [id, template] of Object.entries(PET_CATALOG)) for (const prior of formerPetElements(id)) {
+        const former = previousElementTemplate(template, prior);
+        assert.equal(former.element, prior, id);
+        assert.notEqual(former, template);
+        changed++;
+        const kit = template.jutsus as Record<string, unknown>[];
+        const previous = PREVIOUS_PET_SPECIES_BASES[id];
+        for (const currentStats of [true, false]) {
+            const base = previousPet(id, 12);
+            const moves = (former.jutsus as Record<string, unknown>[]).map((move, index) => ({
+                ...move, power: Number(currentStats ? move.power : previous[index + 4])
+                    + (index >= kit.length - 2 ? 3 : 0),
+            }));
+            const special = moves.at(-2)!;
+            const signature = moves.at(-1)!;
+            const extra = { name: 'Personal Art', kind: 'damage', power: 18, cooldown: 3 };
+            const saved: Record<string, unknown> = {
+                ...base, element: former.element, nickname: 'River', xp: 325,
+                ...(currentStats && { speciesBalanceVersion: template.speciesBalanceVersion,
+                    growthBaseStats: Object.fromEntries(stats.map(stat => [stat, template[stat]])) }),
+                jutsus: [{ ...signature, currentCooldown: 1 }, ...moves.slice(0, -2), extra, special],
+            };
+            const frozen = structuredClone(saved);
+            const result = migrateOwnedPet('RILL', saved);
+            assert.equal(result.changed, true, id);
+            assert.equal(result.pet.element, template.element, id);
+            for (const key of ['level', 'xp', 'nickname', 'growthAllocation', 'growthPoints', 'id', 'trait'] as const) {
+                assert.deepEqual(result.pet[key], saved[key], id + ' ' + key);
+            }
+            const next = result.pet.jutsus as Record<string, unknown>[];
+            assert.deepEqual(next[0], { ...kit.at(-1), power: Number(kit.at(-1)!.power) + 3, currentCooldown: 1 }, id);
+            assert.deepEqual(next.at(-1), { ...kit.at(-2), power: Number(kit.at(-2)!.power) + 3 }, id);
+            assert.deepEqual(next.at(-2), extra);
+            assert.deepEqual(saved, frozen);
+            const reloaded = JSON.parse(JSON.stringify(result.pet));
+            assert.deepEqual(migrateOwnedPet('RILL', reloaded), { pet: reloaded, changed: false });
+            const projected = projectCurrentPetSpecies(saved);
+            assert.deepEqual(projected.jutsus, next);
+            assert.equal(projected.element, template.element);
+            const authored = { ...saved, origin: 'admin' };
+            assert.equal(projectCurrentPetSpecies(authored).element, former.element);
+        }
+    }
+    assert.equal(changed, 39);
 });

@@ -7,6 +7,8 @@ import type { RallyState } from '../../../../shared/sunscar/rally-types';
 import { rallyPath, rallyTrack } from '../../../../shared/sunscar/rally-tracks';
 import type { Pet } from '../../types/pet';
 import { petCombatModel } from '../../lib/pet-3d-models';
+import { companionAnimations, paintedPetUrl } from '../../lib/companion-animation';
+import { paintPetMesh, petPigment } from '../../lib/pet-painted-surface';
 import { warfrontPetModelConfig } from '../../lib/pet-warfront-model-lod';
 import { stablePetModelPresentationBounds } from '../../lib/pet-model-bounds';
 import { bindPetAtlasTexture, copyPetAtlasSampling } from '../../lib/pet-atlas-material';
@@ -31,15 +33,18 @@ export function RallyPetModel({ state, index, onReady, reducedMotion, moving, pr
     // Start both resource readers before either suspends. FileLoader then
     // shares one in-flight GLB; reading the atlas after useGLTF alone downloaded
     // the same model again when HTTP caching was unavailable.
-    void preloadPetGlbAtlas(config.url);
-    const gltf = useGLTF(config.url);
-    const atlas = readPetGlbAtlas(config.url);
+    const url = paintedPetUrl(config.url);
+    void preloadPetGlbAtlas(url);
+    const gltf = useGLTF(url);
+    const atlas = readPetGlbAtlas(url);
     const actor = useRef<THREE.Group>(null);
     const body = useRef<THREE.Group>(null);
     const stride = useRef<THREE.Group>(null);
     const finishTarget = useMemo(() => new THREE.Vector3(), []);
     const prepared = useMemo(() => {
         const scene = clone(gltf.scene) as THREE.Group;
+        const painted = Boolean(gltf.userData?.companionPaint);
+        const preserveStride = painted || INDIVIDUAL_PET_ANIMATION_MODEL_IDS.has(config.visualId);
         const materials: THREE.Material[] = [];
         let skinned = 0;
         scene.traverse(node => {
@@ -59,9 +64,10 @@ export function RallyPetModel({ state, index, onReady, reducedMotion, moving, pr
                 return material;
             };
             node.material = Array.isArray(node.material) ? node.material.map(convert) : convert(node.material);
+            if (painted) paintPetMesh(node, petPigment());
         });
         if (!skinned) throw new Error('This companion has no usable skinning.');
-        const bank = prepareRallyClips(gltf.animations, scene, reducedMotion, INDIVIDUAL_PET_ANIMATION_MODEL_IDS.has(config.visualId));
+        const bank = prepareRallyClips(companionAnimations(gltf.animations), scene, reducedMotion, preserveStride);
         const mixer = new THREE.AnimationMixer(scene);
         mixer.clipAction(bank.get('idle')!).play();
         mixer.update(.01);
@@ -70,8 +76,8 @@ export function RallyPetModel({ state, index, onReady, reducedMotion, moving, pr
         const center = bounds.fit.getCenter(new THREE.Vector3());
         const scale = Math.min(1.75 / Math.max(.01, size.y), 2.8 / Math.max(.01, size.x, size.z));
         mixer.stopAllAction();
-        const pose = createRallyRigPose(scene, bank, INDIVIDUAL_PET_ANIMATION_MODEL_IDS.has(config.visualId));
-        return { scene, materials, bank, mixer, pose, scale, offset: [-center.x, -bounds.groundY, -center.z] as [number, number, number] };
+        const pose = createRallyRigPose(scene, bank, preserveStride);
+        return { scene, materials, bank, mixer, pose, scale, painted, offset: [-center.x, -bounds.groundY, -center.z] as [number, number, number] };
     }, [gltf, atlas, reducedMotion, config.visualId]);
     const animation = useRef<{ name: string; action: THREE.AnimationAction | null }>({ name: '', action: null });
     useEffect(() => {
@@ -108,7 +114,7 @@ export function RallyPetModel({ state, index, onReady, reducedMotion, moving, pr
             const blend = 1 - Math.exp(-Math.min(delta, .1) * 18);
             body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, pose.bank, blend);
             body.current.rotation.x = THREE.MathUtils.lerp(body.current.rotation.x, pose.pitch, blend);
-            body.current.scale.y = THREE.MathUtils.lerp(body.current.scale.y, pose.squash, blend);
+            if (!prepared.painted) body.current.scale.y = THREE.MathUtils.lerp(body.current.scale.y, pose.squash, blend);
         }
         const name = RALLY_CLIP_MAP[motion];
         const current = animation.current;

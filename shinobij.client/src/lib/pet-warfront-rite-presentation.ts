@@ -15,6 +15,53 @@ export const RITE_REVEAL_FIGHTER_COUNT = 8;
 /** Leave traversable ground visible between silhouettes, including long tails. */
 export const RITE_ACTOR_SCALE = 0.75;
 
+// The regular arena fits some forms to the tail span and others to their
+// height. Capping every one at the same formation height can make a wolf
+// shorter than its cub. Limit the younger rigs against the measured crown
+// and reach of their next form, keeping the largest rig inside its old lane.
+export function riteRigHeight({ visualId, targetHeight }: { visualId?: string; targetHeight: number }) {
+    let gain = 1.08;
+    switch (visualId) {
+        case "starter-fire": gain = .74; break;
+        case "starter-fire-r": gain = .58; break;
+        case "starter-water-r": gain = .93; break;
+        case "starter-wind": gain = .89; break;
+        case "starter-wind-r": gain = .70; break;
+        case "starter-lightning": gain = .86; break;
+        case "starter-lightning-r": gain = .765; break;
+        case "starter-earth": gain = .79; break;
+        case "starter-earth-r": gain = .75; break;
+    }
+    return RITE_ACTOR_SCALE * Math.min(1.95, targetHeight * gain);
+}
+
+// A sheet fits all 16 poses, so a long tail or spread wings can leave
+// very little room for the resting body. Calibrate against visible paint
+// in the four idle poses, using one constant factor across the whole move.
+export function riteAtlasScale(id?: string) {
+    switch (id) {
+        case "starter-fire": case "starter-wind": return .78;
+        case "starter-fire-r": case "starter-earth-r": return 1.02;
+        case "starter-water": return .90;
+        case "starter-water-r": return .965;
+        case "starter-water-l": return 1.14;
+        case "starter-wind-r": return 1.07;
+        case "starter-wind-l": return 1.03;
+        case "starter-lightning": return .80;
+        case "starter-lightning-r": return .88;
+        case "starter-lightning-l": return 1.17;
+        case "starter-earth": return .79;
+        case "starter-earth-l": return 1.04;
+        default: return 1;
+    }
+}
+
+export function riteBillboardHeight(config: { visualId?: string; targetHeight: number } | null) {
+    return RITE_ACTOR_SCALE * (config
+        ? Math.min(1.7, config.targetHeight * 1.08) * riteAtlasScale(config.visualId)
+        : 1.5);
+}
+
 /** Hit-stop holds an animation clock; it must never rewind it. Rewinding after
  * a dropped frame resets the underlying mixer and makes a winged rig snap. */
 export function riteRigTimeline(previous: number, requested: number, restarted = false): number {

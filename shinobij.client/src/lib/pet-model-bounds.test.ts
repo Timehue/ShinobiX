@@ -2,13 +2,29 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { petModelPresentationBounds, stablePetModelPresentationBounds } from "./pet-model-bounds";
+import { petModelPresentationBounds, petPresentationTransform, stablePetModelPresentationBounds } from "./pet-model-bounds";
 
 function pointMesh(points: readonly [number, number, number][]): THREE.Mesh {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(points.flat(), 3));
     return new THREE.Mesh(geometry);
 }
+
+test("a rig from a different loader still measures its skinned surface", () => {
+    const root = new THREE.Group();
+    const geometry = pointMesh([[-1, 0, -1], [1, 2, 1]]).geometry;
+    // Model the exporter boundary without sharing the local Mesh prototype.
+    const foreign = Object.assign(new THREE.Object3D(), {
+        geometry, isMesh: true, isSkinnedMesh: true,
+        getVertexPosition(i: number, point: THREE.Vector3) {
+            return point.fromBufferAttribute(geometry.getAttribute("position"), i).multiplyScalar(1.5);
+        },
+    });
+    root.add(foreign);
+    assert.equal(foreign instanceof THREE.Mesh, false);
+    assert.equal(petModelPresentationBounds(root).fit.max.y, 2);
+    assert.equal(stablePetModelPresentationBounds(root).fit.max.y, 3);
+});
 
 test("presentation bounds ignore sparse proxy geometry when fitting a creature", () => {
     const root = new THREE.Group();
@@ -113,4 +129,84 @@ test("cloned rotated rigs are grounded from the rendered skin, not a stale bind 
     assert.ok(actual.fit.min.distanceTo(expected.fit.min) < 1e-6);
     assert.ok(actual.fit.max.distanceTo(expected.fit.max) < 1e-6);
     assert.ok(Math.abs(actual.groundY) < 1e-6, "the soles stay at zero after cloning");
+});
+
+function narrowSupport(flipper = false) {
+    const root = new THREE.Group();
+    const hips = new THREE.Bone();
+    hips.name = "pelvis";
+    hips.position.y = .7;
+    const ankle = new THREE.Bone();
+    ankle.name = "hind_pawL";
+    ankle.position.y = flipper ? 1 : .15;
+    // Only one vertex of the hoof touches the floor. The much lower
+    // elemental wisp must not prop up the body.
+    const body: [number, number, number][] = Array.from({ length: 600 }, (_, i) =>
+        [(i % 20) / 30, .26 + (i % 35) / 40, (i % 14) / 12]);
+    const points: [number, number, number][] = [[0, 0, .24], [.04, .19, .19], [0, -1, .4], ...body];
+    const geometry = pointMesh(points).geometry;
+    const indices = points.flatMap((_, i) => [i < 3 ? 1 : 0, 0, 0, 0]);
+    const weights = points.flatMap(() => [1, 0, 0, 0]);
+    const paint = new Uint8Array(points.length * 4);
+    paint[11] = 19;
+    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
+    geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
+    geometry.setAttribute("_affinity", new THREE.Uint8BufferAttribute(paint, 4, true));
+    const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+    root.add(mesh, hips, ankle);
+    root.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton([hips, ankle]));
+    const idle = new THREE.AnimationClip("idle", 1, [
+        new THREE.VectorKeyframeTrack("hind_pawL.position", [0, .25, 1], [0, .18, 0, 0, .32, 0, 0, .18, 0]),
+    ]);
+    return { root, ankle, idle };
+}
+
+test("a painted hoof sets the floor from its ready stance without changing the framing or rig", () => {
+    const { root, ankle, idle } = narrowSupport();
+    const bind = stablePetModelPresentationBounds(root);
+    assert.ok(bind.groundY > .2);
+    const measured = stablePetModelPresentationBounds(root, idle);
+    assert.ok(Math.abs(measured.groundY - .03) < 1e-6);
+    assert.deepEqual(measured.fit, bind.fit);
+    assert.deepEqual(measured.raw, bind.raw);
+    assert.equal(ankle.position.y, .15);
+    assert.deepEqual(stablePetModelPresentationBounds(root, idle), measured);
+});
+
+test("rear flippers above the pelvis leave the resting belly in charge of floor contact", () => {
+    const { root, idle } = narrowSupport(true);
+    assert.deepEqual(stablePetModelPresentationBounds(root, idle), { ...stablePetModelPresentationBounds(root), groundY: 0 });
+});
+
+test("only free swimmers and active flyers reserve clearance for their downstroke", () => {
+    const { root, ankle, idle } = narrowSupport();
+    ankle.name = "fluke";
+    idle.tracks[0].name = "fluke.position";
+    const swimmer = stablePetModelPresentationBounds(root, idle);
+    assert.equal(swimmer.swimming, true);
+    const bat = petPresentationTransform(stablePetModelPresentationBounds(root), "height", true);
+    const fish = petPresentationTransform(swimmer, "longest", false);
+    for (const rig of [bat, fish]) assert.equal(rig.offset[1], .08 * rig.fitSize);
+    const normal = stablePetModelPresentationBounds(root);
+    assert.equal(petPresentationTransform(normal, "height", false).offset[1], -normal.groundY);
+});
+
+test("a curled body is centred on its resting coil without changing the next pose", () => {
+    const root = new THREE.Group();
+    const trunk = pointMesh([[-.2, 0, .8], [.2, 1.5, 1.2]]);
+    const tail = pointMesh([[-.2, 0, -.2], [.2, .2, .2]]);
+    tail.name = "tailTip";
+    tail.position.z = -3;
+    root.add(trunk, tail);
+    const idle = new THREE.AnimationClip("idle", 1, [
+        new THREE.VectorKeyframeTrack("tailTip.position", [0, .25, 1], [0, 0, -3, -1, 0, 0, 0, 0, -3]),
+    ]);
+    const before = stablePetModelPresentationBounds(root);
+    const coil = stablePetModelPresentationBounds(root, idle);
+    assert.ok(coil.fit.getSize(new THREE.Vector3()).z < 1.5);
+    assert.ok(coil.fit.getCenter(new THREE.Vector3()).distanceTo(new THREE.Vector3(-.5, .75, .5)) < 1e-5);
+    assert.equal(coil.groundY, 0);
+    assert.deepEqual(tail.position.toArray(), [0, 0, -3]);
+    assert.deepEqual(stablePetModelPresentationBounds(root), before);
 });

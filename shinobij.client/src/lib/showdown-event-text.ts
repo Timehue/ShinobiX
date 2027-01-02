@@ -1,11 +1,19 @@
 import type { ShowdownEvent } from "../../../shared/pet-showdown-contract";
 
+/** Native techniques can include the companion's full name. Keep the
+ * authored name in the move list and say it only once in a declaration. */
+export function declaredTechnique(actor: string, name: string): string {
+    const prefix = actor + " ";
+    return actor && name.startsWith(prefix) ? name.slice(prefix.length).trim() || name : name;
+}
+
 /** Describe resolved events without turning internal effect IDs into sentences. */
 export function describeShowdownBeat(event: ShowdownEvent, nameOf: (id: string) => string): string {
     switch (event.t) {
         case "roundStart": return `Round ${event.round}.`;
         case "action": {
             const actor = nameOf(event.actorId);
+            if (event.moveKind === "cover" && event.targetId) return `${actor} covers ${nameOf(event.targetId)} against one direct hit.`;
             if (event.moveKind === "guard") return `${actor} uses Guard to reduce direct-hit damage this round.`;
             if (event.moveKind === "rest") return `${actor} uses Rest to recover stamina. Rest does not heal HP.`;
             const hits = event.targets.map(target => {
@@ -14,8 +22,8 @@ export function describeShowdownBeat(event: ShowdownEvent, nameOf: (id: string) 
                 if (target.damage > 0) parts.push(`${who} takes ${target.damage} damage${target.guarded ? " through its guard" : ""}`);
                 else if (target.heal > 0 || target.applied === "heal") parts.push(`${who} restores ${target.heal} HP`);
                 else {
-                    // Offensive events can carry the attempted status even when
-                    // immunity stopped it. Only narrate confirmed utility effects.
+                    // Older recordings name attempted conditions even if
+                    // immunity stopped them. Keep their utility cues explicit.
                     const utility: Record<string, string> = {
                         buff: `${who} gains attack power`,
                         haste: `${who} gains speed`,
@@ -29,6 +37,8 @@ export function describeShowdownBeat(event: ShowdownEvent, nameOf: (id: string) 
                     };
                     parts.push(utility[target.applied ?? ""] ?? `${who} takes no damage`);
                 }
+                if (target.conditionApplied === false) parts.push(`${who} resists the effect`);
+                if (target.coveredBy) parts.push(`${nameOf(target.coveredBy)} blocks ${target.prevented} damage`);
                 if (target.effectiveness === "super") parts.push("super effective");
                 else if (target.effectiveness === "weak") parts.push("not very effective");
                 if (target.ko) parts.push(`${who} is knocked out`);
@@ -37,7 +47,7 @@ export function describeShowdownBeat(event: ShowdownEvent, nameOf: (id: string) 
             const overdraft = event.overexerted
                 ? ` ${actor} overexerts${event.overexertDamage ? `, losing ${event.overexertDamage} HP,` : ""} and will miss its next action.`
                 : "";
-            return `${actor} uses ${event.moveName}.${hits.length ? ` ${hits.join(". ")}.` : ""}${overdraft}`;
+            return `${actor} uses ${declaredTechnique(actor, event.moveName)}.${hits.length ? ` ${hits.join(". ")}.` : ""}${overdraft}`;
         }
         case "skip": {
             const actor = nameOf(event.actorId);

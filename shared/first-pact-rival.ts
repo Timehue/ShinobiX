@@ -3,7 +3,7 @@ import { SHOWDOWN_ELEMENT_BEATS } from './pet-showdown-contract.js';
 
 /** Fen's first companion: as he meets the player, and grown up from Reedglass on. */
 const FEN_FIRST_FORMS: Record<FieldElement, [first: string, grown: string]> = {
-    Fire: ['standard-0', 'rare-0'], Wind: ['standard-3', 'rare-3'], Lightning: ['standard-24', 'rare-24'],
+    Fire: ['standard-0', 'rare-0'], Wind: ['standard-3', 'rare-35'], Lightning: ['standard-40', 'rare-40'],
     Earth: ['standard-23', 'rare-23'], Water: ['standard-4', 'rare-4'],
 };
 const GULL = 'standard-17', GROWN_GULL = 'rare-17';

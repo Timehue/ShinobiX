@@ -18,7 +18,9 @@
    HMR granularity is irrelevant for a purely visual module. */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { PROJECTILE_SPRITES } from "../lib/showdown-projectiles";
 import { createPetMouthTracker } from "../lib/pet-mouth-anchor";
+import type { PetCastAction } from "../lib/pet-cast-sockets";
 import { PET_WARD_BASE, PET_WARD_MIN_RADIUS, petWardFit, statusAuraPlacement } from "../lib/pet-ward-fit";
 import { Billboard } from "@react-three/drei";
 import * as THREE from "three";
@@ -32,9 +34,12 @@ import { showdownActionTargetId, showdownContactOutcome, showdownProjectilePath,
 import type { PetVisualQualityConfig } from "../lib/pet-visual-quality";
 import type { PetSignaturePerformance } from "../lib/pet-signature-performance";
 import { VolumetricSetPiece } from "./PetShowdownVfx3d";
+import { makeVolumeMaterial } from "../lib/showdown-volume-shaders";
 import type { ShowdownEvent } from "../lib/pet-showdown-api";
-import type { MovePresentation } from "../lib/showdown-move-presentation";
+import { showdownFlight, type MovePresentation } from "../lib/showdown-move-presentation";
 import { PetShowdownTechniques } from "./PetShowdownTechniques";
+import { createArenaBrush } from "../lib/showdown-signature-trails";
+import { petPigment } from "../lib/pet-painted-surface";
 import { PetShowdownStorms } from "./PetShowdownStorms";
 
 const ADDITIVE_MATERIAL_PROPS = {
@@ -61,39 +66,25 @@ export type VfxPositions = ReadonlyMap<string, readonly [number, number, number]
 
 const flipbookCache = new Map<string, THREE.Texture[] | null>();
 
-function flipbookTextures(key: string, smooth = false): THREE.Texture[] | null {
-    const cacheKey = smooth ? `${key}|smooth` : key;
-    if (flipbookCache.has(cacheKey)) return flipbookCache.get(cacheKey)!;
+function flipbookTextures(key: string): THREE.Texture[] | null {
+    if (flipbookCache.has(key)) return flipbookCache.get(key)!;
     const frames = bundledJutsuFxFrames(key);
     if (!frames) {
-        flipbookCache.set(cacheKey, null);
+        flipbookCache.set(key, null);
         return null;
     }
     const loader = new THREE.TextureLoader();
     const textures = frames.map((url) => {
         const t = loader.load(url);
         t.colorSpace = THREE.SRGBColorSpace;
-        // Impact-scale bursts keep crisp pixel-art edges (Nearest); the big
-        // SET-PIECE layers span several world units, where nearest-neighbour
-        // reads as chunky staircase pixels — they filter smooth instead.
-        t.magFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter;
+        // A status can fill the frame when the lens comes in for a cast.
+        t.magFilter = THREE.LinearFilter;
         t.minFilter = THREE.LinearFilter;
         return t;
     });
-    flipbookCache.set(cacheKey, textures);
+    flipbookCache.set(key, textures);
     return textures;
 }
-
-const PROJECTILE_SPRITES: Record<string, string> = {
-    fire: new URL("../assets/fx/projectiles-v2/fire.webp", import.meta.url).href,
-    water: new URL("../assets/fx/projectiles-v2/water.webp", import.meta.url).href,
-    wind: new URL("../assets/fx/projectiles-v2/wind.webp", import.meta.url).href,
-    earth: new URL("../assets/fx/projectiles-v2/earth.webp", import.meta.url).href,
-    lightning: new URL("../assets/fx/projectiles-v2/lightning.webp", import.meta.url).href,
-    none: new URL("../assets/fx/projectiles-v2/none.webp", import.meta.url).href,
-    shadow: new URL("../assets/fx/projectiles-v2/shadow.webp", import.meta.url).href,
-    blood: new URL("../assets/fx/projectiles-v2/blood.webp", import.meta.url).href,
-};
 
 // ─── Painted plates (gen-pet-battle-plates.mjs → assets/fx/plates/) ──────────
 // One high-resolution painting per cast/impact flipbook key. The 64px frames
@@ -173,6 +164,8 @@ export { castFlipbookKey, impactFlipbookKey, vfxElementTint, VFX_ELEMENT_TINT } 
 // ─── One-shot flipbook billboard ─────────────────────────────────────────────
 
 export interface VfxSpawn {
+    /** Only the primary hit can borrow the attacker's posed contact point. */
+    strike?: PetCastAction & { actorId: string; dx: number; dz: number; sample: ReturnType<typeof createPetMouthTracker> };
     /** Element tint applied to the painted frames (additive-blended). */
     tint?: string;
     key: number;
@@ -192,7 +185,9 @@ export interface VfxSpawn {
 }
 
 function FlipbookOnce({ spawn }: { spawn: VfxSpawn }) {
-    const textures = useMemo(() => (spawn.plateOnly ? null : flipbookTextures(spawn.frames)), [spawn.frames, spawn.plateOnly]);
+    // The legacy burn strip fills a whole edge. The painted scorch has a
+    // transparent rim and the persistent flame below supplies the movement.
+    const textures = useMemo(() => (spawn.plateOnly || spawn.frames === "burn" ? null : flipbookTextures(spawn.frames)), [spawn.frames, spawn.plateOnly]);
     const plate = useMemo(() => plateTexture(spawn.frames), [spawn.frames]);
     const colorPlate = COLOR_PLATES.has(spawn.frames);
     // A per-spawn turn so repeated hits never stamp the identical painting.
@@ -201,7 +196,15 @@ function FlipbookOnce({ spawn }: { spawn: VfxSpawn }) {
     const mat = useRef<THREE.MeshBasicMaterial>(null);
     const plateMesh = useRef<THREE.Mesh>(null);
     const plateMat = useRef<THREE.MeshBasicMaterial>(null);
-    useFrame(() => {
+    const location = useRef<THREE.Group>(null);
+    useFrame(({ scene }) => {
+        // Pin the mark to where this claw, jaw or horn connected. During
+        // recovery the fighter moves away while the painted cut dissipates.
+        const strike = spawn.strike;
+        if (strike && location.current) {
+            const point = strike.sample(scene, strike.actorId, 0, strike.dx, strike.dz, strike, true);
+            if (point) location.current.position.copy(point);
+        }
         const t = (performance.now() - spawn.startedAt) / spawn.durationMs;
         const live = t >= 0 && t < 1;
         if (plateMesh.current && plateMat.current && plate) {
@@ -215,7 +218,7 @@ function FlipbookOnce({ spawn }: { spawn: VfxSpawn }) {
                 const s = 0.55 + bloom * 0.5 + t * 0.12;
                 plateMesh.current.scale.set(s, s, 1);
                 plateMesh.current.rotation.z = turn + t * 0.45;
-                plateMat.current.opacity = (t < 0.08 ? t / 0.08 : t > 0.55 ? Math.max(0, (1 - t) / 0.45) : 1) * (colorPlate ? 0.95 : 0.85);
+                plateMat.current.opacity = (t < 0.08 ? t / 0.08 : t > 0.55 ? Math.max(0, (1 - t) / 0.45) : 1) * (spawn.plateOnly ? .78 : colorPlate ? 0.95 : 0.85);
             }
         }
         if (!textures || !mesh.current || !mat.current) return;
@@ -234,13 +237,13 @@ function FlipbookOnce({ spawn }: { spawn: VfxSpawn }) {
     });
     if (!textures && !plate) return null;
     return (
-        <Billboard position={spawn.pos} lockX lockZ>
+        <Billboard ref={location} position={spawn.pos} lockX lockZ>
             {plate && (
                 // Under its own frames; over an authored technique's shader
                 // burst, which would otherwise wash the painting out. The
                 // billboard faces the lens, so local +Z lifts the painting out
                 // of the body it lands on instead of burying it inside.
-                <mesh ref={plateMesh} visible={false} renderOrder={spawn.plateOnly ? 5 : -1} position={[0, 0, spawn.scale * 0.45]}>
+                <mesh ref={plateMesh} visible={false} renderOrder={spawn.plateOnly ? 5 : -1} position={[0, 0, spawn.strike ? .1 : Math.min(.82, spawn.scale * .45)]}>
                     <planeGeometry args={[spawn.scale * 1.15, spawn.scale * 1.15 * (spawn.aspect ?? 1)]} />
                     <meshBasicMaterial
                         ref={plateMat}
@@ -279,7 +282,7 @@ export function ShowdownVfxLayer({ spawns }: { spawns: VfxSpawn[] }) {
 export interface SetPieceSpawn {
     key: number;
     element: string;
-    /** Caster's position — where a traveling piece starts. */
+    /** World origin of the arena effect. Breaking water starts at contact. */
     from: readonly [number, number, number];
     /** Victim's position — where every piece lands. */
     to: readonly [number, number, number];
@@ -447,7 +450,7 @@ const SUPER_SET_PIECES: Record<string, SetPieceLayer[]> = {
 };
 
 function SetPieceLayerMesh({ spawn, layer }: { spawn: SetPieceSpawn; layer: SetPieceLayer }) {
-    const textures = useMemo(() => (layer.frames ? flipbookTextures(layer.frames, true) : null), [layer.frames]);
+    const textures = useMemo(() => (layer.frames ? flipbookTextures(layer.frames) : null), [layer.frames]);
     const sprite = useMemo(() => (layer.sprite ? epicTexture(layer.sprite) : null), [layer.sprite]);
     const offsetX = layer.offsetX ?? 0;
     const group = useRef<THREE.Group>(null);
@@ -580,11 +583,11 @@ export function ShowdownSetPieceLayer({ spawns, quality }: { spawns: SetPieceSpa
     return <group>{spawns.map((s) => <SetPieceOnce key={s.key} spawn={s} quality={quality} />)}</group>;
 }
 
-// ─── Looping status aura (burn keeps burning, poison keeps dripping) ─────────
+// ─── Looping status aura ─────────────────────────────────────────────────────
 
 const STATUS_AURA: Record<string, { frames: string; scale: number; y: number; opacity: number }> = {
     burn: { frames: "burn", scale: 1.5, y: 0.9, opacity: 0.75 },
-    wound: { frames: "poison", scale: 1.3, y: 0.9, opacity: 0.7 },
+    wound: { frames: "blood", scale: 1.1, y: 0.95, opacity: 0.42 },
     freeze: { frames: "ice", scale: 1.5, y: 0.9, opacity: 0.75 },
     buff: { frames: "aura", scale: 1.9, y: 0.85, opacity: 0.55 },
     haste: { frames: "aura", scale: 1.6, y: 0.85, opacity: 0.45 },
@@ -609,7 +612,7 @@ const STATUS_AURA: Record<string, { frames: string; scale: number; y: number; op
  *  than a buff purely because of insertion order. */
 const AURA_PRIORITY = ["stun", "freeze", "confuse", "protect", "shield", "movelock", "burn", "wound", "taunt", "slow", "debuff", "crush", "mark", "steadfast", "buff", "haste"];
 
-export function StatusAuraFx({ statuses, actorId }: { statuses: readonly { kind: string }[]; actorId?: string }) {
+export function StatusAuraFx({ statuses, actorId, reduced = false }: { statuses: readonly { kind: string }[]; actorId?: string; reduced?: boolean }) {
     // At most two auras so a debuff-stacked pet doesn't become a bonfire.
     const active = statuses
         .filter((s) => STATUS_AURA[s.kind])
@@ -620,11 +623,35 @@ export function StatusAuraFx({ statuses, actorId }: { statuses: readonly { kind:
         .slice(0, 2);
     return (
         <group>
-            {active.map((status, i) => status.kind === "shield" || status.kind === "protect"
+            {active.map((status, i) => status.kind === "burn"
+                ? <BurningAura key={status.kind} actorId={actorId} reduced={reduced} />
+                : status.kind === "shield" || status.kind === "protect"
                 ? <DefenseStatusAura key={status.kind} kind={status.kind} actorId={actorId} />
                 : <StatusAuraLoop key={`${status.kind}-${i}`} aura={STATUS_AURA[status.kind]} phase={i * 0.5} actorId={actorId} />)}
         </group>
     );
+}
+
+/** A low ring of fire clings to the body as it turns or runs. The same
+ * moving flame surface is used by the fire techniques in this arena. */
+function BurningAura({ actorId, reduced }: { actorId?: string; reduced: boolean }) {
+    const flame = useMemo(() => makeVolumeMaterial("flame", { tint: "#ffd299" }), []);
+    useEffect(() => () => flame.dispose(), [flame]);
+    const ref = useRef<THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>>(null);
+    useFrame(({ clock }) => {
+        const mesh = ref.current;
+        if (!mesh) return;
+        const body = petWardFit(actorId).body;
+        const radius = Math.min(1.48, Math.max(.74, (body?.reach ?? 1.5) * .63));
+        const rise = Math.min(1.35, Math.max(.62, (body?.top ?? 2) * .39));
+        const t = reduced ? 0 : clock.elapsedTime;
+        mesh.scale.set(radius, rise, radius);
+        mesh.position.y = rise * .48;
+        mesh.rotation.y = t * .74;
+        mesh.material.uniforms.uTime.value = t * .72;
+        mesh.material.uniforms.uOpacity.value = .68;
+    });
+    return <mesh ref={ref} material={flame}><cylinderGeometry args={[1, .78, 1, 32, 1, true]} /></mesh>;
 }
 
 function DefenseStatusAura({ kind, actorId }: { kind: "shield" | "protect"; actorId?: string }) {
@@ -700,7 +727,7 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
     reducedMotion?: boolean;
     quality: PetVisualQualityConfig;
 }) {
-    const mouthPosition = useMemo(() => createPetMouthTracker(), []);
+    const emission = useMemo(() => createPetMouthTracker(), []);
     const projectileDrive = useRef<ProjectileDrive>({ active: false, x: 0, y: 0, z: 0, element: "None", kind: "damage", charged: false, progress: 0, fan: 1, dirX: 0, dirZ: 1, signature: null });
     const meleeDrive = useRef<MeleeStreakDrive>({ active: false, fromX: 0, fromZ: 0, toX: 0, toZ: 0, contactX: 0, contactZ: 0, element: "None", progress: 0, launchProgress: -1, impactProgress: -1, heavy: false, signature: null, outcome: "hit" });
 
@@ -726,14 +753,14 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
             moveKind: ev.moveKind,
         });
 
-        if (ev.delivery === "ranged" && ev.moveKind !== "heal" && !beat.presentation) {
+        if (showdownFlight(ev, beat.presentation) === "shot") {
             const travel = ELEMENT_TRAVEL[ev.element] ?? ELEMENT_TRAVEL.None;
             const t0 = showdownCastRelease(rhythm);
             const t1 = rhythm.contact;
-            if (!travel.instant && frac >= t0 && frac <= t1) {
+            if (frac >= t0 && frac <= t1) {
                 const p = (frac - t0) / (t1 - t0);
                 const path = showdownProjectilePath(actor[0], actor[2], target[0], target[2], radii.get(ev.actorId) ?? 0.82, radii.get(targetId) ?? 0.82);
-                const mouth = ev.element !== "None" ? mouthPosition(scene, ev.actorId, beat.startedAt, target[0] - actor[0], target[2] - actor[2]) : undefined;
+                const mouth = emission(scene, ev.actorId, beat.startedAt, target[0] - actor[0], target[2] - actor[2], ev, true);
                 const ax = mouth?.x ?? path.fromX, az = mouth?.z ?? path.fromZ;
                 const bx = path.toX, bz = path.toZ;
                 proj.active = true;
@@ -745,6 +772,7 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
                 proj.element = ev.element;
                 proj.kind = ev.moveKind;
                 proj.charged = ev.super;
+                proj.hasWake = !!beat.presentation?.area && !reducedMotion && quality.translucentLayers > 0;
                 proj.progress = p;
                 proj.fan = travel.fan;
                 const len = Math.hypot(bx - ax, bz - az) || 1;
@@ -753,7 +781,7 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
                 proj.signature = signature;
                 proj.arc = travel.arc;
             }
-        } else if (ev.delivery === "melee") {
+        } else if (ev.delivery === "melee" && beat.presentation?.arena?.paint !== "tentacle") {
             // Mirror the fighter's acceleration/contact/recovery window. The
             // wake terminates at the same profile-sized SURFACE point as the
             // body instead of drawing through the target's centre.
@@ -770,10 +798,19 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
                 melee.toX = contact.x;
                 melee.toZ = contact.z;
                 melee.route = beat.meleeRoute;
-                melee.contactX = beat.meleeRoute?.impactX ?? contact.impactX;
-                melee.contactZ = beat.meleeRoute?.impactZ ?? contact.impactZ;
-                melee.element = ev.element;
-                melee.outcome = showdownContactOutcome(ev.targets.find(t => t.id === targetId && !t.splash));
+                // Latch the contact to the striking limb through recoil.
+                const strike = frac >= rhythm.contact
+                    ? emission(scene, ev.actorId, beat.startedAt, target[0] - actor[0], target[2] - actor[2], ev, true)
+                    : undefined;
+                melee.contactX = strike?.x ?? beat.meleeRoute?.impactX ?? contact.impactX;
+                melee.contactY = strike?.y ?? 1.11;
+                melee.contactZ = strike?.z ?? beat.meleeRoute?.impactZ ?? contact.impactZ;
+                const arena = beat.presentation?.arena;
+                const primary = ev.targets.find(t => t.id === targetId && !t.splash);
+                melee.element = ev.element === "None" && arena ? arena.element : ev.element;
+                melee.outcome = showdownContactOutcome(primary);
+                melee.gesture = !!arena && !reducedMotion && !!primary?.damage;
+                melee.grounded = !arena?.style.flight && arena?.style.strike !== "swim";
                 melee.progress = showdownMeleeDrive(frac, rhythm);
                 melee.launchProgress = (frac - rhythm.dashStart) / Math.max(0.01, rhythm.contact - rhythm.dashStart);
                 // Light dissipates while the body holds its contact pose. A
@@ -785,16 +822,15 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
                 melee.signature = signature;
             }
         }
-    });
+    }, -1);
 
     return (
         <group>
             <PetShowdownTechniques beatRef={beatRef} posRef={posRef} radii={radii} quality={quality} reducedMotion={reducedMotion} />
-            <PetShowdownStorms beatRef={beatRef} posRef={posRef} quality={quality} reducedMotion={reducedMotion} />
+            <PetShowdownStorms beatRef={beatRef} posRef={posRef} projectile={projectileDrive} quality={quality} reducedMotion={reducedMotion} />
             <PaintedProjectile drive={projectileDrive} trailCount={reducedMotion ? 0 : Math.min(TRAIL_LEN, quality.impactSparks)} />
             {!reducedMotion && <MeleeLaunchDust drive={meleeDrive} />}
-            {!reducedMotion && <MeleeStreaks drive={meleeDrive} />}
-            <MeleeContactBurst drive={meleeDrive} />
+            <MeleeMarks drive={meleeDrive} layers={quality.translucentLayers} reduced={reducedMotion} />
         </group>
     );
 }
@@ -813,6 +849,7 @@ export interface ProjectileDrive {
     element: string;
     kind: string;
     charged: boolean;
+    hasWake?: boolean;
     /** Travel progress 0..1 — drives spin phase so replays look identical. */
     progress: number;
     /** Crescents flying in a fan (Wind); 1 = a single head. */
@@ -825,15 +862,13 @@ export interface ProjectileDrive {
     arc?: number;
 }
 
-/** Per-element travel identity — each element THROWS differently.
- *  arc = peak height of the flight parabola; fan = simultaneous heads;
- *  instant = no travel at all (the sky strikes for you). */
-export const ELEMENT_TRAVEL: Record<string, { arc: number; fan: number; instant?: boolean }> = {
+/** Arc controls flight height and fan counts the painted shots. */
+export const ELEMENT_TRAVEL: Record<string, { arc: number; fan: number }> = {
     Fire: { arc: 0.35, fan: 1 },          // straight searing fastball
     Water: { arc: 0.12, fan: 1 },         // low skimming wave
     Wind: { arc: 0.55, fan: 3 },          // a fan of three crescents
     Earth: { arc: 1.7, fan: 1 },          // high lobbed boulder
-    Lightning: { arc: 0, fan: 1, instant: true },   // sky bolt at the strike
+    Lightning: { arc: 0, fan: 1 },
     None: { arc: 0.55, fan: 1 },
 };
 
@@ -871,9 +906,10 @@ export function PaintedProjectile({ drive, trailCount = TRAIL_LEN }: { drive: Re
         const tex = projectileTexture(d.element);
         const signatureScale = d.signature?.projectileScale ?? 1;
         const signaturePhase = d.signature?.phase ?? 0;
-        const size = visual.size * (d.charged ? 2.4 : 1.8) * signatureScale;
-        const wobble = Math.sin(d.progress * 24 + signaturePhase) * visual.wobble * 0.35 * (d.signature?.trailSpread ?? 1);
-        const flicker = 1 + Math.sin(d.progress * 90 + signaturePhase * 2) * visual.flicker * 0.3;
+        const growth = .22 + .78 * THREE.MathUtils.smoothstep(d.progress, 0, .25);
+        const size = growth * visual.size * (d.charged ? 1.6 : 1.25) * signatureScale;
+        const wobble = Math.sin(d.progress * Math.PI) * Math.sin(d.progress * 24 + signaturePhase) * visual.wobble * 0.35 * (d.signature?.trailSpread ?? 1);
+        const flicker = 1 + Math.sin(d.progress * 22 + signaturePhase * 2) * visual.flicker * 0.3;
         // Fan spread: perpendicular to travel, opens mid-flight, converges at
         // the target (sin envelope). A single head sits at offset 0.
         const fan = Math.max(1, Math.min(FAN_MAX, d.fan));
@@ -888,7 +924,7 @@ export function PaintedProjectile({ drive, trailCount = TRAIL_LEN }: { drive: Re
             const lane = fan === 1 ? 0 : (i - (fan - 1) / 2) * spread;
             const px = d.x + perpX * lane;
             const pz = d.z + perpZ * lane;
-            h.visible = !!tex;
+            h.visible = !!tex && !(d.hasWake && (d.element === "Lightning" || d.element === "Earth"));
             g.visible = true;
             const mat = headMats.current[i];
             if (mat && tex && mat.map !== tex) {
@@ -900,7 +936,7 @@ export function PaintedProjectile({ drive, trailCount = TRAIL_LEN }: { drive: Re
             root.position.set(px, d.y + wobble, pz);
             h.scale.set(size * visual.stretch * flicker, size * flicker, 1);
             h.rotation.z = (visual.spin ? d.progress * visual.spin * 1.2 + i * 2.1 : 0) + (d.signature?.impactTwist ?? 0);
-            g.scale.setScalar(size * 1.55 * flicker);
+            g.scale.setScalar(size * (d.hasWake ? 1.21 : 1.55) * flicker);
             if (glowMats.current[i]) {
                 glowMats.current[i]!.color.set(visual.glow);
                 glowMats.current[i]!.opacity = d.element === "Earth" ? 0.22 : 0.52;
@@ -911,6 +947,9 @@ export function PaintedProjectile({ drive, trailCount = TRAIL_LEN }: { drive: Re
         // one bead per rendered frame. Fast playback cannot shorten the trail.
         trailRefs.current.forEach((m, i) => {
             if (!m) return;
+            // The signature brush follows the full arc. Extra beads obscure
+            // the trailing feathers and double the discharge's brightness.
+            if (d.hasWake) { m.visible = false; return; }
             const lag = (i + 1) * 0.22 * visual.tail;
             const p = d.path ? showdownProjectileSample(d.path, d.progress, d.arc ?? 0, lag) : null;
             if (!p || p.progress <= 0 || i >= trailCount) { m.visible = false; return; }
@@ -955,12 +994,14 @@ export function PaintedProjectile({ drive, trailCount = TRAIL_LEN }: { drive: Re
 export interface MeleeStreakDrive {
     active: boolean;
     outcome: ShowdownContactOutcome;
+    gesture?: boolean;
+    grounded?: boolean;
     route?: ShowdownMeleeRoute;
     /** Streak line from → to (the dash path), tinted by element. */
     fromX: number; fromZ: number;
     toX: number; toZ: number;
     /** Visible surface collision point — never the target's hidden centre. */
-    contactX: number; contactZ: number;
+    contactX: number; contactY?: number; contactZ: number;
     element: string;
     /** 0..1 along the dash. */
     progress: number;
@@ -972,8 +1013,6 @@ export interface MeleeStreakDrive {
     heavy: boolean;
     signature: PetSignaturePerformance | null;
 }
-
-const STREAK_COUNT = 6;
 
 /** A short planted-foot burst establishes where the dash started. Opaque-tinted
  * dust keeps a soft body under bloom; seeded offsets replay without particles
@@ -990,7 +1029,7 @@ function MeleeLaunchDust({ drive }: { drive: React.MutableRefObject<MeleeStreakD
         refs.current.forEach((mesh, index) => {
             if (!mesh) return;
             const t = (d.launchProgress - index * 0.035) / 0.95;
-            mesh.visible = d.active && length > 0.05 && t >= 0 && t < 1;
+            mesh.visible = d.active && d.grounded !== false && length > 0.05 && t >= 0 && t < 1;
             if (!mesh.visible) return;
             const side = (index % 2 ? -1 : 1) * (0.18 + index * 0.045) * (1 + t);
             const back = 0.2 + t * (0.55 + index * 0.08);
@@ -1008,182 +1047,80 @@ function MeleeLaunchDust({ drive }: { drive: React.MutableRefObject<MeleeStreakD
     ))}</group>;
 }
 
-export function MeleeStreaks({ drive }: { drive: React.MutableRefObject<MeleeStreakDrive> }) {
-    const refs = useRef<Array<THREE.Mesh | null>>([]);
-    const streakGeometry = useMemo(() => {
-        // A five-point tapered brush cut. The old PlaneGeometry exposed its
-        // rectangular bounds under bloom, especially once several lanes were
-        // visible together; this silhouette reads as a speed slash at any tint.
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.Float32BufferAttribute([
-            0, 0, -1.05,
-            0.12, 0, 0.15,
-            0.035, 0, 0.65,
-            -0.035, 0, 0.65,
-            -0.12, 0, 0.15,
-        ], 3));
-        geometry.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4]);
-        geometry.computeVertexNormals();
-        return geometry;
-    }, []);
-    useEffect(() => () => streakGeometry.dispose(), [streakGeometry]);
-    useFrame(() => {
+/** The same path and physical contact as the animation. The dash draws a
+ * curved slipstream. At contact it releases a few short, directional cuts
+ * or folds around a successful defense. All use one reusable draw. */
+function MeleeMarks({ drive, layers, reduced }: {
+    drive: React.MutableRefObject<MeleeStreakDrive>;
+    layers: number;
+    reduced: boolean;
+}) {
+    const brush = useMemo(() => createArenaBrush(layers, petPigment(), 32), [layers]);
+    useEffect(() => () => {
+        brush.mesh.geometry.dispose();
+        brush.mesh.material.dispose();
+    }, [brush]);
+    useFrame(({ camera }) => {
         const d = drive.current;
-        refs.current.forEach((m, i) => {
-            if (!m) return;
-            if (!d.active) { m.visible = false; return; }
-            const laneCount = d.signature?.trailLanes ?? 4;
-            if (i >= laneCount) { m.visible = false; return; }
-            // Fixed world-space spacing keeps long cross-lane routes from
-            // stretching the wake across the whole arena.
-            const length = d.route?.length ?? Math.hypot(d.toX - d.fromX, d.toZ - d.fromZ);
-            const lag = (0.3 + i * 0.32) / Math.max(0.1, length);
-            const p = Math.max(0, d.progress - lag);
-            if (p <= 0) { m.visible = false; return; }
-            m.visible = true;
-            const point = d.route ? showdownRoutePoint(d.route, p) : null;
-            const x = point?.x ?? d.fromX + (d.toX - d.fromX) * p;
-            const z = point?.z ?? d.fromZ + (d.toZ - d.fromZ) * p;
-            const pathX = point?.dx ?? d.toX - d.fromX;
-            const pathZ = point?.dz ?? d.toZ - d.fromZ;
-            const pathLength = Math.hypot(pathX, pathZ) || 1;
-            const lane = (i - (laneCount - 1) / 2) * 0.12 * (d.signature?.trailSpread ?? 1);
-            m.position.set(x - pathZ / pathLength * lane, 0.72 + (i % 3) * 0.16, z + pathX / pathLength * lane);
-            const angle = Math.atan2(pathX, pathZ);
-            m.rotation.y = angle;
-            m.rotation.z = 0;
-            const fade = (1 - i / (laneCount + 1)) * (d.impactProgress < 0 ? Math.min(1, d.progress * 8) : Math.pow(1 - d.impactProgress, 2));
-            // An ELEMENTAL contact dash earns a real wake; the neutral jab
-            // keeps the faint one. Heavies push wider and brighter still.
-            const elemental = d.element !== "None";
-            const strength = (elemental ? 0.48 : 0.3) * (d.heavy ? 1.28 : 1) * (d.signature?.aura ?? 1);
-            (m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, strength * fade);
-            const w = (elemental ? 1.3 : 1) * (d.heavy ? 1.25 : 1);
-            m.scale.set(w, 1, w * (1.15 - i * 0.08));
-            const tint = { Fire: "#ff9a4d", Water: "#67c7ff", Wind: "#8df5d3", Lightning: "#ffe86b", Earth: "#e0b477" }[d.element] ?? "#cbd5f5";
-            (m.material as THREE.MeshBasicMaterial).color.set(i % 2 && d.signature ? d.signature.accent : tint);
-        });
-    });
-    return (
-        <group>
-            {Array.from({ length: STREAK_COUNT }, (_, i) => (
-                <mesh key={i} ref={(el) => { refs.current[i] = el; }} geometry={streakGeometry} visible={false}>
-                    <meshBasicMaterial {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-                </mesh>
-            ))}
-        </group>
-    );
-}
-
-/** Immediate melee contact punctuation. Painted element bursts still carry the
- * move identity; this white-hot star, pressure ring and six cut lines make the
- * exact collision frame impossible to lose inside a large target silhouette. */
-export function MeleeContactBurst({ drive }: { drive: React.MutableRefObject<MeleeStreakDrive> }) {
-    const root = useRef<THREE.Group>(null);
-    const burst = useRef<THREE.Group>(null);
-    const ground = useRef<THREE.Mesh>(null);
-    const coreMat = useRef<THREE.MeshBasicMaterial>(null);
-    const groundMat = useRef<THREE.MeshBasicMaterial>(null);
-    const shellMat = useRef<THREE.MeshBasicMaterial>(null);
-    const pressure = useRef<THREE.Mesh>(null);
-    const pressureMat = useRef<THREE.MeshBasicMaterial>(null);
-    const rayMats = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
-    const rayRefs = useRef<Array<THREE.Mesh | null>>([]);
-    const rayRoot = useRef<THREE.Group>(null);
-    const rayGeometry = useMemo(() => {
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.Float32BufferAttribute([
-            0.12, 0, 0, 0.28, 0.035, 0, 0.92, 0, 0, 0.28, -0.035, 0,
-        ], 3));
-        geometry.setIndex([0, 1, 2, 0, 2, 3]);
-        return geometry;
-    }, []);
-    useEffect(() => () => rayGeometry.dispose(), [rayGeometry]);
-
-    useFrame(() => {
-        const d = drive.current;
-        const p = d.impactProgress;
-        const active = d.active && d.outcome !== "miss" && p >= 0 && p < 1;
-        if (!root.current) return;
-        root.current.visible = active;
-        if (!active) return;
-
-        const blocked = d.outcome === "block";
-        const tint = blocked ? "#7dd3fc" : { Fire: "#ff9a4d", Water: "#67d7ff", Wind: "#8df5d3", Lightning: "#fff27a", Earth: "#e0b477" }[d.element] ?? "#dbeafe";
-        const open = 1 - Math.pow(1 - p, 3);
-        const fade = (1 - p) * (1 - p);
-        const weight = (d.heavy ? 1.15 : 0.9) * Math.min(1.25, d.signature?.impactScale ?? 1);
-        root.current.position.set(d.contactX, 0.06, d.contactZ);
-        // Grow the spark around a fixed contact height. Scaling the whole root
-        // lifted and enlarged the billboard until it covered both fighters.
-        burst.current?.scale.setScalar((blocked ? 0.85 + open * 0.48 : 0.48 + open * 0.62) * weight);
-        ground.current?.scale.setScalar((0.5 + open * 1.35) * weight);
-        if (pressure.current && pressureMat.current) {
-            // The pressure disc is perpendicular to the incoming strike,
-            // instead of always facing the camera like a sticker.
+        const { point, stroke, steps } = brush;
+        const hit = d.impactProgress, guard = d.outcome === "block";
+        if (!d.active || hit >= 1 || (hit >= 0 && d.outcome === "miss")) return brush.clear();
+        const tint = d.element === "None" ? "Physical" : d.element;
+        brush.begin(tint, d.progress + Math.max(0, hit), camera.position);
+        const weight = (d.heavy ? 1.21 : .92) * Math.min(1.25, d.signature?.impactScale ?? 1);
+        const fade = (1 - Math.max(hit, 0)) ** 2;
+        const length = d.route?.length ?? Math.hypot(d.toX - d.fromX, d.toZ - d.fromZ);
+        if (!reduced && length > .1 && d.progress > 0 && hit < .28) {
+            const count = Math.min(brush.detail + 2, d.signature?.trailLanes ?? 3);
+            for (let i = 0; i < count; i++) {
+                const sign = i % 2 ? -1 : 1;
+                const span = Math.min((2.4 + .44 * Math.cos(i * 1.91)) * weight / length, d.progress);
+                for (let j = 0; j <= steps; j++) {
+                    const u = j / steps, p = d.progress - (1 - u) * span;
+                    const q = d.route ? showdownRoutePoint(d.route, p) : null;
+                    const x = q?.x ?? d.fromX + (d.toX - d.fromX) * p;
+                    const z = q?.z ?? d.fromZ + (d.toZ - d.fromZ) * p;
+                    const vx = q?.dx ?? d.toX - d.fromX, vz = q?.dz ?? d.toZ - d.fromZ;
+                    const r = sign * (.49 + i * .09) * (1.36 - .72 * u) * (d.signature?.trailSpread ?? 1)
+                        / (Math.hypot(vx, vz) || 1);
+                    const bow = Math.sin(u * Math.PI);
+                    point(j, x - r * vz, .15 + .2 * i + .26 * bow, z + r * vx, (.082 + .067 * u) * bow * weight);
+                }
+                const opacity = Math.min(.84, d.progress * 6) * (1 - THREE.MathUtils.smoothstep(hit, 0, .28));
+                stroke(opacity, i ? .96 : .23, false, sign * 1.93);
+            }
+        }
+        if (hit >= 0) {
             const end = d.route ? showdownRoutePoint(d.route, 1) : null;
-            pressure.current.visible = !blocked;
-            pressure.current.rotation.y = Math.atan2(end?.dx ?? d.toX - d.fromX, end?.dz ?? d.toZ - d.fromZ);
-            pressure.current.scale.setScalar((0.42 + open * 0.95) * weight);
-            pressureMat.current.color.set(tint);
-            pressureMat.current.opacity = 0.5 * fade;
+            const a = Math.atan2(end?.dz ?? d.toZ - d.fromZ, end?.dx ?? d.toX - d.fromX);
+            const h = d.contactY ?? 1.11;
+            const at = [d.contactX, h, d.contactZ];
+            const open = reduced ? .43 : 1 - (1 - hit) ** 3;
+            if (!guard && !reduced) brush.fragments(at, a, hit, tint, weight, h);
+            // The contact brush already draws this animal's striking limb.
+            // Keep debris, but save the shield and neutral flash for blocks,
+            // reduced motion and battles without an authored strike.
+            if (d.gesture && !guard) return brush.finish();
+            for (let i = -1; i <= 1; i++) {
+                const angle = a + (d.signature?.impactTwist ?? 0) * .26;
+                for (let j = 0; j <= steps; j++) {
+                    const u = j / steps, v = u - .5;
+                    const sweep = Math.sin(Math.PI * u);
+                    const reach = (.66 + .51 * open) * weight;
+                    const lateral = (i ? i * v * 1.67 : .11 * sweep) * reach;
+                    const forward = (guard ? .31 * sweep - .29 : open * u * .56) * reach;
+                    const rise = v * reach * (i ? 1.04 : 1.96) + (guard ? .08 : i * .12);
+                    point(j, d.contactX + forward * Math.cos(angle) - lateral * Math.sin(angle), Math.max(.075, h + rise),
+                        d.contactZ + forward * Math.sin(angle) + lateral * Math.cos(angle),
+                        (.28 - .19 * u) * sweep * weight);
+                }
+                stroke(.89 * fade, i ? .92 : .24, false, i < 0 ? -2.3 : 2.3, false, guard);
+                stroke(fade, .98, false, 0, false, guard);
+            }
         }
-        if (rayRoot.current) rayRoot.current.rotation.z = (d.signature?.impactTwist ?? 0) + open * 0.22 * (d.signature?.asymmetry ?? 1);
-        if (coreMat.current) {
-            coreMat.current.color.set(blocked ? tint : "#ffffff");
-            coreMat.current.opacity = (blocked ? 0.24 : 0.86) * fade;
-        }
-        if (shellMat.current) {
-            shellMat.current.color.set(tint);
-            shellMat.current.opacity = blocked ? 0.8 * fade : 0;
-        }
-        if (groundMat.current) {
-            groundMat.current.color.set(tint);
-            groundMat.current.opacity = 0.78 * fade;
-        }
-        rayMats.current.forEach((material, index) => {
-            if (!material) return;
-            material.color.set(index % 2 ? d.signature?.accent ?? tint : "#ffffff");
-            material.opacity = (index % 2 ? 0.5 : 0.76) * fade;
-        });
-        rayRefs.current.forEach((ray, index) => {
-            if (!ray) return;
-            ray.visible = !blocked && index < (d.signature?.impactRays ?? 6);
-            ray.scale.x = (d.signature?.trailSpread ?? 1) * (1 + open * 0.15);
-        });
+        brush.finish();
     });
-
-    return (
-        <group ref={root} visible={false}>
-            <mesh ref={pressure} position={[0, 1.05, 0]}>
-                <ringGeometry args={[0.59, 0.64, 40]} />
-                <meshBasicMaterial ref={pressureMat} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-            </mesh>
-            <Billboard position={[0, 1.05, 0]}>
-                <group ref={burst}>
-                    <mesh>
-                        <circleGeometry args={[0.18, 28]} />
-                        <meshBasicMaterial ref={coreMat} {...ADDITIVE_MATERIAL_PROPS} />
-                    </mesh>
-                    <mesh>
-                        <ringGeometry args={[0.38, 0.42, 32]} />
-                        <meshBasicMaterial ref={shellMat} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-                    </mesh>
-                    <group ref={rayRoot}>
-                        {Array.from({ length: 9 }, (_, index) => (
-                            <mesh geometry={rayGeometry} ref={(mesh) => { rayRefs.current[index] = mesh; }} key={index} rotation={[0, 0, index * Math.PI * 2 / 9]}>
-                                <meshBasicMaterial ref={(material) => { rayMats.current[index] = material; }} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-                            </mesh>
-                        ))}
-                    </group>
-                </group>
-            </Billboard>
-            <mesh ref={ground} rotation={[-Math.PI / 2, 0, 0]}>
-                <ringGeometry args={[0.44, 0.58, 40]} />
-                <meshBasicMaterial ref={groundMat} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-            </mesh>
-        </group>
-    );
+    return <primitive object={brush.mesh} dispose={null} />;
 }
 
 // ─── Signature light pillar ──────────────────────────────────────────────────

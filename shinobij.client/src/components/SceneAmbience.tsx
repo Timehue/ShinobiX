@@ -131,6 +131,7 @@ export function SceneAmbience({
     className,
     hazeStyle = "mist",
     weatherOnly = false,
+    distantLightning = false,
 }: {
     biome: Biome;
     weather?: WeatherType;
@@ -155,6 +156,8 @@ export function SceneAmbience({
      *  biome's ambient drift. The combat board uses this so a clear sky costs
      *  nothing and a rainy one reads as rain, not confetti. */
     weatherOnly?: boolean;
+    /** Keep field weather above the action. Only a move can strike a fighter. */
+    distantLightning?: boolean;
 }) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const liveWeather = useSectorWeatherTick(weatherSector, weatherBiome);
@@ -383,16 +386,25 @@ export function SceneAmbience({
             if (lightning) {
                 boltCooldown -= dt;
                 if (boltCooldown <= 0 && !bolt) {
-                    bolt = makeBolt();
+                    if (!distantLightning) bolt = makeBolt();
                     flash = rand(0.5, 0.85);
                     boltCooldown = rand(2.6, 7) * (lowEnd ? 1.7 : 1);
                 }
                 if (flash > 0) {
                     ctx!.save();
                     ctx!.globalCompositeOperation = "lighter";
-                    ctx!.globalAlpha = 1;
-                    ctx!.fillStyle = `rgba(202,224,255,${flash * 0.5})`;
-                    ctx!.fillRect(0, 0, w, h);
+                    if (distantLightning) {
+                        const sky = ctx!.createLinearGradient(0, 0, 0, h * .32);
+                        sky.addColorStop(0, "rgba(170,186,255,.4)");
+                        sky.addColorStop(1, "rgba(117,98,235,0)");
+                        ctx!.globalAlpha = flash;
+                        ctx!.fillStyle = sky;
+                        ctx!.fillRect(0, 0, w, h * .32);
+                    } else {
+                        ctx!.globalAlpha = 1;
+                        ctx!.fillStyle = `rgba(202,224,255,${flash * 0.5})`;
+                        ctx!.fillRect(0, 0, w, h);
+                    }
                     ctx!.restore();
                     flash = Math.max(0, flash - dt * 3.4);
                 }
@@ -431,7 +443,7 @@ export function SceneAmbience({
                 ctx!.beginPath(); ctx!.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx!.fill();
             }
             // Reduced motion: one still bolt (no flashing) so the storm still reads.
-            if (lightning) {
+            if (lightning && !distantLightning) {
                 ctx!.save();
                 ctx!.globalCompositeOperation = "lighter";
                 ctx!.globalAlpha = 1;
@@ -471,7 +483,7 @@ export function SceneAmbience({
             document.removeEventListener("visibilitychange", onVis);
             unsubscribeCover();
         };
-    }, [hazeStyle, kinds, intensity, lightning, weatherOnly]);
+    }, [hazeStyle, kinds, intensity, lightning, weatherOnly, distantLightning]);
 
     return (
         <div className={"scene-ambience" + (className ? " " + className : "")} aria-hidden="true">

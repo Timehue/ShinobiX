@@ -29,6 +29,12 @@ export function warfrontPetModelConfig(
     enabled = warfrontPetLodEnabled(),
 ): PetCombatModelConfig | null {
     if (!source || !enabled) return source;
+    return alternateBattleModel(source) ?? source;
+}
+
+/** The certified second mesh has its own URL, skeleton and paint. Only
+ * primary URLs are keys, so a failed second load ends the retry chain. */
+export function alternateBattleModel(source: PetCombatModelConfig): PetCombatModelConfig | null {
     const lod = warfrontPetLodEntry(source.url);
-    return lod ? { ...source, url: lod.lodUrl } : source;
+    return lod ? { ...source, url: lod.lodUrl } : null;
 }

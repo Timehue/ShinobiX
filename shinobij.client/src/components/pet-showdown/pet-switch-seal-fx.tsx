@@ -23,7 +23,8 @@ type SealFxProps = {
 
 /** A cold seal texture can suspend the effect while the battle accepts orders. */
 export function PetSwitchSealFx(props: SealFxProps) {
-    return <Suspense fallback={null}><SealAnimation {...props} /></Suspense>;
+    const pending = props.dynamicLight !== false && !props.lightRef ? <pointLight intensity={0} /> : null;
+    return <Suspense fallback={pending}><SealAnimation {...props} /></Suspense>;
 }
 
 /** One Beast Seal recalls the outgoing companion and another releases the reserve. */

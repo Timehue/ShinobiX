@@ -1,5 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { petCurrentHappiness, petDisplayName } from '../lib/pet';
+import { petProgressionPresentation } from '../lib/pet-progression-presentation';
+import { petMotionLabels, type PetPreviewCycle } from '../lib/pet-preview-motion';
 import { PetArtwork } from './PetArtwork';
 import { PetPreviewStage } from './PetPreviewStage';
 import { Modal } from './ui/Modal';
@@ -15,7 +17,13 @@ function Inspector({ pet, sharedImages, careCue, onSaveLoadout, ...actions }: Pe
     const [failed, setFailed] = useState(false);
     const failPreview = useCallback(() => setFailed(true), []);
     const [paused, setPaused] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-    const [turn, setTurn] = useState(0);
+    const [turn, setTurn] = useState(Math.PI / 4);
+    const [cycle, setCycle] = useState<PetPreviewCycle>('idle');
+    const [take, setTake] = useState(0);
+    const [choice, setChoice] = useState('');
+    const moves = useMemo(() => petProgressionPresentation(pet).active, [pet]);
+    const move = moves.find(m => m.abilityId === choice) ?? moves[0];
+    const motionLabels = petMotionLabels(pet);
     const [appearance, setAppearance] = useState<PetAppearancePreview>('current');
     const [initialCareSerial] = useState(careCue?.serial ?? 0);
     const currentCollar = pet.loadout?.collar ?? '';
@@ -29,7 +37,7 @@ function Inspector({ pet, sharedImages, careCue, onSaveLoadout, ...actions }: Pe
                 {!failed && (appearance !== 'current' || collarId !== currentCollar) && <span>Appearance preview</span>}
             </div>
             {failed ? artwork : <PetPreviewStage fallback={<>{artwork}<p role="status">Loading companion…</p></>}
-                pet={pet} paused={paused} turn={turn} take={0} appearance={appearance} collarId={collarId}
+                pet={pet} paused={paused} turn={turn} take={take} move={move} cycle={cycle} appearance={appearance} collarId={collarId}
                 careCue={careCue} onFail={failPreview} />}
             {careCue && careCue.serial > initialCareSerial && <span key={careCue.serial}
                 className={`pet-yard-inspector-reaction pet-yard-inspector-reaction--${careCue.kind}`}
@@ -38,11 +46,23 @@ function Inspector({ pet, sharedImages, careCue, onSaveLoadout, ...actions }: Pe
             </span>}
         </div>
         {failed ? <p role="status">3D preview is unavailable. Your companion artwork is still available.</p> : <>
+            <div className="pet-yard-inspector-cycles" role="group" aria-label="Companion motion">
+                {motionLabels.map(([value, label]) => <button key={value} type="button"
+                    aria-pressed={cycle === value} onClick={() => { setCycle(value); setTake(0); }}>{label}</button>)}
+            </div>
             <div className="pet-yard-inspector-controls pet-yard-inspector-toolbar">
                 <button type="button" onClick={() => setTurn(t => t - Math.PI / 4)} aria-label="Rotate pet left">↶ Rotate</button>
                 <button type="button" onClick={() => setTurn(t => t + Math.PI / 4)} aria-label="Rotate pet right">Rotate ↷</button>
                 <button type="button" aria-pressed={paused} onClick={() => setPaused(p => !p)}>{paused ? 'Resume preview' : 'Pause preview'}</button>
             </div>
+            {move && <div className="pet-yard-inspector-controls pet-yard-inspector-playback">
+                <label>Learned move
+                    <select value={move.abilityId} onChange={event => { setChoice(event.target.value); setTake(0); }}>
+                        {moves.map(m => <option key={m.abilityId} value={m.abilityId}>{m.name}</option>)}
+                    </select>
+                </label>
+                <button type="button" disabled={paused} onClick={() => setTake(n => n + 1)}>Preview move</button>
+            </div>}
         </>}
         <PetRankedTechniques pet={pet} onSave={onSaveLoadout} inspector
             disabled={actions.busy || Boolean(actions.lockedReason)} lockedReason={actions.lockedReason} />

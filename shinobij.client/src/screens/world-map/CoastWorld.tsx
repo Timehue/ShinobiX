@@ -12,6 +12,7 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Character, PlayerRecord } from "../../types/character";
+import { travellingPet } from "../../lib/companion-trail";
 import type { Pet } from "../../types/pet";
 import { findSectorSpectatorBattle } from "../../lib/sector-spectate";
 import type { Biome, Screen } from "../../types/core";
@@ -617,6 +618,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     foreground={layout.foreground && coastPropPieces(layout.foreground)}
                     contactMask={layout.mask} weather={area?.sky?.fixed ? area.sky.weather : undefined}
                     biome={layout.biome as Biome} playerName={character.name} playerAvatarImage={avatar || ""}
+                    companionId={travellingPet(character)}
                     playerModel={character.playerModel} starterWorldModel={character.starterWorldModel} paused={!!site || !!busy || !!selectedNode || !!selectedJob}
                     inspectTile={at => { const place = layout.sites.find(entry => entry.approach === at); if (place) visit(place); }}
                     worldMovementBlocked={() => !!busy || !!site || !!selectedNode || !!selectedJob} sharedImages={sharedImages ?? NO_IMAGES} sleeperPeers={NO_SLEEPERS} showLivePeers

@@ -28,11 +28,14 @@ test("fighter replacement and quality changes release GPU bone textures", async 
         return value;
     }
     try {
+        const painted = await sample("painted");
+        await page.getByRole("button", { name: "Exercise outline", exact: true }).click();
         const active = await sample("initial");
         expect(active.textures).toBeGreaterThan(8);
         expect(active.geometries).toBeGreaterThan(0);
         await page.getByRole("button", { name: "Retire fighters", exact: true }).click();
         const retired = await sample("initial-retired");
+        expect(painted.textures - retired.textures).toBe(8);
         expect(active.textures - retired.textures).toBe(16);
         await page.getByRole("button", { name: "Mount fighters", exact: true }).click();
         expect(await sample("initial-remounted")).toEqual(active);
@@ -62,6 +65,10 @@ test("fighter replacement and quality changes release GPU bone textures", async 
             }
         }
         await lifecycle.detach();
+        await page.getByRole("button", { name: "Use painted surface", exact: true }).click();
+        expect(await sample("painted-restored")).toEqual(painted);
+        await page.getByRole("button", { name: "Retire fighters", exact: true }).click();
+        expect(await sample("painted-retired")).toEqual(retired);
         expect(errors).toEqual([]);
     } finally {
         await testInfo.attach("model-resource-cycles", { body: JSON.stringify({ samples, errors }, null, 2), contentType: "application/json" });

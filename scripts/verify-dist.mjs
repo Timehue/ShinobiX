@@ -14,11 +14,13 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findCollapsedPrefixes } from './lib/css-prefix-collapse.mjs';
 import { assertNoRetiredPetUi } from './lib/retired-pet-ui.mjs';
-import { compactGlbDelivery } from '../shinobij.client/scripts/compact-glb-delivery.mjs';
+import { deliveries, verifyDelivery } from '../shinobij.client/scripts/painted-companions/manifest.mjs';
+import { checkIllustration, legacyCard } from './lib/painted-portraits.mjs';
 import { measureSectorSpriteDelivery, SECTOR_SPRITE_DELIVERY_LIMIT } from './lib/sector-sprite-delivery-budget.mjs';
 import { MAX_VILLAGE_WALK_CODE, villageWalkCodeBytes } from './lib/village-walk-budget.mjs';
 
@@ -313,8 +315,8 @@ const reviewedJourneyArt = [
     'tournament-arrivals', 'two-wells-paper-bank', 'wickbridge-wick-yard',
     'wick-dripstone-pool', 'shaft-speaking-gallery', 'salt-quay-rescue-deck',
 ];
-// Painted field sheets for all 161 companions are shared by Home and the maps.
-const maxReviewedJourneyArtBytes = 30_765_174 + 10_055_426 + 64 * 1024;
+// 161 visit-loaded sheets shared by Home and the maps, each 8 directions × 3 clips × 8 poses.
+const maxReviewedJourneyArtBytes = 30_765_174 + 63_818_356 + 64 * 1024;
 // 2026-12-03 CATACOMBS (step C-1): the lazy Catacombs screen (ready room and run view) is
 // code, not art. With the production VITE_* settings the tree read 11,382 B over this
 // ceiling. The owner was shown the figure and approved "a 12 KiB asset step". Revert to drop it.
@@ -416,8 +418,8 @@ const worldCanvasArtBytes = 204_662_249 + 1_409_438 + 89_111 + 566_333 + 89_111 
 // image was 9,762 B over. Credit that, plus 4 KiB for encoder differences.
 const missionEventArtBytes = 2_135_240 + 89_111 + 9_762 + 4 * 1024;
 const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes + worldCanvasArtBytes + missionEventArtBytes;
-// The 161 scenic companion portraits ship separately from their unchanged
-// battle/model assets. Keep unrelated runtime growth under the existing cap.
+// The 161 scenic companion portraits share their subjects with the painted
+// battle models. Keep these files and their cutouts in their own partition.
 const maxPetPortraitBytes = 16 * 1024 * 1024;
 // Thirty-nine reviewed building illustrations/sprites have a fixed 2,581,396-byte
 // receipt (shared/sector-building-art.test.ts verifies its hashes).
@@ -794,9 +796,15 @@ if (portraitEntries?.length !== 161 || portraitEntries.some((entry) => entry.sta
     fail('all 161 scenic companion portraits must have a completed visual review');
 }
 const expectedPortraitFiles = new Set();
+const portraitBodies = new Map([...deliveries().values()].filter(body => !body.low).map(body => [body.id, body.expected.sha256]));
 let petPortraitBytes = 0;
 for (const entry of portraitEntries) {
     const file = entry.output;
+    try {
+        checkIllustration(entry, portraitBodies);
+    } catch (error) {
+        fail(`scenic portrait does not match the delivered companion: ${entry.id} (${error.message})`);
+    }
     if (!/^pet-portraits\/shinobi-v1\/[a-z0-9-]+\.webp$/.test(file) || expectedPortraitFiles.has(file)) {
         fail(`invalid or duplicate scenic portrait path: ${file}`);
     }
@@ -814,12 +822,22 @@ for (const entry of portraitEntries) {
     if (bytes.length !== entry.bytes || createHash('sha256').update(bytes).digest('hex') !== entry.outputSha256) {
         fail(`scenic portrait ${entry.id} differs from its reviewed delivery bytes`);
     }
+    const alias = legacyCard(entry.id);
+    if (alias && (!clientRelativeFileSet.has(alias) || !bytes.equals(readFileSync(join(clientDist, alias))))) {
+        fail(`stale alternate card for ${entry.id}`);
+    }
+    if (/^starter-[a-z]+$/.test(entry.id)) {
+        const speaker = `academy-companions/${entry.id}.webp`;
+        if (!clientRelativeFileSet.has(speaker) || !readFileSync(join(clientDist, speaker)).equals(readFileSync(join(publicRoot, speaker)))) {
+            fail(`missing or stale Academy dialogue artwork for ${entry.id}`);
+        }
+    }
     petPortraitBytes += bytes.length;
 }
 const unexpectedPortraitFile = clientRelativeFiles.find((file) =>
     file.startsWith('pet-portraits/shinobi-v1/') && !expectedPortraitFiles.has(file));
 if (unexpectedPortraitFile) fail(`client dist copied an obsolete scenic portrait: ${unexpectedPortraitFile}`);
-// The board cutouts come from the same reviewed paintings and share their existing 16 MiB allowance.
+// The illustrated cards and skinned board cutouts share their existing 16 MiB allowance.
 const summonIds = new Set(portraitEntries.map(entry => entry.id));
 let summonBytes = 0;
 for (const file of clientRelativeFiles.filter(file => file.startsWith('combat-actors/pets/'))) {
@@ -861,6 +879,7 @@ if (petLodManifest.entries?.length !== 161 || petImpostorManifest.entries?.lengt
     fail('pet runtime manifests must each contain 161 selected models');
 }
 const expectedPetFiles = new Map();
+const shippedPetPaths = new Set();
 function addExpectedPetFile(url, bytes, sha256) {
     const relativePath = url.split('?', 1)[0].replace(/^\//u, '');
     if (!relativePath.startsWith('pet-models/') || relativePath.includes('..') || expectedPetFiles.has(relativePath)) {
@@ -873,24 +892,37 @@ for (const entry of petLodManifest.entries) {
     addExpectedPetFile(entry.sourceUrl, entry.sourceBytes, entry.sourceSha256);
     addExpectedPetFile(entry.lodUrl, entry.lodBytes, entry.lodSha256);
     const impostor = impostorBySource.get(entry.sourceUrl);
-    if (!impostor || impostor.lodSha256 !== entry.lodSha256) {
+    const painted = deliveries().get(entry.lodUrl.split('?')[0].slice(1));
+    if (!painted?.low || !impostor || impostor.lodSha256 !== entry.lodSha256 || impostor.paintedLodSha256 !== painted.expected.sha256) {
         fail(`missing or stale pet impostor for ${entry.sourceUrl}`);
     }
     addExpectedPetFile(impostor.atlasUrl, impostor.atlasBytes, impostor.atlasSha256);
 }
 if (expectedPetFiles.size !== 483) fail(`expected 483 selected pet assets, found ${expectedPetFiles.size}`);
+let compressedBytes = 0, modelBytes = 0;
 for (const [relativePath, expected] of expectedPetFiles) {
-    if (!clientRelativeFileSet.has(relativePath)) fail(`client dist is missing ${relativePath}`);
-    const file = join(clientDist, relativePath);
+    const model = deliveries().get(relativePath);
+    if (relativePath.endsWith('.glb') && !model) fail(`no reviewed model for ${relativePath}`);
+    const emitted = model ? relativePath + '.gz' : relativePath;
+    if (!clientRelativeFileSet.has(emitted)) fail(`client dist is missing ${emitted}`);
+    shippedPetPaths.add(emitted);
+    const file = join(clientDist, emitted);
     const source = readFileSync(join(root, 'shinobij.client', 'public', relativePath));
     if (source.length !== expected.bytes || createHash('sha256').update(source).digest('hex') !== expected.sha256) {
         fail(`${relativePath} authoring source differs from its certified manifest`);
     }
-    const delivery = relativePath.endsWith('.glb') ? compactGlbDelivery(source) : source;
-    if (!readFileSync(file).equals(delivery)) fail(`${relativePath} differs from its exact certified delivery bytes`);
+    const delivery = readFileSync(file);
+    if (model) {
+        const decoded = gunzipSync(delivery, { maxOutputLength: model.expected.bytes });
+        verifyDelivery(relativePath, source, decoded);
+        modelBytes += decoded.length;
+        compressedBytes += delivery.length;
+    } else if (!delivery.equals(source)) fail(`${relativePath} differs from its exact certified delivery bytes`);
 }
+if (modelBytes <= compressedBytes) fail('companion compression did not reduce the download');
+console.log(`[verify:dist] Companion GLBs: ${modelBytes} B of reviewed geometry and motion in ${compressedBytes} B.`);
 const unexpectedPetFile = clientRelativeFiles.find((file) =>
-    file.startsWith('pet-models/') && /\.(?:glb|webp)$/iu.test(file) && !expectedPetFiles.has(file));
+    file.startsWith('pet-models/') && /\.(?:glb|webp|gz)$/iu.test(file) && !shippedPetPaths.has(file));
 if (unexpectedPetFile) fail(`client dist copied an unselected pet asset: ${unexpectedPetFile}`);
 console.log(`[verify:dist] Pets: ${expectedPetFiles.size} runtime files match exact certified delivery bytes.`);
 const clientIndex = readFileSync(join(clientDist, 'index.html'), 'utf8');

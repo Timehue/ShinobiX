@@ -41,6 +41,14 @@ shinobij.client/art-source/*
 !shinobij.client/art-source/pet-portrait-refresh/
 shinobij.client/art-source/pet-portrait-refresh/*
 !shinobij.client/art-source/pet-portrait-refresh/production.json
+# The production skinned models are assembled from reviewed UV plates and
+# the existing per-pet motion banks during Vite's filtered runtime copy.
+!shinobij.client/art-source/painted-companions/
+shinobij.client/art-source/painted-companions/*
+!shinobij.client/art-source/painted-companions/production.json
+!shinobij.client/art-source/painted-companions/plates/
+shinobij.client/art-source/painted-companions/plates/*
+!shinobij.client/art-source/painted-companions/plates/*.webp
 # verify:dist checks the Hollow Gate cavern art against this exact-byte record.
 !shinobij.client/art-source/hollow-gate-cavern-chambers.json
 !shinobij.client/art-source/hollow-depths.json

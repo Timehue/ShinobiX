@@ -9,9 +9,46 @@ import { petBattleSprite, petPoseImage, petCardImage } from './pet-battle-anim';
 import { STARTER_PETS } from '../data/starter-pets';
 import { STARTER_EVOLUTIONS } from '../data/pet-evolutions';
 import { rawPetPool } from '../data/pet-pool';
+import { genericPetArenaOpponents } from '../data/pet-arena-opponents';
+import { petElementByName } from '../data/pet-elements';
+import { petCombatModel } from './pet-3d-models';
 import type { Pet } from '../types/pet';
 
 const catalog = [...STARTER_PETS.map(({ pet }) => pet), ...STARTER_EVOLUTIONS, ...rawPetPool];
+
+test('built-in arena opponents keep the same animal and element if 3D is unavailable', () => {
+    const idle = (id: string) => readFileSync(new URL(`../../public/pet-poses/${id}-idle.webp`, import.meta.url));
+    for (const { pet } of genericPetArenaOpponents) {
+        const model = petCombatModel(pet);
+        assert.ok(model, pet.id);
+        const animal = catalog.find(p => p.id === model.visualId);
+        assert.ok(animal, model.visualId);
+        assert.equal(animal.element ?? petElementByName[animal.name], pet.element, animal.name);
+        assert.ok(idle(pet.id).equals(idle(animal.id)), pet.id);
+    }
+});
+
+test('scenic illustrations stay separate from renders and match the reviewed companion identity', async () => {
+    const { checkIllustration, paintedModels } = await import('../../../scripts/lib/painted-portraits.mjs');
+    const production = JSON.parse(readFileSync(new URL('../../art-source/pet-portrait-refresh/production.json', import.meta.url), 'utf8'));
+    const models = paintedModels();
+    assert.equal(models.size, catalog.length);
+    for (const entry of production.entries) {
+        checkIllustration(entry, models);
+        const pet = catalog.find(p => p.id === entry.id)!;
+        assert.equal(entry.name, pet.name);
+        assert.equal(entry.element, pet.element ?? petElementByName[pet.name], pet.name);
+        assert.equal(entry.rarity, pet.rarity);
+    }
+    const first = production.entries[0];
+    for (const patch of [
+        { element: 'changed' }, { sourceSha256: 'stale' }, { outputSha256: 'stale' },
+        { illustration: production.entries[1].illustration }, { scene: 'changed' }, { painting: {} },
+        { illustration: { ...first.illustration, modelSha256: 'stale' } },
+    ]) {
+        assert.throws(() => checkIllustration({ ...first, ...patch }, models));
+    }
+});
 
 test('every reviewed portrait belongs to its exact production identity and is an opaque delivery WebP', async () => {
     const production = JSON.parse(readFileSync(new URL('../../art-source/pet-portrait-refresh/production.json', import.meta.url), 'utf8'));
@@ -30,6 +67,7 @@ test('every reviewed portrait belongs to its exact production identity and is an
         const pet = catalog.find((item) => item.id === entry.id)!;
         assert.ok(pet, entry.id);
         const url = PET_SCENIC_PORTRAITS[entry.id];
+        assert.equal(url, `/${entry.output}?v=${entry.outputSha256.slice(0, 12)}`, entry.id);
         assert.equal(petScenicPortraitImage(pet), url, entry.id);
         const file = new URL(`../../public${url.split('?')[0]}`, import.meta.url);
         const bytes = readFileSync(file);

@@ -56,3 +56,20 @@ export function pairedShowdownOpponentId(
     }
     return opposingField[pairedIndex] ?? opposingField[0] ?? null;
 }
+
+/** Watch a cross-lane attacker from windup through recoil. Only the pets
+ * in the line of fire turn. The regular lane assignment resumes on the
+ * next beat, using the model's normal turn speed in both directions. */
+export function showdownFocusId(
+    id: string,
+    side: "player" | "enemy",
+    paired: string | null,
+    action?: {
+        actorSide: "player" | "enemy";
+        actorId: string;
+        targets: readonly { id: string }[];
+    },
+): string | null {
+    return action && action.actorSide !== side && action.targets.some(target => target.id === id)
+        ? action.actorId : paired;
+}

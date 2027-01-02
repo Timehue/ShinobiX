@@ -11,7 +11,9 @@ import {
 } from "./pet-warfront-spectacle";
 import {
     PET_ELEMENT_IMPACT_CELL_SIZE,
+    petElementImpactPoint,
     petElementImpactUvCell,
+    petElementVfxProfile,
 } from "./pet-element-vfx";
 
 const TAU = Math.PI * 2;
@@ -31,13 +33,30 @@ function lightningForks(context: CanvasRenderingContext2D, radius: number, seed:
     context.stroke();
 }
 
-function diamond(context: CanvasRenderingContext2D, radius: number): void {
+// A broken rear edge and long leading facet distinguish thrown stone
+// from a glowing square even on a small phone.
+function stone(context: CanvasRenderingContext2D, r: number): void {
     context.beginPath();
-    context.moveTo(0, -radius);
-    context.lineTo(radius, 0);
-    context.lineTo(0, radius);
-    context.lineTo(-radius, 0);
+    context.moveTo(1.6 * r, 0);
+    context.lineTo(-.25 * r, -.94 * r);
+    context.lineTo(-1.12 * r, -.46 * r);
+    context.lineTo(-1.32 * r, .35 * r);
+    context.lineTo(-.58 * r, .85 * r);
+    context.lineTo(.5 * r, .65 * r);
     context.closePath();
+}
+
+function fracture(context: CanvasRenderingContext2D, radius: number, seed: number): void {
+    context.beginPath();
+    for (let i = 0; i < 4; i++) {
+        const a = seed * .34 + i * TAU / 4;
+        const x = Math.cos(a) * radius, y = Math.sin(a) * radius;
+        context.moveTo(x * .14, y * .14);
+        context.lineTo(x * .42 - y * .17, y * .42 + x * .17);
+        context.lineTo(x * .6 + y * .04, y * .6 - x * .04);
+        context.lineTo(x * .94 - y * .13, y * .94 + x * .13);
+    }
+    context.stroke();
 }
 
 function curvedPoint(
@@ -106,11 +125,9 @@ export function drawWarfrontElementTell(
             context.stroke();
         }
     } else {
-        context.rotate(Math.PI / 4);
-        diamond(context, radius * pulse);
-        context.stroke();
-        context.globalAlpha *= 0.62;
-        diamond(context, radius * 0.58);
+        fracture(context, radius * pulse, seed);
+        context.rotate(.4 * strength);
+        stone(context, radius * .36);
         context.stroke();
     }
     context.restore();
@@ -128,48 +145,92 @@ export function drawWarfrontElementTravel(
     progress: number,
     strength: number,
     seed: number,
+    focused = false,
 ): void {
     if (strength <= 0 || progress <= 0) return;
-    const tail = Math.max(0, progress - (signature.shape === "crescent" ? 0.3 : 0.2));
+    const length = Math.hypot(tx - ox, ty - oy);
+    if (length < .01) return;
+    const tail = Math.max(0, progress - Math.min(48 / length,
+        signature.shape === "crescent" ? .28 : signature.shape === "fault" ? .14 : .2));
+    const reach = length * (progress - tail);
+    const scale = (.44 + .56 * Math.min(1, progress * 5)) * (focused ? 1.5 : 1.24) * Math.sqrt(strength);
+    const palette = petElementVfxProfile(signature.element);
     context.save();
     context.strokeStyle = signature.primary;
     context.fillStyle = signature.highlight;
     context.lineCap = "round";
     context.lineJoin = "round";
-    context.globalAlpha = 0.28 + strength * 0.62;
-    context.lineWidth = signature.shape === "fault" ? 5 : signature.shape === "bolt" ? 4 : 3.8;
+    context.globalAlpha = strength * .96;
+    context.lineWidth = (signature.shape === "fault" ? 2.1 : signature.shape === "bolt" ? 2.8 : 3.2) * scale;
     context.beginPath();
     for (let step = 0; step <= 5; step++) {
-        const p = tail + (progress - tail) * step / 5;
+        const p = step === 5 ? progress : tail + (progress - tail) * step / 5;
         const [x, y] = curvedPoint(ox, oy, tx, ty, signature.travelBend, p);
-        const length = Math.max(1, Math.hypot(tx - ox, ty - oy));
-        const zig = signature.shape === "bolt" && step > 0 && step < 5 ? (step % 2 ? 4 : -4) : 0;
+        const zig = signature.shape === "bolt" && step > 0 && step < 5
+            ? Math.min(4, reach * .16) * (step % 2 ? .82 : -1) : 0;
         const zigX = x - (ty - oy) / length * zig;
         const zigY = y + (tx - ox) / length * zig;
         if (step === 0) context.moveTo(zigX, zigY);
         else context.lineTo(zigX, zigY);
     }
+    // Give the selected exchange a wider translucent wake on the very
+    // same path. There is no advance beam or second travelling light.
+    if (focused) {
+        context.globalAlpha *= .26;
+        context.lineWidth += 5 * scale;
+        context.stroke();
+        context.globalAlpha = strength * .96;
+        context.lineWidth -= 5 * scale;
+    }
     context.stroke();
-    // Reuse the path for a bright thin core. It keeps small moves legible over
-    // both pale slate and dark fur without another particle or texture.
     context.strokeStyle = signature.highlight;
-    context.lineWidth *= 0.36;
+    context.lineWidth *= .32;
     context.stroke();
     const [headX, headY] = curvedPoint(ox, oy, tx, ty, signature.travelBend, progress);
-    const before = curvedPoint(ox, oy, tx, ty, signature.travelBend, Math.max(0, progress - 0.02));
-    const angle = Math.atan2(headY - before[1], headX - before[0]);
+    const bend = 2 * signature.travelBend * (1 - 2 * progress);
+    const angle = Math.atan2(ty - oy, tx - ox) + Math.atan(bend);
     context.translate(headX, headY);
     context.rotate(angle);
-    context.scale(1.4, 1.4);
+    context.scale(scale, scale);
+    const curl = Math.sin(seed + progress * TAU);
     if (signature.shape === "bolt") {
-        lightningForks(context, 7, seed);
+        lightningForks(context, 6, seed);
     } else if (signature.shape === "impact") {
         context.beginPath(); context.moveTo(5, 0); context.lineTo(-4, -3); context.lineTo(-2, 0); context.lineTo(-4, 3); context.closePath(); context.fill();
     } else if (signature.shape === "ripple") {
-        context.beginPath(); context.arc(0, 0, 3.2, 0, TAU); context.fill();
-        context.beginPath(); context.arc(-7, 0, 2, 0, TAU); context.stroke();
+        context.fillStyle = palette.body;
+        context.strokeStyle = signature.primary;
+        context.lineWidth = 1.6;
+        context.beginPath();
+        context.moveTo(-9, curl * 2);
+        context.bezierCurveTo(-3, -6 - curl, 4, -7, 5, -1);
+        context.bezierCurveTo(5, 6, -3, 4, -9, curl * 2);
+        context.fill(); context.stroke();
+        context.strokeStyle = signature.highlight;
+        context.beginPath();
+        context.moveTo(-5, -1.4);
+        context.bezierCurveTo(2, -6, 5, -1, 2, .5);
+        context.stroke();
+        context.beginPath();
+        context.ellipse(-5, 4 + curl, 2.4, 1.1, .23, 0, TAU);
+        context.fillStyle = signature.primary;
+        context.fill();
     } else if (signature.shape === "flare") {
-        context.beginPath(); context.moveTo(6, 0); context.lineTo(-5, -4); context.lineTo(-2, 0); context.lineTo(-5, 4); context.closePath(); context.fill();
+        context.fillStyle = palette.body;
+        context.beginPath();
+        context.moveTo(-11, -5 + curl * 2);
+        context.bezierCurveTo(-4, -2, 3, -8, 6, -.4);
+        context.bezierCurveTo(3, 7, -6, 2, -8, 5 + curl);
+        context.quadraticCurveTo(-4, .5, -11, -5 + curl * 2);
+        context.fill();
+        context.fillStyle = signature.primary;
+        context.beginPath();
+        context.moveTo(-9, curl * 2);
+        context.bezierCurveTo(-3, -1 + curl, 1, -6, 5, 0);
+        context.quadraticCurveTo(3, 5, -9, curl * 2);
+        context.fill();
+        context.fillStyle = signature.highlight;
+        context.beginPath(); context.ellipse(1.5, 0, 3.2, 1.5, -.1, 0, TAU); context.fill();
     } else if (signature.shape === "crescent") {
         context.fillStyle = signature.primary;
         context.beginPath(); context.arc(0, 0, 10, -1.15, 1.15);
@@ -178,7 +239,24 @@ export function drawWarfrontElementTravel(
         context.strokeStyle = signature.highlight; context.lineWidth = 1.1;
         context.beginPath(); context.arc(0, 0, 10, -1.15, 1.15); context.stroke();
     } else {
-        context.rotate(Math.PI / 4 + seed * 0.04); diamond(context, 4.5); context.fill();
+        context.rotate(.19 * curl);
+        context.fillStyle = palette.body;
+        context.strokeStyle = signature.primary;
+        context.lineWidth = 1.05;
+        stone(context, 4.8);
+        context.fill(); context.stroke();
+        context.fillStyle = signature.primary;
+        context.beginPath();
+        context.moveTo(7.6, 0); context.lineTo(-1, -4.4); context.lineTo(-3, -.8);
+        context.lineTo(.3, .6); context.fill();
+        context.strokeStyle = signature.highlight;
+        context.beginPath();
+        context.moveTo(-5, -2.2); context.lineTo(-2, -.5);
+        context.lineTo(-3, .6); context.lineTo(5, 0); context.stroke();
+        context.translate(-9, 3 + curl);
+        stone(context, 1.35); context.fill();
+        context.translate(1 + curl, -7);
+        stone(context, 1.05); context.fill();
     }
     context.restore();
 }
@@ -579,7 +657,8 @@ export function drawWarfrontElementResult(
     context.fillStyle = signature.highlight;
     context.lineCap = "round";
     context.lineWidth = Math.max(1, radius * 0.065);
-    context.globalAlpha = 0.18 + strength * 0.72;
+    context.save();
+    context.globalAlpha = strength * .9;
     if (signature.shape === "bolt") {
         lightningForks(context, radius * expansion, seed);
         context.strokeStyle = signature.highlight;
@@ -615,25 +694,26 @@ export function drawWarfrontElementResult(
         context.rotate(Math.PI);
         context.beginPath(); context.arc(0, 0, radius * expansion * 0.78, -1.05, 1.05); context.stroke();
     } else {
-        context.rotate(Math.PI / 4);
-        diamond(context, radius * expansion * 0.72); context.stroke();
-        context.beginPath(); context.moveTo(-radius * 0.65, 0); context.lineTo(radius * 0.65, 0); context.moveTo(0, -radius * 0.65); context.lineTo(0, radius * 0.65); context.stroke();
+        fracture(context, radius * expansion, seed);
     }
+    context.restore();
     const impactCell = petElementImpactUvCell(signature.element);
     if (impactAtlas && impactCell) {
-        const size = radius * (signature.shape === "flare" ? 2.55 : 2.2) * expansion;
+        const [hotX, hotY] = petElementImpactPoint(impactCell);
+        const size = radius * (1.76 + expansion * 1.18);
+        const pixel = size / PET_ELEMENT_IMPACT_CELL_SIZE;
         context.save();
         context.rotate(incomingAngle);
         context.globalCompositeOperation = "source-over";
-        context.globalAlpha = Math.min(0.92, 0.34 + strength * 0.58);
+        context.globalAlpha = Math.min(.96, strength * 1.18);
         context.drawImage(
             impactAtlas,
             impactCell.column * PET_ELEMENT_IMPACT_CELL_SIZE,
             impactCell.row * PET_ELEMENT_IMPACT_CELL_SIZE,
             PET_ELEMENT_IMPACT_CELL_SIZE,
             PET_ELEMENT_IMPACT_CELL_SIZE,
-            -size * 0.5,
-            -size * 0.5,
+            -hotX * pixel,
+            -hotY * pixel,
             size,
             size,
         );
@@ -654,7 +734,7 @@ export function drawWarfrontElementResult(
         else if (signature.shape === "crescent") { context.beginPath(); context.arc(0, 0, 4, -1, 1); context.stroke(); }
         else if (signature.shape === "bolt") { context.beginPath(); context.moveTo(-4, -2); context.lineTo(0, 1); context.lineTo(4, -2); context.stroke(); }
         else if (signature.shape === "impact") { context.fillRect(-1, -2, 2, 4); }
-        else { diamond(context, 3.2); context.fill(); }
+        else { stone(context, 2.65); context.fill(); }
         context.restore();
     }
     context.restore();

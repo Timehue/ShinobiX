@@ -117,8 +117,9 @@ write("pet-warfront-contract.ts", "lib/pet-warfront-contract.ts", read("lib/pet-
 
 // 8. pet-roles.ts → pet-roles.ts. The Warfront reward endpoint needs
 //    derivePetRole to assign the IDENTICAL roles the client did (roles feed the
-//    sim outcome). Types-only imports — inline JutsuElement, redirect Pet.
+//    sim outcome). Share the same historic element mapping on both sides.
 const roles = read("lib/pet-roles.ts")
+    .replace(SHARED_IMPORT, SHARED_SERVER_PATH)
     .replace(/import type \{ JutsuElement \} from "\.\.\/types\/core";/,
         'type JutsuElement = "Earth" | "Wind" | "Lightning" | "Fire" | "Water" | "None";')
     .replace(/from "\.\.\/types\/pet"/g, 'from "./pet-types.js"');

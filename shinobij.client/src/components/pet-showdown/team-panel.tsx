@@ -7,9 +7,8 @@ import {
 import {
     type ShowdownPetView,
 } from "../../lib/pet-showdown-api";
-import {
-    SHOWDOWN_ELEMENT_BEATS, showdownGaugePercent,
-} from "../../../../shared/pet-showdown-contract";
+import { showdownMatchup } from "../../lib/showdown-hud";
+import { showdownGaugePercent } from "../../../../shared/pet-showdown-contract";
 
 const STATUS_GLYPH: Record<string, ShowdownIconName> = {
     burn: "pyre", wound: "rend", stun: "bind", freeze: "frost", confuse: "daze",
@@ -71,6 +70,16 @@ function Num({ cur, max, pct }: { cur: number; max: number; pct?: boolean }) {
     return <span className="sd-num">{safeCur}<i>/{safeMax}</i></span>;
 }
 
+function MatchupBadge({ attack, defense }: { attack?: string; defense: string }) {
+    const cue = showdownMatchup(attack, defense);
+    if (!cue) return null;
+    return (
+        <span className={`showdown-matchup ${cue.tone}`} title={cue.title}>
+            <ShowdownIcon name={elementCrest(cue.crest)} size={11} />{cue.label}
+        </span>
+    );
+}
+
 /** A single ornate status plate: portrait, name/level/element, HP and Stamina
  *  read out as `cur / max`, then the signature meter. Bench members render the
  *  same plate at a reduced size so the team is always legible at a glance.
@@ -95,8 +104,6 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
     const hpPct = Math.max(0, (d.hp / Math.max(1, pet.maxHp)) * 100);
     const stPct = Math.max(0, (d.stamina / Math.max(1, pet.maxStamina)) * 100);
     const showHint = !!hintElement && !d.ko && !benched;
-    const strong = showHint && SHOWDOWN_ELEMENT_BEATS[hintElement!] === pet.element;
-    const weak = showHint && SHOWDOWN_ELEMENT_BEATS[pet.element] === hintElement;
     const tint = ELEMENT_TINT[pet.element] ?? ELEMENT_TINT.None;
     const Tag = clickable ? "button" : "div";
     return (
@@ -160,21 +167,8 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
                         <ShowdownIcon name="signature" size={11} />{d.meter >= 100 ? "SIG FULL" : `SIG ${Math.round(d.meter)}%`}
                     </span>}
                     {d.guarding && !d.ko && <span className="showdown-guard-tag"><ShowdownIcon name="brace" size={11} />GUARD</span>}
-                    {/* The matchup readout is gated on the ELEMENT being known,
-                        never on the plate being a click target — it used to
-                        require multi-target mode, so in 1v1 (the format whose
-                        blurb sells the wheel) it could never render at all.
-                        Word + crest, never colour alone. */}
-                    {strong && (
-                        <span className="showdown-matchup up" title={`Your ${hintElement} beats ${pet.element}`}>
-                            <ShowdownIcon name={elementCrest(hintElement!)} size={11} />STRONG
-                        </span>
-                    )}
-                    {weak && (
-                        <span className="showdown-matchup down" title={`${pet.element} resists your ${hintElement}`}>
-                            <ShowdownIcon name={elementCrest(pet.element)} size={11} />RESISTED
-                        </span>
-                    )}
+                    {/* A single opponent also gets the preview before a move is chosen. */}
+                    {showHint && <MatchupBadge attack={hintElement} defense={pet.element} />}
                     {benched && !d.ko && (
                         <span className="showdown-bench-tag" title="Waiting on the bench">
                             <ShowdownIcon name="bench" size={11} />BENCH
@@ -210,7 +204,7 @@ function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, 
     targeting: boolean;
     onPickTarget?: (petId: string) => void;
     commanderId?: string | null;
-    /** While targeting: the commander's element, for the STRONG/RESISTED badge. */
+    /** Element of the move currently highlighted or aimed. */
     hintElement?: string;
     /** petId → portrait/card art url. */
     art?: Record<string, string>;
@@ -287,5 +281,6 @@ function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, 
 
 export {
     type DisplayEntry,
+    MatchupBadge,
     TeamPanel,
 };

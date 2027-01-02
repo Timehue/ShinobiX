@@ -1,5 +1,6 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type Response, type TestInfo } from '@playwright/test';
 import type { Pet } from '../src/types/pet';
+import { PET_PAINT_REVISION } from '../src/generated/pet-travel';
 
 // This spec inspects the seal animation itself, so keep its full motion timing.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -69,6 +70,13 @@ async function boot(page: Page, succeeds = true, reward: CaptureReward = {
 }
 
 test('first binding walkthrough is readable on desktop and mobile', async ({ page }, testInfo: TestInfo) => {
+        const models: Response[] = [];
+        page.on('response', reply => {
+            const url = new URL(reply.url());
+            if (url.pathname.endsWith('/standard-1.glb') && reply.request().method() === 'GET' && reply.ok()) {
+                models.push(reply);
+            }
+        });
         await boot(page);
         await expect(page.getByText(/Calms quickly when you Rest/)).toBeVisible();
         await page.screenshot({ path: testInfo.outputPath('encounter-intro.png'), fullPage: true });
@@ -101,6 +109,15 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         await expect(page.getByRole('heading', { name: 'Bond formed' })).toBeVisible();
         const actor = page.locator('.wild-binding-model[data-ready="true"] canvas');
         await expect(actor).toHaveAttribute('data-preview-model', /standard-1\.glb/);
+        // The same URL can also resolve to the original, unpainted rig on a
+        // misconfigured preview. Check the asset the actor actually requested.
+        expect(models.length).toBeGreaterThan(0);
+        const model = models[0];
+        expect(model.headers()['content-type']).toBe('model/gltf-binary');
+        const bytes = await model.body();
+        const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+        expect(gltf.extras?.companionPaint?.textureSha256).toMatch(/^[a-f0-9]{64}$/);
+        expect(gltf.animations).toContainEqual(expect.objectContaining({ name: 'greeting' }));
         await expect.poll(async () => Number(await actor.getAttribute('data-preview-time'))).toBeGreaterThan(0);
         await expect(page.getByText('Cannot bind', { exact: false })).toHaveCount(0);
         await expect(page.getByTestId('pet-showdown-root')).not.toHaveAttribute('data-wild-binding', 'active');
@@ -118,7 +135,7 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         }).toBe(true);
         await actor.evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
         const fallback = page.locator('.wild-binding-actor-sheet');
-        await expect(fallback).toHaveAttribute('src', /^\/pet-capture\/standard-1\.webp(?:\?v=2)?$/);
+        await expect(fallback).toHaveAttribute('src', `/pet-capture/standard-1.webp?v=${PET_PAINT_REVISION}`);
         await expect.poll(() => fallback.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1024, 256]);
         await expect(fallback).toHaveCSS('animation-name', 'none');
         await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -148,7 +165,7 @@ test('a Sanctuary capture without WebGL shows the awarded chromatic form and fol
     await expect(result.getByText('Eclipse Kitsune', { exact: true })).toBeVisible();
     await expect(result.getByText('Joined your Sanctuary.')).toBeVisible();
     const sheet = result.locator('.wild-binding-actor[data-chromatic] img');
-    await expect(sheet).toHaveAttribute('src', /^\/pet-capture\/mythic-0\.webp(?:\?v=2)?$/);
+    await expect(sheet).toHaveAttribute('src', `/pet-capture/mythic-0.webp?v=${PET_PAINT_REVISION}`);
     await expect.poll(() => sheet.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1024, 256]);
     await expect(sheet).toHaveCSS('animation-name', 'none');
     const frameRatio = await sheet.evaluate(img => img.getBoundingClientRect().width / img.parentElement!.getBoundingClientRect().width);

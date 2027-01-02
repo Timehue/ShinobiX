@@ -9,12 +9,14 @@ export type PetDuelModelCalibration = Readonly<{
     labelOffset: number;
 }>;
 
+// The rig supplies its own floor, including narrow hooves and articulated
+// coils. A second lift based on body type would move the soles off the shadow.
 const PROFILE_CALIBRATION: Readonly<Record<PetCombatModelProfile, PetDuelModelCalibration>> = Object.freeze({
     quadruped: Object.freeze({ modelScale: 1, groundOffset: 0, shadowWidth: 1, shadowDepth: 0.5, shadowOpacity: 0.44, labelOffset: 0.5 }),
     biped: Object.freeze({ modelScale: 0.98, groundOffset: 0, shadowWidth: 0.86, shadowDepth: 0.44, shadowOpacity: 0.42, labelOffset: 0.5 }),
-    avian: Object.freeze({ modelScale: 1.03, groundOffset: 0.015, shadowWidth: 0.82, shadowDepth: 0.4, shadowOpacity: 0.34, labelOffset: 0.62 }),
-    serpentine: Object.freeze({ modelScale: 0.96, groundOffset: -0.01, shadowWidth: 1.14, shadowDepth: 0.4, shadowOpacity: 0.46, labelOffset: 0.44 }),
-    heavy: Object.freeze({ modelScale: 1.04, groundOffset: -0.012, shadowWidth: 1.1, shadowDepth: 0.56, shadowOpacity: 0.48, labelOffset: 0.46 }),
+    avian: Object.freeze({ modelScale: 1.03, groundOffset: 0, shadowWidth: 0.82, shadowDepth: 0.4, shadowOpacity: 0.34, labelOffset: 0.62 }),
+    serpentine: Object.freeze({ modelScale: 0.96, groundOffset: 0, shadowWidth: 1.14, shadowDepth: 0.4, shadowOpacity: 0.46, labelOffset: 0.44 }),
+    heavy: Object.freeze({ modelScale: 1.04, groundOffset: 0, shadowWidth: 1.1, shadowDepth: 0.56, shadowOpacity: 0.48, labelOffset: 0.46 }),
 });
 
 /**

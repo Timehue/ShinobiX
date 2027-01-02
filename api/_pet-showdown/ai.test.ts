@@ -339,6 +339,32 @@ describe('new AI threat and finishing decisions', () => {
         assert.equal(a, b);
         assert.deepEqual(session, before);
     });
+
+    it('can forecast repeatedly from frozen gear, techniques, charges and active effects', () => {
+        for (const ruleset of ['legacy-v2', 'progression-v3'] as const) {
+            const session = fixture();
+            session.rulesetVersion = ruleset;
+            const actor = session.enemy[0], target = session.player[0];
+            actor.gear = { name: 'Claws', executeBelowPct: 60, executeBonusPct: 15 };
+            target.hp = Math.round(target.maxHp * .45);
+            target.gear = { name: 'Shell', lastStandBelowPct: 50, lastStandReductionPct: 15 };
+            target.consumable = { name: 'Tonic', id: 'tonic', dodge: 0, mitigate: 10, thorns: 0, endure: 1, lifeline: 0, cleanse: 1 };
+            target.statuses.push({ kind: 'mark', magnitude: 1, rounds: 2, bornRound: 0 },
+                { kind: 'shield', magnitude: 3, rounds: 2, bornRound: 0 });
+            const forecast = () => estimateShowdownMoveDamage(session, actor, target, actor.moves[0]);
+            const before = structuredClone(session);
+            const freeze = (value: unknown): void => {
+                if (!value || typeof value !== 'object' || Object.isFrozen(value)) return;
+                Object.freeze(value);
+                for (const item of Object.values(value)) freeze(item);
+            };
+            freeze(session);
+            const damage = forecast();
+            assert.ok(damage > 0);
+            assert.equal(forecast(), damage);
+            assert.deepEqual(session, before);
+        }
+    });
 });
 
 describe('v3 realized hit and useful support decisions', () => {

@@ -1,3 +1,4 @@
+import { GAUNTLET_POOL_VERSION } from '../../shared/pet-element-history.js';
 import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
 
@@ -21,10 +22,10 @@ async function post(body: Record<string, unknown>) {
     return result;
 }
 test('a lost completed reply recovers its own saved receipt without paying again', async () => {
-    const start = await post({ action: 'start', drawMode: 'reveal' }); assert.equal(start.status, 200);
+    const start = await post({ action: 'start', drawMode: 'reveal', poolVersion: GAUNTLET_POOL_VERSION }); assert.equal(start.status, 200);
     const sealKey = `petgauntlet:tok:${start.body.runToken}`;
     // Pin the rolls: a run sealed before 2026-12-17 carries one seed and no secret.
-    await kv.set(sealKey, { ...(await kv.get<Record<string, unknown>>(sealKey)), secret: undefined, seed: 42 });
+    await kv.set(sealKey, { ...(await kv.get<Record<string, unknown>>(sealKey)), poolVersion: undefined, secret: undefined, seed: 42 });
     const place = [{ row: 0, col: 0 }, { row: 2, col: 1 }, { row: 1, col: 2 }, { row: 0, col: 3 }, { row: 2, col: 4 }];
     // A legal draft and five real simulated battles end in a two-round clear.
     const transcript = [{ k: 'buy', i: 0 }, { k: 'buy', i: 0 }, { k: 'buy', i: 0 }, ...Array.from({ length: 5 }, () => ({ k: 'fight', place }))];
@@ -44,7 +45,7 @@ test('a lost completed reply recovers its own saved receipt without paying again
     assert.deepEqual(await kv.get(`save:${player}`), saved);
 });
 test('a leaderboard failure keeps an unpaid seal and the retry pays once', async () => {
-    const start = await post({ action: 'start', drawMode: 'reveal' });
+    const start = await post({ action: 'start', drawMode: 'reveal', poolVersion: GAUNTLET_POOL_VERSION });
     const before = await kv.get(`save:${player}`);
     const body = { action: 'report', runToken: start.body.runToken, transcript: [] };
     const realSet = kv.set.bind(kv);

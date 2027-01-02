@@ -1,24 +1,72 @@
 # Pet Arena — player-controlled battles
 
-> **Superseded on 2026-10-26.** By owner ruling, Pet Arena (ranked and
-> sparring) now fights with each player's **real carried companions** on the
-> Coliseum (Showdown) engine, not the level-50 loan profiles described below.
-> - **Format:** four per side, two on the field and two on the bench, sealed
->   from each player's save. Each pet keeps its own level, rarity, gear, battle
->   item and trait, and the moves saved in its loadout.
-> - **Matchmaking:** ranked pairs on Pet Elo only.
-> - **Room and plumbing:** the room, seats, deadlines, ranked queue and
->   settlement below are unchanged. `api/_pet-tactics/arena-showdown.ts` adapts
->   Showdown to that room (`engine: 'showdown-v1'`).
-> - **Commands:** orders are Showdown commands entered in the Coliseum battle's
->   own console.
-> - **Outcomes and items:** a mutual wipe is a draw. Battle items fire their
->   charges but are not used up.
-> - **Older rooms:** rooms opened before the change finish on the Pet Tactics
->   resolver.
->
-> The rest of this document describes that earlier Pet Tactics design and is
-> kept as history.
+## Live Arena
+
+Ranked and sparring run the same Showdown rules. Each player brings four
+distinct companions from their save, with two on the field and two on the
+bench. Ranked matchmaking uses Pet Elo. Both players enter orders in the
+battle console. The server resolves simultaneous commands and scores a mutual
+wipe as a draw.
+
+- `api/_pet-tactics/arena-showdown.ts` checks the carried squad and seals
+  each side. Pets keep their real level, evolution, rarity, growth, trait
+  and saved moves. Gear and consumables grant no stats, triggers or charges.
+  Collars and palettes remain visible. Saved equipment stays equipped.
+- `api/_pet-tactics/arena-balance.ts` adjusts stats and damaging move power
+  once on the battle copy. Early HP adjustments end at level 50. The level
+  10 Crush modifier ends at 20. Learned attacks and native moves have
+  separate tuning. Existing rooms finish with their original numbers.
+- The damage formula divides the attacker's tier factor by the defender's.
+  New Arena fights use 1.02 for starters before level 10 and 1.04 once
+  their level 10 attacks unlock. The two evolved stages use 1.05 and 1.06.
+  This keeps each evolution a gain while narrowing the gap between stages.
+  Wild companions keep the usual factors. Their HP, attack, defense and
+  damaging move power also account for the differences in base stats.
+  The goal is a small team advantage per rarity step at equal training.
+  An elemental counter should still be able to outweigh a tier gap.
+  The server records the starter factor on the battle copy. Each pet keeps
+  its original rarity and saved stats.
+- First Pact applies its own progression. These Arena adjustments leave
+  other modes and all saved stats alone.
+
+### Reproduce a roster check
+
+Run from the repository root. For a quick pair check, add `--focus rare-2`
+and `--versus rare-31`.
+
+```sh
+node --import tsx scripts/showdown-balance.mjs --arena --level 100 --seeds 16 --seed-offset 314160 --report .ci-evidence/arena/native.json
+```
+
+The simulator uses RILL, the live catalog, equal allocation of earned
+growth points and the Loyal trait. Each pairing plays both seats. Shared
+supports isolate the two leads. Use `--teams independent` to draw separate
+teammates, `--kit 0` or `--kit 1` for a saved preset, or `--kit 0 --compare-kit 1`
+to pit the presets against one another. The report separates wins and draws,
+counts opening knockouts before a pet can act, and tracks fights that last
+at most five rounds, reach twenty rounds or go to the judge. These are
+team outcomes under automated orders. A lead's win rate depends on its
+teammates, opponents and available moves.
+
+For a single pet, use `--teams independent --focus standard-2 --kit 1`
+and repeat with `--focus-kit native`. Keep the level and seed range fixed.
+The second run gives Black Cat its own moves and keeps the other seven
+pets on the same saved presets. Ignore the identical lead mirror when
+comparing those teams. The species rates already exclude it.
+
+Use `groups.rarity` for overall results and `groups.rarityMatchup` for
+head-to-head outcomes. Each `groups.rarityEdge` row splits a pairing by
+the first lead's elemental advantage. The neutral rows compare tiers
+without a direct elemental advantage between the leads. Actual hits
+still use the move's element. The strong rows show how often a lower
+tier wins with a favorable element. Each team gets one observation, so
+same-tier neutral fights count twice. The groups exclude identical leads.
+
+## Historical prototype
+
+The following loan-team design was superseded on 2026-10-26. The original
+room lifecycle, deadlines and settlement support the live Arena. Old
+Pet Tactics rooms finish on their original resolver.
 
 Pet Arena has an **Enter player-controlled battles** entry for unrated sparring.
 The **Pet Colosseum ranked queue** uses the same command system. Two signed-in

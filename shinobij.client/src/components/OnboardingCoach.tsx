@@ -22,9 +22,8 @@
  *                    next activity advances to "done". The trace and seal are
  *                    persisted, so refreshes resume the current narrative beat.
  *
- * The chosen companion IS the guide, presented as a talking character: the
- * pet's full-body 2.5D pose standee (the coliseum cutout art via petPoseImage)
- * stands beside a speech bubble with a typewriter line — not a flat menu bar.
+ * The chosen companion guides the player. The speaker illustration stands
+ * beside a speech bubble with a typewriter line.
  * guidePet is resolved by App from activePetId; with no pet (skipped grant /
  * legacy save) the bubble runs alone under a plain "Academy Guide" label.
  *
@@ -52,7 +51,7 @@ import { useAcademyGuideVisibility } from "../lib/use-academy-guide-visibility";
 import type { SavedBloodline } from "../types/combat";
 import { academyStoryMomentFor, academyVowDefinition } from "../lib/academy-narrative";
 import { commitAcademyNarrativeAction, type AcademyNarrativeAction } from "../lib/academy-narrative-api";
-import { petPoseImage } from "../lib/pet-battle-anim";
+import { petDialogueImage } from "../lib/pet-dialogue-art";
 import { requestAcademyTrailFocus } from "../lib/academy-trail-focus";
 import { ACADEMY_EXPLORE_EVENT, reportAcademyBearArrived, setAcademyAmbushActive, setAcademyExploreCue, setAcademyFirstTripQuiet, useAcademyBearArrived } from "../lib/academy-explore-cue";
 import { prefersReducedMotion } from "../lib/device-tier";
@@ -576,7 +575,7 @@ export function OnboardingCoach({
         }
     };
     const requestSkip = () => setConfirmingSkip(true);
-    const guideArt = guidePet ? petPoseImage(guidePet, sharedImages) : "";
+    const guideArt = guidePet ? petDialogueImage(guidePet, sharedImages) : "";
     const guideLabel = guidePet ? `${guidePet.name}, your companion` : "Academy Guide";
     const guideProgressLabel = coachMeta
         ? `${guideLabel} · Step ${coachMeta.current.index}/${coachMeta.totalCount}`

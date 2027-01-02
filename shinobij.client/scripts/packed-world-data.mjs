@@ -7,7 +7,15 @@ export const PACKED_DATA_IMPORT = `import { unpackWorldData as __unpackWorldData
 
 /** Lossless, synchronous delivery for world geometry and static catalogs. */
 export function packedDataExpression(source) {
-    const bytes = Buffer.from(JSON.stringify(JSON.parse(source)));
+    return packedExpression(Buffer.from(JSON.stringify(JSON.parse(source))), false);
+}
+
+/** Keep already-quantized tracks in their binary representation. */
+export function packedBytesExpression(bytes) {
+    return packedExpression(bytes, true);
+}
+
+function packedExpression(bytes, binary) {
     // Large scenery tables and short conversations favor different DEFLATE block sizes.
     let compressed = deflateRawSync(bytes, { level: 9 });
     for (const memLevel of [4, 5, 6]) {
@@ -28,7 +36,7 @@ export function packedDataExpression(source) {
         packed+=group.slice(0,Math.min(5,compressed.length-i+1));
     }
     // A table has no side effects. Unused exports should carry no payload.
-    return `/* @__PURE__ */ __unpackWorldData(${JSON.stringify(packed)},${bytes.length})`;
+    return `/* @__PURE__ */ __unpackWorldData(${JSON.stringify(packed)},${bytes.length}${binary ? ",true" : ""})`;
 }
 
 export function packedWorldData(source) {

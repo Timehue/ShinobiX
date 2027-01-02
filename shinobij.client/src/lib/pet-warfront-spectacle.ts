@@ -1,5 +1,7 @@
 import type { DuelEvent } from "./pet-duel-sim";
-import type { PetSfxKind } from "./pet-sfx";
+import { petElementSound, petImpactGain, petStrikeSound } from "./pet-combat-sounds";
+import type { PetArenaStyle } from "./pet-arena-style";
+import type { GameSfxCue } from "./game-audio";
 import type { WarfrontAttackCue } from "./pet-warfront-attack-causality";
 import { PET_ELEMENT_VFX_PROFILES, petBattleElement, type PetBattleElement, type PetElementVfxShape } from "./pet-element-vfx";
 
@@ -12,21 +14,24 @@ export type WarfrontElementSignature = Readonly<{
     highlight: string;
     shape: WarfrontSpectacleShape;
     travelBend: number;
-    audioTell: PetSfxKind;
-    audioContact: PetSfxKind;
+    audioTell: GameSfxCue;
+    audioContact: GameSfxCue;
     tellRate: number;
     contactRate: number;
 }>;
 
-const profile = (element: WarfrontCoreElement) => PET_ELEMENT_VFX_PROFILES[element];
+function profile(element: WarfrontCoreElement, tellRate: number, contactRate: number): WarfrontElementSignature {
+    return {
+        ...PET_ELEMENT_VFX_PROFILES[element], tellRate, contactRate,
+        audioTell: element === "Wind" || element === "Water" ? "duel-vanish" : "duel-strike",
+        audioContact: petElementSound(element),
+    };
+}
 
 export const WARFRONT_ELEMENT_SIGNATURES: Readonly<Record<WarfrontCoreElement, WarfrontElementSignature>> = Object.freeze({
-    Water: { ...profile("Water"), audioTell: "shield", audioContact: "hit", tellRate: 1.08, contactRate: 1.12 },
-    Fire: { ...profile("Fire"), audioTell: "debuff", audioContact: "crit", tellRate: 1.08, contactRate: 1.08 },
-    Wind: { ...profile("Wind"), audioTell: "dodge", audioContact: "hit", tellRate: 1.14, contactRate: 1.16 },
-    Earth: { ...profile("Earth"), audioTell: "command", audioContact: "crit", tellRate: 0.88, contactRate: 0.9 },
-    Lightning: { ...profile("Lightning"), audioTell: "debuff", audioContact: "crit", tellRate: 1.24, contactRate: 1.26 },
-    None: { ...profile("None"), audioTell: "command", audioContact: "hit", tellRate: 1, contactRate: 1 },
+    Water: profile("Water", 1.08, 1.02), Fire: profile("Fire", 1.08, 1.03),
+    Wind: profile("Wind", 1.14, 1.10), Earth: profile("Earth", .88, .91),
+    Lightning: profile("Lightning", 1.1, 1.08), None: profile("None", 1, 1),
 });
 
 export function warfrontCoreElement(value: string | null | undefined): WarfrontCoreElement {
@@ -232,10 +237,10 @@ export function warfrontHeroAttackCue(cues: readonly WarfrontAttackCue[]): Warfr
 
 export type WarfrontAudioCue = Readonly<{
     tick: number;
-    phase: "tell" | "contact" | "ultimate" | "ko";
+    phase: "tell" | "contact" | "ultimate" | "ko" | "support";
     side: "player" | "enemy";
     element: WarfrontCoreElement;
-    sfx: PetSfxKind;
+    sfx: GameSfxCue | "ko";
     gain: number;
     playbackRate: number;
     pan: number;
@@ -246,22 +251,32 @@ export type WarfrontAudioCue = Readonly<{
  * impacts to stay articulate while a KO may still pre-empt a nearby hit. */
 export const WARFRONT_AUDIO_MIN_GAP_TICKS = 4;
 
-const audioPriority = (event: DuelEvent): number => event.type === "ko" ? 100
-    : event.type === "ultimate" ? 80
-        : event.type === "hit" && event.crit ? 70
-            : event.type === "hit" ? 60
-                : event.type === "cast" || event.type === "windup" ? 30
-                    : -1;
+function audioPriority(event: DuelEvent) {
+    switch (event.type) {
+        case "ko": return 100;
+        case "hit": return event.signature ? 90 : event.crit ? 70 : event.move ? 60 : 50;
+        case "ultimate": return 80;
+        // A passive drain on the same tick as a hit should not displace it.
+        case "heal": return (event.dmg ?? 0) > 0 && (event.kind === "heal" || event.targetId && event.targetId !== event.actorId) ? 64 : -1;
+        case "shield": return event.dmg === 0 ? -1 : 64;
+        case "buff": return event.kind === "cleanse" ? 64 : -1;
+        case "windup": return 30;
+        default: return -1;
+    }
+}
 
-/** One voice per authoritative tick. AOE records and simultaneous bookkeeping
- * collapse behind KO > ultimate > contact > tell, protecting the mobile mix. */
-export function buildWarfrontAudioPlan(events: readonly DuelEvent[]): WarfrontAudioCue[] {
-    // Windup records omit element; the actor's damage records retain it.
-    const elements = new Map(events.filter(event => event.element).map(event => [event.actorId, event.element]));
+/** Keep one foreground action in a crowd. Support speaks when it takes
+ * effect. A basic attack has no separate tell unless wings lift the pet. */
+export function buildWarfrontAudioPlan(events: readonly DuelEvent[],
+    styles?: ReadonlyMap<string, PetArenaStyle | undefined>): WarfrontAudioCue[] {
+    const elements = new Map(events.filter(e => e.element).map(e => [e.actorId, e.element]));
     const byTick = new Map<number, DuelEvent>();
+    const lethal = new Map<string, DuelEvent>();
     for (const event of events) {
         const priority = audioPriority(event);
         if (priority < 0) continue;
+        if (event.type === "windup" && styles && !event.move && !styles.get(event.actorId)?.flight) continue;
+        if (event.type === "hit" && event.targetId && event.dmg) lethal.set(event.targetId, event);
         const current = byTick.get(event.t);
         if (!current || priority > audioPriority(current)) byTick.set(event.t, event);
     }
@@ -274,22 +289,40 @@ export function buildWarfrontAudioPlan(events: readonly DuelEvent[]): WarfrontAu
             selected[selected.length - 1] = event;
         }
     }
-    return selected.map((event) => {
-        const element = warfrontCoreElement(event.element ?? elements.get(event.actorId));
+    return selected.map(event => {
+        // Preserve the material of a finishing blow instead of stamping the
+        // same crash over every knockout. An unrelated KO has no such edge.
+        const last = event.type === "ko" ? lethal.get(event.actorId) : undefined;
+        // A unit that already acted reports defeat on its next turn through
+        // the 30 Hz loop. Older damage may be unrelated to a status KO.
+        const hit = last && (last.t === event.t || last.t + 1 === event.t) ? last : event;
+        const style = styles?.get(hit.actorId);
+        const element = warfrontCoreElement(hit.element ?? elements.get(hit.actorId));
         const signature = WARFRONT_ELEMENT_SIGNATURES[element];
-        const ko = event.type === "ko";
-        const ultimate = event.type === "ultimate";
-        const contact = event.type === "hit";
-        return {
-            tick: event.t,
-            phase: ko ? "ko" : ultimate ? "ultimate" : contact ? "contact" : "tell",
-            side: event.side,
-            element,
-            sfx: ko ? "ko" : ultimate || contact ? signature.audioContact : signature.audioTell,
-            gain: ko ? 0.82 : ultimate ? 0.68 : contact ? (event.crit ? 0.72 : 0.5) : 0.28,
-            playbackRate: ko ? 0.94 : ultimate || contact ? signature.contactRate : signature.tellRate,
-            pan: event.side === "player" ? -0.28 : 0.28,
-            priority: audioPriority(event),
-        };
+        const cue = (phase: WarfrontAudioCue["phase"], sfx: WarfrontAudioCue["sfx"], gain: number,
+            playbackRate = 1, priority = audioPriority(event)): WarfrontAudioCue => ({
+            tick: event.t, phase, side: event.side, element, sfx, gain, playbackRate,
+            pan: (event.side === "player" ? -.28 : .28) * (event.type === "hit" ? -1 : 1), priority,
+        });
+        // A whiff has a windup but never a landing. The actual contact can
+        // interrupt the intake even during rapid playback.
+        if (event.type === "ultimate") return cue("ultimate", "arena-draw", .55, 1.12, 45);
+        if (event.type === "shield") return cue("support", "arena-brace", .6);
+        if (event.type === "heal" || event.type === "buff") return cue("support", "arena-restore", .72);
+        if (hit.type === "hit") {
+            if (hit.dmg === 0) return cue("contact", "arena-brace", .56);
+            const finish = event.type === "ko" || hit.signature;
+            const spell = hit.signature || hit.ranged || hit.move;
+            const sound = !spell ? petStrikeSound(style)
+                : element === "None" && hit.signature ? "arena-land"
+                : hit.move || hit.kind === "freeze" ? petElementSound(element, hit.move, hit.kind) : signature.audioContact;
+            return cue(event.type === "ko" ? "ko" : "contact", sound,
+                petImpactGain(sound, finish ? .81 : hit.crit ? .65 : hit.move ? .5 : .37),
+                finish ? .9 : spell ? signature.contactRate : style?.heavy ? .92 : 1.05);
+        }
+        if (event.type === "ko") return cue("ko", "ko", .63, .94);
+        if (style?.flight) return cue("tell", "arena-wing", .58, signature.tellRate);
+        if (event.move === "Tempest Roar" && style?.strike === "pounce") return cue("tell", "arena-snarl", .57);
+        return cue("tell", signature.audioTell, .31, signature.tellRate);
     });
 }

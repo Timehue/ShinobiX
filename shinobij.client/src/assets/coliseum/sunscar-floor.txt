@@ -1,0 +1,5 @@
+event:sunscar-floor
+
+Use case: stylized-concept
+Asset type: original square 1:1 hand-painted ground texture for Sunscar canyon in Shinobi Journey.
+A round ochre sandstone combat platform on a high mountain peak, seen EXACTLY from straight overhead, a perfect circle centered in the square filling the frame completely. Flat orthographic view. Large polygonal ochre sandstone flags with worn rounded corners, warm honey colored stone medium values and subtle natural streaks, scuffs and thin dark seams. A small circular bronze sun disk set in the center with four stylized short sun rays and vermilion enamel accents, about one sixth of the arena width. Unobstructed playing surface, large calm warm ochre area around the small center. Near the outer edge is an antique continuous eroded border of bronze sun rays in a fine red enamel band. Fractured dark red rock in the extreme corners. Hand-painted premium fantasy anime game material, fine visible bristle strokes, warm and earthy but muted. Shadowless lighting, high fidelity texture. Absolutely no perspective, no ellipse, no tilt. No scenery, trees, buildings, figures, props, text, letters, symbols or watermark, no HUD.

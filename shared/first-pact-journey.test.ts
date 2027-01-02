@@ -553,7 +553,7 @@ test('each shrine keeper favors one element and nobody else on the main list has
 });
 
 test('Fen names his first companion by its species, and it grows up before Reedglass',()=>{
-    const forms={Fire:['Red Fox','Crimson Fox'],Wind:['Forest Hawk','Sky Falcon'],Lightning:['Tiny Wolf','Young Direwolf'],
+    const forms={Fire:['Red Fox','Crimson Fox'],Wind:['Forest Hawk','Cyclone Harrier'],Lightning:['Spark Shrew','Volt Polecat'],
         Earth:['Rock Badger','Granite Badger'],Water:['River Otter','Tide Otter']} as const;
     for(const [element,[first,grown]] of Object.entries(forms)){
         const j:JourneyProgress={...start(),rival:{element:element as keyof typeof forms}};

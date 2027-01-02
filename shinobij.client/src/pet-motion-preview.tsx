@@ -50,6 +50,7 @@ function Fighter({ pet, motion, paused, victorious, sequence }: {pet: typeof ini
             faceX: review.__petReviewFace !== undefined ? Math.sin(review.__petReviewFace * Math.PI / 180) : params.has('face') ? Math.sin(Number(params.get('face')) * Math.PI / 180) : params.get('view') === 'front' ? 0 : .7,
             faceZ: review.__petReviewFace !== undefined ? Math.cos(review.__petReviewFace * Math.PI / 180) : params.has('face') ? Math.cos(Number(params.get('face')) * Math.PI / 180) : params.get('view') === 'front' ? 1 : .7,
             contactPose: shownMotion === 'strike' || shownMotion === 'stagger',
+            plantedStrike: sequence,
             // `move=<name>&kind=<kind>` picks the technique take a battle would.
             moveName: review.__petReviewMove ?? params.get('move') ?? undefined, moveKind: review.__petReviewKind ?? params.get('kind') ?? undefined,
             // `casting` marks an elemental cast, which plays the blast take.

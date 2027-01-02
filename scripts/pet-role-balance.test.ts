@@ -1,5 +1,5 @@
 /*
- * Balance ratchet for the LIVE pet-arena role matrix (runPetArenaBattle), per
+ * Balance ratchet for the single-companion role matrix (runPetArenaBattle), per
  * docs/balance-ci-gates-plan.md. Turns the print-only `pet-role-balance.ts`
  * harness into a hard CI assertion: if a commit makes a role dominate the field
  * or a matchup an auto-win, `npm test` fails — exactly how App.size.test.ts
@@ -15,9 +15,17 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { roleBalanceReport, ROLES } from './pet-role-balance.ts';
+import { rawPetPool } from "../shinobij.client/src/data/pet-pool";
 
 // One deterministic run shared by every assertion (full default sample).
 const report = roleBalanceReport();
+
+test('role checks include the full rare roster across all 24 seeds', () => {
+    const size = rawPetPool.filter(p => p.rarity === 'rare').length;
+    assert.equal(report.seeds, 24);
+    assert.equal(ROLES.reduce((n, role) => n + report.counts[role], 0), size);
+    for (const role of ROLES) assert.ok(report.counts[role] > 0);
+});
 
 const OVERALL_MIN = 0.40, OVERALL_MAX = 0.60;
 const PAIR_MIN = 0.30, PAIR_MAX = 0.70;

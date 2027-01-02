@@ -571,6 +571,8 @@ body:has(.journey-combat) > .pet-native-hud {
         @media(max-width:800px) {
             .showdown-team-panel.enemy .showdown-plate { padding: 3px 8px; }
             .showdown-team-panel.enemy .showdown-plate-portrait { display: none; }
+            /* The charge and guard labels no longer need to extend under a portrait. */
+            .showdown-team-panel.enemy .showdown-plate-tags { margin-inline-start: 0; }
             .pet-native-team .showdown-team-panel .showdown-plate { padding-block: 3px; }
         }
         @media(max-width:759px) {

@@ -57,8 +57,8 @@ function openingContact(result: DuelResult): string {
 }
 
 function counterCohort(progression: boolean) {
-    let openingChanges = 0;
-    let winnerFlips = 0;
+    const changed: number[] = [];
+    const flipped: number[] = [];
 
     for (let seed = 1; seed <= 20; seed++) {
         const blue = band(seed, "blue", progression);
@@ -90,23 +90,24 @@ function counterCohort(progression: boolean) {
         const adapted = runWarfrontRite(blue, red, seed, bluePlan, redPlan);
 
         assert.deepEqual(adapted.clashes[0], baseline.clashes[0], `seed ${seed} rewrote public evidence after lock`);
-        if (openingContact(adapted.clashes[1].result) !== openingContact(baseline.clashes[1].result)) openingChanges++;
+        if (openingContact(adapted.clashes[1].result) !== openingContact(baseline.clashes[1].result)) changed.push(seed);
         if (baseline.clashes[1].winner && adapted.clashes[1].winner
-            && adapted.clashes[1].winner !== baseline.clashes[1].winner) winnerFlips++;
+            && adapted.clashes[1].winner !== baseline.clashes[1].winner) flipped.push(seed);
     }
 
+    const openingChanges = changed.length, winnerFlips = flipped.length;
     assert.ok(openingChanges >= 12, `${openingChanges}/20 losing-side counters changed opening contact; gate is 12`);
     assert.ok(winnerFlips >= 5, `${winnerFlips}/20 losing-side counters flipped the next-clash winner; gate is 5`);
-    return { openingChanges, winnerFlips };
+    return { changed, flipped };
 }
 
 test('20 retained losing-side counters preserve their exact authored-kit cohort', (context) => {
-    const { openingChanges, winnerFlips } = counterCohort(false);
-    context.diagnostic(JSON.stringify({ openingChanges, winnerFlips }));
-    // Terrain routes and opening-pressure counter orders change these seeded outcomes.
-    // Keep the same strategic floors above; pin the reviewed tactical cohort.
-    assert.equal(openingChanges, 17, "fixed retained cohort drifted; inspect the counter rather than weakening the gate");
-    assert.equal(winnerFlips, 8, "fixed retained cohort drifted; inspect the counter rather than weakening the gate");
+    const { changed, flipped } = counterCohort(false);
+    context.diagnostic(JSON.stringify({ openingChanges: changed.length, winnerFlips: flipped.length }));
+    // Guard and support targeting change which lane receives first contact.
+    // Pin the seed identities too. Equal counts can hide exchanged outcomes.
+    assert.deepEqual(changed, [1, 2, 4, 7, 8, 9, 10, 12, 13, 15, 16, 17, 19, 20]);
+    assert.deepEqual(flipped, [1, 3, 7, 10, 11, 13, 16, 17]);
 });
 
 test('20 mature progression counters keep public evidence immutable and clear the same strategic floors', () => {

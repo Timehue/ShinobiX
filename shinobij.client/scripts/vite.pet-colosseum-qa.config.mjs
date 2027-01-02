@@ -1,3 +1,4 @@
+import { companionAssets } from "./painted-companions/http.mjs";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
@@ -34,6 +35,7 @@ export default defineConfig({
         // The dev server (scripts/pet-motion-dev.mjs) serves the same loadouts,
         // so `?vfxreview` works there without a production build first.
         configureServer(server) {
+            server.middlewares.use(companionAssets(projectRoot));
             server.middlewares.use("/showdown-moves-qa.json", (_req, res) => {
                 res.setHeader("content-type", "application/json");
                 res.end(JSON.stringify(actualShowdownKits()));

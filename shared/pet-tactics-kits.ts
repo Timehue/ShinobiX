@@ -157,7 +157,7 @@ export const PET_TACTICS_KITS: Readonly<Record<string, readonly [string, string]
     'legendary-10': ['intercept', 'Void Plume'],
     'legendary-11': ['open-wound', 'Stormeye Respite'],
     'legendary-12': ['protect', 'Frost Lynx Vigil'],
-    'legendary-13': ['aegis', 'Searing Polar Charge'],
+    'legendary-13': ['aegis', 'Polar Icebreaker'],
     'legendary-14': ['aegis', 'Ancient Crane Dance'],
     'legendary-15': ['open-wound', 'Triad Rekindling'],
     'legendary-16': ['rally', 'Ashwing Shelter'],

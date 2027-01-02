@@ -36,13 +36,13 @@ const coreStats = ['hp','attack','defense','speed'] as const;
 const storyEncounterFactors: Record<string, number> = {
     // The first road is often walked with one starter, so each stop must open for all five.
     'floodbell-road-linnet': 0.88,
-    'floodbell-road-bastin': 0.74,
+    'floodbell-road-bastin': 0.70,
     'floodbell-handler': 0.8,
     'floodbell-road-maud': 0.82,
     'floodbell-road-rafe': 0.79,
     'floodbell-acolyte-a': 0.74,
     'floodbell-acolyte-b': 0.8,
-    'reedglass-spur-b': 1.2,
+    'reedglass-spur-b': 1.22,
     'saltwake-spur-b': 0.947,
     'skyweir-spur-b': 0.895,
     'sitting-3': 0.82,
@@ -57,8 +57,8 @@ const fenFirstFactors: Record<string, number> = { Water: 0.895, Fire: 0.908, Win
 const sixShare = { hp: .475, attack: 1.2, defense: .95, speed: .95 };
 const standingCourtFactors =[0.32, 0.276, 0.281, 0.273, 0.272];
 
-function scalePetStats(pet: Pet, scale: number) {
-    for (const stat of coreStats) pet[stat] = Math.max(1, Math.round(pet[stat] * scale));
+function scalePetStats(pet: Pet, scale: number, hpScale = scale) {
+    for (const stat of coreStats) pet[stat] = Math.max(1, Math.round(pet[stat] * (stat === 'hp' ? hpScale : scale)));
 }
 
 /** The Standing Court matches each opponent's level to its opposing journey
@@ -81,9 +81,9 @@ function trailSeed(id:string){
 // Journey companions fight without modern equipment. Scale the opponents'
 // native Arena budgets to the authored encounter across all party choices.
 const tierCurves = {scrapper:[1,.004], warrior:[1,.0065], champion:[.83,.0105]} as const;
-function roadScale(encounter:JourneyEncounter, tier:JourneyTier, level:number) {
+function roadScale(encounter:JourneyEncounter, tier:JourneyTier, level:number, factor=storyEncounterFactors[encounter.id] ?? 1) {
     const [base,perLevel]=tierCurves[tier];
-    return (storyEncounterFactors[encounter.id] ?? 1)*base/(1+(level-1)*perLevel);
+    return factor*base/(1+(level-1)*perLevel);
 }
 const notReady = () => new JourneyError('The opponent is still getting ready.',503);
 /** One named companion of Fen's. The young ones are standards and the grown ones rares. */
@@ -118,7 +118,10 @@ function journeyOpponents(encounter:JourneyEncounter, entrants:Pet[], seed:numbe
             roster:replay ? {...roster,growthShareBonus:(roster.growthShareBonus??0)+.18} : roster});
     if (built.pets.length !== opponentCount) throw notReady();
     const scale=replay ? (weeklyScales[encounter.id]??.33) : roadScale(encounter,tier,level);
-    for (const p of built.pets) scalePetStats(p,scale);
+    // Spark Pup has to face both Wind companions at level two. A little less
+    // health keeps the solo route open without dropping the sparrow's defense.
+    const hpScale=!replay && encounter.id==='floodbell-road-bastin' ? roadScale(encounter,tier,level,.69) : scale;
+    for (const p of built.pets) scalePetStats(p,scale,hpScale);
     if(fenSlot!==undefined){
         // Fen's first companion takes a champion's place and exactly its strength.
         const first=fenCompanion(encounter,fenFirstForm(rivalElement,encounter.id),level,fenSlot,entrants);

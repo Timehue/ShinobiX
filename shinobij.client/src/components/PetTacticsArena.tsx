@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TACTICS_ITEMS, tacticsSpecies } from '../../../shared/pet-tactics-roster';
 import type { TacticsMoveOption, TacticsOrder, TacticsPetSheet, TacticsRound, TacticsView } from '../../../shared/pet-tactics-contract';
-import { showdownPartnerLines, type ShowdownCommand, type ShowdownPetView, type ShowdownStateView } from '../../../shared/pet-showdown-contract';
+import { SHOWDOWN_ELEMENT_BEATS, showdownPartnerLines, type ShowdownCommand, type ShowdownPetView, type ShowdownStateView } from '../../../shared/pet-showdown-contract';
 import type { Pet } from '../types/pet';
 import type { ShowdownTurnResult } from '../lib/pet-showdown-api';
 import { petTacticsRequest, petSparInvitations } from '../lib/pet-tactics-api';
@@ -351,7 +351,7 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
                         decline={id => void decline(id)} />
                     {inviteError && <p role="alert">{inviteError}</p>}
                 </div>}
-                <div className="pta-rules"><span>Your own companions</span><span>Real level, gear and trait</span><span>2 active + 2 on the bench</span><span>45s simultaneous orders</span></div>
+                <div className="pta-rules"><span>Your own companions</span><span>Level, training and trait</span><span>2 active + 2 on the bench</span><span>45s simultaneous orders</span></div>
                 <div className="pta-builder-layout"><div>
                     <h2>Choose four companions <small>{squad.length}/4 selected</small></h2>
                     {roster.filter(entry => !entry.unavailable).length < 4 && <p role="status">Carry four available companions to enter the Pet Arena. Manage your companions in the Pet Yard.</p>}
@@ -368,12 +368,21 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
                         <ul>{squadPartners.map((line, index) => <li key={index}>{line}</li>)}</ul>
                     </details>}
                 </div><aside className="pta-admission"><span className="pta-kicker">{ranked ? 'Pet Colosseum ranked queue' : 'Challenge room'}</span><h2>Bring your best</h2>
-                    <p>Your companions fight as they are: their level, rarity, gear, battle item and trait, with the moves you chose for them in the Coliseum.</p>
+                    <p>Level, training, traits and moves carry over. Arena matches adjust stats and move power by companion. Gear and items are inactive in ranked and sparring.</p>
                     {ranked ? <><p>Matched by Pet Elo. Player-controlled 2v2 with two on the bench. Pet Elo changes only after the committed battle ends.</p>{!rankedEligible && <p role="alert">Reach the ranked level requirement before joining.</p>}<button className="pta-primary" type="button" disabled={busy || !squadReady || !rankedEligible} onClick={() => void run('queue', { petIds: squad })}>Find ranked match</button></> : <>
                         <InvitePlayers target={target} change={setTarget} busy={busy} pending={[]} full={false} canSend={squadReady}
                             send={name => void run('create', { petIds: squad, target: name })} />
                     </>}
-                    <details><summary>How to create an advantage</summary><p>Read the other squad before you choose your opening pair. Switch a benched companion in to change an elemental matchup, Guard to blunt a big hit, and Rest to recover stamina. Save a signature for the right opening.</p><p>{ranked ? 'Ranked changes Pet Elo for both players. Battle items fire their charges but are not used up, and no ryo changes hands.' : 'Sparring is unrated. Battle items fire their charges but are not used up, and no ryo changes hands.'}</p></details>
+                    <details>
+                        <summary>How to create an advantage</summary>
+                        <p>With equal training, rarer pets have a slight edge on average. An elemental counter can outweigh it. Check the move’s element against the target’s element.</p>
+                        <ul aria-label="Elemental counters">
+                            {Object.entries(SHOWDOWN_ELEMENT_BEATS).map(([move, target]) =>
+                                <li key={move}><strong>{move}</strong> beats {target}</li>)}
+                        </ul>
+                        <p>Switch to change the matchup, Guard to blunt a big hit or Rest to recover stamina. Save a signature for the right opening.</p>
+                        <p>{ranked ? 'Ranked changes Pet Elo for both players.' : 'Sparring is unrated.'} Item charges stay unused and no ryo changes hands.</p>
+                    </details>
                 </aside></div>
             </>}
     </section>;

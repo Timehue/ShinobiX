@@ -21,6 +21,7 @@ import {
     type GauntletRarity,
 } from './_gauntlet-pool.js';
 import { applySynergiesToSquad } from './pet-synergies.js';
+import { GAUNTLET_POOL_VERSION, gauntletTemplate } from '../../shared/pet-element-history.js';
 import {
     runPetGridBattle,
     BOARD_COLS,
@@ -209,8 +210,9 @@ function mergeRelicStat(buffs: GauntletBuffs, stat?: Partial<GauntletBuffs>): Ga
 interface GauntletOffer { pet: GauntletPoolPet; cost: number; }
 export type GauntletStatus = 'drafting' | 'fighting' | 'won' | 'lost';
 /** Where a run's rolls come from: revealed `draws`, or one legacy `seed`. */
-export type GauntletDrawSource = { seed?: number; draws?: Record<string, number> };
+export type GauntletDrawSource = { poolVersion?: number; seed?: number; draws?: Record<string, number> };
 export interface GauntletRun {
+    poolVersion?: number;
     seed?: number; draws?: Record<string, number>; round: number; maxRounds: number; hearts: number; valor: number;
     rerolls: number; instanceCounter: number;
     roster: GauntletPoolPet[]; stars: Record<string, number>; fieldIds: string[];
@@ -238,7 +240,7 @@ function rollShop(run: GauntletDrawSource, round: number, rerolls: number): Gaun
     return shopRaritiesForRound(round).slice(0, GAUNTLET_SHOP_SIZE).map((rarity) => {
         const tier = GAUNTLET_POOL_BY_RARITY[rarity] ?? [];
         const pet = tier.length ? tier[Math.floor(rng() * tier.length)] : GAUNTLET_POOL[0];
-        return { pet, cost: RARITY_COST[pet.rarity] };
+        return { pet: gauntletTemplate(pet, run.poolVersion), cost: RARITY_COST[pet.rarity] };
     });
 }
 function rollRelicShop(run: GauntletDrawSource, round: number, rerolls: number, owned: RelicId[]): RelicId[] {
@@ -247,8 +249,9 @@ function rollRelicShop(run: GauntletDrawSource, round: number, rerolls: number, 
     return pickN(pool, RELIC_SHOP_SIZE, rng);
 }
 
-function startGauntletRun(source: number | Record<string, number>): GauntletRun {
+function startGauntletRun(source: number | Record<string, number>, poolVersion = GAUNTLET_POOL_VERSION): GauntletRun {
     const rolls: GauntletDrawSource = typeof source === 'number' ? { seed: source >>> 0 } : { draws: source };
+    rolls.poolVersion = poolVersion;
     return {
         ...rolls, round: 1, maxRounds: GAUNTLET_MAX_ROUNDS,
         hearts: GAUNTLET_START_HEARTS, valor: GAUNTLET_START_VALOR, rerolls: 0,
@@ -390,7 +393,7 @@ function enemySquadForRound(run: GauntletRun): GauntletPoolPet[] {
     const size = enemySizeForRound(run.round);
     const mult = enemyStatMultForRound(run.round);
     const tier = GAUNTLET_POOL_BY_RARITY[rarity] ?? GAUNTLET_POOL_BY_RARITY.standard;
-    return pickN(tier, size, rng).map((tpl, i) => instantiate(tpl, 100000 + run.round * 10 + i, mult));
+    return pickN(tier, size, rng).map((tpl, i) => instantiate(gauntletTemplate(tpl, run.poolVersion), 100000 + run.round * 10 + i, mult));
 }
 
 function beginFight(run: GauntletRun): GauntletRun {
@@ -481,8 +484,8 @@ export function replayGauntlet(source: number | Record<string, number>, transcri
 
 /** The run state a transcript reaches. `source` is a legacy seed, or a draw map
  *  (the server passes one that derives each draw on first read). */
-export function replayGauntletRun(source: number | Record<string, number>, transcript: unknown): GauntletRun {
-    let run = startGauntletRun(typeof source === 'number' ? source >>> 0 : source);
+export function replayGauntletRun(source: number | Record<string, number>, transcript: unknown, poolVersion = GAUNTLET_POOL_VERSION): GauntletRun {
+    let run = startGauntletRun(source, poolVersion);
     const actions: GauntletAction[] = Array.isArray(transcript) ? (transcript as GauntletAction[]) : [];
     for (const a of actions) {
         if (run.status === 'won' || run.status === 'lost') break;

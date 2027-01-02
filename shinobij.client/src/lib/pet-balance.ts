@@ -25,6 +25,7 @@ import {
 import { petElementByName } from "../data/pet-elements";
 import { petHappiness, petCurrentHappiness, increasePetHappiness, petVariantIndex } from "./pet";
 import { petHappinessTrainingMult } from "../../../shared/pet-happiness";
+import { alignOwnedPetElement, petTechniqueName } from "../../../shared/pet-element-history";
 import { derivePetRole, roleStatMult, petTemplateArchetype, type PetSubRole } from "./pet-roles";
 
 // ── Per-rarity stat clamp ───────────────────────────────────────────────
@@ -432,7 +433,8 @@ export function balanceBuiltInPetTemplate(pet: Pet): Pet {
     const baseKit = pet.rarity === "mythic"
         ? pet.jutsus
         : applyArchetypeKit(pet.jutsus, kitArchetype, pet.rarity, pet.name);
-    const jutsus = baseKit.map((jutsu, i) => {
+    const jutsus = baseKit.map((move, i) => {
+        const jutsu = { ...move, name: petTechniqueName(pet.id, move.name) };
         if (jutsu.power <= 0) return { ...jutsu };
         const kindBonus = jutsu.kind === "damage" ? 8 : jutsu.kind === "heal" || jutsu.kind === "barrier" ? 4 : 0;
         const slotBonus = i * 5;
@@ -593,6 +595,9 @@ export function resolvePetTemplateJutsus(pet: Pet, fallback: Pet | undefined): {
  */
 export function normalizePetTemplate(pet: Pet, petPool: Pet[]): Pet {
     const fallback = petPool.find((template) => template.id === builtInPetTemplateId(pet.id));
+    if (fallback && !publishedPetTemplates.has(fallback.id)) {
+        pet = alignOwnedPetElement(pet, fallback, petStatCaps[fallback.rarity].jutsuPower);
+    }
     const { template: baseTemplate, jutsus } = resolvePetTemplateJutsus(pet, fallback);
     const merged = baseTemplate ? {
         ...pet,

@@ -18,7 +18,7 @@ export { elementVfxKey, petStripVariant } from './pet-presentation-keys';
 import type { Pet } from "../types/pet";
 import { currentStage, petVisualId } from "../data/pet-evolutions";
 import { hasPetPose } from "./pet-pose-availability";
-import { versionPetArtUrl } from "./pet-art-revision";
+import { PET_ART_REVISION, versionPetArtUrl } from "./pet-art-revision";
 import type {
     PetSpriteMode,
     PetVfxKey,
@@ -59,10 +59,10 @@ const BREEDING_MYTHIC_PORTRAITS: Readonly<Record<string, string>> = {
     "mythic-15": "/pet-portraits/breeding-mythics/mythic-15.webp",
 };
 
-const STORM_GULL_CARD_PORTRAIT = "/pet-portraits/standard-17-card-v2.webp";
-const SNOW_RABBIT_CARD_PORTRAIT = "/pet-portraits/standard-1-card-v2.webp";
-const PEBBLE_TORTOISE_CARD_PORTRAIT = "/pet-portraits/pebble-tortoise-chibi-v2.webp";
-export const PEBBLE_TORTOISE_CUTOUT = "/pet-portraits/pebble-tortoise-chibi-v2-cutout.webp";
+const STORM_GULL_CARD_PORTRAIT = versionPetArtUrl("/pet-portraits/standard-17-card-v2.webp");
+const SNOW_RABBIT_CARD_PORTRAIT = versionPetArtUrl("/pet-portraits/standard-1-card-v2.webp");
+const PEBBLE_TORTOISE_CARD_PORTRAIT = versionPetArtUrl("/pet-portraits/pebble-tortoise-chibi-v2.webp");
+export const PEBBLE_TORTOISE_CUTOUT = versionPetArtUrl("/pet-portraits/pebble-tortoise-chibi-v2-cutout.webp");
 
 function isBasePebbleTortoise(pet: Pet): boolean {
     if (petVisualId(pet) === "starter-earth") return true;
@@ -73,9 +73,8 @@ function isBasePebbleTortoise(pet: Pet): boolean {
     return pet.id.startsWith("starter-earth:") || /^starter-earth-\d{10,}$/.test(pet.id);
 }
 
-// Reviewed single-character alternatives for cards whose idle art contains
-// stacked figures or a baked checkerboard. Only the final static-card fallback
-// uses these files; published art and battle animation poses keep their priority.
+// Older cards link to these files. They now carry the same reviewed
+// companion as the idle cutout. Published art still has priority.
 const CARD_FALLBACK_POSE_FILES: Readonly<Record<string, string>> = {
     "standard-3": "standard-3-windup.webp",
     "standard-30": "standard-30-recover.webp",
@@ -128,8 +127,8 @@ function breedingMythicPortrait(artIds: readonly string[]): string {
 // `/pet-poses/<id>-idle.webp` URLs and are cleaned/overwritten IN PLACE, so a CDN
 // or browser would otherwise keep serving the stale (dark-background) version.
 // Bump this whenever the pose art is re-cleaned or regenerated.
-export const POSE_ASSET_V = 6;
-const idlePoseUrl = (id: string) => versionPetArtUrl(`/pet-poses/${id}-idle.webp?v=${POSE_ASSET_V}`);
+export const POSE_ASSET_V = PET_ART_REVISION;
+const idlePoseUrl = (id: string) => `/pet-poses/${id}-idle.webp?v=${POSE_ASSET_V}`;
 
 /**
  * Resolve a pet's depth-sliced parallax layers (Phase B), if all three bands

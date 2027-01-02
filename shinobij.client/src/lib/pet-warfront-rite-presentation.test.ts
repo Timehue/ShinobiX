@@ -139,7 +139,7 @@ test("fighter grounding is feathered AO plus a strictly transient combat rune", 
         "Canvas contact AO must use the selected 0.42 center and 0.12 shoulder while preserving an exact-transparent edge");
     assert.match(canvasStage, /const aoDepthScale = riteCanvasGroundingAoDepthScale\(fighter\.pet\.element\);[\s\S]*?context\.scale\(1, aoDepthScale\)/,
         "Canvas must apply the metadata-selected Water-only AO depth scale");
-    assert.match(canvasStage, /const koExiting = actor\.phase\.koExit > 0;[\s\S]*?const renderFootY = riteCanvasLivingWaterFootAnchorY\([\s\S]*?fighter\.pet\.element, y, cssWidth, cssHeight, alive, koExiting,[\s\S]*?\);[\s\S]*?const aoForwardOffset = riteGroundingAoCameraForwardOffset\(fighter\.pet\.element, baseSize\);[\s\S]*?const aoCenterY = renderFootY \+ 5 \+ aoForwardOffset;[\s\S]*?groundingFootprints \+= [^\n]*aoCenterY\.toFixed\(2\)[^\n]*fighter\.pet\.element[^\n]*alive \? "living" : "dead"[^\n]*koExiting \? "ko-exit" : "steady"[\s\S]*?context\.translate\(x, aoCenterY\)[\s\S]*?context\.ellipse\(x, y \+ 4\.5,[\s\S]*?context\.drawImage\(actorLightSurface, x - lightOriginX, renderFootY \+ lift - lightOriginY\)/,
+    assert.match(canvasStage, /const koExiting = actor\.phase\.koExit > 0;[\s\S]*?const renderFootY = riteCanvasLivingWaterFootAnchorY\([\s\S]*?fighter\.pet\.element, y, cssWidth, cssHeight, alive, koExiting,[\s\S]*?\);[\s\S]*?const aoForwardOffset = riteGroundingAoCameraForwardOffset\(fighter\.pet\.element, baseSize\);[\s\S]*?const aoCenterY = renderFootY \+ 5 \+ aoForwardOffset;[\s\S]*?groundingFootprints \+= [^\n]*aoCenterY\.toFixed\(2\)[^\n]*fighter\.pet\.element[^\n]*alive \? "living" : "dead"[^\n]*koExiting \? "ko-exit" : "steady"[\s\S]*?context\.translate\(x, aoCenterY\)[\s\S]*?context\.ellipse\(x, y \+ 4\.5,[\s\S]*?const raster = warfrontActorRaster\(x, renderFootY \+ lift, baseSize, dpr\);[\s\S]*?surfaceContext\.translate\(raster\.originX, raster\.originY\);[\s\S]*?context\.resetTransform\(\);[\s\S]*?context\.drawImage\(actorLightSurface, raster\.left, raster\.top\)/,
         "Canvas must clamp only the living portrait Water sprite and AO while leaving its rune at the simulation root");
     assert.doesNotMatch(threeStage, /riteCanvasLivingWaterFootAnchorY/,
         "the Canvas-only portrait clamp must not enter the Three renderer");
@@ -193,8 +193,10 @@ test("both hero Fire renderers submit the same target-anchored authored sprite a
         "Three must render the unchanged authored RGBA pixels on one non-additive plane");
     assert.doesNotMatch(threeStage, /createHeroFireDirectionalBurstShapes|shockRing|heroCore/,
         "the rejected hero ring and circular core primitives must remain absent");
-    assert.match(threeStage, /<mesh ref=\{sprite\} renderOrder=\{4\}>/,
-        "the actual impostor target sprite must remain at the order used by the foreground gate");
+    assert.match(threeStage, /<mesh ref=\{sprite\} name=\{petCastModelName\(fighterId\)\} renderOrder=\{4\}>/,
+        "the fighter's named impostor must remain at the order used by the foreground gate");
+    assert.match(threeStage, /<mesh ref=\{sprite\}[^>]*>\s*<planeGeometry args=\{\[1, 1\]\} \/>\s*<object3D ref=\{mouth\} name="mouth_socket" \/>/,
+        "the casting point must move with that fighter's animated plane");
     assert.match(threeStage, /const residueSpanPx = contactWidthPx \* \(0\.84 \+ residueAge \* 0\.1\);[\s\S]*?heroResidue\.current\.scale\.set\(residueWorldSpan, residueWorldSpan \* 0\.72, 1\);[\s\S]*?smokeMaterial\.opacity = phase\.result \* 0\.68;/,
         "Three residue must remain materially scaled and visible through the shared nine-tick result");
     assert.match(canvasStage, /Promise\.all\(\[Promise\.all\(load\), loadImpostorImage\(WARFRONT_HERO_FIRE_IMPACT_SPRITE_URL\), optionalImpactAtlas, loadImpostorImage\('\/items\/beast-seal-reinforced\.webp'\), optionalTechniqueArt, terrainArt\]\)[\s\S]*?setHeroImpactSprite\(impactSprite\)[\s\S]*?setElementImpactAtlas\(impactAtlas\)[\s\S]*?setSealImage\(seal\)/,
@@ -304,8 +306,12 @@ test("Beastbound Warfront has one position owner and separates travel from plant
     const css = readFileSync(new URL("../styles/pet-warfront-rite.css", import.meta.url), "utf8");
     assert.doesNotMatch(source, /MathUtils\.damp\(group\.position\./,
         "the renderer must not chase the already-interpolated authoritative path with a second spring");
-    assert.match(source, /locomotionActive\.current/,
-        "run and idle animation need hysteresis instead of a single noisy speed threshold");
+    assert.match(source, /warfrontCrossings\(result, fighterId\)/);
+    assert.match(source, /warfrontStrideInto\(crossings, t, pose, WORLD_SCALE \/ scale, stridePose\.current\)/);
+    assert.match(source, /const moving = !!crossing;/,
+        "recorded runs must survive a noisy speed sample and a hit in mid-stride");
+    assert.match(source, /f\.crossing = crossing;/);
+    assert.match(source, /moving \? "run"[\s\S]*?heldContact\?\.role === "target"/);
     assert.match(source, /f\.lockTargetFacing = !travelFacing/,
         "travel must use its path heading; planted attacks retain the committed target");
     assert.match(source, /f\.freezeFacing = rotationFrozen/,

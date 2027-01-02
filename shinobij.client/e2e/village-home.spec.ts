@@ -106,7 +106,7 @@ test('Home stations, journal and social rooms share one practice until leaving',
     await expect(home).toBeVisible();
     const pet = home.locator('.rh-pet .rh-sheet');
     await expect(pet).toHaveAttribute('src', /wild-rare-26\.webp/);
-    await expect.poll(() => pet.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => pet.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([768, 2304]);
     const initial = await pet.evaluate(img => (img as HTMLElement).style.transform);
     await expect.poll(() => pet.evaluate(img => (img as HTMLElement).style.transform)).not.toBe(initial);
     const signs = home.locator('.rh-marker img');
@@ -248,7 +248,10 @@ test('Home stations, journal and social rooms share one practice until leaving',
     })).toBeCloseTo(.83, 2);
     await expect.poll(() => trainee.evaluate(el => {
         const lift = parseFloat((el as HTMLElement).style.translate.split(' ')[1]);
-        return lift < -4 && el.querySelector('img')!.style.transform.includes('-50%');
+        const sheet = el.querySelector('img')!;
+        const transform = new DOMMatrix(getComputedStyle(sheet).transform);
+        const row = Math.round(-transform.m42 / (parseFloat(getComputedStyle(sheet).height) / 24));
+        return lift < -4 && row === 23; // bounding towards the thrower, south-west
     }), { timeout: 10000, intervals: [75] }).toBe(true);
     if (cinema) await click('Show menus');
     await click('‹ Village');

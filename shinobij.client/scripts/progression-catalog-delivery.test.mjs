@@ -2,13 +2,28 @@ import { PACKED_DATA_IMPORT, PACKED_DATA_RUNTIME } from './packed-world-data.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { packStaticCatalogLiteral, staticCatalogValue } from './pack-static-catalog.mjs';
 import { progressionCatalogDelivery } from './progression-catalog-delivery.mjs';
 
+function moduleUrl(source) {
+    const code = ts.transpileModule(source, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    }).outputText;
+    return `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
+}
+
+// Data URLs have no directory for the progression module's relative import.
+// Run both catalogs with the same real technique history used by saved pets.
+const history = moduleUrl(readFileSync(new URL('../../shared/pet-element-history.ts', import.meta.url), 'utf8'));
+// Vite accepts an absolute path. Node's data URL loader needs a file URL
+// for every import from that module, including the shared pet decoder.
+const runtimePath = JSON.stringify(fileURLToPath(PACKED_DATA_RUNTIME).replace(/\\/g, '/'));
 async function moduleFrom(source) {
-    const code = ts.transpileModule(source.replace(PACKED_DATA_IMPORT, `import { unpackWorldData as __unpackWorldData } from ${JSON.stringify(PACKED_DATA_RUNTIME.href)};`), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-    return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+    return import(moduleUrl(source
+        .replaceAll(`from ${runtimePath};`, `from ${JSON.stringify(PACKED_DATA_RUNTIME.href)};`)
+        .replace(/(['"])\.\/pet-element-history\.js\1/g, JSON.stringify(history))));
 }
 
 test('roads retain the ordered encounter weights, NPC names, colors and dialogue after packing', async () => {
@@ -201,4 +216,105 @@ test('pet identities and legacy technique rows pack exactly with safe scalar con
     }
     const source = 'const fixed = "S Rank"; const alias = fixed; export const data = [{rank:alias, cooldown:0, signature:false}];';
     assert.deepEqual((await moduleFrom(packStaticCatalogLiteral(source, 'data'))).data, (await moduleFrom(source)).data);
+});
+
+test('packed battle attachments retain all sixteen poses, including negative offsets and wraps', async () => {
+    const file = '/src/generated/pet-warfront-cast.ts';
+    const source = readFileSync(new URL('..' + file, import.meta.url), 'utf8');
+    const { code } = progressionCatalogDelivery().transform(source, file);
+    const authored = await moduleFrom(source);
+    const delivered = await moduleFrom(code);
+    assert.deepEqual(delivered.WARFRONT_CAST_UV, authored.WARFRONT_CAST_UV);
+    assert.deepEqual(delivered.WARFRONT_PART_UV, authored.WARFRONT_PART_UV);
+    assert.deepEqual(Object.keys(delivered), Object.keys(authored));
+    assert.ok(code.length < source.length / 3, 'keep the pose data compact');
+    const row = [65535, 0, 32768, 1, ...Array(12).fill(65535)];
+    const sample = 'export const WARFRONT_CAST_UV = {bat:' + JSON.stringify(row) + '}; export const WARFRONT_PART_UV = {};';
+    const transform = text => progressionCatalogDelivery().transform(text, file).code;
+    assert.deepEqual((await moduleFrom(transform(sample))).WARFRONT_CAST_UV.bat, row);
+    assert.throws(() => transform(sample.replace('65535', '65536')), /unsigned UV/);
+    assert.throws(() => transform(sample.replace('65535,', '')), /sixteen/);
+});
+
+test('packed kits preserve species moves and their saved instance lookup', async () => {
+    const path = '/shared/pet-showdown-kits.ts';
+    const source = readFileSync(new URL('../..' + path, import.meta.url), 'utf8');
+    const { code } = progressionCatalogDelivery().transform(source, path);
+    const delivered = await moduleFrom(code);
+    for (const [id, kit] of Object.entries(staticCatalogValue(source, 'SHOWDOWN_KIT_OVERRIDES'))) {
+        assert.deepEqual(delivered.showdownKitFor(id), kit);
+        assert.deepEqual(delivered.showdownKitFor(id + '-1799200000000'), kit);
+    }
+});
+
+test('delivery keeps depths to the hundredth and preserves missing landing points', async () => {
+    const transform = text => progressionCatalogDelivery().transform(text, '/src/generated/pet-windup-bounds.ts').code;
+    const input = `
+        export const PET_WINDUP_BOUNDS = { crane: [0, 0.29], seal: [2.55, 2.56] };
+        export const PET_CONTACT_DEPTH = { seal: [655.35, 1.24, 2] };
+        export const PET_RUSH_OUTLINE = { crane: [7.1], seal: [8.1, 4] };
+        export const retained = "checked";
+    `;
+    assert.deepEqual({ ...await moduleFrom(transform(input)) }, { ...await moduleFrom(input) });
+    for (const invalid of ['-0.01', '655.36', '1.001']) {
+        assert.throws(() => transform(input.replace('655.35', invalid)), /cannot be represented exactly/);
+    }
+    assert.throws(() => transform(input.replace('[655.35, 1.24, 2]', '[]')), /Invalid measurements/);
+    assert.throws(() => transform(input.replace('crane: [7.1]', 'eagle: [7.1]')), /Unexpected companion order/);
+});
+
+test('cast delivery keeps the absent landmark distinct from vertex zero on both meshes', async () => {
+    const transform = text => progressionCatalogDelivery().transform(text, '/src/generated/pet-cast-sockets.ts').code;
+    const input = 'export const PET_CAST_SOCKETS = { seal: [[65534, 0, 255, 256, 3, 9, -1, 12], [15, 5, 0, -1, 2, 7, 3, -1]] };';
+    assert.deepEqual((await moduleFrom(transform(input))).PET_CAST_SOCKETS, (await moduleFrom(input)).PET_CAST_SOCKETS);
+    for (const invalid of ['-2', '65535', '12.2']) {
+        assert.throws(() => transform(input.replace('65534', invalid)), /Invalid cast measurement/);
+    }
+    assert.throws(() => transform(input.replace('5, 0, -1,', '5, 0,')), /two sets of eight/);
+    assert.throws(() => transform(input.replace(', [15, 5, 0, -1, 2, 7, 3, -1]', '')), /two sets of eight/);
+});
+
+test('measurement orders preserve custom ids, gaps and deliberate reorderings', async () => {
+    for (const ids of [
+        ['rare-0', 'rare-2'],
+        ['rare-2', 'rare-0', 'rare-1'],
+        ['starter-lightning', 'starter-lightning-r'],
+        ['rare-0', 'other', 'rare-1'],
+    ]) {
+        const expected = Object.fromEntries(ids.map((id, i) => [id, [i, 22]]));
+        const source = 'export const PET_FIELD_STRIKES = ' + JSON.stringify(expected) + ';';
+        const { code } = progressionCatalogDelivery().transform(source, '/src/generated/pet-field-strikes.ts');
+        const { PET_FIELD_STRIKES } = await moduleFrom(code);
+        assert.deepEqual(Object.entries(PET_FIELD_STRIKES), Object.entries(expected));
+    }
+});
+
+test('packed companion data retains every portrait URL, motion clock, framing and former affinity', async () => {
+    for (const [path, fields] of [
+        ['/src/lib/pet-portrait-assets.generated.ts', ['PET_SCENIC_PORTRAITS']],
+        ['/src/generated/pet-preview-fit.ts', ['PET_PREVIEW_FIT']],
+        ['/src/generated/pet-cast-sockets.ts', ['PET_CAST_SOCKETS']],
+        ['/src/generated/pet-landing-range.ts', ['PET_LANDING_RANGE']],
+        ['/src/generated/pet-pose-cast.ts', ['PET_IDLE_MOUTH']],
+        ['/src/generated/pet-windup-bounds.ts', ['PET_WINDUP_BOUNDS', 'PET_CONTACT_DEPTH', 'PET_RUSH_OUTLINE']],
+        ['/src/data/pet-elements.ts', ['petElementByName']],
+        ['/src/generated/pet-travel.ts', ['PET_TRAVEL_MS', 'PET_FIELD_CONTACTS', 'PET_PAINT_REVISION']],
+        ['/src/generated/pet-field-strikes.ts', ['PET_FIELD_STRIKES']],
+        ['/src/generated/pet-atlas-pivots.ts', ['PET_ATLAS_PIVOTS']],
+        ['/shared/pet-element-history.ts', ['names', 'original', 'formerArts']],
+    ]) {
+        const input = path.startsWith('/shared/') ? '../..' + path : '..' + path;
+        const expose = path.startsWith('/shared/') ? '\nexport { names, original, formerArts };' : '';
+        const source = readFileSync(new URL(input, import.meta.url), 'utf8');
+        const { code } = progressionCatalogDelivery().transform(source, path);
+        const original = await moduleFrom(source + expose);
+        const delivered = await moduleFrom(code + expose);
+        assert(code.includes(PACKED_DATA_IMPORT));
+        assert(code.length < source.length, path);
+        for (const name of fields) {
+            assert.ok(original[name]);
+            assert.deepEqual(Object.keys(delivered[name]), Object.keys(original[name]), name + ' key order');
+            assert.deepEqual(delivered[name], original[name], name);
+        }
+    }
 });

@@ -14,6 +14,9 @@ test('the lean tree and container retain the same art receipts for build verific
     const kept = [...ignore.matchAll(/^!(shinobij\.client\/art-source\/[^\r\n]+\.json)\r?$/gm)].map(m => m[1]);
     assert.ok(kept.length);
     assert.deepEqual(included.sort(), kept.sort());
+    const plates = 'shinobij.client/art-source/painted-companions/plates/*.webp';
+    assert.ok(ignore.split(/\r?\n/).includes('!' + plates));
+    assert.ok(script.includes(`':(exclude,glob)${plates}'`));
     // The build fails without any art record it reads, so each one must ship.
     const verify = readFileSync(new URL('./verify-dist.mjs', import.meta.url), 'utf8');
     const read = [...verify.matchAll(/paintedFigures\('([^']+\.json)'/g)].map(m => `shinobij.client/art-source/${m[1]}`);
@@ -309,6 +312,9 @@ function publishLean(t, { mainMovedOn, decideAfter = false }) {
         'Dockerfile', 'railway.json', 'package.json', 'server.ts', 'api/example.ts',
         'shinobij.client/src/main.ts', '.github/workflows/ci.yml',
         'shinobij.client/art-source/pet-portrait-refresh/production.json',
+        'shinobij.client/art-source/painted-companions/production.json',
+        'shinobij.client/art-source/painted-companions/plates/rare-36.webp',
+        'shinobij.client/art-source/painted-companions/plates/rare-36.lod.webp',
         'shinobij.client/art-source/hollow-gate-cavern-chambers.json',
         'shinobij.client/art-source/hollow-depths.json',
         'shinobij.client/art-source/relic-wardens.json',
@@ -326,6 +332,9 @@ function publishLean(t, { mainMovedOn, decideAfter = false }) {
     const dropped = [
         'docs/evidence.txt', 'release-audit/evidence.txt', 'mobile/source.txt',
         'android/source.txt', 'shinobij.client/art-source/raw.txt',
+        'shinobij.client/art-source/painted-companions/plates/raw.png',
+        'shinobij.client/art-source/painted-companions/plates/drafts/rare-36.webp',
+        'shinobij.client/art-source/painted-companions/landscapes/dusk.webp',
         'shinobij.client/art-references/raw.txt', '.ci-evidence/log.txt',
         'output/raw.txt', 'outputs/raw.txt', 'shinobij.client/dist-perf/build.txt',
         'shinobij.client/.playwright-dist-fixture/build.txt',

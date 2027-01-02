@@ -79,7 +79,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Snow Rabbit Sand Veil",
+                "name": "Snow Rabbit Powder Veil",
                 "power": 56,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -541,7 +541,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Wild Boar Sand Veil",
+                "name": "Wild Boar Gale Veil",
                 "power": 55,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -555,18 +555,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Heavy Stone",
+                "name": "Whirling Daze",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "crush"
+                "kind": "confuse",
+                "rounds": 1
             },
             {
-                "name": "Gaia's Feast",
+                "name": "Gale Render",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "lifesteal",
+                "kind": "crush",
                 "signature": true
             }
         ],
@@ -575,7 +576,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "kite",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Earth"
+        "element": "Wind"
     },
     "standard-10": {
         "id": "standard-10",
@@ -612,19 +613,18 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Whirling Daze",
+                "name": "Heavy Stone",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
-                "rounds": 1
+                "kind": "crush"
             },
             {
-                "name": "Gale Render",
+                "name": "Gaia's Feast",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "crush",
+                "kind": "lifesteal",
                 "signature": true
             }
         ],
@@ -633,7 +633,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "assassin",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Earth"
     },
     "standard-11": {
         "id": "standard-11",
@@ -670,19 +670,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Searing Mark",
+                "name": "Whirling Daze",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "burn",
-                "rounds": 2
+                "kind": "confuse",
+                "rounds": 1
             },
             {
-                "name": "Cinder Devour",
+                "name": "Gale Render",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "lifesteal",
+                "kind": "crush",
                 "signature": true
             }
         ],
@@ -691,7 +691,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "support",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Fire"
+        "element": "Wind"
     },
     "standard-12": {
         "id": "standard-12",
@@ -728,15 +728,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Frost Bite",
+                "name": "Whirling Daze",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "freeze",
+                "kind": "confuse",
                 "rounds": 1
             },
             {
-                "name": "Frost Shatter",
+                "name": "Gale Render",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -749,7 +749,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "tank",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Water"
+        "element": "Wind"
     },
     "standard-13": {
         "id": "standard-13",
@@ -786,19 +786,18 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Static Snap",
+                "name": "Heavy Stone",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "stun",
-                "rounds": 1
+                "kind": "crush"
             },
             {
-                "name": "Thunderclap Sunder",
+                "name": "Gaia's Feast",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "crush",
+                "kind": "lifesteal",
                 "signature": true
             }
         ],
@@ -807,7 +806,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "control",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Lightning"
+        "element": "Earth"
     },
     "standard-14": {
         "id": "standard-14",
@@ -844,19 +843,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Whirling Daze",
+                "name": "Searing Mark",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
-                "rounds": 1
+                "kind": "burn",
+                "rounds": 2
             },
             {
-                "name": "Gale Render",
+                "name": "Cinder Devour",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "crush",
+                "kind": "lifesteal",
                 "signature": true
             }
         ],
@@ -865,7 +864,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "assassin",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Fire"
     },
     "standard-15": {
         "id": "standard-15",
@@ -1018,15 +1017,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Whirling Daze",
+                "name": "Static Snap",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
+                "kind": "stun",
                 "rounds": 1
             },
             {
-                "name": "Gale Render",
+                "name": "Thunderclap Sunder",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -1039,7 +1038,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "control",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Lightning"
     },
     "standard-18": {
         "id": "standard-18",
@@ -1076,15 +1075,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Static Snap",
+                "name": "Whirling Daze",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "stun",
+                "kind": "confuse",
                 "rounds": 1
             },
             {
-                "name": "Thunderclap Sunder",
+                "name": "Gale Render",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -1097,7 +1096,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "assassin",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Lightning"
+        "element": "Wind"
     },
     "standard-19": {
         "id": "standard-19",
@@ -1235,7 +1234,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Frost Cub Sand Veil",
+                "name": "Frost Cub Snow Veil",
                 "power": 56,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -1930,7 +1929,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Reed Heron Sand Veil",
+                "name": "Reed Heron Mist Veil",
                 "power": 55,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -2002,15 +2001,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Frost Bite",
+                "name": "Static Snap",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "freeze",
+                "kind": "stun",
                 "rounds": 1
             },
             {
-                "name": "Frost Shatter",
+                "name": "Thunderclap Sunder",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -2023,7 +2022,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "striker",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Water"
+        "element": "Lightning"
     },
     "standard-35": {
         "id": "standard-35",
@@ -2118,19 +2117,18 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Whirling Daze",
+                "name": "Heavy Stone",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
-                "rounds": 1
+                "kind": "crush"
             },
             {
-                "name": "Gale Render",
+                "name": "Gaia's Feast",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "crush",
+                "kind": "lifesteal",
                 "signature": true
             }
         ],
@@ -2139,7 +2137,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "bruiser",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Earth"
     },
     "standard-37": {
         "id": "standard-37",
@@ -2176,15 +2174,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Whirling Daze",
+                "name": "Frost Bite",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
+                "kind": "freeze",
                 "rounds": 1
             },
             {
-                "name": "Gale Render",
+                "name": "Frost Shatter",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -2197,7 +2195,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "control",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Water"
     },
     "standard-38": {
         "id": "standard-38",
@@ -2697,18 +2695,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Heavy Stone",
+                "name": "Whirling Daze",
                 "power": 40,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "crush"
+                "kind": "confuse",
+                "rounds": 1
             },
             {
-                "name": "Gaia's Feast",
+                "name": "Gale Render",
                 "power": 90,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "lifesteal",
+                "kind": "crush",
                 "signature": true
             }
         ],
@@ -2717,7 +2716,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "striker",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Earth"
+        "element": "Wind"
     },
     "standard-47": {
         "id": "standard-47",
@@ -2983,7 +2982,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "slow"
             },
             {
-                "name": "Frost Hare Sand Veil",
+                "name": "Frost Hare Whiteout Veil",
                 "power": 73,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -3126,19 +3125,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Cyclone Veil",
+                "name": "Ember Lash",
                 "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
+                "kind": "burn",
                 "rounds": 2
             },
             {
-                "name": "Cyclone Render",
+                "name": "Ember Communion",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "crush",
+                "kind": "lifesteal",
                 "signature": true
             }
         ],
@@ -3147,7 +3146,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "support",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Fire"
     },
     "rare-4": {
         "id": "rare-4",
@@ -3242,7 +3241,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "slow"
             },
             {
-                "name": "Ironback Turtle Sand Veil",
+                "name": "Ironback Turtle Static Veil",
                 "power": 71,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -3256,18 +3255,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Boulder Press",
-                "power": 65,
+                "name": "Shock Sigil",
+                "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "crush"
+                "kind": "stun",
+                "rounds": 1
             },
             {
-                "name": "Verdant Feast",
+                "name": "Voltaic Sunder",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "lifesteal",
+                "kind": "crush",
                 "signature": true
             }
         ],
@@ -3276,7 +3276,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "kite",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Earth"
+        "element": "Lightning"
     },
     "rare-6": {
         "id": "rare-6",
@@ -3320,15 +3320,14 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Ember Lash",
-                "power": 60,
+                "name": "Boulder Press",
+                "power": 65,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "burn",
-                "rounds": 2
+                "kind": "crush"
             },
             {
-                "name": "Ember Communion",
+                "name": "Verdant Feast",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -3341,7 +3340,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "assassin",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Fire"
+        "element": "Earth"
     },
     "rare-7": {
         "id": "rare-7",
@@ -3385,19 +3384,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Ember Lash",
+                "name": "Cyclone Veil",
                 "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "burn",
+                "kind": "confuse",
                 "rounds": 2
             },
             {
-                "name": "Ember Communion",
+                "name": "Cyclone Render",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "lifesteal",
+                "kind": "crush",
                 "signature": true
             }
         ],
@@ -3406,7 +3405,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "support",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Fire"
+        "element": "Wind"
     },
     "rare-8": {
         "id": "rare-8",
@@ -3450,15 +3449,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Frozen Lash",
+                "name": "Cyclone Veil",
                 "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "freeze",
+                "kind": "confuse",
                 "rounds": 2
             },
             {
-                "name": "Glacier Breaker",
+                "name": "Cyclone Render",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -3471,7 +3470,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "tank",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Water"
+        "element": "Wind"
     },
     "rare-9": {
         "id": "rare-9",
@@ -3501,7 +3500,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "slow"
             },
             {
-                "name": "Bristle Boar Sand Veil",
+                "name": "Bristle Boar Cinder Veil",
                 "power": 72,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -3515,14 +3514,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Boulder Press",
-                "power": 65,
+                "name": "Ember Lash",
+                "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "crush"
+                "kind": "burn",
+                "rounds": 2
             },
             {
-                "name": "Verdant Feast",
+                "name": "Ember Communion",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -3535,7 +3535,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "kite",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Earth"
+        "element": "Fire"
     },
     "rare-10": {
         "id": "rare-10",
@@ -3579,15 +3579,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Cyclone Veil",
+                "name": "Shock Sigil",
                 "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
-                "rounds": 2
+                "kind": "stun",
+                "rounds": 1
             },
             {
-                "name": "Cyclone Render",
+                "name": "Voltaic Sunder",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -3600,7 +3600,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "assassin",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Lightning"
     },
     "rare-11": {
         "id": "rare-11",
@@ -3753,7 +3753,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Steel Beetle Frost Shackle",
+                "name": "Steel Beetle Magnetic Shackle",
                 "power": 0,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -3969,19 +3969,18 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Shock Sigil",
-                "power": 60,
+                "name": "Boulder Press",
+                "power": 65,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "stun",
-                "rounds": 1
+                "kind": "crush"
             },
             {
-                "name": "Voltaic Sunder",
+                "name": "Verdant Feast",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "crush",
+                "kind": "lifesteal",
                 "signature": true
             }
         ],
@@ -3990,7 +3989,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "bruiser",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Lightning"
+        "element": "Earth"
     },
     "rare-17": {
         "id": "rare-17",
@@ -4034,15 +4033,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Cyclone Veil",
+                "name": "Frozen Lash",
                 "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
+                "kind": "freeze",
                 "rounds": 2
             },
             {
-                "name": "Cyclone Render",
+                "name": "Glacier Breaker",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -4055,7 +4054,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "control",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Water"
     },
     "rare-18": {
         "id": "rare-18",
@@ -4228,19 +4227,18 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Cyclone Veil",
-                "power": 60,
+                "name": "Boulder Press",
+                "power": 65,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
-                "rounds": 2
+                "kind": "crush"
             },
             {
-                "name": "Cyclone Render",
+                "name": "Verdant Feast",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "crush",
+                "kind": "lifesteal",
                 "signature": true
             }
         ],
@@ -4249,7 +4247,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "bruiser",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Earth"
     },
     "rare-21": {
         "id": "rare-21",
@@ -4279,7 +4277,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "slow"
             },
             {
-                "name": "Frostbite Cub Sand Veil",
+                "name": "Frostbite Cub Blizzard Veil",
                 "power": 73,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -4487,15 +4485,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Shock Sigil",
+                "name": "Cyclone Veil",
                 "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "stun",
-                "rounds": 1
+                "kind": "confuse",
+                "rounds": 2
             },
             {
-                "name": "Voltaic Sunder",
+                "name": "Cyclone Render",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -4508,7 +4506,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "bruiser",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Lightning"
+        "element": "Wind"
     },
     "rare-25": {
         "id": "rare-25",
@@ -4531,7 +4529,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Magma Hyena Frost Shackle",
+                "name": "Magma Hyena Lava Snare",
                 "power": 0,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -4791,7 +4789,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Blaze Caracal Frost Shackle",
+                "name": "Blaze Caracal Cinder Snare",
                 "power": 0,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -5058,7 +5056,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "slow"
             },
             {
-                "name": "Brine Cormorant Sand Veil",
+                "name": "Brine Cormorant Sea Mist",
                 "power": 72,
                 "cooldown": 5,
                 "currentCooldown": 0,
@@ -5311,7 +5309,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Gust Tern Frost Shackle",
+                "name": "Gust Tern Headwind",
                 "power": 0,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -5397,15 +5395,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Cyclone Veil",
+                "name": "Shock Sigil",
                 "power": 60,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
-                "rounds": 2
+                "kind": "stun",
+                "rounds": 1
             },
             {
-                "name": "Cyclone Render",
+                "name": "Voltaic Sunder",
                 "power": 112,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -5418,7 +5416,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "assassin",
         "speciesBalanceVersion": 1,
         "moveRange": 3,
-        "element": "Wind"
+        "element": "Lightning"
     },
     "rare-39": {
         "id": "rare-39",
@@ -5571,7 +5569,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "damage"
             },
             {
-                "name": "Surge Stoat Frost Shackle",
+                "name": "Surge Stoat Static Snare",
                 "power": 0,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -6209,14 +6207,14 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "unlockedForPve": false,
         "jutsus": [
             {
-                "name": "Tempest Hawk Frost Shackle",
+                "name": "Tempest Hawk Lightning Snare",
                 "power": 0,
                 "cooldown": 3,
                 "currentCooldown": 0,
                 "kind": "slow"
             },
             {
-                "name": "Tempest Hawk Fang Art",
+                "name": "Thunder Talons",
                 "power": 84,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -6237,15 +6235,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Tempest Mirage",
-                "power": 72,
+                "name": "Thunderbreak",
+                "power": 75,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
-                "rounds": 2
+                "kind": "stun",
+                "rounds": 1
             },
             {
-                "name": "Tempest Sundering",
+                "name": "Heaven's Sundering",
                 "power": 132,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -6258,7 +6256,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "control",
         "speciesBalanceVersion": 1,
         "moveRange": 4,
-        "element": "Wind"
+        "element": "Lightning"
     },
     "legendary-2": {
         "id": "legendary-2",
@@ -6346,7 +6344,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "haste"
             },
             {
-                "name": "Spirit Deer Fang Art",
+                "name": "Spirit Antler",
                 "power": 83,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -6475,7 +6473,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "slow"
             },
             {
-                "name": "Azure Kirin Fang Art",
+                "name": "Rime Horn",
                 "power": 82,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -6540,7 +6538,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "mark"
             },
             {
-                "name": "Ember Phoenix Fang Art",
+                "name": "Cinder Talons",
                 "power": 84,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -6626,18 +6624,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Mountain Crush",
-                "power": 82,
+                "name": "Glacial Coffin",
+                "power": 72,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "crush"
+                "kind": "freeze",
+                "rounds": 2
             },
             {
-                "name": "World Tree Feast",
+                "name": "Absolute Zero",
                 "power": 132,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "lifesteal",
+                "kind": "crush",
                 "signature": true
             }
         ],
@@ -6646,7 +6645,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "support",
         "speciesBalanceVersion": 1,
         "moveRange": 4,
-        "element": "Earth"
+        "element": "Water"
     },
     "legendary-8": {
         "id": "legendary-8",
@@ -6798,7 +6797,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "mark"
             },
             {
-                "name": "Void Raven Fang Art",
+                "name": "Midnight Peck",
                 "power": 82,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7014,19 +7013,19 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Pyre Burst",
-                "power": 75,
+                "name": "Glacial Coffin",
+                "power": 72,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "burn",
+                "kind": "freeze",
                 "rounds": 2
             },
             {
-                "name": "Inferno Communion",
+                "name": "Absolute Zero",
                 "power": 132,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "lifesteal",
+                "kind": "crush",
                 "signature": true
             }
         ],
@@ -7035,7 +7034,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "control",
         "speciesBalanceVersion": 1,
         "moveRange": 4,
-        "element": "Fire"
+        "element": "Water"
     },
     "legendary-14": {
         "id": "legendary-14",
@@ -7058,7 +7057,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "mark"
             },
             {
-                "name": "Ancient Crane Fang Art",
+                "name": "Jade Peck",
                 "power": 83,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7079,19 +7078,18 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Tempest Mirage",
-                "power": 72,
+                "name": "Mountain Crush",
+                "power": 82,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "confuse",
-                "rounds": 2
+                "kind": "crush"
             },
             {
-                "name": "Tempest Sundering",
+                "name": "World Tree Feast",
                 "power": 132,
                 "cooldown": 4,
                 "currentCooldown": 0,
-                "kind": "crush",
+                "kind": "lifesteal",
                 "signature": true
             }
         ],
@@ -7100,7 +7098,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "assassin",
         "speciesBalanceVersion": 1,
         "moveRange": 4,
-        "element": "Wind"
+        "element": "Earth"
     },
     "legendary-15": {
         "id": "legendary-15",
@@ -7188,7 +7186,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "wound"
             },
             {
-                "name": "Ash Garuda Fang Art",
+                "name": "Scorching Talons",
                 "power": 84,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7246,14 +7244,14 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "unlockedForPve": false,
         "jutsus": [
             {
-                "name": "Magma Behemoth Frost Shackle",
+                "name": "Magma Behemoth Molten Chains",
                 "power": 0,
                 "cooldown": 3,
                 "currentCooldown": 0,
                 "kind": "slow"
             },
             {
-                "name": "Magma Behemoth Fang Art",
+                "name": "Furnace Horn",
                 "power": 83,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7448,7 +7446,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "taunt"
             },
             {
-                "name": "Abyss Kraken Fang Art",
+                "name": "Undertow Grasp",
                 "power": 82,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7506,14 +7504,14 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "unlockedForPve": false,
         "jutsus": [
             {
-                "name": "Storm Roc Frost Shackle",
+                "name": "Storm Roc Gale Shackle",
                 "power": 0,
                 "cooldown": 3,
                 "currentCooldown": 0,
                 "kind": "slow"
             },
             {
-                "name": "Storm Roc Fang Art",
+                "name": "Sky Talons",
                 "power": 84,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7578,7 +7576,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "mark"
             },
             {
-                "name": "Tempest Pegasus Fang Art",
+                "name": "Gale Wing",
                 "power": 83,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7766,7 +7764,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "unlockedForPve": false,
         "jutsus": [
             {
-                "name": "Storm Wyvern Frost Shackle",
+                "name": "Storm Wyvern Vortex Snare",
                 "power": 0,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7794,15 +7792,15 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "move"
             },
             {
-                "name": "Thunderbreak",
-                "power": 75,
+                "name": "Tempest Mirage",
+                "power": 72,
                 "cooldown": 5,
                 "currentCooldown": 0,
-                "kind": "stun",
-                "rounds": 1
+                "kind": "confuse",
+                "rounds": 2
             },
             {
-                "name": "Heaven's Sundering",
+                "name": "Tempest Sundering",
                 "power": 132,
                 "cooldown": 4,
                 "currentCooldown": 0,
@@ -7815,7 +7813,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "subRole": "control",
         "speciesBalanceVersion": 1,
         "moveRange": 4,
-        "element": "Lightning"
+        "element": "Wind"
     },
     "legendary-26": {
         "id": "legendary-26",
@@ -7903,7 +7901,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "haste"
             },
             {
-                "name": "Titan Golem Fang Art",
+                "name": "Quarry Fist",
                 "power": 83,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -7967,7 +7965,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "taunt"
             },
             {
-                "name": "Granite Gargoyle Fang Art",
+                "name": "Basalt Claw",
                 "power": 83,
                 "cooldown": 3,
                 "currentCooldown": 0,
@@ -8031,7 +8029,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
                 "kind": "slow"
             },
             {
-                "name": "Verdant Treant Fang Art",
+                "name": "Root Fist",
                 "power": 83,
                 "cooldown": 3,
                 "currentCooldown": 0,

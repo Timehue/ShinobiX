@@ -1,9 +1,42 @@
 import { it } from "node:test";
 import { strict as assert } from "node:assert";
 import { PET_TACTICS_IDENTITIES } from "../../../shared/pet-tactics-catalog";
-import { fieldPetFrame, idleFrameMs, petGait, petHeading } from "./field-pet-motion";
+import { companionFrame, fieldPetFrame, idleFrameMs, paintFieldPet, petGait, petHeading } from "./field-pet-motion";
+import { PET_TRAVEL_MS } from "../generated/pet-travel";
 
-it("selects all four painted frames in order on each front and rear stride", () => {
+it("cycles every direction of every active rig at its own idle, walk and run tempos", () => {
+    assert.deepEqual(new Set(Object.keys(PET_TRAVEL_MS)), new Set(PET_TACTICS_IDENTITIES.map(([id]) => id)));
+    const actions = ["idle", "walk", "run"] as const;
+    for (const [id, duration] of Object.entries(PET_TRAVEL_MS)) {
+        assert.ok(duration[0] > duration[1] && duration[1] > duration[2], id);
+        for (let direction = 0; direction < 8; direction++) {
+            const angle = (direction - 8) * Math.PI / 4;
+            for (const [i, motion] of actions.entries()) for (let frame = 0; frame <= 8; frame++) {
+                const ms = duration[i] * (frame + .1) / 8;
+                assert.deepEqual(companionFrame(id, ms, motion, angle),
+                    { column: frame % 8, row: direction * 3 + i }, id);
+            }
+        }
+    }
+});
+
+it("draws the actual westbound run without mirroring, even after a full turn", () => {
+    const img = { naturalWidth: 768, naturalHeight: 2304 } as HTMLImageElement;
+    const calls: unknown[][] = [];
+    const canvas = { drawImage: (...args: unknown[]) => calls.push(args) } as unknown as CanvasRenderingContext2D;
+    paintFieldPet(canvas, img, "standard-0", 50, 100, 93, 3.5 * Math.PI, "run", 0);
+    assert.equal(calls.length, 1);
+    // The west-facing contact of the painted rig is (425, 934) per thousand.
+    assert.ok(Math.abs(Number(calls[0][5]) - 7.5) < .0001);
+    assert.deepEqual(calls[0].slice(0, 5), [img, 0, 20 * 96, 96, 96]);
+    assert.ok(Math.abs(Number(calls[0][6]) - 6.6) < .0001);
+    for (const ms of [130, 260, 390, 520]) {
+        paintFieldPet(canvas, img, "standard-0", 50, 100, 93, -Math.PI / 2, "run", ms);
+        assert.deepEqual(calls.at(-1)!.slice(5), calls[0].slice(5), "each stride holds the same pivot");
+    }
+});
+
+it("selects all four frames on a legacy sheet still open during an update", () => {
     for (const [id] of PET_TACTICS_IDENTITIES) {
         const { step } = petGait(id);
         for (const rear of [false, true]) {

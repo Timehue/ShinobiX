@@ -1,5 +1,6 @@
 import ts from 'typescript';
 
+// Keep these ordered shapes in sync with the small production factories in jsx-runtime.
 const shapes = new Map([
     ['children', 'childProps'],
     ['className,children', 'classChildProps'],
@@ -16,6 +17,15 @@ const shapes = new Map([
     ['type,className,onClick,children', 'typeClassClickChildProps'],
     ['className,disabled,onClick,children', 'classDisabledClickChildProps'],
     ['type,className,disabled,onClick,children', 'typeClassDisabledClickChildProps'],
+    ['className,aria-hidden,children', 'classHiddenChildProps'],
+    ['className,aria-label,children', 'classLabelChildProps'],
+    ['className,role,aria-label,children', 'classRoleLabelChildProps'],
+    ['className,aria-labelledby,children', 'classLabelledByChildProps'],
+    ['fallback,children', 'fallbackChildProps'],
+    ['aria-hidden,children', 'hiddenChildProps'],
+    ['className,title,children', 'classTitleChildProps'],
+    ['htmlFor,children', 'forChildProps'],
+    ['id,children', 'idChildProps'],
 ]);
 // Only frequent intrinsic elements justify adding an import to each chunk.
 // Generate both sides from this list so argument order cannot drift.
@@ -51,7 +61,7 @@ const helpers = Array.from(shapes.values(), localName);
 // of identical property names. Keep the original factory, type, key and value
 // expressions. Only replace the punctuation around those expressions.
 export function compactJsxProps(source, id, intrinsic = false) {
-    if ((intrinsic && source.includes('__sjJsx')) || !source.includes('react/jsx-runtime') || !source.includes('children:')
+    if ((intrinsic && source.includes('__sjJsx')) || !source.includes('react/jsx-runtime') || !source.includes('children')
         || helpers.some(name => source.includes(name))) return null;
     const file = ts.createSourceFile(id, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
     if (file.parseDiagnostics.length) return null;
@@ -77,9 +87,14 @@ export function compactJsxProps(source, id, intrinsic = false) {
         const [tag, props] = call.arguments;
         if (!props || !ts.isObjectLiteralExpression(props)) return;
         const fields = props.properties;
-        if (!fields.length || fields.length > 5 || !fields.every(field =>
-            ts.isPropertyAssignment(field) && ts.isIdentifier(field.name))) return;
-        const signature = fields.map(field => field.name.text).join(',');
+        if (!fields.length || fields.length > 5) return;
+        const names = [];
+        for (const field of fields) {
+            if (!ts.isPropertyAssignment(field) || !(ts.isIdentifier(field.name) || ts.isStringLiteral(field.name))
+                || field.name.text.includes(',')) return;
+            names.push(field.name.text);
+        }
+        const signature = names.join(',');
         const helper = shapes.get(signature);
         if (!helper) return;
         const element = intrinsic && !call.questionDotToken && ts.isStringLiteral(tag)

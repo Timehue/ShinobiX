@@ -82,12 +82,8 @@ function posedId(visualId: string): string | null {
     const base = petStripVariant(visualId);
     return hasPetPose(base) ? base : null;
 }
-/** Pick the cleanest art source for a form. EVOLVED forms (…-r / …-l) have a
- *  dedicated hero portrait under /pet-evos with the full, intact creature — the
- *  pose flipbooks are inconsistently damaged by the background-removal pass (some
- *  bodies were faded to a translucent ghost). Those portraits sit on a flat card
- *  that loadCleanSprite knocks out. Base/unknown forms fall back to the passed
- *  portrait, then the idle pose. */
+/** The evolution path carries a higher resolution transparent render of the
+ *  same model, also used by owned pets that saved their original image URL. */
 function spriteSrc(visualId: string, portrait?: string): string {
     if (/-(r|l)$/.test(visualId)) return heroUrl(visualId);
     if (portrait) return portrait;
@@ -96,7 +92,7 @@ function spriteSrc(visualId: string, portrait?: string): string {
 }
 
 // ── Sprite load + flat-card knock-out ────────────────────────────────────────
-// The hero portraits center the creature on a flat light "card". We remove it
+// Some older custom portraits center the creature on a flat card. We remove it
 // with a BORDER flood-fill keyed to the sampled card color: starting only from
 // the image edges and matching against a FIXED seed color (never the moving
 // frontier), the fill can't gradient-walk through anti-aliasing into the

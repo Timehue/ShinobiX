@@ -1,6 +1,32 @@
 import type { PetVisualQualityConfig } from "./pet-visual-quality";
+import { isSoftwareWebGLRenderer } from "./pet-webgl-capability";
+export { isSoftwareWebGLRenderer };
 
 export type WarfrontCapabilityTier = "standard" | "eight-rig" | "constrained";
+
+// The lightweight path composites each atlas cell into a small light mask.
+// Keep both layers on the same pixel grid as the court so the mask can be
+// copied once without filtering a second time. Give small screens up to two
+// samples per CSS pixel within the cost of a 1366 × 816 desktop at 1.15x.
+export function warfrontCanvasDpr(width: number, height: number, deviceScale: number) {
+    const areaBudget = 1366 * 816 * 1.15 ** 2;
+    const cap = Math.sqrt(areaBudget / Math.max(1, width * height));
+    return Math.min(deviceScale || 1, 2, Math.max(1.15, cap));
+}
+
+export function warfrontActorRaster(x: number, footY: number, size: number, dpr: number) {
+    const span = size * dpr;
+    const margin = Math.ceil(span * .24);
+    const left = Math.round(x * dpr - span * .5) - margin;
+    const top = Math.round(footY * dpr - span * .82) - margin;
+    return {
+        span, left, top,
+        edge: Math.ceil(span) + 2 * margin,
+        // Keep sub-pixel motion inside the masked draw, even during a pan.
+        originX: x * dpr - left,
+        originY: footY * dpr - top,
+    };
+}
 
 // Recalibrate verdicts recorded before curtain scheduling was separated from rendering cost.
 export const WARFRONT_ROUTE_STORAGE_KEY = "kage:warfront-render-route:v3";
@@ -164,10 +190,6 @@ export type WarfrontCapabilityProbe = {
     viewportHeight: number;
     coarsePointer: boolean;
 };
-
-export function isSoftwareWebGLRenderer(rendererName: string): boolean {
-    return /swiftshader|llvmpipe|software raster|microsoft basic render|lavapipe/.test(rendererName.toLowerCase());
-}
 
 /**
  * Pick presentation cost from actual renderer/device evidence. This does not

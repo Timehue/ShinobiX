@@ -4,7 +4,7 @@ import { PET_CATALOG } from "../../../api/pet/_catalog";
 import { createShowdownSession, resolveShowdownRound, sealShowdownPet, showdownStateView, type ShowdownSession } from "../../../api/_pet-showdown/engine";
 import type { Pet } from "../../../api/_pet-sim/pet-types";
 import type { ShowdownCommand, ShowdownEvent, ShowdownFormat } from "../../../shared/pet-showdown-contract";
-import { buildMovePresentations, movePresentationKey, resolveMovePresentation, showdownTechniqueHitIds, techniquePhase } from "./showdown-move-presentation";
+import { buildMovePresentations, movePresentationKey, resolveMovePresentation, showdownFlight, showdownTechniqueHitIds, techniquePhase } from "./showdown-move-presentation";
 import { showdownActionTargetId, showdownContactEffectKind, showdownContactOutcome } from "./showdown-contact-vfx";
 import { showdownDodgeCues, showdownPresentationEvent } from "./showdown-playback";
 import { tacticsPreset } from '../../../shared/pet-tactics-roster';
@@ -39,6 +39,7 @@ test("all real move slots reach their assigned effects through live commands on 
     let actions = 0;
     const expectedMoveCount = Object.values(PET_CATALOG).reduce((count, template) =>
         count + showdownStateView(fixture(template.id)).player[0].moves.length, 0);
+    const flights = new Set<string>();
     const deliveries = new Set<string>();
     for (const template of Object.values(PET_CATALOG)) for (const format of ["1v1", "2v2", "3v3"] as const) for (const side of ["player", "enemy"] as const) {
         const base = fixture(template.id, format);
@@ -63,6 +64,16 @@ test("all real move slots reach their assigned effects through live commands on 
                 assert.deepEqual(showdownTechniqueHitIds(assigned, action), action.targets.filter(t => t.damage > 0).map(t => t.id));
             }
             const targetId = showdownActionTargetId(action);
+            const flight = showdownFlight(action, assigned);
+            if (action.delivery === "ranged" && action.moveKind !== "heal") {
+                assert.ok(flight, move.name);
+                flights.add(flight);
+                if (flight === "technique") assert.ok(assigned.hero, move.name);
+                if (assigned.area) assert.equal(flight, action.element === "Water" ? "technique" : "shot");
+                if (action.moveName === "Shock Sigil" && action.element === "Lightning" && !assigned.hero) {
+                    assert.equal(flight, "arc");
+                }
+            } else assert.equal(flight, null, move.name);
             assert.ok(targetId);
             assert.ok(action.targets.some(t => t.id === targetId && !t.splash), `${move.name}: normal contact must resolve to its aim`);
             if (assigned.hero) {
@@ -74,6 +85,7 @@ test("all real move slots reach their assigned effects through live commands on 
         }
     }
     assert.equal(actions, expectedMoveCount * 6);
+    assert.deepEqual([...flights].sort(), ["arc", "shot", "technique"]);
     assert.deepEqual([...deliveries].sort(), ["melee", "ranged", "self"]);
 });
 
@@ -172,7 +184,7 @@ test("real primary and splash dodge reactions attach to attack contact exactly o
 });
 
 test("every Frost Shatter is a ranged blizzard with its existing combat class", () => {
-    let count = 0;
+    const casters: string[] = [];
     for (const template of Object.values(PET_CATALOG)) {
         const session = fixture(template.id, "3v3");
         const actor = session.player[0];
@@ -185,9 +197,12 @@ test("every Frost Shatter is a ranged blizzard with its existing combat class", 
         assert.equal(recipe.hero, "storm");
         assert.equal(recipe.area, true);
         assert.deepEqual(showdownTechniqueHitIds(recipe, action), session.enemy.map(p => p.id));
-        count++;
+        assert.equal(template.element, "Water");
+        casters.push(template.id);
     }
-    assert.equal(count, 10);
+    // Check identities as well as delivery. The otter and heron retain
+    // the blizzard, and Cliff Swallow now casts it with the water family.
+    assert.deepEqual(casters.sort(), [1, 4, 8, 21, 30, 31, 32, 33, 37].map(id => "standard-" + id).sort());
 });
 
 test("all five elemental storms cover landed splash hits while excluding dodged and fully blocked victims", () => {

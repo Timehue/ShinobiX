@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { fieldPetFrame, petHeading } from "../lib/field-pet-motion";
+import { fieldPetContact, companionFrame, FIELD_PET_FRAMES, FIELD_PET_ROWS } from "../lib/field-pet-motion";
 import { fieldPetSheet, courtPetPose } from "../lib/field-pet";
 import { courtModel, type CourtPage } from "../lib/residence-model";
 import { usePlayerGaits, useWorldModelArtBase } from "../lib/sector-obstacles";
@@ -25,7 +25,7 @@ function starterSheets() {
 }
 const elements: Record<string, string> = { Water: "#36bbf2", Earth: "#a4775c", Lightning: "#ae93fe", Fire: "#fc5737", Wind: "#a2e7dc" };
 function Sprite({ starter, equipped, station, activity, pet, model: petModel }: { starter: StarterWorldModel; equipped?: PlayerModel; station?: Station; activity?: Choice; pet: string; model?: string }) {
-    const petFeet = useRef({ x: 58, y: 61, right: true, rear: false });
+    const petFeet = useRef({ x: 58, y: 61, heading: Math.PI / 4 });
     const petRef = useRef<HTMLSpanElement>(null);
     const drills = activity?.skill === "pet" || activity?.skill === "petTamer";
     const ref = useRef<HTMLCanvasElement>(null);
@@ -118,18 +118,20 @@ function Sprite({ starter, equipped, station, activity, pet, model: petModel }: 
                 const gap = Math.hypot(dx, dy / 1.5);
                 const moving = !still && gap > .001;
                 const step = moving ? Math.min(1, delta * .03 / gap) : 1;
-                const heading = moving ? petHeading(dx, dy / 1.5, at) : { right: !drills && at.right, rear: false };
-                petFeet.current = { x: at.x + dx * step, y: at.y + dy * step, ...heading };
+                const heading = moving ? Math.atan2(dx, dy / 1.5) : drills ? -Math.PI / 4 : at.heading;
+                petFeet.current = { x: at.x + dx * step, y: at.y + dy * step, heading };
                 companion.style.left = petFeet.current.x + "%";
                 companion.style.top = petFeet.current.y + "%";
                 const catchBall = action === "pet" && pose?.frame === 7;
                 const jump = drills && !moving && pose && (catchBall || pose.frame === 3 || pose.frame === 6) ? pose : null;
                 const arc = jump ? Math.sin(Math.PI * jump.phase) : 0;
-                const cell = fieldPetFrame(petModel ?? "", clock, moving || arc > .1, heading.rear);
-                const lift = jump ? arc * (catchBall ? 36 : 12) : cell.lift * 100;
+                const motion = arc > .1 ? "run" : moving ? "walk" : "idle";
+                const cell = companionFrame(petModel ?? "", clock, motion, heading);
+                const lift = arc * (catchBall ? 36 : 12);
                 companion.style.translate = (catchBall ? -13 * arc : 0) + "% " + (-lift) + "%";
-                companion.style.transform = "translate(-50%, -96%) scaleX(" + (heading.right ? -1 : 1) + ")";
-                animal.style.transform = `translate(${-25 * cell.column}%, ${-25 * cell.row}%)`;
+                const pivot = fieldPetContact(petModel ?? "", heading);
+                companion.style.transform = `translate(${-100 * pivot.x}%, ${-100 * pivot.y}%)`;
+                animal.style.transform = `translate(${-100 * cell.column / FIELD_PET_FRAMES}%, ${-100 * cell.row / FIELD_PET_ROWS}%)`;
             }
             const page = action ? practicePage.current : travel.current;
             if (action && !page) sheet(prefix + "reactions");

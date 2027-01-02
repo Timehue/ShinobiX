@@ -151,3 +151,11 @@ body.pet-combat-active {
   touch-action: none;
 }
 
+/* Cover the field while the drawing buffer catches up with the new
+   viewport on the first frame after choosing or receiving orders. */
+.showdown-scene-viewport canvas {
+  min-height: 100%;
+  max-height: 100%;
+  object-fit: cover;
+}
+

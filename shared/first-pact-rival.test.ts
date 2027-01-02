@@ -15,7 +15,7 @@ test('Fen answers each starter with the element that beats it', () => {
 
 test('Fen brings the written team to every bout, for every element', () => {
     const first: Record<FieldElement, [string, string]> = {
-        Fire: ['Red Fox', 'Crimson Fox'], Wind: ['Forest Hawk', 'Sky Falcon'], Lightning: ['Tiny Wolf', 'Young Direwolf'],
+        Fire: ['Red Fox', 'Crimson Fox'], Wind: ['Forest Hawk', 'Cyclone Harrier'], Lightning: ['Spark Shrew', 'Volt Polecat'],
         Earth: ['Rock Badger', 'Granite Badger'], Water: ['River Otter', 'Tide Otter'],
     };
     for (const element of ELEMENTS) {
