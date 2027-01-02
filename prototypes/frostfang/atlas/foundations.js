@@ -3,17 +3,19 @@
 const crowns=new Set(['pine','maple','apple','greenery','wisteria','cedars','shelter-fir',
   'lower-pine','snow-larch','shelf-firs','ledge-pine'])
 const homes=new Set(['halls','homes','house','merchant-home','inkshop','woodland',
-  'dyer','teahouse','arcade','tower','signal-tower','gables','sled-shed','saltworker','rigger'])
+  'dyer','teahouse','arcade','tower','turret','signal-tower','gables','sled-shed','saltworker','rigger'])
 const furniture={
   // Half width, depth behind the foot line, plinth height, lateral offset.
   // All four are fractions of the unmirrored art.
+  'shelter-fir':[.302,.14,.19],'snow-larch':[.303,.14,.19],
+  'shelf-firs':[.29,.14,.2],'ledge-pine':[.29,.14,.2],'lower-pine':[.285,.17,.21,.125],
   'fish-cart':[.42,.38,.21],sled:[.43,.33,.18],bench:[.4,.3,.22],
   kettle:[.435,.33,.18],nets:[.4,.38,.2],rigs:[.39,.39,.21],crates:[.43,.57,.2],
-  'rime-outcrop':[.43,.49,.29],lotus:[.45,.47,.22],peonies:[.38,.35,.22],
+  'rime-outcrop':[.43,.49,.29],lotus:[.45,.47,.22],turret:[.31,.17,.09],peonies:[.38,.35,.22],
   caravan:[.43,.41,.29],wagon:[.42,.39,.27],flowers:[.48,.18,.12],
   silk:[.405,.38,.23],citrus:[.405,.39,.24],masks:[.37,.35,.19],
   'sun-lantern':[.235,.125,.18],lamp:[.305,.132,.18,.135],standard:[.452,.112,.19],
-  'royal-guard':[.22,.1,.1],pylon:[.402,.137,.14,.023],banner:[.165,.13,.13],
+  'royal-guard':[.22,.1,.1],stormCoil:[.418,.148,.15],dockCoil:[.38,.148,.15],banner:[.165,.13,.13],
   pine:[.19,.124,.22,-.19],cedars:[.34,.142,.23,-.027],greenery:[.215,.138,.22,-.053],
   wisteria:[.27,.149,.22,-.045],apple:[.185,.14,.23,-.062],maple:[.232,.133,.22,-.068],
   register:[.4,.22,.15],sight:[.405,.29,.2],falcon:[.37,.27,.18],joiner:[.42,.34,.18]
@@ -44,8 +46,8 @@ export function foundation(item){
 // a public lane. Clipped corners let the toe of a diagonal stride pass.
 const portals={
   // Inner and outer edges of the piers, measured from the center of the gate.
-  frostfang:[.094,.255,.024],central:[.154,.445],'ashen-leaf':[.19,.47],
-  moonshadow:[.18,.46],stormveil:[.205,.46]
+  frostfang:[.054,.48],central:[.154,.445],'ashen-leaf':[.19,.47],
+  moonshadow:[.18,.46],stormveil:[.172,.48]
 }
 export function gatePiers({x,w},place){
   const [inner,outer,shift=0]=portals[place]??portals.central

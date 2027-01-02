@@ -1,15 +1,26 @@
 import {banks,plan,vista} from './layout.js'
 
-// At each bridge allow for the rise of the deck between the red rails.
-// Outside those three spans, the walking limit follows the stone coping.
+// Follow the outside of each fitted stone edge. The openings between
+// the two rows of lights are part of the street, level with both quays.
 export const quays=[
-  [100,504,675],[149,500,685],[178,512,719],[212,532,781],
-  [264,544,775],[303,593,811],[342,593,905],[386,563,956],
-  [441,548,969],[497,552,954],[547,602,903],[587,629,896],
-  [653,646,914],[693,681,983],[735,734,1028],[797,764,1059],
-  [844,764,1052],[887,737,1037],[925,703,1003],
+  [100,521,658],[135,519,677],[160,528,701],[188,555,740],[198,559,753],
+  [252,559,753],[270,583,756],[289,605,774],[315,619,804],[343,634,858],
+  [364,624,902],[395,602,928],[424,589,939],[448,585,939],[469,588,936],
+  [491,596,925],[518,611,904],[542,634,885],[556,649,878],[608,649,878],
+  [627,665,870],[645,677,870],[670,697,883],[695,732,929],[712,757,967],
+  [728,773,984],[757,797,997],[775,805,1007],[837,805,1007],
+  [862,812,1005],[891,806,999],[914,788,982],[930,764,974]
 ]
-export const crossings=[[652,217,88],[762,575,91],[905,800,94]]
+export const crossings=[
+  {x:656,y:225,r:97,half:27,rise:14,light:41},
+  {x:763.5,y:582,r:114.5,half:26,rise:13,light:35},
+  {x:906,y:806,r:101,half:31,rise:14,light:49}
+]
+
+export function deckY(span,x){
+  const d=(x-span.x)/(span.r-11)
+  return span.y-span.rise*Math.max(0,1-d*d)
+}
 const whisper=vista('Whisper Market',517,521,[503,434],[479,392],[479,449,128,123],4,
   'One lamp burns at Nyx’s stall. A brass token waits beneath a fox mask.','mask')
 const listening=vista('Listening House',992,508,[984,400],[972,455],[1029,413,131,143],4,
@@ -23,16 +34,15 @@ const reflection={name:'Dye Canal',hit:(x,y)=>Math.hypot(x-749,y-413)<142,x:761,
 export const moonshadow=plan({
   gazetteer:{key:'moonshadow',title:'Moonshadow Village',subtitle:'The Dye Canal',principal:'town-hall',
     exit:'Moon Gate',outsideName:'Moonshadow Gates',color:'#efd2ff'},
-  size:[1536,1024],scale:1.15,start:[457,769],entrance:[459,781],gate:[458,980,208,184],wall:887,
+  size:[1536,1024],scale:1.15,start:[457,769],entrance:[459,781],gate:[458,998,237,206],wall:887,
   walk:'Cross the dye canal',caption:'Follow the lanterns from Nyx’s market to the Listening House across the water.',
   land(x,y) {
     if(x<98 || x>1438 || y<134)return false
-    for(const [cx,cy,r] of crossings) {
-      const rise=Math.max(0,1-((x-cx)/r)**2)*11
-      if(Math.abs(x-cx)<r+78 && Math.abs(y-(cy+9-rise))<11)return true
+    for(const span of crossings){
+      if(Math.abs(x-span.x)<=span.r+13&&Math.abs(y-deckY(span,x))<span.half-4)return true
     }
     const [l,r]=banks(quays,y)
-    return x<l-5 || x>r+5
+    return x<l-3 || x>r+3
   },
   area(x,y) {
     if(y>850 && x<707)return 'Moon Gate'
@@ -61,8 +71,8 @@ export const moonshadow=plan({
   },
   decor:[
     ['dyer',407,343,72,67],['dyer',1166,364,78,72,true],['sight',485,496,118,105],['booth',483,307,58,79],['booth',984,479,50,75],
-    ['wisteria',286,247,88,88],['wisteria',784,228,91,100],['merchant-home',840,192,99,106],
-    ['lamp',508,257,30,52],['lamp',792,290,30,53],['wisteria',1102,250,102,101],
+    ['wisteria',286,247,88,88],['wisteria',783,176,84,93],['merchant-home',840,192,99,106],
+    ['lamp',508,257,30,52],['lamp',911,253,30,53],['wisteria',1102,250,102,101],
     ['wisteria',103,500,101,102],['merchant-home',192,361,87,91],['inkshop',309,364,119,84],
     ['wisteria',424,376,110,109,true],['lamp',275,476,30,50],['masks',516,390,75,82],
     ['merchant-home',1379,373,89,94],['wisteria',1173,480,94,96],['lamp',1421,522,32,55],

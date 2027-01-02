@@ -56,6 +56,20 @@ export function racePoint(progress,lane,out={}){
   return out
 }
 
+export const finish=1.955
+export const startLine=racePoint(finish,.5).x
+
+// The terrace is level. Only the flights up to the spectators and the
+// Exchange change the contact height of a stride.
+export function stairTread(x,y){
+  if(y>=335&&y<456&&Math.abs(x-770)<66)return (456-y)*21/121
+  if(x>252&&x<418){
+    const d=858-(x-252)*.14-y
+    if(d>0&&d<36)return d*5/36
+  }
+  return 0
+}
+
 export function onCourse(x,y){
   const dx=x<left?left-x:x>right?x-right:0
   return (dx/152)**2+((y-177)/74)**2<=1
@@ -66,11 +80,9 @@ export function onCourse(x,y){
 function inside(u,v){
   const x=u/scale,y=v/scale
   if(y<292||y>973)return false
-  if(y<331)return Math.abs(x-770)<128
-  if(y<456)return Math.abs(x-770)<31+(y-331)*.22
+  if(y<333)return Math.abs(x-770)<128
+  if(y<456)return Math.abs(x-770)<36+27*((y-333)/123)**2
   if(y<502)return Math.abs(x-773)<89-(y-456)*.35
-  const dx=x-777,dy=y-603
-  if((dx/93)**2+(dy/51)**2<1)return false
   if(y<=635){
     if(x>705-65*Math.max(0,(y-502)/133)&&x<839+89*Math.max(0,(y-502)/133))return true
     const west=511+Math.abs(x-480)*.4

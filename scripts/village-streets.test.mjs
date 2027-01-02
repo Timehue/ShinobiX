@@ -6,13 +6,15 @@ import {residents} from '../prototypes/frostfang/atlas/routines.js'
 import {drawCell,drawPlayer,poseCache} from '../prototypes/frostfang/atlas/actor-sheet.js'
 import {foundation} from '../prototypes/frostfang/atlas/foundations.js'
 import {behind,opaque,project} from '../prototypes/frostfang/atlas/projection.js'
+import {crossings,deckY,quays} from '../prototypes/frostfang/atlas/moonshadow.js'
 import {groundAt} from '../prototypes/frostfang/atlas/surface.js'
 import {clearance,middle,spans} from '../prototypes/frostfang/atlas/frost-bridges.js'
+import {north,south,plaza,highCourt} from '../prototypes/frostfang/atlas/snow-banks.mjs'
 import {anvils,reach} from '../prototypes/frostfang/atlas/poses.js'
 import {places} from '../prototypes/frostfang/atlas/places.js'
 import {festivalPlan,streetPlans} from '../prototypes/frostfang/atlas/routes.mjs'
 import {plan,traveler} from '../prototypes/frostfang/atlas/inside/floor.js'
-import {festival,approachBooth,onCourse} from '../prototypes/frostfang/atlas/sunscar-grounds.js'
+import {festival,approachBooth,onCourse,stairTread} from '../prototypes/frostfang/atlas/sunscar-grounds.js'
 import {exhibition,finish} from '../prototypes/frostfang/atlas/sunscar-race.js'
 import {fileURLToPath} from 'node:url'
 import sharp from 'sharp'
@@ -37,18 +39,19 @@ function walk(nav,from,to,label) {
 // These are landmarks someone can actually walk up to. Check the emitted
 // mask after packing as well as the approach on either side of the object.
 const fixtures={
-  frostfang:[[599,525],[366,517],[696,682],[280,538],[943,529],[1279,522],[696,310],[825,310]],
-  central:[[528,466],[528,706],[875,459],[940,735],[461,732]],
-  'ashen-leaf':[[189,427],[268,452],[654,537],[721,556],[626,546],[1156,491]],
-  stormveil:[[320,730],[183,444],[256,428],[745,698],[839,107],[599,266]],
-  moonshadow:[[560,247],[859,603],[1009,829],[965,707],[800,309],[903,366]],
+  frostfang:[[604,538],[375,534],[696,682],[280,538],[937,538],[1283,536],[696,310],[825,310],
+    [641,356],[625,429],[671,454],[687,457],[835,457],[862,450],[713,747],[815,860]],
+  central:[[528,466],[528,706],[875,459],[940,735],[461,732],[590,405],[812,405],[526,772],[877,768]],
+  'ashen-leaf':[[174,426],[222,478],[672,485],[748,544],[1208,483],[1260,538]],
+  stormveil:[[213,521],[260,514],[290,331],[465,261],[320,730],[183,444],[256,428],[745,698],[839,107],[599,266]],
+  moonshadow:[[559,198],[753,198],[649,556],[878,556],[805,775],[1007,775],[560,247],[859,603],[1009,829],[965,707],[800,309],[903,366]],
   sunscar:[[251,855],[1141,824],[684,714],[902,710],[1064,629],[777,603],[943,919],
     [1055,524],[1331,517],[1100,819],[1308,831],[440,820]]
 }
 const behindFixtures={
   frostfang:[[581,503,615,503],[270,503,346,503],[694,490,829,490],[1265,508,1300,510]],
   central:[[480,660,561,660],[841,659,918,659],[647,482,754,413]],
-  'ashen-leaf':[[219,414,163,491],[753,459,672,560],[1200,471,1276,555]],
+  'ashen-leaf':[[198,394,198,494],[710,458,710,565],[1234,467,1234,551]],
   stormveil:[[277,464,439,464],[306,311,443,270],[845,727,843,563]],
   moonshadow:[[495,225,798,225],[606,584,917,584],[745,810,1061,810]],
   sunscar:[[726,715,824,696],[763,459,769,305],[734,797,734,942]]
@@ -83,6 +86,30 @@ function customers(layout,nav){
   assert.equal(returned.size,visitors.length,layout.key+' customer stalled')
 }
 
+function checkBorder(nav,scale,points){
+  for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1],[u,v]=points[i]
+    const n=Math.ceil(Math.hypot(x-u,y-v)*scale)
+    for(let j=0;j<=n;j++){
+      const a=x+(u-x)*j/n,b=y+(v-y)*j/n
+      assert.ok(!nav.open(a*scale,b*scale),'gap in raised edge at '+[a,b])
+    }
+  }
+}
+
+// Routes are measured on the finished paving. A successful detour through
+// the rest of town does not prove that this particular landing is open.
+function checkLane(nav,key,scale,points){
+  const lane=points.map(([x,y])=>({x:x*scale,y:y*scale}))
+  for(let i=1;i<lane.length;i++){
+    const a=lane[i-1],b=lane[i]
+    const label=key+' landing '+points[i-1]+' to '+points[i]
+    assert.ok(nav.clear(a,b)&&nav.clear(b,a),label)
+    walk(nav,a,b,label)
+    walk(nav,b,a,label)
+  }
+}
+
 function checkGround(map,nav,town){
   const {key,scale}=map
   for(const [x,y] of fixtures[key]){
@@ -111,13 +138,87 @@ function checkGround(map,nav,town){
   for(const [x,y] of town.posts)
     assert.ok(!nav.open(x*scale,y*scale),key+' open lamp or pole '+[x,y])
   if(key==='frostfang'){
-    for(const [name,n] of Object.entries({upright:14,stoneLamp:4}))
-      assert.equal(town.uprights.filter(item=>item.key===name).length,n,name)
+    for(const x of [704,817])assert.ok(!nav.open(x*scale,294*scale),'open stair lamp')
+    assert.equal([...north,...south].flat().filter(([, ,socket])=>socket).length,14)
+    for(const line of [...north,...south,...plaza,...highCourt])checkBorder(nav,scale,line)
+  }
+  if(key==='central'){
+    for(const lane of [
+      [[701,956],[701,388]],[[627,507],[627,390]],[[775,507],[775,390]],
+      [[452,660],[939,660]],[[448,818],[947,818]],[[490,391],[911,391]]
+    ])checkLane(nav,key,scale,lane)
+    for(const sign of [-1,1]){
+      const x=d=>701+sign*d
+      for(const line of [
+        [[559,457],[175,457],[163,453],[131,431],[106,414]],
+        [[174,693],[174,778]],[[210,739],[237,739]]
+      ])checkBorder(nav,scale,line.map(([d,y])=>[x(d),y]))
+    }
+    const surface=y=>groundAt(map,{x:701*scale,y:y*scale}).surface
+    assert.equal(surface(608),'stone')
+    assert.equal(surface(449),'stairs')
+  }
+  if(key==='stormveil'){
+    for(const line of [
+      [[269,305],[313,303],[352,294],[381,285],[405,274],[433,257],[446,242],[462,216]],
+      [[279,465],[372,467],[445,465]],
+      [[234,478],[237,518],[252,553],[291,607],[321,654],[306,672],[296,676],[301,718]],
+      [[748,231],[745,254],[705,352],[706,366]],
+      [[1274,241],[1273,256],[1241,354],[1239,374]],
+      [[850,575],[850,709]]
+    ])checkLane(nav,key,scale,line)
+    for(const edge of [
+      [[285,290],[320,286],[356,278],[383,268],[405,257],[415,247]],
+      [[290,321],[330,314],[368,305],[402,293],[433,278],[457,267]],
+      [[299,454],[434,452]],[[287,480],[435,480]],
+      [[213,521],[225,552],[243,579],[265,610],[292,657]],
+      [[260,514],[280,552],[306,593],[331,628],[350,651]],
+      [[699,250],[664,349]],[[784,250],[750,350]],[[1234,253],[1197,350]],
+      [[1316,258],[1291,354]],[[770,592],[744,697]],[[930,592],[960,697]]
+    ])checkBorder(nav,scale,edge)
+  }
+  if(key==='ashen-leaf'){
+    for(const [x,t,b,r] of [[198,426,475,24],[710,480,545,38],[1234,484,535,26]]){
+      for(const side of [-1,1]){
+        checkBorder(nav,scale,[[x+side*r,t],[x+side*r,b]])
+        const inner=x+side*(r-13)
+        checkLane(nav,key,scale,[[inner,t-9],[inner,b+11]])
+      }
+    }
+    checkLane(nav,key,scale,[[510,338],[510,304]])
+    checkLane(nav,key,scale,[[758,887],[758,990]])
+  }
+  if(key==='moonshadow'){
+    for(const line of [
+      [[502,223],[559,225],[601,216],[656,211],[698,214],[753,225],[791,225]],
+      [[576,583],[649,582],[710,573],[763,569],[818,573],[878,582],[926,584]],
+      [[736,809],[805,806],[856,796],[906,792],[956,796],[1007,806],[1073,805]],
+      [[458,864],[458,997]]
+    ])checkLane(nav,key,scale,line)
+    for(const span of crossings){
+      for(const side of [-1,1]){
+        const rail=[],lane=[]
+        for(let n=-8;n<=8;n++){
+          const x=span.x+(span.r-11)*n/8
+          const y=deckY(span,x)
+          rail.push([x,y+span.half*side])
+          lane.push([x,y+9*side])
+        }
+        checkBorder(nav,scale,rail)
+        checkLane(nav,key,scale,lane)
+      }
+    }
+    for(const side of [1,2]){
+      for(let i=1;i<quays.length;i++){
+        const a=quays[i-1],b=quays[i]
+        if(![198,556,775].includes(a[0]))checkBorder(nav,scale,[[a[side],a[0]],[b[side],b[0]]])
+      }
+    }
   }
   for(const item of town.uprights){
     const {center}=foundation(item)
     assert.equal(center,item.root,key+' shifted upright')
-    const back=key==='central'?25:item.key==='stoneLamp'?12:key==='frostfang'?5:2
+    const back=key==='central'?25:2
     assert.ok(!nav.open(center,item.y-back*scale),key+' open post or plinth '+[item.root,item.y])
   }
   if(anvils[key]){
@@ -133,7 +234,30 @@ function checkGround(map,nav,town){
     const ground=groundAt(map,{x,y})
     assert.ok(!nav.open(x,y)&&!ground.bridge&&!ground.step&&ground.surface!=='water',key+' counter '+[x,y])
   }
-  if(key==='sunscar')return
+  if(key==='sunscar'){
+    for(const lane of [
+      [[769,301],[769,531]],[[745,465],[748,340]],[[790,343],[790,471]],
+      [[688,568],[688,606]],[[699,568],[699,606]],
+      [[654,302],[888,302]],[[301,853],[301,810]],[[736,736],[736,952]],
+      [[490,540],[582,567],[657,606],[711,646],[730,668],[765,668]],
+      [[780,669],[820,669],[873,621],[951,590],[1134,551],[1221,543]],
+      [[771,522],[713,545],[695,574],[689,599],[695,640],[736,660],[780,669]],
+      [[778,521],[830,539],[857,559],[884,599],[852,650],[816,669],[780,669]],
+      [[458,851],[684,851]],[[787,852],[1198,852]]
+    ])checkLane(nav,key,scale,lane)
+    for(const edge of [
+      [[620,317],[650,326],[698,330],[729,333],[731,387],[727,411],[706,453]],
+      [[920,317],[890,326],[842,330],[811,333],[809,387],[813,411],[834,453]],
+      [[710,588],[732,579],[732,564],[778,558],[829,565],[826,580],[848,589],[848,601],
+        [830,612],[833,631],[802,630],[778,646],[754,629],[722,629],[728,610],[710,599],[710,588]],
+      [[693,487],[701,518],[683,546],[668,567]],[[851,482],[844,510],[867,545],[902,574]]
+    ])checkBorder(nav,scale,edge)
+    assert.equal(stairTread(770,308),0)
+    assert.ok(stairTread(770,370)>stairTread(770,418))
+    assert.ok(stairTread(302,826)>0)
+    assert.equal(stairTread(744,789),0)
+    return
+  }
   for(const item of map.scenery()){
     const {center}=foundation(item)
     if(item.arch)continue

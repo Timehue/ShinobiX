@@ -1,11 +1,14 @@
+import {crossings} from './moonshadow.js'
 import {drawCell} from './actor-sheet.js'
-import {clamp,glint,leaf,line,mist,seeds,wrap} from './weather-paint.js'
+import {clamp,glint,line,mist,seeds,wrap} from './weather-paint.js'
 const {sin,cos,PI}=Math
-const lamps=[[562,204],[747,198],[664,558],[858,562],[808,782],[1008,782],
-  [928,395],[779,272],[665,113],[578,422],[939,665],[222,58],[887,53],[1194,57]]
+const lamps=[[928,395],[775,276],[667,111],[618,295],[699,656],[942,656],
+  [808,885],[1001,885],[222,58],[887,53],[1194,57]]
+for(const {x,y,r,half,light} of crossings)for(const side of [-1,1])for(const bank of [-1,1]){
+  lamps.push([x+side*r,y+bank*half-light*.41,18])
+}
 const fog=[[218,556],[528,577],[810,575],[1086,544],[1287,550],[1228,785],[910,812],
   [687,818],[423,800],[175,783],[402,406],[1054,309],[1400,352],[486,259],[756,228]]
-const reeds=[[106,651],[327,362],[552,419],[733,847],[1005,609],[1181,483],[1398,736]]
 const roofs=[[85,38,211,38],[764,16,938,16],[1198,21,1332,21]]
 function silhouette(source){
   if(!source)return
@@ -22,28 +25,10 @@ export function dyeCanal(c,scene,brush,ground,images){
   const shadow=scene.lowMotion?null:silhouette(images['patrol-walk'])
   function back(){
     const t=scene.seconds
-    for(const [x,y] of lamps){
+    for(const [x,y,r=26] of lamps){
       if(!visible(x,y,67))continue
-      pool(x,y,36,38,'rgba(226,141,255,'+(.23+.29*w.lamps)+')')
-      pool(x,y,14,19,'#fff7fd61')
-    }
-    for(const [x,y] of reeds){
-      if(!visible(x,y,85))continue
-      c.save()
-      c.translate(x,y)
-      for(let i=0;i<5;i++){
-        const vx=sin(i*13)*22+w.wind*3*cos(t*1.51+x+i)
-        const h=46+i*6.7
-        line(c,0,0,vx,-h,1.41,'#222c40')
-        for(let j=2;j<6;j++){
-          const u=vx*j/6,v=-h*j/6
-          line(c,u-1,v,u+1,v,.93,'#b6b48f')
-          const f=sin(i*5+j)+w.wind*.39
-          leaf(c,u+f*6,v-4,8,f*.6-.3,'#345568')
-          leaf(c,u-4,v-7,6,-1.64+f*.4,'#53818b')
-        }
-      }
-      c.restore()
+      pool(x,y,r,r*1.1,'rgba(226,141,255,'+(.23+.29*w.lamps)+')')
+      pool(x,y,r*.5,r*.7,'#fff7fd61')
     }
     if(visible(750,422,218)){
       pool(749,390,108,105,'rgba(181,208,255,'+(.15+w.night*.27)+')')

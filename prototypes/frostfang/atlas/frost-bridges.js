@@ -29,57 +29,6 @@ export function bridgeAt(x,y,inset=0){
   }
 }
 
-// Pack both complete spans beside the other street textures. Pad their
-// contact shadows at full detail once. Keeping each railing, post and deck
-// on the same quad prevents their joints drifting when the camera moves.
-export const gutter=47
-export function bridgeTiles(c,images,top){
-  const {width,height}=c.canvas
-  const tiles={}
-  let left=0
-  for(const span of spans){
-    const {key}=span
-    if(tiles[key])continue
-    const image=images[key]
-    const w=image.width+2*gutter,h=image.height+2*gutter
-    c.save()
-    c.beginPath()
-    c.rect(left,top,w,h)
-    c.clip()
-    c.translate(left+gutter,top+gutter)
-    c.scale(image.width/span.w,image.height/span.h)
-    c.translate(span.w/2,-span.y)
-    const main=key==='lanternBridge'
-    // The first and last few courses of dressed stone are let into
-    // the path. Soften the joint into the more distant road texture.
-    for(const [v,r] of main?[[501,72],[681,91]]:[[522,44],[663,48]]){
-      c.save()
-      c.beginPath()
-      c.rect(-r,v-r/3,2*r,2*r/3)
-      c.clip()
-      c.globalAlpha=.95
-      c.drawImage(images.landing,-r,v-r/3,2*r,2*r/3)
-      c.globalCompositeOperation='destination-in'
-      const fade=c.createLinearGradient(0,v-r/6,0,v+r/6)
-      fade.addColorStop(0,'#fff0')
-      fade.addColorStop(.42,'#fff')
-      fade.addColorStop(.61,'#fff')
-      fade.addColorStop(1,'#fff0')
-      c.fillStyle=fade
-      c.fillRect(-r,v-r/3,2*r,2*r/3)
-      c.restore()
-    }
-    c.shadowColor='#141227a8'
-    c.shadowBlur=6
-    c.shadowOffsetY=1
-    c.drawImage(image,-span.w/2,span.y,span.w,span.h)
-    c.restore()
-    tiles[key]=[(left+1)/width,(top+1)/height,(w-2)/width,(h-2)/height]
-    left+=w
-  }
-  return spans.map(span=>{
-    const {x,y,w,h,dx,key}=span
-    const u=(gutter-1)/images[key].width,v=(gutter-1)/images[key].height
-    return {tile:tiles[key],x:x-w*(.5+u)-dx*v,y:y-h*v,w:w*(1+2*u),h:h*(1+2*v),dx:dx*(1+2*v)}
-  })
-}
+// The five treads flare out at the plaza. Keep the open width in step
+// with the masonry cheek walls rather than the old narrow path.
+export const courtWidth=y=>46+Math.max(0,Math.min(19,(y-300)*.58))

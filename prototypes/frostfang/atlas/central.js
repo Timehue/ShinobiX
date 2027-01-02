@@ -20,10 +20,9 @@ export const central=plan({
   // The great staircase is the only route across the palace terrace wall.
   land(x,y) {
     if(y<211 || x<119 || x>1280)return false
-    if(y>431 && y<474 && Math.abs(x-701)>148+(y-431)*.52)return false
-    // The stone dais starts at the lions' paws. Their heads stand well
-    // above the cross street, which stays open behind the statues.
-    if(y>679 && y<797 && Math.abs(x-701)>130 && Math.abs(x-701)<(y<698?223:268))return false
+    // Free passage behind the lions and on the upper landing. The
+    // curved cheeks and the two plinths are fitted to the finished art.
+    if(y>431&&y<476&&Math.abs(x-701)>165)return false
     return true
   },
   area(x,y) {
@@ -54,29 +53,31 @@ export const central=plan({
     ['maple',330,342,94,91],['maple',1077,345,98,98,true],
     ['standard',561,378,27,91,true],['standard',841,378,27,91],
     ['peonies',338,365,47,40],['peonies',1073,365,47,40,true],
-    ['sun-lantern',590,429,38,63],['sun-lantern',812,429,38,63,true],
+    ['sun-lantern',590,406,38,63],['sun-lantern',812,406,38,63,true],
     ['tower',152,560,76,144],['maple',361,607,79,74],
     ['tower',1262,557,72,139],['maple',1048,591,67,77,true],
     ['house',187,806,116,133],['teahouse',1237,796,122,120],
     ['standard',179,656,23,76],['standard',1228,656,23,76,true],
-    ['lotus',521,788,101,63],['lotus',881,788,101,63,true],
+    ['lotus',525,790,101,63],['lotus',877,790,101,63,true],
+    ['sun-lantern',464,735,36,62],['sun-lantern',938,735,36,62,true],
     ['standard',597,630,25,84,true],['standard',805,630,25,84],
-    ['peonies',480,805,46,39],['peonies',922,805,46,39,true],
+    ['peonies',460,786,42,36],['peonies',942,786,42,36,true],
     ['silk',261,884,91,87],['citrus',492,896,83,74],
-    ['sun-lantern',207,847,33,55],['sun-lantern',551,869,35,58,true],
+    ['sun-lantern',207,847,33,55],['sun-lantern',546,834,35,58,true],
     ['caravan',1206,887,96,70,true],['sun-lantern',1056,863,36,60],
     ['peonies',291,639,44,37],['peonies',1111,640,44,37,true],
     ['teahouse',207,955,108,95],['wagon',354,951,104,87,true],['arcade',423,976,105,104],
     ['maple',138,959,122,111],['maple',274,967,63,65],['falcon',1030,964,76,86],
     ['arcade',1104,992,112,118],['house',1227,994,92,106],['maple',1271,978,84,91],
-    ['tower',563,1019,81,157],['tower',839,1019,81,157],['standard',606,940,27,90,true],['standard',796,940,27,90],
+    ['turret',549,1035,129,162],['turret',853,1035,129,162,true],
+    ['standard',606,929,27,90],['standard',796,929,27,90,true],
   ],
   views:[lions,stairs],pauses:[bazaar],
   tour:[[578,832],[466,829],'Silk Row',[421,849],[467,822],[626,817],'Lion Court',
     [735,651],[839,587],[688,569],[678,512],'Gold Steps','celestial-tower'],
   locals:[
     // Each pair faces inward on the processional route.
-    ...[[625,889],[606,530],[650,405]].flatMap(([x,y])=>[
+    ...[[625,851],[606,530],[650,405]].flatMap(([x,y])=>[
       ['royal-guard',x,y,1],['royal-guard',1402-x,y,1,true]
     ]),
     ['patrol',540,390,1],['patrol',859,390,1,true],

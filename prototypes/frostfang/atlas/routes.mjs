@@ -3,7 +3,7 @@
 import {navigation} from '../path.js'
 import {fitStreet} from './street-fixtures.mjs'
 import {groundAt} from './surface.js'
-import {bridgeAt} from './frost-bridges.js'
+import {bridgeAt,courtWidth} from './frost-bridges.js'
 import {plan} from './inside/floor.js'
 import {outskirts} from './places.js'
 import {deliveryRoute,rounds} from './life.js'
@@ -69,8 +69,15 @@ export function streetPlans(key,map,depth=false){
   if(depth&&key==='frostfang'){
     // Use the whole deck between the curved rails, leaving space for a
     // boot. The original quay still bounds the walking area on each bank.
-    grid.inside=(x,y)=>y>530*map.scale&&y<662*map.scale?
-      !!bridgeAt(x/map.scale,y/map.scale,6):map.inside(x,y)
+    grid.inside=(x,y)=>{
+      const u=x/map.scale,v=y/map.scale
+      if(v>530&&v<662)return !!bridgeAt(u,v,6)
+      if(v>280&&v<329&&u>592&&u<930){
+        // The top landing ends at the stone, leaving room to turn around.
+        return v<290||Math.abs(u-760.5)>72||Math.abs(u-760.5)<courtWidth(v)-4
+      }
+      return map.inside(x,y)
+    }
   }
   const nav=navigation(map.scenery(),grid)
   const fixtures=depth&&fitStreet(nav,map)

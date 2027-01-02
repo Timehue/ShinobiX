@@ -1,14 +1,7 @@
 import {line,mist,seeds,wrap} from './weather-paint.js'
 const {cos,sin,PI}=Math
-const cables=[
-  [441,230,526,252,14],[526,252,599,257,17],[599,257,689,239,17],[814,239,898,254,14],
-  [898,254,990,259,18],[990,259,1070,263,14],[1070,263,1145,261,11],[1145,261,1229,242,12],
-  [484,551,519,557,7],[519,557,590,567,19],[590,567,655,577,14],[655,577,732,580,16],
-  [965,580,1018,573,12],[1018,573,1106,575,17],[1106,575,1182,562,13],
-  [306,294,430,252,9],[300,441,415,447,9]
-]
 const lanterns=[[440,349],[663,316],[754,312],[1199,318],[1291,317],[591,561],[734,570],[965,573],[1184,556],
-  [1383,522],[742,673],[958,666],[694,939],[988,940],[295,412],[115,451],[258,239],[403,205]]
+  [1383,522],[742,673],[958,666],[694,939],[988,940],[298,413],[115,451],[262,250],[403,205],[434,429],[290,300],[465,219],[424,501]]
 function pennant(c,x,y,flip,t,wind,scale){
   c.save();c.translate(x,y);c.scale(scale*(flip?-1:1),scale)
   const dy=sin(t*3.5+x)*wind*2
@@ -23,14 +16,6 @@ export function tempest(c,scene,brush){
   const {weather:w}=scene,{visible,pool,oval}=brush
   function back(){
     const t=w.time
-    for(const [x,y,u,v,sag] of cables){
-      if(!visible(x,y,151))continue
-      const wave=1.3*sin(t*2.1+x)+w.gust*2.6
-      c.beginPath();c.moveTo(x,y)
-      c.quadraticCurveTo((x+u)/2+wave,(y+v)/2+2*sag+wave,u,v)
-      c.strokeStyle='#241a1cbd';c.lineWidth=2;c.stroke()
-      c.strokeStyle='#edb46dbe';c.lineWidth=.68;c.stroke()
-    }
     for(const [x,y] of lanterns){
       if(!visible(x,y,47))continue
       pool(x,y,18,24,'#ffad498e')

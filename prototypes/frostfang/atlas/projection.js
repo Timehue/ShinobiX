@@ -10,7 +10,7 @@ export function elevation(item,base){
     return item.id?1.128:1.098
   }
   if(base.tree)return 1.073
-  if(['standard','sun-lantern','banner','lamp','pylon'].includes(item.key))return 1.061
+  if(['standard','sun-lantern','banner','lamp'].includes(item.key))return 1.061
   return 1
 }
 

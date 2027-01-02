@@ -12,9 +12,9 @@ function path(c,pts,width,ink){
   c.lineCap='round';c.lineJoin='round';c.lineWidth=width;c.strokeStyle=ink;c.stroke()
 }
 
-export function winter(c,t,{visible,pool,oval,density,images},still,weather){
-  // Freestanding lamps project their own light with the post.
-  if(!images.lanternBridge)for(const [x,y] of coldLights){
+export function winter(c,t,{visible,pool,oval,density},still,weather,street){
+  // The walkable quay has lights built into its parapet.
+  if(!street)for(const [x,y] of coldLights){
     if(!visible(x,y,45))continue
     pool(x,y,26,31,'#a6ecff5a')
     oval(x,y,5.6,9,'#72caee5e')

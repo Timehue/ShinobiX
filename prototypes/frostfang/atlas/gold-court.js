@@ -122,7 +122,7 @@ export function goldCourt(c,scene,brush){
   }
   function prop(s){
     const {x,y,w:span,h,key,id}=s,t=scene.seconds
-    if(key==='gate'||key==='tower'||key==='arcade'||key==='teahouse'){
+    if(key==='gate'||key==='tower'||key==='turret'||key==='arcade'||key==='teahouse'){
       cornice(c,brush,x,y-h*.565,span*.82,t)
       if(key==='gate'){
         for(const side of [-1,1]){

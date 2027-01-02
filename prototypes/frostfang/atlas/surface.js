@@ -1,8 +1,9 @@
 import {harborStairs,ropeBridge} from './stormveil.js'
 import {creek,orchardBridge} from './ashen-leaf.js'
-import {crossings} from './moonshadow.js'
+import {crossings,deckY} from './moonshadow.js'
 import {banks} from './layout.js'
-import {bridgeAt} from './frost-bridges.js'
+import {paved} from './snow-banks.mjs'
+import {bridgeAt,courtWidth} from './frost-bridges.js'
 
 export const puddles=[
   [742,782,40,12],[893,737,28,9],[542,778,31,10],[833,552,43,9],
@@ -21,34 +22,32 @@ export function groundAt(map,p,out={}){
   let height=0,surface='stone',lift=0,step=0,bridge=0
   if(map.key==='frostfang'){
     const crossing=bridgeAt(x,y)
-    const stairs=x>711&&x<809&&y>=278&&y<336
+    const stairs=y>=290&&y<335&&Math.abs(x-760.5)<courtWidth(y)
     if(crossing&&y>crossing.from&&y<crossing.to){
       bridge=rise(2*(y-crossing.from)/(crossing.to-crossing.from)-1)
       surface='wood'
       height=bridge*(crossing.key==='cedarBridge'?5:8)
     }else if(stairs){
-      step=(336-y)/8.3
-      height=smooth(step/7)*14
+      step=(335-y)/9
+      height=smooth(step/5)*14
     }else{
-      height=14*smooth((339-y)/62)
-      const square=y>318&&y<490&&Math.abs(x-760)<(131-(y-318)*.2)
-      if(Math.abs(x-760)>(y>690?45:48)&&!square&&Math.abs(y-518)>9&&Math.abs(y-681)>10&&
-        Math.abs(y-345)>10&&Math.abs(y-821)>13)surface='snow'
+      height=14*smooth((335-y)/45)
+      if(!paved(x,y)&&!crossing)surface='snow'
       if(within(x,y,1349,516,40,5))surface='water'
     }
   }else if(map.key==='stormveil'){
     const stairs=harborStairs(x,y)
-    if(stairs===2){
-      step=(369-y)/9
-      height=23+32*smooth((369-y)/141)
-    }else if(stairs===1){
-      step=(x<470?649-y:724-y)/10
-      height=23*smooth(step/(x<470?17:16))
+    if(stairs){
+      const {bottom,top,count,high}=stairs
+      step=count*(bottom-y)/(bottom-top)
+      height=(high?23:0)+(high?32:23)*smooth(step/count)
     }else{
       height=y<278?55:y<597?23:0
-      if(ropeBridge(x,y)){
-        bridge=rise((x-357)/104)
-        height=(y<400?23+32*smooth((x-247)/228):23)-bridge*3
+      const span=ropeBridge(x,y)
+      if(span){
+        const f=(x-span.left)/(span.right-span.left)
+        bridge=rise(2*f-1)
+        height=23+(y<400?32*smooth(f):0)-bridge*3
         surface='wood'
       }else if(within(x,y,1100,471,70,32))surface='sand'
       else if(x<304||y>700||y>620&&x<405)surface='wood'
@@ -57,9 +56,10 @@ export function groundAt(map,p,out={}){
   }else if(map.key==='ashen-leaf'){
     const [stream,r]=banks(creek,x)
     const dy=y-stream
-    if(orchardBridge(x,y)&&Math.abs(dy)<r+12){
-      bridge=rise(dy/(r+12))
-      height=6*bridge
+    const crossing=orchardBridge(x,y)
+    if(crossing){
+      bridge=rise(2*(y-crossing.from)/(crossing.to-crossing.from)-1)
+      height=2*bridge
       surface='wood'
     }else if(Math.abs(dy)<r+10)surface='mud'
     else{
@@ -71,18 +71,19 @@ export function groundAt(map,p,out={}){
     }
     height+=9*smooth((390-y)/96)
   }else if(map.key==='moonshadow'){
-    for(const [u,v,r] of crossings)if(Math.abs(x-u)<r+78&&Math.abs(y-v)<21){
-      bridge=rise((x-u)/r)
+    for(const span of crossings)if(Math.abs(x-span.x)<span.r&&Math.abs(y-deckY(span,x))<span.half){
+      bridge=rise((x-span.x)/span.r)
       height=9*bridge;surface='wood'
       break
     }
     if(y<289)height+=6*smooth((290-y)/68)
     if(y>741&&y<814&&x<344)surface='grass'
   }else{
-    height=34*smooth((493-y)/84)
-    if(y>=404&&y<492&&Math.abs(x-701)<166)step=(492-y)/8
-    else if(y>=596&&y<614&&Math.abs(x-701)<129)step=(614-y)/6
-    height+=6*smooth((614-y)/18)
+    // Treads follow concentric arcs. The gold inlay in Lion Court is level.
+    const dx=Math.min(166,Math.abs(x-701))
+    const progress=(492-.00069*dx*dx-y)/(72+.00012*dx*dx)
+    height=34*smooth(progress)
+    if(progress>0&&progress<1&&dx<166)step=10*progress
   }
   if(step){
     surface='stairs'

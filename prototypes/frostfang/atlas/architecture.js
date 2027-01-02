@@ -209,12 +209,10 @@ export function architecture(scene,c,brush,images,trace){
     const {x,y,w,h,id,key,base}=item
     if(item.root!=null){
       if(layout.key==='central'||item.hiddenBy>.8)return
-      const snow=layout.key==='frostfang'&&key==='upright'
-      const f=key==='stoneLamp'?.69:snow?.61:.535
-      const dx=snow?.23:0
+      const f=.535
       const swing=scene.lowMotion?1:1+.05*sin(sky.time*5.6+x)
-      const radius=w*(snow?.49:.72)*swing
-      pool(x+w*dx+(item.flip?-1:1)*item.ridge*f,y-h*f,radius,radius*1.15,
+      const radius=w*.72*swing
+      pool(x+(item.flip?-1:1)*item.ridge*f,y-h*f,radius,radius*1.15,
         'rgba(255,148,41,'+(.19+sky.lamps*.3)*(1-item.hiddenBy)+')')
       return
     }
@@ -226,11 +224,14 @@ export function architecture(scene,c,brush,images,trace){
     c.globalAlpha*=(1-item.hiddenBy*.27)*(.17+lit*.83+flicker)
     const color=moon?'#f2b5ff':storm?'#ffc478':'#ffae41'
     if(!base.ring&&id!=='awakening-stone'&&id!=='relic-dungeons'&&id!=='crafter'){
-      const side=id==='celestial-tower'?.173:item.arch?.23:.272
+      const gate=key==='frostfang-gate'
+      const side=gate?.151:id==='celestial-tower'?.173:item.arch?.23:.272
       for(const sign of [-1,1]){
         const u=x+sign*w*side,v=y-h*(item.arch?.36:id==='council-hall'?.27:.22)
-        pool(u,v,w*.124,h*.133,color+'96')
-        if(!scene.budget.light)pool(u,v,w*.051,h*.062,'#ffedba85')
+        const r=gate?19:w*.124
+        pool(u,v,r,h*.133,color+'96')
+        if(!scene.budget.light)pool(u,v,r*.42,h*.062,'#ffedba85')
+        if(gate)pool(x+sign*w*.369,y-h*.637,16,16,color+'86')
       }
     }
     if(id||key==='house')pool(x,y-h*.14,w*.2,h*.16,moon?'#bc9ef78f':'#ff8b4179')

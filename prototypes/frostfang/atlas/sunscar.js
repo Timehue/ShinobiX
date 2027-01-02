@@ -1,8 +1,8 @@
 import fairStyles from './sunscar.css?inline'
 import {foreground} from './foreground.js'
 import {separate} from './routines.js'
-import {exhibition,finish,startLine} from './sunscar-race.js'
-import {festival,greetings,racePoint} from './sunscar-grounds.js'
+import {exhibition,finish} from './sunscar-race.js'
+import {festival,greetings,racePoint,stairTread} from './sunscar-grounds.js'
 export {festival,approachBooth,onCourse} from './sunscar-grounds.js'
 
 const {cos,sin,PI,min,max,abs}=Math
@@ -159,7 +159,7 @@ const stands=[
 ]
 const fire=[390,520,650,773,899,1026,1156]
 const lamps=[[436,493],[565,507],[669,566],[901,562],[1143,439],[1298,440],[231,725],[359,727],
-  [1153,726],[1320,735],[615,941],[850,939],[610,302],[923,301],[705,429],[842,430]]
+  [1153,726],[1320,735],[611,941],[855,941],[620,281],[920,281],[707,420],[837,420]]
 // Separate the four raised roofs from the market floor. The clip meets
 // the masonry along the eave, so a change of view cannot move a doorway.
 const roofs=[
@@ -209,13 +209,7 @@ function course(c,brush,images,heat,time,light,still){
     c.drawImage(images[festival.locals[(i*5+3)%festival.locals.length][0]],facing*144,0,144,144,-h/2,-h*.965,h,h)
     c.restore()
   }
-  c.save()
-  c.globalAlpha=.72
-  for(let i=0;i<3;i++)for(let j=0;j<10;j++){
-    c.fillStyle=(i+j)%2?'#5e3325':'#fff1b6'
-    c.fillRect(startLine-9+i*6,183+j*6,6,6)
-  }
-  c.restore()
+  const sx=images.terrain.width/1536,sy=images.terrain.height/1024
   for(const p of heat.depth)if(p.y<174&&brush.visible(p.x,p.y,64)){
     racer(c,brush,p,images[p.id],light||still)
   }
@@ -230,7 +224,7 @@ function course(c,brush,images,heat,time,light,still){
     c.lineTo(x+7,180)
     c.closePath()
     c.clip()
-    c.drawImage(images.terrain,x-11,157,22,23,x-11,157,22,23)
+    c.drawImage(images.terrain,(x-11)*sx,157*sy,22*sx,23*sy,x-11,157,22,23)
     c.restore()
     const f=still?0:sin(time*7+x)+.48*cos(time*17+x)
     brush.pool(x,157,16+f,18+f*2,'#ff79058a')
@@ -246,13 +240,14 @@ function water(c,brush,t,light){
     for(let i=0;i<9;i++){
       const phase=(t*1.32+i*.343)%1
       const side=(i%2===0?-1:1)
-      const x=777+side*(i<4?14:22)
-      const y=i<4?557:577
-      const d=i<4?13:22
-      brush.oval(x+side*phase*2,y+phase*d,1,4,'#d3fff4b0')
-      brush.oval(x+side*2,y+d+1,3.5+phase*5,1,'#ddfff785')
+      const x=778+side*(i<4?11:i===8?1:20)
+      const y=i<4?553:i===8?577:571
+      const d=i<4?16:i===8?30:26
+      const drift=i===8?0:side*(i<4?2:4)
+      brush.oval(x+drift*phase,y+phase*phase*d,.76,1.2+phase*2.4,'#d3fff4bd')
+      brush.oval(x+drift,y+d,2.5+phase*4,.84,'#ddfff782')
     }
-    brush.pool(779,593,58,24,'#42e3ef38')
+    brush.pool(779,593,52,24,'#42e3ef38')
   }
   if(brush.visible(1421,139,108)){
     for(let i=0;i<(light?21:66);i++){
@@ -305,16 +300,6 @@ export function sunscarStreet(scene,images,{field,directory,open,overview,town})
     c.scale(scale,scale)
     c.drawImage(images.terrain,0,0,1536,1024)
     if(!scene.wide)roofline(c,brush,view,lowMotion)
-    for(const [x,y,r,h] of scene.posts??[]){
-      if(!brush.visible(x,y,54))continue
-      brush.pool(x,y,2*r+4,6,'#39152580')
-      if(!scene.budget.light){
-        c.save()
-        c.translate(x,y);c.rotate(-.23)
-        brush.pool(-h*.134,0,h*.17,r*.81,'#49192754')
-        c.restore()
-      }
-    }
     if(brush.visible(765,148,620))course(c,brush,images,heat,time,scene.budget.light,lowMotion)
     if(!lowMotion)water(c,brush,time,scene.budget.light)
     c.restore()
@@ -332,18 +317,18 @@ export function sunscarStreet(scene,images,{field,directory,open,overview,town})
     if(travel<(p.run?23:16))return
     travel=0
     left=!left
-    scene.sound?.step(p.y/scale<460?'stairs':'stone',p.run,left)
+    scene.sound?.step(stairTread(p.x/scale,p.y/scale)?'stairs':'stone',p.run,left)
     if(!lowMotion)prints.push({x:p.x,y:p.y,face:p.face,left,time})
   }
   function sprite(c,p,stamp,draw){
     c.save()
     const x=p.x+(p.yieldX??0),y=p.y+(p.yieldY??0)
     const size=.93+.15*clamp((p.y/scale-260)/575)
-    const veiled=clip(c,x,y,p===player&&!scene.wide?stamp:null,size)
-    if(p===player)scene.behindPost=veiled
-    const rise=(454-p.y/scale)/8
+    const rise=stairTread(x/scale,y/scale)
     const tread=rise-Math.floor(rise)
-    const lift=rise>0&&rise<15?(tread*tread*(3-2*tread)-tread)*3.6:0
+    const lift=(tread*tread*(3-2*tread)-tread)*2.8
+    const veiled=clip(c,x,y,p===player&&!scene.wide?stamp:null,size,lift)
+    if(p===player)scene.behindPost=veiled
     c.translate(x,y-lift)
     c.scale(size,size)
     c.translate(-p.x,-p.y)

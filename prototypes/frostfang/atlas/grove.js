@@ -1,8 +1,8 @@
 import {clamp,flicker,leaf,line,seeds,sparks,wrap} from './weather-paint.js'
 const {cos,sin,PI}=Math
 const shades=['#f6c535','#d96021','#f19c23','#a6381a','#f3b735','#e59621','#ffd167']
-const lanterns=[[338,175],[377,184],[412,191],[581,176],[607,169],[642,191],[187,406],[269,431],
-  [684,453],[625,524],[1156,476],[1300,487],[712,854],[813,858]]
+const lanterns=[[338,175],[377,184],[607,160],[642,191],
+  [672,477,14],[748,477,14],[672,540,14],[748,540,14],[675,889],[842,889]]
 
 export function grove(c,scene,brush){
   const {weather:w,player,layout}=scene
@@ -49,8 +49,8 @@ export function grove(c,scene,brush){
         c.restore()
       }
     }
-    for(const [u,v] of lanterns)if(visible(u,v,44)){
-      pool(u,v,28,28,'rgba(255,171,43,'+(.18+w.lamps*.61)+')')
+    for(const [u,v,r=26] of lanterns)if(visible(u,v,44)){
+      pool(u,v,r,r,'rgba(255,171,43,'+(.18+w.lamps*.61)+')')
     }
     if(w.day>.13&&near){
       c.save()

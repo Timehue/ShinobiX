@@ -7,6 +7,13 @@ import sharp from 'sharp'
 import {roomWorker,streetArt} from '../../prototypes/frostfang/atlas/street-art.mjs'
 import {festivalPlan,streetPlans} from '../../prototypes/frostfang/atlas/routes.mjs'
 import {places} from '../../prototypes/frostfang/atlas/places.js'
+import {pavement} from '../../prototypes/frostfang/atlas/pavement.mjs'
+import {festivalPaving} from '../../prototypes/frostfang/atlas/festival-paving.mjs'
+import {royalPaving} from '../../prototypes/frostfang/atlas/royal-paving.mjs'
+import {canalPaving} from '../../prototypes/frostfang/atlas/canal-paving.mjs'
+import {grovePaving} from '../../prototypes/frostfang/atlas/grove-paving.mjs'
+import {harborPaving} from '../../prototypes/frostfang/atlas/harbor-paving.mjs'
+import {winterPaving} from '../../prototypes/frostfang/atlas/winter-paving.mjs'
 import {festival} from '../../prototypes/frostfang/atlas/sunscar-grounds.js'
 
 const id='virtual:village-walk-art'
@@ -69,15 +76,25 @@ async function silhouettes(items,images,sources){
 
 async function buildArt(publish,demo,here,pub){
   const cache=new Map(),sources=new Map()
-  async function bitmap(path,width=0){
+  async function bitmap(path,width=0,street){
     // Use the same player and resident URLs as sector travel. Do not ship
     // another copy of either atlas or compete for the device image cache.
     const publicPath=relative(pub,path).replaceAll('\\','/')
     if(!width&&/^(world-figures|sector-starters)\//.test(publicPath))return '/'+publicPath
-    const id=path+':'+width
+    const id=path+':'+width+':'+(street??'')
     if(!cache.has(id)){
-      const bytes=width?await sharp(path).resize({width,withoutEnlargement:true}).webp({quality:89}).toBuffer():
-        path.endsWith('.avif')?await sharp(path).webp({quality:94}).toBuffer():await readFile(path)
+      let bytes
+      if(street){
+        const map=places[street],{town}=plans[street]
+        const paint={frostfang:winterPaving,stormveil:harborPaving,'ashen-leaf':grovePaving,moonshadow:canalPaving,central:royalPaving}[street]
+        if(paint)bytes=await paint(here,path,map,town)
+        else bytes=await (await pavement(here,path,1.5)).webp(86,map,town)
+      }else if(width)bytes=await sharp(path).resize({width,withoutEnlargement:true}).webp({quality:89}).toBuffer()
+      else if(path.endsWith('.avif'))bytes=await sharp(path).webp({quality:94}).toBuffer()
+      else if(path.startsWith(join(here,'art/rooms'))){
+        // Keep the original dimensions and the full-resolution masters.
+        bytes=await sharp(path).webp({quality:91,effort:5,smartSubsample:true}).toBuffer()
+      }else bytes=await readFile(path)
       const url=publish(bytes)
       cache.set(id,url)
       sources.set(url,path)
@@ -87,6 +104,7 @@ async function buildArt(publish,demo,here,pub){
   const selection=process.env.VILLAGE_IMMERSION?.trim().toLowerCase()||'1'
   const locations=new Set(selection.split(',').map(name=>name.trim()))
   const enabled=key=>selection==='1'||selection==='all'||locations.has(key)
+  const plans=Object.fromEntries(Object.entries(places).map(([key,layout])=>[key,streetPlans(key,layout,enabled(key))]))
   const {crests,towns,cast,banks,castLists}=await streetArt({demo,here,pub,bitmap,sharp,depth:enabled})
   cast.workshop=publish(Buffer.from(cast.workshop.split(',')[1],'base64'))
   const pets={frostfang:'standard-21',stormveil:'generic-ai-pet-guardhound','ashen-leaf':'standard-0',moonshadow:'standard-2',central:'standard-5'}
@@ -108,7 +126,7 @@ async function buildArt(publish,demo,here,pub){
     // A release can retain the original walk and collision strips for
     // every town with a single build switch. Menu routing is identical.
     const depth=enabled(key)
-    const {town,floors}=streetPlans(key,layout,depth)
+    const {town,floors}=plans[key]
     if(depth){
       town.masks=await silhouettes([...layout.scenery(),...town.uprights],images,sources)
       compactWalk(town)
@@ -120,7 +138,9 @@ async function buildArt(publish,demo,here,pub){
   // the sector actors, carved sign frames and player rig. No room art or
   // race models need to be fetched by the regular villages.
   const fair=join(here,'art/sunscar')
-  const images={player:cast.player,terrain:await bitmap(join(fair,'grounds.webp')),
+  const town=festivalPlan(festival)
+  const terrain=publish(await festivalPaving(here,join(fair,'grounds.webp'),festival,town))
+  const images={player:cast.player,terrain,
     plate:towns.central.plate,regal:towns.central.regal}
   for(const [name,,,,,path] of festival.locals){
     const folder=join(pub,'world-figures/painted')
@@ -130,7 +150,6 @@ async function buildArt(publish,demo,here,pub){
   for(const [id,name] of [['rare-24','rook'],['legendary-7','ribbon'],['standard-0','saffron']]){
     images[id]=await bitmap(join(fair,name+'.webp'))
   }
-  const town=festivalPlan(festival)
   compactWalk(town)
   const crest=await bitmap(join(pub,'../src/assets/festival/sunscar-festival-marker-v1.webp'))
   result.sunscar=publish(JSON.stringify({images,crest,banks,town}),'json')

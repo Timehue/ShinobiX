@@ -1,9 +1,10 @@
+import {north,south} from './snow-banks.mjs'
 import {clamp,flicker,glint,line,mist,seeds,wrap} from './weather-paint.js'
 
 const {sin,cos,PI}=Math
 const channels=[[66,251],[352,674],[852,1164],[1280,1512]]
 const lanterns=[[690,496],[836,496],[674,631],[852,631]]
-const lights=[[225,572],[385,590],[438,598],[611,598],[953,581],[1139,588],[1356,573]]
+const lights=[...north,...south].flat().filter(p=>p[2])
 const windows=[[57,19],[238,42],[294,30],[451,35],[684,29],[948,37],[1026,29],[1148,35],[1328,26],[1454,40]]
 const drops=[.4,.6,.28,.13,.49,.37,.32,.19,.45,.27,.32,.25,.38,.29,.32,.36,.39,.23]
 
@@ -64,7 +65,13 @@ export function winterStreet(c,scene,brush){
       c.restore()
     }
     c.save()
-    for(const [x,y] of lights)if(visible(x,y,54))shimmer(x,y+17,t,.44+.5*w.lamps)
+    for(const [x,y] of lights)if(visible(x,y,66)){
+      c.globalAlpha=.73+.2*w.lamps+.06*sin(t*2.7+x)
+      pool(x,y-4,17,18,'#ff982194')
+      if(y<570)shimmer(x,y+52,t,.44+.5*w.lamps)
+    }
+    c.globalAlpha=.56+.36*w.lamps
+    for(const x of [704,817])if(visible(x,287,32))pool(x,287,19,22,'#ff9c35a8')
     c.restore()
     if(visible(1327,462,127)){
       pool(1333,463,88,37,'#53ffff38')
@@ -113,7 +120,7 @@ export function winterStreet(c,scene,brush){
   }
   function prop(s){
     const {x,y,w:width,h,slot,base}=s
-    if(s.fire){flicker(c,brush,x,y-8,w.time,.88);return}
+    if(s.fire){flicker(c,brush,x,y-h*.735,w.time,.92);return}
     if(slot==null&&!base.tree)return
     const t=scene.seconds
     const u=wrap(t/(24+(x%9))+.017*x)

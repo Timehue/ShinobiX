@@ -199,12 +199,12 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
     c.scale(scale,scale)
     if(FALLS){
       riverBanks(t)
-      if(ATLAS)winter(c,t,brush,scene.lowMotion,scene.weather)
+      if(ATLAS)winter(c,t,brush,scene.lowMotion,scene.weather,worldLayer)
     }
     if(stops[0].posts) {
       c.globalCompositeOperation='lighter'
       // The raised crossings cast their light from the mounted glass.
-      if(!images.lanternBridge)for(const stop of stops) {
+      if(!worldLayer)for(const stop of stops) {
         if(ATLAS&&!inFrame(stop.x,stop.y,130))continue
         const lit=scene.visited.has(stop)||scene.book?.town.stage===3
         for(const [x,y] of stop.posts) {

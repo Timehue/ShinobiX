@@ -12,7 +12,7 @@ board.frame=[575,404]
 
 // Each of the three terraces has its own shoreline. The crane, braziers
 // and mooring posts sit outside the deck used by feet.
-const high=[[95,491,1377],[132,386,1430],[182,395,1472],[230,467,1465],[244,506,1424]]
+const high=[[95,491,1377],[132,386,1430],[182,395,1472],[224,426,1465],[230,450,1465],[244,506,1424]]
 const middle=[[347,541,1366],[371,462,1449],[418,446,1481],[471,428,1471],
   [505,460,1401],[530,506,1354],[554,576,1253],[572,696,1092],[583,781,932]]
 const quay=[[626,299,337],[646,277,398],[674,275,581],[700,261,925],
@@ -20,34 +20,43 @@ const quay=[[626,299,337],[646,277,398],[674,275,581],[700,261,925],
 const east=[[642,1280,1308],[658,1212,1352],[678,1111,1377],[699,956,1400],
   [710,878,1412],[742,816,1413],[767,784,1408],[797,781,1312],[819,792,1216],[842,794,985]]
 const pier=[[298,232,279],[332,207,295],[371,165,288],[399,121,279],[450,121,289],
-  [479,160,290],[505,184,217],[521,184,196]]
-const westSteps=[[223,745,34],[257,739,31],[332,709,32],[369,698,37]]
-const eastSteps=[[221,1277,33],[258,1273,30],[341,1242,34],[371,1236,34]]
-const lowerSteps=[[560,848,61],[596,850,66],[674,851,78],[724,851,88]]
-const pierSteps=[[470,252,21],[506,244,14],[559,264,14],[587,282,17],[649,317,21]]
-const upperSpan=[[247,315,17],[298,312,10],[354,305,9],[405,289,9],[441,270,10],[475,219,14]]
-const lowerSpan=[[271,463,13],[304,465,10],[363,466,9],[418,464,9],[461,462,15]]
+  [479,160,290],[505,182,250],[521,179,212]]
+// A flight contains both landings. Only the actual treads change height.
+// The edge of a walkway is measured from the visible centre of its deck.
+export const flights=[
+  {top:255,bottom:352,count:12,high:true,lane:[[227,747,35],[253,745,31],[331,713,32],[352,707,33],[370,707,37]]},
+  {top:256,bottom:354,count:12,high:true,lane:[[227,1277,35],[256,1273,31],[342,1244,31],[372,1240,35]]},
+  {top:596,bottom:698,count:12,lane:[[561,846,61],[596,850,66],[674,851,82],[698,851,87],[720,851,90]]},
+  {top:518,bottom:654,count:16,pier:true,lane:[[474,243,20],[505,236,16],[521,237,16],
+    [546,249,15],[570,266,16],[616,297,17],[650,321,21],[671,324,21]]}
+]
+export const spans=[
+  {left:276,right:440,lane:[[247,306,15],[280,306,10],[317,303,10],[355,294,10],
+    [381,285,10],[404,273,11],[430,259,13],[441,249,15],[458,226,17]]},
+  {left:294,right:432,lane:[[274,465,15],[299,466,10],[370,467,10],[425,465,10],[451,464,16]]}
+]
 export function harborStairs(x,y){
-  if(channel(y,x,westSteps)||channel(y,x,eastSteps))return 2
-  if(channel(y,x,lowerSteps)||channel(y,x,pierSteps))return 1
-  return 0
+  for(const run of flights)if(y>=run.top&&y<run.bottom&&channel(y,x,run.lane))return run
 }
-export const ropeBridge=(x,y)=>channel(x,y,upperSpan)||channel(x,y,lowerSpan)
+export function ropeBridge(x,y){
+  for(const span of spans)if(x>span.left&&x<span.right&&channel(x,y,span.lane))return span
+}
 function deck(edge,x,y) {
   if(y<edge[0][0] || y>edge.at(-1)[0])return false
   const [left,right]=banks(edge,y)
   return left<=x && x<=right
 }
-export const anchors=[[327,749],[425,491],[639,565],[770,587],[1099,576],[1377,520],[1424,745]]
+export const anchors=[[334,752],[459,497],[636,556],[706,564],[1080,556],[1370,515],[1388,742]]
 export const stormveil=plan({
   gazetteer:{key:'stormveil',title:'Stormveil Village',subtitle:'First Thunder',principal:'battle-arena',
     exit:'Harbor Gate',outsideName:'Harbor Gates',color:'#9deaff'},
-  size:[1536,1024],scale:1.19,start:[839,769],entrance:[840,799],gate:[840,969,221,173],wall:834,
+  size:[1536,1024],scale:1.19,start:[839,769],entrance:[840,799],gate:[840,970,268,194],wall:970,
   walk:'Walk the storm line',caption:'Climb the west pier steps and take the high rope bridge to the arena.',
   land(x,y) {
     if(x<110 || x>1483 || y<94)return false
-    if(channel(y,x,westSteps)||channel(y,x,eastSteps)||channel(y,x,lowerSteps))return true
-    if(x<480 && (channel(x,y,upperSpan)||channel(x,y,lowerSpan)||channel(y,x,pierSteps)))return true
+    if(y>834)return Math.abs(x-840)<106+(y-834)*.14
+    for(const run of flights)if(channel(y,x,run.lane))return true
+    if(x<490)for(const span of spans)if(channel(x,y,span.lane))return true
     if(x<311 && y<541) {
       if(x>164 && x<219 && y>417 && y<462)return false
       if(x>247 && x<267 && y>418 && y<434)return false
@@ -56,7 +65,7 @@ export const stormveil=plan({
     if(y>616) {
       if(y>=696 && y<=809 && x>670 && x<1050)return true
       if(x<833) {
-        if(x<280 && y<779 || x<398 && y<717 && x>313 && y>653)return false
+        if(x<280 && y<779 || x<398 && y<717 && x>313 && y>696)return false
         return deck(quay,x,y) && y<=843-Math.max(0,490-x)*.14
       }
       return deck(east,x,y) && !(x>1247 && y<699)
@@ -99,11 +108,11 @@ export const stormveil=plan({
     ['nets',322,792,65,59],['rigs',552,744,58,51],['house',1118,717,81,104],
     ['saltworker',1272,692,85,54],['crates',1382,750,48,45],
     ['crates',693,812,53,49],['nets',973,837,55,51,true],
-    ...anchors.map(([x,y])=>['pylon',x,y,32,72])
+    ...anchors.map(([x,y])=>[y>700?'dockCoil':'stormCoil',x,y,24,79])
   ],
   views:[harbor,board],pauses:[rig],
-  tour:[[655,787],[411,764],[296,746],[301,627],[237,484],[231,404],'Beacon Pier',
-    [309,311],[441,270],[489,225],[748,225],[704,347],'Challenge Board',[829,570],'battle-arena'],
+  tour:[[655,787],[411,764],[296,746],[321,656],[264,568],[237,484],[231,404],'Beacon Pier',
+    [310,304],[433,257],[489,225],[748,225],[704,347],'Challenge Board',[829,570],'battle-arena'],
   sights:[{x:855,y:621,line:'The Storm Engine stirs below the ring.'}],
   locals:[
     ['stormveil-defender',758,815,1],['stormveil-defender',926,815,1,true],

@@ -1,11 +1,10 @@
 import {RALLY_RIVALS} from '../../../shared/sunscar/rally-rivals.ts'
-import {racePoint} from './sunscar-grounds.js'
+import {racePoint,finish} from './sunscar-grounds.js'
 
 const {PI,sin,cos,min,max,floor}=Math
 const clamp=n=>min(1,max(0,n))
 const heatLength=26
-export const finish=1.955
-export const startLine=racePoint(finish,.5).x
+export {finish}
 
 // Size, forward offset to the grounded pivot and stride in sheet units.
 // Rook and Saffron plant each paw for .22 of a stride. Ribbon propels
