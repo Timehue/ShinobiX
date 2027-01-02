@@ -3,6 +3,7 @@ import { petCombatModel, showdownFighterIdentity, type PetCombatModelConfig, typ
 import { preloadPetGlbAtlas } from "./pet-glb-atlas";
 import { supportsPetWebGl2 } from "./pet-webgl-capability";
 import { preloadPetGltf } from "./pet-gltf-preload";
+import { paintedPetUrl } from "./companion-animation";
 
 /** Preloading asks the capability question once per page. It runs on every pet
  *  selection and before every Showdown, and WebKit keeps a released probe context
@@ -29,9 +30,11 @@ export async function preloadPetColiseumModels(
     const loads: Array<Promise<unknown>> = [];
     for (const pet of pets) {
         const config = selectModel(petCombatModel(pet));
-        if (!config || urls.has(config.url)) continue;
-        urls.add(config.url);
-        loads.push(preloadPetGlbAtlas(config.url), preloadPetGltf(config.url));
+        if (!config) continue;
+        const url = paintedPetUrl(config.url);
+        if (urls.has(url)) continue;
+        urls.add(url);
+        loads.push(preloadPetGlbAtlas(url), preloadPetGltf(url));
     }
     await Promise.all(loads);
 }

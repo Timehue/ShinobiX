@@ -9,7 +9,7 @@ import { runtimePetModels } from "./lib/pet-runtime-audit.mjs";
 const clientRoot = resolve(import.meta.dirname, "..");
 const modelRoot = resolve(clientRoot, "public/pet-models");
 const rosterRoot = resolve(modelRoot, "roster");
-const outputRoot = resolve(clientRoot, ".tmp/pet-model-certification");
+const outputRoot = resolve(clientRoot, "../.ci-evidence/pet-model-certification");
 await MeshoptDecoder.ready;
 const coreClips = new Set(["attack", "death", "gallop", "gallop_jump", "idle", "idle_2", "idle_hitreact1", "walk"]);
 const identityClips = new Set([...coreClips, "entrance", "cast", "guard", "rest", "victory"]);

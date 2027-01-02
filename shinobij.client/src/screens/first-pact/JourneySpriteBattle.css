@@ -32,7 +32,7 @@
             &::before { inset-inline: 18%; }
         }
         &[data-selected]::before { border-color: #ffd779; box-shadow: 0 0 6px #ffc446b0; }
-        &[data-running] { z-index: 3; }
+        transform-origin: 50% 97%;
         &[data-guard] .pact-cel { filter: drop-shadow(0 0 4px #a5edff); }
         &[data-ko] .pact-cel, &[data-ko]::before { opacity: .17; filter: grayscale(1); }
         button {
@@ -50,15 +50,21 @@
     .pact-cel img {
         position: absolute; top: calc(var(--row) * -100%); left: 0;
         width: 800%; height: 2400%; max-width: none; max-height: none;
-        image-rendering: pixelated;
     }
     .pact-cel[data-legacy] img { width: 400%; height: 400%; }
     [data-side=ally] .pact-cel[data-legacy] { scale: -1 1; }
+    .pact-impact {
+        position: absolute; inset: 17% 0 auto; width: 100%; aspect-ratio: 1; opacity: 0;
+        transform-origin: 50% 80%; background: center/contain no-repeat; pointer-events: none;
+    }
     .pact-cast {
         position: absolute; left: 0; top: 0; translate: -50% -50%; opacity: 0;
-        width: 22px; height: 22px; border-radius: 50%;
-        background: radial-gradient(#fff 5%, currentColor 55%,transparent);
-        box-shadow: 0 0 19px currentColor;
+        width: clamp(40px,var(--size) * .56,114px); aspect-ratio: 1; pointer-events: none;
+        background: radial-gradient(closest-side,white 1%,currentColor 7%,transparent 28%);
+        &::before {
+            content: ""; position: absolute; inset: 0; background: var(--bolt) center/contain no-repeat;
+            transform: rotate(var(--angle)) translateX(-37%); filter: drop-shadow(0 0 4px currentColor);
+        }
     }
     .pact-float {
         display: grid; justify-items: center; position: absolute; inset: 1% -32% auto; pointer-events: none;
@@ -70,11 +76,9 @@
     }
     &:not([data-still]) {
         .pact-cel img { animation: pact-cycle var(--idle) steps(8) infinite; }
-        .pact-fighter:not([data-running]) .pact-cel:not([data-legacy]) { animation: pact-plant var(--idle) step-end infinite; }
+        .pact-fighter .pact-cel:not([data-legacy]) { animation: pact-plant var(--idle) step-end infinite; }
         .pact-cel[data-legacy] img { animation-timing-function: steps(4); }
-        [data-side=ally]:not([data-running]) .pact-cel[data-legacy] img { animation: none; }
-        [data-running] .pact-cel { translate: none; }
-        [data-running] .pact-cel img { top: calc(var(--stride) * -100%); animation-name: pact-stride; animation-duration: var(--run); }
+        [data-side=ally] .pact-cel[data-legacy] img { animation: none; }
         .pact-float b { animation: pact-rise 1.25s ease-out both; }
     }
     @container (max-width:800px) and (height > 218px) {
@@ -88,7 +92,6 @@
     }
 }
 @keyframes pact-cycle { to { transform: translateX(-100%); } }
-@keyframes pact-stride { to { transform: translateX(-100%); } }
 @keyframes pact-plant {
     0% { translate: 0 var(--feet0,4%); }
     12.5% { translate: 0 var(--feet1,4%); }

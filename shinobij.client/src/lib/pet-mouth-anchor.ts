@@ -1,10 +1,12 @@
 import { BackSide, Box3, Matrix4, type Object3D, type SkinnedMesh, Vector3 } from "three";
+import { petCastSkin, petCastVertex, type PetCastAction, type PetCastSkin } from "./pet-cast-sockets";
 
 export const petCastModelName = (actorId: string) => `showdown-cast-model:${actorId}`;
 
 type Mouth = { node: Object3D } | { mesh: SkinnedMesh; vertex: number };
 const cache = new WeakMap<Object3D, Mouth>();
 
+// Legacy authoring rigs only. The delivered models use exact sweep vertices.
 // Reviewed against the painted surface from the front and side. Coordinates
 // are fractions of the neutral model bounds (side, height, forward).
 const reviewedMouths: Record<string, readonly [number, number, number]> = {
@@ -128,58 +130,87 @@ function findMouth(group: Object3D, towardX: number, towardZ: number, visualId?:
     return mouth;
 }
 
-const calibrated = new WeakMap<Object3D, Object3D>();
+interface Calibration {
+    mesh: SkinnedMesh;
+    skin?: PetCastSkin;
+    mouth?: Mouth;
+}
 
-/** Calibrate a fighter's painted surface in its neutral pose, using the model's
- * authored forward axis regardless of the first target's position. Call it
- * every frame from a hook registered before the model's own: it returns at once
- * while the calibrated rig is still mounted, and reaches a newly loaded rig
- * before its mixer first advances. `group` is the fighter's named cast group.
- * The pet renderer mounts the surface under root > body > scale, so the surface
- * is the fourth ancestor from the top; the scale group is the measuring frame,
- * which leaves out the fighter's facing and squash. The ink hull is skipped. */
+const calibrated = new WeakMap<Object3D, Calibration>();
+
+/** Resolve each mounted skin once, before the first pose. The ink outline
+ * shares the source geometry but has its own scale and is never a socket. */
 export function calibratePetMouth(group: Object3D, yawOffset: number, visualId: string) {
     const last = calibrated.get(group);
-    if (last && remainsMounted(last, group)) return;
-    let surface: Object3D | undefined;
+    if (last && remainsMounted(last.mesh, group)) return;
+    let surface: SkinnedMesh | undefined;
     group.traverse(node => {
         const mesh = node as SkinnedMesh;
         if (surface || !mesh.isSkinnedMesh || [mesh.material].flat().some(material => material.side === BackSide)) return;
-        const chain: Object3D[] = [];
-        for (let at: Object3D | null = mesh; at && at !== group; at = at.parent) chain.push(at);
-        surface = chain[chain.length - 4];
+        surface = mesh;
     });
-    if (!surface?.parent) return;
-    calibrated.set(group, surface);
-    findMouth(surface, -Math.sin(yawOffset), Math.cos(yawOffset), visualId, surface.parent);
+    if (!surface) return;
+    const skin = surface.geometry.attributes._affinity && petCastSkin(visualId, surface.geometry.attributes.position.count);
+    if (skin) {
+        calibrated.set(group, { mesh: surface, skin });
+        return;
+    }
+    // Older scene graphs can have an extra group for the collapse pose.
+    // Locate the imported scene below its fitting transform without counting
+    // an assumed number of ancestors from the fighter.
+    const ancestor = surface.parent;
+    let rig: Object3D = ancestor && ancestor !== group ? ancestor : surface;
+    while (rig.parent && rig.parent !== group && rig.parent.type !== "Group") rig = rig.parent;
+    const mouth = findMouth(rig, -Math.sin(yawOffset), Math.cos(yawOffset), visualId, rig.parent ?? group);
+    if (mouth) calibrated.set(group, { mesh: surface, mouth });
 }
 
-/** Scope lookups to the scene and cast, including a model still loading at release. */
+/** One pooled sample per effect. The release point of a detached shot is
+ * latched once. A beam, live windup or physical strike keeps following the
+ * posed skin. Remounting or recalling the fighter cannot re-use a stale rig. */
 export function createPetMouthTracker() {
-    const world = new Vector3();
+    const world = new Vector3(), upper = new Vector3();
     let lastScene: Object3D | undefined, lastActor = "", lastCast = -1;
-    let mouth: Mouth | undefined;
-    return (scene: Object3D, actorId: string, cast: number, dx: number, dz: number): Vector3 | undefined => {
-        if (!mouth || cast !== lastCast || actorId !== lastActor || scene !== lastScene) {
-            const group = scene.getObjectByName(petCastModelName(actorId));
-            mouth = undefined;
-            group?.traverse(node => {
-                if (mouth) return;
-                const candidate = cache.get(node);
-                if (candidate && remainsMounted("mesh" in candidate ? candidate.mesh : candidate.node, node)) mouth = candidate;
-            });
-            mouth ??= group && findMouth(group, dx, dz);
+    let owner: Object3D | undefined, mount: Calibration | undefined;
+    let mouth: Mouth | undefined, latched = false;
+    return (scene: Object3D, actorId: string, cast: number, dx: number, dz: number,
+        action?: PetCastAction, detached = false): Vector3 | undefined => {
+        if (cast !== lastCast || actorId !== lastActor || scene !== lastScene) {
             lastScene = scene; lastActor = actorId; lastCast = cast;
+            latched = false;
+            owner = undefined;
         }
-        if (!mouth) return;
+        if (latched) return world;
+        if (!mouth || !owner || !remainsMounted(owner, scene) || mount !== calibrated.get(owner)
+            || !remainsMounted("mesh" in mouth ? mouth.mesh : mouth.node, owner)) {
+            owner = scene.getObjectByName(petCastModelName(actorId));
+            if (!owner) return undefined;
+            mount = calibrated.get(owner);
+            if (mount && !remainsMounted(mount.mesh, owner)) mount = undefined;
+            mouth = mount?.skin
+                ? { mesh: mount.mesh, vertex: petCastVertex(mount.skin, action) }
+                : mount?.mouth ?? findMouth(owner, dx, dz);
+        }
+        if (!mouth) return undefined;
+        latched = detached;
         if ("node" in mouth) return mouth.node.getWorldPosition(world);
         const { mesh, vertex } = mouth;
         mesh.updateWorldMatrix(true, false);
         mesh.updateMatrixWorld();
         const { skinIndex, skinWeight } = mesh.geometry.attributes;
-        for (let k = 0; k < 4; k++) {
-            if (skinWeight.getComponent(vertex, k) > 0) mesh.skeleton.bones[skinIndex.getComponent(vertex, k)].updateWorldMatrix(true, false);
+        const palate = mount?.skin && vertex === mount.skin[1] ? mount.skin[7] : -1;
+        for (let i = 0; i < (palate >= 0 ? 2 : 1); i++) {
+            const index = i ? palate : vertex;
+            for (let k = 0; k < 4; k++) {
+                if (skinWeight.getComponent(index, k) > 0) {
+                    mesh.skeleton.bones[skinIndex.getComponent(index, k)].updateWorldMatrix(true, false);
+                }
+            }
+            mesh.getVertexPosition(index, i ? upper : world);
         }
-        return mesh.getVertexPosition(vertex, world).applyMatrix4(mesh.matrixWorld);
+        // Emit through the gap between the two moving surfaces. With a
+        // closed bill these points meet on the painted beak seam.
+        if (palate >= 0) world.lerp(upper, .5);
+        return world.applyMatrix4(mesh.matrixWorld);
     };
 }

@@ -61,9 +61,9 @@ export function resolvePetVisualQuality(value?: string | null): PetVisualQuality
 
 /** Read once per battle/model mount. `?petQuality=` is the QA override and the
  * localStorage value is the player-facing setting hook. Automatic fallback is
- * conservative: reduced motion, a narrow mobile viewport, or <=4 GB memory uses
- * Low; everything else defaults to Medium until the player explicitly selects High. */
-export function petVisualQuality(): PetVisualQualityConfig {
+ * conservative. Software rasterizers can spend several hundred milliseconds
+ * resolving a multisampled tablet frame. Honor an explicit selection first. */
+export function petVisualQuality(software = false): PetVisualQualityConfig {
     if (typeof window === "undefined") return PET_VISUAL_QUALITY_PRESETS.medium;
     const query = new URLSearchParams(window.location.search).get("petQuality");
     let stored: string | null = null;
@@ -71,8 +71,14 @@ export function petVisualQuality(): PetVisualQualityConfig {
     if (query || stored) return resolvePetVisualQuality(query || stored);
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const memory = Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8);
-    if (reduced || window.innerWidth <= 640 || memory <= 4) return PET_VISUAL_QUALITY_PRESETS.low;
+    if (software || reduced || window.innerWidth <= 640 || memory <= 4) return PET_VISUAL_QUALITY_PRESETS.low;
     return PET_VISUAL_QUALITY_PRESETS.medium;
+}
+
+/** Reserve native pixels for touch controls and small canvases. Limit only
+ * the 3D buffer on large software surfaces. Resizing preserves aspect. */
+export function softwareBattleDpr(width: number, height: number): number {
+    return Math.min(1, Math.max(.625, Math.sqrt(350_000 / (width * height))));
 }
 
 export function savePetVisualQuality(value: PetVisualQuality): void {

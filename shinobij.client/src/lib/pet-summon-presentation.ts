@@ -5,7 +5,26 @@ export const PET_KO_HOLD_SECONDS = .9;
 
 export type PetCardDirection = 'summon' | 'recall';
 export type PetCardPhase = PetCardDirection | 'settled' | 'holding' | 'hidden';
-export type PetCardPresence = { present: boolean; timeline?: number };
+export type PetCardPresence = { present: boolean; timeline?: number; skipEntrance?: boolean };
+export type ShowdownPresence = PetCardPresence & { koAt?: number; koBeat?: number };
+
+/** The fighter stays in its own footprint until the decisive beat ends.
+ * A stopped queue can still return the pet before the next set of orders.
+ * Once the return starts, use the playback rate of the reinforcement so it
+ * clears the same slot even if the next strike slows the other actors. */
+export function advanceShowdownPresence(state: ShowdownPresence, down: boolean, now: number, beat: number,
+    timeline: number, delta: number, speed: number) {
+    if (!down) {
+        state.present = true;
+        state.koAt = state.koBeat = undefined;
+    } else if (state.present) {
+        state.koAt ??= now;
+        state.koBeat ??= beat;
+        if (state.koBeat !== beat || now - state.koAt >= 2400) state.present = false;
+    }
+    state.timeline = state.present ? timeline : (state.timeline ?? timeline) + delta * speed;
+}
+
 export type PetCardState = {
     phase: PetCardPhase;
     elapsed: number;
@@ -42,6 +61,12 @@ export function createPetCardState(present = true, summon = true): PetCardState 
     return { phase: present ? summon ? 'summon' : 'settled' : 'hidden', elapsed: 0, present, fromScale: 1, fromLift: 0 };
 }
 
+/** Visibility hides the pet. Its skeleton still needs an invertible transform
+ * for animated socket and contact measurements during the seal transition. */
+export function petCardRigScale(pose: { scale: number }) {
+    return pose.scale > 0 ? pose.scale : .02;
+}
+
 export function petCardStatePose(state: PetCardState) {
     if (state.phase === 'summon') return petSummonPose(state.elapsed);
     if (state.phase === 'recall') {
@@ -59,7 +84,7 @@ export function advancePetCardState(state: PetCardState, input: PetCardPresence,
     let step = input.timeline === undefined || state.timeline === undefined ? delta : Math.max(0, input.timeline - state.timeline);
     state.timeline = input.timeline;
     if (rewound) {
-        Object.assign(state, createPetCardState(input.present, !reduced), { timeline: input.timeline });
+        Object.assign(state, createPetCardState(input.present, !reduced && !input.skipEntrance), { timeline: input.timeline });
         step = 0;
     }
     if (reduced) {
@@ -72,7 +97,7 @@ export function advancePetCardState(state: PetCardState, input: PetCardPresence,
         const pose = petCardStatePose(state);
         state.present = input.present;
         state.elapsed = 0;
-        if (input.present) state.phase = 'summon';
+        if (input.present) state.phase = input.skipEntrance ? 'settled' : 'summon';
         else {
             state.fromScale = pose.visible ? pose.scale : 0;
             state.fromLift = pose.lift;

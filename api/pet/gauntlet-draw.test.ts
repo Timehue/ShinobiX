@@ -1,3 +1,4 @@
+import { GAUNTLET_POOL_VERSION } from '../../shared/pet-element-history.js';
 import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
 import * as engine from '../../shinobij.client/src/lib/pet-gauntlet.js';
@@ -37,7 +38,7 @@ async function post(body: Json, as = player) {
     await handler({ method: 'POST', body, headers: { 'x-player-token': issuePlayerToken(as) }, socket: { remoteAddress: '127.0.0.1' } } as never, res as never);
     return out;
 }
-const start = () => post({ action: 'start', drawMode: 'reveal' });
+const start = () => post({ action: 'start', drawMode: 'reveal', poolVersion: GAUNTLET_POOL_VERSION });
 const place = [{ row: 0, col: 0 }, { row: 2, col: 1 }, { row: 1, col: 2 }, { row: 0, col: 3 }, { row: 2, col: 4 }];
 const draft = [{ k: 'buy', i: 0 }, { k: 'buy', i: 0 }, { k: 'buy', i: 0 }];
 
@@ -61,6 +62,7 @@ test('start reveals only round 1, and never the seed or the secret', async () =>
     const run = await start();
     assert.equal(run.status, 200, JSON.stringify(run.body));
     assert.deepEqual(Object.keys(run.body.draws).sort(), ['enemy:1', 'relic:1:0', 'shop:1:0']);
+    assert.equal(run.body.poolVersion, GAUNTLET_POOL_VERSION);
     assert.equal(run.body.seed, undefined);
     assert.equal(run.body.secret, undefined);
     assert.equal(JSON.stringify(run.body).includes((await kv.get<Json>(`petgauntlet:tok:${run.body.runToken}`))!.secret), false);
@@ -107,7 +109,7 @@ test('the client, playing from revealed rolls, reaches the result the server pay
     const token = run.body.runToken;
     const moves: Json[] = [...draft];
     let draws: Record<string, number> = { ...run.body.draws };
-    let local = engine.startGauntletRun(draws);
+    let local = engine.startGauntletRun(draws, run.body.poolVersion);
     for (const move of moves) local = engine.buyOffer(local, move.i);
     // Fight until the run ends, fetching each roll the way the screen does.
     for (let fights = 0; fights < 15 && local.status === 'drafting'; fights++) {
@@ -130,9 +132,33 @@ test('an outdated client is refused before any fee, and a stranger cannot draw',
     const old = await post({ action: 'start' });
     assert.equal(old.status, 409);
     assert.equal(old.body.code, 'GAUNTLET_CLIENT_OUTDATED');
+    for (const poolVersion of [undefined, 0, 1, GAUNTLET_POOL_VERSION + 1]) {
+        const stale = await post({ action: 'start', drawMode: 'reveal', poolVersion });
+        assert.equal(stale.status, 409);
+        assert.equal(stale.body.code, 'GAUNTLET_CLIENT_OUTDATED');
+    }
     assert.deepEqual(await kv.get(`save:${player}`), before);
     const run = await start();
     const stranger = `gauntletstranger${Math.random().toString(36).slice(2, 8)}`;
     await kv.set(`save:${stranger}`, { _saveVersion: 1, character: { name: stranger, level: 90 } });
     assert.equal((await post({ action: 'draw', runToken: run.body.runToken, transcript: [] }, stranger)).status, 403);
+});
+
+test('a lost admission reply keeps the original draft on retry and never charges again', async () => {
+    const entry = await start();
+    const id = entry.body.runToken;
+    const key = 'petgauntlet:tok:' + id;
+    const sealed = (await kv.get<Json>(key))!;
+    assert.equal(sealed.poolVersion, GAUNTLET_POOL_VERSION);
+    delete sealed.poolVersion; // admission made before the affinity changes
+    await kv.set(key, sealed);
+    const saved = await kv.get('save:' + player);
+    const resumed = await post({ action: 'start', requestId: id, drawMode: 'reveal', poolVersion: GAUNTLET_POOL_VERSION });
+    assert.equal(resumed.status, 200);
+    assert.equal(resumed.body.poolVersion, 0);
+    assert.equal(resumed.body.resumed, true);
+    assert.equal(resumed.body.chargedRyo, 0);
+    assert.deepEqual(resumed.body.draws, entry.body.draws);
+    assert.deepEqual(await kv.get('save:' + player), saved);
+    assert.deepEqual(await kv.get(key), sealed);
 });

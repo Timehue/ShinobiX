@@ -18,6 +18,7 @@
 
 import { paceShowdownTechniqueDamage, paceLegacyShowdownTechniqueDamage, paceProgressionTechniqueDamage } from './damage-pacing.js';
 import { petBattleTechniques } from '../../shared/pet-battle-loadout.js';
+import { showdownAbilityKind, showdownKitFor } from '../../shared/pet-showdown-kits.js';
 import { resolvePetAbilityProgression, petAbilitySpeciesId, type ProgressionPetAbility, type AuthoredPetAbility } from '../../shared/pet-ability-progression.js';
 import { petBattleChannels, petBattleStamina } from '../../shared/pet-battle-stats.js';
 import { petSignatureMastery, petSignatureMasteryDescription } from '../../shared/pet-ability-mastery.js';
@@ -92,6 +93,7 @@ import {
 import { petJutsuPowerCeil, petStatCeil } from '../_pet-stat-ceil.js';
 import { PET_CATALOG } from '../pet/_catalog.js';
 import { previousPetSpeciesTemplate } from '../pet/_species-balance-v1.js';
+import { previousElementTemplate } from '../../shared/pet-element-history.js';
 import {
     applyPetPvpGear,
     petConsumableById,
@@ -180,6 +182,8 @@ export interface ShowdownPet {
     element: string;
     role: string;
     rarity: string;
+    /** Server-sealed starter damage factor. Absent in old rooms and other modes. */
+    arenaTierStat?: number;
     templateId?: string;
     level: number;
     hp: number;
@@ -264,6 +268,8 @@ export interface ShowdownSession {
      *  synergy. Absent on older sessions and on stored-input war duels, which
      *  therefore resolve and replay exactly as before. */
     partnerRules?: boolean;
+    /** Opt-in at creation. A room opened on an earlier version keeps its rules. */
+    coverRules?: true;
     /** Sealed at start by the Academy ambush only (api/story/academy-ambush.ts):
      *  the player's pets cannot fall below 1 HP, so a new player's first pet
      *  fight cannot be lost. Absent everywhere else, which resolve as before. */
@@ -550,7 +556,11 @@ function speciesBudget(stats: { hp: number; attack: number; defense: number; spe
 
 const previousNormalizationCatalog = Object.fromEntries(Object.entries(PET_CATALOG)
     .map(([id, template]) => [id, previousPetSpeciesTemplate(template)]));
-const normalizationCatalog = (speciesBalanceVersion: number) => speciesBalanceVersion >= 1 ? PET_CATALOG : previousNormalizationCatalog;
+// Version one sealed its references before the affinity changes. Changing
+// one species' move should not change normalization in historical replays.
+const v1NormalizationCatalog = Object.fromEntries(Object.entries(PET_CATALOG)
+    .map(([id, template]) => [id, previousElementTemplate(template)]));
+const normalizationCatalog = (speciesBalanceVersion: number) => speciesBalanceVersion >= 1 ? v1NormalizationCatalog : previousNormalizationCatalog;
 const rarityMedianBudgets = new Map<boolean, Map<string, number>>();
 function medianBudgetFor(rarity: string, speciesBalanceVersion: number): number | null {
     let rarityMedianBudget = rarityMedianBudgets.get(speciesBalanceVersion >= 1);
@@ -876,215 +886,6 @@ function synthesizedSignature(pet: { element?: string; name?: string }, rarity: 
     };
 }
 
-/*
- * Showdown-side KIT OVERRIDES for catalog species whose authored move sets are
- * structurally broken for turn-based play. The shared catalog feeds the legacy
- * modes, so kits are corrected HERE at seal time rather than in the source
- * data. Each entry replaces the species' jutsu list wholesale (power values
- * still pass through kit normalization + rarity ceilings). Current entries:
- * the three mythic assassins that shipped standard-power kits (5-17% win rate
- * in the all-catalog sim) get proper mythic assassin kits — burst, mark
- * setups, and a lifesteal sustain valve.
- */
-const SHOWDOWN_KIT_OVERRIDES: Record<string, Array<{ name: string; power: number; kind: string; signature?: boolean }>> = {
-    /*
-     * Authored kits, re-cut for the round-44 variety rule (2026-08-14).
-     *
-     * Two structural facts drove this pass. First, every pet — override kits
-     * included — is now handed one DERIVED utility and the authored list is
-     * sliced to THREE, so a fourth authored technique was being silently
-     * dropped: both Lightning mythics were quietly losing their 168-172 power
-     * stun finisher, which is exactly why they measured 29.6% and 37.0%.
-     * Second, several kits now duplicated their own derived utility (a
-     * legendary/mythic assassin already gets `mark`, so an authored mark was a
-     * wasted slot). Each kit is therefore cut to three techniques that do not
-     * overlap the utility its role receives.
-     *
-     * Measured before this pass: Worldstorm Dragon 29.6 · Stormgod Raijin 37.0
-     * · Storm Roc 52.9 · Storm Lion 54.0 · Armored Polar Bear 62.1 · Storm
-     * Wyvern 62.1 · Tempest Pegasus 63.2 · Abyssal Oni Hound 85.2.
-     */
-    'mythic-0': [   // Eclipse Kitsune — Wind sage, the flagship kitsune and the
-                    // only mythic the catalog never gave an authored kit. It
-                    // fielded ONE 92-power attack behind three setup slots
-                    // (buff, barrier, derived weather) on the thinnest stamina
-                    // pool of its tier and measured 14.8% — under the hard
-                    // band. It keeps its identity (the aegis, the sage's sky)
-                    // and gains a second live blade so it can actually close.
-        // Both blades are `damage` ON PURPOSE: the kind decides the class, and
-        // this is a SPECIAL attacker (spAtk 80 vs atk 69). A `wound` second
-        // blade read thematically but rolled the physical axis at a 0.82
-        // multiplier — the wrong stat and a penalty on top, which is how a
-        // 148/126 kit measured WORSE (3.7%) than the 92-power kit it replaced.
-        { name: 'Eclipse Fang', power: 132, kind: 'damage' },
-        { name: 'Moonfire Lash', power: 104, kind: 'damage' },
-        { name: 'Lunar Aegis', power: 96, kind: 'barrier' },
-        { name: 'Lunar Eclipse: Ninetail Requiem', power: 300, kind: 'damage', signature: true },
-    ],
-    'mythic-1': [   // Worldstorm Dragon — Lightning assassin. Its stun is the
-                    // finisher the tier is built around; the authored mark was
-                    // dropped because the derived assassin utility IS a mark.
-        { name: 'Stormfang Dive', power: 138, kind: 'crush' },
-        { name: 'Skybreaker Bolt', power: 168, kind: 'stun' },
-        { name: 'Thunderhead Rake', power: 124, kind: 'damage' },
-        { name: 'Worldstorm Requiem', power: 300, kind: 'damage', signature: true },
-    ],
-    'mythic-3': [   // Solar Stag — Fire tracker. Measured 23.8% in the bench
-                    // format. Two problems compounding: it carries the highest
-                    // raw budget of its tier (226 against a 188 median), so the
-                    // species normalization scales it DOWN ~14%, and every
-                    // damage move it owned was kind `damage` — which always
-                    // rolls SPECIAL — while the pet is a physical attacker
-                    // (atk 58, spAtk 56). It was hitting on its weaker axis
-                    // with a normalized-down statline behind it.
-                    //
-                    // Same repair as Turtle Duck, which has the identical stat
-                    // pair: the haymaker moves to the PHYSICAL axis, and the
-                    // solar burn it always carried becomes a real slot instead
-                    // of a second setup turn. Priced under Turtle Duck's 152
-                    // because that one already sits near the top of comfort.
-        { name: 'Sunfall Judgment', power: 130, kind: 'crush' },
-        { name: 'Radiant Horn', power: 110, kind: 'damage' },
-        { name: 'Solar Flare', power: 96, kind: 'burn' },
-        { name: 'Supernova: Solar Communion', power: 300, kind: 'damage', signature: true },
-    ],
-    'mythic-4': [   // Abyssal Oni Hound — Earth assassin, 85.2% and the only
-                    // species over the hard band. Two heavy crushes on a mythic
-                    // assassin frame was simply the best kit in the game; the
-                    // pair comes down and the third slot becomes sustain rather
-                    // than a third way to hit.
-        { name: 'Abyssal Rend', power: 118, kind: 'crush' },
-        { name: 'Graveearth Jaws', power: 112, kind: 'damage' },
-        { name: 'Hungering Maw', power: 104, kind: 'lifesteal' },
-        { name: 'Oni Gate Requiem', power: 300, kind: 'damage', signature: true },
-    ],
-    'mythic-7': [   // Turtle Duck — Wind tracker. A mythic carrying legendary
-                    // stats (698 hp / 86 atk against Storm Roc's 715 / 87) AND
-                    // a weaker kit than that legendary: its best technique was
-                    // 132 power to the Roc's 149, so in a bracket of mythics it
-                    // measured 22.2%. Its catalog list is deep and thematic —
-                    // the tempest crush at the bottom of it is the technique
-                    // this species should have been fielding all along.
-        { name: 'Heavenfall: Crow Tempest', power: 152, kind: 'crush' },
-        { name: 'Gale Slash', power: 118, kind: 'damage' },
-        { name: "Heaven's Vortex", power: 96, kind: 'confuse' },
-        { name: 'Tengu Sky Requiem', power: 300, kind: 'damage', signature: true },
-    ],
-    'mythic-8': [   // Stormgod Raijin — Lightning assassin, same repair as its
-                    // sibling, priced DOWN from it: restoring the piercer at
-                    // its authored 172/140 took Raijin to 74.1% against
-                    // Worldstorm Dragon's 55.6% on a near-identical kit, so the
-                    // statline underneath is doing more work. Its numbers sit
-                    // below the Dragon's to land the pair together.
-        { name: 'Raijin Claw', power: 126, kind: 'crush' },
-        { name: 'Heavenly Piercer', power: 152, kind: 'stun' },
-        { name: 'Thundergod Arc', power: 112, kind: 'damage' },
-        { name: 'Stormgod Judgement', power: 300, kind: 'damage', signature: true },
-    ],
-
-    /*
-     * The legendary comfort-band outliers (first surgery 2026-08-12). The four
-     * HIGH species shared one engine: a power-0 `slow` that priced at the 10-EN
-     * cost floor — persistent control at jab price — spammed from a 480-511 HP
-     * statline. That surgery held; these kits are only re-cut to three so the
-     * derived utility no longer displaces an authored technique.
-     */
-    'legendary-8': [    // Storm Lion — Lightning defender. Keeps wall + lash;
-                        // the derived utility is Protect, so the barrier stays
-                        // as its cheap between-rounds cover.
-        { name: 'Storm Lion Maul', power: 118, kind: 'crush' },
-        { name: 'Static Lash', power: 96, kind: 'damage' },
-        { name: 'Roaring Bulwark', power: 90, kind: 'barrier' },
-        { name: "Heaven's Sundering", power: 300, kind: 'damage', signature: true },
-    ],
-    'legendary-13': [   // Armored Polar Bear — Fire tracker. The plate is a
-                        // moment of cover, not a second health bar (second-pass
-                        // finding); the derived tracker utility is the slow.
-        { name: 'Ember Claw', power: 96, kind: 'damage' },
-        { name: 'Pyre Burst', power: 68, kind: 'burn' },
-        { name: 'Glacier Guard', power: 58, kind: 'shield' },
-        { name: 'Inferno Communion', power: 300, kind: 'damage', signature: true },
-    ],
-    'legendary-21': [   // Storm Roc — Wind tracker, talons over shackles.
-        { name: 'Gale Talons', power: 110, kind: 'damage' },
-        { name: 'Skyshear', power: 85, kind: 'wound' },
-        { name: 'Roc Screech', power: 70, kind: 'debuff' },
-        { name: 'Skytalon: Tempest Dive', power: 300, kind: 'damage', signature: true },
-    ],
-    'legendary-22': [   // Tempest Pegasus — Wind assassin. Death Mark retired:
-                        // a legendary assassin's derived utility is already a
-                        // mark, so the slot goes back to the blade that fixed
-                        // its round-one problem in the first place.
-        { name: 'Wind Slash', power: 96, kind: 'damage' },
-        { name: 'Skydance Blades', power: 118, kind: 'damage' },
-        { name: 'Lacerate', power: 87, kind: 'wound' },
-        { name: 'Skydancer: Gale Requiem', power: 300, kind: 'damage', signature: true },
-    ],
-    'legendary-25': [   // Storm Wyvern — Lightning tracker: the storm burns, it
-                        // does not stall.
-        { name: 'Arc Fang', power: 104, kind: 'damage' },
-        { name: 'Storm Coil', power: 80, kind: 'dot' },
-        { name: 'Force Pulse', power: 89, kind: 'push' },
-        { name: "Heaven's Sundering", power: 300, kind: 'damage', signature: true },
-    ],
-    'standard-19': [ // Mud Toad — Earth sage. The catalog's heal + crush +
-                     // lifesteal package let a high-bulk standard stall through
-                     // an entire bench team. Keep the patient mud-sage identity,
-                     // but make weather/debuff turns cost real finishing tempo.
-        { name: 'Mire Bolt', power: 72, kind: 'damage' },
-        { name: 'Bog Hex', power: 62, kind: 'debuff' },
-        { name: 'Heavy Stone', power: 36, kind: 'crush' },
-        { name: "Gaia's Feast", power: 90, kind: 'damage', signature: true },
-    ],
-    'standard-23': [ // Rock Badger — the strongest species in the full sweep.
-                     // Its top-tier bulk no longer also carries two independent
-                     // sustain loops; it wins by steady pressure and disruption.
-        { name: 'Burrow Breaker', power: 68, kind: 'damage' },
-        { name: 'Faultline Feint', power: 58, kind: 'debuff' },
-        { name: 'Stone Rake', power: 34, kind: 'crush' },
-        { name: "Gaia's Feast", power: 90, kind: 'damage', signature: true },
-    ],
-    'standard-36': [ // Dust Swift — its original barrier + confuse + derived
-                     // Protect gave a defender three setup turns and one weak
-                     // attack. Preserve a single brace and restore live pressure.
-        { name: 'Dustwing Strike', power: 82, kind: 'damage' },
-        { name: 'Gale Peck', power: 58, kind: 'crush' },
-        { name: 'Iron Feather', power: 58, kind: 'barrier' },
-        { name: 'Gale Render', power: 90, kind: 'damage', signature: true },
-    ],
-    'standard-47': [ // Dune Armadillo — same sustain stack on almost the same
-                     // stat frame as Rock Badger. Sand Shell is tactical cover,
-                     // not another full heal layered over weather control.
-        { name: 'Dune Roll', power: 70, kind: 'damage' },
-        { name: 'Sand Scour', power: 60, kind: 'debuff' },
-        { name: 'Shell Ram', power: 35, kind: 'crush' },
-        { name: "Gaia's Feast", power: 90, kind: 'damage', signature: true },
-    ],
-    'rare-21': [    // Frostbite Cub — Water tracker, 79.6% and the strongest
-                    // species in the bench format. It stacks three forms of
-                    // attrition (a wound haymaker on its better physical axis,
-                    // plus slow AND debuff) which compounds over a ~19-round
-                    // team fight in a way it never could in the old one-pet
-                    // shape. It keeps the identity — the freezing bite that
-                    // wears you down — with the haymaker priced back and one of
-                    // the two control slots given up for a live blade, so it
-                    // has to spend turns killing rather than only grinding.
-        { name: 'Riptide Rend', power: 86, kind: 'wound' },
-        { name: 'Frostbite Cub Strike', power: 78, kind: 'damage' },
-        { name: 'Icefang Rake', power: 70, kind: 'damage' },
-        { name: 'Glacier Breaker', power: 240, kind: 'damage', signature: true },
-    ],
-    'rare-38': [    // Squall Plover — a fragile assassin whose catalog spent
-                    // two of three live slots setting up marks/debuffs. Give it
-                    // physical finishers on its better axis; the role-derived
-                    // pivot still supplies the tactical escape turn.
-        { name: 'Squall Dive', power: 118, kind: 'crush' },
-        { name: 'Galecut Talons', power: 98, kind: 'wound' },
-        { name: 'Crosswind Slash', power: 88, kind: 'damage' },
-        { name: 'Cyclone Render', power: 240, kind: 'damage', signature: true },
-    ],
-};
-
 /** Seal one save/catalog pet into showdown combat form, ceilings applied. */
 export function sealShowdownPet(rawInput: Pet, rulesetVersion: ShowdownSession['rulesetVersion'] = 'legacy-v2'): ShowdownPet {
     const selectedTechniques = petBattleTechniques(rawInput, { ruleset: 'competitive-tactics' });
@@ -1111,13 +912,7 @@ export function sealShowdownPet(rawInput: Pet, rulesetVersion: ShowdownSession['
     const formId = rulesetVersion === 'progression-v3' ? petAbilitySpeciesId(raw) ?? raw.templateId : raw.templateId;
     const speciesBalanceVersion = Number(raw.speciesBalanceVersion) || 0;
     const norm = speciesNormalizationMult(formId, String(raw.id), rarity, rulesetVersion, speciesBalanceVersion);
-    const overrideKeyEarly = String(formId || raw.id).replace(/-\d{10,}$/, '').split(':')[0];
-    // hasOwnProperty, NOT a bare index: a pet id of 'constructor' or
-    // '__proto__' otherwise resolves to an inherited Object.prototype member,
-    // which reached `.filter` as a function and 500'd the start endpoint.
-    const kitOverride = hasOwn(SHOWDOWN_KIT_OVERRIDES, overrideKeyEarly)
-        ? SHOWDOWN_KIT_OVERRIDES[overrideKeyEarly]
-        : undefined;
+    const kitOverride = showdownKitFor(String(formId || raw.id));
     // Overridden kits are authored at correct tier power — normalizing them
     // against the species' OLD broken catalog kit would double-correct.
     const kitNorm = selectedTechniques || kitOverride ? 1 : kitPowerNormalizationMult(raw.templateId, String(raw.id), rarity, speciesBalanceVersion);
@@ -1321,7 +1116,8 @@ function sealProgressionKit(pet: ShowdownPet, raw: Pet, authored: Array<{ name?:
     const rarityScale = ({ standard: 1, rare: 1.05, legendary: 1.1, mythic: 1.1 } as Record<string, number>)[pet.rarity] ?? 1;
     const seal = (ability: ProgressionPetAbility): ShowdownMove => {
         const tier = ability.tier;
-        const kind = ability.kind === 'redirect' ? 'taunt' : KNOWN_KINDS.has(ability.kind) ? ability.kind : 'damage';
+        const projected = showdownAbilityKind(ability.kind);
+        const kind = KNOWN_KINDS.has(projected) ? projected : 'damage';
         const damaging = (KIND_FX[kind]?.mult ?? 1) > 0;
         // A restrained art delivers a clean hit; the full rider is learned later.
         const resolvedKind = tier === 'basic' && damaging ? 'damage' : kind;
@@ -1703,9 +1499,9 @@ export function addStatus(
     rounds: number,
     magnitude: number,
     reactions?: ShowdownEvent[],
-): void {
+): boolean {
     const progression = session.rulesetVersion === 'progression-v3';
-    if (progression && CONTROL_KINDS.has(kind) && pet.statuses.some(s => s.kind === 'steadfast' || CONTROL_KINDS.has(s.kind))) return;
+    if (progression && CONTROL_KINDS.has(kind) && pet.statuses.some(s => s.kind === 'steadfast' || CONTROL_KINDS.has(s.kind))) return false;
     // CLEANSE charge: the first poison or control effect that would land is
     // burned off along with everything already stuck to the pet, and never
     // applies at all.
@@ -1714,7 +1510,7 @@ export function addStatus(
         charges.cleanse -= 1;
         pet.statuses = pet.statuses.filter((s) => !CLEANSABLE_STATUS.has(s.kind));
         pushConsumableEvent(session, pet, 'cleanse', reactions);
-        return;
+        return false;
     }
     // Reference status interactions: fire thaws, frost smothers, a burst of speed
     // shakes the slow off. Runs BEFORE the condition cap so a thaw never
@@ -1729,7 +1525,7 @@ export function addStatus(
         existing.magnitude = progression && kind === 'shield' ? magnitude : Math.max(existing.magnitude, magnitude);
         existing.bornRound = session.round;
         if (progression && kind === 'shield') existing.expiresAfterRound = session.round + 1;
-        return;
+        return true;
     }
     pet.statuses.push({ kind, rounds, magnitude, bornRound: session.round, ...(progression && kind === 'shield' ? { expiresAfterRound: session.round + 1 } : {}) });
     if (progression && CONTROL_KINDS.has(kind)) pet.statuses.push({ kind: 'steadfast', rounds: 3, magnitude: 1, bornRound: session.round });
@@ -1744,6 +1540,7 @@ export function addStatus(
         const oldest = conditions.reduce((a, b) => (b.bornRound < a.bornRound ? b : a));
         pet.statuses = pet.statuses.filter((s) => s !== oldest);
     }
+    return true;
 }
 
 function gainMeter(pet: ShowdownPet, amount: number): void {
@@ -1974,7 +1771,8 @@ function rawDamage(session: ShowdownSession, attacker: ShowdownPet, defender: Sh
         * tableMult(ELEMENT_DAMAGE_MULT, attacker.element)
         * tableMult(ELEMENT_TAKEN_MULT, defender.element)
         * tableMult(TRAIT_FX.damageOut, traitOf(attacker))
-        * tableMult(RARITY_DAMAGE_TIER, attacker.rarity) / tableMult(RARITY_DAMAGE_TIER, defender.rarity);
+        * (attacker.arenaTierStat ?? tableMult(RARITY_DAMAGE_TIER, attacker.rarity))
+        / (defender.arenaTierStat ?? tableMult(RARITY_DAMAGE_TIER, defender.rarity));
     // Every named multiplier below is ATTRIBUTED into `procs` so the client can
     // say WHY a number was unusual instead of silently mutating it.
     if (attacker.role === 'assassin' && defender.hp / defender.maxHp < ASSASSIN_EXECUTE_HP) {
@@ -2034,11 +1832,14 @@ function rawDamage(session: ShowdownSession, attacker: ShowdownPet, defender: Sh
     return Number.isFinite(out) ? Math.max(power > 0 ? 1 : 0, out) : 0;
 }
 
-/** Read-only damage forecast for decisions. Cloned state protects RNG, marks,
- * shields and charges from being consumed while considering a move. */
+/** Read-only damage forecast for decisions. Each candidate gets its own RNG
+ * and status lists. Damage reads the sealed moves, gear and charges without
+ * changing them, so we can share those records across forecasts. */
 export function estimateShowdownMoveDamage(session: ShowdownSession, attacker: ShowdownPet, defender: ShowdownPet, move: ShowdownMove, superCast = false): number {
     if (SELF_KINDS.has(move.kind) || ['heal', 'weather', 'protect', 'cleanse'].includes(move.kind)) return 0;
-    const actor = structuredClone(attacker), target = structuredClone(defender);
+    // rawDamage consumes Mark by replacing the defender's statuses array.
+    // Never give it the live defender, including during retained battles.
+    const actor = { ...attacker }, target = { ...defender };
     if (session.rulesetVersion === 'progression-v3') {
         // Decisions run before round advancement. Match the next opening's
         // exact status lease and Protect cleanup, retaining every pool or
@@ -2111,6 +1912,7 @@ function executeMove(
     actorSide: Side,
     action: ExecutedAction,
     events: ShowdownEvent[],
+    cover: Map<string, ShowdownPet>,
 ): void {
     const { move, superCast } = action;
     const kind = move.kind;
@@ -2238,6 +2040,16 @@ function executeMove(
             }
         }
         if (progression && superCast) dmg = Math.round(dmg * (splash ? .35 : 1) * teamBudget);
+        // Only the first direct hit gets through to the partner's Guard.
+        // Dodges, Protect, splash, ongoing conditions and recoil never spend it.
+        const ally = !guarded && !splash && dmg > 1 ? cover.get(target.id) : undefined;
+        let prevented = 0;
+        if (ally && !ally.ko && !ally.benched) {
+            cover.delete(target.id);
+            const reduced = Math.max(1, Math.round(dmg * SHOWDOWN_GUARD_MULT));
+            prevented = dmg - reduced;
+            dmg = reduced;
+        }
         // MITIGATE charge: one softened blow. Applied to the finished roll (so
         // it discounts guard, element and every proc alike) and spent whether
         // or not the hit would have hurt.
@@ -2284,6 +2096,7 @@ function executeMove(
             heal: 0,
             effectiveness: eff > 1 ? 'super' : eff < 1 ? 'weak' : 'neutral',
             guarded,
+            ...(ally && prevented > 0 ? { coveredBy: ally.id, prevented } : {}),
             ko,
             ...(applied ? { applied } : {}),
             ...(synergy && dealt > 0 ? { synergy: true } : {}),
@@ -2353,13 +2166,22 @@ function executeMove(
             const splashTargets = superCast
                 ? livingOf(session, actorSide === 'player' ? 'enemy' : 'player').filter((foe) => foe !== target)
                 : [];
+            // Only a living direct target reaches this step. Report the
+            // result before another move, cleanse or end-of-round tick can
+            // change it. Older transcripts only name the attempted effect.
+            const condition = (status: string, rounds: number, magnitude: number) => {
+                const immune = CONTROL_KINDS.has(status) && hasStatus(target, 'steadfast');
+                const applied = !immune && addStatus(session, target, status, rounds, magnitude, reactions);
+                // Legacy proofs include the exact serialized target shape.
+                if (progression) targets[targets.length - 1].conditionApplied = applied;
+            };
             switch (kind) {
                 case 'damage':
                     applyOffensiveHit(target, 1);
                     break;
                 case 'crush':
                     if (applyOffensiveHit(target, 1.1, 'crush') && !target.ko) {
-                        addStatus(session, target, 'crush', 2, 0.8, reactions);
+                        condition('crush', 2, 0.8);
                     }
                     break;
                 case 'lifesteal': {
@@ -2378,38 +2200,38 @@ function executeMove(
                     // old 0.75/0.20 premium still under-paid for the delay (dot
                     // carriers at ~30% win rate, burn ~43%).
                     if (applyOffensiveHit(target, 0.82, kind) && !target.ko) {
-                        addStatus(session, target, storedStatusKind(kind), 2, progression ? Math.min(Math.round(target.maxHp * .05), Math.max(1, Math.round(effAttack(actor) * .22))) : Math.round(power * 0.24), reactions);
+                        condition(storedStatusKind(kind), 2, progression ? Math.min(Math.round(target.maxHp * .05), Math.max(1, Math.round(effAttack(actor) * .22))) : Math.round(power * 0.24));
                     }
                     break;
                 }
                 case 'stun':
-                    if (applyOffensiveHit(target, 0.5, 'stun') && !target.ko && !hasStatus(target, 'steadfast')) {
-                        addStatus(session, target, 'stun', 1, 1, reactions);
+                    if (applyOffensiveHit(target, 0.5, 'stun') && !target.ko) {
+                        condition('stun', 1, 1);
                     }
                     break;
                 case 'freeze':
-                    if (applyOffensiveHit(target, 0.6, 'freeze') && !target.ko && !hasStatus(target, 'steadfast')) {
-                        addStatus(session, target, 'freeze', 1, 1, reactions);
+                    if (applyOffensiveHit(target, 0.6, 'freeze') && !target.ko) {
+                        condition('freeze', 1, 1);
                     }
                     break;
                 case 'confuse':
-                    if (applyOffensiveHit(target, 0.6, 'confuse') && !target.ko && !hasStatus(target, 'steadfast')) {
-                        addStatus(session, target, 'confuse', 2, 1, reactions);
+                    if (applyOffensiveHit(target, 0.6, 'confuse') && !target.ko) {
+                        condition('confuse', 2, 1);
                     }
                     break;
                 case 'debuff':
                     if (applyOffensiveHit(target, 0.4, 'debuff') && !target.ko) {
-                        addStatus(session, target, 'debuff', 2, 0.8, reactions);
+                        condition('debuff', 2, 0.8);
                     }
                     break;
                 case 'mark':
                     if (applyOffensiveHit(target, 0.4, 'mark') && !target.ko) {
-                        addStatus(session, target, 'mark', 3, 1.25, reactions);
+                        condition('mark', 3, 1.25);
                     }
                     break;
                 case 'slow':
                     if (applyOffensiveHit(target, KIND_FX.slow.mult, 'slow') && !target.ko) {
-                        addStatus(session, target, storedStatusKind(kind), KIND_FX.slow.rounds, 0.75, reactions);
+                        condition(storedStatusKind(kind), KIND_FX.slow.rounds, 0.75);
                     }
                     break;
                 case 'movelock':
@@ -2427,7 +2249,7 @@ function executeMove(
                     // trapped means you cannot walk away, not that you cannot
                     // be thrown.
                     if (applyOffensiveHit(target, KIND_FX.movelock.mult, 'movelock') && !target.ko) {
-                        addStatus(session, target, 'movelock', KIND_FX.movelock.rounds, 1, reactions);
+                        condition('movelock', KIND_FX.movelock.rounds, 1);
                     }
                     break;
                 case 'pivot': {
@@ -2664,6 +2486,8 @@ export function resolveShowdownRound(
         })
         .sort((a, b) => Number(b.defensive) - Number(a.defensive) || b.sortKey - a.sortKey);
 
+    // Local to this round. Nothing can survive a switch or be banked for later.
+    const cover = new Map<string, ShowdownPet>();
     for (const { pet, side, command } of order) {
         if (session.finished) break;
         if (pet.ko || pet.benched) continue;
@@ -2699,12 +2523,16 @@ export function resolveShowdownRound(
             events.push({ t: 'confused', actorId: pet.id, actorSide: side, selfDamage: session.journeyCrit?.sparedRound === session.round ? dealt : selfDmg, ko });
             for (const reaction of reactions) events.push(reaction);
         } else if (command.kind === 'guard') {
-            pet.guarding = true;
+            const partner = command.coverId;
+            pet.guarding = !partner;
+            if (partner) cover.set(partner, pet);
             pet.stamina = Math.max(0, pet.stamina - SHOWDOWN_GUARD_COST);
             events.push({
-                t: 'action', actorId: pet.id, actorSide: side, moveName: 'Guard', moveKind: 'guard',
+                t: 'action', actorId: pet.id, actorSide: side,
+                moveName: partner ? 'Cover' : 'Guard', moveKind: partner ? 'cover' : 'guard',
                 element: pet.element, delivery: 'self', weight: 'light', super: false,
-                targets: [{ id: pet.id, damage: 0, heal: 0, effectiveness: 'neutral', guarded: false, ko: false, applied: 'guard' }],
+                ...(partner ? { targetId: partner } : {}),
+                targets: [{ id: partner ?? pet.id, damage: 0, heal: 0, effectiveness: 'neutral', guarded: false, ko: false, applied: partner ? 'cover' : 'guard' }],
                 staminaAfter: Math.round(pet.stamina), meterAfter: Math.round(pet.meter), overexerted: false,
             });
         } else if (command.kind === 'rest') {
@@ -2719,11 +2547,11 @@ export function resolveShowdownRound(
         } else if (command.kind === 'super') {
             executeMove(session, pet, side, {
                 move: pet.signatureMove, superCast: true, targetId: command.targetId,
-            }, events);
+            }, events, cover);
         } else if (command.kind === 'move') {
             executeMove(session, pet, side, {
                 move: pet.moves[command.moveIndex], superCast: false, targetId: command.targetId,
-            }, events);
+            }, events, cover);
         }
         // ('switch' never reaches here: successful swaps left the order, and
         // sanitizeCommand downgrades a failed swap to guard above.)
@@ -2883,6 +2711,13 @@ export function sendShowdownReserve(s: ShowdownSession, benchPetId: string): Sho
 
 /** Downgrade any illegal command to a safe Guard — never fail the whole turn. */
 export function sanitizeCommand(session: ShowdownSession, pet: ShowdownPet, command: ShowdownCommand): ShowdownCommand {
+    if (command.kind === 'guard' && command.coverId !== undefined) {
+        if (!session.coverRules || pet.stamina < SHOWDOWN_GUARD_COST || pet.ko || pet.benched
+            || !livingOf(session, sideOfPet(session, pet)).some(p => p.id !== pet.id && p.id === command.coverId)) {
+            return { kind: 'guard', petId: pet.id };
+        }
+        return command;
+    }
     if (command.kind === 'guard' || command.kind === 'rest') return command;
     // Switch legality is enforced in the switch phase itself (an invalid swap
     // is simply skipped); by the time the action loop runs, any pet still
@@ -2976,6 +2811,7 @@ export function showdownStateView(session: ShowdownSession): ShowdownStateView {
     return {
         ...(session.rulesetVersion === 'progression-v3' ? { rulesetVersion: session.rulesetVersion, commandFeedback: session.commandFeedback ?? [] } : {}),
         ...(session.partnerRules ? { partnerRules: true } : {}),
+        ...(session.coverRules ? { coverRules: true } : {}),
         damageRules: session.damageRules ?? 'legacy-v1',
         sessionId: session.sessionId,
         format: session.format,

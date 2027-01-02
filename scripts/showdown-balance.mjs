@@ -5,6 +5,18 @@
  *
  *   node --import tsx scripts/showdown-balance.mjs [--level 50] [--seeds 3] [--bench 2] [--format 2v2] [--seed-offset 500000] [--partner-rules]
  *
+ * Live Pet Arena (ranked and sparring, including evolutions):
+ *   node --import tsx scripts/showdown-balance.mjs --arena --level 100 --seeds 4 --report .ci-evidence/arena/native.json
+ *   Add --cover both to model partner defence, or --cover player to measure a unilateral change of tactics.
+ *   --teams independent rotates different allies, matching their rarities.
+ *   --kit 0 or --kit 1 equips a saved preset. The default uses native lessons.
+ *   Add --compare-kit native|0|1 to play each pet against itself with
+ *   another set. The same allies keep native moves throughout. For example,
+ *   --kit native --compare-kit 0 --seed-offset 530002 --seeds 32 compares
+ *   native moves against the first preset with 64 battles per companion.
+ *   --focus rare-36 reports the matchups for one focal companion. Add
+ *   --versus rare-6 to examine one pairing with many more seeds.
+ *
  * What "balanced" means for Showdown (mirrors the pet-role-balance ratchet):
  *   - no ROLE outside ~40-60% overall win rate,
  *   - no ELEMENT outside ~40-60% against the field (the wheel should decide
@@ -12,8 +24,8 @@
  *   - species outliers inside ~25-75% (kits differentiate, never dominate),
  *   - pace appropriate to field/bench size; every game resolves.
  *
- * Prints the report (optionally --report path.json) and exits non-zero if a band is violated, so it
- * can back a ratchet test. Tuning happens in api/_pet-showdown/engine.ts.
+ * The legacy sweep prints a report (optionally --report path.json) and exits non-zero if a band is violated, so it
+ * can back a ratchet test. The Arena mode reports the full distribution for newly sealed teams.
  */
 
 import { PET_CATALOG } from '../api/pet/_catalog.ts';
@@ -30,6 +42,13 @@ import { SHOWDOWN_BENCH_SIZE, SHOWDOWN_FORMAT_SIZE, SHOWDOWN_TURN_CAP } from '..
 const HARD_STOP = 400;
 
 const args = process.argv.slice(2);
+if (args.includes('--arena')) {
+    const { writeArenaAudit } = await import('./lib/arena-balance.mjs');
+    writeArenaAudit(args, { commandsFor, balancedAllocation });
+    // All report writes are synchronous. The other surveys below use distinct
+    // formats and must never be included in a live Arena measurement.
+    process.exit(0);
+}
 const flag = (name, fallback) => {
     const i = args.indexOf(`--${name}`);
     return i >= 0 ? Number(args[i + 1]) : fallback;
@@ -52,8 +71,7 @@ if (!FIELD_SIZE || !Number.isInteger(LEVEL) || LEVEL < 1 || LEVEL > 100
     throw new Error('Use --format 1v1|2v2|3v3, --level 1..100, --seeds >=1, --bench 0..2 and an integer --seed-offset.');
 }
 
-function balancedAllocation(level) {
-    const earned = Math.max(0, level - 1);
+function balancedAllocation(level, earned = Math.max(0, level - 1)) {
     const each = Math.floor(earned / 4);
     return { vitality: each + (earned % 4 > 0 ? 1 : 0), power: each + (earned % 4 > 1 ? 1 : 0), guard: each + (earned % 4 > 2 ? 1 : 0), agility: each };
 }

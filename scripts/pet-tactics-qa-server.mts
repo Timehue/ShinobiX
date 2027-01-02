@@ -1,4 +1,5 @@
 /** Loopback-only QA server. Real production handlers, isolated memory storage and local signed test accounts. */
+import { companionAssets } from '../shinobij.client/scripts/painted-companions/http.mjs';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../shinobij.client/node_modules/vite/dist/node/index.js';
@@ -68,6 +69,7 @@ const staticFixture = process.env.PET_TACTICS_QA_STATIC === '1';
 const vite = staticFixture ? null : await createServer({ configFile: fileURLToPath(new URL('../shinobij.client/scripts/vite.pet-tactics-qa.config.mjs', import.meta.url)),
     cacheDir: fileURLToPath(new URL(`../shinobij.client/node_modules/.vite-pet-tactics-${port}`, import.meta.url)),
     server: { hmr: { host: '127.0.0.1', port: port + 20000 } } });
+app.use(companionAssets(fileURLToPath(new URL('../shinobij.client/', import.meta.url))));
 if (vite) app.use(vite.middlewares);
 else {
     app.use(express.static(fileURLToPath(new URL('../output/pet-tactics-qa-dist', import.meta.url))));

@@ -11,6 +11,7 @@ import {
     castFlipbookKey,
     impactFlipbookKey,
     moveAccentFamily,
+    moveContactPaint,
     moveAccentVariant,
     SHOWDOWN_MOVE_VFX_KINDS,
     vfxElementTint,
@@ -130,6 +131,27 @@ test("every engine move kind has its own accent motion grammar", () => {
         return family;
     });
     assert.equal(new Set(families).size, KINDS.length, "no two mechanics collapse to the same accent family");
+});
+
+test("wounds and pivots use one painted cut at the contact point", () => {
+    for (const kind of [...KINDS, "lacerate"]) {
+        const paint = moveContactPaint(kind);
+        if (!["wound", "lacerate", "pivot"].includes(kind)) {
+            assert.equal(paint.accent, moveAccentFamily(kind));
+            assert.equal(paint.aspect, 1);
+            assert.equal(paint.duration, 1);
+            continue;
+        }
+        assert.equal(paint.accent, null);
+        for (const element of ELEMENTS) {
+            assert.equal(impactFlipbookKey(element, kind, false), "slash");
+            assert.equal(impactFlipbookKey(element, kind, true), "slash");
+        }
+    }
+    const pivot = moveContactPaint("pivot");
+    const wound = moveContactPaint("wound");
+    assert.ok(pivot.aspect < wound.aspect && pivot.duration < wound.duration);
+    assert.deepEqual(moveContactPaint("lacerate"), wound);
 });
 
 test("every active move gets an intent-specific windup", () => {

@@ -1,6 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PET_VISUAL_QUALITY_PRESETS, PET_VISUAL_QUALITY_STORAGE_KEY, resolvePetVisualQuality } from "./pet-visual-quality.ts";
+import { PET_VISUAL_QUALITY_PRESETS, PET_VISUAL_QUALITY_STORAGE_KEY, petVisualQuality, resolvePetVisualQuality, softwareBattleDpr } from "./pet-visual-quality.ts";
+
+test("CPU rasterization defaults to Low, preserves phone pixels and respects both player and query settings", t => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+    t.after(() => {
+        if (previous) Object.defineProperty(globalThis, "window", previous);
+        else Reflect.deleteProperty(globalThis, "window");
+    });
+    let saved: string | null = null;
+    const location = { search: "" };
+    Object.defineProperty(globalThis, "window", { configurable: true, value: {
+        innerWidth: 1366, location, localStorage: { getItem: () => saved },
+    } });
+    assert.equal(petVisualQuality(false).id, "medium");
+    assert.equal(petVisualQuality(true).id, "low");
+    saved = "high";
+    assert.equal(petVisualQuality(true).id, "high");
+    location.search = "?petQuality=medium";
+    assert.equal(petVisualQuality(true).id, "medium");
+    assert.equal(softwareBattleDpr(390, 844), 1);
+    assert.equal(softwareBattleDpr(768, 1024), softwareBattleDpr(1024, 768));
+    assert.ok(softwareBattleDpr(768, 1024) < .7);
+    assert.equal(softwareBattleDpr(3840, 2160), .625);
+});
 
 test("pet visual quality exposes coherent low, medium, and high budgets", () => {
     assert.equal(resolvePetVisualQuality("low"), PET_VISUAL_QUALITY_PRESETS.low);

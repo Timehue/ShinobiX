@@ -10,6 +10,8 @@
  *   node scripts/generate-warfront-pet-impostors.mjs --check
  *   node scripts/generate-warfront-pet-impostors.mjs --manifest-only [--check]
  *   node --import tsx scripts/generate-warfront-pet-impostors.mjs --capture-front [--check]
+ *   node --import tsx scripts/generate-warfront-pet-impostors.mjs --cast-origins [--check] (after baking atlases)
+ *   node --import tsx scripts/generate-warfront-pet-impostors.mjs --pivots [--check] (resting pose only)
  */
 import { createHash } from "node:crypto";
 import { petImpostorVertexColor } from "./lib/pet-impostor-vertex-color.mjs";
@@ -21,12 +23,16 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import sharp from "sharp";
 import {
     AnimationMixer,
+    BufferAttribute,
+    BufferGeometry,
     Texture,
     TextureLoader,
     Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "meshoptimizer";
+import { loadCompanion } from "./painted-companions/delivery.mjs";
+import { deliveries } from "./painted-companions/manifest.mjs";
 
 const clientRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const publicRoot = resolve(clientRoot, "public");
@@ -44,8 +50,8 @@ const COLUMNS = 4;
 const ROWS = captureFront ? 1 : 4;
 const ATLAS_WIDTH = CELL_SIZE * COLUMNS;
 const ATLAS_HEIGHT = CELL_SIZE * ROWS;
-const TEXTURE_SAMPLE_SIZE = 512;
-const FRAME_PADDING = 7;
+const TEXTURE_SAMPLE_SIZE = captureFront ? 1024 : 512;
+const FRAME_PADDING = captureFront ? 27 : 7;
 const OUTLINE_RADIUS = 1;
 const MIN_OCCUPIED_PIXELS = 320;
 
@@ -54,18 +60,20 @@ const FRAMES = Object.freeze([
     { clip: "idle", progress: 0.35 },
     { clip: "idle", progress: 0.6 },
     { clip: "idle", progress: 0.85 },
-    { clip: "walk", progress: 0.2 },
-    { clip: "walk", progress: 0.7 },
-    { clip: "gallop", progress: 0.2 },
-    { clip: "gallop", progress: 0.7 },
-    { clip: "attack", progress: 0.2 },
-    { clip: "attack", progress: 0.5 },
+    // Shared across the two atlas renderers. Four distinct parts of one
+    // cell crossing, in the order sampled by warfrontStrideCell.
+    { clip: "gallop", progress: 0.14 },
+    { clip: "gallop", progress: 0.37 },
+    { clip: "gallop", progress: 0.63 },
+    { clip: "gallop", progress: 0.86 },
+    { clip: "attack", progress: 0.31 },
+    { clip: "attack", progress: 0.54 },
     { clip: "attack", progress: 0.8 },
     { clip: "idle_hitreact1", progress: 0.35 },
     { clip: "death", progress: 0.25 },
     { clip: "death", progress: 0.6 },
     { clip: "death", progress: 0.95 },
-    { clip: "cast", progress: 0.55 },
+    { clip: "cast", progress: 0.34 },
 ].slice(0, COLUMNS * ROWS));
 
 const CRITICAL_SOURCE_URLS = new Set([
@@ -99,6 +107,57 @@ if (argv.has('--manifest-only')) {
 
 function invariant(condition, message) {
     if (!condition) throw new Error(message);
+}
+
+// This script also runs directly under Node. Load the runtime clip
+// builder here so the fallback uses the exact same anatomical strike.
+const { tsImport } = await import("tsx/esm/api");
+const { companionAnimations } = await tsImport("../src/lib/companion-animation.ts", import.meta.url);
+const { createPetAttackMotion } = await tsImport("../src/lib/pet-attack-motion.ts", import.meta.url);
+const { createPetCombatRigMotion } = await tsImport("../src/lib/pet-combat-rig-motion.ts", import.meta.url);
+const { petCombatModel } = await tsImport("../src/lib/pet-3d-models.ts", import.meta.url);
+const { stablePetModelPresentationBounds, petPresentationTransform } = await tsImport("../src/lib/pet-model-bounds.ts", import.meta.url);
+const { RITE_WORLD_SCALE, riteRigHeight } = await tsImport("../src/lib/pet-warfront-rite-presentation.ts", import.meta.url);
+const { WARFRONT_CELL_X } = await tsImport("../src/lib/pet-duel-cinematic.ts", import.meta.url);
+
+// CPU counterpart of the coat and embroidery pass in pet-painted-surface.
+// Resolve the same bind-space UVs before reducing a frame to the tiny cells.
+const pigment = await sharp(resolve(publicRoot, "pet-pigment-v1.webp")).removeAlpha().raw()
+    .toBuffer({ resolveWithObject: true });
+const linear = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
+const inset = x => Math.max(.022, Math.min(.978, x));
+const hues = [[1,.032,.001], [.012,.48,1], [.09,1,.52], [1,.5,.012], [.86,.36,.013], [.56,.14,1]];
+function paintElement(attributes, ia, ib, ic, wa, wb, wc, shade, cell, offset) {
+    const code = Math.round(255 * attributes.getW(ia)) - 1;
+    if (code < 0) return;
+    const strength = attributes.getZ(ia) * wa + attributes.getZ(ib) * wb + attributes.getZ(ic) * wc;
+    if (strength <= 0) return;
+    const u = attributes.getX(ia) * wa + attributes.getX(ib) * wb + attributes.getX(ic) * wc;
+    const v = attributes.getY(ia) * wa + attributes.getY(ib) * wb + attributes.getY(ic) * wc;
+    const x = code >= 18 ? (1.5 + code % 3 + inset(u)) / 4.5 : (code % 3 + inset(u)) / 3;
+    const y = (Math.floor(code % 6 / 3) + inset(v)) / 4;
+    const { data, info: { width, height } } = pigment;
+    const mark = code >= 6 && code < 12 || code >= 18;
+    const at = 3 * (Math.floor(x * width) + width * Math.floor((code >= 18 ? .75 + y * .5 : mark ? .5 + y * .5 : y) * height));
+    const fire = linear[Math.max(data[at], data[at + 1], data[at + 2])];
+    if (code >= 18) {
+        const edge = Math.max(0, Math.min(1, (Math.min(u, 1 - u, v, 1 - v) - .004) / .053));
+        if (fire * edge * edge * (3 - 2 * edge) < .085) return false;
+        for (let c = 0; c < 3; c++) {
+            cell[offset + c] = Math.round(255 * Math.min(1, linear[data[at + c]] * (.92 + strength * .67)) ** (1 / 2.2));
+        }
+        return true;
+    }
+    const ink = strength * (mark ? .43 * fire : .89);
+    const light = strength * (mark ? 1.21 : .14 + .49 * fire);
+    for (let c = 0; c < 3; c++) {
+        const hue = hues[code % 6][c];
+        const white = code === 12 ? .31 : .78;
+        const mixed = code >= 12 ? hue * (strength * .94 + .035) + linear[data[at + c]] * (.36 + .54 * strength)
+            + strength ** 3 * (hue * (1 - white) + white)
+            : linear[cell[offset + c]] * (1 - ink) + linear[data[at + c]] * (ink * shade * shade + light);
+        cell[offset + c] = Math.round(255 * Math.min(1, mixed) ** (1 / 2.2));
+    }
 }
 
 function slash(path) {
@@ -136,16 +195,15 @@ const documentIo = new NodeIO()
 
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-async function loadThreeGltf(path) {
-    const bytes = await readFile(path);
+async function loadThreeGltf(bytes) {
     const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     return new Promise((resolvePromise, rejectPromise) => {
         gltfLoader.parse(arrayBuffer, "", resolvePromise, rejectPromise);
     });
 }
 
-async function loadMaterialTextures(path) {
-    const document = await documentIo.read(path);
+async function loadMaterialTextures(bytes, path) {
+    const document = await documentIo.readBinary(bytes);
     const materials = document.getRoot().listMaterials();
     invariant(materials.length > 0, `${path}: missing material definitions`);
     const decodedTextures = new Map();
@@ -190,18 +248,24 @@ function collectMeshDescriptors(scene, materialTextures, associations) {
         invariant(Number.isInteger(materialIndex) && materialTextures[materialIndex],
             `${object.name}: cannot resolve its glTF primitive material`);
         const colors = object.geometry.getAttribute("color");
-        descriptors.push({ object, position, indices: indices.array, uvs, colors, texture: materialTextures[materialIndex] });
+        const affinity = object.geometry.getAttribute("_affinity");
+        invariant(affinity?.count === position.count, "Missing elemental coat coordinates");
+        descriptors.push({ object, position, indices: indices.array, uvs, colors, affinity, texture: materialTextures[materialIndex] });
     });
     invariant(descriptors.length > 0, "GLB has no rasterizable meshes");
     return descriptors;
 }
 
-function sampleAnimatedFrame(scene, mixer, clip, progress, descriptors) {
+function sampleAnimatedFrame(scene, mixer, clip, progress, descriptors, gesture) {
     mixer.stopAllAction();
     mixer.time = 0;
     const action = mixer.clipAction(clip);
     action.reset().setEffectiveWeight(1).play();
     mixer.update(clip.duration * progress);
+    if (gesture) gesture.apply({
+        motion: "strike", contact: false, billOpen: 1, phase: progress, delta: 0, timeline: progress,
+        galloping: false, locomotion: false, wingPhase: null, breath: 1, lookYaw: 0,
+    }, clip);
     scene.updateMatrixWorld(true);
     scene.traverse((object) => object.isSkinnedMesh && object.skeleton.update());
 
@@ -219,6 +283,7 @@ function sampleAnimatedFrame(scene, mixer, clip, progress, descriptors) {
         }
         sampled.push(positions);
     }
+    gesture?.restore();
     return sampled;
 }
 
@@ -227,6 +292,10 @@ const screenRight = new Vector3().crossVectors(new Vector3(0, 1, 0), cameraTowar
 const screenUp = new Vector3().crossVectors(cameraTowardViewer, screenRight).normalize();
 const lightDirection = new Vector3(0.35, 0.9, 0.48).normalize();
 
+// In a head-on view fine whiskers nearly follow a pixel row. Resolve them
+// with a denser grid so the outline has a continuous edge to follow.
+const pixelScale = captureFront ? 4 : 2;
+const rasterSide = CELL_SIZE * pixelScale;
 function projectedFrame(samples) {
     let minU = Infinity;
     let maxU = -Infinity;
@@ -248,7 +317,7 @@ function projectedFrame(samples) {
     invariant(Number.isFinite(minU) && maxU > minU && maxV > minV, "animated model has invalid projected bounds");
     const width = maxU - minU;
     const height = maxV - minV;
-    const available = CELL_SIZE - FRAME_PADDING * 2;
+    const available = rasterSide - FRAME_PADDING * 2 * pixelScale;
     return {
         centerU: (minU + maxU) / 2,
         centerV: (minV + maxV) / 2,
@@ -284,31 +353,51 @@ function textureSample(texture, u, v, shade, output, offset, tint) {
 
 function outlineCell(cell) {
     const source = Buffer.from(cell);
-    for (let y = 0; y < CELL_SIZE; y++) for (let x = 0; x < CELL_SIZE; x++) {
-        const offset = (y * CELL_SIZE + x) * 4;
+    for (let y = 0; y < rasterSide; y++) for (let x = 0; x < rasterSide; x++) {
+        const offset = (y * rasterSide + x) * 4;
         if (source[offset + 3] > 0) continue;
-        let neighborAlpha = 0;
+        let coverage = 0;
         for (let dy = -OUTLINE_RADIUS; dy <= OUTLINE_RADIUS; dy++) {
             const sy = y + dy;
-            if (sy < 0 || sy >= CELL_SIZE) continue;
+            if (sy < 0 || sy >= rasterSide) continue;
             for (let dx = -OUTLINE_RADIUS; dx <= OUTLINE_RADIUS; dx++) {
                 const sx = x + dx;
-                if (sx < 0 || sx >= CELL_SIZE || (dx === 0 && dy === 0)) continue;
-                neighborAlpha = Math.max(neighborAlpha, source[(sy * CELL_SIZE + sx) * 4 + 3]);
+                if (sx < 0 || sx >= rasterSide || (dx === 0 && dy === 0)) continue;
+                coverage += source[(sy * rasterSide + sx) * 4 + 3];
             }
         }
-        if (neighborAlpha > 0) {
+        // Isolated subpixel tips must taper away. Giving one whisker sample
+        // the full contour makes a row of dark dots at game size.
+        if (coverage > 0) {
             cell[offset] = 19;
             cell[offset + 1] = 22;
             cell[offset + 2] = 28;
-            cell[offset + 3] = Math.min(210, neighborAlpha);
+            cell[offset + 3] = Math.min(210, Math.round(coverage / 4));
         }
     }
 }
 
+// Light the actual skinned pose. Adjacent triangles share one light value
+// at each joint, while separate indices retain hard plate and beak edges.
+function poseLighting(positions, indices) {
+    const mesh = new BufferGeometry();
+    mesh.setAttribute("position", new BufferAttribute(positions, 3));
+    mesh.setIndex(new BufferAttribute(indices, 1));
+    mesh.computeVertexNormals();
+    const normals = mesh.getAttribute("normal");
+    const normal = new Vector3();
+    const values = new Float32Array(normals.count);
+    for (let i = 0; i < normals.count; i++) {
+        normal.fromBufferAttribute(normals, i);
+        if (normal.dot(cameraTowardViewer) < 0) normal.negate();
+        values[i] = 0.8 + 0.23 * Math.max(0, normal.dot(lightDirection));
+    }
+    return values;
+}
+
 function rasterizeFrame(descriptors, sampled, frame) {
-    const cell = Buffer.alloc(CELL_SIZE * CELL_SIZE * 4);
-    const depth = new Float32Array(CELL_SIZE * CELL_SIZE);
+    const cell = Buffer.alloc(rasterSide * rasterSide * 4);
+    const depth = new Float32Array(rasterSide * rasterSide);
     depth.fill(-Infinity);
     let triangles = 0;
     for (let meshIndex = 0; meshIndex < descriptors.length; meshIndex++) {
@@ -322,11 +411,14 @@ function rasterizeFrame(descriptors, sampled, frame) {
             const z = positions[vertex * 3 + 2];
             const u = x * screenRight.x + y * screenRight.y + z * screenRight.z;
             const v = x * screenUp.x + y * screenUp.y + z * screenUp.z;
-            projected[vertex * 3] = (u - frame.centerU) * frame.scale + CELL_SIZE / 2;
-            projected[vertex * 3 + 1] = CELL_SIZE / 2 - (v - frame.centerV) * frame.scale;
+            projected[vertex * 3] = (u - frame.centerU) * frame.scale + rasterSide / 2;
+            projected[vertex * 3 + 1] = rasterSide / 2 - (v - frame.centerV) * frame.scale;
             projected[vertex * 3 + 2] = x * cameraTowardViewer.x + y * cameraTowardViewer.y + z * cameraTowardViewer.z;
         }
         const indices = descriptor.indices;
+        const lights = poseLighting(positions, indices);
+        const { colors } = descriptor;
+        const tint = colors && new Array(colors.itemSize);
         for (let indexOffset = 0; indexOffset + 2 < indices.length; indexOffset += 3) {
             const ia = Number(indices[indexOffset]);
             const ib = Number(indices[indexOffset + 1]);
@@ -341,30 +433,11 @@ function rasterizeFrame(descriptors, sampled, frame) {
             if (Math.abs(area) < 1e-7) continue;
             triangles++;
             const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
-            const maxX = Math.min(CELL_SIZE - 1, Math.ceil(Math.max(ax, bx, cx)));
+            const maxX = Math.min(rasterSide - 1, Math.ceil(Math.max(ax, bx, cx)));
             const minY = Math.max(0, Math.floor(Math.min(ay, by, cy)));
-            const maxY = Math.min(CELL_SIZE - 1, Math.ceil(Math.max(ay, by, cy)));
+            const maxY = Math.min(rasterSide - 1, Math.ceil(Math.max(ay, by, cy)));
             if (minX > maxX || minY > maxY) continue;
 
-            const abx = positions[ib * 3] - positions[ia * 3];
-            const aby = positions[ib * 3 + 1] - positions[ia * 3 + 1];
-            const abz = positions[ib * 3 + 2] - positions[ia * 3 + 2];
-            const acx = positions[ic * 3] - positions[ia * 3];
-            const acy = positions[ic * 3 + 1] - positions[ia * 3 + 1];
-            const acz = positions[ic * 3 + 2] - positions[ia * 3 + 2];
-            let nx = aby * acz - abz * acy;
-            let ny = abz * acx - abx * acz;
-            let nz = abx * acy - aby * acx;
-            const normalLength = Math.hypot(nx, ny, nz) || 1;
-            nx /= normalLength;
-            ny /= normalLength;
-            nz /= normalLength;
-            if (nx * cameraTowardViewer.x + ny * cameraTowardViewer.y + nz * cameraTowardViewer.z < 0) {
-                nx *= -1;
-                ny *= -1;
-                nz *= -1;
-            }
-            const shade = 0.68 + 0.32 * Math.max(0, nx * lightDirection.x + ny * lightDirection.y + nz * lightDirection.z);
             const inverseArea = 1 / area;
             for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
                 const px = x + 0.5;
@@ -373,14 +446,23 @@ function rasterizeFrame(descriptors, sampled, frame) {
                 const wb = edge(cx, cy, ax, ay, px, py) * inverseArea;
                 const wc = 1 - wa - wb;
                 if (wa < -1e-6 || wb < -1e-6 || wc < -1e-6) continue;
-                const pixel = y * CELL_SIZE + x;
+                const pixel = y * rasterSide + x;
                 const z = wa * projected[ia * 3 + 2] + wb * projected[ib * 3 + 2] + wc * projected[ic * 3 + 2];
                 if (z <= depth[pixel]) continue;
+                const shade = wa * lights[ia] + wb * lights[ib] + wc * lights[ic];
                 const u = wa * descriptor.uvs[ia * 2] + wb * descriptor.uvs[ib * 2] + wc * descriptor.uvs[ic * 2];
                 const v = wa * descriptor.uvs[ia * 2 + 1] + wb * descriptor.uvs[ib * 2 + 1] + wc * descriptor.uvs[ic * 2 + 1];
-                const tint = descriptor.colors ? Array.from({ length: descriptor.colors.itemSize }, (_, channel) =>
-                    wa * descriptor.colors.getComponent(ia, channel) + wb * descriptor.colors.getComponent(ib, channel) + wc * descriptor.colors.getComponent(ic, channel)) : undefined;
-                textureSample(descriptor.texture, u, v, shade, cell, pixel * 4, tint);
+                if (colors) for (let channel = 0; channel < colors.itemSize; channel++) {
+                    tint[channel] = wa * colors.getComponent(ia, channel) + wb * colors.getComponent(ib, channel) + wc * colors.getComponent(ic, channel);
+                }
+                const strip = descriptor.affinity.getW(ia) * 255 >= 18.5;
+                if (strip) {
+                    if (!paintElement(descriptor.affinity, ia, ib, ic, wa, wb, wc, shade, cell, pixel * 4)) continue;
+                    cell[pixel * 4 + 3] = 255;
+                } else {
+                    textureSample(descriptor.texture, u, v, shade, cell, pixel * 4, tint);
+                    paintElement(descriptor.affinity, ia, ib, ic, wa, wb, wc, shade, cell, pixel * 4);
+                }
                 if (cell[pixel * 4 + 3] > 0) depth[pixel] = z;
             }
         }
@@ -388,43 +470,92 @@ function rasterizeFrame(descriptors, sampled, frame) {
     outlineCell(cell);
     let occupiedPixels = 0;
     for (let offset = 3; offset < cell.length; offset += 4) occupiedPixels += cell[offset] > 0 ? 1 : 0;
-    invariant(occupiedPixels >= MIN_OCCUPIED_PIXELS, `frame raster is too sparse (${occupiedPixels} pixels)`);
+    invariant(occupiedPixels >= MIN_OCCUPIED_PIXELS * pixelScale ** 2, `frame raster is too sparse (${occupiedPixels} pixels)`);
     return { cell, triangles, occupiedPixels };
 }
 
-async function buildAtlas(lodPath, yaw = 0) {
-    const [gltf, materialTextures] = await Promise.all([loadThreeGltf(lodPath), loadMaterialTextures(lodPath)]);
-    gltf.scene.rotation.y += yaw;
-    const clips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
+async function buildAtlas(lodPath, turn = Math.atan2(1, .34) - Math.PI / 4, sockets) {
+    const path = slash(relative(publicRoot, lodPath));
+    const model = deliveries().get(path);
+    const bytes = await loadCompanion(path);
+    invariant(model?.low && bytes, `Missing battle companion ${path}`);
+    const [gltf, materialTextures] = await Promise.all([loadThreeGltf(bytes), loadMaterialTextures(bytes, path)]);
+    const clips = new Map(companionAnimations(gltf.animations).map((clip) => [clip.name, clip]));
     for (const frame of FRAMES) invariant(clips.has(frame.clip), `${lodPath}: missing authored clip ${frame.clip}`);
+    let gesture, crossing;
+    if (!captureFront) {
+        const profile = petCombatModel({ id: model.id, evolutionStage: 0, rarity: "standard" });
+        invariant(profile?.visualId === model.id, model.id + ": missing combat profile");
+        const perform = createPetAttackMotion(gltf.scene, clips.get("idle"), model.id, profile.profile);
+        invariant(perform, model.id + ": missing attack skeleton");
+        // Measure in the same bind frame as PetModel3D, before turning the
+        // camera. Keep one scale across all sixteen poses including flight.
+        const idle = gltf.scene.getObjectByName("tail_flex_9") ? clips.get("idle") : undefined;
+        const bounds = stablePetModelPresentationBounds(gltf.scene, idle);
+        const flying = !!gltf.scene.getObjectByName("bat_wing_upperL");
+        const { fitSize } = petPresentationTransform(bounds, profile.fit, flying);
+        const height = riteRigHeight(profile);
+        invariant(fitSize > .001 && Number.isFinite(fitSize), model.id + ": no measurable battle surface");
+        const distance = WARFRONT_CELL_X * RITE_WORLD_SCALE * fitSize / height;
+        crossing = time => perform(clips.get("gallop"), false, { distance, steps: 1, time });
+        clips.set("attack", perform(clips.get("attack"), false));
+        clips.set("cast", perform(clips.get("cast"), true));
+        clips.set("idle_hitreact1", perform(clips.get("idle_hitreact1"), false));
+        gesture = createPetCombatRigMotion([gltf.scene], true, model.id);
+    }
+    gltf.scene.rotation.y += model.yaw + turn;
     const descriptors = collectMeshDescriptors(gltf.scene, materialTextures, gltf.parser.associations);
     const mixer = new AnimationMixer(gltf.scene);
     const samples = FRAMES.map((frame) => sampleAnimatedFrame(
         gltf.scene,
         mixer,
-        clips.get(frame.clip),
+        frame.clip === "gallop" ? crossing(frame.progress) : clips.get(frame.clip),
         frame.progress,
         descriptors,
+        frame.clip === "cast" ? gesture : undefined,
     ));
     const frame = projectedFrame(samples);
-    const atlas = Buffer.alloc(ATLAS_WIDTH * ATLAS_HEIGHT * 4);
+    if (sockets) {
+        // Use the same camera, animation sample and framing as the actual
+        // atlas. One packed pair of UV bytes per frame, with V pointing up.
+        const skin = sockets[model.id][1];
+        const [count, mouth] = skin;
+        invariant(descriptors.length === 1 && descriptors[0].position.count === count, model.id + ": stale cast skin");
+        const project = vertex => samples.map(([positions]) => {
+            const tip = new Vector3().fromArray(positions, 3 * vertex);
+            if (vertex === mouth && skin[7] >= 0) tip.lerp(new Vector3().fromArray(positions, 3 * skin[7]), .5);
+            const u = Math.round((.5 + (tip.dot(screenRight) - frame.centerU) * frame.scale / rasterSide) * 255);
+            const v = Math.round((.5 + (tip.dot(screenUp) - frame.centerV) * frame.scale / rasterSide) * 255);
+            invariant(u > 0 && u < 255 && v > 0 && v < 255, model.id + ": off-atlas casting point " + vertex);
+            return u + 256 * v;
+        });
+        // petCastVertex selects a surface vertex, even for learned moves.
+        // Keep only the parts that this particular rig actually has.
+        const parts = {};
+        for (const vertex of new Set(skin.slice(2, 7))) {
+            if (vertex >= 0 && vertex !== mouth) parts[vertex] = project(vertex);
+        }
+        return { lip: project(mouth), parts };
+    }
+    const atlas = Buffer.alloc(ATLAS_WIDTH * ATLAS_HEIGHT * 4 * pixelScale ** 2);
     const occupiedPixels = [];
     let trianglesPerFrame = 0;
     for (let frameIndex = 0; frameIndex < FRAMES.length; frameIndex++) {
         const raster = rasterizeFrame(descriptors, samples[frameIndex], frame);
         trianglesPerFrame = Math.max(trianglesPerFrame, raster.triangles);
-        occupiedPixels.push(raster.occupiedPixels);
+        occupiedPixels.push(Math.round(raster.occupiedPixels / pixelScale ** 2));
         const cellX = frameIndex % COLUMNS;
         const cellY = Math.floor(frameIndex / COLUMNS);
-        for (let row = 0; row < CELL_SIZE; row++) {
-            const sourceStart = row * CELL_SIZE * 4;
-            const targetStart = ((cellY * CELL_SIZE + row) * ATLAS_WIDTH + cellX * CELL_SIZE) * 4;
-            raster.cell.copy(atlas, targetStart, sourceStart, sourceStart + CELL_SIZE * 4);
+        for (let row = 0; row < rasterSide; row++) {
+            const sourceStart = row * rasterSide * 4;
+            const targetStart = ((cellY * rasterSide + row) * ATLAS_WIDTH * pixelScale + cellX * rasterSide) * 4;
+            raster.cell.copy(atlas, targetStart, sourceStart, sourceStart + rasterSide * 4);
         }
     }
     mixer.stopAllAction();
-    const webp = await sharp(atlas, { raw: { width: ATLAS_WIDTH, height: ATLAS_HEIGHT, channels: 4 } })
-        .webp(captureFront ? { quality: 90, alphaQuality: 100, effort: 4 } : { lossless: true, effort: 6 })
+    const webp = await sharp(atlas, { raw: { width: ATLAS_WIDTH * pixelScale, height: ATLAS_HEIGHT * pixelScale, channels: 4 } })
+        .resize(ATLAS_WIDTH, ATLAS_HEIGHT)
+        .webp({ quality: captureFront ? 57 : 92, alphaQuality: captureFront ? 60 : 100, effort: captureFront ? 6 : 5, smartSubsample: true })
         .toBuffer();
     const webpMetadata = await sharp(webp).metadata();
     invariant(
@@ -438,6 +569,7 @@ async function buildAtlas(lodPath, yaw = 0) {
     );
     return {
         webp,
+        paintedLodSha256: sha256(bytes),
         durationByClip,
         frameTimesSeconds: FRAMES.map((item) => round(clips.get(item.clip).duration * item.progress)),
         occupiedPixels,
@@ -445,7 +577,6 @@ async function buildAtlas(lodPath, yaw = 0) {
         projectedAspect: round(frame.projectedWidth / frame.projectedHeight),
     };
 }
-
 function atlasPaths(sourceUrl) {
     invariant(sourceUrl.startsWith("/pet-models/") && !sourceUrl.includes("?"), `invalid source URL ${sourceUrl}`);
     const relativePath = sourceUrl.slice("/pet-models/".length).replace(/\.glb$/u, ".webp");
@@ -464,6 +595,7 @@ function lodPathFromUrl(lodUrl) {
 }
 
 async function writeStable(path, bytes) {
+    if (argv.has("--preview")) path = resolve(clientRoot, "../.ci-evidence/pet-export", relative(clientRoot, path));
     await mkdir(dirname(path), { recursive: true });
     const content = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
     try {
@@ -527,10 +659,119 @@ if (modelIds) {
 invariant(selected.length > 0, "no Warfront LOD inputs selected");
 if (criticalOnly && !modelFilter) invariant(selected.length === CRITICAL_SOURCE_URLS.size, "critical LOD inventory is incomplete");
 
+// At 128px a tapered crest, talon or antler can thin to nothing before
+// its last vertex. Keep the projected point if there is paint within a
+// texel. Otherwise follow the nearest visible edge of this pose. Refuse
+// a larger discrepancy, which indicates a stale atlas or wrong part.
+function visibleRelease(uv, pose, alpha, id) {
+    const left = (pose % COLUMNS) * CELL_SIZE;
+    const top = Math.floor(pose / COLUMNS) * CELL_SIZE;
+    const x = (uv & 255) / 255 * CELL_SIZE;
+    const y = (1 - (uv >>> 8) / 255) * CELL_SIZE;
+    let nearest = Infinity, edgeX = 0, edgeY = 0;
+    for (let j = Math.max(0, Math.floor(y) - 3); j <= Math.min(CELL_SIZE - 1, Math.floor(y) + 3); j++) {
+        for (let i = Math.max(0, Math.floor(x) - 3); i <= Math.min(CELL_SIZE - 1, Math.floor(x) + 3); i++) {
+            if (alpha[(top + j) * ATLAS_WIDTH + left + i] < 96) continue;
+            const distance = Math.hypot(i + .5 - x, j + .5 - y);
+            if (distance < nearest) {
+                nearest = distance;
+                edgeX = i + .5;
+                edgeY = j + .5;
+            }
+        }
+    }
+    if (nearest < 1) return uv;
+    invariant(nearest <= 3, id + ": off-surface release in pose " + pose);
+    // Leave half a texel toward the original tip, allowing for byte rounding.
+    const u = (edgeX + .5 * (x - edgeX) / nearest) / CELL_SIZE;
+    const v = 1 - (edgeY + .5 * (y - edgeY) / nearest) / CELL_SIZE;
+    return Math.round(u * 255) + 256 * Math.round(v * 255);
+}
+
+// The sixteen poses share a camera. Measure the resting silhouette once
+// and leave the pivot there while a runner is airborne or a wing unfolds.
+function restingPivot(alpha, id) {
+    const centres = [], soles = [];
+    for (let i = 0; i < COLUMNS; i++) {
+        let left = CELL_SIZE, right = 0, bottom = 0;
+        for (let y = 0; y < CELL_SIZE; y++) for (let x = 0; x < CELL_SIZE; x++) {
+            if (alpha[y * ATLAS_WIDTH + i * CELL_SIZE + x] <= 64) continue;
+            left = Math.min(left, x);
+            right = Math.max(right, x + 1);
+            bottom = y + 1;
+        }
+        invariant(bottom && right > left, id + ": empty resting pose " + i);
+        centres.push((left + right) / 2);
+        soles.push(bottom);
+    }
+    function median(values) {
+        const [, a, b] = values.sort((a, b) => a - b);
+        return Math.round((a + b) / 2);
+    }
+    // Keep the lowest wingbeat clear of the ground. The minnow and eel
+    // drift slightly above their mark, even at the bottom of the stroke.
+    const bat = id === "standard-18" || id === "rare-18";
+    const swimmer = id === "standard-32" || id === "standard-34";
+    const floor = bat || swimmer ? Math.max(...soles) + (bat ? 8 : 4) : median(soles);
+    invariant(floor <= CELL_SIZE, id + ": resting pose has no room for its hover");
+    return [median(centres) / CELL_SIZE, floor / CELL_SIZE];
+}
+
+const pivotsOnly = argv.has("--pivots") && !argv.has("--cast-origins");
+if (pivotsOnly || argv.has("--cast-origins")) {
+    invariant(selected.length === EXPECTED_SOURCE_COUNT && !captureFront, "Casting requires the full battle atlas");
+    const { PET_CAST_SOCKETS } = await import("../src/generated/pet-cast-sockets.ts");
+    const manifest = JSON.parse(await readFile(jsonManifestPath, "utf8"));
+    const atlases = new Map(manifest.entries.map(entry => [entry.sourceUrl, entry]));
+    const lines = [
+        "// Generated by generate-warfront-pet-impostors.mjs --cast-origins.",
+        "// Texture-space mouth, packed as U + 256 * V for all sixteen poses.",
+        "export const WARFRONT_CAST_UV: Readonly<Record<string, readonly number[]>> = {",
+    ];
+    const surfaces = [
+        "// Other release points by battle skin vertex, in the same order as the atlas.",
+        "export const WARFRONT_PART_UV: Readonly<Record<string, Readonly<Record<number, readonly number[]>>>> = {",
+    ];
+    const pivots = [
+        "// Generated by generate-warfront-pet-impostors.mjs --pivots.",
+        "// Normalized ground contact from the left and top of a painted cell.",
+        "export const PET_ATLAS_PIVOTS: Readonly<Record<string, readonly [number, number]>> = {",
+    ];
+    let points = 0;
+    for (const source of selected) {
+        const id = source.sourceUrl.split("/").at(-1).slice(0, -4);
+        const entry = atlases.get(source.sourceUrl);
+        const file = await readFile(atlasPaths(source.sourceUrl).path);
+        invariant(entry?.atlasSha256 === sha256(file) && entry.lodSha256 === source.lodSha256, id + ": stale atlas");
+        const { data, info } = await sharp(file).extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
+        invariant(info.width === ATLAS_WIDTH && info.height === ATLAS_HEIGHT && info.channels === 1, id + ": bad atlas size");
+        pivots.push("    " + JSON.stringify(id) + ": " + JSON.stringify(restingPivot(data, id)) + ",");
+        if (pivotsOnly) continue;
+        const { lip, parts } = await buildAtlas(lodPathFromUrl(source.lodUrl), undefined, PET_CAST_SOCKETS);
+        for (const row of [lip, ...Object.values(parts)]) {
+            for (const [pose, uv] of row.entries()) row[pose] = visibleRelease(uv, pose, data, id);
+        }
+        lines.push("    " + JSON.stringify(id) + ": " + JSON.stringify(lip) + ",");
+        if (Object.keys(parts).length) surfaces.push("    " + JSON.stringify(id) + ": " + JSON.stringify(parts) + ",");
+        points += lip.length * (1 + Object.keys(parts).length);
+    }
+    const pivotFile = resolve(clientRoot, "src/generated/pet-atlas-pivots.ts");
+    const pivotSource = [...pivots, "};", ""].join("\n");
+    if (checkOnly) invariant((await readFile(pivotFile, "utf8")).replaceAll("\r\n", "\n") === pivotSource, "Battle atlas pivots are stale");
+    else await writeStable(pivotFile, pivotSource);
+    console.log("Verified " + selected.length + " resting pivots");
+    if (pivotsOnly) process.exit(0);
+    const file = resolve(clientRoot, "src/generated/pet-warfront-cast.ts");
+    const output = [...lines, "};", "", ...surfaces, "};", ""].join("\n");
+    if (checkOnly) invariant((await readFile(file, "utf8")).replaceAll("\r\n", "\n") === output, "Warfront casting points are stale");
+    else await writeStable(file, output);
+    console.log("Verified " + points + " atlas launch points");
+    process.exit(0);
+}
+
 const results = [];
 const startedAt = performance.now();
 if (captureFront) {
-    const { petCombatModel } = await import("../src/lib/pet-3d-models.ts");
     const { petCaptureFacing } = await import("../src/lib/pet-capture-facing.ts");
     for (const source of selected) {
         const id = source.sourceUrl.split("/").at(-1).slice(0, -4);
@@ -538,7 +779,7 @@ if (captureFront) {
         invariant(model?.visualId === id, `Missing capture model for ${id}`);
         const lodPath = lodPathFromUrl(source.lodUrl);
         invariant(sha256(await readFile(lodPath)) === source.lodSha256, `${id}: certified LOD hash changed`);
-        const built = await buildAtlas(lodPath, model.yawOffset + petCaptureFacing(id));
+        const built = await buildAtlas(lodPath, petCaptureFacing(id));
         const path = resolve(publicRoot, "pet-capture", `${id}.webp`);
         if (checkOnly) invariant((await readFile(path)).equals(built.webp), `Stale capture artwork for ${id}`);
         else await writeStable(path, built.webp);
@@ -556,6 +797,7 @@ for (const [index, source] of selected.entries()) {
         sourceUrl: source.sourceUrl,
         lodUrl: source.lodUrl,
         lodSha256: source.lodSha256,
+        paintedLodSha256: built.paintedLodSha256,
         atlasUrl: output.url,
         atlasSha256: sha256(built.webp),
         atlasBytes: built.webp.byteLength,
@@ -598,7 +840,10 @@ const manifest = {
     generatedBy: "scripts/generate-warfront-pet-impostors.mjs",
     sourceLodRevision: lodManifest.revision,
     policy: {
-        format: "lossless-webp",
+        format: "webp",
+        quality: 92,
+        pixelScale,
+        heading: -45,
         width: ATLAS_WIDTH,
         height: ATLAS_HEIGHT,
         columns: COLUMNS,
@@ -606,7 +851,7 @@ const manifest = {
         cellSize: CELL_SIZE,
         framePadding: FRAME_PADDING,
         textureSampleSize: TEXTURE_SAMPLE_SIZE,
-        outlineRadius: OUTLINE_RADIUS,
+        outlineRadius: OUTLINE_RADIUS / pixelScale,
         viewTowardViewer: cameraTowardViewer.toArray().map((value) => round(value)),
         frames: FRAMES,
     },

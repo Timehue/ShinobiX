@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { transformWithOxc } from 'vite';
 import { compactJsxProps, intrinsicBindings } from './compact-jsx-props.mjs';
+import * as runtime from '../src/lib/jsx-runtime.ts';
 import { childProps, classChildProps } from '../src/lib/jsx-runtime.ts';
 
 const header = 'import {jsx as h, jsxs as many} from "react/jsx-runtime";\n';
@@ -65,6 +66,38 @@ test('only required helpers are imported, leaving unrelated code and pure annota
     assert.doesNotMatch(result, /classChildProps/);
     assert.match(result, /__sjChildProps\( \/\* @__PURE__ \*\/ f\(\)\), key\)/);
     assert.ok(result.endsWith('const copy = {children: item};'));
+});
+
+test('every production props helper preserves key order, ARIA values and child identity', () => {
+    const value = {}, before = Object.freeze([value, false]);
+    for (const [name, helper] of Object.entries(runtime)) {
+        if (!name.endsWith('Props')) continue;
+        const binding = '__sj' + name[0].toUpperCase() + name.slice(1);
+        const args = Array.from({ length: helper.length }, (_, i) => i === 0 ? undefined : i === helper.length - 1 ? before : value);
+        const fields = Object.keys(helper(...args));
+        const props = fields.map((key, i) => JSON.stringify(key) + ': read(' + i + ')').join(', ');
+        const call = header + 'const result = many(type, {' + props + '}, key);';
+        const lowered = compact(call);
+        assert.ok(lowered?.includes(name + ' as ' + binding), name);
+        assert.equal(compact(lowered), null);
+        const run = code => {
+            const log = [];
+            const render = new Function('many', 'type', 'key', 'read', binding,
+                code.replace(/^import .*;$/gm, '') + '\nreturn result;');
+            const result = render((type, props, key) => ({ type, props, key }), 'div', 'unique',
+                i => { log.push(i); return args[i]; }, helper);
+            return { ...result, log };
+        };
+        const result = run(lowered);
+        assert.deepEqual(result, run(call));
+        assert.deepEqual(Object.keys(result.props), fields);
+        assert.equal(result.props.children, args.at(-1));
+        assert.notEqual(result.props, run(lowered).props);
+    }
+    for (const props of ['{"className,role": a, children: b}', '{ "aria-hidden": a, ...attrs, children: b }',
+        '{ className: a, ["aria-label"]: b, children: c }', '{ className: a, "aria-label": b, ref: c, children: d }']) {
+        assert.equal(compact(header + 'h(tag, ' + props + ');'), null, props);
+    }
 });
 
 test('common JSX shapes keep property order, event identity, fresh objects and omitted keys', async () => {

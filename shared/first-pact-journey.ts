@@ -66,7 +66,7 @@ export const JOURNEY_ROUNDS: JourneyEncounter[] = sittings.map((sitting, round) 
     growthShareBonus: [0.12, 0.18, 0.24, 0.35][round],
 }));
 const FEN_ACES: Record<FieldElement, [first: string, grown: string]> = {
-    Fire: ['Red Fox', 'Crimson Fox'], Wind: ['Forest Hawk', 'Sky Falcon'], Lightning: ['Tiny Wolf', 'Young Direwolf'],
+    Fire: ['Red Fox', 'Crimson Fox'], Wind: ['Forest Hawk', 'Cyclone Harrier'], Lightning: ['Spark Shrew', 'Volt Polecat'],
     Earth: ['Rock Badger', 'Granite Badger'], Water: ['River Otter', 'Tide Otter'],
 };
 /** Fen talks about his first companion by its species. It grows up on the way to Reedglass. */

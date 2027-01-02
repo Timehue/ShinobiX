@@ -266,9 +266,12 @@ test('a real sector pet war is discoverable, replayed, persistent, and isolated 
     const isolated = (await warMap(request, attacker.headers)).contests.find((entry: Json) => entry.id === contest.id) as Json;
     expect(isolated).toMatchObject({ attackerPoints: 0, defenderPoints: 0, startedAt: replacement.startedAt });
 
+    // Reload the occupied sector in place. Restoring its tile removes the
+    // atlas return button while a second navigation could still be clicking it.
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await openLiveSector(page);
-    await expect(page.getByRole('button', { name: 'Contested · Pet battle', exact: true })).toBeVisible();
+    await expect(page.locator('.app-shell[data-screen="worldMap"]')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.sector-image-map')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'Contested · Pet battle', exact: true })).toBeVisible({ timeout: 60_000 });
 });
 
 // Owner ruling 2026-10-08: in a Pet war, attacking an enemy who stands in the

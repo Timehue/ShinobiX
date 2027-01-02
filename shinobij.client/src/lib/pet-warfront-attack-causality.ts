@@ -17,9 +17,19 @@ export const BODY_LUNGE_LEAD_TICKS = 3;
 export const BODY_LUNGE_RELEASE_TICKS = 3;
 export const BODY_RECOIL_RECOVERY_TICKS = 9;
 export const BODY_KO_EXIT_TICKS = 24;
-export const BODY_LUNGE_DISTANCE = 0.16;
-export const BODY_RECOIL_DISTANCE = 0.52;
-export const BODY_KO_EXIT_DISTANCE = 1.8;
+
+/** Match the simulation through the last contact, then let sparks, bodies and
+ * seals finish on one render clock. Snapshot sampling clamps to the final pose.
+ * Returning to an earlier tick immediately discards the previous ending. */
+export function advanceWarfrontStageTick(previous: number, tick: number, end: number, deltaSeconds: number) {
+    if (!end || tick < end || previous < end) return tick;
+    return previous + Math.min(.1, Math.max(0, deltaSeconds)) * DUEL_TPS;
+}
+
+/** Compare a rendered contact point with its authoritative mark in the same space. */
+export function warfrontBodyOffset(x: number, z: number, markX: number, markZ: number) {
+    return Math.hypot(x - markX, z - markZ);
+}
 
 export type WarfrontAttackCue = Readonly<{
     actorId: string;
@@ -204,6 +214,22 @@ export function warfrontBodyContactBeats(cues: readonly WarfrontAttackCue[]): Ma
     return beatsByActor as Map<string, WarfrontBodyContactBeat[]>;
 }
 
+/** Hold for two 60 Hz frames of replay time, even when the display
+ * refreshes faster, the replay is paused, or we seek into a hit. Beats
+ * are sorted by tick, with the recipient last on a simultaneous trade. */
+export function warfrontHeldContact<T extends Pick<WarfrontBodyContactBeat, "tick">>(
+    beats: readonly T[], tick: number,
+): T | null {
+    let lo = 0, hi = beats.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (beats[mid].tick <= tick) lo = mid + 1;
+        else hi = mid;
+    }
+    const latest = beats[lo - 1];
+    return latest && tick - latest.tick < ATTACK_CONTACT_HOLD_TICKS ? latest : null;
+}
+
 export type WarfrontContactDirection = Readonly<{ x: number; z: number }>;
 
 export function warfrontContactDirection(
@@ -245,9 +271,8 @@ export const createWarfrontBodyReactionPhase = (): WarfrontBodyReactionPhase => 
     koExit: 0,
 });
 
-/** Pure presentation envelope. It never changes simulation X/Z: renderers
- * multiply these normalized values by bounded child offsets. The `Into` form
- * lets the render loop reuse one sample instead of allocating every frame. */
+/** Pure presentation envelope for attacks, flinches and KO exits.
+ * The render loop can reuse one sample without changing simulation X/Z. */
 export function warfrontBodyReactionPhaseInto(
     beat: WarfrontBodyContactBeat,
     tick: number,
@@ -279,9 +304,7 @@ export function warfrontBodyReactionPhaseInto(
         const exitAge = Math.max(0, tick - (beat.koTick ?? beat.tick));
         const koExit = smoothstep(exitAge / BODY_KO_EXIT_TICKS);
         const recoil = 1 - koExit;
-        // Keep the terminal offset after the envelope completes. The renderer
-        // fades/despawns the body there; returning to zero first would create a
-        // one-frame corpse pop back onto its authoritative root.
+        // Keep the final reaction latched until the fallen pet is recalled.
         out.active = true;
         out.recoil = recoil;
         out.koExit = koExit;

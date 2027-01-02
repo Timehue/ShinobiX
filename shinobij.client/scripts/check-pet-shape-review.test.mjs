@@ -12,6 +12,21 @@ test('user rejection overrides matching hashes and completed automated or visual
     const rejected={...review,acceptance:'rejected-by-user',userRejection:{reason:'Head silhouette remains deformed'}};
     assert.match(petShapeReviewFailures([model],{[model.id]:rejected}).join('\n'),/rejected by user; rebuild and fresh review required/);
 });
+test('painted bodies pin the assembled rigs, motion banks, deliveries and both directional reviews',()=>{
+    const painted = {source:{sha256:'sculpt', coreChannelsSha256:'keys'}, battle:{sha256:'lod'}, art:{field:'travel'}, presentation:{outlineScale:1}};
+    const travelReview = {angles:[0,45,90,135,180,225,270,315], stages:['source','battle'], walkFrames:64, runFrames:64,
+        limbs:true, head:true, greeting:true};
+    const check = overrides => petShapeReviewFailures([{...model, painted}],{[model.id]:{...review, painted, travelReview, ...overrides}});
+    assert.deepEqual(check({}),[]);
+    for(const part of [undefined,{...painted, source:{...painted.source,coreChannelsSha256:'altered'}},
+        {...painted,presentation:{outlineScale:1.026}},
+        {...painted,battle:{sha256:'old'}},{...painted,art:{field:'old'}}]){
+        assert.match(check({painted:part})[0], /painted delivery/);
+    }
+    for(const part of [{angles:[0,90]}, {stages:['source']}, {walkFrames:63}, {runFrames:63}, {limbs:false}, {head:false}, {greeting:false}]){
+        assert.match(check({travelReview:{...travelReview,...part}})[0], /directional motion/);
+    }
+});
 test('a model replacement cannot inherit its old visual approval',()=>{
     assert.deepEqual(petShapeReviewFailures([model],{[model.id]:review}),[]);
     assert.match(petShapeReviewFailures([{...model,sha256:'new-animation'}],{[model.id]:review})[0],/changed after review/);

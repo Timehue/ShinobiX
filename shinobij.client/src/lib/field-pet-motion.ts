@@ -1,4 +1,4 @@
-import { PET_TRAVEL_MS } from "../generated/pet-travel";
+import { PET_FIELD_CONTACTS, PET_TRAVEL_MS } from "../generated/pet-travel";
 
 // Legacy sheets have four rows, front idle, rear idle, front travel and rear travel.
 // Paired sheets hold the rest and alert poses twice each. Their rear view
@@ -72,6 +72,13 @@ export function companionFrame(id: string, elapsedMs: number, motion: FieldPetMo
     return { column, row: direction * 3 + sequence };
 }
 
+/** Keep one stable floor pivot throughout a stride, including airborne frames. */
+export function fieldPetContact(id: string, heading: number) {
+    const anchors = PET_FIELD_CONTACTS[id];
+    const i = petDirection(heading) * 2;
+    return anchors ? { x: anchors[i] / 1000, y: anchors[i + 1] / 1000 } : { x: .5, y: .965 };
+}
+
 export function paintFieldPet(
     c: CanvasRenderingContext2D, img: HTMLImageElement, id: string, x: number, feet: number,
     extent: number, heading: number, motion: FieldPetMotion, elapsedMs: number,
@@ -92,5 +99,6 @@ export function paintFieldPet(
     const unit = img.naturalWidth / FIELD_PET_FRAMES;
     const { column, row } = companionFrame(id, elapsedMs, motion, heading);
     const side = extent / .93;
-    c.drawImage(img, unit * column, unit * row, unit, unit, x - side / 2, feet - side * .965, side, side);
+    const pivot = fieldPetContact(id, heading);
+    c.drawImage(img, unit * column, unit * row, unit, unit, x - side * pivot.x, feet - side * pivot.y, side, side);
 }

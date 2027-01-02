@@ -21,6 +21,8 @@ test("a scheduled contact freezes the authored extension rather than the start o
     assert.ok(impact.start >= 0.5 && impact.start <= 0.56);
     assert.equal(impact.end, attackClipWindow('recover')!.start);
     assert.deepEqual(attackClipWindow('windup', true), attackClipWindow('windup'));
+    assert.equal(attackClipWindow("windup", false, true)!.end, impact.start);
+    assert.equal(attackClipWindow("windup")!.end, attackClipWindow("strike")!.start);
 });
 
 const rotateLocalForward = (x: number, z: number, yaw: number): [number, number] => [

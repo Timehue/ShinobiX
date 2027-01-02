@@ -45,3 +45,39 @@
 .pet-yard-inspector-reaction--training { color: var(--sj-text-primary); }
 @keyframes pet-yard-care-pop { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.8); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -24px) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .pet-yard-inspector-reaction { display: none; animation: none; } }
+.pet-yard-inspector-cycles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.pet-yard-inspector-dialog .pet-yard-inspector-cycles button { padding: 6px 2px; }
+.pet-yard-inspector-dialog .pet-yard-inspector-cycles button[aria-pressed=true] {
+    background: #392f23;
+    box-shadow: inset 0 -2px 0 #d7b775;
+}
+.pet-yard-inspector .pet-yard-inspector-playback { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.pet-yard-inspector-playback select { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) {
+    .pet-yard-inspector-dialog .pet-yard-inspector-cycles button,
+    .pet-yard-inspector-dialog .pet-yard-inspector-playback button { font-size: 11px; padding-inline: 3px; }
+}
+/* Keep the pet in view while rotating it on a landscape phone. Only the
+   viewer is split. Training, loadouts and care use the full width below. */
+@media (min-width: 540px) and (max-height: 520px) {
+    .ui-modal-card.pet-yard-inspector-dialog { width: min(800px, 100%); max-width: 100%; }
+    .pet-yard-inspector-dialog .ui-modal-header { padding: 4px 14px; }
+    .pet-yard-inspector-dialog .ui-modal-body { padding: 8px 14px; }
+    .pet-yard-inspector-title { display: flex; align-items: center; gap: 12px; font-size: 18px; }
+    .pet-yard-inspector-identity { margin: 0; }
+    .pet-yard-inspector:has(.pet-yard-inspector-cycles) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(264px, 1.15fr);
+        gap: 6px 12px;
+    }
+    .pet-yard-inspector > * { grid-column: 1 / -1; min-width: 0; }
+    .pet-yard-inspector > .pet-yard-inspector-stage { grid-area: 2 / 1 / 5 / 2; height: clamp(166px, 46dvh, 208px); }
+    .pet-yard-inspector > :is(.pet-yard-inspector-cycles, .pet-yard-inspector-toolbar, .pet-yard-inspector-playback) {
+        grid-column: 2;
+        margin: 0;
+    }
+    .pet-yard-inspector-dialog .pet-yard-inspector > :is(.pet-yard-inspector-controls, .pet-yard-inspector-cycles) button {
+        padding-inline: 3px;
+        font-size: 11px;
+    }
+}

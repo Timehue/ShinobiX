@@ -35,6 +35,7 @@ export const PetWarfrontSkinnedModel3D: WarfrontSkinnedModelComponent = ({ pet, 
             <Suspense fallback={null}>
                 <PetModel3D
                     config={config}
+                    poseBeforeEffects
                     frame={frame as MutableRefObject<PetModelFrame>}
                     element={pet.element}
                     surfaceTreatment={petModelVariantSurface(pet)}

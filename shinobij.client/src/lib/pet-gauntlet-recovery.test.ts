@@ -1,3 +1,4 @@
+import { GAUNTLET_POOL_VERSION } from '../../../shared/pet-element-history';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { startGauntletRun } from './pet-gauntlet.js';
@@ -45,6 +46,7 @@ test('a lost entry reply retries the same admission; an accepted new run gets a 
     const requests: string[] = [];
     globalThis.fetch = async (_url, init) => {
         const body = JSON.parse(String(init?.body)); requests.push(body.requestId);
+        assert.equal(body.poolVersion, GAUNTLET_POOL_VERSION);
         if (requests.length === 1) throw new Error('Entry reply lost');
         return new Response(JSON.stringify({ runToken: body.requestId, draws: { 'shop:1:0': 42, 'relic:1:0': 43, 'enemy:1': 44 } }));
     };

@@ -342,21 +342,26 @@
    every piece of HUD chrome, and inert to input: it is scenery, not a control.
    (Distinct from `.showdown-weather` below, which is the little HUD chip that
    names the standing element — same feature, different job.) */
-.showdown-sky {
+.scene-ambience.showdown-sky {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     pointer-events: none;
-    z-index: 2;
-    animation: showdown-sky-in 620ms ease-out both;
+    /* Paint after the stage and before the HUD, even if the shared sky
+       stylesheet is loaded last. A bolt must never cross the move title. */
+    z-index: 0;
+    animation: showdown-sky-in 620ms ease-out;
+    transition: opacity 220ms ease-out;
 }
+/* Leave a trace of the previous climate while a different element gathers.
+   Keep the weather canvas alive so rain and wind continue through contact. */
+.showdown-sky.receding { opacity: .16; }
 @keyframes showdown-sky-in {
     from { opacity: 0; }
-    to   { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .showdown-sky { animation: none; }
+    .scene-ambience.showdown-sky { animation: none; transition: none; }
 }
 
 /* Standing arena weather: the crest of the element it favours and the rounds
@@ -775,6 +780,13 @@
    color identity — Guard teal, Rest green, Switch amber — so the standing
    options read as three distinct objects at a glance. */
 .showdown-stance-chips { display: flex; gap: 6px; }
+/* Back occupies an auto-sized grid track. Only the four-action row may
+   ignore its children's intrinsic width when deciding how much room it gets. */
+.showdown-stance-chips:has(> :nth-child(4)) { container-type: inline-size; }
+@container (max-width: 435px) {
+    .showdown-stance-chips:has(> :nth-child(4)) > button.showdown-stance-chip { gap: 3px; padding-inline: 2px; }
+    .showdown-stance-chips:has(> :nth-child(4)) .showdown-menu-icon { display: none; }
+}
 .showdown-stance-chip {
     flex: 1 1 0;
     display: inline-flex;
@@ -1031,7 +1043,19 @@
 .showdown-banner.effective { --banner-ink: #a7c49c; }
 .showdown-banner.weak { --banner-ink: var(--sj-text-secondary); font-size: 1.1rem; }
 .showdown-banner.perfect { --banner-ink: var(--sj-gold-bright); }
-.showdown-banner.super { --banner-ink: var(--sj-gold-bright); font-size: 1.7rem; }
+.showdown-banner.super {
+    --banner-ink: var(--sj-gold-bright);
+    font-size: clamp(.92rem, 3.9vw, 1.44rem);
+    line-height: 1.16;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    width: max-content;
+}
+@media (min-width: 850px) and (min-height: 660px) {
+    .showdown-takeover:not(.pet-native-hud) .showdown-banner.super { top: max(13%, 108px); }
+}
 /* Alarm tier: a crimson plate, heavier rim, and a wash behind it. */
 .showdown-banner.ko {
     --banner-ink: #df9782;
@@ -1232,7 +1256,7 @@
     /* Must never be squeezed or pushed past the plate edge — the name yields. */
     flex: 0 0 auto;
 }
-.showdown-matchup.up { color: #06301a; background: #456148; }
+.showdown-matchup.up { color: var(--sj-text-primary); background: #365b43; }
 .showdown-matchup.down { color: var(--sj-text-primary); background: #8a2a1e; }
 
 /* ── Signature flash ───────────────────────────────────────────────────── */
@@ -1316,7 +1340,8 @@
     z-index: 5;
     left: 50%;
     top: 62%;
-    min-width: min(78vw, 620px);
+    /* Reserve space for the complete technique name, including long signatures. */
+    width: min(88%, 64rem);
     display: grid;
     justify-items: center;
     gap: 2px;
@@ -1346,20 +1371,21 @@
 }
 .showdown-finisher strong {
     max-width: 100%;
-    overflow: hidden;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
     color: #fff;
     font-family: var(--font-display, inherit);
-    font-size: clamp(1.65rem, 5.4vw, 4.4rem);
+    font-size: clamp(1rem, min(4.8vw, 6.2vh), 3.45rem);
     font-style: italic;
     font-weight: 1000;
     letter-spacing: 0.055em;
-    line-height: 0.96;
-    text-overflow: ellipsis;
+    line-height: 1.22;
     text-shadow:
         -2px -2px 0 #08070a, 2px -2px 0 #08070a, -2px 2px 0 #08070a, 2px 2px 0 #08070a;
-    white-space: nowrap;
 }
 .showdown-finisher > span:last-child {
+    overflow-wrap: anywhere;
     font-size: clamp(0.68rem, 1.45vw, 0.92rem);
     font-weight: 800;
     letter-spacing: 0.22em;

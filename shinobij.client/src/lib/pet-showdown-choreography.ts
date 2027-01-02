@@ -1,5 +1,8 @@
+import { PET_CONTACT_DEPTH } from "../generated/pet-windup-bounds";
 import type { PetCombatModelProfile } from "./pet-3d-models";
 import { petDuelAttackRhythm } from "./pet-duel-presentation";
+import { strideProgress } from "./pet-attack-stride";
+import { petTechniqueStyle, petTechniqueTake, type PetTechniqueStyle } from "./pet-technique-pose";
 
 export type ShowdownPerformanceVariant = 0 | 1 | 2;
 
@@ -12,7 +15,9 @@ const smoothstep = (value: number): number => {
 const PROFILE_RADIUS: Readonly<Record<PetCombatModelProfile, number>> = {
     quadruped: 0.46,
     biped: 0.36,
-    avian: 0.43,
+    // A reaching talon extends in front of the chest. Allow the leading
+    // wing to pass beside the defender instead of folding into its face.
+    avian: 0.53,
     serpentine: 0.52,
     heavy: 0.5,
 };
@@ -46,11 +51,43 @@ export function showdownStrikeReach(attackerRadius: number, strikeDrive = 1): nu
     return clamp(attackerRadius * 0.42 * clamp(strikeDrive, 0.82, 1.48), 0.3, 0.82);
 }
 
+// Extension belongs to the striking pose. Enlarging the resting radius
+// instead would also widen every bystander's collision corridor.
+const COILED_STRIKERS = new Set(["standard-11", "rare-6", "rare-11", "legendary-7",
+    "legendary-18", "mythic-11", "starter-water-l"]);
+
+export function showdownCoiledStriker(visualId: string | undefined): boolean {
+    return !!visualId && COILED_STRIKERS.has(visualId);
+}
+
+export function showdownStrikeExtension(visualId: string | undefined, radius: number, talons: boolean): number {
+    if (showdownCoiledStriker(visualId)) return Math.min(.89, radius * .65);
+    return talons ? Math.min(.24, radius * .16) : 0;
+}
+
 /** Resting body + authored strike reach meets the defender's surface. A thin
  * seam avoids z-fighting without making a tackle stop visibly in empty air.
  * Never cap the sum: a maximum gap can put the largest bodies inside each other. */
-export function showdownContactGap(attackerRadius: number, defenderRadius: number, strikeDrive = 1): number {
-    return attackerRadius + showdownStrikeReach(attackerRadius, strikeDrive) + defenderRadius + 0.06;
+export function showdownContactGap(attackerRadius: number, defenderRadius: number, strikeDrive = 1, extension = 0): number {
+    return attackerRadius + showdownStrikeReach(attackerRadius, strikeDrive) + extension + defenderRadius + 0.06;
+}
+
+type ContactDepth = Readonly<{ attack: number; guard: number }>;
+
+/** Long animals can reach well past their standing radius. Use the actual
+ * contact poses for the two active pets. Bystanders still use their standing
+ * footprint for path finding, even if a charged strike extends a talon. */
+export function showdownContactDepth(actor: string | undefined, target: string | undefined, limb: boolean,
+    move?: { moveName: string; moveKind: string }, take?: PetTechniqueStyle): ContactDepth | undefined {
+    if (!actor || !target || !Object.hasOwn(PET_CONTACT_DEPTH, actor) || !Object.hasOwn(PET_CONTACT_DEPTH, target)) return;
+    const reaches = PET_CONTACT_DEPTH[actor];
+    const guard = PET_CONTACT_DEPTH[target][0];
+    if (!move) return { attack: reaches[limb ? 2 : 1], guard };
+    // Use the same take as the mixer. A forward bite and a sideways
+    // rake can differ by a quarter of an arena unit on the same animal.
+    const clip = petTechniqueTake(take ?? petTechniqueStyle(move.moveName, false, move.moveKind));
+    const slot = clip === "bite" ? 4 : clip === "swipe" ? 5 : clip === "slam" ? 6 : 3;
+    return { attack: (limb ? reaches[slot + 4] : undefined) ?? reaches[slot], guard };
 }
 
 export function showdownMeleeContact(
@@ -61,18 +98,23 @@ export function showdownMeleeContact(
     attackerRadius: number,
     defenderRadius: number,
     strikeDrive = 1,
+    reach: number | ContactDepth = 0,
 ): Readonly<{ x: number; z: number; impactX: number; impactZ: number; travel: number; gap: number }> {
     const dx = toX - fromX;
     const dz = toZ - fromZ;
     const distance = Math.hypot(dx, dz);
-    const gap = showdownContactGap(attackerRadius, defenderRadius, strikeDrive);
+    const gap = typeof reach === "number"
+        ? showdownContactGap(attackerRadius, defenderRadius, strikeDrive, reach)
+        : reach.attack + reach.guard;
     if (distance < 0.001) return { x: fromX, z: fromZ, impactX: fromX, impactZ: fromZ, travel: 0, gap };
     const travel = Math.max(0, distance - gap);
     const x = fromX + dx / distance * travel;
     const z = fromZ + dz / distance * travel;
     // Anchor the spark to the target's facing surface, including close starts
     // where the root has no room to travel. It must never overshoot the target.
-    const impactAdvance = distance - Math.min(defenderRadius + 0.03, distance * 0.5);
+    const impactAdvance = typeof reach === "number"
+        ? distance - Math.min(defenderRadius + .03, distance * .5)
+        : distance - (distance < gap ? Math.min(reach.guard, distance * .5) : reach.guard);
     return {
         x,
         z,
@@ -189,9 +231,8 @@ export function showdownReactionPosition(
     return { x: from.x + dx * limit, z: from.z + dz * limit };
 }
 
-/** Keep clear lanes straight. If another body obstructs that lane, approach
- * through the empty centre aisle and strike the target from the front.
- * Calculated once per action and shared by the root motion and its wake. */
+/** Prefer a straight approach, then a shallow bend around the nearest
+ * shoulder. Root motion and impact effects follow the same route. */
 export function showdownMeleeRoute(
     from: ShowdownPathPoint,
     to: ShowdownPathPoint,
@@ -199,33 +240,58 @@ export function showdownMeleeRoute(
     defenderRadius: number,
     obstacles: readonly (ShowdownPathPoint & { radius: number })[],
     strikeDrive = 1,
+    reach: number | ContactDepth = 0,
+    approach = 0,
 ): ShowdownMeleeRoute {
-    const direct = showdownMeleeContact(from.x, from.z, to.x, to.z, attackerRadius, defenderRadius, strikeDrive);
+    const direct = showdownMeleeContact(from.x, from.z, to.x, to.z, attackerRadius, defenderRadius, strikeDrive, reach);
     const clear = (points: readonly ShowdownPathPoint[]) => clearRoute(points, attackerRadius, obstacles);
-    let points: ShowdownPathPoint[] = [from, { x: direct.x, z: direct.z }];
-    let impact = direct;
-    let detoured = false;
-    if (!clear(points)) {
-        const frontal = showdownMeleeContact(to.x, from.z, to.x, to.z, attackerRadius, defenderRadius, strikeDrive);
-        // Leave a short final approach even when the largest contact gap
-        // reaches the arena centre, so the pet faces its foe before striking.
-        const middleZ = (from.z + to.z) / 2 + Math.sign(from.z - to.z) * 0.4;
-        const aisle = [from, { x: from.x, z: middleZ }, { x: to.x, z: middleZ }, { x: frontal.x, z: frontal.z }];
-        if (clear(aisle)) {
-            points = aisle;
-            impact = frontal;
-            detoured = true;
-        } else {
-            // Custom formations may leave no corridor. Hold the root rather
-            // than clip through a bystander; the authored attack/VFX still play.
-            points = [from];
-            detoured = true;
-        }
-    }
-    return {
+    const finish = (points: ShowdownPathPoint[], impact: typeof direct, detoured: boolean) => ({
         ...travelRoute(points, attackerRadius, obstacles), detoured,
         impactX: impact.impactX, impactZ: impact.impactZ,
-    };
+    });
+    const straight = [from, { x: direct.x, z: direct.z }];
+    // A hunter can take an outside line even on an open floor. Try its
+    // preferred shoulder, then mirror it, then yield to the normal corridor
+    // search. Test the entire swept body in both directions of travel.
+    if (approach && direct.travel > 1.25) {
+        const dx = (direct.x - from.x) / direct.travel, dz = (direct.z - from.z) / direct.travel;
+        const offset = clamp(approach, -.21 * direct.travel, .21 * direct.travel);
+        for (const side of [offset, -offset]) {
+            const turn = { x: from.x + dx * direct.travel * .48 - dz * side, z: from.z + dz * direct.travel * .48 + dx * side };
+            const strike = showdownMeleeContact(turn.x, turn.z, to.x, to.z, attackerRadius, defenderRadius, strikeDrive, reach);
+            const line = [from, turn, { x: strike.x, z: strike.z }];
+            if (strike.travel > .3 && clear(line)) return finish(line, strike, true);
+        }
+    }
+    if (clear(straight)) return finish(straight, direct, false);
+
+    // Stay close to the diagonal. Moving the midpoint past a teammate's
+    // shoulder lets even a long animal turn into contact in one smooth arc.
+    // The final leg determines both the facing and the point of impact.
+    if (direct.travel > .01) {
+        const dx = (direct.x - from.x) / direct.travel;
+        const dz = (direct.z - from.z) / direct.travel;
+        for (const offset of [.2, -.2, .35, -.35, .5, -.5, .75, -.75]) {
+            const bend = {
+                x: (from.x + direct.x) * .5 - dz * offset,
+                z: (from.z + direct.z) * .5 + dx * offset,
+            };
+            const strike = showdownMeleeContact(bend.x, bend.z, to.x, to.z, attackerRadius, defenderRadius, strikeDrive, reach);
+            const via = [from, bend, { x: strike.x, z: strike.z }];
+            if (clear(via)) return finish(via, strike, true);
+        }
+    }
+
+    // If both shoulders are blocked, cross the centre aisle only when
+    // there is room for a forward step after the last turn.
+    const frontal = showdownMeleeContact(to.x, from.z, to.x, to.z, attackerRadius, defenderRadius, strikeDrive, reach);
+    const sign = Math.sign(from.z - to.z);
+    const middleZ = (from.z + to.z) * .5 + sign * .4;
+    const aisle = [from, { x: from.x, z: middleZ }, { x: to.x, z: middleZ }, { x: frontal.x, z: frontal.z }];
+    if ((middleZ - frontal.z) * sign > .01 && clear(aisle)) return finish(aisle, frontal, true);
+
+    // No corridor in a custom formation. Hold position and play the attack.
+    return finish([from], direct, true);
 }
 
 /** Arc-length sampling makes different corridors take the same attack beat.
@@ -286,12 +352,14 @@ export function showdownAttackRhythm({
         0.48,
         0.6,
     );
-    const windupStart = clamp(contact - authored.anticipationShare, 0.16, 0.38);
-    const dashStart = delivery === "melee"
-        ? clamp(contact - Math.min(0.22, authored.anticipationShare * 0.65), windupStart + 0.06, contact - 0.07)
-        : contact;
+    // Start gathering earlier to make room for the footfalls. The hit
+    // and the hold keep their recorded positions on the battle clock.
+    const melee = delivery === "melee";
+    const dashStart = melee ? contact - (weight === "light" ? .245 : .26) : contact;
+    const windupStart = melee ? Math.max(.105, dashStart - authored.anticipationShare * .65)
+        : clamp(contact - authored.anticipationShare - (delivery === "ranged" && !superMove ? .081 : 0), 0.16, 0.38);
     const contactEnd = clamp(contact + authored.contactShare * 0.45, contact + 0.07, 0.76);
-    const recoveryShare = superMove ? 0.16 : weight === "heavy" ? 0.19 : weight === "light" ? 0.24 : 0.22;
+    const recoveryShare = melee ? .32 : superMove ? 0.16 : weight === "heavy" ? 0.19 : weight === "light" ? 0.24 : 0.22;
     return Object.freeze({
         windupStart,
         dashStart,
@@ -302,35 +370,86 @@ export function showdownAttackRhythm({
     });
 }
 
-/** One attack phrase: accelerate, hold the committed contact pose through the
- * hit frame, then recoil home. The smooth edges keep paws from sliding. */
+/** Move the root along the same distance curve as the supporting limbs. */
 export function showdownMeleeDrive(progress: number, rhythm?: Pick<ShowdownAttackRhythm, "dashStart" | "contact" | "contactEnd" | "recoverEnd">): number {
     const dashStart = rhythm?.dashStart ?? 0.32;
     const contact = rhythm?.contact ?? 0.5;
     const contactEnd = rhythm?.contactEnd ?? 0.68;
     const recoverEnd = rhythm?.recoverEnd ?? 0.92;
     if (progress < dashStart) return 0;
-    if (progress < contact) return smoothstep((progress - dashStart) / Math.max(0.001, contact - dashStart));
+    if (progress < contact) return strideProgress((progress - dashStart) / Math.max(0.001, contact - dashStart), false);
     if (progress < contactEnd) return 1;
-    if (progress < recoverEnd) return 1 - smoothstep((progress - contactEnd) / Math.max(0.001, recoverEnd - contactEnd));
+    if (progress < recoverEnd) return 1 - strideProgress((progress - contactEnd) / Math.max(0.001, recoverEnd - contactEnd), true);
     return 0;
 }
 
 /** Phase sampling follows the beat, including its contact freeze. This lets a
  * full anticipation/recovery take fit both normal and fast playback. */
-export function showdownAttackPhase(progress: number, rhythm: ShowdownAttackRhythm, melee: boolean): number {
+export function showdownAttackPhase(progress: number, rhythm: ShowdownAttackRhythm, melee: boolean, signatureElement?: string): number {
     const strike = melee ? rhythm.contact : showdownCastRelease(rhythm);
-    const start = progress < strike ? rhythm.windupStart : progress < rhythm.contactEnd ? strike : rhythm.contactEnd;
+    const gather = melee ? rhythm.windupStart : showdownCastGather(rhythm);
+    if (melee && progress >= rhythm.dashStart && progress < strike) {
+        return clamp((progress - rhythm.dashStart) / (strike - rhythm.dashStart), 0, 1);
+    }
+    const start = progress < strike ? gather : progress < rhythm.contactEnd ? strike : rhythm.contactEnd;
     const end = progress < strike ? (melee ? rhythm.dashStart : strike) : progress < rhythm.contactEnd ? rhythm.contactEnd : rhythm.recoverEnd;
-    return clamp((progress - start) / Math.max(0.001, end - start), 0, 1);
+    const phase = clamp((progress - start) / Math.max(0.001, end - start), 0, 1);
+    if (!signatureElement || melee || progress >= rhythm.contactEnd) return phase;
+
+    // Signatures last 6.4 seconds. Settle into the brace, then accelerate
+    // through the last part of the throw. The same bones reach the same
+    // release, contact and recovery windows at every playback speed.
+    const force = signatureElement === "Lightning" ? 3.2 : signatureElement === "Earth" ? 2.8
+        : signatureElement === "Fire" ? 2.4 : signatureElement === "Wind" ? 2 : 1.4;
+    return phase + force * phase * (1 - phase) * (progress < strike ? .54 - phase : .16);
+}
+
+/** Begin the weight shift before the visible charge. The release and
+ * damage frames keep their original timing. */
+export function showdownCastGather(rhythm: ShowdownAttackRhythm): number {
+    return rhythm.windupStart * .32;
 }
 
 export function showdownCastRelease(rhythm: ShowdownAttackRhythm): number {
     return rhythm.windupStart + (rhythm.contact - rhythm.windupStart) * 0.46;
 }
 
+/** Throw from the shoulder late in the windup. The hand is already
+ * drawing back by the time the projectile connects across the ring. */
+export function showdownFistExtension(progress: number, rhythm: ShowdownAttackRhythm): number {
+    const release = showdownCastRelease(rhythm);
+    const swing = (release - showdownCastGather(rhythm)) * .36;
+    const back = release + (rhythm.contact - release) * .27;
+    return smoothstep((progress - release + swing) / swing)
+        * (1 - smoothstep((progress - back) / (rhythm.contactEnd - back)));
+}
+
+/** Open the beak as the charge builds.
+ * Hold through the release, then relax during the authored recovery. */
+export function showdownCastExtension(progress: number, rhythm: ShowdownAttackRhythm): number {
+    const start = rhythm.windupStart;
+    return smoothstep((progress - start) / Math.max(.001, showdownCastRelease(rhythm) - start))
+        * (1 - smoothstep((progress - rhythm.contactEnd) / Math.max(.001, rhythm.recoverEnd - rhythm.contactEnd)));
+}
+
+/** Lift both feet while gathering a ranged talon technique. The leading
+ * foot holds its pose through launch so the projectile clears the toes. */
+export function showdownTalonCastReach(progress: number, rhythm: ShowdownAttackRhythm): number {
+    const release = showdownCastRelease(rhythm);
+    const extend = smoothstep((progress - rhythm.windupStart) / Math.max(.001, release - rhythm.windupStart));
+    const fold = smoothstep((progress - rhythm.contact) / Math.max(.001, rhythm.recoverEnd - rhythm.contact));
+    return .87 * extend * (1 - fold);
+}
+
 /** Channel builds before release and collapses as the projectile leaves. */
-export function showdownChargeEnvelope(progress: number, rhythm: ShowdownAttackRhythm): number {
+export function showdownChargeEnvelope(progress: number, rhythm: ShowdownAttackRhythm, melee = false): number {
+    // A physical strike carries a glint up to contact. At that instant
+    // the contact spark takes over, even through hit-stop.
+    if (melee) {
+        const start = rhythm.windupStart;
+        return smoothstep((progress - start) / Math.max(.01, rhythm.dashStart - start))
+            * (1 - smoothstep((progress - rhythm.contact) / .025));
+    }
     const release = showdownCastRelease(rhythm);
     return smoothstep((progress - (rhythm.windupStart - 0.08)) / Math.max(0.01, release - rhythm.windupStart + 0.08))
         * (1 - smoothstep((progress - release) / 0.055));
@@ -365,11 +484,85 @@ export function showdownReactionRecoil(
     return power * PROFILE_RECOIL[profile] * 0.78 * attack * release;
 }
 
+const dodgeDuration = (profile: PetCombatModelProfile) => profile === "heavy" ? 520 : profile === "avian" ? 400 : 450;
+
+export function showdownDodgePhase(ageMs: number, profile: PetCombatModelProfile = "quadruped"): number {
+    return clamp(ageMs / dodgeDuration(profile), 0, 1);
+}
+
 export function showdownDodgeOffset(ageMs: number, profile: PetCombatModelProfile = "quadruped", variant: ShowdownPerformanceVariant = 0): number {
-    const duration = profile === "heavy" ? 520 : profile === "avian" ? 400 : 450;
-    const arc = Math.sin(Math.PI * clamp(ageMs / duration, 0, 1));
+    const arc = Math.sin(Math.PI * showdownDodgePhase(ageMs, profile));
     const range = profile === "heavy" ? 0.72 : profile === "serpentine" ? 1.04 : profile === "avian" ? 1.28 : 0.96;
     return arc * range * (variant === 1 ? -1 : 1);
+}
+
+/** Choose the landing mark once. Clamping every frame would leave the
+ * feet moving against a neighbour while the body was already at rest. */
+export function showdownDodgeLanding(from: ShowdownPathPoint, faceX: number, faceZ: number,
+    radius: number, obstacles: readonly ShowdownObstacle[], profile: PetCombatModelProfile,
+    variant: ShowdownPerformanceVariant, agility: number) {
+    const range = showdownDodgeOffset(dodgeDuration(profile) / 2, profile, variant) * clamp(agility, .86, 1.18);
+    function side(amount: number) {
+        const point = showdownReactionPosition(from, { x: from.x - faceZ * amount, z: from.z + faceX * amount }, radius, obstacles);
+        const x = point.x - from.x, z = point.z - from.z;
+        return { x, z, faceX, faceZ, distance: Math.hypot(x, z), angle: -Math.sign(amount) * Math.PI / 2 };
+    }
+    const first = side(range);
+    if (first.distance >= Math.abs(range) * .8) return first;
+    const other = side(-range);
+    return first.distance >= other.distance ? first : other;
+}
+
+function laneSide(a: ShowdownPathPoint, b: ShowdownPathPoint, p: ShowdownPathPoint): number {
+    return (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+}
+
+/** The defender steps into the lane and hands the remaining distance to
+ * the ward. Leave enough room for the protected animal and the entire
+ * incoming charge, even when the two arrive on the same frame. */
+export function showdownCoverReach(from: ShowdownPathPoint, ally: ShowdownObstacle, radius: number,
+    attacker: ShowdownObstacle, route?: ShowdownMeleeRoute) {
+    const dx = ally.x - from.x, dz = ally.z - from.z;
+    const ax = attacker.x - ally.x, az = attacker.z - ally.z;
+    const cut = 1.2 / Math.max(.1, Math.hypot(ax, az));
+    const x = dx + ax * cut, z = dz + az * cut;
+    const length = Math.max(.001, Math.hypot(x, z));
+    // A full bound can cover half the lane. Keep the protected pet visible beyond the ward.
+    const distance = Math.min(2.72, Math.hypot(dx, dz) * .52);
+    const path = route?.points;
+    for (let span = distance; span >= .14; span -= .08) {
+        const end = { x: from.x + x * span / length, z: from.z + z * span / length };
+        if (showdownSegmentClearance(from, end, ally) < radius + ally.radius + .15) continue;
+        const safe = radius + attacker.radius + .07;
+        if (showdownSegmentClearance(from, end, attacker) < safe) continue;
+        let clear = true;
+        if (path) for (let i = 1; i < path.length; i++) {
+            const a = path[i - 1], b = path[i];
+            // A hit lane can approach either end or pass through the middle.
+            const crosses = laneSide(a, b, from) * laneSide(a, b, end) < 0 && laneSide(from, end, a) * laneSide(from, end, b) < 0;
+            if (crosses || showdownSegmentClearance(a, b, from) < safe || showdownSegmentClearance(a, b, end) < safe
+                || showdownSegmentClearance(from, end, a) < safe || showdownSegmentClearance(from, end, b) < safe) {
+                clear = false;
+                break;
+            }
+        }
+        if (clear) return { x: end.x - from.x, z: end.z - from.z, distance: span };
+    }
+    return undefined;
+}
+
+export function showdownCoverPhase(at: number, rhythm: ShowdownAttackRhythm) {
+    const back = at > rhythm.contactEnd;
+    const start = back ? rhythm.contactEnd : rhythm.windupStart * .53;
+    const end = back ? .96 : rhythm.contact - .048;
+    const time = strideProgress(clamp((at - start) / (end - start), 0, 1), false);
+    return { back, time, distance: back ? 1 - time : time };
+}
+
+export function showdownDodgeStep(phase: number, angle: number) {
+    const back = phase >= .5;
+    const time = strideProgress(phase * 2 - (back ? 1 : 0), false);
+    return { time, angle: back ? -angle : angle, amount: back ? 1 - time : time };
 }
 
 /** Presentation age pauses while hit-stop owns the contact frame, keeping root

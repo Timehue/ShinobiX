@@ -462,9 +462,18 @@ test('Saltwake splits the opening flags and naturally earns a signature that rea
     assert.fail('the crew did not charge and release its signal');
 });
 
+test('Corre calls a counter from the current bench, or her first reserve if there is none',()=>{
+    for(const [lead,incoming] of [[0,'Arc Buzzard'],[1,'Storm Roc'],[2,'Arc Buzzard']] as const){
+        const s=enter('skyweir-keeper',32,[lead,...[0,1,2,3].filter(i=>i!==lead)]);
+        play(s);play(s);
+        assert.equal(s.enemy.find(p=>p.id===s.journeyIncomingId)?.name,incoming,s.player[0].name);
+    }
+});
+
 test('Corre remembers the pet who hits the incoming reserve, even after reloading its formation',()=>{
     for(const shielded of [true,false]){
-        const s=enter('skyweir-keeper');
+        // Silver Owl leads with Lightning, so Corre calls Storm Roc to counter it.
+        const s=enter('skyweir-keeper',32,[1,0,2,3]);
         play(s);play(s);
         const resumed=JSON.parse(JSON.stringify(s)) as ShowdownSession;
         const [lead,other]=resumed.player, newcomer=resumed.enemy.find(p=>p.id===resumed.journeyIncomingId)!;
@@ -610,8 +619,8 @@ test('a keeper battle opened with the old drawn team still reads its lesson and 
 const ELEMENTS:FieldElement[]=['Fire','Wind','Lightning','Earth','Water'];
 test('Fen brings his named team to every bout, with his first companion last',()=>{
     // First companion, then grown, for each element.
-    const own:Record<FieldElement,[string,string]>={Fire:['standard-0','rare-0'],Wind:['standard-3','rare-3'],
-        Lightning:['standard-24','rare-24'],Earth:['standard-23','rare-23'],Water:['standard-4','rare-4']};
+    const own:Record<FieldElement,[string,string]>={Fire:['standard-0','rare-0'],Wind:['standard-3','rare-35'],
+        Lightning:['standard-40','rare-40'],Earth:['standard-23','rare-23'],Water:['standard-4','rare-4']};
     const teams:Record<string,[string,number][]>={
         'fen-first':[['first',1]],
         'floodbell-spur-b':[['standard-17',12],['first',13]],

@@ -11,11 +11,38 @@ import {
     resolveWarfrontVisibleRoute,
     serializeWarfrontPersistedRoute,
     warfront3dQaCanaryRequested,
+    warfrontActorRaster,
+    warfrontCanvasDpr,
     warfrontCapabilityTier,
     warfrontRenderBudget,
     warfrontShouldAttempt3d,
     type WarfrontPerformanceSample,
 } from "./pet-warfront-render-budget";
+
+test("a phone keeps the detail of the painted stride within the desktop canvas budget", () => {
+    assert.equal(warfrontCanvasDpr(390, 844, 3), 2);
+    assert.equal(warfrontCanvasDpr(844, 390, 1), 1);
+    assert.equal(warfrontCanvasDpr(1920, 1080, 2), 1.15);
+    const tablet = warfrontCanvasDpr(768, 1024, 2);
+    assert.ok(tablet > 1.15 && 768 * 1024 * tablet ** 2 <= 1366 * 816 * 1.15 ** 2 + 1);
+});
+
+test("the masked draw keeps subpixel steps and the foot anchor on the same canvas pixel", () => {
+    for (const dpr of [1, 1.15, 1.41, 2]) {
+        for (let i = 0; i <= 80; i++) {
+            const x = -5 + 1.37 * i;
+            const y = 113.2 + i / 9;
+            const size = 40 + .57 * i;
+            const tile = warfrontActorRaster(x, y, size, dpr);
+            for (const px of [tile.left, tile.top, tile.edge]) assert.ok(Number.isInteger(px));
+            assert.ok(Math.abs((tile.left + tile.originX) / dpr - x) < 1e-9);
+            assert.ok(Math.abs((tile.top + tile.originY) / dpr - y) < 1e-9);
+            assert.equal(tile.span, size * dpr);
+            assert.ok(tile.originX - .5 * tile.span >= 0 && tile.originX + .5 * tile.span <= tile.edge);
+            assert.ok(tile.originY - .82 * tile.span >= 0 && tile.originY + .18 * tile.span <= tile.edge);
+        }
+    }
+});
 
 test("the eight-rig High budget preserves the authored model path", () => {
     const requested = PET_VISUAL_QUALITY_PRESETS.high;

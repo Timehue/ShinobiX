@@ -529,8 +529,17 @@ test('a group fight restores the summoned species on the board and in inspection
     const tile = page.locator('#tower-board-actor-companion-0');
     const sprite = tile.getByAltText(pet.name);
     const guard = /\/combat-actors\/pets\/flying\/starter-wind-r-guard\.webp/;
+    const resumeGroupFight = async () => {
+        // The arena lobby mounts while the server restores the ongoing fight.
+        // Verify that the same summon is back on the board before checking its art.
+        const resumes = api.genericResumeSuccessCount();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect.poll(api.genericResumeSuccessCount).toBeGreaterThan(resumes);
+        await expect(tile).toBeVisible();
+        expect(api.practiceStartCount()).toBe(1);
+    };
     await expect(sprite).toHaveAttribute('src', guard);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await resumeGroupFight();
     await expect(sprite).toHaveAttribute('src', guard);
     await tile.click();
     const portrait = page.locator('.tower-fighter-portrait:visible').last();
@@ -538,7 +547,7 @@ test('a group fight restores the summoned species on the board and in inspection
     await expect.poll(() => portrait.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
     await page.route('**/combat-actors/pets/flying/starter-wind-r-guard.webp*', route => route.fulfill({ status: 404 }));
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await resumeGroupFight();
     await expect(sprite).toHaveAttribute('src', /starter-wind-r-idle\.webp/);
     await expect.poll(() => sprite.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });

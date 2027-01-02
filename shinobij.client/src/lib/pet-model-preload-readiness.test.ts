@@ -8,6 +8,7 @@ import { useGLTF } from "@react-three/drei";
 import type { GLTFLoader as Loader, GLTF } from "three-stdlib";
 import type { Pet } from "../types/pet";
 import { petCombatModel } from "./pet-3d-models";
+import { paintedPetUrl } from "./companion-animation";
 
 // Node resolves Drei's CJS main. Exercise the corresponding CJS dependency
 // graph; mixing three-stdlib's ESM constructor with Drei's CJS key is invalid.
@@ -191,7 +192,7 @@ test("all selected model URLs must finish before a multi-pet warmup resolves", a
 
 test("a stalled model keeps the eight-second fallback and can finish in the shared cache afterward", async t => {
     const fixture = delayedModels(t);
-    const url = fixture.url(petCombatModel(pet)!.url);
+    const url = fixture.url(paintedPetUrl(petCombatModel(pet)!.url));
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const cleared = t.mock.method(globalThis, "clearTimeout");
     let finished = false;
@@ -213,7 +214,7 @@ test("a stalled model keeps the eight-second fallback and can finish in the shar
 
 test("a rejected model still lets Showdown enter and retires its deadline", async t => {
     const fixture = delayedModels(t);
-    const url = fixture.url(petCombatModel(pet)!.url);
+    const url = fixture.url(paintedPetUrl(petCombatModel(pet)!.url));
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const cleared = t.mock.method(globalThis, "clearTimeout");
     const warmup = warmShowdownModels({ player: [pet], enemy: [] });

@@ -68,3 +68,39 @@ export function classDisabledClickChildProps(className: unknown, disabled: unkno
 export function typeClassDisabledClickChildProps(type: unknown, className: unknown, disabled: unknown, onClick: unknown, children: unknown) {
     return { type, className, disabled, onClick, children };
 }
+
+export function classHiddenChildProps(className: unknown, hidden: unknown, children: unknown) {
+    return { className, 'aria-hidden': hidden, children };
+}
+
+export function classLabelChildProps(className: unknown, label: unknown, children: unknown) {
+    return { className, 'aria-label': label, children };
+}
+
+export function classRoleLabelChildProps(className: unknown, role: unknown, label: unknown, children: unknown) {
+    return { className, role, 'aria-label': label, children };
+}
+
+export function classLabelledByChildProps(className: unknown, labelledBy: unknown, children: unknown) {
+    return { className, 'aria-labelledby': labelledBy, children };
+}
+
+export function fallbackChildProps(fallback: unknown, children: unknown) {
+    return { fallback, children };
+}
+
+export function hiddenChildProps(hidden: unknown, children: unknown) {
+    return { 'aria-hidden': hidden, children };
+}
+
+export function classTitleChildProps(className: unknown, title: unknown, children: unknown) {
+    return { className, title, children };
+}
+
+export function forChildProps(htmlFor: unknown, children: unknown) {
+    return { htmlFor, children };
+}
+
+export function idChildProps(id: unknown, children: unknown) {
+    return { id, children };
+}

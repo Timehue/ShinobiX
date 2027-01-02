@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { it } from "node:test";
 import type { ShowdownEvent } from "../../../shared/pet-showdown-contract";
-import { describeShowdownBeat } from "./showdown-event-text";
+import { declaredTechnique, describeShowdownBeat } from "./showdown-event-text";
 
 const nameOf = (id: string) => id === "a" ? "Fox" : "Wolf";
 const action = (applied?: string, damage = 0): Extract<ShowdownEvent, { t: "action" }> => ({
@@ -9,6 +9,16 @@ const action = (applied?: string, damage = 0): Extract<ShowdownEvent, { t: "acti
     element: "Fire", delivery: "ranged", weight: "normal", super: false,
     targets: [{ id: "b", damage, heal: 0, effectiveness: "neutral", guarded: false, ko: false, applied }],
     staminaAfter: 20, meterAfter: 10, overexerted: false,
+});
+
+it("announces the acting companion once and keeps partial names and saved technique names intact", () => {
+    const event = { ...action(undefined, 148), moveName: "Zephyr Osprey Rending Maul" };
+    assert.equal(describeShowdownBeat(event, id => id === "a" ? "Zephyr Osprey" : "Ash Crown Phoenix"),
+        "Zephyr Osprey uses Rending Maul. Ash Crown Phoenix takes 148 damage.");
+    assert.equal(event.moveName, "Zephyr Osprey Rending Maul");
+    assert.equal(declaredTechnique("Fox", "Foxfire"), "Foxfire");
+    assert.equal(declaredTechnique("Fox", "Fire Fox Strike"), "Fire Fox Strike");
+    assert.equal(declaredTechnique("Fox", "Fox"), "Fox");
 });
 
 it("reports actual HP and damage values, including overexertion and zero healing", () => {

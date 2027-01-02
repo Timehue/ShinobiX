@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import sharp from "sharp";
 
 const clientRoot = resolve(import.meta.dirname, "..");
-const auditRoot = resolve(clientRoot, ".tmp/pet-model-certification");
+const auditRoot = resolve(clientRoot, "../.ci-evidence/pet-model-certification");
 const outputRoot = resolve(auditRoot, "contact-sheets");
 const rarityOrder = { standard: 0, rare: 1, legendary: 2, mythic: 3 };
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { pairedShowdownOpponentId, showdownLaneFacing, showdownSlotLane } from "../lib/pet-showdown-facing.ts";
+import { pairedShowdownOpponentId, showdownFocusId, showdownLaneFacing, showdownSlotLane } from "../lib/pet-showdown-facing.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, "PetShowdownBattle.tsx"), "utf8");
@@ -42,6 +42,19 @@ test("resting Showdown fighters pair by physical lane instead of crossing sightl
     assert.equal(pairedShowdownOpponentId("enemy-1", enemies, twoPlayers, "enemy"), "player-0");
 });
 
+test("a defender turns toward the actual attacker while the other lane holds its mark", () => {
+    const attack = { actorSide: "enemy", actorId: "far-right", targets: [{ id: "near-left" }] } as const;
+    assert.equal(showdownFocusId("near-left", "player", "far-left", attack), "far-right");
+    assert.equal(showdownFocusId("near-right", "player", "far-right", attack), "far-right");
+    assert.equal(showdownFocusId("near-left", "player", "far-left"), "far-left");
+    const assist = { ...attack, actorSide: "player" } as const;
+    assert.equal(showdownFocusId("near-left", "player", "far-left", assist), "far-left");
+    const sweep = { ...assist, actorId: "near-left", targets: [{ id: "far-left" }, { id: "far-right" }] };
+    assert.equal(showdownFocusId("far-right", "enemy", "near-right", sweep), "near-left");
+    assert.equal(showdownFocusId("far-left", "enemy", null, sweep), "near-left");
+    assert.equal(showdownFocusId("far-left", "enemy", null), null);
+});
+
 test("the live Showdown renderer wires the paired target through the final model frame", () => {
     assert.doesNotMatch(source, /RESTING_TURN/, "camera-biased idle facing must not return");
     assert.match(source, /showdownSlotLane\(i, count, side\) \* SLOT_SPACING/);
@@ -66,7 +79,9 @@ test("3v3 formations pair every visible lane reciprocally", () => {
 test("the entire 3D fighter performance follows the hit-stop-aware presentation clock", () => {
     assert.match(modelSource, /const presentationDelta = f\.timeline === undefined \? delta : animationDelta/);
     assert.match(modelSource, /const gaitPhase = authoredCombatRig && running && activeTake \? gaitPhaseInClip \* Math\.PI \* 2 : timeline \* gait/);
-    assert.match(modelSource, /advancePetAnimationMixer\(mixer, presentationDelta\)/);
+    assert.match(modelSource, /advancePetAnimationMixer\(mixer, presentationDelta, blend\)/);
+    assert.match(modelSource, /advancePetAnimationMixer\(outlineMixer, presentationDelta, blend\)/);
+    assert.match(modelSource, /pivot\.advance\(r\.rotation\.y, wantedYaw, presentationDelta,/);
     assert.match(modelSource, /uniform\.time\.value = timeline/);
     assert.match(modelSource, /const deformBlend = 1 - Math\.exp\(-presentationDelta \* 18\)/);
     assert.doesNotMatch(modelSource, /Math\.min\(1, delta \* (?:turnRate|8|11|12|13|15)/);
@@ -93,7 +108,9 @@ test("body travel and melee wakes consume the same beat clock, route, and accele
 test("contact sparks, impact paint and mechanic accents all consume the server verdict", () => {
     const vfx = readFileSync(join(here, "PetShowdownVfx.tsx"), "utf8");
     assert.match(vfx, /const targetId = showdownActionTargetId\(ev\)/);
-    assert.match(vfx, /melee\.outcome = showdownContactOutcome\(ev\.targets\.find\(t => t\.id === targetId && !t\.splash\)\)/);
+    assert.match(vfx, /const primary = ev\.targets\.find\(t => t\.id === targetId && !t\.splash\)/);
+    assert.match(vfx, /melee\.outcome = showdownContactOutcome\(primary\)/);
+    assert.match(vfx, /melee\.gesture = !!arena && !reducedMotion && !!primary\?\.damage/);
     assert.match(source, /const contactKind = showdownContactEffectKind\(event\.moveKind, target\)/);
     assert.match(source, /impactFlipbookKey\(event\.element, contactKind, false\)/);
     assert.match(source, /kind: contactKind/);
@@ -106,8 +123,23 @@ test("identity-authored presentation clips are routed through every Colosseum pe
     assert.match(modelSource, /findClip\(clips, \["guard", "idle", "walk", "swimming_normal"\]\)/);
     assert.match(modelSource, /findClip\(clips, \["rest", "idle", "walk", "swimming_normal"\]\)/);
     assert.match(source, /const rhythm = actionRhythm\(ev\)/);
-    assert.match(source, /f\.casting = frac < rhythm\.recoverEnd/);
-    assert.match(source, /f\.casting = ev\.delivery !== "melee" && frac < rhythm\.recoverEnd/);
+    assert.match(source, /frac < showdownCastGather\(rhythm\) \? "idle"[\s\S]*?frac < rhythm\.recoverEnd \? "recover" : "idle";[\s\S]*?f\.casting = f\.motion !== "idle";/);
+    assert.match(source, /f\.casting = ev\.delivery !== "melee" && f\.motion !== "idle";/);
+});
+
+test("the seal recalls a resting companion without cueing a standing cast", () => {
+    const seal = source.match(/else if \(switchMotion && !ko\) \{([\s\S]+?)\} else if \(reactionAge/);
+    assert.ok(seal);
+    assert.match(seal[1], /"stagger" : "idle"/);
+    assert.doesNotMatch(seal[1], /f\.casting\s*=(?!\s*false)/);
+});
+
+test("the current camera cut reaches painted attack origins before emission", () => {
+    const director = source.match(/function CameraDirector\b[\s\S]*?camera\.lookAt\([\s\S]*?camera\.updateMatrixWorld\(\);\s*\}, (-?\d+)\);/);
+    const painted = source.match(/fallbackPlane\.current\.quaternion\.copy\(_\.camera\.quaternion\)[\s\S]*?showdownAtlasSign\([\s\S]*?placeBattleAtlas\([\s\S]*?\}, (-?\d+)\);/);
+    assert.ok(director && painted);
+    assert.ok(Number(director[1]) < Number(painted[1]));
+    assert.ok(Number(painted[1]) < -1);
 });
 
 test("one selected Showdown quality preset owns the arena, post stack, and pet models", () => {

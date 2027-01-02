@@ -4523,6 +4523,7 @@ function kageFormationSim(
                 // A shared order cannot turn an already committed cast toward
                 // a different pet while its sealed attack still hits the old one.
                 const committed = unit.windLeft > 0 ? byId(unit.pendingTargetId) : null;
+                if (committed?.fighter.team === unit.fighter.team) continue;
                 if (committed?.fighter.hp) {
                     unit.fighter.targetId = committed.fighter.id;
                     claimed.set(committed.fighter.id, (claimed.get(committed.fighter.id) ?? 0) + 1);
@@ -4681,26 +4682,27 @@ function kageFormationSim(
                     + (COUNTER_KINDS.has(ability.kind) && target.windLeft > 0 ? 16 : 0) + Math.min(100, ability.power) * 0.05;
                 return score(b.ability) - score(a.ability) || a.index - b.index;
             });
-        let selected = unit.chakra >= 95 ? ready.find(({ ability }) => {
-            if (!ability.signature) return false;
-            if (ability.cls === "support") return alive(unit.fighter.team).length > 1;
-            if (reservedKill) return false;
-            if (ability.cls === "ranged") return kageRange(unit, target) <= 3 && !kageBlockedLine(unit, target);
-            return kageRange(unit, target) <= 1;
-        }) : undefined;
-        if (!selected && unit.role === "support") {
-            const supportMove = ready.find(({ ability }) => ability.cls === "support");
-            const teamUnits = alive(unit.fighter.team).filter((ally) => kageRange(unit, ally) <= 3 && !kageBlockedLine(unit, ally));
-            const needsHelp = supportMove && teamUnits.length > 1 && teamUnits.some((ally) => {
-                const hp = ally.fighter.hp / ally.fighter.maxHp;
-                if (supportMove.ability.kind === "heal") return hp < 0.74;
-                if (supportMove.ability.kind === "cleanse") return needsCleanse(ally.fighter.statuses);
-                if (supportMove.ability.kind === "barrier") return hp < 0.94 && ally.fighter.statuses.shieldHp <= 0;
-                return hp < 0.82;
+        // A ready buff must not hide a rescue farther down the move list.
+        const reachable = allies.filter(ally => kageRange(unit, ally) <= 3 && !kageBlockedLine(unit, ally))
+            .sort((a, b) => a.fighter.hp / a.fighter.maxHp - b.fighter.hp / b.fighter.maxHp || a.fighter.slot - b.fighter.slot);
+        const aid = ready.flatMap(choice => {
+            const ab = choice.ability;
+            if (ab.cls !== "support" || (ab.signature && unit.chakra < 95)) return [];
+            const ward = ["shield", "barrier", "absorb"].includes(ab.kind);
+            if (!ab.signature && unit.role !== "support" && !(ward && unit.role === "vanguard")) return [];
+            const patient = reachable.find(({ fighter: f }) => {
+                if (ab.kind === "heal") return f.hp < .74 * f.maxHp;
+                if (ab.kind === "cleanse") return needsCleanse(f.statuses);
+                if (ward) return f.statuses.shieldHp <= 0 && (f.hp < .94 * f.maxHp ||
+                    foes.some(foe => foe.windLeft > 0 && foe.pendingTargetId === f.id));
+                return f === unit.fighter && (ab.kind === "haste" ? !f.statuses.hasteLeft : !f.statuses.buffLeft);
             });
-            if (needsHelp) selected = supportMove;
-        }
-        if (!selected) selected = offensive[0];
+            if (!patient) return [];
+            const priority = ab.kind === "heal" ? 4 : ab.kind === "cleanse" ? 3 : ward ? 2 : 1;
+            return [{ choice, patient, priority }];
+        }).sort((a, b) => b.priority - a.priority || Number(b.choice.ability.signature) - Number(a.choice.ability.signature))[0];
+        const selected = aid?.choice ?? (unit.chakra >= 95 ? offensive.find(({ ability }) => ability.signature) : undefined)
+            ?? offensive.find(({ ability }) => !ability.signature);
         const idx = selected?.index ?? -1;
         const ability = idx >= 0 ? unit.fighter.abilities[idx] : null;
         const supporting = ability?.cls === "support";
@@ -4708,7 +4710,8 @@ function kageFormationSim(
         if (!supporting && ranged && (kageRange(unit, target) > 3 || kageBlockedLine(unit, target))) return false;
         if (!supporting && !ranged && kageRange(unit, target) > 1) return false;
         if (idx < 0 && unit.fighter.basicCdLeft > 0) return false;
-        unit.pendingIdx = idx; unit.pendingTargetId = target.fighter.id;
+        const recipient = aid?.patient ?? target;
+        unit.pendingIdx = idx; unit.pendingTargetId = recipient.fighter.id;
         unit.volleyRepositioned = false;
         unit.escapeSteps = 0;
         unit.quietTicks = 0;
@@ -4716,9 +4719,9 @@ function kageFormationSim(
         unit.fighter.state = "windup"; unit.fighter.stateLeft = unit.windLeft;
         if (ability?.signature) {
             unit.chakra = 0;
-            events.push({ t: tick, type: "ultimate", side: unit.fighter.team, actorId: unit.fighter.id, targetId: target.fighter.id, kind: ability.kind, move: ability.name, signature: true });
+            events.push({ t: tick, type: "ultimate", side: unit.fighter.team, actorId: unit.fighter.id, targetId: recipient.fighter.id, kind: ability.kind, move: ability.name, signature: true });
         } else {
-            events.push({ t: tick, type: ability?.cls === "support" ? "cast" : "windup", side: unit.fighter.team, actorId: unit.fighter.id, targetId: target.fighter.id, kind: ability?.kind ?? "damage", move: ability?.name });
+            events.push({ t: tick, type: ability?.cls === "support" ? "cast" : "windup", side: unit.fighter.team, actorId: unit.fighter.id, targetId: recipient.fighter.id, kind: ability?.kind ?? "damage", move: ability?.name });
         }
         return true;
     };
@@ -4733,10 +4736,11 @@ function kageFormationSim(
             // A healer cannot protect an isolated flanker across the board or
             // through a pillar. Backline placement must keep allies in reach.
             const ally = alive(fighter.team).filter((entry) => kageRange(unit, entry) <= 3 && !kageBlockedLine(unit, entry)).sort((a, b) => {
-                if (ability.kind === "barrier") {
+                if (["barrier", "shield", "absorb"].includes(ability.kind)) {
                     const shieldOrder = a.fighter.statuses.shieldHp - b.fighter.statuses.shieldHp;
                     if (shieldOrder) return shieldOrder;
                 }
+                if (a === target || b === target) return Number(b === target) - Number(a === target);
                 return a.fighter.hp / a.fighter.maxHp - b.fighter.hp / b.fighter.maxHp || a.fighter.slot - b.fighter.slot;
             })[0] ?? unit;
             const mastery = petSignatureMastery(ability, fighter.pet.battleLoadoutVersion === 'progression-v3' && ability.signature);
@@ -4840,8 +4844,9 @@ function kageFormationSim(
             if (fighter.basicCdLeft > 0) fighter.basicCdLeft--;
             unit.chakra = quant(Math.min(100, unit.chakra + 0.16)); fighter.stamina = unit.chakra;
             const target = byId(fighter.targetId);
-            if (target && target.fighter.hp > 0) {
-                const dx = target.fighter.x - fighter.x, dy = target.fighter.y - fighter.y, length = Math.max(0.001, Math.sqrt(dx * dx + dy * dy));
+            const facing = unit.windLeft && fighter.abilities[unit.pendingIdx]?.cls === "support" ? byId(unit.pendingTargetId) : target;
+            if (facing && facing !== unit && facing.fighter.hp > 0) {
+                const dx = facing.fighter.x - fighter.x, dy = facing.fighter.y - fighter.y, length = Math.max(0.001, Math.sqrt(dx * dx + dy * dy));
                 fighter.faceX = quant(dx / length); fighter.faceY = quant(dy / length);
             }
             if (unit.moveLeft > 0) {

@@ -1,8 +1,19 @@
-/** Check the WebGL version required by the pet arena before mounting its Canvas.
- * This is a capability probe, not recovery from a later renderer failure. */
+export function isSoftwareWebGLRenderer(rendererName: string): boolean {
+    return /swiftshader|llvmpipe|software raster|microsoft basic render|lavapipe/.test(rendererName.toLowerCase());
+}
+
 export function supportsPetWebGl2(
-    createCanvas: () => HTMLCanvasElement = () => document.createElement("canvas"),
+    createCanvas?: () => HTMLCanvasElement,
 ): boolean {
+    return petWebGlMode(createCanvas, false) !== null;
+}
+
+/** Use the same short-lived context for both decisions. The optional driver
+ * string stays in the probe and unavailable diagnostics keep the default. */
+export function petWebGlMode(
+    createCanvas: () => HTMLCanvasElement = () => document.createElement("canvas"),
+    checkRenderer = true,
+): "default" | "software" | null {
     let canvas: HTMLCanvasElement | null = null;
     let context: WebGL2RenderingContext | null = null;
     try {
@@ -12,9 +23,17 @@ export function supportsPetWebGl2(
             antialias: true,
             powerPreference: "high-performance",
         });
-        return context !== null;
+        if (!context) return null;
+        if (checkRenderer) {
+            try {
+                const ext = context.getExtension("WEBGL_debug_renderer_info");
+                const name = context.getParameter(ext?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER);
+                if (isSoftwareWebGLRenderer(String(name))) return "software";
+            } catch { /* Some browsers withhold renderer information. */ }
+        }
+        return "default";
     } catch {
-        return false;
+        return null;
     } finally {
         // A probe must not consume one of the device's limited live contexts.
         try { context?.getExtension("WEBGL_lose_context")?.loseContext(); } catch { /* cleanup is best effort */ }

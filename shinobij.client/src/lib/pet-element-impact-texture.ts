@@ -3,13 +3,15 @@ import {
     PET_ELEMENT_IMPACT_ATLAS_COLUMNS,
     PET_ELEMENT_IMPACT_ATLAS_ROWS,
     PET_ELEMENT_IMPACT_CELL_SIZE,
+    petElementImpactPoint,
     petElementImpactUvCell,
 } from "./pet-element-vfx";
 
 const CELL_U = 1 / PET_ELEMENT_IMPACT_ATLAS_COLUMNS;
 const CELL_V = 1 / PET_ELEMENT_IMPACT_ATLAS_ROWS;
-const INSET_U = 2 / (PET_ELEMENT_IMPACT_ATLAS_COLUMNS * PET_ELEMENT_IMPACT_CELL_SIZE);
-const INSET_V = 2 / (PET_ELEMENT_IMPACT_ATLAS_ROWS * PET_ELEMENT_IMPACT_CELL_SIZE);
+const INSET = 2;
+const INSET_U = INSET / (PET_ELEMENT_IMPACT_ATLAS_COLUMNS * PET_ELEMENT_IMPACT_CELL_SIZE);
+const INSET_V = INSET / (PET_ELEMENT_IMPACT_ATLAS_ROWS * PET_ELEMENT_IMPACT_CELL_SIZE);
 const impactGeometryCache = new Map<string, THREE.PlaneGeometry>();
 
 /** Keep atlas cells isolated during bilinear sampling and mipmap generation. */
@@ -35,6 +37,12 @@ export function cachedPetElementImpactGeometry(value: string | null | undefined)
     if (cached) return cached;
 
     const geometry = new THREE.PlaneGeometry(1, 1);
+    // Map the same painted contact to the plane origin after the UV inset.
+    // Three's local Y runs up, opposite to the image rows.
+    const [x, y] = petElementImpactPoint(cell);
+    const half = PET_ELEMENT_IMPACT_CELL_SIZE / 2;
+    const span = PET_ELEMENT_IMPACT_CELL_SIZE - 2 * INSET;
+    geometry.translate((half - x) / span, (y - half) / span, 0);
     const uv = geometry.attributes.uv;
     const u0 = cell.column * CELL_U + INSET_U;
     const v0 = (1 - cell.row) * CELL_V + INSET_V;

@@ -29,6 +29,8 @@ import { petModelVariantSurface } from "../lib/pet-visual-variant";
 import { petVisualQuality, type PetVisualQualityConfig } from "../lib/pet-visual-quality";
 import { gauntletPetPresentationKey, gauntletTeamFacing, resolveGauntletBoardQuality } from "../lib/pet-gauntlet-presentation";
 import { DEFAULT_PET_MODEL_FRAME, PetModel3D, type PetModelFrame } from "./PetModel3D";
+import { calibratePetMouth, createPetMouthTracker, petCastModelName } from "../lib/pet-mouth-anchor";
+import { petIdleMouth } from "../lib/pet-cast-sockets";
 import { PetModelBoundary } from "./PetModelBoundary";
 import { PetBattleRenderBoundary } from "./PetBattleRenderBoundary";
 import { RendererRetirement } from "./RendererRetirement";
@@ -138,17 +140,29 @@ function orbTex(): THREE.Texture {
 }
 type Vec3 = [number, number, number];
 
-function BoardProjectile({ from, to, element, onArrive }: { from: Vec3; to: Vec3; element?: string | null; onArrive: () => void }) {
+// Keep the hit on its original .26 s beat. Let the projectile gather
+// at the moving muzzle while the caster plants, then release it.
+const BOARD_RELEASE = .12;
+function BoardProjectile({ actorId, from, to, element, onArrive }: { actorId: string; from: Vec3; to: Vec3; element?: string | null; onArrive: () => void }) {
     const grp = useRef<THREE.Group>(null);
     const core = useRef<THREE.Group>(null);
     const born = useRef<number | null>(null);
     const fired = useRef(false);
     const fx = elementFx(element);
+    const origin = useRef(new THREE.Vector3(...from));
+    const emission = useMemo(() => createPetMouthTracker(), []);
     useFrame((state) => {
-        if (born.current === null) born.current = state.clock.elapsedTime;
-        const t = Math.min(1, (state.clock.elapsedTime - born.current) / 0.26);
+        born.current ??= state.clock.elapsedTime;
+        const age = state.clock.elapsedTime - born.current;
+        const source = emission(state.scene, actorId, born.current, to[0] - from[0], to[2] - from[2], undefined, age >= BOARD_RELEASE);
+        if (source) origin.current.copy(source);
+        const t = THREE.MathUtils.clamp((age - BOARD_RELEASE) / (.26 - BOARD_RELEASE), 0, 1);
         const g = grp.current;
-        if (g) g.position.set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t + Math.sin(t * Math.PI) * 0.7, from[2] + (to[2] - from[2]) * t);
+        const { x, y, z } = origin.current;
+        if (g) {
+            g.position.set(x + (to[0] - x) * t, y + (to[1] - y) * t + Math.sin(t * Math.PI) * .7, z + (to[2] - z) * t);
+            g.scale.setScalar(.32 * THREE.MathUtils.smoothstep(age, 0, BOARD_RELEASE) + .68 * THREE.MathUtils.smoothstep(t, 0, .28));
+        }
         if (core.current) {
             core.current.scale.setScalar(0.82 + Math.sin(state.clock.elapsedTime * 28) * 0.16);
             core.current.rotation.x = t * 0.26 * 4.8;
@@ -241,17 +255,20 @@ function BoardUnitPlate({ pet, team, hp, maxHp, star, y }: {
     );
 }
 
-function Standee({ x, z, sprite, pet, team, hp, maxHp, alive, element, star, pulse, attackPulse, playing, onSummoned }: {
+function Standee({ actorId, visualId, x, z, sprite, pet, team, hp, maxHp, alive, element, star, pulse, attackPulse, playing, onSummoned }: {
+    actorId: string; visualId: string;
     x: number; z: number; sprite: BoardSprite | undefined; pet: Pet; team: "player" | "enemy"; hp: number; maxHp: number;
     alive: boolean; element?: string | null; star?: number; pulse: number; attackPulse: number; playing: boolean; onSummoned: () => void;
 }) {
     const recalling = usePetSceneIsRecalling();
     const grp = useRef<THREE.Group>(null);
     const mat = useRef<THREE.MeshBasicMaterial>(null);
+    const attackRing = useRef<THREE.MeshBasicMaterial>(null);
     const hitAt = useRef(-1);
     const attackAt = useRef(-1);
     const deadAt = useRef<number | null>(null);
-    // Flash + recoil each time a hit LANDS on this unit (pulse increments per impact).
+    // Keep the illustrated fallback and its contact shadow on the same cell.
+    // Signal a cast on the element ring and an impact on the illustration.
     useEffect(() => { if (pulse > 0) hitAt.current = performance.now(); }, [pulse]);
     useEffect(() => { if (attackPulse > 0) attackAt.current = performance.now(); }, [attackPulse]);
     // Stamp the moment of death so the faint can animate (shrink/sink, in place).
@@ -263,16 +280,15 @@ function Standee({ x, z, sprite, pet, team, hp, maxHp, alive, element, star, pul
             const since = (performance.now() - hitAt.current) / 1000;
             const attackSince = (performance.now() - attackAt.current) / 1000;
             const k = hitAt.current > 0 && since < 0.34 ? Math.sin(since / 0.34 * Math.PI) : 0;   // 0→1→0
-            const lunge = attackAt.current > 0 && attackSince < 0.42 ? Math.sin(attackSince / 0.42 * Math.PI) * 0.22 : 0;
+            const charge = attackAt.current > 0 && attackSince < 0.42 ? Math.sin(attackSince / 0.42 * Math.PI) : 0;
+            if (attackRing.current) attackRing.current.opacity = alive ? 0.5 + charge * 0.48 : 0.12;
             if (alive) {
-                g.position.x = x + Math.sin(since * 60) * 0.06 * k;   // recoil shake
-                g.position.z = z + (team === "player" ? -lunge : lunge) + (team === "player" ? k : -k) * 0.08;
-                g.position.y = 0; g.rotation.z = 0; g.scale.setScalar(1);
+                g.position.y = 0;
+                g.scale.setScalar(1);
                 if (mat.current) { const tint = 1 - 0.5 * k; mat.current.color.setRGB(1, tint, tint); }   // red flash on hit
             } else {
                 // FAINT: shrink + sink straight down IN PLACE (no sideways topple), darkened.
                 const dp = deadAt.current !== null ? Math.min(1, (performance.now() - deadAt.current) / 450) : 1;
-                g.position.x = x; g.position.z = z; g.rotation.z = 0;
                 g.scale.setScalar(team === 'player' ? 1 : 1 - 0.72 * dp);
                 g.position.y = team === 'player' ? 0 : -0.45 * dp;
                 if (mat.current) mat.current.color.setRGB(0.4, 0.4, 0.46);
@@ -295,14 +311,15 @@ function Standee({ x, z, sprite, pet, team, hp, maxHp, alive, element, star, pul
             {/* element ring */}
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0.08]}>
                 <ringGeometry args={[ringR, ringR + 0.12, 28]} />
-                <meshBasicMaterial color={glow} transparent opacity={alive ? 0.5 : 0.12} />
+                <meshBasicMaterial ref={attackRing} color={glow} transparent opacity={alive ? 0.5 : 0.12} />
             </mesh>
             <PetSummon3D enabled={team === 'player'} summonOnMount={!playing} present={alive} playing={playing && !!sprite} recallDelay={.9} onComplete={onSummoned}>
             <Billboard follow lockX lockZ position={[0, 0.06, 0]}>
                 {/* Grounded, rarity-scaled cutout: the alpha-scanned bounds size the
                     creature to a consistent world height + sit its feet on the cell.
                     Opaque alpha-test (≥0.4) so the body is solid, not see-through. */}
-                <mesh visible={!!sprite} position={[layout.meshX, layout.meshY, 0]}>
+                <mesh name={petCastModelName(actorId)} visible={!!sprite} position={[layout.meshX, layout.meshY, 0]}>
+                    <object3D name="mouth_socket" position={petIdleMouth(visualId, layout.planeW, layout.planeH)} />
                     <planeGeometry args={[layout.planeW, layout.planeH]} />
                     <meshBasicMaterial ref={mat} map={sprite?.texture ?? undefined} alphaTest={0.4} toneMapped={false} />
                 </mesh>
@@ -324,8 +341,8 @@ function BoardAssetReady({ onReady }: { onReady: () => void }) {
     return null;
 }
 
-function ModelFighter({ x, z, pet, team, config, quality, hp, maxHp, alive, star, pulse, attackPulse, supportPulse, onModelFail, onReady, onSummoned, playing }: {
-    x: number; z: number; pet: Pet; team: "player" | "enemy"; config: PetCombatModelConfig; quality: PetVisualQualityConfig;
+function ModelFighter({ actorId, x, z, pet, team, config, quality, hp, maxHp, alive, star, pulse, attackPulse, supportPulse, onModelFail, onReady, onSummoned, playing }: {
+    actorId: string; x: number; z: number; pet: Pet; team: "player" | "enemy"; config: PetCombatModelConfig; quality: PetVisualQualityConfig;
     hp: number; maxHp: number; alive: boolean; star?: number; pulse: number; attackPulse: number; supportPulse: number; onModelFail: () => void;
     onReady: () => void; onSummoned: () => void; playing: boolean;
 }) {
@@ -359,6 +376,7 @@ function ModelFighter({ x, z, pet, team, config, quality, hp, maxHp, alive, star
     }, [alive]);
 
     useFrame(() => {
+        if (body.current) calibratePetMouth(body.current, config.yawOffset, config.visualId);
         const now = performance.now() / 1000;
         const hitAge = now - hitAt.current;
         const attackAge = now - attackAt.current;
@@ -371,34 +389,32 @@ function ModelFighter({ x, z, pet, team, config, quality, hp, maxHp, alive, star
         f.faceZ = facingZ;
         f.hit = hitK;
         f.impactPower = hitK > 0 ? 0.72 : 0.55;
-        f.casting = alive && supportK > 0;
+        const support = supportAge < attackAge;
+        const age = Math.min(supportAge, attackAge);
+        const release = support ? .24 : BOARD_RELEASE;
+        const settle = support ? .54 : .42;
+        const end = support ? .80 : .68;
+        f.casting = alive && age < end;
         f.desperate = alive && hp / Math.max(1, maxHp) < 0.26;
-        f.motion = !alive
-            ? "dead"
-            : supportAge < 0.62
-                ? "windup"
-                : attackAge < 0.16
-                    ? "windup"
-                    : attackAge < 0.5
-                        ? "strike"
-                        : attackAge < 0.68
-                            ? "recover"
-                            : hitAge < 0.3
-                                ? "stagger"
-                                : "idle";
+        f.moveName = f.casting ? (support ? "Mend" : "Burst") : undefined;
+        f.moveKind = f.casting ? (support ? "heal" : "damage") : undefined;
+        f.motion = !alive ? "dead" : !f.casting ? (hitAge < .3 ? "stagger" : "idle")
+            : age < release ? "windup" : age < settle ? "strike" : "recover";
+        f.attackPhaseProgress = f.motion === "stagger" ? hitAge / .3
+            : !f.casting ? undefined : age < release ? age / release
+            : age < settle ? (age - release) / (settle - release) : (age - settle) / (end - settle);
+        f.billOpen = !f.casting || support ? 0 : THREE.MathUtils.smoothstep(age, .034, release)
+            * (1 - THREE.MathUtils.smoothstep(age, release, settle));
         if (body.current) {
             const deathAge = deathAt.current === null ? 0 : Math.min(1, (now - deathAt.current) / 0.85);
-            body.current.position.set(
-                Math.sin(hitAge * 58) * hitK * 0.055,
-                -deathAge * 0.08,
-                facingZ * attackK * 0.2 - facingZ * hitK * 0.1,
-            );
+            // The recoil take bends the legs around planted feet.
+            body.current.position.set(0, -deathAge * 0.08, 0);
             body.current.scale.setScalar(modelScale * (1 - deathAge * 0.18));
         }
         if (aura.current) aura.current.opacity = alive ? 0.26 + Math.sin(now * 2.4 + x) * 0.04 + attackK * 0.22 : 0.08;
         if (supportRing.current) supportRing.current.scale.setScalar(0.6 + supportK * 1.3);
         if (supportMat.current) supportMat.current.opacity = supportK * 0.72;
-    });
+    }, -4);
 
     return (
         <group position={[x, 0, z]}>
@@ -414,13 +430,13 @@ function ModelFighter({ x, z, pet, team, config, quality, hp, maxHp, alive, star
                 <ringGeometry args={[0.48, 0.62, 36]} />
                 <meshBasicMaterial ref={supportMat} color="#8fffd2" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
             </mesh>
-            <group ref={body} scale={modelScale}>
+            <group ref={body} name={petCastModelName(actorId)} scale={modelScale}>
                 <PetModelBoundary onFail={onModelFail} fallback={null}>
                     <Suspense fallback={null}>
                         {!playing && <BoardAssetReady onReady={onReady} />}
                         <PetSummon3D enabled={team === "player"} present={alive} recallDelay={.9} playing={playing} onComplete={onSummoned}>
                             <PetModel3D
-                                config={config}
+                                config={config} poseBeforeEffects
                                 quality={quality}
                                 frame={frame}
                                 element={pet.element}
@@ -591,7 +607,7 @@ function BoardScene({ result, round, spriteMap, modelConfigs, quality, stars, pl
     onSummoned: (id: string) => void;
 }) {
     const idRef = useRef(0);
-    const [shots, setShots] = useState<Array<{ id: number; from: Vec3; to: Vec3; targetId: string; element?: string | null; dmg: number; crit: boolean }>>([]);
+    const [shots, setShots] = useState<Array<{ id: number; actorId: string; from: Vec3; to: Vec3; targetId: string; element?: string | null; dmg: number; crit: boolean }>>([]);
     const [bursts, setBursts] = useState<Array<{ id: number; pos: Vec3; frames: string[]; element?: string | null }>>([]);
     const [pops, setPops] = useState<Array<{ id: number; pos: Vec3; text: string; color: string; size: number }>>([]);
     const [hpView, setHpView] = useState<Record<string, number>>({});   // live, per-impact HP (drives the bars)
@@ -657,7 +673,7 @@ function BoardScene({ result, round, spriteMap, modelConfigs, quality, stars, pl
                 if (e.type === "hit") {
                     if (e.actorId) setAttackPulses((m) => ({ ...m, [e.actorId!]: (m[e.actorId!] ?? 0) + 1 }));
                     const from = worldOf(e.actorId); const to = worldOf(e.targetId);
-                    if (from && to && e.targetId) setShots((s) => [...s, { id: ++idRef.current, from, to, targetId: e.targetId!, element: e.element, dmg: e.dmg ?? 0, crit: !!e.crit }]);
+                    if (from && to && e.actorId && e.targetId) setShots((s) => [...s, { id: ++idRef.current, actorId: e.actorId!, from, to, targetId: e.targetId!, element: e.element, dmg: e.dmg ?? 0, crit: !!e.crit }]);
                     else if (e.targetId) landDamage(e.targetId, e.dmg ?? 0, !!e.crit);
                 } else if (e.targetId) {
                     const heal = e.type === "heal";
@@ -704,6 +720,7 @@ function BoardScene({ result, round, spriteMap, modelConfigs, quality, stars, pl
                     return (
                         <ModelFighter
                             key={u.id}
+                            actorId={u.id}
                             {...common}
                             config={config}
                             quality={quality}
@@ -724,13 +741,14 @@ function BoardScene({ result, round, spriteMap, modelConfigs, quality, stars, pl
                 }
                 return (
                     <group key={u.id}>
-                        <Standee {...common} sprite={spriteMap.get(u.id)} playing={playing} onSummoned={() => onSummoned(u.id)} />
+                        <Standee {...common} actorId={u.id} visualId={config?.visualId ?? u.pet.id}
+                            sprite={spriteMap.get(u.id)} playing={playing} onSummoned={() => onSummoned(u.id)} />
                         {!playing && spriteMap.has(u.id) && <BoardAssetReady onReady={() => onAssetReady(u.id)} />}
                     </group>
                 );
             })}
             {shots.map((s) => (
-                <BoardProjectile key={s.id} from={s.from} to={s.to} element={s.element}
+                <BoardProjectile key={s.id} actorId={s.actorId} from={s.from} to={s.to} element={s.element}
                     onArrive={() => { setShots((x) => x.filter((y) => y.id !== s.id)); spawnBurst(s.to, s.element); landDamage(s.targetId, s.dmg, s.crit); }} />
             ))}
             {bursts.map((b) => (

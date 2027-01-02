@@ -9,6 +9,7 @@ import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { previewEnemyForRound, replayGauntletRun } from '../_pet-sim/gauntlet-sim.js';
 import { debitGauntletEntry } from './_gauntlet-entry.js';
 import { petGauntletRyoSchedule } from '../../shared/pet-gauntlet-economy.js';
+import { GAUNTLET_POOL_VERSION } from '../../shared/pet-element-history.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY } from '../save/_projected-write.js';
 
@@ -17,7 +18,7 @@ import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, SAVE_VERSION_C
  *
  *   GET  [?week=current|<key>][&top=N]        → { weekKey, total, leaderboard }
  *   POST { action:'start', requestId?,
- *          drawMode:'reveal' }                 → { runToken, draws, weekKey, rewardEligible, maxRounds }
+ *          drawMode:'reveal', poolVersion }    → { runToken, draws, weekKey, rewardEligible, maxRounds }
  *   POST { action:'draw', runToken,
  *          transcript }                        → { draws }
  *   POST { action:'report', runToken,
@@ -56,7 +57,7 @@ const LB_MAX = 1000;
 const MAX_TRANSCRIPT = 5000;
 
 // `secret` seals every run since 2026-12-17; `seed` is a run sealed before then.
-interface SealedRun { player: string; weekKey: string; seed?: number; secret?: string; rewardEligible: boolean; perRound: number; clearBonus: number; maxRounds: number; startHearts: number; }
+interface SealedRun { player: string; poolVersion?: number; weekKey: string; seed?: number; secret?: string; rewardEligible: boolean; perRound: number; clearBonus: number; maxRounds: number; startHearts: number; }
 interface LbEntry { slug: string; name: string; village?: string; score: number; roundsCleared: number; heartsLeft: number; at: number; }
 
 // Epoch-Monday week index (Jan 1 2024 was a Monday) → stable weekly reset, UTC.
@@ -88,7 +89,7 @@ function revealDraws(sealed: SealedRun, transcript: unknown[]) {
             return target[label];
         } })
         : Number(sealed.seed) >>> 0;
-    const run = replayGauntletRun(source, transcript);
+    const run = replayGauntletRun(source, transcript, sealed.poolVersion ?? 0);
     if (secret) previewEnemyForRound(run);
     // A legacy run's client already holds its seed, so there is nothing to reveal.
     return { run, draws: secret ? { ...seen } : {} };
@@ -149,9 +150,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // ── start: mint a single-use run token + a SEALED per-run seed ─────────
         if (action === 'start') {
             if (!enforceRateLimit(req, res, 'pet-gauntlet-start', 10, 60_000, me)) return;
-            // A tab still running the pre-2026-12-17 game expects the whole seed.
+            // A stale tab expects a different draft or the full seed.
             // Refuse it before any fee is charged; it falls back to a free practice run.
-            if (body.drawMode !== 'reveal') return res.status(409).json({ code: 'GAUNTLET_CLIENT_OUTDATED', error: 'Refresh the game to play a rewarded Gauntlet run.' });
+            if (body.drawMode !== 'reveal' || body.poolVersion !== GAUNTLET_POOL_VERSION) return res.status(409).json({ code: 'GAUNTLET_CLIENT_OUTDATED', error: 'Refresh the game to play a rewarded Gauntlet run.' });
             const idx = currentWeekIndex();
             const weekKey = weekKeyOf(idx);
             const requestId = String(body.requestId ?? '');
@@ -160,7 +161,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return await withKvLock(tokenKey(id), async () => {
                 const reply = (sealed: SealedRun, character: Record<string, unknown>, version: number, chargedRyo: number, resumed = false) => {
                     const used = character.petGauntletRewardDate === dayStamp() ? Number(character.petGauntletRewardCount ?? 0) : 0;
-                    return res.status(200).json({ runToken: id, draws: revealDraws(sealed, []).draws, legacySeed: sealed.secret ? undefined : sealed.seed, weekKey: sealed.weekKey, rewardEligible: sealed.rewardEligible,
+                    return res.status(200).json({ runToken: id, poolVersion: sealed.poolVersion ?? 0, draws: revealDraws(sealed, []).draws, legacySeed: sealed.secret ? undefined : sealed.seed, weekKey: sealed.weekKey, rewardEligible: sealed.rewardEligible,
                         maxRounds: sealed.maxRounds, perRound: sealed.perRound, clearBonus: sealed.clearBonus,
                         rewardedRunsLeft: Math.max(0, REWARDED_RUNS_PER_DAY - used), chargedRyo, resumed,
                         balances: { ryo: Number(character.ryo ?? 0) }, character, _saveVersion: version });
@@ -180,7 +181,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (!result.ok) return { ok: false, status: 409, error: `A new Gauntlet run costs ${result.required.toLocaleString()} ryo. Not enough ryo.` };
                     const used = char.petGauntletRewardDate === dayStamp() ? Number(char.petGauntletRewardCount ?? 0) : 0;
                     const schedule = petGauntletRyoSchedule(char.level);
-                    const sealed: SealedRun = { player: me, weekKey, secret: randomBytes(32).toString('hex'), rewardEligible: used < REWARDED_RUNS_PER_DAY,
+                    const sealed: SealedRun = { player: me, weekKey, poolVersion: GAUNTLET_POOL_VERSION, secret: randomBytes(32).toString('hex'), rewardEligible: used < REWARDED_RUNS_PER_DAY,
                         perRound: schedule.perRound, clearBonus: schedule.clearBonus, maxRounds: MAX_ROUNDS, startHearts: START_HEARTS };
                     // The existing run-seal row and the save/ledger commit in
                     // one transaction. A lost reply cannot debit another entry.

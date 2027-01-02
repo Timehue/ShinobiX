@@ -711,9 +711,12 @@ test('the interaction key enters formation, then directional orders can be chose
                 const team = page.locator('.showdown-team-panel.'+side+':visible');
                 await expect(team.locator('.showdown-plate:visible')).toHaveCount(2);
                 await expect.poll(()=>team.evaluate(row=>row.scrollWidth-row.clientWidth)).toBeLessThanOrEqual(1);
-                const tags=page.locator('.showdown-plate.'+side+':visible .showdown-plate-tags').first();
-                await expect(tags).toBeInViewport({ratio:0.95});
-                await expect.poll(()=>tags.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+                const labels=team.locator('.showdown-plate:visible .showdown-plate-tags');
+                await expect(labels).toHaveCount(2);
+                for (const tags of await labels.all()) {
+                    await expect(tags).toBeInViewport({ratio:0.95});
+                    await expect.poll(()=>tags.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+                }
             }
         }
         await page.setViewportSize(initial);

@@ -76,22 +76,23 @@ test("the Lone Black Cat keeps its species from the road into the duel", async (
             source.after(copy);
             try {
                 const sheet = copy.querySelector<HTMLImageElement>(".field-pet img")!;
-                const sprite = copy.querySelector(".sector-avatar-sprite")!;
-                return [0, 1, 2, 3].map(row => {
-                    copy.classList.toggle("is-walking", row >= 2);
-                    sprite.classList.toggle("pet-facing-away", row % 2 === 1);
+                const sprite = copy.querySelector<HTMLElement>(".sector-avatar-sprite")!;
+                return Array.from({ length: 24 }, (_, row) => {
+                    copy.classList.toggle("is-walking", row % 3 !== 0);
+                    copy.classList.toggle("pet-running", row % 3 === 2);
+                    sprite.style.setProperty("--pet-direction", String(Math.floor(row / 3)));
                     const clip = sheet.getAnimations()[0];
                     if (clip) {
                         clip.pause();
                         clip.currentTime = Number(clip.effect!.getTiming().duration) * .625;
                     }
                     const shift = new DOMMatrix(getComputedStyle(sheet).transform);
-                    const side = parseFloat(getComputedStyle(sheet).width) / 4;
+                    const side = parseFloat(getComputedStyle(sheet).width) / 8;
                     return [Math.abs(Math.round(shift.m41 / side)), Math.abs(Math.round(shift.m42 / side))];
                 });
             } finally { copy.remove(); }
         });
-        expect(rows).toEqual([[2, 0], [0, 1], [2, 2], [2, 3]]);
+        expect(rows).toEqual(Array.from({ length: 24 }, (_, row) => [5, row]));
         await page.emulateMedia({ reducedMotion: "reduce" });
         await expect(cat).toHaveCSS("animation-name", "none");
         await page.locator(".continuous-world-map").screenshot({ path: testInfo.outputPath("road.png") });

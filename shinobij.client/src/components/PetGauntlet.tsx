@@ -270,7 +270,8 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
             setRollProblem(null);
             retryRollRef.current = null;
             const practiceSeed = ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) & 0x7fffffff) >>> 0;
-            setRun(startGauntletRun(!s ? practiceSeed : Number.isSafeInteger(s.legacySeed) ? s.legacySeed! >>> 0 : s.draws));
+            setRun(!s ? startGauntletRun(practiceSeed)
+                : startGauntletRun(Number.isSafeInteger(s.legacySeed) ? s.legacySeed! : s.draws, s.poolVersion ?? 0));
         })();
         return () => { alive = false; };
     }, [nonce, pending]);

@@ -78,7 +78,10 @@ export function packStaticCatalogLiteral(source, name) {
 
 /** Replace one literal initializer; preserve the module's functions and exports. */
 export function packStaticCatalog(source, name, value) {
+    return withDecoder(replaceCatalogInitializer(source, name, packedDataExpression(JSON.stringify(value))));
+}
+
+export function replaceCatalogInitializer(source, name, expression) {
     const { file, declaration } = catalogDeclaration(source, name);
-    const expression = packedDataExpression(JSON.stringify(value));
-    return withDecoder(source.slice(0, declaration.initializer.getStart(file)) + expression + source.slice(declaration.initializer.end));
+    return source.slice(0, declaration.initializer.getStart(file)) + expression + source.slice(declaration.initializer.end);
 }

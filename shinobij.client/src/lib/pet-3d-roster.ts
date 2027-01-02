@@ -42,10 +42,10 @@ function rosterModelUrl(id: string): string {
 // their persistent ids intentionally reuse the closest approved species rig.
 // Additional Mythics have dedicated production assets and therefore do
 // not belong in this presentation-only alias map.
-const COLISEUM_MODEL_ALIASES: Readonly<Record<string, string>> = {
-    "generic-ai-pet-sparrow": "standard-44",   // Glide Sparrow
-    "generic-ai-pet-guardhound": "rare-24",    // Young Direwolf
-    "generic-ai-pet-emberlynx": "rare-26",     // Ember Ocelot
+export const COLISEUM_MODEL_ALIASES: Readonly<Record<string, string>> = {
+    "generic-ai-pet-sparrow": "standard-39",   // Glide Sparrow
+    "generic-ai-pet-guardhound": "mythic-4",   // Abyssal Oni Hound
+    "generic-ai-pet-emberlynx": "rare-29",     // Blaze Caracal
 };
 
 function approvedModelId(id: string): string {
@@ -69,10 +69,10 @@ const PROFILE_BY_CODE: Readonly<Record<string, PetCombatModelProfile>> = {
 
 // One reviewed locomotion code per approved model, in roster index order.
 const ROSTER_PROFILE_CODES = [
-    ["standard", "qbbabbbabbabbhabqabbbqbbbqbhbqbhbabaaaaabbbaaqbqbb"],
-    ["rare", "qbbabbbabqabqhabqabbbbqbqqqaqqbqqaqaaaaabbbbabbqbb"],
-    ["legendary", "qaqqbqasqhasbhaqahssbaqqqbqhbh"],
-    ["mythic", "qqhqqasbbhasqqhq"],
+    ["standard", "qqqaqhqaqhasqhaqqaaqqqqqqqqaqqqhsasaaaaaqqqaahqqqq"],
+    ["rare", "qqqaqhsaqhasqhaqqaaqhqqqqqqaqqqsqaqaaaaaqqqqaqhqqq"],
+    ["legendary", "qaqqqqasqhaqqhaqahsbsaqqqaqhqh"],
+    ["mythic", "qqhqqasaqhasqqhq"],
 ] as const;
 
 export const ROSTER_MODEL_PROFILES: Readonly<Record<string, PetCombatModelProfile>> = Object.fromEntries(
@@ -80,11 +80,12 @@ export const ROSTER_MODEL_PROFILES: Readonly<Record<string, PetCombatModelProfil
         [...codes].map((code, index) => [`${rarity}-${index}`, PROFILE_BY_CODE[code]])),
 );
 
-const AVIAN = /hawk|crow|owl|crane|gull|moth|heron|finch|swift|swallow|magpie|sparrow|kestrel|cormorant|harrier|osprey|tern|plover|albatross|buzzard|phoenix|raven|garuda|roc/i;
-const SERPENTINE = /snake|serpent|eel|minnow|viper|leviathan|wyrm|kraken|dragon|drake|wyvern/i;
-const HEAVY = /turtle|tortoise|beetle|boar|bear|crab|armadillo|pangolin|wombat|tapir|aardvark|porcupine|capybara|behemoth|titan|golem|gargoyle|treant/i;
+const AVIAN = /\b(bat|duck|suzaku|falcon|shrike|quail|wyvern|hawk|crow|owl|crane|gull|moth|heron|finch|swift|swallow|magpie|sparrow|kestrel|cormorant|harrier|osprey|tern|plover|albatross|buzzard|phoenix|raven|garuda|roc)\b/i;
+const SERPENTINE = /\b(snake|serpent|eel|minnow|viper|leviathan|kraken|seal|selkie|ryujin)\b/i;
+const HEAVY = /\b(turtle|tortoise|beetle|boar|bear|crab|tapir|behemoth|titan|golem|colossus|treant|ape)\b/i;
 
 export function inferPet3dProfile(name: string): PetCombatModelProfile {
+    if (/\bwyrm\b/i.test(name)) return "biped";
     if (AVIAN.test(name)) return "avian";
     if (SERPENTINE.test(name)) return "serpentine";
     if (HEAVY.test(name)) return "heavy";

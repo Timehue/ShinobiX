@@ -466,7 +466,7 @@ export interface ShowdownReplayScript {
 export type ShowdownCommand =
     | { kind: "move"; petId: string; moveIndex: number; targetId: string; abilityId?: string }
     | { kind: "super"; petId: string; targetId: string; abilityId?: string }
-    | { kind: "guard"; petId: string }
+    | { kind: "guard"; petId: string; coverId?: string }
     | { kind: "rest"; petId: string }
     /** Swap the field pet out for a living bench pet. Switches resolve BEFORE
      *  all attacks (the classic monster battler priority), and both pets forfeit their action. */
@@ -569,6 +569,8 @@ export interface ShowdownStateView {
     rulesetVersion?: 'progression-v3' | 'legacy-v2';
     /** Present when the role partner bonds apply (SHOWDOWN_PARTNER_BONDS). */
     partnerRules?: boolean;
+    /** The server offers a one-hit partner Guard in newly sealed Pet Arena rooms. */
+    coverRules?: true;
     commandFeedback?: string[];
     damageRules?: 'legacy-v1' | 'response-v2';
     sessionId: string;
@@ -613,7 +615,8 @@ export type ShowdownEffectiveness = "super" | "weak" | "neutral";
 export type PetConsumableEffectName =
     | "dodge" | "mitigate" | "endure" | "thorns" | "lifeline" | "cleanse";
 
-/** One beat of the turn script. The client plays these strictly in order. */
+/** One beat of the resolved turn. A forced rotation is emitted while the
+ * move resolves. Its visual swap follows the strike and item reactions. */
 export type ShowdownEvent =
     | { t: "roundStart"; round: number }
     | {
@@ -642,9 +645,15 @@ export type ShowdownEvent =
             heal: number;
             effectiveness: ShowdownEffectiveness;
             guarded: boolean;
+            /** Present only on the direct hit that spent this ally's Cover. */
+            coveredBy?: string;
+            prevented?: number;
             ko: boolean;
-            /** Status applied by this hit, if any (burn/stun/...). */
+            /** The effect carried by the move, including attempted conditions. */
             applied?: string;
+            /** Direct offensive condition installed or refreshed. False if
+             * resisted or cleansed on contact. Absent on older replays. */
+            conditionApplied?: boolean;
             /** An ally's element beat this target — the Synergy bonus landed. */
             synergy?: boolean;
             /** This hit is a signature's splash onto a secondary foe. */

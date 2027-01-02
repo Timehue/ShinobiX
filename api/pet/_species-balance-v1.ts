@@ -1,3 +1,5 @@
+import { previousElementTemplate } from '../../shared/pet-element-history.js';
+
 /** Frozen pre-rebalance species bases. First four entries are HP/ATK/DEF/SPD;
  * remaining entries are authored jutsu powers in canonical slot order.
  * Used only to preserve earned growth and jutsu investment during migration. */
@@ -152,7 +154,8 @@ export const PREVIOUS_PET_SPECIES_BASES: Readonly<Record<string, readonly number
 
 /** Historical input-only proofs also depended on catalog normalization. Keep
  * their reference data fixed while the current acquisition catalog changes. */
-export function previousPetSpeciesTemplate(template: Record<string, unknown>): Record<string, unknown> {
+export function previousPetSpeciesTemplate(current: Record<string, unknown>): Record<string, unknown> {
+    const template = previousElementTemplate(current);
     const previous = PREVIOUS_PET_SPECIES_BASES[String(template.id)];
     if (!previous) return template;
     return {

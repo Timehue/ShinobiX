@@ -66,42 +66,42 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "standard-9",
     "Wild Boar",
-    "Earth",
+    "Wind",
     "standard",
     "tracker"
   ],
   [
     "standard-10",
     "Pine Owl",
-    "Wind",
+    "Earth",
     "standard",
     "assassin"
   ],
   [
     "standard-11",
     "Sand Snake",
-    "Fire",
+    "Wind",
     "standard",
     "sage"
   ],
   [
     "standard-12",
     "Mist Ferret",
-    "Water",
+    "Wind",
     "standard",
     "defender"
   ],
   [
     "standard-13",
     "Iron Beetle",
-    "Lightning",
+    "Earth",
     "standard",
     "tracker"
   ],
   [
     "standard-14",
     "White Crane",
-    "Wind",
+    "Fire",
     "standard",
     "assassin"
   ],
@@ -122,14 +122,14 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "standard-17",
     "Storm Gull",
-    "Wind",
+    "Lightning",
     "standard",
     "tracker"
   ],
   [
     "standard-18",
     "Shadow Bat",
-    "Lightning",
+    "Wind",
     "standard",
     "assassin"
   ],
@@ -241,7 +241,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "standard-34",
     "Marsh Eel",
-    "Water",
+    "Lightning",
     "standard",
     "assassin"
   ],
@@ -255,14 +255,14 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "standard-36",
     "Dust Swift",
-    "Wind",
+    "Earth",
     "standard",
     "defender"
   ],
   [
     "standard-37",
     "Cliff Swallow",
-    "Wind",
+    "Water",
     "standard",
     "tracker"
   ],
@@ -325,7 +325,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "standard-46",
     "Moss Hedgehog",
-    "Earth",
+    "Wind",
     "standard",
     "assassin"
   ],
@@ -374,7 +374,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "rare-3",
     "Sky Falcon",
-    "Wind",
+    "Fire",
     "rare",
     "sage"
   ],
@@ -388,42 +388,42 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "rare-5",
     "Ironback Turtle",
-    "Earth",
+    "Lightning",
     "rare",
     "tracker"
   ],
   [
     "rare-6",
     "Dune Viper",
-    "Fire",
+    "Earth",
     "rare",
     "assassin"
   ],
   [
     "rare-7",
     "Ashwing Raven",
-    "Fire",
+    "Wind",
     "rare",
     "sage"
   ],
   [
     "rare-8",
     "Azure Toad",
-    "Water",
+    "Wind",
     "rare",
     "defender"
   ],
   [
     "rare-9",
     "Bristle Boar",
-    "Earth",
+    "Fire",
     "rare",
     "tracker"
   ],
   [
     "rare-10",
     "Silver Owl",
-    "Wind",
+    "Lightning",
     "rare",
     "assassin"
   ],
@@ -465,14 +465,14 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "rare-16",
     "Thorn Stag",
-    "Lightning",
+    "Earth",
     "rare",
     "defender"
   ],
   [
     "rare-17",
     "Stormfin Gull",
-    "Wind",
+    "Water",
     "rare",
     "tracker"
   ],
@@ -493,7 +493,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "rare-20",
     "Bamboo Ape",
-    "Wind",
+    "Earth",
     "rare",
     "defender"
   ],
@@ -521,7 +521,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "rare-24",
     "Young Direwolf",
-    "Lightning",
+    "Wind",
     "rare",
     "defender"
   ],
@@ -619,7 +619,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "rare-38",
     "Squall Plover",
-    "Wind",
+    "Lightning",
     "rare",
     "assassin"
   ],
@@ -710,7 +710,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "legendary-1",
     "Tempest Hawk",
-    "Wind",
+    "Lightning",
     "legendary",
     "tracker"
   ],
@@ -752,7 +752,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "legendary-7",
     "Moon Serpent",
-    "Earth",
+    "Water",
     "legendary",
     "sage"
   ],
@@ -794,14 +794,14 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "legendary-13",
     "Armored Polar Bear",
-    "Fire",
+    "Water",
     "legendary",
     "tracker"
   ],
   [
     "legendary-14",
     "Ancient Crane",
-    "Wind",
+    "Earth",
     "legendary",
     "assassin"
   ],
@@ -878,7 +878,7 @@ export const PET_TACTICS_IDENTITIES: readonly (readonly string[])[] = [
   [
     "legendary-25",
     "Storm Wyvern",
-    "Lightning",
+    "Wind",
     "legendary",
     "tracker"
   ],

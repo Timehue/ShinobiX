@@ -16,6 +16,8 @@ import { isWalkableTile, nearestWalkableTile, sectorWalkMask } from "../../../sh
 import { safeSectorTile } from "../lib/sector-obstacles";
 import { ContinuousWorldSector } from "./ContinuousWorldSector";
 import { SectorBuildings } from "./SectorBuildings";
+import { WorldCompanion } from "./WorldCompanion";
+import { travellingPet } from "../lib/companion-trail";
 
 const GRID_SIZE = 12;
 const TILE_COUNT = GRID_SIZE * GRID_SIZE;
@@ -27,6 +29,7 @@ export type WorldSectorCanvasProps = {
     onOpenLifeTraces?: (view:'signs'|'shrine')=>void;
     onLifeTrack?:(wanderer:import('../../../shared/wanderer-roster').Wanderer)=>void;
     gatheringCharacter?: import('../types/character').Character;
+    companionId?: string;
     onGatheringCommit?: import('../types/character').VersionedCharacterCommit;
     onContestResource?: (player: import('../types/character').PlayerRecord) => void | Promise<void>;
     /** A figure on the board led to a wild pet: open its capture, by the token the server minted for it. */
@@ -104,6 +107,7 @@ export function WorldSectorCanvas(props: WorldSectorCanvasProps) { const {
     // re-reads the position (continuous-world-controller resync).
     if (isCurrent && roadExits.length && props.onWorldAuthority) return <ContinuousWorldSector {...props} />;
     const mapMode = Boolean(mapImage);
+    const companion = props.companionId ?? travellingPet(props.gatheringCharacter);
     const markersByTile = new Map<number, WorldSectorCanvasPlayer[]>();
     if (!showLivePeers && !suspended) {
         for (const player of players.slice(0, 48)) {
@@ -200,6 +204,7 @@ export function WorldSectorCanvas(props: WorldSectorCanvasProps) { const {
                         onArrive={onWalkArrive}
                     />
                 )}
+                {isCurrent && companion && <WorldCompanion id={companion} paused={props.paused} />}
                 </>}
 
                 <SectorNpcLayerHost>

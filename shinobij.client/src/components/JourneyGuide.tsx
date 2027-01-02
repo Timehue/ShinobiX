@@ -14,7 +14,7 @@ import { useState } from "react";
 import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import { buildCompanionJourney } from "../lib/journey-guide";
-import { petPoseImage } from "../lib/pet-battle-anim";
+import { petDialogueImage } from "../lib/pet-dialogue-art";
 import { GameIcon } from "./icons/GameIcon";
 
 function readCollapsed(key: string): boolean {
@@ -63,7 +63,7 @@ export function JourneyGuide({
         (step) => step.phase.id === current.phase.id || step.state === "upNext",
     );
     const guidePet = character.pets.find((p) => p.id === character.activePetId) ?? character.pets[0] ?? null;
-    const guideArt = guidePet ? petPoseImage(guidePet, {}) : "";
+    const guideArt = guidePet ? petDialogueImage(guidePet) : "";
 
     const petBadge = guideArt && (
         <img

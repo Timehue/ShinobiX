@@ -4,6 +4,8 @@ import { rallyOrder } from '../../../../shared/sunscar/rally-simulation';
 import type { RallyState } from '../../../../shared/sunscar/rally-types';
 import type { Pet } from '../../types/pet';
 import { petVisualId } from '../../data/pet-evolutions';
+import { PET_PAINT_REVISION } from '../../generated/pet-travel';
+import { versionPetArtUrl } from '../../lib/pet-art-revision';
 import { rallyEconomyFinishSlot, rallyEconomyProjection } from './rally-economy-projection';
 import { rallyEconomyPose, rallyEconomyRunFrame } from './rally-economy-pose';
 import { rallyEconomyLabels, type RallyLabel, type RallyLabelRect } from './rally-economy-labels';
@@ -11,7 +13,7 @@ import { rallyEconomyLabels, type RallyLabel, type RallyLabelRect } from './rall
 const ELEMENT_COLOR = { Fire: '#ff9559', Water: '#8fd6ff', Wind: '#a5efbe', Lightning: '#ffe986', Earth: '#d1b4ff' };
 type Sprite = { source: CanvasImageSource; width: number; height: number; close?: () => void };
 // Grounded artwork must bypass previously cached floating poses.
-const spriteUrl = (pet: Pet) => `/pet-rally/${petVisualId(pet)}.webp?v=2`;
+const spriteUrl = (pet: Pet) => `/pet-rally/${petVisualId(pet)}.webp?v=${PET_PAINT_REVISION}`;
 
 /** Bounded 1x, 30fps raster renderer: no WebGL, GLBs, shadows or Three imports. */
 export default memo(function RallyEconomyCanvas({ state, onReady, onPresentationFrame, reducedMotion, frameloop }: {
@@ -25,14 +27,18 @@ export default memo(function RallyEconomyCanvas({ state, onReady, onPresentation
         let cancelled = false;
         const spriteBank = sprites.current;
         const images: HTMLImageElement[] = [];
-        const load = (url: string) => {
-            if (images.some(image => image.getAttribute('src') === url)) return;
+        const requested = new Set<string>();
+        const load = (url: string, fallback: string, still = false) => {
+            if (cancelled || requested.has(still ? fallback : url)) return;
+            requested.add(still ? fallback : url);
             const image = new Image(); images.push(image);
+            const recover = () => { if (!still) load(url, fallback, true); };
+            image.onerror = recover;
             image.onload = async () => {
                 // Four rear-view run frames and two ready poses share one square
                 // cell size and ground anchor. Side-facing combat art cannot
                 // represent this camera's forward course direction.
-                if (!image.naturalHeight || image.naturalWidth !== image.naturalHeight * 6) return;
+                if (!image.naturalHeight || image.naturalWidth !== image.naturalHeight * (still ? 1 : 6)) return recover();
                 let sprite: Sprite = { source: image, width: image.naturalWidth, height: image.naturalHeight };
                 // Keep small decoded sprites after loading, including on high-DPI phones.
                 if (typeof createImageBitmap === 'function') {
@@ -46,16 +52,17 @@ export default memo(function RallyEconomyCanvas({ state, onReady, onPresentation
                 spriteBank.set(url, sprite); revision.current++; invalidate.current?.();
                 if (sprite.source !== image) image.removeAttribute('src');
             };
-            image.src = url;
+            image.src = still ? fallback : url;
         };
         for (const racer of state.current.racers) {
-            load(spriteUrl(racer.pet as unknown as Pet));
-            // Images are optional presentation. A stand-in can race immediately.
+            const pet = racer.pet as unknown as Pet;
+            load(spriteUrl(pet), versionPetArtUrl(`/pet-poses/${petVisualId(pet)}-idle.webp`));
+            // Image decode never blocks the simulation or changes race timing.
             onReady(racer.id);
         }
         return () => {
             cancelled = true;
-            for (const image of images) { image.onload = null; image.removeAttribute('src'); }
+            for (const image of images) { image.onload = null; image.onerror = null; image.removeAttribute('src'); }
             for (const sprite of spriteBank.values()) sprite.close?.();
             spriteBank.clear();
         };
@@ -149,10 +156,10 @@ export default memo(function RallyEconomyCanvas({ state, onReady, onPresentation
                 // Distance keeps the stride continuous while speed changes.
                 const running = racer.speed > 1 && racer.finishTick === null;
                 const sprite = sprites.current.get(spriteUrl(racer.pet as unknown as Pet));
-                const spriteFrame = running && !reducedMotion ? rallyEconomyRunFrame(racer.distance) : race.finished ? 5 : 4;
+                const spriteFrame = sprite?.width === sprite?.height ? 0
+                    : running && !reducedMotion ? rallyEconomyRunFrame(racer.distance) : race.finished ? 5 : 4;
                 const lift = racer.finishTick === null ? racer.jump * p.unit * p.scale * .7 : 0;
-                const pose = rallyEconomyPose({ groundY: p.y, spriteHeight: size * 1.6, jumpLift: lift,
-                    motion: racer.finishTick === null ? racer.motion : 'ready', landingTicks: racer.landing, reducedMotion });
+                const pose = rallyEconomyPose({ groundY: p.y, spriteHeight: size * 1.6, jumpLift: lift });
                 // A compact contact shadow stays on the road during jumps.
                 context.globalAlpha = .36 * pose.shadowOpacity; context.fillStyle = '#382c25';
                 context.beginPath(); context.ellipse(p.x, p.y + 1, size * .42 * pose.shadowScale, size * .09 * pose.shadowScale, 0, 0, Math.PI * 2); context.fill();
@@ -164,8 +171,6 @@ export default memo(function RallyEconomyCanvas({ state, onReady, onPresentation
                 if (sprite) {
                     context.drawImage(sprite.source, spriteFrame * sprite.height, 0, sprite.height, sprite.height,
                         p.x - pose.width / 2, pose.top, pose.width, pose.height);
-                } else {
-                    context.fillStyle = ELEMENT_COLOR[racer.pet.element]; context.beginPath(); context.arc(p.x, pose.contactY - size * .4, size * .4, 0, Math.PI * 2); context.fill();
                 }
                 const body = { x: p.x - pose.width / 2, y: pose.top, width: pose.width, height: pose.height };
                 blocked.push(body);

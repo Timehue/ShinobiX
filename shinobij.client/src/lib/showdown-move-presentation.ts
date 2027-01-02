@@ -1,3 +1,4 @@
+import type { ArenaDirection } from "./arena-direction";
 import { moveAccentFamily } from "./showdown-vfx-map";
 import { showdownActionTargetId } from "./showdown-contact-vfx";
 
@@ -14,10 +15,23 @@ export interface PresentationMove {
     cls?: string;
 }
 export interface MovePresentation {
+    arena?: ArenaDirection;
     hero: HeroTechnique | null;
     grammar: string;
     /** The storm covers every landed enemy hit, including signature splash. */
     area?: boolean;
+}
+
+/** Exactly one effect carries a cast from the moving pet to its target.
+ * Summoned storms and eruptions need a leading shot. A rolling blizzard
+ * already crosses the lane. Healing stays on the receiving companion. */
+export function showdownFlight(event: { element: string; delivery: string; moveKind: string }, presentation?: MovePresentation) {
+    if (event.delivery !== "ranged" || event.moveKind === "heal") return null;
+    if (presentation?.arena?.paint) return "technique";
+    const hero = presentation?.hero;
+    if (!hero && event.element === "Lightning") return "arc";
+    if (!hero || hero === "eruption" || (hero === "storm" && !(presentation.area && event.element === "Water"))) return "shot";
+    return "technique";
 }
 
 // The wire distinguishes the signature with `super`, including Gale Slash,
@@ -27,7 +41,7 @@ export const movePresentationKey = (name: string, signature: boolean) => `${sign
 export function showdownTechniqueHitIds(presentation: MovePresentation | undefined, event: {
     targetId?: string; targets: readonly { id: string; damage: number; splash?: boolean }[];
 }): string[] {
-    if (!presentation?.hero) return [];
+    if (!presentation?.hero && !presentation?.arena?.paint) return [];
     const primary = showdownActionTargetId(event);
     return event.targets.filter(t => t.damage > 0 && (presentation.area || (!t.splash && t.id === primary))).map(t => t.id);
 }

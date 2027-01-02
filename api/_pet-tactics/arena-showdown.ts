@@ -2,8 +2,8 @@
  * Live Pet Arena on the Coliseum (Showdown) engine.
  *
  * Owner ruling, 2026-10-26: Pet Arena, ranked and sparring alike, is a fight
- * between the players' REAL companions, with their levels, rarity, gear,
- * consumables and traits, two on the field and two on the bench. This module
+ * between the players' real companions, with their levels, rarity, training
+ * and traits, two on the field and two on the bench. This module
  * adapts the Showdown engine to the Pet Arena room (session.ts), which already
  * owns the two seats, locked simultaneous orders, deadlines and per-seat views.
  *
@@ -11,8 +11,8 @@
  * engine resolves both sides with the same rules; `pvp` turns a mutual wipe
  * into a draw instead of a seat-A win. Every team is sealed from the owner's
  * save on the server (sealShowdownTeam), so a client never sends a stat.
- * Consumables fire their charges but are not spent: Pet Arena pays nothing,
- * like Coliseum practice, so it writes nothing to either save.
+ * New Arena teams get no shop stat bonuses, gear triggers or item charges.
+ * Loadouts on the save, sealed rooms and other modes are untouched.
  */
 import type { Pet } from '../_pet-sim/pet-types.js';
 import { activeCarriedPets } from '../_entitlements.js';
@@ -26,6 +26,7 @@ import {
 import type { ShowdownCommand, ShowdownEvent, ShowdownStateView } from '../../shared/pet-showdown-contract.js';
 import type { TacticsSeat } from '../../shared/pet-tactics-contract.js';
 import { TacticsError } from './engine.js';
+import { balanceArenaPet } from './arena-balance.js';
 
 export const ARENA_ENGINE = 'showdown-v1' as const;
 export const ARENA_TEAM_SIZE = 4;
@@ -58,8 +59,16 @@ export function chooseArenaPets(character: Record<string, unknown>, value: unkno
  *  the raw id to find some pets' species), so two players who both carry a
  *  starter with the same id never collide on the field. */
 export function sealArenaTeam(pets: Pet[], seat: TacticsSeat, journeyPartySize?: 6): ShowdownPet[] {
-    return sealShowdownTeam(pets, FORMAT, RULESET, false, journeyPartySize).map((pet, index) => ({
-        ...pet, id: `${seat}:${pet.id}`, appearance: sealedAppearance(pets[index] as unknown as Record<string, unknown>),
+    // Road challenges have already applied journey-specific training and
+    // species bonuses. Do not stack the regular Arena correction on them.
+    const arena = journeyPartySize === undefined;
+    // The shared sealer reads gear before calculating stats and opening
+    // shields. Exclude it on the match copy only. Appearance comes from
+    // the original pet and remains visible to both players.
+    const team = arena ? pets.map(pet => ({ ...pet, loadout: {} })) : pets;
+    return sealShowdownTeam(team, FORMAT, RULESET, false, journeyPartySize).map((pet, index) => ({
+        ...(arena ? balanceArenaPet(pet) : pet), id: `${seat}:${pet.id}`,
+        appearance: sealedAppearance(pets[index] as unknown as Record<string, unknown>),
     }));
 }
 
@@ -84,6 +93,7 @@ export function createArenaBattle(roomId: string, names: { a: string; b: string 
     });
     battle.player = structuredClone(teams.a);
     battle.enemy = structuredClone(teams.b);
+    if (teams.a.length === ARENA_TEAM_SIZE && teams.b.length === ARENA_TEAM_SIZE) battle.coverRules = true;
     battle.sealedOpponentLevel = Math.max(1, ...teams.b.map(pet => pet.level));
     return battle;
 }
@@ -110,7 +120,14 @@ export function parseArenaCommands(battle: ShowdownSession, seat: TacticsSeat, v
         seen.add(petId);
         const abilityId = typeof raw.abilityId === 'string' ? raw.abilityId.slice(0, 96) : undefined;
         const text = (key: string) => typeof raw[key] === 'string' ? (raw[key] as string).slice(0, 96) : '';
-        if (raw.kind === 'guard' || raw.kind === 'rest') commands.push({ kind: raw.kind, petId });
+        if (raw.kind === 'guard' && raw.coverId !== undefined) {
+            const coverId = text('coverId');
+            const active = (id: string) => battle[sideOf(seat)].some(p => p.id === id && !p.ko && !p.benched);
+            if (!battle.coverRules || !active(petId) || coverId === petId || !active(coverId)) {
+                throw new TacticsError('Cover needs a teammate on the field.');
+            }
+            commands.push({ kind: 'guard', petId, coverId });
+        } else if (raw.kind === 'guard' || raw.kind === 'rest') commands.push({ kind: raw.kind, petId });
         else if (raw.kind === 'switch') commands.push({ kind: 'switch', petId, benchPetId: text('benchPetId') });
         else if (raw.kind === 'super') commands.push({ kind: 'super', petId, targetId: text('targetId'), ...(abilityId ? { abilityId } : {}) });
         else if (raw.kind === 'move' && Number.isSafeInteger(raw.moveIndex) && Number(raw.moveIndex) >= 0 && Number(raw.moveIndex) < 16) {

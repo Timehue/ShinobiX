@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { companionAssets } from './painted-companions/http.mjs';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 const out = new URL('../../.tmp/pet-gauntlet-loading-qa/', import.meta.url);
 await mkdir(out, { recursive: true });
 const app = express();
+app.use(companionAssets(fileURLToPath(new URL('../', import.meta.url))));
 app.use(express.static(fileURLToPath(new URL('../../.tmp/gauntlet-qa-dist/', import.meta.url))));
 app.use(express.static(fileURLToPath(new URL('../public/', import.meta.url))));
 const server = await new Promise(resolve => { const server = app.listen(5210, '127.0.0.1', () => resolve(server)); });

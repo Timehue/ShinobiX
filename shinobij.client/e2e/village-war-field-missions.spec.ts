@@ -124,7 +124,15 @@ test('an espionage traveler enters the assigned stronghold, sees sentry and play
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual((await visiblePageSize(page)).width + 1);
     await testInfo.attach('espionage-stronghold', { body: await page.screenshot({ path: testInfo.outputPath('espionage-stronghold.png') }), contentType: 'image/png' });
     await expectViewportSafe(page, { horizontalScrollers: ['.world-map-grid', '.world-sector-stage'] });
-    await room.getByRole('button', { name: 'Leave stronghold', exact: true }).click();
+    // The room closes optimistically. Wait for the campaign response as well
+    // so the route can finish reading the page clock before teardown.
+    const [left] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/api/village/war-campaign')
+            && response.request().postDataJSON()?.action === 'operation-leave'),
+        room.getByRole('button', { name: 'Leave stronghold', exact: true }).click(),
+    ]);
+    expect(left.ok()).toBe(true);
+    expect(await left.json()).toMatchObject({ mission: { id: mission.id, insideStronghold: false } });
     await expect(room).toHaveCount(0); expect(actions.some(a => a.action === 'operation-leave')).toBe(true);
     expect(actions.find(a => a.action === 'operation-leave')?.missionId).toBe(mission.id);
     expect(errors).toEqual([]);

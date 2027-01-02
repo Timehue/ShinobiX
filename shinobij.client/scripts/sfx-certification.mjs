@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
@@ -9,6 +10,16 @@ const battleMusicPath = path.join(root, "src", "lib", "pet-music.ts");
 const vnScorePath = path.join(root, "src", "lib", "vn-cinematic-score.ts");
 
 const oneShotMax = {
+  "arena-gust": 0.42,
+  "arena-draw": 0.78,
+  "arena-land": 0.73,
+  "arena-brace": 0.33,
+  "arena-restore": 0.74,
+  "arena-bite": 0.28,
+  "arena-wing": 0.44,
+  "arena-claw": 0.32,
+  "arena-ram": 0.4,
+  "arena-snarl": 0.68,
   "impact-light": 0.51,
   "impact-heavy": 0.81,
   guard: 0.81,
@@ -59,7 +70,39 @@ const legacyFiles = [
   "victory.ogg",
 ];
 
-function parseWav(buffer) {
+// The pet attacks share these short air sounds across many moves. Check for
+// a stationary whistle without rejecting the brief overtones of a real hit.
+// A 50 ms Goertzel window resolves 20 Hz. Three half-overlapping windows
+// require the same pitch to dominate for 100 ms at an audible level.
+function sustainedWhistle(data, { sampleRate, blockAlign }) {
+  if (sampleRate < 8_000 || blockAlign < 2) throw new Error("invalid arena master");
+  const n = Math.round(sampleRate / 20);
+  const powerFloor = n * (32768 * 0.01) ** 2;
+  const samples = new Float64Array(n);
+  const streak = new Uint8Array(201);
+  for (let start = 0; start + n <= data.length / blockAlign; start += Math.round(n / 2)) {
+    let energy = 0;
+    for (let i = 0; i < n; i++) {
+      samples[i] = data.readInt16LE((start + i) * blockAlign);
+      energy += samples[i] ** 2;
+    }
+    for (let bin = 25; bin < streak.length; bin++) {
+      const coefficient = 2 * Math.cos(2 * Math.PI * bin / n);
+      let last = 0, prev = 0;
+      for (let i = 0; i < n; i++) {
+        const next = samples[i] + coefficient * last - prev;
+        prev = last;
+        last = next;
+      }
+      const tone = 2 * (last * last + prev * prev - coefficient * last * prev) / n;
+      streak[bin] = tone > Math.max(powerFloor, energy * 0.22) ? streak[bin] + 1 : 0;
+      if (streak[bin] >= 3) return bin * 20;
+    }
+  }
+  return 0;
+}
+
+function parseWav(buffer, checkWhistle = false) {
   if (
     buffer.toString("ascii", 0, 4) !== "RIFF"
     || buffer.toString("ascii", 8, 12) !== "WAVE"
@@ -105,6 +148,7 @@ function parseWav(buffer) {
   }
   return {
     ...format,
+    whistle: checkWhistle ? sustainedWhistle(data, format) : 0,
     duration: data.length / format.blockAlign / format.sampleRate,
     peak: peak / 32768,
     clipped,
@@ -121,7 +165,8 @@ for (const [cue, maxDuration] of Object.entries(oneShotMax)) {
   const fileName = `${cue}.wav`;
   const filePath = path.join(productionDir, fileName);
   try {
-    const parsed = parseWav(await fs.readFile(filePath));
+    const parsed = parseWav(await fs.readFile(filePath), cue.startsWith("arena-"));
+    if (parsed.whistle) failures.push(`${cue}: sustained tone near ${parsed.whistle} Hz`);
     rows.push({ cue, kind: "one-shot", ...parsed });
     if (parsed.duration > maxDuration) {
       failures.push(`${cue}: ${parsed.duration.toFixed(3)}s exceeds ${maxDuration}s`);
@@ -178,22 +223,24 @@ for (const row of rows) {
 // fatal at runtime (the loader falls back to the master) but it silently costs a
 // player ~12x the bytes, so treat it as a certification failure. Regenerate with
 // `node scripts/encode-audio.mjs`.
+// A checkout can create the WAV after its siblings. Check the actual
+// master and both deliveries against the same fingerprints as check:audio.
+const digests = JSON.parse(await fs.readFile(path.join(root, "scripts", "audio-delivery.json"), "utf8"));
 for (const row of rows) {
-  for (const ext of [".ogg", ".m4a"]) {
-    const sibling = path.join(productionDir, `${row.cue}${ext}`);
+  let masterSize = 0;
+  for (const ext of [".wav", ".ogg", ".m4a"]) {
+    const name = row.cue + ext;
     try {
-      const [master, delivery] = await Promise.all([
-        fs.stat(path.join(productionDir, `${row.cue}.wav`)),
-        fs.stat(sibling),
-      ]);
-      if (delivery.mtimeMs < master.mtimeMs) {
-        failures.push(`${row.cue}: ${ext} delivery file is older than the .wav master`);
+      const file = await fs.readFile(path.join(productionDir, name));
+      if (createHash("sha256").update(file).digest("hex") !== digests["public/sfx/production/" + name]) {
+        failures.push(`${name} has changed since the last encode`);
       }
-      if (delivery.size >= master.size) {
+      if (ext === ".wav") masterSize = file.length;
+      else if (file.length >= masterSize) {
         failures.push(`${row.cue}: ${ext} delivery file is not smaller than the .wav master`);
       }
     } catch {
-      failures.push(`${row.cue}: missing ${ext} delivery file (run scripts/encode-audio.mjs)`);
+      failures.push(`Missing ${name} (run scripts/encode-audio.mjs)`);
     }
   }
 }
@@ -228,7 +275,7 @@ for (const relative of proceduralFiles) {
 const battleMusic = await fs.readFile(battleMusicPath, "utf8");
 const vnScore = await fs.readFile(vnScorePath, "utf8");
 const battlePlaybackStart = battleMusic.indexOf("function syncBattlePlayback");
-const battlePlaybackEnd = battleMusic.indexOf("// Audio defaults", battlePlaybackStart);
+const battlePlaybackEnd = battleMusic.indexOf("\n}", battlePlaybackStart);
 const battlePlayback = battlePlaybackStart >= 0 && battlePlaybackEnd > battlePlaybackStart
   ? battleMusic.slice(battlePlaybackStart, battlePlaybackEnd) : "";
 if (

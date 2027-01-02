@@ -7,6 +7,27 @@ export function showdownPresentationEvent(event: ShowdownEvent): ShowdownEvent {
         ? { ...event, delivery: "ranged" } : event;
 }
 
+/** The resolver changes the bench while resolving a rotation, then emits
+ * the action and any item reactions. Let the outgoing animal finish that
+ * exchange on its field mark. Keep the original round and tally intact. */
+export function showdownPresentationQueue(events: readonly ShowdownEvent[]) {
+    const queue = events.map(showdownPresentationEvent);
+    for (let i = 0; i + 1 < queue.length; i++) {
+        const swap = queue[i], move = queue[i + 1];
+        if (swap.t !== "switch" || swap.reinforcement || move.t !== "action") continue;
+        const caused = move.moveKind === "pivot" ? swap.outId === move.actorId && swap.side === move.actorSide
+            : (move.moveKind === "push" || move.moveKind === "pull") && swap.side !== move.actorSide
+                && move.targets.some(t => t.id === swap.outId && !t.splash);
+        if (!caused) continue;
+        let end = i + 1;
+        while (queue[end + 1]?.t === "consumable") end++;
+        queue.copyWithin(i, i + 1, end + 1);
+        queue[end] = swap;
+        i = end;
+    }
+    return queue;
+}
+
 /** Item reactions follow their action on the wire. Play the evade during that
  * action's contact window; the later item beat credits the item without a
  * second body dodge. Reactions to other beat types retain their own timing. */

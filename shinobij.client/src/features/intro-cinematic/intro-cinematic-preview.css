@@ -109,6 +109,12 @@
     top: 68px;
 }
 
+@media (min-width: 701px) {
+    .icx-walkthrough-preview.is-handoff .icx-preview-location {
+        width: min(760px, 100vw - 344px);
+    }
+}
+
 @media (max-width: 700px) {
     .icx-preview-location {
         top: 28px;
@@ -129,8 +135,33 @@
         bottom: auto;
     }
 
+    .icx-walkthrough-preview.is-handoff .icx-preview-location {
+        top: 142px;
+    }
+
     .icx-preview-destination {
         top: 43%;
         padding: 20px;
+    }
+}
+
+/* Leave the same lane for the talking starter as the intro's landscape layout. */
+@media (orientation: landscape) and (max-height: 540px) {
+    .icx-walkthrough-preview.is-handoff .icx-preview-location {
+        top: 60px;
+        left: 37vw;
+        right: 174px;
+        width: auto;
+        transform: none;
+    }
+}
+
+@media (max-height: 540px) {
+    .icx-walkthrough-preview.is-handoff .icx-preview-location span {
+        display: none;
+    }
+
+    .icx-walkthrough-preview.is-handoff .icx-preview-location h1 {
+        font-size: clamp(18px, 4vw, 32px);
     }
 }

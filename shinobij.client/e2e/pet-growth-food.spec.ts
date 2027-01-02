@@ -28,9 +28,11 @@ test('growth specializes beyond five with rounded previews, persisted investment
     for (let i = 0; i < 27; i++) await addPower.press('Enter');
     await expect(page.getByText('ATTACK: 43 → 52 (+9)', { exact: true })).toBeVisible();
     await expect(page.getByText('0 unspent / 27 earned points')).toBeVisible();
+    await expect(page.getByText(/^0 invested · 27 staged\./)).toBeVisible();
     await page.locator('.pet-evolve-panel').first().screenshot({ path: testInfo.outputPath('growth-specialization-preview.png') });
     await page.getByRole('button', { name: 'Commit build', exact: true }).click();
-    await expect(page.getByText(/27 points invested; 0 staged/)).toBeVisible();
+    await expect(page.getByText('27 invested · 0 staged.', { exact: true })).toBeVisible();
+    await expect(page.getByText('ATTACK: 52 → 52 (+0)', { exact: true })).toBeVisible();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('.app-shell[data-screen="pets"]')).toBeVisible();
     await openGrowth();
@@ -38,6 +40,8 @@ test('growth specializes beyond five with rounded previews, persisted investment
     await page.getByRole('button', { name: 'Respec', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Respec', exact: true }).click();
     await expect(page.getByText('27 unspent / 27 earned points')).toBeVisible();
+    await expect(page.getByText(/^0 invested · 0 staged\./)).toBeVisible();
+    await expect(page.getByLabel('Power points', { exact: true })).toHaveText('0');
     await expect(page.getByText(/currently has no combat effect for adventure summons/)).toBeVisible();
     await page.locator('.pet-evolve-panel').first().screenshot({ path: testInfo.outputPath('growth-preview.png') });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);

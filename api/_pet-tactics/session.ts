@@ -199,7 +199,7 @@ function lockArenaCommands(session: TacticsSession, seat: TacticsSeat, expectedR
 function commandFingerprint(value: unknown): string | null {
     if (!Array.isArray(value)) return null;
     const canonical = (value as Record<string, unknown>[]).map(command => command && typeof command === 'object'
-        ? [command.petId, command.kind, command.moveIndex ?? null, command.targetId ?? null, command.benchPetId ?? null, command.abilityId ?? null]
+        ? [command.petId, command.kind, command.moveIndex ?? null, command.targetId ?? null, command.benchPetId ?? null, command.abilityId ?? null, command.coverId ?? null]
         : [null]);
     return JSON.stringify(canonical.sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
 }

@@ -15,6 +15,7 @@ import {grovePaving} from '../../prototypes/frostfang/atlas/grove-paving.mjs'
 import {harborPaving} from '../../prototypes/frostfang/atlas/harbor-paving.mjs'
 import {winterPaving} from '../../prototypes/frostfang/atlas/winter-paving.mjs'
 import {festival} from '../../prototypes/frostfang/atlas/sunscar-grounds.js'
+import {versionPetArtUrl} from '../src/lib/pet-art-revision.ts'
 
 const id='virtual:village-walk-art'
 const dir='village-walk/'
@@ -122,7 +123,10 @@ async function buildArt(publish,demo,here,pub){
       const strip=roomWorker(key,id)
       if(strip)work[id]=await bitmap(join(here,'art/work',strip+'.webp'))
     }
-    const pack={maps:{[key]:rooms},work,art:{['pet-'+key]:await bitmap(join(pub,'pet-poses',pets[key]+'-idle.webp'),190)}}
+    // The pack and the Arena already ship this pose. Share their versioned
+    // URL so a visit can reuse the same image at its original resolution.
+    const pose=versionPetArtUrl('/pet-poses/'+pets[key]+'-idle.webp')
+    const pack={maps:{[key]:rooms},work,art:{['pet-'+key]:pose}}
     // A release can retain the original walk and collision strips for
     // every town with a single build switch. Menu routing is identical.
     const depth=enabled(key)

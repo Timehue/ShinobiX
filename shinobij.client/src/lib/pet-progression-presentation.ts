@@ -1,4 +1,5 @@
-import { resolvePetAbilityProgression, type AuthoredPetAbility, type PetAbilityUpgrade } from '../../../shared/pet-ability-progression';
+import { petAbilitySpeciesId, resolvePetAbilityProgression, type AuthoredPetAbility, type PetAbilityUpgrade } from '../../../shared/pet-ability-progression';
+import { showdownAbilityKind, showdownKitFor } from '../../../shared/pet-showdown-kits';
 import { petBattleTechniques } from '../../../shared/pet-battle-loadout';
 import { rankedBuildForPet } from '../../../shared/pet-tactics-build';
 import { TACTICS_MOVES, tacticsSpecies } from '../../../shared/pet-tactics-roster';
@@ -16,11 +17,18 @@ export function petProgressionPresentation(pet: Pet) {
     const build = pet.rankedBuild && rankedBuildForPet(pet);
     const species = build && tacticsSpecies(build.speciesId);
     const selected = build?.moveIds ?? [];
-    const progression = resolvePetAbilityProgression<AuthoredPetAbility>({ ...pet, abilities: pet.jutsus });
+    const override = showdownKitFor(petAbilitySpeciesId(pet) ?? String(pet.templateId || pet.id));
+    const progression = resolvePetAbilityProgression<AuthoredPetAbility>({ ...pet, abilities: override ?? pet.jutsus });
     const preferences = species ? resolvePetAbilityProgression<AuthoredPetAbility>({ ...pet,
         abilities: species.pool.map(id => TACTICS_MOVES[id]),
     }, { abilitySource: 'tactics' }) : progression;
-    const active = petBattleTechniques(pet, { forceProgression: true }) ?? progression.abilities;
+    // Showdown fills ordinary slots from saved preferences, including its
+    // low-level fallback. It always takes the Final Art from the form's kit.
+    const saved = petBattleTechniques(pet, { forceProgression: true });
+    const available = saved
+        ? [...saved.filter(move => !move.signature), ...progression.abilities.filter(move => move.signature)]
+        : progression.abilities;
+    const active = available.map(move => ({ ...move, kind: showdownAbilityKind(move.kind) }));
     const activeIds = new Set(active.map(move => move.baseAbilityId));
     return { ...progression, active, savedLocked: preferences.allAbilities.filter(move =>
         !move.upgrade && move.unlockLevel > progression.level && selected.includes(String(move.id))),

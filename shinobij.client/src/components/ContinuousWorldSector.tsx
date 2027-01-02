@@ -37,6 +37,8 @@ import { HEARTWOOD } from '../lib/heartwood-trial-assets';
 import { bindPaintedPlaceLabels } from '../lib/painted-place-labels';
 import { districtPaintings } from '../lib/painted-districts';
 import { insideVillageWall } from '../../../shared/village-wall-outline';
+import { WorldCompanion } from './WorldCompanion';
+import { travellingPet, type CompanionLeader } from '../lib/companion-trail';
 
 /** Current normal-world view. Existing HUD/encounter components retain their owners. */
 type SectorViewProps = Pick<WorldSectorCanvasProps, 'sector' | 'playerName' | 'playerTile' | 'playerAvatarImage' | 'playerModel' | 'starterWorldModel' | 'suspended' | 'paused' | 'onWorldAuthority' | 'worldMovementBlocked' | 'biome' | 'showLivePeers' | 'sharedImages' | 'sleeperPeers'> & Partial<WorldSectorCanvasProps> & {
@@ -58,6 +60,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     const canvas = useRef<HTMLCanvasElement>(null), chunk = useRef<HTMLDivElement>(null), marker = useRef<HTMLDivElement>(null), mover = useRef<HTMLDivElement>(null);
     const latest = useRef(props), engine = useRef<Awaited<ReturnType<typeof mountContinuousWorld>> | null>(null);
     const model = useRef<SectorModelHandle>(null);
+    const leader = useRef<CompanionLeader | null>(null);
     useWorldPayouts(props.playerName, props.onGatheringCommit);
     const foreground = useRef<HTMLDivElement>(null);
     const ambientMotion = useRef<HTMLCanvasElement>(null), ambientLights = useRef<HTMLCanvasElement>(null);
@@ -107,7 +110,10 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 return undefined;
             },
             clipPace: gait => model.current?.pace(gait),
-            onFigure: (x, y, width, moving, gait) => model.current?.place(x, y, width * WORLD_FIGURE_SCALE, moving && !motion.matches, gait),
+            onFigure: (x, y, width, moving, gait) => {
+                if (width > 0) leader.current = { x: 12 * x / width, y: 12 * y / width, tilePx: width / 12, running: moving && gait === 'run' };
+                model.current?.place(x, y, width * WORLD_FIGURE_SCALE, moving && !motion.matches, gait);
+            },
             paused: () => Boolean(latest.current.suspended || latest.current.paused),
             blocked: () => Boolean(latest.current.suspended || latest.current.worldMovementBlocked?.()
                 || document.querySelector('[aria-modal=true],dialog[open]')),
@@ -152,6 +158,9 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     // Coast landmarks and their panel actions both send walks to the mounted controller.
     const showLandmarks = !space || ready;
     const overlayLayer = showLandmarks && props.overlayLayer;
+    const petId = props.companionId ?? travellingPet(props.gatheringCharacter);
+    const companion = ready && !props.suspended && petId && <WorldCompanion id={petId}
+        position={leader} marker={marker} coast={!!space} paused={props.paused} />;
     const selfFigure = <div ref={marker} className="sector-avatar-figure continuous-world-self" aria-hidden="true" data-world-self="true">
         {gaits && modelArtBase && <SectorModelFigure ref={model} kind={starter} accountName={name} equipped={equipped}
             style={sprintStyle} artBase={modelArtBase} terrainArt={terrainArt} self />}
@@ -178,6 +187,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 {ready && !props.suspended && !props.paused && <GroundContact key={props.sector} sector={props.sector} biome={props.biome}
                     player={position} weather={props.weather} mask={props.contactMask} />}
                 {space && selfFigure}
+                {space && companion}
                 {!props.suspended && sorted?.map(upright)}
                 {/* A stronghold covers a suspended world: its tiles would only re-render, unseen, on every map update. */}
                 {!props.suspended && props.roadExits && <ContinuousWorldTiles sector={props.sector} playerTile={props.playerTile} onPainting={onPainting} ready={ready} roadExits={props.roadExits} go={go} />}
@@ -207,6 +217,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             </div>
             </div>
             {!space && selfFigure}
+            {!space && companion}
             {!props.suspended && ready && !!legacy?.length && <div ref={foreground} aria-hidden="true"
                 style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', zIndex: 13 }}>
                 {legacy.map(upright)}

@@ -56,8 +56,49 @@
 .pet-yard-screen.pet-yard-refined h4 { font: 500 17px/1.35 var(--font-display) !important; color: #e6d9be !important; margin: 0 0 12px !important; text-transform: none !important; letter-spacing: 0 !important; }
 .pet-yard-refined .pet-profile-panel > p { margin: 0 !important; font-size: 12px; color: #aaa !important; }
 .pet-yard-screen.pet-yard-refined .hint { font: 400 12px/1.65 var(--font-body,sans-serif) !important; color: #abb4b5 !important; letter-spacing: 0 !important; }
-.pet-yard-refined .pet-happiness-meter { width: 100% !important; margin-top: 14px; }
-.pet-yard-screen.pet-yard-refined .pet-stats-grid { width: 100% !important; gap: 5px !important; margin: 12px 0 !important; }
+.pet-profile-title { min-width: 0; overflow-wrap: anywhere; }
+.pet-yard-refined .pet-profile-title h3 { margin: 0 !important; line-height: 1.2; }
+.pet-profile-title p { margin: 3px 0 0; font-size: 13px; color: var(--yard-gold); text-transform: capitalize; }
+.pet-yard-refined .pet-yard-model-preview button { min-height: 44px; width: 100%; font-size: 13px; }
+.pet-level-progress {
+    display: grid;
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    gap: 5px;
+    padding-block: 6px;
+    color: var(--sj-text-secondary);
+    font: 13px/1.4 var(--font-body, sans-serif);
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.pet-level-progress-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; }
+.pet-level-progress-heading strong { color: var(--sj-text-primary); text-transform: capitalize; }
+.pet-level-progress .pet-xp-line { font-size: 12px; margin: 0; color: var(--yard-gold); }
+.pet-level-progress progress {
+    appearance: none;
+    background: var(--sj-surface-high);
+    border: none;
+    border-radius: 4px;
+    overflow: hidden;
+    height: 6px;
+    width: 100%;
+}
+.pet-level-progress progress::-webkit-progress-bar { background: var(--sj-surface-high); }
+.pet-level-progress progress::-webkit-progress-value { background: var(--yard-gold); }
+.pet-level-progress progress::-moz-progress-bar { background: var(--yard-gold); }
+.pet-level-milestone strong { color: var(--yard-gold); font-weight: 500; }
+.pet-yard-refined .pet-happiness-meter { width: 100% !important; margin-top: 6px; }
+.pet-yard-screen.pet-yard-refined .pet-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0,1fr)) !important;
+    width: 100% !important;
+    gap: 5px !important;
+    margin: 10px 0 !important;
+}
+.pet-yard-refined .pet-stats-grid > span { grid-column: span 3; text-align: center; overflow-wrap: anywhere; }
+.pet-yard-refined .pet-stats-grid > span:nth-child(n+5) { grid-column: span 4; }
 .pet-yard-screen.pet-yard-refined .pet-stats-grid > span { font-size: 11px; padding: 9px 5px !important; color: #dedbd1 !important; background: #ffffff04 !important; border: 1px solid #ffffff0b !important; border-radius: 3px !important; }
 .pet-yard-screen.pet-yard-refined .pet-description { color: #a9b2b2 !important; font: 400 12px/1.7 var(--font-body,sans-serif) !important; text-align: center !important; }
 .pet-yard-refined .pet-yard-workbench { min-width: 0; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
@@ -121,8 +162,6 @@
     .pet-yard-screen.pet-yard-refined .pet-detail-avatar { height: 170px !important; }
     .pet-yard-refined .pet-profile-panel .menu { grid-template-columns: 1fr 1fr !important; }
     .pet-yard-refined .pet-profile-panel .menu .pet-yard-manage { grid-column: 1/-1; }
-    .pet-yard-screen.pet-yard-refined .pet-stats-grid { grid-template-columns: repeat(4,minmax(0,1fr)) !important; }
-    .pet-yard-screen.pet-yard-refined .pet-stats-grid > span { font-size: 10px; }
     .pet-yard-screen.pet-yard-refined .pet-feed-grid > button { grid-template-columns: 42px 1fr auto !important; gap: 10px !important; }
     .pet-yard-refined .pet-home-tab-label-full { display: none !important; }
     .pet-yard-refined .pet-home-tab-label-short { display: inline !important; }
@@ -139,7 +178,8 @@
 .pet-yard-screen.pet-yard-refined .pet-feed-grid > button { font: 500 12px var(--font-body,sans-serif) !important; text-transform: none !important; letter-spacing: 0 !important; }
 .pet-yard-screen.pet-yard-refined .pet-feed-grid button span { font-weight: 400 !important; font-size: 11px !important; }
 .pet-yard-refined .pet-happiness-meter { background: #ffffff03; border-color: #d6b77b30; border-radius: 4px; }
-.pet-yard-refined .pet-happiness-meter-top { font: 400 11px var(--font-body,sans-serif); text-transform: none; }
+.pet-yard-refined .pet-happiness-meter-top { font: 500 12px var(--font-body,sans-serif) !important; letter-spacing: 0; text-transform: none; }
+.pet-yard-screen.pet-yard-refined .pet-happiness-meter-top span { background: transparent !important; color: var(--yard-gold); }
 .pet-yard-refined .pet-happiness-track > span { background: #abbf9d !important; }
 
 /* The Yard uses the same companion card material and identity as the archive. */
@@ -174,11 +214,13 @@
 @container yard (max-width:640px) {
     .pet-yard-screen.pet-yard-refined .pet-yard-header { width: calc(100% + 28px) !important; }
     .pet-yard-screen.pet-yard-refined .pet-slots-row { flex-wrap: nowrap; justify-content: flex-start; }
-    .pet-yard-screen.pet-yard-refined .pet-profile-panel { display: grid !important; grid-template-columns: 110px minmax(0,1fr) !important; gap: 6px 14px !important; text-align: left !important; }
-    .pet-yard-refined .pet-profile-panel > .pet-heart-anchor { grid-column: 1; grid-row: 1 / span 4; }
+    .pet-yard-screen.pet-yard-refined .pet-profile-panel { display: grid !important; grid-template-columns: clamp(104px, 36cqi, 158px) minmax(0,1fr) !important; gap: 6px 14px !important; text-align: left !important; }
+    .pet-yard-refined .pet-profile-panel > .pet-heart-anchor { grid-column: 1; grid-row: 1 / 3; }
     .pet-yard-screen.pet-yard-refined .pet-detail-avatar { height: 125px !important; }
-    .pet-yard-refined .pet-profile-panel > h3 { grid-column: 2; font-size: 24px !important; text-align: left !important; }
-    .pet-yard-refined .pet-profile-panel > p { grid-column: 2; text-align: left !important; }
+    .pet-yard-refined .pet-profile-title { grid-column: 2; align-self: end; }
+    .pet-yard-refined .pet-profile-title h3 { font-size: clamp(20px, 6cqi, 24px) !important; text-align: left !important; }
+    .pet-yard-refined .pet-profile-panel > .pet-yard-model-preview { grid-column: 2; align-self: start; }
+    .pet-yard-refined .pet-profile-panel > p { grid-column: 1 / -1; text-align: left !important; }
     .pet-yard-refined .pet-profile-panel > :is(.pet-happiness-meter,.pet-stats-grid,.menu,.pet-description,#pet-yard-roster-lock) { grid-column: 1/-1; }
     .pet-yard-refined .pet-expedition-board__header { flex-direction: column; align-items: stretch; }
     .pet-yard-refined .pet-expedition-routes,.pet-yard-refined .pet-expedition-setup { grid-template-columns: 1fr; }

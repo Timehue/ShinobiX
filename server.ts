@@ -20,6 +20,7 @@ import './api/_force-ipv4.js';
 
 import { startGameLoop, stopGameLoop } from './api/_realtime/game-loop.js';
 import { createHashedAssetTest } from './api/_static-hashed-assets.js';
+import { petModelDelivery } from './api/_pet-model-delivery.js';
 import { journeyMapWebp } from './api/_journey-map-webp.js';
 import { startNpcPresence } from './api/_npc-presence.js';
 import { startNpcDuelDriver } from './api/_npc-duel-driver.js';
@@ -1059,6 +1060,7 @@ for (const kind of ['starter-one', 'starter-two']) {
 // Chronicle files are removed. Only known catalog identities can redirect.
 app.get(/^\/chronicle\/(?:cards|figures)\//, chronicleLegacyArtRedirect);
 
+app.use(petModelDelivery(staticDir));
 app.use(journeyMapWebp(staticDir));
 app.use(express.static(staticDir, {
     setHeaders: (res, filePath) => {

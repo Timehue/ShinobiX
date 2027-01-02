@@ -1,14 +1,18 @@
 # Pet Showdown — the flagship pet battle mode
 
-## Current runtime — October 11, 2026
+## Current runtime
 
-Pet Arena and the ranked Pet Colosseum now use the two-human, twelve-species
-command lifecycle in [Pet Arena](design/pet-tactics-prototype.md). Beastfront remains
-AI-driven. All battle menus share the accepted slate/gold presentation; native
-NPC/story/wild commands use the same cinematic renderer and a responsive squad,
-move and target console. Direct challenges enter the current command room. The continuous-time owned-pet
-duel and Fight Plan screen are retired. Gauntlet retains its board authority;
-Dungeon Rare Beast uses a server command session bound to its parent run.
+Pet Arena and the ranked Pet Colosseum use the real carried squads and
+simultaneous commands described in [Pet Arena](design/pet-tactics-prototype.md#live-arena).
+New ranked and sparring rooms seal two active companions and two reserves
+per side. The server applies Arena stat and power tuning once and excludes
+gear and item bonuses. Existing rooms keep their sealed values.
+
+Beastfront remains AI-driven. Native NPC, story, wild and Dungeon battles
+share the cinematic renderer and squad, move and target console. Direct
+challenges enter the command room. The continuous-time duel and Fight Plan
+screen are retired. Gauntlet retains its board authority. Dungeon Rare Beast
+uses a server command session bound to its parent run.
 
 Fresh NPC fights seal `response-v2`: Guard/protection precede attacks, damage
 compression remains active at every level, and unprepared/prepared signatures
@@ -16,9 +20,9 @@ approach 60%/75% maximum HP before defense. Paid NPC difficulty uses matched
 rarity with different training, policy, traits and gear. Existing sessions,
 historical descriptors and input-only territorial/retained ranked proofs keep
 their sealed legacy rules. The numeric source remains the server engine;
-[the October 11 audit](audits/pet-battle-unification/README.md) records evidence
-and limitations. Broader full-roster competitive expansion remains in the
-[balance plan](plans/pet-battle-balance-plan-2026-10-10.md).
+[the October 11 audit](audits/pet-battle-unification/README.md) records
+the NPC rules and limitations. The [roster check](design/pet-tactics-prototype.md#reproduce-a-roster-check)
+exercises the live ranked and sparring path.
 
 ## Historical launch design
 

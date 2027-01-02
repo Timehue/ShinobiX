@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { PET_COMBAT_MODEL_IDS } from "../shinobij.client/src/lib/pet-3d-models";
@@ -58,6 +59,26 @@ test("every authored Warfront battle rig is shipped with its model manifest", ()
         const allowed = allowedPaths(ignoreFile);
         for (const suffix of ["/", "/*.glb", "/roster/", "/roster/*.glb", "/showdown-v2/", "/showdown-v2/*.glb"]) {
             assert.ok(allowed.has(`shinobij.client/public/pet-models/warfront-lod${suffix}`), `${ignoreFile} excludes battle rigs: ${suffix}`);
+        }
+    }
+});
+
+test("a clean build gets both reviewed texture plates for each delivered pet", () => {
+    const root = "shinobij.client/art-source/painted-companions";
+    const docker = allowedPaths(".dockerignore");
+    for (const suffix of ["/", "/production.json", "/plates/", "/plates/*.webp"]) {
+        assert.ok(docker.has(root + suffix), `missing painted companion input from build context: ${suffix}`);
+    }
+    type Mesh = { textureSha256: string };
+    const { entries } = JSON.parse(readFileSync(join(repoRoot, root, "production.json"), "utf8")) as {
+        entries: { id: string; path: string; source: Mesh; battle: Mesh }[];
+    };
+    assert.equal(new Set(entries.map(e => e.id)).size, 161);
+    assert.deepEqual(new Set(entries.map(e => "/" + e.path)), new Set(Object.keys(WARFRONT_PET_LOD_MANIFEST)));
+    for (const { id, source, battle } of entries) {
+        for (const [suffix, model] of [[".webp", source], [".lod.webp", battle]] as const) {
+            const file = join(repoRoot, root, "plates", id + suffix);
+            assert.equal(createHash("sha256").update(readFileSync(file)).digest("hex"), model.textureSha256, id + suffix);
         }
     }
 });

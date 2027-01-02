@@ -8,9 +8,15 @@ async function interruptShell(page: Page, failures: number) {
     page.on("request", request => {
         if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++;
     });
-    await page.route(/\/assets\/index-[\w-]+\.css(?:\?retry=1)?$/, route => {
-        requests.push(route.request().url());
-        return requests.length <= failures ? route.abort("failed") : route.continue();
+    await page.route(/\/assets\/index-[\w-]+\.css(?:\?retry=1)?$/, async route => {
+        const attempt = requests.push(route.request().url());
+        // Firefox may fetch the CSS speculatively. Aborting before the link
+        // exists lets the parser issue another original request before the
+        // application can observe the error and retry.
+        if (attempt === 1) {
+            await page.locator('link[rel="stylesheet"][href^="/assets/index-"][href$=".css"]').waitFor({ state: "attached" });
+        }
+        return attempt <= failures ? route.abort("failed") : route.continue();
     });
     await page.goto("/#/profile", { waitUntil: "domcontentloaded" });
     return { requests, documents: () => documents };

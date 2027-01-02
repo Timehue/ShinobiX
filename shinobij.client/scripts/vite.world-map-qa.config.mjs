@@ -6,6 +6,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { sectorModelPins } from "./sector-model-pins.ts";
 import { jutsuFxFrames } from "./jutsu-fx-frames.ts";
 import { journeyArtCatalog } from "./journey-art-catalog.ts";
+import { companionAssets } from "./painted-companions/http.mjs";
 import { villageWalkArt } from "./village-walk-art.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -19,6 +20,9 @@ export default defineConfig({
     plugins: [react(), sectorModelPins(root), jutsuFxFrames(root), journeyArtCatalog(root), villageWalkArt(root), {
         name: "world-map-qa-public-assets",
         configureServer(server) {
+            // Public GLBs are authoring rigs. Test the same assembled bodies
+            // and move banks that load during a real encounter.
+            server.middlewares.use(companionAssets(root));
             server.middlewares.use((request, response, next) => {
                 const relative = decodeURIComponent((request.url ?? "").split("?")[0]).replace(/^\/+/, "");
                 const path = resolve(publicRoot, relative);

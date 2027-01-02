@@ -16,7 +16,7 @@ const FINISHED_PET_REPAIR_REVISION = '20261021-pet-17-v1';
 const FINAL_SIX_PET_REPAIR_REVISION = '20261021-pet-final-six-v1';
 
 /** Individual rig repairs invalidate only the model whose mesh/binding changed. */
-const REPAIRED_RIG_REVISIONS: Readonly<Record<string, string>> = {
+export const REPAIRED_RIG_REVISIONS: Readonly<Record<string, string>> = {
     'starter-earth': '20261019-pebble-full-sculpt-v9',
     'legendary-9': SHARED_RIG_REPAIR_REVISION_0,
     'starter-lightning-l': '20260923-multiview-sculpt-animation-v4',

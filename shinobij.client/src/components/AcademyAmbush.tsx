@@ -15,7 +15,7 @@ import type { Pet } from "../types/pet";
 import type { ShowdownCommand, ShowdownStateView, ShowdownTurnResponse } from "../../../shared/pet-showdown-contract";
 import { PetShowdownBattle } from "./PetShowdownBattle";
 import { activeCarriedPets } from "../lib/entitlements";
-import { petPoseImage } from "../lib/pet-battle-anim";
+import { petDialogueImage } from "../lib/pet-dialogue-art";
 import { petScenicPortraitImage } from "../lib/pet-scenic-portrait";
 import { warmShowdownModels } from "../lib/pet-model-preload";
 import { useBodyScrollLock } from "../lib/useBodyScrollLock";
@@ -131,7 +131,7 @@ export function AcademyAmbush({ character, guidePet, sharedImages, onVersionedCh
                     const deck = el && document.querySelector(".pet-native-console");
                     if (el && deck) el.style.setProperty("--ambush-deck-top", `${Math.round(deck.getBoundingClientRect().top)}px`);
                 }}>
-                    {companion && <img src={petPoseImage(companion, sharedImages)} alt="" />}
+                    {companion && <img src={petDialogueImage(companion, sharedImages)} alt="" />}
                     <div>
                         <strong>{petName}</strong>
                         <p>{line}</p>
@@ -149,7 +149,7 @@ export function AcademyAmbush({ character, guidePet, sharedImages, onVersionedCh
         <section className={`asm-root academy-ambush is-${stage}`} role="dialog" aria-modal="true" aria-labelledby="academy-ambush-title">
             <img className="asm-bg" src={bearArt} alt={`A ${ACADEMY_AMBUSH_BEAR} charging out of the trees`} />
             <div className="asm-grade" />
-            {companion && <img className="asm-pet" src={petPoseImage(companion, sharedImages)} alt={`${petName}, your companion`} />}
+            {companion && <img className="asm-pet" src={petDialogueImage(companion, sharedImages)} alt={`${petName}, your companion`} />}
             <article className="asm-card">
                 <p className="asm-kicker">{charge ? "Ambush" : "After the fight"}</p>
                 <h2 id="academy-ambush-title">{charge ? `A ${ACADEMY_AMBUSH_BEAR} charges you!` : "The bear runs back into the trees."}</h2>

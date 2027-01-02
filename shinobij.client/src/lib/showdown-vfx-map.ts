@@ -98,6 +98,16 @@ export function moveAccentFamily(kind: string): MoveAccentFamily | null {
     return MOVE_ACCENT_FAMILY[normalized] ?? null;
 }
 
+/** A cut already has a painted impact pinned to the striking limb.
+ * Keep its silhouette and rhythm distinct without drawing another mark
+ * in a camera-facing coordinate system. */
+export function moveContactPaint(kind: string) {
+    const accent = moveAccentFamily(kind);
+    if (accent === 9) return { accent: null, aspect: 1, duration: .8 };
+    if (accent === 6) return { accent: null, aspect: .6, duration: .55 };
+    return { accent, aspect: 1, duration: 1 };
+}
+
 /** Stable per-technique art direction. Same-kind techniques share a readable
  * grammar but receive one of four rotations/cadences from their authored name,
  * so a whole catalog does not look like one cloned effect. */
@@ -160,7 +170,7 @@ export function impactFlipbookKey(element: string, moveKind: string, superCast: 
         case "heal": return "heal";
         case "cleanse": return "aura";
         case "burn": case "dot": return "burn";
-        case "wound": return "poison";
+        case "wound": case "lacerate": return "slash";
         case "freeze": return "ice";
         case "lifesteal": return "blood";
         case "debuff": return "shadow";

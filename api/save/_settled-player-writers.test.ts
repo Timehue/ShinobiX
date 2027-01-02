@@ -1,3 +1,4 @@
+import { GAUNTLET_POOL_VERSION } from '../../shared/pet-element-history.js';
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
@@ -83,7 +84,7 @@ describe('player-token writers keep the idle recovery a player earned', { concur
     it('Pet Gauntlet entry', async () => {
         const name = `${PREFIX}gauntlet`;
         await seedTired(name);
-        const out = await post('../pet/gauntlet.js', name, { action: 'start', drawMode: 'reveal' });
+        const out = await post('../pet/gauntlet.js', name, { action: 'start', drawMode: 'reveal', poolVersion: GAUNTLET_POOL_VERSION });
         assert.equal(out.statusCode, 200, JSON.stringify(out.body));
 
         const character = await stored(name);

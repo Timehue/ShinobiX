@@ -15,6 +15,7 @@
  */
 import type { Character } from "../types/character";
 import type { GauntletRun } from './pet-gauntlet';
+import { GAUNTLET_POOL_VERSION } from "../../../shared/pet-element-history";
 
 // One player decision in a run, in the order performed. Fight outcomes are NOT
 // recorded — the server re-fights each round. Mirrors GauntletAction in
@@ -29,6 +30,7 @@ export type GauntletAction =
     | { k: "fight"; place: { row: number; col: number }[] };
 
 export interface GauntletStart {
+    poolVersion?: number;
     runToken: string;
     /** Round 1's rolls, by gauntletDrawLabel. */
     draws: Record<string, number>;
@@ -94,7 +96,7 @@ export async function startGauntlet(player = ''): Promise<GauntletStart | null> 
         const r = await fetch("/api/pet/gauntlet", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "start", requestId, drawMode: "reveal" }),
+            body: JSON.stringify({ action: "start", requestId, drawMode: "reveal", poolVersion: GAUNTLET_POOL_VERSION }),
         });
         const data = await r.json().catch(() => null) as (GauntletStart & { error?: string }) | null;
         if (!r.ok) {

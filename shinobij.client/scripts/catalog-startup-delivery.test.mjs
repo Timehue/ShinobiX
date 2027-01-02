@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build, transformSync } from 'esbuild';
 import ts from 'typescript';
-import { packStaticCatalogLiteral, staticCatalogValue } from './pack-static-catalog.mjs';
+import { packStaticCatalog, packStaticCatalogLiteral, staticCatalogValue } from './pack-static-catalog.mjs';
 import { progressionCatalogDelivery } from './progression-catalog-delivery.mjs';
 
 async function moduleFrom(source, file) {
@@ -16,6 +16,125 @@ async function moduleFrom(source, file) {
     });
     return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
+
+test('release packing preserves the full literal sound catalog including native battle cues', async () => {
+    const file = fileURLToPath(new URL('../src/lib/game-audio.ts', import.meta.url));
+    const source = readFileSync(file, 'utf8');
+    const cues = staticCatalogValue(source, 'SFX_DEFINITIONS');
+    const packed = packStaticCatalogLiteral(source, 'SFX_DEFINITIONS');
+    const delivered = await moduleFrom(packed + '\nexport { SFX_DEFINITIONS };', file);
+    assert.deepEqual(delivered.SFX_DEFINITIONS, cues);
+    assert.equal(cues['arena-wing'].group, 'duel');
+    assert.equal(cues['arena-land'].path, '/sfx/production/arena-land.wav');
+});
+
+test('compact pet kits keep the original mechanics, elements and named signatures', async () => {
+    const file = fileURLToPath(new URL('../src/lib/pet-balance.ts', import.meta.url));
+    const source = readFileSync(file, 'utf8');
+    const fields = ['elementalSpecialByRarityElement', 'signatureByRarityElement', 'flagshipSignatureByName',
+        'ARCHETYPE_KIT', 'mythicMechByName'];
+    const expose = '\nexport { ' + fields.join(', ') + ' };';
+    const { code } = progressionCatalogDelivery().transform(source, file);
+    const before = await moduleFrom(source + expose, file);
+    const after = await moduleFrom(code + expose, file);
+    for (const name of fields) {
+        assert.deepEqual(after[name], before[name], name);
+        assert.equal(JSON.stringify(after[name]), JSON.stringify(before[name]), name + ' entry order');
+    }
+    for (const [rarity, elements] of Object.entries(before.signatureByRarityElement)) {
+        for (const element of Object.keys(elements)) {
+            assert.deepEqual(after.elementalSpecialFor(element, rarity), before.elementalSpecialFor(element, rarity));
+            assert.deepEqual(after.signatureMoveFor(element, rarity), before.signatureMoveFor(element, rarity));
+            for (const name of Object.keys(before.flagshipSignatureByName)) {
+                assert.deepEqual(after.signatureMoveFor(element, rarity, name), before.signatureMoveFor(element, rarity, name));
+            }
+        }
+    }
+    for (const name of Object.keys(before.mythicMechByName)) {
+        assert.deepEqual(after.mythicSignatureMechanic(name), before.mythicSignatureMechanic(name));
+    }
+    const bytes = value => Buffer.byteLength(transformSync(value, { loader: 'ts', minify: true }).code);
+    assert.ok(bytes(code) < bytes(source));
+});
+
+test('the production pet measurement transform preserves the movement bounds and individual lift values', async () => {
+    const file = fileURLToPath(new URL('../src/generated/pet-windup-bounds.ts', import.meta.url));
+    const source = readFileSync(file, 'utf8');
+    const packed = progressionCatalogDelivery().transform(source, file).code;
+    const original = await moduleFrom(source, file);
+    const delivered = await moduleFrom(packed, file);
+    for (const key of ['PET_WINDUP_BOUNDS', 'PET_CONTACT_DEPTH', 'PET_RUSH_OUTLINE', 'PET_RUSH_LIFT']) {
+        assert.ok(original[key], key);
+        assert.deepEqual(delivered[key], original[key], key);
+        assert.deepEqual(Object.keys(delivered[key]), Object.keys(original[key]), key);
+    }
+});
+
+test('the shared pet decoder preserves field contact omissions, atlas pivots, strikes and preview scale', async () => {
+    for (const name of ['pet-travel', 'pet-field-strikes', 'pet-atlas-pivots', 'pet-preview-fit']) {
+        const file = fileURLToPath(new URL(`../src/generated/${name}.ts`, import.meta.url));
+        const source = readFileSync(file, 'utf8');
+        const code = progressionCatalogDelivery().transform(source, file).code;
+        assert.match(code, /unpackPetMeasurements/);
+        const original = await moduleFrom(source, file);
+        const delivered = await moduleFrom(code, file);
+        assert.deepEqual(Object.keys(delivered), Object.keys(original));
+        for (const key of Object.keys(original)) {
+            assert.deepEqual(delivered[key], original[key], key);
+            assert.deepEqual(Object.keys(delivered[key]), Object.keys(original[key]), key);
+        }
+    }
+});
+
+test('on-demand field notes, map plates and ordered epilogues survive release delivery exactly', async () => {
+    for (const [module, keys] of [
+        ['data/pet-field-notes', ['PET_FIELD_NOTES']],
+        ['data/story-epilogues', ['storyEpiloguesByVillage']],
+        ['screens/first-pact/journey-room-paint', ['paintedRooms', 'frontierPlates', 'roadPlates']],
+    ]) {
+        const file = fileURLToPath(new URL(`../src/${module}.ts`, import.meta.url));
+        const source = readFileSync(file, 'utf8');
+        const packed = keys.reduce((code, key) => packStaticCatalogLiteral(code, key), source);
+        const before = await moduleFrom(source, file), after = await moduleFrom(packed, file);
+        for (const key of keys) {
+            assert.ok(before[key], key);
+            assert.deepEqual(after[key], before[key], key);
+            assert.equal(JSON.stringify(after[key]), JSON.stringify(before[key]), key + ' traversal order');
+        }
+    }
+});
+
+test('release packing preserves pet directions and every optional caravan action in order', async () => {
+    const path = fileURLToPath(new URL('../src/lib/pet-arena-style.ts', import.meta.url));
+    const original = readFileSync(path, 'utf8');
+    const before = await moduleFrom(original, path);
+    const compact = await moduleFrom(packStaticCatalogLiteral(original, 'directions'), path);
+    for (const id of Object.keys(staticCatalogValue(original, 'directions'))) {
+        assert.deepEqual(compact.petArenaStyle(id), before.petArenaStyle(id), id);
+    }
+    const eventPath = fileURLToPath(new URL('../../shared/sunscar/caravan-events.ts', import.meta.url));
+    const source = readFileSync(eventPath, 'utf8');
+    const library = await moduleFrom(source, eventPath);
+    const delivered = await moduleFrom(packStaticCatalog(source, 'CARAVAN_EVENTS', library.CARAVAN_EVENTS), eventPath);
+    assert.deepEqual(delivered.CARAVAN_EVENTS, library.CARAVAN_EVENTS);
+    assert.equal(JSON.stringify(delivered.CARAVAN_EVENTS), JSON.stringify(library.CARAVAN_EVENTS));
+    for (const event of library.CARAVAN_EVENTS) assert.deepEqual(delivered.caravanEvent(event.id), event);
+});
+
+test('the delivered pet revision map preserves every override and final asset key', async () => {
+    const file = fileURLToPath(new URL('../src/lib/pet-proper-animation-assets.ts', import.meta.url));
+    const source = readFileSync(file, 'utf8');
+    const original = await moduleFrom(source, file);
+    const { code } = progressionCatalogDelivery(undefined, undefined, original.REPAIRED_RIG_REVISIONS).transform(source, file);
+    const packed = await moduleFrom(code, file);
+    assert.equal(Object.keys(original.PET_RIG_REPAIR_REVISIONS).length, 161);
+    assert.deepEqual(Object.keys(packed), Object.keys(original));
+    for (const name of Object.keys(original)) {
+        assert.deepEqual(packed[name], original[name], name);
+        assert.equal(Object.isFrozen(packed[name]), Object.isFrozen(original[name]), name);
+    }
+    assert.ok(code.length < source.length - 3000);
+});
 
 test('packed room layouts preserve every door, tile, resident and dialogue line', async () => {
     const file = fileURLToPath(new URL('../src/lib/first-pact-interiors.ts', import.meta.url));
@@ -70,12 +189,18 @@ test('packed fieldwork catalogs preserve outpost guidance, professions and NPC c
     }
 });
 
-test('companion descriptions follow the same template after release packing', async () => {
+test('companion descriptions and mythic kits retain the exact pool and move order after packing', async () => {
     const file = fileURLToPath(new URL('../src/data/pet-pool.ts', import.meta.url));
     const source = readFileSync(file, 'utf8');
     const { rawPetPool } = await moduleFrom(source, file);
     const packed = progressionCatalogDelivery(undefined, rawPetPool).transform(source, file).code;
-    assert.deepEqual((await moduleFrom(packed, file)).rawPetPool, rawPetPool);
+    const shipped = (await moduleFrom(packed, file)).rawPetPool;
+    assert.deepEqual(shipped, rawPetPool);
+    const mythics = staticCatalogValue(source, 'mythicTemplates');
+    const expected = rawPetPool.filter(pet => pet.rarity === 'mythic');
+    assert.ok(expected.length > 0);
+    assert.deepEqual(mythics.map(pet => pet.id), expected.map(pet => pet.id));
+    assert.ok(packed.length < source.length);
 });
 
 test('on-demand catalog delivery retains lessons, rumors, portrait and model URLs, and row order', async () => {

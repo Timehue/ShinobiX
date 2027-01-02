@@ -4,7 +4,53 @@ import { createShowdownSession, resolveShowdownRound, sealShowdownPet } from "..
 import { PET_CATALOG } from "../../../api/pet/_catalog";
 import type { Pet } from "../../../api/_pet-sim/pet-types";
 import { tacticsPreset } from '../../../shared/pet-tactics-roster';
-import { showdownContactEffectKind, showdownContactOutcome, showdownProjectilePath, showdownProjectileSample } from "./showdown-contact-vfx";
+import { showdownImpactPaint, showdownPlumeAim, showdownContactEffectKind, showdownContactOutcome, showdownProjectilePath, showdownProjectileSample } from "./showdown-contact-vfx";
+import { boltGeometry } from "./showdown-technique-geometry";
+
+test("the two lightning forks stay welded to the aimed spine, through scale and recoil", () => {
+    for (const halo of [false, true]) {
+        const [spine, left, right] = [0, 1, 2].map(index => boltGeometry(index, halo));
+        const { path } = spine.parameters;
+        assert.deepEqual(path.getPointAt(0).toArray(), [0, 7, 0]);
+        assert.ok(path.getPointAt(1).length() < 1e-10);
+        for (const [index, fork] of [left, right].entries()) {
+            const start = fork.parameters.path.getPointAt(0);
+            const rings = spine.parameters.tubularSegments;
+            assert.ok(Array.from({ length: rings + 1 }, (_, i) => path.getPointAt(i / rings))
+                .some(center => center.distanceTo(start) < 1e-8), "fork must touch a spine ring");
+            const tip = fork.parameters.path.getPointAt(1);
+            assert.ok((tip.x - start.x) * (index ? -1 : 1) > .45);
+            assert.ok(Math.abs(tip.x) < 1 && Math.abs(tip.z) < 1);
+            const position = fork.attributes.position;
+            const first = start.clone().fromBufferAttribute(position, 0);
+            const end = tip.clone().fromBufferAttribute(position, position.count - 1);
+            assert.ok(end.distanceTo(tip) < .03 * first.distanceTo(start));
+        }
+        for (const part of [spine, left, right]) part.dispose();
+    }
+});
+
+test("a tapered jet meets the near side and follows recoil from either direction", () => {
+    for (const side of [-1, 1]) {
+        const edge = 3 * side;
+        assert.equal(showdownPlumeAim(edge, 4 * side, .6), edge);
+        const end = side * showdownPlumeAim(edge, 4 * side, 1);
+        assert.ok(end > 3.5 && end < 4);
+        const recoil = side * showdownPlumeAim(edge, 4.35 * side, 1);
+        assert.ok(recoil > end && recoil < 4.35);
+    }
+});
+
+test("the largest painted contact clears the floor and leaves the striking limb visible", () => {
+    for (const signature of [true, false]) for (const melee of [true, false]) {
+        for (const burst of [.7, 1.5, 2.4, 4.2]) {
+            const { scale, height } = showdownImpactPaint(burst, melee, signature);
+            assert.ok(scale > 0 && height > scale * 1.15 * 1.17 / 2);
+            if (!signature && melee) assert.ok(scale < 1.5);
+        }
+    }
+    assert.ok(showdownImpactPaint(4.2, false, true).scale > showdownImpactPaint(4.2, false, false).scale);
+});
 
 test("projectile wakes follow the lob and retain world spacing across lane lengths", () => {
     for (const distance of [0, 0.1, 2, 8, 12]) {

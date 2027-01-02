@@ -222,7 +222,8 @@
 .pta-hud .showdown-plate-bar.hp .fill { background: linear-gradient(90deg, #598773, #a4d3a0); }
 .pta-hud .showdown-plate.hp-mid .showdown-plate-bar.hp .fill { background: #d3b568; }
 .pta-hud .showdown-plate.hp-low .showdown-plate-bar.hp .fill { background: #dc8271; }
-.pta-hud .showdown-plate-bar.en .fill { background: var(--sj-surface); }
+.pta-hud .showdown-plate-bar.en .showdown-plate-key { color: #89bbdc; }
+.pta-hud .showdown-plate-bar.en .fill { background: linear-gradient(90deg, #507fa7, #89bbdc); }
 .pta-hud .showdown-plate-meter { height: 3px; margin-top: 3px; border-radius: 0; background: #8e754328; }
 .pta-hud .showdown-plate-meter > span { background: #d6b674; }
 .pta-hud .sd-num { font-family: var(--font-body, "SJ Sans", sans-serif); font-size: 11px; font-weight: 600; font-style: normal; -webkit-text-stroke: 0; }
@@ -231,7 +232,14 @@
 .pta-hud .showdown-charge-tag { background: transparent; font-size: 8px; color: #e2c88f; border: 0; padding: 0; }
 .pta-hud .showdown-kit-chip { display: none; }
 .pta-hud .showdown-playerbar { padding: 0 18px 8px; }
-.pta-hud .showdown-round { font-family: var(--font-body, "SJ Sans", sans-serif); font-size: 12px; font-weight: 500; color: #e0ca9b; }
+.pta-hud .showdown-round {
+    font: 600 12px/1.4 var(--font-body, "SJ Sans"), sans-serif;
+    background: #101b19eb;
+    color: #f5dda9;
+    padding: 3px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+}
 .pta-hud .showdown-topbar-right .showdown-chip { background: #101b19e6; border-color: #a48e595c; color: #cdbc97; box-shadow: none; }
 
 @media(min-width: 1180px) {

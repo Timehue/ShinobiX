@@ -20,6 +20,8 @@
    float the plates over the pets mid-screen. The plates' own auto margin then
    pins the pair to the bottom instead (owner report, 2026-12-17). */
 .pet-native-hud .showdown-playerbar + .showdown-bottombar { margin-top: 0; }
+[data-facing-winners] .showdown-playerbar .showdown-team-panel { flex-direction: row-reverse; }
+[data-facing-winners] .showdown-playerbar .showdown-reserve-pips { order: -1; }
 .showdown-takeover.pet-native-hud .pet-native-console { position: fixed; bottom: 0; left: 0; overflow-y: auto; }
 .pet-native-hud .showdown-result { position: fixed; z-index: 10; }
 .pet-native-console .pta-orders { max-height: none; }
@@ -56,6 +58,53 @@
 .pet-native-console .showdown-stance-chip .showdown-menu-icon { width: 22px; height: 22px; }
 .pet-native-console .showdown-stance-chip .showdown-menu-label { font-size: 11px; }
 .pet-native-console .showdown-stance-chip .showdown-menu-note { font-size: 10px; }
+.pet-native-console.pet-cover-orders {
+    .showdown-menu { min-width: 0; }
+    .showdown-stance-chips:has(> :nth-child(4)) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .showdown-stance-chip:nth-child(4) { border-color: #8ac8f580; }
+    .showdown-cover-hint {
+        display: block;
+        margin-top: 2px;
+        font: 500 10px/1.1 var(--font-body, sans-serif);
+        letter-spacing: normal;
+        color: #adddff;
+        white-space: nowrap;
+    }
+    .showdown-undo {
+        min-height: 44px;
+        background: var(--sj-surface);
+        color: var(--pet-battle-gold);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+    }
+}
+@media (max-width: 800px) and (orientation: portrait) {
+    .pet-native-console.pet-cover-orders {
+        padding-top: 9px;
+        .pta-orders-heading { min-height: 44px; padding-bottom: 5px; margin-bottom: 8px; }
+        .pta-orders-heading strong { display: none; }
+        .pet-native-prompt { font-size: 11px; min-width: 0; overflow-wrap: anywhere; }
+        .pet-native-prompt b { margin-top: 1px; font-size: 13px; }
+        .showdown-undo { font-size: 12px; flex-shrink: 0; padding-inline: 8px; }
+        .pet-native-actions { order: -1; }
+        .showdown-stance-chips { margin-top: 0; gap: 5px; }
+        .showdown-tech-pill { padding: 5px; gap: 4px; min-height: 55px; }
+        .showdown-menu-label { overflow-wrap: anywhere; }
+        .showdown-menu-note { font-size: 14px; }
+        .showdown-menu-icon { width: 26px; height: 26px; }
+        .pet-native-team .showdown-team-panel .showdown-plate { min-height: 76px; }
+    }
+}
+@media (max-height: 665px), (max-width: 800px) and (orientation: landscape) {
+    .pet-native-console.pet-cover-orders .showdown-menu:not(.targeting) .showdown-stance-chips {
+        order: -1;
+        margin-top: 0;
+    }
+}
 .pet-native-console .showdown-bottombar-right { display: flex; align-items: stretch; gap: 8px; width: 100%; }
 .pet-native-console .showdown-inspector {
     width: 100%; max-width: none; min-width: 0; padding: 13px; border: 1px solid #536572;
@@ -75,6 +124,41 @@
 .pet-native-targets img { width: 38px; height: 46px; object-fit: contain; }
 .pet-native-targets strong { display: block; font-size: 12px; font-weight: 600; }
 .pet-native-targets small { display: block; margin-top: 4px; font-size: 10px; color: var(--pet-battle-muted); }
+.pet-native-targets button > span { min-width: 0; overflow-wrap: anywhere; }
+.pet-native-targets .showdown-matchup { margin-top: 4px; vertical-align: top; }
+.pet-native-hud .showdown-plate-tags:has(.showdown-matchup) {
+    flex-wrap: wrap;
+    max-height: 3.2rem;
+    overflow-y: auto;
+}
+.pet-native-hud .showdown-plate-tags .showdown-matchup { order: -1; }
+.pet-native-actions .showdown-menu.targeting {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.pet-native-actions .showdown-targeting-ask { min-width: 0; padding: 0; gap: 3px; }
+.pet-native-actions .showdown-targeting-sub { font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.pet-native-actions .targeting .showdown-stance-chips { display: block; margin: 0; flex: none; }
+.pet-native-actions .targeting .showdown-stance-chip { width: auto; padding-inline: 12px; }
+.pet-native-targets button:focus-visible {
+    border-color: var(--pet-battle-gold);
+    outline: 2px solid var(--pet-battle-gold);
+    outline-offset: 2px;
+}
+@media (hover: hover) {
+    .pet-native-targets button:hover { border-color: var(--pet-battle-gold); }
+}
+@media (min-width: 960px) {
+    .pet-native-targets button { gap: 12px; padding: 10px; min-height: 84px; }
+    .pet-native-targets img { width: clamp(48px, 5vw, 72px); height: 68px; }
+    .pet-native-targets strong { font-size: 14px; }
+    .pet-native-targets small { font-size: 12px; }
+    .pet-native-targets .showdown-matchup { font-size: 11px; }
+}
 .pet-native-review { display: flex; gap: 12px; align-items: center; border-top: 1px solid #ac93623d; padding: 10px 0 0; margin-top: 12px; font-size: 11px; }
 .pet-native-review b { color: var(--pet-battle-gold); flex-shrink: 0; }
 .pet-native-review span { color: var(--pet-battle-muted); }
@@ -134,15 +218,161 @@
     .pet-native-console .showdown-menu-icon { width: 33px; height: 33px; }
     .pet-native-review { display: block; }
     .pet-native-review span { display: block; margin-top: 4px; }
-    .pet-native-targets { position: sticky; bottom: -8px; padding: 8px 0; background: var(--sj-surface-low); z-index: 2; }
     .pet-native-targets button { min-height: 48px; }
     .pet-native-hud .showdown-topbar { flex-direction: column; }
     .pet-native-hud .showdown-topbar-right { flex-direction: row; align-items: center; justify-content: flex-end; min-height: 32px; }
     .pet-native-hud .showdown-team-panel.enemy { flex-wrap: nowrap; overflow-x: auto; }
-    .pet-native-hud .showdown-team-panel.enemy .showdown-plate { flex: 0 0 calc((100vw - 28px) / 2); width: calc((100vw - 28px) / 2); }
+    .pet-native-targets button { gap: 5px; padding: 6px; }
+    .pet-native-targets small { font-size: 10px; margin-top: 2px; }
+}
+/* Keep the main sight line clear through a lunge. A synergy or damage
+   callout follows the enemy plates, including a second row or weather.
+   Results still own the frame. */
+@media (min-width: 801px) {
+    .pet-native-hud:not([data-journey-encounter], [data-wild-habitat]) {
+        /* A different description must not resize the bottom-anchored orders
+           panel between pointer entry and the click that selects a move. */
+        .pet-native-actions:has(.showdown-tech-grid) + .pet-native-detail {
+            contain: size;
+            min-height: 0;
+        }
+        .pet-native-detail .showdown-inspector {
+            min-height: 0;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        .pet-native-detail .showdown-inspector-title {
+            flex: 1;
+            font-size: 19px;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            line-height: 1.1;
+        }
+        .pet-native-detail .showdown-inspector-stats {
+            display: flex;
+            gap: 4px;
+        }
+        .pet-native-detail .showdown-inspector-stats > span {
+            flex: 1 1 auto;
+            min-width: 0;
+            padding-inline: 2px;
+        }
+    }
+
+    /* Leave the space below the enemy plates for the action text. A
+       vertical stack of playback buttons pushes it over the caster. */
+    .pet-native-hud .showdown-topbar-right {
+        max-width: 33vw;
+        flex-flow: row wrap;
+        justify-content: flex-end;
+        align-items: center;
+    }
+    .pet-native-hud .showdown-hud > .showdown-banner:is(.effective, .weak, .perfect, .declare, .status, .super, .ko) {
+        position: relative;
+        align-self: flex-start;
+        flex: none;
+        inset: auto;
+        margin: 6px 18px auto;
+        max-width: min(31vw, 28rem);
+        text-align: center;
+        text-wrap: balance;
+        transform: none;
+        animation: showdown-fade-in .14s ease-out;
+        font-size: clamp(.95rem, 1.4vw, 1.15rem);
+        padding: 6px 22px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+/* A single row of opponents leaves the caster visible on short and
+   tablet screens. Keep extra opponents accessible by swiping. */
+@media (max-width: 1050px) {
+    .pet-native-hud .showdown-topbar .showdown-team-panel.enemy {
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .pet-native-hud .showdown-topbar-right { flex-wrap: wrap; min-width: 0; }
+}
+@media (max-width: 800px) and (orientation: portrait) {
+    .pet-native-hud .showdown-topbar .showdown-team-panel.enemy {
+        width: 100%;
+        max-width: 100%;
+        gap: 6px;
+    }
+    .pet-native-hud .showdown-team-panel.enemy .showdown-plate {
+        flex: 0 0 calc(50% - 3px);
+        width: calc(50% - 3px);
+    }
+    .pet-native-hud .showdown-topbar-right { max-width: 100%; justify-content: flex-start; }
+    /* Keep the callout beneath the actual team and weather controls, even
+       when an extra row appears or a player has enlarged their text. */
+    .pet-native-hud .showdown-hud > .showdown-banner {
+        position: relative;
+        flex: none;
+        align-self: center;
+        left: auto;
+        transform: none;
+        animation: showdown-fade-in .14s ease-out;
+        margin-block-start: 6px;
+        top: auto;
+        white-space: normal;
+        text-align: center;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+    }
+}
+@media (orientation: landscape) and (max-width: 800px), (orientation: landscape) and (max-height: 550px) {
+    .pet-native-hud .showdown-hud .showdown-topbar { flex-direction: row; padding: 6px 8px 0; }
+    .pet-native-hud .showdown-topbar-right {
+        flex: 0 0 auto;
+        max-width: 46vw;
+        min-height: 0;
+        align-items: center;
+        gap: 4px;
+    }
+    .pet-native-hud .showdown-topbar-right .showdown-vs { display: none; }
+    .pet-native-hud .showdown-hud .showdown-team-panel { gap: 5px; }
+    .pet-native-hud .showdown-hud .showdown-team-panel.enemy { flex: 1 1 auto; }
+    .pet-native-hud .showdown-hud .showdown-team-panel .showdown-plate {
+        flex: 0 1 198px;
+        min-width: min(49%, 124px);
+        padding: 4px 5px;
+        gap: 4px;
+        min-height: 0;
+    }
+    .pet-native-hud .showdown-hud .showdown-plate-portrait { width: 32px; height: 40px; }
+    .pet-native-hud .showdown-hud .showdown-plate-title { gap: 3px; margin-bottom: 2px; }
+    .pet-native-hud .showdown-hud .showdown-plate-name { font-size: 10px; }
+    .pet-native-hud .showdown-hud > .showdown-banner:is(.effective, .weak, .perfect, .declare, .status, .super, .ko) {
+        position: relative;
+        align-self: flex-start;
+        flex: none;
+        inset: auto;
+        margin: 4px 8px 0;
+        transform: none;
+        animation: showdown-fade-in .14s ease-out;
+        font-size: .84rem;
+        padding: 3px 16px;
+        max-width: min(52vw, 360px);
+        white-space: normal;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+        line-height: 1.15;
+    }
+}
+/* Put the current decision before the roster on narrow or short screens. */
+@media (max-width: 800px), (max-height: 550px) and (orientation: landscape) {
+    .pet-native-console:has(.pet-native-targets) .pta-orders-heading { display: none; }
+    .pet-native-actions:has(.pet-native-targets) { order: -1; grid-column: 1 / -1; }
 }
 @media(max-height: 550px) and (orientation: landscape) {
     .pet-native-console { max-height: 54dvh; padding: 8px 12px; }
+    .pet-native-layout:has(.pet-native-targets) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pet-native-actions .showdown-menu.targeting { margin-bottom: 4px; }
+    .pet-native-targets button { min-height: 58px; padding-block: 5px; }
+    .pet-native-targets img { height: 48px; }
     .pet-native-layout { grid-template-columns: 180px minmax(0, 1fr) 220px; }
     .pet-native-team .showdown-team-panel { display: grid; }
     .pet-native-team .showdown-team-panel .showdown-plate { min-height: 72px; }
@@ -155,6 +385,34 @@
 }
 @media (max-height: 550px) and (orientation: landscape) and (max-width: 520px) {
     .pet-native-console .showdown-tech-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* On a short phone, a fixed team and inspector column can squeeze the
+   technique names down to zero width. Scroll one deck with orders first. */
+@media (orientation: landscape) and (max-width: 800px) {
+    .pet-native-hud:not([data-journey-encounter], [data-wild-habitat]) {
+        .pet-native-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .pet-native-actions { grid-column: 1 / -1; order: -1; }
+        .showdown-tech-grid { max-block-size: none; }
+        .showdown-menu-label { overflow-wrap: anywhere; }
+    }
+}
+
+/* Leave room for the whole formation at orders and keep Back and both
+   target buttons together in the scrollable deck. */
+@media (orientation: portrait) and (max-height: 795px) {
+    .pet-native-hud[data-field-pairs] .pet-native-console { max-height: min(56dvh, max(178px, 100dvh - 354px)); }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+    .pet-native-hud[data-field-pairs] .pet-native-console { max-height: clamp(141px, 100dvh - 224px, 48dvh); }
+}
+@media (max-width: 374px) and (orientation: portrait), (max-width: 680px) and (orientation: landscape) {
+    .pet-native-hud .showdown-topbar .showdown-team-panel.enemy .showdown-plate-portrait {
+        width: 32px;
+        height: 40px;
+        align-self: flex-start;
+    }
+    .pet-native-hud .showdown-topbar .showdown-plate-tags { margin-inline-start: -36px; }
 }
 
 @media (max-width: 600px) and (orientation: portrait) {
@@ -206,4 +464,100 @@
     [data-journey-encounter] .showdown-tech-pill .showdown-menu-icon { width: 24px; height: 24px; }
     [data-journey-encounter] .showdown-tech-pill .showdown-menu-note { grid-area: 1 / 2; justify-self: end; }
     [data-journey-encounter] .showdown-tech-pill .showdown-menu-label { grid-column: 1 / -1; }
+}
+
+/* Ranked and sparring can supply a separate order deck. Allow the
+   round, weather or graphics row to wrap before showing the move. */
+.showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-topbar-right {
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    align-items: center;
+    max-width: 42%;
+}
+.showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-hud > .showdown-banner:not(.victory, .defeat) {
+    position: relative;
+    inset: auto;
+    flex: none;
+    align-self: center;
+    margin: 5px 0 0;
+    max-width: min(94%, 34rem);
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+    transform: none;
+    animation: showdown-fade-in .14s ease-out;
+}
+@media (max-width: 800px) and (orientation: portrait) {
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-topbar-right {
+        width: 100%;
+        max-width: 100%;
+        gap: 5px;
+    }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-round { margin-right: auto; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-topbar { flex-direction: row; align-items: start; padding: 5px 8px 0; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-topbar-right {
+        max-width: 44%;
+        min-width: 0;
+        gap: 4px;
+    }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-vs { display: none; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-team-panel { gap: 4px; min-width: 0; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-team-panel .showdown-plate {
+        width: clamp(132px, 24vw, 216px);
+        padding: 3px 5px;
+        gap: 4px;
+    }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-plate-portrait { width: 32px; height: 38px; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-plate-title { margin: 0; line-height: 1.1; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-plate-name { font-size: 11px; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-plate-body { gap: 1px; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-plate-key,
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-plate-key svg { width: 10px; height: 10px; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-plate-tags,
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-plate-meter { margin-top: 1px; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-playerbar { padding: 0 8px 4px; }
+    .showdown-takeover.pta-hud:not(.pet-native-hud) .showdown-hud > .showdown-banner:not(.victory, .defeat) {
+        margin: 3px 10px 0;
+        padding: 4px 16px;
+        align-self: flex-start;
+        max-width: 50%;
+        font-size: .85rem;
+    }
+}
+/* Keep the timer, fast-forward and concede controls together when native
+   planning switches to the external playback controls. */
+.showdown-takeover.pta-hud:is(:not(.pet-native-hud), :has(.pet-cover-orders)) .showdown-topbar-right > label {
+    margin-block: 0;
+}
+@media (max-width: 365px), (max-width: 740px) and (max-height: 540px) and (orientation: landscape) {
+    .showdown-takeover.pta-hud:is(:not(.pet-native-hud), :has(.pet-cover-orders)) .showdown-topbar-right {
+        gap: 3px;
+        & label > span[aria-hidden] { display: none; }
+        & label select { min-width: 0; max-width: 90px !important; }
+        & .showdown-round { margin-right: auto; }
+    }
+}
+/* In portrait playback let the move name wrap clear of the fighters. */
+@media (orientation: portrait) and (max-width: 600px) {
+    .showdown-takeover.pta-hud:not(.pet-native-hud) {
+        & .showdown-topbar { padding-block-start: max(4px, env(safe-area-inset-top, 0px)); gap: 4px; }
+        & .showdown-team-panel .showdown-plate {
+            padding: 3px 5px;
+            line-height: 1.1;
+        }
+        & .showdown-plate-body { gap: 1px; }
+        & .showdown-plate-title { margin-bottom: 0; }
+        & .showdown-plate-tags,
+        & .showdown-plate-meter { margin-top: 1px; }
+        & .showdown-hud > .showdown-banner:not(.victory, .defeat) {
+            margin-top: 3px;
+            padding: 3px 9px;
+            font-size: clamp(.875rem, 3.9vw, 1rem);
+            letter-spacing: .02em;
+        }
+    }
 }

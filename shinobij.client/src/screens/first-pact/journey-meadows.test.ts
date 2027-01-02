@@ -74,10 +74,10 @@ it('every local pool rolls its exact catalog identity with calibrated directiona
                     assert.ok(Object.hasOwn(scaleByName,pet.name)&&Number.isFinite(pet.scale),pet.name);
                     const file=new URL('../../assets/first-pact/journey/'+pet.sheet+'.webp',import.meta.url);
                     const {data,info}=await sharp(fileURLToPath(file)).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-                    const cell=info.width/4;
-                    assert.ok(Number.isInteger(cell)&&info.height===info.width,pet.name);
+                    const cell=96;
+                    assert.deepEqual([info.width,info.height],[8*cell,24*cell],pet.name);
                     let span=0;
-                    for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+                    for(let row=0;row<24;row++)for(let col=0;col<8;col++){
                         let left=cell,top=cell,right=-1,bottom=-1;
                         for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
                             if(data[((row*cell+y)*info.width+col*cell+x)*4+3]<24)continue;
@@ -87,7 +87,22 @@ it('every local pool rolls its exact catalog identity with calibrated directiona
                         assert.ok(right>=left&&bottom>=top,pet.name+' missing pose '+col+'/'+row);
                         span=Math.max(span,right-left+1,bottom-top+1);
                     }
-                    assert.ok(span>=.88*(cell-4)&&span<=cell,pet.name+' visible span '+span+'/'+cell);
+                    // The meadow renderer scales modern sheets by their visible
+                    // area. Measure the sprite at its requested size in whole
+                    // screen pixels, including the inset used by paintPet.
+                    const atlas={naturalWidth:info.width,naturalHeight:info.height} as HTMLImageElement;
+                    const draws:number[][]=[];
+                    const ctx={drawImage:(_image:unknown,...args:number[])=>draws.push(args)} as unknown as CanvasRenderingContext2D;
+                    paintPet(ctx,atlas,0,0,cell,0,false,0,id);
+                    assert.equal(draws.length,1,pet.name);
+                    const [,,sourceWidth,sourceHeight,,,width,height]=draws[0];
+                    assert.deepEqual([sourceWidth,sourceHeight],[cell,cell],pet.name);
+                    assert.equal(width,height,pet.name);
+                    const visible=Math.round(span*width/sourceWidth);
+                    // Rasterization can cover half a pixel beyond each edge.
+                    assert.ok(visible>=Math.round(.88*cell)&&visible<=cell+1,pet.name+' drawn span '+visible+'/'+cell);
+                    const minSource=Math.floor(.88*.93*cell);
+                    assert.ok(span>=minSource&&span<=cell,pet.name+' source span '+span+'/'+cell);
 
                     for(const asset of ['pet-models/roster/'+id+'.glb','pet-rally/'+id+'.webp']){
                         assert.ok(existsSync(new URL('../../../public/'+asset,import.meta.url)),asset);

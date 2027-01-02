@@ -11,7 +11,7 @@
  *               painted firewall), rising embers.
  *   Wind      — two counter-rotating open CONES with climbing spiral bands,
  *               orbiting debris.
- *   Earth     — real rock meshes (flat-shaded cones) tearing out of the
+ *   Earth     — real rock meshes (painted slabs) tearing out of the
  *               ground, lit by the arena lights, dust.
  *   Lightning — a procedurally jagged 3D bolt (tube core + glow) that
  *               STROBES down onto the victim, sparks.
@@ -25,29 +25,24 @@
  * flat layer: everything derives from a server event that already happened.
  */
 
-/* eslint-disable react-refresh/only-export-components -- the 3D FX layer
-   exports its spawn types and the kind-family helper alongside the components,
-   same as PetShowdownVfx; HMR granularity is irrelevant for visuals. */
 import { useEffect, useMemo, useRef } from "react";
 import { useShowdownPointGeometry } from "./use-showdown-point-geometry";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Billboard } from "@react-three/drei";
 import * as THREE from "three";
 import { setPetEffectTexture } from "../lib/pet-effect-texture";
-import type { PetWardFit } from "../lib/pet-ward-fit";
+import { stoneFragment } from "../lib/showdown-technique-geometry";
+import { petPigment } from "../lib/pet-painted-surface";
+import { createArenaAccent, type KindAccentSpawn } from "../lib/arena-move-accents";
 import { epicTexture, type SetPieceSpawn, type VfxBeat } from "./PetShowdownVfx";
 import { showdownAttackRhythm, showdownChargeEnvelope } from "../lib/pet-showdown-choreography";
 import { showdownBeatProgress } from "../lib/showdown-playback";
+import { createPetMouthTracker } from "../lib/pet-mouth-anchor";
+import { showdownActionTargetId } from "../lib/showdown-contact-vfx";
 import { makeVolumeMaterial } from "../lib/showdown-volume-shaders";
 import { warfrontEnergyMaterial } from "../lib/warfront-energy-material";
 import { makeGpuCloud, type GpuParticleMode } from "../lib/showdown-gpu-particles";
 import type { PetVisualQualityConfig } from "../lib/pet-visual-quality";
-import {
-    moveAccentFamily,
-    moveAccentVariant,
-    celestialLionTechniqueTint,
-    type MoveAccentFamily,
-} from "../lib/showdown-vfx-map";
+import { celestialLionTechniqueTint } from "../lib/showdown-vfx-map";
 
 // Shared immutable props keep every additive layer visually identical while
 // avoiding the same React prop object being emitted dozens of times.
@@ -469,21 +464,16 @@ function VortexVolume({ spawn }: { spawn: SetPieceSpawn }) {
 
 // ─── Earth: real rocks out of the ground ─────────────────────────────────────
 
-/** Jagged stone shard: a cone with seeded radial displacement — perfect cones
- *  read as paper pyramids in close-ups; broken silhouettes read as granite. */
-function rockGeometry(seed: number, r: number, h: number): THREE.ConeGeometry {
-    const g = new THREE.ConeGeometry(r, h, 6, 2);
-    const rand = seededRand(seed);
-    const posAttr = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < posAttr.count; i++) {
-        const y = posAttr.getY(i);
-        if (Math.abs(y) < h / 2 - 0.01) {
-            const k = 0.75 + rand() * 0.6;
-            posAttr.setX(i, posAttr.getX(i) * k);
-            posAttr.setZ(i, posAttr.getZ(i) * k);
-            posAttr.setY(i, y + (rand() - 0.5) * h * 0.12);
-        }
+function rockGeometry(seed: number, r: number, h: number) {
+    const g = stoneFragment(), rand = seededRand(seed);
+    const tilt = (rand() - .5) * .78, depth = .64 + .5 * rand();
+    const { position } = g.attributes;
+    for (let i = 0; i < position.count; i++) {
+        const y = position.getY(i);
+        const taper = .83 - .56 * y;
+        position.setXYZ(i, (position.getX(i) * taper + tilt * y) * r, y * h * .65, position.getZ(i) * r * taper * depth);
     }
+    g.computeVertexNormals();
     return g;
 }
 
@@ -532,11 +522,9 @@ function EruptionVolume({ spawn, slate = false }: { spawn: SetPieceSpawn; slate?
         <group ref={group} visible={false}>
             {rocks.map((r, i) => (
                 <mesh key={i} ref={(el) => { rockRefs.current[i] = el; }} geometry={geos[i]} castShadow>
-                    {/* Standard material ON PURPOSE: the arena's directional +
-                        hemisphere lights shade the facets, which is what makes
-                        the rocks read as solid from every camera. Dark granite
-                        base — pale stone read as paper in close-ups. */}
-                    <meshStandardMaterial color={slate ? "#434947" : new THREE.Color(0.42 * r.dark, 0.35 * r.dark, 0.27 * r.dark)} roughness={0.95} flatShading emissive="#8a4f16" emissiveIntensity={slate ? 0.04 : 0.22} />
+                    <meshStandardMaterial map={petPigment()} emissiveMap={petPigment()}
+                        color={slate ? "#837e78" : new THREE.Color(.93 * r.dark, .71 * r.dark, .58 * r.dark)}
+                        roughness={.95} flatShading emissive="#f3a340" emissiveIntensity={slate ? .04 : .22} />
                 </mesh>
             ))}
         </group>
@@ -770,726 +758,69 @@ export function ClimateLayer({ element, reduced, warmElements }: { element: stri
     );
 }
 
-// ─── Per-kind move accents — the MOVESET reads, not just the element ─────────
-// Normal-weight casts used to be "dash and smack" or "projectile and burst"
-// regardless of what the move DOES. Each kind family now stages its identity:
-// crush slams a ground ring, wounds slash crosses, debuffs press dark rings
-// DOWN, buffs lift bright rings UP, stuns orbit stars, pushes shove a wave.
-
-export interface KindAccentSpawn {
-    key: number;
-    kind: string;
-    moveName: string;
-    element: string;
-    weight: "light" | "normal" | "heavy";
-    delivery: "melee" | "ranged" | "self";
-    superMove: boolean;
-    x: number;
-    z: number;
-    /** Direction the cast traveled (for push/pull waves). */
-    dirX: number;
-    dirZ: number;
-    startedAt: number;
-    durationMs: number;
-    reducedMotion?: boolean;
-    /** The target's measured body; defensive wards grow to hold all of it. */
-    ward?: PetWardFit;
-}
-
-function accentT(spawn: KindAccentSpawn) {
-    const t = pieceT(spawn);
-    return spawn.reducedMotion && t >= 0 && t < 1 ? .36 : t;
-}
-
-export function kindAccentFamily(kind: string): MoveAccentFamily | null {
-    return moveAccentFamily(kind);
-}
-
-function AccentRing({ spawn, family }: { spawn: KindAccentSpawn; family: MoveAccentFamily }) {
-    const refs = useRef<Array<THREE.Mesh | null>>([]);
-    const mats = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
-    const shaftRefs = useRef<Array<THREE.Group | null>>([]);
-    const shaftMats = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
-    const variant = moveAccentVariant(spawn.moveName);
-    const up = family === 17 || family === 18 || family === 24 || family === 25 || family === 29;
-    const RINGS = family === 29 ? 2 : family === 25 ? 4 : 3;
-    // Power builds a stout cage, haste uses fewer needle-thin streaks, and
-    // weather throws a wide radial crown. Healing deliberately stays soft.
-    const SHAFTS = family === 17 ? 6 : family === 18 ? 4 : family === 25 ? 8 : 0;
-    const shaftParams = useMemo(() => {
-        const rand = seededRand((spawn.key + moveAccentVariant(spawn.moveName) * 101) * 59 + 11);
-        return Array.from({ length: SHAFTS }, () => ({
-            angle: rand() * Math.PI * 2,
-            r: 0.5 + rand() * 0.45,
-            h: 2.2 + rand() * 1.3,
-            w: 0.1 + rand() * 0.11,
-            delay: rand() * 0.16,
-        }));
-    }, [spawn.key, spawn.moveName, SHAFTS]);
-    const weightScale = (spawn.weight === "heavy" ? 1.16 : spawn.weight === "light" ? 0.9 : 1) * (spawn.superMove ? 1.2 : 1);
-    useFrame(() => {
-        const t = accentT(spawn);
-        for (let i = 0; i < RINGS; i++) {
-            const m = refs.current[i], mm = mats.current[i];
-            if (!m || !mm) continue;
-            const delay = family === 18 ? 0.08 : family === 25 ? 0.1 : 0.14;
-            const k = (t - i * delay) / (family === 25 ? 0.72 : 0.6);
-            if (t < 0 || k < 0 || k >= 1) { m.visible = false; continue; }
-            m.visible = true;
-            const y = family === 25 ? 0.1 + k * 0.45
-                : up ? 0.25 + k * (family === 18 ? 1.55 : 2.1)
-                    : 2.35 - k * (family === 15 ? 1.5 : 2.1);
-            m.position.set(spawn.x, y, spawn.z);
-            const s = family === 29 ? 0.7 + k * 1.5 : family === 25 ? 1.1 + k * 3.3
-                : family === 18 ? 0.78 + k * 1.15
-                    : up ? 1.5 - k * 0.5
-                        : family === 15 ? 1.65 - k * 0.62 : 0.9 + k * 0.7;
-            m.scale.set(s * weightScale * (1 + variant * 0.025), s * weightScale * (1 - variant * 0.018), s);
-            m.rotation.z = (variant - 1.5) * 0.16 + k * (family === 18 ? 0.8 : 0.24);
-            mm.opacity = (family === 25 ? 0.48 : 0.7) * Math.sin(Math.PI * k);
-        }
-        shaftParams.forEach((p, i) => {
-            // Position the BILLBOARD GROUP, never the mesh inside it — an
-            // offset mesh orbits when the billboard turns (the round-34 bug).
-            const g = shaftRefs.current[i], mm = shaftMats.current[i];
-            if (!g || !mm) return;
-            const k = (t - p.delay) / 0.62;
-            if (t < 0 || k < 0 || k >= 1) { g.visible = false; return; }
-            g.visible = true;
-            const rise = 1 - (1 - k) * (1 - k);
-            g.position.set(
-                spawn.x + Math.cos(p.angle) * p.r,
-                p.h * 0.5 * (0.55 + rise * 0.5),
-                spawn.z + Math.sin(p.angle) * p.r,
-            );
-            g.scale.set(1, 0.55 + rise * 0.6, 1);
-            mm.opacity = (family === 25 ? 0.48 : 0.72) * (k < 0.2 ? k / 0.2 : (1 - k) / 0.8);
-        });
-    });
-    const tint = spawn.moveName === "Cloudborne Mending" ? celestialLionTechniqueTint(spawn.moveName)!
-        : family === 29 ? "#dbfff7" : family === 24 ? "#6ee7a0"
-        : family === 17 ? "#ffe08a"
-            : family === 18 ? "#7dd3fc"
-                : family === 25 ? ELEMENT_GLOW[spawn.element] ?? "#dbeafe"
-                    : family === 15 ? "#8ea6ff" : "#b48ef0";
-    const shaftTint = family === 18 ? "#bde9ff" : family === 25 ? tint : "#ffdf8a";
-    const ringShape: [number, number, number] = family === 18 ? [0.78, 0.85, 40] : [0.78, 0.92, 40];
-    return (
-        <group>
-            {Array.from({ length: RINGS }, (_, i) => (
-                <mesh key={i} ref={(el) => { refs.current[i] = el; }} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-                    <ringGeometry args={ringShape} />
-                    <meshBasicMaterial ref={(el) => { mats.current[i] = el; }} color={tint} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-                </mesh>
-            ))}
-            {shaftParams.map((p, i) => (
-                <Billboard key={`s${i}`} ref={(el) => { shaftRefs.current[i] = el; }} visible={false} lockX lockZ>
-                    <mesh>
-                        <planeGeometry args={[p.w, p.h]} />
-                        <meshBasicMaterial ref={(el) => { shaftMats.current[i] = el; }} color={shaftTint} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-                    </mesh>
-                </Billboard>
-            ))}
-        </group>
-    );
-}
-
-function AccentSlash({ spawn, family }: { spawn: KindAccentSpawn; family: 9 | 6 }) {
-    const a = useRef<THREE.Mesh>(null);
-    const b = useRef<THREE.Mesh>(null);
-    const am = useRef<THREE.MeshBasicMaterial>(null);
-    const bm = useRef<THREE.MeshBasicMaterial>(null);
-    const variant = moveAccentVariant(spawn.moveName);
-    const glow = family === 9 ? "#ff5f68" : ELEMENT_GLOW[spawn.element] ?? "#dbeafe";
-    const weightScale = (spawn.weight === "heavy" ? 1.22 : spawn.weight === "light" ? 0.9 : 1) * (spawn.superMove ? 1.18 : 1);
-    useFrame(() => {
-        const t = accentT(spawn);
-        const show = t >= 0 && t < 1;
-        const grow = 0.7 + Math.min(1, t * 3) * 0.5;
-        const fade = t < 0.12 ? t / 0.12 : Math.max(0, (1 - t) / 0.5);
-        if (a.current && am.current) {
-            a.current.visible = show;
-            const travel = family === 6 ? Math.min(1, t * 2.2) * 0.55 : 0;
-            a.current.position.set(spawn.x + spawn.dirX * travel, 1.1, spawn.z + spawn.dirZ * travel);
-            a.current.scale.setScalar(grow * weightScale);
-            a.current.rotation.z = (family === 6 ? 0.32 : 0.58) + (variant - 1.5) * 0.13;
-            am.current.opacity = 0.85 * fade;
-        }
-        if (b.current && bm.current) {
-            b.current.visible = show;
-            const travel = family === 6 ? Math.min(1, t * 2.2) * -0.35 : 0;
-            b.current.position.set(spawn.x + spawn.dirX * travel, 1.05, spawn.z + spawn.dirZ * travel);
-            b.current.scale.setScalar(grow * 0.92 * weightScale);
-            b.current.rotation.z = (family === 6 ? -1.0 : -0.7) - (variant - 1.5) * 0.1;
-            bm.current.opacity = 0.7 * fade;
-        }
-    });
-    return (
-        <group>
-            <Billboard>
-                <mesh ref={a} visible={false}>
-                    <planeGeometry args={[family === 6 ? 2.8 : 2.3, family === 6 ? 0.11 : 0.16]} />
-                    <meshBasicMaterial ref={am} color={glow} {...ADDITIVE_MATERIAL_PROPS} />
-                </mesh>
-            </Billboard>
-            <Billboard>
-                <mesh ref={b} visible={false}>
-                    <planeGeometry args={[family === 6 ? 2.5 : 2.1, family === 6 ? 0.09 : 0.13]} />
-                    <meshBasicMaterial ref={bm} color={family === 9 ? "#ffc0c3" : "#ffffff"} {...ADDITIVE_MATERIAL_PROPS} />
-                </mesh>
-            </Billboard>
-        </group>
-    );
-}
-
-function AccentGeneric({ spawn, family }: { spawn: KindAccentSpawn; family: MoveAccentFamily }) {
-    const mesh = useRef<THREE.Mesh>(null);
-    const mat = useRef<THREE.MeshBasicMaterial>(null);
-    const pts = useRef<THREE.Points>(null);
-    const ptsMat = useRef<THREE.PointsMaterial>(null);
-    const COUNT = 10;
-    const geometry = useShowdownPointGeometry(COUNT);
-    const dot = useMemo(() => dotTexture(), []);
-    const params = useMemo(() => {
-        const rand = seededRand((spawn.key + moveAccentVariant(spawn.moveName) * 109) * 71 + 17);
-        return Array.from({ length: COUNT }, () => ({ angle: rand() * Math.PI * 2, r: 0.35 + rand() * 0.75, phase: rand() }));
-    }, [spawn.key, spawn.moveName]);
-    const glow = celestialLionTechniqueTint(spawn.moveName) ?? ELEMENT_GLOW[spawn.element] ?? "#ffe9c0";
-    const variant = moveAccentVariant(spawn.moveName);
-    const weightScale = (spawn.weight === "heavy" ? 1.18 : spawn.weight === "light" ? 0.88 : 1) * (spawn.superMove ? 1.22 : 1);
-    const accent = spawn.moveName === "Celestial Tempest: Lion's Descent" ? glow
-        : family === 3 || family === 9 ? "#ff6678"
-        : family === 7 ? "#b17cff"
-            : family === 8 ? "#ff9a55"
-                : family === 10 ? "#ffe86b"
-                    : family === 11 ? "#9de7ff"
-                        : family === 12 || family === 13 ? "#c084fc"
-                            : family === 14 || family === 23 ? "#ffcc66"
-                                : family === 15 || family === 16 ? "#a5b4fc"
-                                    : family === 20 || family === 21 || family === 26 || family === 27 ? "#8ed8ff"
-                                        : family === 22 ? "#bb8cff"
-                                            : family === 24 || family === 28 ? "#6ee7a0" : glow;
-    useFrame(() => {
-        const t = accentT(spawn);
-        const show = t >= 0 && t < 1;
-        const ease = 1 - (1 - Math.min(1, t)) * (1 - Math.min(1, t));
-        if (mesh.current && mat.current) {
-            mesh.current.visible = show;
-            if (show) {
-                if (family === 2) {
-                    mesh.current.position.set(spawn.x, 0.09, spawn.z);
-                    mesh.current.rotation.set(-Math.PI / 2, 0, 0);
-                    const s = 0.6 + ease * 2.6;
-                    mesh.current.scale.set(s * weightScale, s * weightScale, s);
-                    mat.current.opacity = 0.8 * (1 - ease);
-                } else if (family === 4 || family === 5) {
-                    // Push drives away from the victim; pull visibly implodes
-                    // back toward the attacker instead of reusing the shove.
-                    const sign = family === 5 ? -1 : 1;
-                    const d = 0.4 + ease * 2.4;
-                    mesh.current.position.set(spawn.x + spawn.dirX * d * sign, 0.75, spawn.z + spawn.dirZ * d * sign);
-                    mesh.current.rotation.set(0, Math.atan2(spawn.dirX, spawn.dirZ), 0);
-                    const sx = family === 5 ? 2.1 - ease * 1.1 : 1 + ease * 1.3;
-                    mesh.current.scale.set(sx * weightScale, (0.85 + ease * 0.5) * weightScale, 1);
-                    mat.current.opacity = 0.65 * (1 - ease);
-                } else if (family === 20 || family === 11 || family === 22) {
-                    mesh.current.position.set(spawn.x, 0.85, spawn.z);
-                    mesh.current.rotation.set(family === 11 ? t * 0.55 : 0, variant * 0.35 + t * (family === 22 ? -1.2 : 0.12), 0);
-                    const open = Math.min(1, t * 2.4);
-                    const s = family === 22 ? 1.65 - open * 0.68 : 0.84 + open * (family === 11 ? 0.62 : 0.46);
-                    mesh.current.scale.setScalar(s * weightScale);
-                    mat.current.opacity = (family === 11 ? 0.58 : family === 22 ? 0.48 : 0.4)
-                        * (t < 0.16 ? t / 0.16 : Math.max(0, (1 - t) / 0.6));
-                } else if (family === 1) {
-                    // The plain strike's shockwave: a fast ring blowing out
-                    // horizontally at the victim's chest, gone in a blink.
-                    const k = Math.min(1, t * 2.6);
-                    const ke = 1 - (1 - k) * (1 - k);
-                    mesh.current.position.set(spawn.x, 1.15, spawn.z);
-                    mesh.current.rotation.set(-Math.PI / 2, 0, 0);
-                    const s = 0.45 + ke * 2.1;
-                    mesh.current.scale.set(s * weightScale, s * weightScale, s);
-                    mat.current.opacity = 0.75 * (1 - ke);
-                } else if (family === 26 || family === 27 || family === 21) {
-                    // Slams UP into place, holds flat while the block is live,
-                    // then drops. Vertical (not a dome) so it reads as a raised
-                    // guard rather than a bubble around the body.
-                    const rise = Math.min(1, t * 5.2);
-                    const fall = t > 0.72 ? (t - 0.72) / 0.28 : 0;
-                    mesh.current.position.set(spawn.x, 0.15 + rise * 1.0 - fall * 0.55, spawn.z);
-                    mesh.current.rotation.set(0, Math.atan2(spawn.dirX, spawn.dirZ), 0);
-                    const width = family === 26 ? 2.15 : family === 21 ? 1.9 : 1.55;
-                    const height = family === 21 ? 1.45 : family === 26 ? 1.2 : 0.95;
-                    mesh.current.scale.set(width * weightScale, (0.15 + rise * height) * (1 - fall * 0.7), 1);
-                    mat.current.opacity = (family === 27 ? 0.48 : 0.62) * rise * (1 - fall);
-                } else if (family === 16) {
-                    // The snare CLAMPS: the ring contracts onto the legs and
-                    // holds a moment before releasing.
-                    const k = Math.min(1, t * 1.9);
-                    const ke = 1 - (1 - k) * (1 - k);
-                    mesh.current.position.set(spawn.x, 0.42, spawn.z);
-                    mesh.current.rotation.set(-Math.PI / 2, 0, 0);
-                    const s = 2.2 - ke * 1.45;
-                    mesh.current.scale.set(s * weightScale, s * weightScale, s);
-                    mat.current.opacity = 0.7 * (t < 0.14 ? t / 0.14 : Math.max(0, (1 - t) / 0.55));
-                } else if (family === 12 || family === 14 || family === 13 || family === 15 || family === 23) {
-                    const descend = family === 13 || family === 15;
-                    const y = family === 23 ? 1.95 : family === 14 || family === 12 ? 1.35 : 2.2 - ease * 1.35;
-                    mesh.current.position.set(spawn.x, y, spawn.z);
-                    mesh.current.rotation.set(
-                        family === 12 ? Math.PI / 2 + t * 1.4 : descend ? -Math.PI / 2 : 0,
-                        t * (family === 12 ? 5 : 1.5) + variant * 0.4,
-                        (variant - 1.5) * 0.18,
-                    );
-                    const base = family === 15 ? 1.55 - ease * 0.5 : family === 14 ? 0.65 + ease * 0.35 : 0.85 + Math.sin(Math.PI * t) * 0.35;
-                    mesh.current.scale.setScalar(base * weightScale);
-                    mat.current.opacity = (family === 23 ? 0.72 : 0.62) * (t < 0.12 ? t / 0.12 : Math.max(0, (1 - t) / 0.5));
-                } else if (family === 3 || family === 7 || family === 8 || family === 10 || family === 19 || family === 28) {
-                    const travel = family === 19 ? ease * 1.15 : 0;
-                    const y = family === 10 ? 1.7 : family === 3 ? 1.0 : 0.18;
-                    mesh.current.position.set(spawn.x + spawn.dirX * travel, y, spawn.z + spawn.dirZ * travel);
-                    mesh.current.rotation.set(family === 10 || family === 3 ? Math.PI / 2 : -Math.PI / 2, 0, variant * 0.25 + t * (family === 19 ? 2.4 : 0.6));
-                    const pulse = 0.72 + Math.sin(Math.PI * Math.min(1, t * 1.4)) * (family === 28 ? 0.4 : 0.7);
-                    mesh.current.scale.setScalar(pulse * weightScale);
-                    mat.current.opacity = (family === 28 ? 0.38 : 0.64) * (t < 0.16 ? t / 0.16 : Math.max(0, (1 - t) / 0.5));
-                } else {
-                    mesh.current.visible = false;
-                }
-            }
-        }
-        if (pts.current && ptsMat.current) {
-            const wantPts = family !== 20 && family !== 21
-                && family !== 26 && family !== 27;
-            pts.current.visible = show && wantPts && !spawn.reducedMotion;
-            if (show && wantPts) {
-                const attr = pts.current.geometry.attributes.position as THREE.BufferAttribute;
-                const pos = attr.array as Float32Array;
-                for (let i = 0; i < params.length; i++) {
-                    const p = params[i];
-                    if (family === 10 || family === 12 || family === 14 || family === 23) {
-                        const spin = family === 12 ? 5.2 : family === 10 ? 3.2 : 1.8;
-                        const a = p.angle + t * Math.PI * spin * (variant % 2 ? -1 : 1);
-                        pos[i * 3] = spawn.x + Math.cos(a) * (0.55 + p.r * 0.3);
-                        pos[i * 3 + 1] = (family === 23 ? 1.45 : 1.85) + Math.sin(t * 8 + p.phase * 6) * (family === 12 ? 0.3 : 0.08);
-                        pos[i * 3 + 2] = spawn.z + Math.sin(a) * (0.55 + p.r * 0.3);
-                    } else if (family === 3 || family === 7 || family === 8) {
-                        const cycle = (t * 1.6 + p.phase) % 1;
-                        const inward = family === 3 ? 1 - cycle * 0.7 : 1;
-                        pos[i * 3] = spawn.x + Math.cos(p.angle) * p.r * 0.7 * inward;
-                        pos[i * 3 + 1] = family === 8 ? 0.15 + cycle * 2.1 : family === 3 ? 0.25 + cycle * 1.5 : Math.max(0.1, 1.5 - cycle * 1.5);
-                        pos[i * 3 + 2] = spawn.z + Math.sin(p.angle) * p.r * 0.7 * inward;
-                    } else if (family === 1) {
-                        // Sparks thrown outward at chest height with the ring.
-                        const d = p.r * (0.25 + ease * 2.0);
-                        pos[i * 3] = spawn.x + Math.cos(p.angle) * d;
-                        pos[i * 3 + 1] = 1.05 + Math.sin(Math.min(1, t * 2) * Math.PI) * 0.45 * p.phase;
-                        pos[i * 3 + 2] = spawn.z + Math.sin(p.angle) * d;
-                    } else if (family === 16) {
-                        // Dust drawn INWARD behind the clamping ring.
-                        const d = p.r * (1.9 - ease * 1.4);
-                        pos[i * 3] = spawn.x + Math.cos(p.angle) * d;
-                        pos[i * 3 + 1] = 0.18 + Math.sin(Math.min(1, t) * Math.PI) * 0.3;
-                        pos[i * 3 + 2] = spawn.z + Math.sin(p.angle) * d;
-                    } else if (family === 11) {
-                        const a = p.angle + variant * 0.35;
-                        pos[i * 3] = spawn.x + Math.cos(a) * p.r;
-                        pos[i * 3 + 1] = 0.35 + p.phase * 1.8;
-                        pos[i * 3 + 2] = spawn.z + Math.sin(a) * p.r;
-                    } else if (family === 13 || family === 15) {
-                        const a = p.angle + t * (family === 15 ? 1.2 : 2.2);
-                        const r = p.r * (family === 15 ? 1.25 - ease * 0.45 : 0.8);
-                        pos[i * 3] = spawn.x + Math.cos(a) * r;
-                        pos[i * 3 + 1] = 1.9 - ease * (family === 15 ? 1.3 : 1.8) + p.phase * 0.25;
-                        pos[i * 3 + 2] = spawn.z + Math.sin(a) * r;
-                    } else if (family === 19) {
-                        const lag = p.phase * 1.2;
-                        pos[i * 3] = spawn.x + spawn.dirX * (ease * 1.5 - lag) + Math.cos(p.angle) * 0.16;
-                        pos[i * 3 + 1] = 0.2 + p.phase * 0.7;
-                        pos[i * 3 + 2] = spawn.z + spawn.dirZ * (ease * 1.5 - lag) + Math.sin(p.angle) * 0.16;
-                    } else if (family === 28) {
-                        const a = p.angle + t * 0.8;
-                        pos[i * 3] = spawn.x + Math.cos(a) * p.r * 0.65;
-                        pos[i * 3 + 1] = 0.15 + ((t * 0.7 + p.phase) % 1) * 1.1;
-                        pos[i * 3 + 2] = spawn.z + Math.sin(a) * p.r * 0.65;
-                    } else {
-                        const d = p.r * (0.3 + ease * 2.2);
-                        pos[i * 3] = spawn.x + Math.cos(p.angle) * d;
-                        pos[i * 3 + 1] = 0.2 + Math.sin(Math.min(1, t) * Math.PI) * 0.7 * p.phase;
-                        pos[i * 3 + 2] = spawn.z + Math.sin(p.angle) * d;
-                    }
-                }
-                attr.needsUpdate = true;
-                ptsMat.current.color.set(accent);
-                ptsMat.current.opacity = (family === 28 ? 0.48 : 0.78) * (t < 0.15 ? t / 0.15 : Math.max(0, (1 - t) / 0.4));
-            }
-        }
-    });
-    return (
-        <group>
-            <mesh ref={mesh} visible={false}>
-                {family === 11
-                    ? <octahedronGeometry args={[1.05, 1]} />
-                    : family === 20
-                    ? <sphereGeometry args={[1.15, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-                    : family === 22
-                        ? <sphereGeometry args={[1.15, 18, 12]} />
-                        : family === 4 || family === 5 || family === 21 || family === 26 || family === 27
-                        ? <planeGeometry args={[2.4, 1.3]} />
-                        : family === 12 || family === 23
-                            ? <torusGeometry args={[0.82, 0.075, 8, 40]} />
-                        : <ringGeometry args={[0.7, 0.95, 40]} />}
-                <meshBasicMaterial ref={mat} color={accent} wireframe={family === 11 || family === 22} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-            </mesh>
-            <points ref={pts} geometry={geometry} visible={false}>
-                <pointsMaterial ref={ptsMat} map={dot} size={6} {...ADDITIVE_PARTICLE_PROPS} />
-            </points>
-        </group>
-    );
-}
-
-function CelestialGaleBurst({ spawn }: { spawn: KindAccentSpawn }) {
-    const root = useRef<THREE.Group>(null);
-    const ring = useRef<THREE.MeshBasicMaterial>(null);
-    const rays = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
-    const count = spawn.reducedMotion ? 6 : 10;
+// Match the event cap in the battle director. Reuse geometry across turns,
+// including when several status effects resolve together.
+export function KindAccentFx({ spawns, layers }: { spawns: readonly KindAccentSpawn[]; layers: number }) {
+    const pool = useMemo(() => Array.from({ length: Math.max(2, 2 * layers) },
+        () => createArenaAccent(layers, petPigment())), [layers]);
+    useEffect(() => () => { for (const accent of pool) accent.dispose(); }, [pool]);
     useFrame(({ camera }) => {
-        const t = accentT(spawn);
-        const visible = t >= 0 && t < 1;
-        if (!root.current) return;
-        root.current.visible = visible;
-        if (!visible) return;
-        const rise = 1 - (1 - Math.min(1, t)) ** 2;
-        root.current.position.set(spawn.x, 1.35 + rise * .3, spawn.z);
-        root.current.quaternion.copy(camera.quaternion);
-        root.current.rotateZ(t * 2.2);
-        root.current.scale.setScalar((.7 + rise * 1.15) * (spawn.reducedMotion ? .82 : 1));
-        const opacity = Math.sin(Math.PI * t);
-        if (ring.current) ring.current.opacity = opacity * .82;
-        rays.current.forEach((material, index) => {
-            if (material) material.opacity = opacity * (index % 3 === 0 ? .75 : .52);
-        });
-    });
-    return <group ref={root} visible={false}>
-        <mesh>
-            <torusGeometry args={[.36, .045, 6, 48, Math.PI * 1.7]} />
-            <meshBasicMaterial ref={ring} color="#d4fff1" {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-        </mesh>
-        {Array.from({ length: count }, (_, index) => {
-            const angle = index * Math.PI * 2 / count;
-            return <mesh key={index} position={[Math.sin(angle) * .58, Math.cos(angle) * .58, 0]} rotation={[0, 0, angle + .55]}>
-                <planeGeometry args={[index % 3 === 0 ? .11 : .07, index % 3 === 0 ? .42 : .3]} />
-                <meshBasicMaterial ref={material => { rays.current[index] = material; }} color={index % 3 === 0 ? "#e8d9a3" : index % 2 ? "#80e7d3" : "#effff8"} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
-            </mesh>;
-        })}
-    </group>;
-}
-
-export function KindAccentFx({ spawn }: { spawn: KindAccentSpawn }) {
-    const family = moveAccentFamily(spawn.kind);
-    if (!family) return null;
-    if (spawn.moveName === "Celestial Tempest: Lion's Descent") {
-        return <><AccentGeneric spawn={spawn} family={family} /><CelestialGaleBurst spawn={spawn} /></>;
-    }
-    if (family === 20 || family === 21 || family === 26) return <AccentDefense spawn={spawn} family={family} />;
-    if (family === 9 || family === 6) return <AccentSlash spawn={spawn} family={family} />;
-    if (family === 17 || family === 18 || family === 24 || family === 25 || family === 13 || family === 15 || family === 29) {
-        return <AccentRing spawn={spawn} family={family} />;
-    }
-    return <AccentGeneric spawn={spawn} family={family} />;
-}
-
-/** Shield = curved dome, barrier = interlocking hexagonal wall, protect =
- * orbit of upright ward petals. These used to be three scaled blue rectangles. */
-function AccentDefense({ spawn, family }: { spawn: KindAccentSpawn; family: MoveAccentFamily }) {
-    const root = useRef<THREE.Group>(null);
-    const panels = useRef<Array<THREE.Group | null>>([]);
-    const count = family === 20 ? 1 : family === 21 ? 3 : 6;
-    // Drawn at one size these cut big pets off; they grow to the target's body
-    // (never below the classic size, so small pets look as they did).
-    const top = spawn.ward ? spawn.ward.base + spawn.ward.height : 0;
-    const wide = Math.max(1, (spawn.ward?.radius ?? 0) / 1.3);
-    const tall = Math.max(1, (top - .45) / 1.3);
-    const whole = Math.max(wide, top / 1.75);
-    useFrame(() => {
-        const t = pieceT(spawn), open = spawn.reducedMotion ? 1 : Math.min(1, Math.max(0, t) * 5);
-        if (!root.current) return;
-        root.current.visible = t >= 0 && t < 1;
-        const fade = Math.max(0, Math.min(1, t * 8, (1 - t) * 4));
-        panels.current.forEach((panel, i) => {
-            if (!panel) return;
-            const angle = i * Math.PI / 3 + Math.atan2(spawn.dirX, spawn.dirZ);
-            panel.position.set(family === 26 ? Math.sin(angle) * 1.15 * wide : family === 21 ? (i - 1) * .95 * whole : 0,
-                family === 20 ? .45 : family === 21 ? (1.05 + (i === 1 ? .38 : 0)) * whole : .85 * Math.max(1, top / 1.75),
-                family === 26 ? Math.cos(angle) * 1.15 * wide : 0);
-            panel.rotation.set(family === 20 ? 0 : .1, family === 26 ? angle : Math.atan2(spawn.dirX, spawn.dirZ) + (i - 1) * .35, 0);
-            const s = .7 + open * .3;
-            if (family === 20) panel.scale.set(s * wide, s * tall, s * wide);
-            else panel.scale.setScalar(s * (family === 21 ? whole : Math.max(1, top / 1.75)));
-            panel.traverse(object => { if (object instanceof THREE.Mesh) (object.material as THREE.MeshBasicMaterial).opacity = fade * (object.userData.outline ? .65 : .13); });
-        });
-    });
-    return <group ref={root} position={[spawn.x, 0, spawn.z]}>
-        {Array.from({ length: count }, (_, i) => <group key={i} ref={node => { panels.current[i] = node; }}>
-            <mesh>
-                {family === 20 ? <sphereGeometry args={[1.3, 24, 12, 0, Math.PI * 2, 0, Math.PI * .57]} /> : <circleGeometry args={[family === 26 ? .63 : .72, 6]} />}
-                <meshBasicMaterial color={celestialLionTechniqueTint(spawn.moveName) ?? ELEMENT_GLOW[spawn.element] ?? "#8ed8ff"} {...TRANSPARENT_MATERIAL_PROPS} side={THREE.DoubleSide} />
-            </mesh>
-            <mesh userData={{ outline: true }}>
-                {family === 20 ? <sphereGeometry args={[1.32, 12, 6, 0, Math.PI * 2, 0, Math.PI * .57]} /> : <ringGeometry args={[family === 26 ? .57 : .66, family === 26 ? .63 : .72, 6]} />}
-                <meshBasicMaterial color="#c5eeff" wireframe={family === 20} {...TRANSPARENT_MATERIAL_PROPS} side={THREE.DoubleSide} />
-            </mesh>
-        </group>)}
-    </group>;
-}
-
-// ─── Casting glyph — the anime tell under a channeling caster ────────────────
-
-/** Runic circle: concentric rings, radial ticks, arc dashes — drawn once. */
-function glyphTexture(): THREE.CanvasTexture {
-    return canvasTexture("cast-glyph", 256, 256, (ctx, w, h) => {
-        const cx = w / 2, cy = h / 2;
-        ctx.clearRect(0, 0, w, h);
-        ctx.strokeStyle = "rgba(255,255,255,0.9)";
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(cx, cy, 116, 0, Math.PI * 2); ctx.stroke();
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(cx, cy, 74, 0, Math.PI * 2); ctx.stroke();
-        // Radial ticks between the rings.
-        for (let i = 0; i < 24; i++) {
-            const a = (i / 24) * Math.PI * 2;
-            ctx.lineWidth = i % 3 === 0 ? 3 : 1.4;
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(a) * 80, cy + Math.sin(a) * 80);
-            ctx.lineTo(cx + Math.cos(a) * (i % 3 === 0 ? 108 : 96), cy + Math.sin(a) * (i % 3 === 0 ? 108 : 96));
-            ctx.stroke();
-        }
-        // Inner arc dashes.
-        ctx.lineWidth = 5;
-        for (let i = 0; i < 4; i++) {
-            const a0 = (i / 4) * Math.PI * 2 + 0.25;
-            ctx.beginPath(); ctx.arc(cx, cy, 56, a0, a0 + 0.9); ctx.stroke();
-        }
-        // Cardinal triangles on the outer ring.
-        for (let i = 0; i < 4; i++) {
-            const a = (i / 4) * Math.PI * 2;
-            const tx = cx + Math.cos(a) * 116, ty = cy + Math.sin(a) * 116;
-            ctx.beginPath();
-            ctx.moveTo(tx + Math.cos(a) * 10, ty + Math.sin(a) * 10);
-            ctx.lineTo(tx + Math.cos(a + 2.3) * 8, ty + Math.sin(a + 2.3) * 8);
-            ctx.lineTo(tx + Math.cos(a - 2.3) * 8, ty + Math.sin(a - 2.3) * 8);
-            ctx.closePath();
-            ctx.fillStyle = "rgba(255,255,255,0.9)";
-            ctx.fill();
+        for (let i = 0; i < pool.length; i++) {
+            const spawn = spawns[i], accent = pool[i];
+            if (spawn) accent.draw(spawn, pieceT(spawn), camera.position);
+            else accent.clear();
         }
     });
+    return <>{pool.map(({ mesh }) => <primitive object={mesh} key={mesh.uuid} dispose={null} />)}</>;
 }
 
-/** Element-tinted rotating casting circle under the caster while a ranged
- *  move channels (beat start → strike). Reads the beat each frame like
- *  BeatDrivenVfx; rotation keys off the beat clock so replays match. */
-export function CastGlyphFx({ beatRef, posRef, reduced = false }: {
+/** First light at the posed socket. A short glint peaks at release.
+ * Leave the silhouette and the paving clear for the elemental gesture. */
+export function CastLightFx({ beatRef, posRef, reduced }: {
     beatRef: React.MutableRefObject<VfxBeat>;
     posRef: React.MutableRefObject<ReadonlyMap<string, readonly [number, number, number]>>;
-    reduced?: boolean;
+    reduced: boolean;
 }) {
-    const inner = useRef<THREE.Mesh>(null);
-    const outer = useRef<THREE.Mesh>(null);
-    const innerMat = useRef<THREE.MeshBasicMaterial>(null);
-    const outerMat = useRef<THREE.MeshBasicMaterial>(null);
-    const tex = useMemo(() => glyphTexture(), []);
-    useFrame(() => {
-        const beat = beatRef.current;
-        const ev = beat.event?.t === "action" ? beat.event : null;
-        const active = !!ev && ev.t === "action" && ev.delivery === "ranged"
-            && ev.moveKind !== "guard" && ev.moveKind !== "rest" && !!ev.actorId;
-        let frac = 0;
-        let pos: readonly [number, number, number] | undefined;
-        if (active) {
-            frac = showdownBeatProgress(beat, performance.now());
-            pos = posRef.current.get(ev!.actorId!);
-        }
-        const env = active && ev ? showdownChargeEnvelope(frac, showdownAttackRhythm({ weight: ev.weight, superMove: ev.super, delivery: ev.delivery })) : 0;
-        const show = active && !!pos && env > 0;
-        const scale = (ev?.super ? 2.9 : 2.05) * (0.85 + Math.min(1, frac * 2) * 0.15);
-        const tint = celestialLionTechniqueTint(ev?.moveName ?? "") ?? ELEMENT_GLOW[ev?.element ?? ""] ?? "#ffe9c0";
-        if (inner.current && innerMat.current) {
-            inner.current.visible = show;
-            if (show && pos) {
-                inner.current.position.set(pos[0], 0.1, pos[2]);
-                inner.current.rotation.z = reduced ? 0 : frac * Math.PI * 1.2;
-                inner.current.scale.set(scale, scale, scale);
-                innerMat.current.opacity = 0.58 * env;
-                innerMat.current.color.set(tint);
-            }
-        }
-        if (outer.current && outerMat.current) {
-            outer.current.visible = show && !reduced && !!ev?.super;
-            if (show && pos) {
-                outer.current.position.set(pos[0], 0.12, pos[2]);
-                outer.current.rotation.z = -frac * Math.PI * 1.6;
-                const s = scale * 1.28;
-                outer.current.scale.set(s, s, s);
-                outerMat.current.opacity = 0.4 * env;
-                outerMat.current.color.set(tint);
-            }
-        }
+    const glow = useRef<THREE.Sprite>(null), glint = useRef<THREE.Sprite>(null);
+    const emit = useMemo(() => createPetMouthTracker(), []);
+    const soft = useMemo(() => dotTexture(), []);
+    useFrame(({ scene }) => {
+        const beat = beatRef.current, ev = beat.event, light = glow.current, tip = glint.current;
+        if (!light || !tip) return;
+        light.visible = tip.visible = false;
+        if (ev?.t !== "action" || (ev.delivery !== "melee" && ev.delivery !== "ranged")
+            || ev.moveKind === "rest" || ev.moveKind === "guard") return;
+        const melee = ev.delivery === "melee";
+        const t = showdownBeatProgress(beat, performance.now());
+        const charge = showdownChargeEnvelope(t, showdownAttackRhythm({ weight: ev.weight, superMove: ev.super,
+            delivery: ev.delivery, moveKind: ev.moveKind }), melee);
+        if (charge <= 0) return;
+        const actor = posRef.current.get(ev.actorId), victim = showdownActionTargetId(ev);
+        if (!actor) return;
+        const aim = (victim ? posRef.current.get(victim) : undefined) ?? actor;
+        const x = aim[0] - actor[0], z = aim[2] - actor[2];
+        const source = emit(scene, ev.actorId, beat.startedAt, x, z, ev);
+        if (!source) return;
+        const size = (melee ? .48 : ev.super ? 1.42 : .87) * (.36 + .64 * charge);
+        const reach = .08 * size / (Math.hypot(x, z) || 1);
+        light.visible = true;
+        light.position.set(source.x + reach * x, source.y, source.z + reach * z);
+        light.scale.setScalar(size);
+        light.material.color.set(celestialLionTechniqueTint(ev.moveName) ?? ELEMENT_GLOW[ev.element] ?? "#ffe9c0");
+        light.material.opacity = charge * (reduced ? .41 : .66);
+        tip.visible = !reduced && !melee;
+        tip.position.copy(light.position);
+        tip.scale.set(size * (.18 + charge ** 5), size * .115, 1);
+        tip.material.opacity = .92 * charge ** 2;
     });
-    return (
-        <group>
-            <mesh ref={inner} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-                <planeGeometry args={[1, 1]} />
-                <meshBasicMaterial ref={innerMat} map={tex} {...ADDITIVE_MATERIAL_PROPS} />
-            </mesh>
-            <mesh ref={outer} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-                <planeGeometry args={[1, 1]} />
-                <meshBasicMaterial ref={outerMat} map={tex} {...ADDITIVE_MATERIAL_PROPS} />
-            </mesh>
-        </group>
-    );
+    return <>
+        <sprite ref={glow} visible={false}><spriteMaterial map={soft} {...ADDITIVE_MATERIAL_PROPS} /></sprite>
+        <sprite ref={glint} visible={false}><spriteMaterial map={soft} {...ADDITIVE_MATERIAL_PROPS} /></sprite>
+    </>;
 }
 
-// ─── Charge orb — the Gardevoir moment ───────────────────────────────────────
-// During a ranged channel the caster HOLDS its power: a glowing element orb
-// with two counter-rotating rings and orbiting sparkles at chest height,
-// swelling toward the release. (The floor glyph spins below; the stage lights
-// dim around it — three layers of the same reference frame.)
-
-export function ChargeOrbFx({ beatRef, posRef, onSun, quality, reduced = false }: {
-    beatRef: React.MutableRefObject<VfxBeat>;
-    posRef: React.MutableRefObject<ReadonlyMap<string, readonly [number, number, number]>>;
-    quality: PetVisualQualityConfig;
-    reduced?: boolean;
-    /** Hands the orb's core mesh up as the god-ray sun. */
-    onSun?: (mesh: THREE.Mesh | null) => void;
-}) {
-    const sunMesh = useRef<THREE.Mesh | null>(null);
-    const core = useRef<THREE.Mesh>(null);
-    const coreMat = useRef<THREE.MeshBasicMaterial>(null);
-    const glowRef = useRef<THREE.Mesh>(null);
-    const glowMat = useRef<THREE.MeshBasicMaterial>(null);
-    const ringA = useRef<THREE.Mesh>(null);
-    const ringB = useRef<THREE.Mesh>(null);
-    const ringAMat = useRef<THREE.MeshBasicMaterial>(null);
-    const ringBMat = useRef<THREE.MeshBasicMaterial>(null);
-    const pts = useRef<THREE.Points>(null);
-    const ptsMat = useRef<THREE.PointsMaterial>(null);
-    const COUNT = 14;
-    const geometry = useShowdownPointGeometry(COUNT);
-    const dot = useMemo(() => dotTexture(), []);
-    const params = useMemo(() => {
-        const rand = seededRand(97);
-        return Array.from({ length: COUNT }, () => ({ angle: rand() * Math.PI * 2, tilt: (rand() - 0.5) * 1.6, r: 0.55 + rand() * 0.5, speed: 0.6 + rand() * 0.9 }));
-    }, []);
-    useFrame(({ camera }) => {
-        const beat = beatRef.current;
-        const ev = beat.event?.t === "action" ? beat.event : null;
-        const active = !!ev && ev.t === "action" && ev.delivery === "ranged"
-            && ev.moveKind !== "guard" && ev.moveKind !== "rest" && !!ev.actorId;
-        let frac = 0;
-        let pos: readonly [number, number, number] | undefined;
-        if (active) {
-            frac = showdownBeatProgress(beat, performance.now());
-            pos = posRef.current.get(ev!.actorId!);
-        }
-        const env = active && ev ? showdownChargeEnvelope(frac, showdownAttackRhythm({ weight: ev.weight, superMove: ev.super, delivery: ev.delivery })) : 0;
-        const show = active && !!pos && env > 0;
-        // The orb SWELLS toward the release.
-        const charge = env;
-        const base = (ev?.super ? 0.34 : 0.22) * (0.55 + charge * 0.75);
-        const tint = celestialLionTechniqueTint(ev?.moveName ?? "") ?? ELEMENT_GLOW[ev?.element ?? ""] ?? "#ffe9c0";
-        const y = 1.25;
-        const set = (m: THREE.Mesh | null, mm: THREE.MeshBasicMaterial | null, s: number, o: number) => {
-            if (!m || !mm) return;
-            m.visible = show;
-            if (show && pos) {
-                m.position.set(pos[0], y, pos[2]);
-                m.scale.setScalar(s);
-                mm.opacity = o * env;
-                mm.color.set(tint);
-            }
-        };
-        const pulse = reduced ? 1 : 1 + Math.sin(frac * 26) * 0.04 * charge;
-        set(core.current, coreMat.current, base * pulse, 0.95);
-        set(glowRef.current, glowMat.current, base * 4.0 * pulse, 0.48);
-        glowRef.current?.quaternion.copy(camera.quaternion);
-        // The god-ray sun rides the orb's core: real size while channeling so
-        // rays stream through the dimmed arena, ~zero otherwise (a zero-scale
-        // sun emits nothing and the pass idles).
-        if (sunMesh.current) {
-            if (show && pos) {
-                sunMesh.current.position.set(pos[0], y, pos[2]);
-                sunMesh.current.scale.setScalar(base * 0.7 * pulse);
-                (sunMesh.current.material as THREE.MeshBasicMaterial).color.set(tint);
-            } else {
-                sunMesh.current.scale.setScalar(0.0001);
-            }
-        }
-        if (ringA.current && ringAMat.current) {
-            set(ringA.current, ringAMat.current, base * 3.4, 0.75);
-            ringA.current.rotation.set(0.5, frac * Math.PI * 3.2, 0.2);
-            ringA.current.visible = show && !reduced;
-        }
-        if (ringB.current && ringBMat.current) {
-            set(ringB.current, ringBMat.current, base * 4.3, 0.5);
-            ringB.current.rotation.set(-0.4, -frac * Math.PI * 2.3, 0.5);
-            ringB.current.visible = show && !reduced && !!ev?.super;
-        }
-        if (pts.current && ptsMat.current) {
-            pts.current.visible = show && !reduced;
-            if (show && pos) {
-                const attr = pts.current.geometry.attributes.position as THREE.BufferAttribute;
-                const arr = attr.array as Float32Array;
-                for (let i = 0; i < params.length; i++) {
-                    const p = params[i];
-                    // Sparkles SPIRAL IN as the charge builds.
-                    const a = p.angle + frac * Math.PI * 4 * p.speed;
-                    const r = p.r * (1.35 - charge * 0.75) * (base / 0.22);
-                    arr[i * 3] = pos[0] + Math.cos(a) * r;
-                    arr[i * 3 + 1] = y + Math.sin(a * 0.7 + p.tilt) * r * 0.55;
-                    arr[i * 3 + 2] = pos[2] + Math.sin(a) * r;
-                }
-                attr.needsUpdate = true;
-                pts.current.geometry.setDrawRange(0, Math.min(COUNT, quality.impactSparks + 2));
-                ptsMat.current.color.set(tint);
-                ptsMat.current.opacity = 0.9 * env;
-            }
-        }
-    });
-    return (
-        <group>
-            {/* The god-ray sun: a small solid core the post pass streams rays
-                from. Scaled to ~0 outside channels. */}
-            <mesh ref={(el) => { sunMesh.current = el; onSun?.(el); }} scale={0.0001}>
-                <sphereGeometry args={[0.22, 14, 10]} />
-                <meshBasicMaterial color="#ffffff" toneMapped={false} />
-            </mesh>
-            <mesh ref={core} visible={false}>
-                <sphereGeometry args={[1, 18, 14]} />
-                <meshBasicMaterial ref={coreMat} {...ADDITIVE_MATERIAL_PROPS} />
-            </mesh>
-            <mesh ref={glowRef} visible={false}>
-                <planeGeometry args={[1, 1]} />
-                <meshBasicMaterial ref={glowMat} map={dot} {...ADDITIVE_MATERIAL_PROPS} />
-            </mesh>
-            <mesh ref={ringA} visible={false}>
-                <torusGeometry args={[1, 0.035, 8, 48]} />
-                <meshBasicMaterial ref={ringAMat} {...ADDITIVE_MATERIAL_PROPS} />
-            </mesh>
-            <mesh ref={ringB} visible={false}>
-                <torusGeometry args={[1, 0.022, 8, 48]} />
-                <meshBasicMaterial ref={ringBMat} {...ADDITIVE_MATERIAL_PROPS} />
-            </mesh>
-            <points ref={pts} geometry={geometry} visible={false}>
-                <pointsMaterial ref={ptsMat} map={dot} size={5} {...ADDITIVE_PARTICLE_PROPS} />
-            </points>
-        </group>
-    );
-}
-
-// ─── Impact streak-through — the hit crosses the FRAME ───────────────────────
-// Champions impacts throw long thin element streaks that slice past the victim
-// across the whole shot (the Ursaluna fire hit). Five long quads radiating
-// from the contact point at seeded angles, plus a filled ground glow disc.
+// Radial sparks for ranged impacts. Each tapered point follows its
+// travel direction as it leaves the surface.
 
 export interface StreakBurstSpawn {
     key: number;
@@ -1512,7 +843,7 @@ export function StreakBurstFx({ spawn, budget }: { spawn: StreakBurstSpawn; budg
         return Array.from({ length: COUNT }, () => ({
             yaw: rand() * Math.PI * 2,
             pitch: (rand() - 0.5) * 0.7,
-            len: 5 + rand() * (spawn.heavy ? 7 : 4),
+            len: 1.32 + rand() * (spawn.heavy ? 2.2 : 1.43),
             delay: rand() * 0.12,
             w: 0.08 + rand() * 0.1,
         }));
@@ -1527,16 +858,16 @@ export function StreakBurstFx({ spawn, budget }: { spawn: StreakBurstSpawn; budg
             if (t < 0 || k < 0 || k >= 1) { m.visible = false; return; }
             m.visible = true;
             const ease = 1 - (1 - k) * (1 - k);
-            // The streak SHOOTS outward through the frame from the contact.
-            const d = 0.5 + ease * p.len * 0.55;
+            // Fade the point at both ends of its path.
+            const d = 0.36 + ease * p.len * .72;
             m.position.set(
                 spawn.x + Math.cos(p.yaw) * d,
-                1.15 + Math.sin(p.pitch) * d * 0.5,
+                1.15 + Math.tan(p.pitch) * d,
                 spawn.z + Math.sin(p.yaw) * d,
             );
-            m.rotation.set(0, -p.yaw + Math.PI / 2, p.pitch * 0.8);
-            m.scale.set(0.6 + ease * p.len, 1, 1);
-            mm.opacity = 0.9 * (1 - ease);
+            m.rotation.set(0, -p.yaw, p.pitch, "YXZ");
+            m.scale.set(0.28 + ease * p.len, p.w, p.w * .5);
+            mm.opacity = Math.min(1, k * 14) * (1 - ease);
         });
         if (disc.current && discMat.current) {
             const show = t >= 0 && t < 0.6;
@@ -1544,17 +875,17 @@ export function StreakBurstFx({ spawn, budget }: { spawn: StreakBurstSpawn; budg
             if (show) {
                 const ease = 1 - (1 - t / 0.6) * (1 - t / 0.6);
                 disc.current.position.set(spawn.x, 0.08, spawn.z);
-                const s = 1 + ease * (spawn.heavy ? 2.6 : 1.6);
+                const s = .6 + ease * (spawn.heavy ? 1.7 : 1.2);
                 disc.current.scale.set(s, s, s);
-                discMat.current.opacity = 0.55 * (1 - ease);
+                discMat.current.opacity = 0.34 * (1 - ease);
             }
         }
     });
     return (
         <group>
-            {params.map((p, i) => (
+            {params.map((_, i) => (
                 <mesh key={i} ref={(el) => { refs.current[i] = el; }} visible={false}>
-                    <planeGeometry args={[1, p.w]} />
+                    <octahedronGeometry args={[.5, 0]} />
                     <meshBasicMaterial ref={(el) => { mats.current[i] = el; }} color={glow} {...ADDITIVE_MATERIAL_PROPS} side={THREE.DoubleSide} />
                 </mesh>
             ))}
@@ -1569,45 +900,55 @@ export function StreakBurstFx({ spawn, budget }: { spawn: StreakBurstSpawn; budg
 // ─── Debris chunks — physical rubble for crushes and heavy contact ───────────
 
 export function DebrisFx({ spawn, budget }: { spawn: StreakBurstSpawn; budget: number }) {
-    const refs = useRef<Array<THREE.Mesh | null>>([]);
-    const COUNT = Math.max(1, Math.min(spawn.heavy ? 7 : 5, budget));
+    const fragments = useRef<THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>(null);
+    const count = Math.max(1, Math.min(spawn.heavy ? 7 : 5, budget));
     const params = useMemo(() => {
         const rand = seededRand(spawn.key * 101 + 41);
-        return Array.from({ length: COUNT }, () => ({
-            angle: rand() * Math.PI * 2,
-            v: 1.6 + rand() * 2.6,
-            up: 2.2 + rand() * 2.4,
-            size: 0.09 + rand() * 0.15,
-            spinX: (rand() - 0.5) * 9,
-            spinZ: (rand() - 0.5) * 9,
-            shade: 0.75 + rand() * 0.4,
+        const orientation = rand() * Math.PI * 2;
+        return Array.from({ length: count }, (_, index) => ({
+            angle: orientation + index * 2.4 + .24 * rand(),
+            speed: 1.4 + rand() * 1.95,
+            up: 2.1 + rand() * 2.2,
+            size: .066 + rand() * .121,
+            width: .66 + rand() * .77,
+            depth: .45 + rand() * .69,
+            spinX: (rand() - .5) * 13,
+            spinZ: (rand() - .5) * 12,
         }));
-    }, [spawn.key, COUNT]);
+    }, [spawn.key, count]);
+    const stone = useMemo(() => stoneFragment(), []);
+    const pose = useMemo(() => new THREE.Object3D(), []);
+    useEffect(() => () => stone.dispose(), [stone]);
     useFrame(() => {
+        const mesh = fragments.current;
+        if (!mesh) return;
         const t = pieceT(spawn);
+        mesh.visible = t >= 0 && t < 1;
+        if (!mesh.visible) return;
+        const k = t * 1.15;
         params.forEach((p, i) => {
-            const m = refs.current[i];
-            if (!m) return;
-            if (t < 0 || t >= 1) { m.visible = false; return; }
-            m.visible = true;
-            const k = Math.min(1, t * 1.15);
-            const d = p.v * k;
-            const y = Math.max(p.size * 0.5, 0.35 + p.up * k - 5.8 * k * k);
-            m.position.set(spawn.x + Math.cos(p.angle) * d, y, spawn.z + Math.sin(p.angle) * d);
-            m.rotation.set(p.spinX * k, p.angle, p.spinZ * k);
-            const mat = m.material as THREE.MeshStandardMaterial;
-            mat.opacity = t > 0.75 ? (1 - t) / 0.25 : 1;
+            // The half-height at landing is the floor. Stop horizontal
+            // travel and spin there so light flakes settle first.
+            const flight = (p.up + Math.sqrt(p.up * p.up + 4 * 5.8 * .22)) / 11.6;
+            const age = Math.min(flight, k);
+            const d = p.speed * age;
+            const size = p.size * (1 - THREE.MathUtils.smoothstep(t, .65, 1));
+            const y = size * .6 + .22 + p.up * age - 5.8 * age * age;
+            pose.position.set(spawn.x + Math.cos(p.angle) * d, y, spawn.z + Math.sin(p.angle) * d);
+            pose.rotation.set(p.spinX * age, p.angle, p.spinZ * age);
+            pose.scale.set(size * p.width, size, size * p.depth);
+            pose.updateMatrix();
+            mesh.setMatrixAt(i, pose.matrix);
         });
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.material.emissiveIntensity = .12 + .82 * (1 - t) ** 4;
+        mesh.material.opacity = 1 - THREE.MathUtils.smoothstep(t, .72, 1);
     });
     return (
-        <group>
-            {params.map((p, i) => (
-                <mesh key={i} ref={(el) => { refs.current[i] = el; }} visible={false} castShadow>
-                    <dodecahedronGeometry args={[p.size, 0]} />
-                    <meshStandardMaterial color={new THREE.Color(0.32 * p.shade, 0.27 * p.shade, 0.21 * p.shade)} roughness={0.95} flatShading transparent opacity={1} />
-                </mesh>
-            ))}
-        </group>
+        <instancedMesh ref={fragments} args={[stone, undefined, count]} visible={false} frustumCulled={false} castShadow>
+            <meshStandardMaterial map={petPigment()} color="#e5bc92" emissiveMap={petPigment()} emissive="#fa9d35"
+                roughness={.91} flatShading transparent />
+        </instancedMesh>
     );
 }
 
@@ -1622,75 +963,82 @@ export interface BattleScar {
     z: number;
     element: string;
     bornAt: number;
+    major?: boolean;
 }
 
-const SCAR_RIM: Record<string, string> = {
-    Fire: "rgba(255,120,50,0.5)",
-    Water: "rgba(120,200,255,0.42)",
-    Wind: "rgba(160,240,200,0.4)",
-    Earth: "rgba(220,170,100,0.48)",
-    Lightning: "rgba(190,210,255,0.5)",
+const stains: Record<string, readonly [string, number, number]> = {
+    Fire: ["lava", 0, 17], Water: ["water", 1, 9], Earth: ["earth", 2, 22],
+    Wind: ["wind", 3, 3.3], Lightning: ["storm", 4, 2.4],
 };
 
-/** Ragged dark blotch with a faint element-colored rim — drawn once per
- *  element and cached. */
-function scarTexture(element: string): THREE.CanvasTexture {
-    return canvasTexture(`scar-${element}`, 128, 128, (ctx, w, h) => {
-        const rand = seededRand(element.length * 97 + 13);
-        const cx = w / 2, cy = h / 2;
-        // Ragged char blotch: many overlapping dark arcs of varying radius.
-        for (let i = 0; i < 46; i++) {
-            const a = rand() * Math.PI * 2;
-            const d = rand() * rand() * w * 0.3;
-            const r = 6 + rand() * 20;
-            ctx.fillStyle = `rgba(16,11,9,${0.1 + rand() * 0.16})`;
-            ctx.beginPath();
-            ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, r, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        // Radial cracks.
-        ctx.strokeStyle = "rgba(10,7,6,0.5)";
-        for (let i = 0; i < 7; i++) {
-            const a = rand() * Math.PI * 2;
-            ctx.lineWidth = 1 + rand() * 1.6;
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6);
-            ctx.lineTo(cx + Math.cos(a + (rand() - 0.5) * 0.5) * (26 + rand() * 30), cy + Math.sin(a + (rand() - 0.5) * 0.5) * (26 + rand() * 30));
-            ctx.stroke();
-        }
-        // Element rim glow.
-        const rim = ctx.createRadialGradient(cx, cy, w * 0.16, cx, cy, w * 0.42);
-        rim.addColorStop(0, "rgba(0,0,0,0)");
-        rim.addColorStop(0.75, SCAR_RIM[element] ?? "rgba(255,255,255,0.3)");
-        rim.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = rim;
-        ctx.beginPath();
-        ctx.arc(cx, cy, w * 0.45, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalCompositeOperation = "source-over";
-    });
-}
+// Animate the actual painted fracture, pool or swirl in surface coordinates.
+// On a second hit the newest paint replaces the previous layer at that point.
+const scarFragment = `uniform sampler2D groundPaint;
+uniform float kind,age,envelope;
+varying vec2 coord;
+void main(){
+    vec2 p = coord-.5;
+    float r=length(p)*2.;
+    float warm=1.-smoothstep(.18,1.6,age);
+    float alpha=1.;
+    if(kind==1.){
+        p*=1.+.03*sin(32.*r-9.*age)*(.4+warm);
+    } else if(kind==3.){
+        float phase=(1.-r)*min(1.7,age*1.7);
+        p=mat2(cos(phase),sin(phase),-sin(phase),cos(phase))*p;
+    }
+    vec4 ink=texture2D(groundPaint,p+.5);
+    if(kind==0.) {
+        // The cracks cool faster than the charred stone.
+        ink.rgb*=vec3(.39,.33,.34)+warm*vec3(1.47,.91,.43);
+    } else if(kind==1.) {
+        ink.rgb*=mix(vec3(.08,.31,.43),vec3(.45,.89,1.),warm);
+        ink.rgb+=.31*pow(max(0.,sin(35.*r-age*8.)),8.)*(.1+warm);
+        alpha=.65;
+    } else if(kind==2.) {
+        ink.rgb*=.49+.58*warm;
+    } else if(kind==3.) {
+        alpha=.77;
+    } else {
+        // Reveal the branches outwards, then let the current run down them.
+        float charge=sin(16.*r-16.*age+2.*sin(16.*p.y));
+        alpha=(1.-smoothstep(age*2.9,age*2.9+.11,r))*(.73+.27*charge);
+        ink.rgb=ink.rgb*2.1+vec3(.33,.23,.71);
+    }
+    gl_FragColor=vec4(ink.rgb,ink.a*alpha*envelope*(1.-smoothstep(.79,1.,r)));
+    #include <colorspace_fragment>
+}`;
 
 function ScarDecal({ scar }: { scar: BattleScar }) {
-    const mesh = useRef<THREE.Mesh>(null);
-    const mat = useRef<THREE.MeshBasicMaterial>(null);
-    const tex = useMemo(() => scarTexture(scar.element), [scar.element]);
-    const rand = useMemo(() => seededRand(scar.key * 61 + 3), [scar.key]);
-    const spin = useMemo(() => rand() * Math.PI * 2, [rand]);
-    const size = useMemo(() => 2.2 + rand() * 1.4, [rand]);
+    const mesh = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null);
+    const [tile, kind, length] = stains[scar.element] ?? stains.Earth;
+    const uniforms = useMemo(() => ({
+        groundPaint: { value: epicTexture("floor-" + tile) }, kind: { value: kind },
+        age: { value: 0 }, envelope: { value: 0 },
+    }), [tile, kind]);
+    const duration = scar.major ? length * 1.78 : length;
+    const spin = (scar.key * 2.39996) % (Math.PI * 2);
+    const size = (scar.major ? 3.64 : 2.74) * (kind === 4 ? 1.4 : 1);
     useFrame(() => {
-        if (!mesh.current || !mat.current) return;
-        const age = (performance.now() - scar.bornAt) / 1000;
-        // Fade in with the strike, hold, then bleach out over ~100s.
-        const env = age < 0.4 ? age / 0.4 : Math.max(0, 1 - (age - 0.4) / 100);
-        mesh.current.visible = env > 0.01;
-        mat.current.opacity = 0.46 * env;
+        const surface = mesh.current;
+        if (!surface) return;
+        const age = Math.max(0, performance.now() - scar.bornAt) / 1000;
+        const paint = surface.material.uniforms;
+        surface.visible = age < duration && !!paint.groundPaint.value?.image;
+        if (!surface.visible) return;
+        paint.age.value = age;
+        paint.envelope.value = THREE.MathUtils.smoothstep(age, 0, .15)
+            * (1 - THREE.MathUtils.smoothstep(age, duration * .36, duration)) * (scar.major ? .93 : .79);
+        const ease = THREE.MathUtils.smoothstep(age, 0, kind === 1 || kind === 3 ? .71 : .26);
+        surface.scale.setScalar(.62 + ease * .38);
+        if (kind === 3) surface.rotation.z = spin + 2.75 * Math.log1p(age * 2);
     });
     return (
-        <mesh ref={mesh} rotation={[-Math.PI / 2, 0, spin]} position={[scar.x, 0.045, scar.z]} visible={false}>
+        <mesh ref={mesh} rotation={[-Math.PI / 2, 0, spin]} position={[scar.x, .036, scar.z]} visible={false}>
             <planeGeometry args={[size, size]} />
-            <meshBasicMaterial ref={mat} map={tex} {...TRANSPARENT_MATERIAL_PROPS} />
+            <shaderMaterial uniforms={uniforms} transparent depthWrite={false} toneMapped={false}
+                vertexShader="varying vec2 coord;void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}"
+                fragmentShader={scarFragment} />
         </mesh>
     );
 }

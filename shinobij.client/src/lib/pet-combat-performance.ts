@@ -56,6 +56,14 @@ export function advanceCombatBodyYaw(
     return currentYaw + clamp(error, -frameBudget, frameBudget);
 }
 
+/** The replay supplies the intended bearing throughout a crossing. Keep
+ * each print in place at takeoff and touchdown. If frames were missed,
+ * finish the remaining angle in the next flight or with a planted turn. */
+export function crossingBodyYaw(yaw: number, goal: number, strides: number, dt: number, rate: number, limit: number) {
+    const phase = strides % 1;
+    return phase <= .11 || phase >= .89 ? yaw : advanceCombatBodyYaw(yaw, goal, dt, rate, limit);
+}
+
 /** Exact world-space heading from one combatant to another. Keep this as the
  * single target-facing source; PetModel3D already owns the visual turn easing,
  * so smoothing the vector before it reaches the model can leave a planted pet
@@ -82,14 +90,36 @@ export function resolveCombatBodyYaw(faceX: number, faceZ: number, yawOffset = 0
     return Math.atan2(faceX, faceZ) + yawOffset;
 }
 
+const IMPACT_POSE = .54;
+
+/** During the last stride, open the wings and drive the shoulders while
+ * the running take still carries the feet. The mixer eases this weight.
+ * The damage frame must already be fully planted when hit-stop begins. */
+export function petDashLanding(progress: number, continuous = false) {
+    // A fitted stride already owns the launch and landing, and a coil
+    // must stay curled. A second run cycle would move the planted feet.
+    if (continuous) return { start: ATTACK_WINDOWS.windup!.end, end: IMPACT_POSE, blend: 1 };
+    if (progress <= .23) return null;
+    return { start: ATTACK_WINDOWS.windup!.end, end: IMPACT_POSE, blend: clamp((progress - .23) / .68, 0, 1) };
+}
+
+/** Hold the defender's exact pose during hit-stop. As the impact clock
+ * resumes, blend into the flinch before the head reaches its recoil peak. */
+export function petReactionWindow(progress: number | undefined) {
+    return progress === undefined ? null : { start: 0, end: 1, blend: clamp(progress / .12, 0, 1) };
+}
+
 /** The generated attack take is one clip, but combat presents it as three
  * authored phases. Holding each phase at its boundary prevents anticipation
  * from reaching the clip's final raised-paw pose before contact occurs. */
-export function attackClipWindow(motion: PetCombatMotion, atContact = false): AttackClipWindow | null {
+export function attackClipWindow(motion: PetCombatMotion, atContact = false, plantedStrike = false): AttackClipWindow | null {
+    // With no dash between the two phases, carry the load through the
+    // full extension instead of cutting twenty percent of the swing.
+    if (plantedStrike && motion === "windup") return { start: 0, end: IMPACT_POSE };
     // Showdown enters "strike" on the damage frame, after its travelling dash.
     // The banks reach their body extension around 54%; 34% is still the swing's
     // start and would freeze a windup in front of a fully resolved impact.
-    if (atContact && motion === "strike") return { start: 0.54, end: 0.74 };
+    if (atContact && motion === "strike") return { start: IMPACT_POSE, end: 0.74 };
     return ATTACK_WINDOWS[motion] ?? null;
 }
 

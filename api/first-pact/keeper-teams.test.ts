@@ -54,8 +54,8 @@ test('the full teams come out in the written order at the written levels', () =>
         'lanternwood-keeper': ['Blaze Caracal 24', 'Ember Ocelot 24', 'Scoria Mongoose 24', 'Shrine Salamander 24', 'Cinder Weasel 25', 'Ember Phoenix 27'],
         'reedglass-keeper': ['Thunder Raiju 42', 'Steel Beetle 39', 'Surge Stoat 39', 'Glass Serpent 39', 'Static Meerkat 40', 'Thorn Stag 40'],
         'embervault-keeper': ['Granite Wombat 54', 'Terra Porcupine 54', 'Stoneback Tapir 54', 'Quartz Aardvark 54', 'Bamboo Ape 55', 'Granite Gargoyle 57'],
-        'saltwake-keeper': ['Frost Hare 69', 'Tidal Mink 69', 'Azure Toad 69', 'Coral Serval 69', 'Arc Buzzard 70', 'Abyss Kraken 72'],
-        'skyweir-keeper': ['Zephyr Osprey 84', 'Pearl Crane 84', 'Gust Tern 84', 'Drift Albatross 84', 'Frostbite Cub 85', 'Storm Roc 87'],
+        'saltwake-keeper': ['Frost Hare 69', 'Tidal Mink 69', 'Coral Serval 69', 'Azure Toad 69', 'Frostbite Cub 70', 'Abyss Kraken 72'],
+        'skyweir-keeper': ['Zephyr Osprey 84', 'Pearl Crane 84', 'Gust Tern 84', 'Drift Albatross 84', 'Arc Buzzard 85', 'Storm Roc 87'],
     });
 });
 
@@ -72,6 +72,7 @@ test('a keeper brings as many as the team sheet says, and never leaves the ace h
     }
     assert.deepEqual(names('floodbell-keeper', 3), ['Tide Otter 9', 'Glacier Marten 9', 'Brine Cormorant 11']);
     assert.deepEqual(names('floodbell-keeper', 4), ['Tide Otter 9', 'Glacier Marten 9', 'Frost Seal 10', 'Brine Cormorant 11']);
+    assert.deepEqual(names('saltwake-keeper', 5), ['Frost Hare 69', 'Tidal Mink 69', 'Coral Serval 69', 'Frostbite Cub 70', 'Abyss Kraken 72']);
     assert.deepEqual(names('embervault-keeper', 5), ['Granite Wombat 54', 'Terra Porcupine 54', 'Stoneback Tapir 54', 'Bamboo Ape 55', 'Granite Gargoyle 57']);
 });
 

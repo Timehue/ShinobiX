@@ -1834,7 +1834,7 @@ test('the local healer marks road practice and the handler shows which reserve c
     await expect(page.getByText(/brings your lower-level companions up to journey level 46/)).toBeVisible();
     await page.locator('.journey-roster-picker summary').click();
     await expect(page.getByRole('group',{name:'Available companions'}).getByRole('button',{name:/Young Direwolf/})).toContainText('Journey Lv 46');
-    await expect(page.getByRole('group',{name:'Available companions'}).getByRole('button',{name:/Young Direwolf/})).toContainText('Lightning · Defender');
+    await expect(page.getByRole('group',{name:'Available companions'}).getByRole('button',{name:/Young Direwolf/})).toContainText('Wind · Defender');
     await expect(page.getByRole('group',{name:'Available companions'}).getByRole('button',{name:/Pool Turtle/})).toContainText('Journey Lv 1');
     await page.getByRole('group',{name:'Available companions'}).screenshot({path:info.outputPath('companions-at-the-bowls.png')});
     const confirmPractice=page.getByRole('button',{name:'Confirm and find Brin'});
@@ -3051,6 +3051,9 @@ test('a newly recruited Orchard Hawk can travel from the field or wait for the b
     await page.goto('/',{waitUntil:'domcontentloaded'});
     const result=page.getByRole('dialog',{name:'Battle result'});
     await result.getByRole('button',{name:'Meet at the bowls later',exact:true}).click();
+    // Finish the first acknowledgement before restoring the same victory for the other choice.
+    await expect(result).toHaveCount(0);
+    expect(progress.journey.lastResult).toBeNull();
     expect(progress.journey.party).toEqual(party);
     progress.journey=victory;
     await page.reload({waitUntil:'domcontentloaded'});

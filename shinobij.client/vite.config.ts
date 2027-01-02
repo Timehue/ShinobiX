@@ -1,7 +1,7 @@
 import { shareParents } from './scripts/shared-style-parents.mjs';
 import { Features } from 'lightningcss';
+import { ShaderChunk } from 'three';
 import { minifyRuntimeSource } from './scripts/runtime-asset-minifier.mjs';
-import { compactGlbDelivery } from './scripts/compact-glb-delivery.mjs';
 import retiredSectorArt from './scripts/retired-sector-art.json';
 import { journeyRoadRuntimeData, sectorRuntimeData } from './scripts/sector-runtime-data.mjs';
 import { sectorModelPins } from './scripts/sector-model-pins.ts';
@@ -42,7 +42,6 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/shared/coast-broker-catalog.ts', ['POOLS']],
     ['/shared/coast-cast-portraits.ts', ['COAST_CAST_NAMES']],
     ['/shared/road-duties.ts', ['roadDuties']],
-    ['/shared/quest-sites.ts', ['QUEST_SITES']],
     ['/src/components/WorldRoadsOverlay.tsx', ['POI_PLATES']],
     ['/src/components/SceneCritters.tsx', ['RECIPES']],
     ['/src/lib/journey-guide.ts', ['COMPANION_STEP_DEFINITIONS']],
@@ -62,10 +61,6 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/shared/compact-world.ts', ['WORLD_LEADS']],
     ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
     ['/shared/pet-witness-card-sources.ts', ['CHRONICLE_PET_WITNESS_SOURCES']],
-    ['/src/lib/cinder-bank-returns.ts', ['cinderBankReturns']],
-    ['/src/lib/painted-place-roofs.ts', ['paintedPlaceRoofs']],
-    ['/src/data/combat-missions.ts', ['COMBAT_MISSIONS']],
-    ['/shared/sunscar/rally-rivals.ts', ['RALLY_RIVALS']],
     ['/src/lib/cinder-earthworks.ts', ['cinderEarthworks', 'cinderGraves']],
     ['/src/data/missions.ts', ['builtinFetchMissions', 'builtinHuntMissions']],
     ['/src/lib/first-pact-world.ts', ['FIRST_PACT_ARCHITECTURE', 'FIRST_PACT_KENNEL_STRUCTURES', 'FIRST_PACT_NPCS']],
@@ -78,7 +73,10 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/shared/first-pact-contract.ts', ['FIRST_PACT_DISTRICT_WRITS', 'FIRST_PACT_MAIN_ENCOUNTERS', 'EXHIBITION_ROUNDS', 'FIRST_PACT_TOURNAMENT', 'FIRST_PACT_VOWS']],
     ['/shared/first-pact-meadows.ts', ['meadowSpecies', 'scaleByName', 'meadows', 'habitats']],
     ['/src/screens/first-pact/journey-figures.ts', ['cast']],
-    ['/src/screens/first-pact/journey-room-paint.ts', ['paintedRooms']],
+    ['/src/screens/first-pact/journey-room-paint.ts', ['paintedRooms', 'frontierPlates', 'roadPlates']],
+    ['/src/data/pet-field-notes.ts', ['PET_FIELD_NOTES']],
+    ['/src/lib/pet-arena-style.ts', ['directions']],
+    ['/src/data/story-epilogues.ts', ['storyEpiloguesByVillage']],
     ['/src/lib/first-pact-interiors.ts', ['FIRST_PACT_INTERIORS']],
     ['/src/lib/vn-retired-portraits.ts', ['groups']],
     ['/src/lib/vn-retired-backgrounds.ts', ['groups']],
@@ -90,7 +88,8 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/pet-sfx.ts', ['PET_CUES']],
     ['/src/components/PetShowdownVfx.tsx', ['STATUS_AURA', 'SUPER_SET_PIECES']],
     ['/src/lib/showdown-post.ts', ['SHOWDOWN_POST_FRAGMENT']],
-    ['/src/lib/showdown-technique-geometry.ts', ['FRAGMENT']],
+    ['/src/lib/showdown-technique-geometry.ts', ['VERTEX', 'FRAGMENT']],
+    ['/src/lib/showdown-signature-trails.ts', ['INK_FRAGMENT']],
     ['/src/components/PetEvolutionCutscene.tsx', ['CUTSCENE_CSS']],
     ['/shared/fracture-chain.ts', ['FRACTURE_TEMPLATES']],
 
@@ -137,10 +136,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/components/ChroniclePackGallery.tsx', ['BASIC_PACKS']],
     ['/src/components/ScreenHint.tsx', ['HINTS']],
     // 2026-12-24 mission variety trim: the Compact's lazy tables and the coast cast.
-    ['/shared/compact-world.ts', ['WORLD_LEADS']],
-    ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
     ['/shared/compact-case.ts', ['COMPACT_LEADS']],
-    ['/src/components/underground/coast-cast.ts', ['units']],
     // 2026-12-25 travelling merchant trim.
     ['/src/lib/post-actions.ts', ['duties']],
     ['/src/lib/chronicle-techniques.ts', ['families']],
@@ -152,6 +148,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';
+import { REPAIRED_RIG_REVISIONS } from './src/lib/pet-proper-animation-assets.ts';
 import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
 import { jsx as singleChild, jsxs as multipleChildren } from 'react/jsx-runtime';
 import { compactJsxProps, intrinsicBindings } from './scripts/compact-jsx-props.mjs';
@@ -166,6 +163,8 @@ import {
     STORYWIDE_CHARACTER_GENDERS, STORYWIDE_CLIMAX_ENVIRONMENTS, STORYWIDE_ENVIRONMENTS, STORYWIDE_ENVIRONMENT_VARIANTS,
 } from './src/lib/vn-storywide-direction.ts';
 import { fileURLToPath, URL } from 'node:url';
+import { companionAssets, paintDelivery } from './scripts/painted-companions/http.mjs';
+import { petModelDelivery } from '../api/_pet-model-delivery.ts';
 
 import { defineConfig, loadEnv } from 'vite';
 import plugin from '@vitejs/plugin-react';
@@ -326,6 +325,7 @@ const PUBLIC_LOCAL_ONLY_ASSETS = new Set([
  * Authoring assets stay untouched in public/ for the local pipeline.
  */
 function runtimePublicAssetsPlugin() {
+    const companions: { path: string; destination: string }[] = [];
     const isRuntimePath = (sourcePath: string) => {
         const relative = path.relative(PUBLIC_ROOT, sourcePath).replace(/\\/g, '/');
         return !PUBLIC_LOCAL_ONLY_ASSETS.has(relative)
@@ -347,7 +347,7 @@ function runtimePublicAssetsPlugin() {
             return;
         }
         if (sourcePath.startsWith(path.join(PUBLIC_ROOT, 'pet-models') + path.sep) && sourcePath.endsWith('.glb')) {
-            fs.writeFileSync(destinationPath, compactGlbDelivery(fs.readFileSync(sourcePath)));
+            companions.push({ path: path.relative(PUBLIC_ROOT, sourcePath).replaceAll('\\', '/'), destination: destinationPath });
             return;
         }
         const stat = fs.statSync(sourcePath);
@@ -371,6 +371,10 @@ function runtimePublicAssetsPlugin() {
                 const destinationPath = path.join(outputRoot, entry.name);
                 if (!isRuntimePath(sourcePath)) continue;
                 mergeRuntimePath(sourcePath, destinationPath);
+            }
+            if (companions.length) {
+                const batch = companions.splice(0);
+                return paintDelivery(CLIENT_ROOT).then(({ writeCompanions }) => writeCompanions(batch));
             }
         },
     };
@@ -755,6 +759,11 @@ export default defineConfig({
             },
             transform(source, id) {
                 const file = id.split('?')[0].replace(/\\/g, '/');
+                // Keep the battle renderer's shader library lazy. Rehydrate the
+                // installed version's exact GLSL once, before Three builds ShaderLib.
+                if (file.endsWith('/node_modules/three/build/three.module.js')) {
+                    return { code: packStaticCatalog(source, 'ShaderChunk', ShaderChunk), map: null };
+                }
                 if (file.endsWith('/shared/legacy-card-sources.ts')) return { code: packStaticCatalog(source, 'CHRONICLE_LEGACY_SOURCES', CHRONICLE_LEGACY_SOURCES), map: null };
                 if (file.endsWith('/shared/sector-floor-layouts.ts')) {
                     // Independent exports let the browser keep short image URL versions while
@@ -768,9 +777,9 @@ export default defineConfig({
                     return { code: Object.entries(tables).reduce((code, [name, value]) =>
                         packStaticCatalog(code, name, value), source), map: null };
                 }
-                if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
-                // 2026-12-27 mission art trim: two lazy screens' text tables, built by small helpers.
+                // Pack after the encounter helper has supplied its default values.
                 if (file.endsWith('/shared/sunscar/caravan-events.ts')) return { code: packStaticCatalog(source, 'CARAVAN_EVENTS', CARAVAN_EVENTS), map: null };
+                if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
                 if (file.endsWith('/src/data/echoes-of-war.ts')) return { code: packStaticCatalog(source, 'ECHOES_OPPONENTS', ECHOES_OPPONENTS), map: null };
                 if (file.endsWith('/src/lib/vn-storywide-direction.ts')) {
                     // Portrait variants and scene directions reference other tables. Pack their
@@ -787,7 +796,7 @@ export default defineConfig({
                 if (literalTables) return { code: literalTables[1].reduce((code, name) => packStaticCatalogLiteral(code, name), source), map: null };
             },
         },
-        progressionCatalogDelivery(SUPPORT_CARDS, rawPetPool),
+        progressionCatalogDelivery(SUPPORT_CARDS, rawPetPool, REPAIRED_RIG_REVISIONS),
         {
             // One shared helper call in place of several hundred identical JSON POST
             // option literals (scripts/json-post-init.mjs). Build only; sources unchanged.
@@ -838,6 +847,17 @@ export default defineConfig({
             },
         },
         plugin(),
+        {
+            name: 'painted-companions',
+            apply: 'serve',
+            configurePreviewServer(server) {
+                const { root, build } = server.config;
+                server.middlewares.use(petModelDelivery(path.resolve(root, build.outDir)));
+            },
+            configureServer(server) {
+                server.middlewares.use(companionAssets(CLIENT_ROOT));
+            },
+        },
         runtimePublicAssetsPlugin(),
         ViteImageOptimizer({
             // Skip SVGs (already tiny, svgo isn't installed) and WebP. The
@@ -1670,7 +1690,7 @@ export default defineConfig({
         }
     },
     worker: {
-        plugins: () => [progressionCatalogDelivery(SUPPORT_CARDS, rawPetPool), packedPoseDecoder()],
+        plugins: () => [progressionCatalogDelivery(SUPPORT_CARDS, rawPetPool, REPAIRED_RIG_REVISIONS), packedPoseDecoder()],
     },
     build: {
         // 2026-09-02 Railway parity drain: production-length public build args
@@ -1821,6 +1841,15 @@ export default defineConfig({
                     // manual group also hoisted lazy presentation dependencies.
                     if ([
                         '/src/lib/world-state.ts',
+                        // The shell already uses each of these on its first paint.
+                        // Keep seven tiny files out of the critical request chain.
+                        '/src/lib/motion-preference.ts',
+                        '/src/lib/onboarding-step.ts',
+                        '/src/lib/trail-invite.ts',
+                        '/src/lib/hollow-gate-path.ts',
+                        '/shared/hollow-gate-board.ts',
+                        '/src/lib/journey-tab.ts',
+                        '/shared/sunscar-exchange.ts',
                         // These boot-loaded navigation/countdown helpers share
                         // the world lifetime; avoid separate tiny startup files.
                         '/src/lib/sector-return.ts',

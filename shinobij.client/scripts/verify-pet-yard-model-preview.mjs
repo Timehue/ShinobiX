@@ -6,13 +6,13 @@ import { tsImport } from 'tsx/esm/api';
 
 const { tacticsSpecies, TACTICS_MOVES } = await tsImport('../../shared/pet-tactics-roster.ts', import.meta.url);
 
-const output = resolve(import.meta.dirname, '../.tmp/pet-yard-model-review');
+const output = resolve(import.meta.dirname, '../../.ci-evidence/pet-pilot/pet-yard-model-review');
 const base = process.env.PET_TECHNIQUES_QA_URL ?? 'http://127.0.0.1:4318';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-webgl'] });
 const report = { errors: [], viewports: [] };
 try {
-    for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
+    for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
         const page = await browser.newPage({ viewport, reducedMotion: 'no-preference' });
         page.setDefaultTimeout(90000);
         page.on('pageerror', error => report.errors.push(error.message));
@@ -22,6 +22,25 @@ try {
         await page.getByRole('button', { name: 'View companion', exact: true }).waitFor();
         assert.equal(models.length, 0, 'normal Yard does not download any GLB');
         assert.equal(await page.locator('canvas').count(), 0, 'closed inspector has no renderer');
+        const progress = page.locator('.pet-level-progress');
+        assert.equal(await progress.getByRole('progressbar').count(), 1);
+        assert.match(await progress.innerText(), /XP to level 2/i);
+        assert.match(await progress.innerText(), /Lv 5.+Red Fox Iron Brace/i);
+        const alignment = await page.locator('.pet-profile-panel').evaluate(panel => {
+            const portrait = panel.querySelector('.pet-heart-anchor').getBoundingClientRect().toJSON();
+            const open = panel.querySelector('.pet-yard-model-preview button').getBoundingClientRect().toJSON();
+            const title = panel.querySelector('.pet-profile-title').getBoundingClientRect().toJSON();
+            const progress = panel.querySelector('.pet-level-progress').getBoundingClientRect().toJSON();
+            return { width: panel.clientWidth, portrait, open, title, progress };
+        });
+        const { portrait, open, title, progress: xp } = alignment;
+        assert.ok(title.bottom <= open.top + 1 && xp.top >= Math.max(portrait.bottom, open.bottom) - 1);
+        if (viewport.width <= 390) {
+            assert.ok(portrait.right <= title.left && portrait.right <= open.left && title.top < portrait.bottom);
+            assert.ok(xp.width > alignment.width * .95);
+        }
+        await progress.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await page.screenshot({ path: resolve(output, `level-${viewport.width}.png`) });
         await page.getByRole('button', { name: 'View companion', exact: true }).click();
         const dialog = page.getByRole('dialog');
         const canvas = dialog.locator('canvas');
@@ -40,6 +59,13 @@ try {
         assert.ok(b.calls <= 8, `bounded draw calls: ${b.calls}`);
         assert.ok(b.model.includes('warfront-lod'), 'uses the existing certified LOD');
         assert.equal(new Set(models).size, 1, 'one selected model only');
+        const inView = async () => assert.ok(await canvas.evaluate(el => {
+            const { top, bottom } = el.getBoundingClientRect().toJSON();
+            const body = el.closest('.ui-modal-body').getBoundingClientRect().toJSON();
+            return top >= body.top - 1 && bottom <= body.bottom + 1;
+        }), 'the complete stage stays visible above the fold when using controls');
+        await inView();
+        await dialog.screenshot({ path: resolve(output, `companion-${viewport.width}.png`) });
         await dialog.getByRole('button', { name: 'Pause preview', exact: true }).click();
         // A button label/row wrap can resize the demand canvas once. Let that
         // layout redraw settle before checking that no animation work repeats.
@@ -52,8 +78,21 @@ try {
         await dialog.getByRole('button', { name: 'Rotate pet right', exact: true }).click();
         await page.waitForTimeout(150);
         assert.equal((await read()).time, paused.time, 'rotation works without advancing paused animation');
+        await inView();
         await dialog.screenshot({ path: resolve(output, `pet-${viewport.width}.png`) });
         await dialog.getByRole('button', { name: 'Resume preview', exact: true }).click();
+        const modes = dialog.getByRole('group', { name: 'Companion motion' });
+        for (const [label, clip] of [['Walk', 'walk'], ['Run', 'gallop'], ['Greeting', 'greeting'], ['Idle', 'idle']]) {
+            await modes.getByRole('button', { name: label, exact: true }).click();
+            await page.waitForFunction(name => document.querySelector('canvas')?.dataset.previewMotion === name, clip);
+        }
+        const learned = dialog.getByRole('combobox', { name: 'Learned move' });
+        const selected = await learned.evaluate(select => select.selectedOptions[0].textContent);
+        await dialog.getByRole('button', { name: 'Preview move', exact: true }).click();
+        await page.waitForFunction(name => document.querySelector('canvas')?.dataset.previewMove === name, selected);
+        await page.waitForFunction(() => document.querySelector('canvas')?.dataset.previewMotion === 'idle');
+        await inView();
+        assert.equal(new Set(models).size, 1, 'all motion previews reuse the inspected companion');
         await dialog.locator('summary').filter({ hasText: 'Edit loadout' }).click();
         const editor = dialog.locator('.pet-techniques-editor');
         const expectedMoves = tacticsSpecies('standard-0').pool.map(id => `Equip ${TACTICS_MOVES[id].name}`);
@@ -83,6 +122,9 @@ try {
         await page.getByRole('button', { name: 'View companion', exact: true }).click();
         await page.getByRole('dialog').locator('canvas').waitFor();
         await page.getByRole('dialog').getByRole('status').waitFor({ state: 'hidden' });
+        await page.getByRole('dialog').getByRole('button', { name: 'Resume preview', exact: true }).waitFor();
+        await page.getByRole('dialog').getByRole('button', { name: 'Run', exact: true }).click();
+        assert.ok(await page.getByRole('dialog').getByRole('button', { name: 'Preview move' }).isDisabled());
         await page.getByRole('dialog').getByRole('button', { name: 'Resume preview', exact: true }).waitFor();
         await page.getByRole('dialog').locator('canvas').evaluate(element => element.dispatchEvent(new Event('webglcontextlost')));
         await page.getByRole('dialog').getByRole('status').filter({ hasText: '3D preview is unavailable' }).waitFor();

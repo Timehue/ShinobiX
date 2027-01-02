@@ -55,7 +55,11 @@ import {
 import { petWarfrontPortraitSources } from "../lib/pet-battle-anim";
 import { petScenicPortraitImage } from "../lib/pet-scenic-portrait";
 import { PET_VISUAL_QUALITY_PRESETS, petVisualQuality } from "../lib/pet-visual-quality";
-import { playPetSfx, primePetSfx } from "../lib/pet-sfx";
+import { playPetSfx } from "../lib/pet-sfx";
+import { playGameSfx } from "../lib/game-audio";
+import { petCombatModel } from "../lib/pet-3d-models";
+import { petArenaStyle } from "../lib/pet-arena-style";
+import { primeArenaSounds } from "../lib/pet-combat-sounds";
 import { getAudioVolume, isAudioMuted, setAudioMuted, startBattleMusic, stopBattleMusic, subscribeAudioMute } from "../lib/pet-music";
 import { buildWarfrontAudioPlan } from "../lib/pet-warfront-spectacle";
 import { warfrontTeamwork } from "../lib/pet-warfront-teamwork";
@@ -1040,10 +1044,8 @@ function WarfrontRiteMatch({
     const [audioArmed, setAudioArmed] = useState(false);
 
     const clash: RiteClash | null = result && phase !== "deploy" ? result.clashes[clashIndex] ?? null : null;
-    const audioPlan = useMemo(() => buildWarfrontAudioPlan(clash?.result.events ?? []), [clash]);
-
     const armAudio = useCallback(() => {
-        primePetSfx();
+        primeArenaSounds();
         setAudioArmed(true);
     }, []);
 
@@ -1059,6 +1061,10 @@ function WarfrontRiteMatch({
             ...clash.red.map((c) => ({ team: "enemy" as const, lane: c.lane, pet: redBand[c.slot], entryHp: c.entryHp })),
         ].filter((f) => Boolean(f.pet));
     }, [clash, blueBand, redBand]);
+    const audioPlan = useMemo(() => buildWarfrontAudioPlan(clash?.result.events ?? [],
+        new Map(fighters.map(fighter => [
+            `${fighter.team}-${fighter.lane}`, petArenaStyle(petCombatModel(fighter.pet)?.visualId),
+        ]))), [clash, fighters]);
     // The line the blue band just fought. Holding it needs no new simulation.
     const heldFormation = useMemo<RiteFormationChoice>(() => clash
         ? riteHeldFormation(clash, plan, RITE_BAND_SIZE)
@@ -1202,19 +1208,23 @@ function WarfrontRiteMatch({
                 rateRef.current,
                 scrub,
             );
+            let foreground: typeof audioPlan[number] | undefined;
             while (audioCursorRef.current < audioPlan.length
                 && audioPlan[audioCursorRef.current].tick <= clockRef.current) {
                 const cue = audioPlan[audioCursorRef.current++];
-                if (audioArmed) {
-                    try { playPetSfx(cue.sfx, {
-                        gain: cue.gain,
-                        playbackRate: cue.playbackRate,
-                        pan: cue.pan,
-                        channel: "warfront-combat",
-                        priority: cue.priority,
-                    }); } catch { /* Audio device failure must not stop the battle clock. */ }
-                    audioDispatchesRef.current++;
-                }
+                if (!foreground || cue.priority >= foreground.priority) foreground = cue;
+            }
+            if (audioArmed && foreground) {
+                const cue = foreground;
+                try { playGameSfx(cue.sfx === "ko" ? "duel-collapse" : cue.sfx, {
+                    gain: cue.gain,
+                    playbackRate: cue.playbackRate,
+                    pan: cue.pan,
+                    channel: "warfront-combat",
+                    nativeFallback: true,
+                    priority: cue.priority,
+                }); } catch { /* Audio device failure must not stop the battle clock. */ }
+                audioDispatchesRef.current++;
             }
             if (clockRef.current >= total && !ending) {
                 ending = true;
@@ -1225,7 +1235,6 @@ function WarfrontRiteMatch({
                     else setPhase("interlude");
                 }, reducedMotion ? 0 : PET_KO_HOLD_SECONDS * 1000);
                 stopPulses();
-                try { playPetSfx(clash.winner === "blue" ? "victory" : "hit"); } catch { /* The result must remain reachable without audio. */ }
             }
         };
         const scheduler = {
@@ -1334,8 +1343,9 @@ function WarfrontRiteMatch({
         if (spectator || phase !== "result" || !result || resultCueRef.current) return;
         resultCueRef.current = true;
         stopBattleMusic?.();
-        try { playPetSfx(result.winner === "blue" ? "victory" : "crowd"); } catch { /* Results remain usable if the audio device fails. */ }
-    }, [phase, result, spectator]);
+        if (!audioArmed) return;
+        try { playPetSfx(result.winner === "blue" ? "victory" : "crowd", { gain: .76 }); } catch { /* Results remain usable if the audio device fails. */ }
+    }, [phase, result, spectator, audioArmed]);
 
     useEffect(() => () => { stopBattleMusic?.(); }, []);
 

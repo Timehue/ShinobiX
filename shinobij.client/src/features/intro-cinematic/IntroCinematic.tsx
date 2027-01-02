@@ -25,7 +25,7 @@ import { createPortal } from "react-dom";
 import type { Character } from "../../App";
 import type { Pet } from "../../types/pet";
 import { STARTER_PETS, type StarterPetOption } from "../../data/starter-pets";
-import { petPoseImage } from "../../lib/pet-battle-anim";
+import { petDialogueImage } from "../../lib/pet-dialogue-art";
 import { petScenicPortraitImage } from "../../lib/pet-scenic-portrait";
 import { villagePageImage } from "../../lib/village-page-image";
 import { isLowEndMobile, prefersReducedMotion } from "../../lib/device-tier";
@@ -370,11 +370,10 @@ export function IntroCinematic({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [inFilm]);
 
-    // Warm the shrine stage, the stills and the five pose cutouts (picker
-    // cards) during the opening so none pop in on a cold cache.
+    // Warm the shrine stage, stills and the five speaker illustrations.
     useEffect(() => {
         if (companionMode) return;
-        [...introShotPreload(film.id), ...STARTER_PETS.map((o) => petPoseImage(o.pet, sharedImages)), bloodlineArt?.src ?? ""]
+        [...introShotPreload(film.id), ...STARTER_PETS.map((o) => petDialogueImage(o.pet, sharedImages)), bloodlineArt?.src ?? ""]
             .filter(Boolean)
             .forEach((src) => { const img = new Image(); img.src = src; void img.decode?.().catch(() => {}); });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -491,7 +490,7 @@ export function IntroCinematic({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase, typingDone, fullText, curtainUp]);
 
-    const artFor = (o: StarterPetOption) => petPoseImage(o.pet, sharedImages);
+    const artFor = (o: StarterPetOption) => petDialogueImage(o.pet, sharedImages);
     const revealing = phase.kind === "whiteout" && phase.revealing;
     const departing = phase.kind === "whiteout" && !phase.revealing;
     // Actors stay on stage while the white covers them — unmounting at the
@@ -656,7 +655,7 @@ export function IntroCinematic({
                 {showActors && companionMode && companionPet && (
                     <div className={`icx-companion-pet ${!typingDone ? "is-talking" : ""}`}>
                         <img
-                            src={petPoseImage(companionPet, sharedImages)}
+                            src={petDialogueImage(companionPet, sharedImages)}
                             alt={companionPet.name}
                             onError={(e) => { e.currentTarget.style.display = "none"; }}
                         />

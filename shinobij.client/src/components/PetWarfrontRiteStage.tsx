@@ -1,10 +1,12 @@
 import { writeWarfrontHeroMetrics } from "../lib/pet-warfront-hero-telemetry";
 import { warfrontMetric } from "../lib/pet-warfront-telemetry";
-import { buildWarfrontActionTimeline, warfrontActionProgress } from "../lib/pet-warfront-action-vfx";
+import { buildWarfrontActionTimeline, warfrontActionProgress, warfrontContactStyle, warfrontPerformances } from "../lib/pet-warfront-action-vfx";
+import { warfrontCrossings, createCrossingPose, warfrontStrideInto, warfrontStrideCell, warfrontDeliveryAt } from "../lib/pet-warfront-rig-motion";
 import { buildWarfrontTechniqueTimeline } from "../lib/pet-warfront-techniques";
 import { WARFRONT_TERRAIN, WARFRONT_TERRAIN_SIGNATURE, warfrontTerrainPoint } from "../lib/pet-warfront-contract";
 import { drawWarfrontTerrain, WARFRONT_TERRAIN_ART } from "../lib/pet-warfront-terrain-canvas";
 import { drawWarfrontTechnique, warmWarfrontTechniqueArt, WARFRONT_TECHNIQUE_ART } from "../lib/pet-warfront-techniques-canvas";
+import { createWarfrontCanvasReleases, warfrontAtlasPivot, type WarfrontCanvasPose } from "../lib/pet-warfront-release";
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type MutableRefObject, type ReactNode } from "react";
 import type { Pet } from "../types/pet";
 import { DUEL_TPS, type DuelResult } from "../lib/pet-duel-sim";
@@ -12,9 +14,9 @@ import { WARFRONT_ARENA_X, WARFRONT_ARENA_Y } from "../lib/pet-duel-cinematic";
 import { petCombatModel } from "../lib/pet-3d-models";
 import {
     ATTACK_STREAK_DURATION_MS,
-    BODY_KO_EXIT_DISTANCE,
-    BODY_LUNGE_DISTANCE,
-    BODY_RECOIL_DISTANCE,
+    ATTACK_STREAK_TRAIL_TICKS,
+    advanceWarfrontStageTick,
+    warfrontBodyOffset,
     authoritativeGroundingActorAt,
     createWarfrontBodyReactionPhase,
     warfrontAttackCues,
@@ -26,7 +28,7 @@ import {
     type WarfrontBodyReactionPhase,
 } from "../lib/pet-warfront-attack-causality";
 import { warfrontImpostorAtlasUrl } from "../lib/pet-warfront-impostor-url";
-import { advancePetCardState, createPetCardState, petCardStatePose, type PetCardState } from "../lib/pet-summon-presentation";
+import { advancePetCardState, createPetCardState, petCardStatePose, PET_KO_HOLD_SECONDS, type PetCardState } from "../lib/pet-summon-presentation";
 import { drawPetCardSeal } from "../lib/pet-card-canvas";
 import { usePetRecallController, usePetSceneIsRecalling } from './PetSceneRecall';
 import { createWarfrontImageCache, loadWarfrontImage } from "../lib/pet-warfront-image-cache";
@@ -34,8 +36,6 @@ import {
     RITE_HEALTH_COLOR,
     RITE_TEAM_COLOR,
     createActorPoseSample,
-    dampRiteBodyValue,
-    riteBodyMotionGain,
     riteCanvasGroundingAoDepthScale,
     riteCanvasLivingWaterFootAnchorY,
     riteGroundingAoCameraForwardOffset,
@@ -44,8 +44,9 @@ import {
     sampleActorInto,
     type ActorPose,
     RITE_ACTOR_SCALE,
+    riteAtlasScale,
 } from "../lib/pet-warfront-rite-presentation";
-import { WARFRONT_PREFLIGHT_THRESHOLD_MS, WARFRONT_ROUTE_STORAGE_KEY, warfront3dQaCanaryRequested, warfrontShouldAttempt3d } from "../lib/pet-warfront-render-budget";
+import { WARFRONT_PREFLIGHT_THRESHOLD_MS, WARFRONT_ROUTE_STORAGE_KEY, warfront3dQaCanaryRequested, warfrontActorRaster, warfrontCanvasDpr, warfrontShouldAttempt3d } from "../lib/pet-warfront-render-budget";
 import { warfrontStageRoute } from "../lib/pet-warfront-stage-fallback";
 import { warfrontCanvasFrame } from "../lib/pet-warfront-camera";
 import { PET_ELEMENT_IMPACT_ATLAS_URL } from "../lib/pet-element-vfx";
@@ -169,10 +170,12 @@ export async function preloadRitePetModels(pets: readonly Pet[]): Promise<void> 
 type CanvasBeat = WarfrontBodyContactBeat & Readonly<{ directionX: number; directionZ: number }>;
 type CanvasActor = {
     fighter: StageFighter;
+    visualId: string | undefined;
     image: HTMLImageElement;
     pose: ActorPose;
-    prior: ActorPose;
-    next: ActorPose;
+    crossings: ReturnType<typeof warfrontCrossings>;
+    stridePose: ReturnType<typeof createCrossingPose>;
+    deliveries: ReturnType<typeof warfrontPerformances>;
     beats: readonly CanvasBeat[];
     phase: WarfrontBodyReactionPhase;
     scratch: WarfrontBodyReactionPhase;
@@ -182,12 +185,6 @@ type CanvasActor = {
     facingCandidate: number;
     facingCandidateSince: number;
     facingFlips: number;
-    motionGain: number;
-    bodyScaleX: number;
-    bodyScaleY: number;
-    bodyRoll: number;
-    bodyLift: number;
-    bodyTick: number;
     card: PetCardState;
 };
 
@@ -377,6 +374,7 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
         return resolved;
     }, [cues, result]);
     const actorsRef = useRef<CanvasActor[]>([]);
+    const stageClock = useRef(0);
     const broadcastCameraRef = useRef<CanvasBroadcastCamera>(createCanvasBroadcastCamera());
     const staticCanvasRef = useRef<HTMLCanvasElement>(null);
     const staticSize = useRef("");
@@ -428,12 +426,16 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
     useEffect(() => {
         if (!images || !heroImpactSprite) return;
         broadcastCameraRef.current = createCanvasBroadcastCamera();
+        const ranged = warfrontPerformances(result.events).filter(c => c.technique.delivery === "ranged");
+        stageClock.current = 0;
         actorsRef.current = fighters.map((fighter, index) => ({
             fighter,
             image: images[index],
+            visualId: petCombatModel(fighter.pet)?.visualId,
             pose: createActorPoseSample(),
-            prior: createActorPoseSample(),
-            next: createActorPoseSample(),
+            crossings: warfrontCrossings(result, `${fighter.team}-${fighter.lane}`),
+            stridePose: createCrossingPose(),
+            deliveries: ranged.filter(c => c.actorId === `${fighter.team}-${fighter.lane}`),
             beats: beatsByActor.get(`${fighter.team}-${fighter.lane}`) ?? [],
             phase: createWarfrontBodyReactionPhase(),
             scratch: createWarfrontBodyReactionPhase(),
@@ -443,15 +445,9 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             facingCandidate: fighter.team === "player" ? 1 : -1,
             facingCandidateSince: 0,
             facingFlips: 0,
-            motionGain: riteBodyMotionGain(petCombatModel(fighter.pet)?.profile, reducedMotion),
-            bodyScaleX: 1,
-            bodyScaleY: 1,
-            bodyRoll: 0,
-            bodyLift: 0,
-            bodyTick: 0,
-            card: { ...createPetCardState(fighter.entryHp > 0, !reducedMotion), timeline: 0 },
+            card: { ...createPetCardState(fighter.entryHp > 0, fighter.team === 'player' && !reducedMotion), timeline: 0 },
         }));
-    }, [beatsByActor, fighters, heroImpactSprite, images, reducedMotion]);
+    }, [beatsByActor, fighters, heroImpactSprite, images, reducedMotion, result]);
 
     useEffect(() => {
         if (!recallScene || !images || !sealImage) return;
@@ -466,7 +462,6 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
         const context = canvas.getContext("2d", { alpha: true, desynchronized: true });
         if (!context) { onAssetFailure(); return; }
         let frame = 0;
-        let terminal: { wall: number; tick: number } | null = null;
         let performanceStarted = false;
         let performanceObserver: PerformanceObserver | null = null;
         let performanceTimer: number | null = null;
@@ -511,10 +506,17 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
         const actionQaEnabled = new URLSearchParams(window.location.search).get("riteqa") === "1";
         let paintCount = 0;
         const elementalActorsSeen = new Set<string>();
-        const renderedActors = new Map<string, {
-            x: number;
-            footY: number;
-            baseSize: number;
+        const releasePoint = createWarfrontCanvasReleases();
+        const renderedActors = new Map<string, WarfrontCanvasPose & {
+            actor: CanvasActor;
+            alive: boolean;
+            y: number;
+            stateAge: number;
+            visualState: ActorPose["state"];
+            koExiting: boolean;
+            renderFootY: number;
+            lift: number;
+            shadowVisibility: number;
             hp: number;
             maxHp: number;
             recoil: number;
@@ -530,7 +532,7 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             if (actionQaEnabled) warfrontMetric(canvas, "RenderFrame", ++paintCount);
             const cssWidth = Math.max(1, canvas.clientWidth);
             const cssHeight = Math.max(1, canvas.clientHeight);
-            const dpr = Math.min(quality.id === "low" ? 1 : 1.15, window.devicePixelRatio || 1);
+            const dpr = warfrontCanvasDpr(cssWidth, cssHeight, quality.id === "low" ? 1 : window.devicePixelRatio);
             const pixelWidth = Math.round(cssWidth * dpr);
             const pixelHeight = Math.round(cssHeight * dpr);
             if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -541,11 +543,8 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             context.setTransform(dpr, 0, 0, dpr, 0, 0);
             context.clearRect(0, 0, cssWidth, cssHeight);
             renderedActors.clear();
-            const tick = clockRef.current;
-            if (tick >= result.ticks - 0.001) {
-                if (!terminal) terminal = { wall: now, tick };
-            } else terminal = null;
-            const presentationTick = terminal ? terminal.tick + (now - terminal.wall) / 1000 * DUEL_TPS : tick;
+            const tick = advanceWarfrontStageTick(stageClock.current, clockRef.current, result.ticks, paused ? 0 : cardDelta);
+            stageClock.current = tick;
             const ordered = actorsRef.current;
             for (const actor of ordered) sampleActorInto(result, actor.fighter.team, actor.fighter.lane, tick, actor.pose);
 
@@ -587,6 +586,11 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             cameraState.initialized = true;
             cameraState.focusId = focusCue ? cueKey(focusCue) : "formation";
             const project = boardFrame.project;
+            // Pin the scale to the court for the whole clash. Growing and
+            // shrinking individual fighters at focus changes moved their
+            // paws, release points and health rails during planted poses.
+            const fighterSize = RITE_ACTOR_SCALE * Math.max(54,
+                Math.min(portrait ? 128 : 140, Math.min(cssWidth, cssHeight) * .25));
             if (root) {
                 root.dataset.wfrCanvasCamera = "true";
                 root.style.setProperty("--wfr-camera-zoom", cameraState.zoom.toFixed(4));
@@ -602,6 +606,140 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             context.beginPath();
             context.rect(0, topSafe, cssWidth, Math.max(1, cssHeight - topSafe - bottomSafe));
             context.clip();
+
+            // Resolve this tick's actual frames before drawing the low effects.
+            // Charge, release, contact and the fighter share one transform,
+            // including a mirrored stride, card lift or the Water foot correction.
+            let bodyActive = 0;
+            let lunges = 0;
+            let lethalLunges = 0;
+            let recoils = 0;
+            let koExits = 0;
+            let activeGroundingRings = 0;
+            let idleGroundingActors = 0;
+            let deadGroundingActors = 0;
+            let idleGroundingRings = 0;
+            let deadGroundingRings = 0;
+            let submittedAoCount = 0;
+            let submittedAoMaxRadiusPx = 0;
+            let submittedAoMaxRadiusRatio = 0;
+            let submittedRimCount = 0;
+            let submittedRimMaxRadiusPx = 0;
+            let submittedArenaLightOverlays = 0;
+            let submittedArenaLightMaxAlpha = 0;
+            let submittedArenaLightMultiplyMaxAlpha = 0;
+            let submittedArenaLightEdgeRecoveryMaxAlpha = 0;
+            let groundingFootprints = "";
+            let petCardPhases = "";
+            const authoritativeGroundingActorId = authoritativeGroundingActorAt(cues, tick);
+            ordered.sort((a, b) => project(a.pose.x, a.pose.z)[1] - project(b.pose.x, b.pose.z)[1] || a.fighter.lane - b.fighter.lane);
+            for (const actor of ordered) {
+                const { fighter, pose } = actor;
+                const id = `${fighter.team}-${fighter.lane}`;
+                if (pose.state !== actor.lastState || tick < actor.stateSince) { actor.lastState = pose.state; actor.stateSince = tick; }
+                const stateAge = Math.max(0, tick - actor.stateSince);
+                const stride = warfrontStrideInto(actor.crossings, tick, pose, 1, actor.stridePose);
+                const moving = !!stride && pose.state !== "dead";
+                const hereScreen = project(pose.x, pose.z);
+                let facingScreenX = 0;
+                if (!moving && pose.targetId) {
+                    const targetPose = sampleActorByIdInto(result, pose.targetId, tick, facingTarget);
+                    if (targetPose.hp > 0 && targetPose.state !== "dead") facingScreenX = project(targetPose.x, targetPose.z)[0] - hereScreen[0];
+                }
+                if (Math.abs(facingScreenX) < 1.25 && moving) {
+                    facingScreenX = project(pose.x + Math.sin(stride.heading), pose.z + Math.cos(stride.heading))[0] - hereScreen[0];
+                }
+                if (Math.abs(facingScreenX) < 1.25) {
+                    facingScreenX = project(pose.x + pose.faceX, pose.z + pose.faceZ)[0] - hereScreen[0];
+                }
+                const facingLocked = pose.state === "strike" || pose.state === "recover" || pose.state === "stagger" || pose.state === "dead";
+                const desiredFacing = facingLocked || Math.abs(facingScreenX) < 1.25
+                    ? actor.lastFacing : facingScreenX >= 0 ? 1 : -1;
+                if (desiredFacing === actor.lastFacing) {
+                    actor.facingCandidate = desiredFacing;
+                    actor.facingCandidateSince = tick;
+                } else if (desiredFacing !== actor.facingCandidate) {
+                    actor.facingCandidate = desiredFacing;
+                    actor.facingCandidateSince = tick;
+                } else if (tick - actor.facingCandidateSince >= (moving ? 3 : 1.5)) {
+                    actor.lastFacing = desiredFacing;
+                    actor.facingFlips++;
+                    actor.facingCandidateSince = tick;
+                }
+                const beat = sampleBody(actor.beats, tick, actor.phase, actor.scratch);
+                if (beat) {
+                    const causesKo = beat.lethal || beat.cues.some((cue) => cue.lethal);
+                    bodyActive++;
+                    warfrontMetric(canvas, "BodyReactionLast", `${id}:${beat.role}@${beat.tick}${causesKo ? ":ko" : ""}`);
+                    if (causesKo) warfrontMetric(canvas, "BodyLethalLast", `${id}:${beat.role}@${beat.tick}`);
+                    if (actor.phase.lunge > 0.01) { lunges++; lungeSeen = true; if (causesKo) lethalLunges++; }
+                    if (actor.phase.recoil > 0.01) { recoils++; recoilSeen = true; }
+                    if (actor.phase.koExit > 0.01) { koExits++; koSeen = true; }
+                }
+                const [x, y] = hereScreen;
+                const alive = pose.hp > 0 && pose.state !== "dead";
+                const leaving = recalling && (fighter.team === 'player' || !alive);
+                if (leaving || (!recalling && entrancePlaying && !paused)) {
+                    advancePetCardState(actor.card, leaving ? { present: false } : {
+                        present: alive,
+                        timeline: tick > 0 ? tick / DUEL_TPS : undefined,
+                        skipEntrance: fighter.team !== 'player',
+                    }, cardDelta, leaving ? 0 : PET_KO_HOLD_SECONDS, reducedMotion);
+                }
+                if (fighter.team === 'player') {
+                    petCardPhases += `${petCardPhases ? ';' : ''}${id}:${actor.card.phase}:${actor.card.elapsed.toFixed(3)}`;
+                }
+                const cardPose = petCardStatePose(actor.card);
+                const baseSize = Math.max(54 * RITE_ACTOR_SCALE, fighterSize * riteAtlasScale(actor.visualId));
+                const targetReaction = beat?.role === "target";
+                const delivery = alive && !moving && !targetReaction ? warfrontDeliveryAt(actor.deliveries, Math.min(tick, result.ticks)) : null;
+                const visualState = !alive ? "dead"
+                    : tick >= result.ticks + ATTACK_STREAK_TRAIL_TICKS ? "idle"
+                    : moving ? "dash"
+                    : targetReaction && actor.phase.recoil > .01 ? "stagger"
+                    : delivery?.motion ?? (beat?.role === "attacker" && actor.phase.lunge > .01 ? "strike" : pose.state);
+                const koExiting = actor.phase.koExit > 0;
+                const renderFootY = riteCanvasLivingWaterFootAnchorY(
+                    fighter.pet.element, y, cssWidth, cssHeight, alive, koExiting,
+                );
+                if (visualState === "idle" && alive) idleGroundingActors++;
+                if (!alive) deadGroundingActors++;
+                const actorVisibility = cardPose.visible ? 1 : 0;
+                let atlasFrame = Math.floor(tick * 0.12) % 4;
+                if (visualState === "dead") atlasFrame = 12 + Math.min(2, Math.floor(stateAge / 7));
+                else if (visualState === "stagger") atlasFrame = 11;
+                else if (visualState === "strike") atlasFrame = delivery ? 15 : 9 + Math.min(1, Math.floor(stateAge / 2));
+                else if (visualState === "windup") atlasFrame = 8;
+                else if (visualState === "recover") atlasFrame = 10;
+                else if (moving) atlasFrame = warfrontStrideCell(stride);
+                else if (visualState === "dodge") atlasFrame = 6 + (Math.floor(stateAge * .35) & 1);
+                // Each frame already contains the rig's pose and foot placement.
+                // A second lean, offset or squash would drag the paws across the floor.
+                const scaleX = cardPose.scale;
+                const scaleY = cardPose.scale;
+                const lift = -cardPose.lift * baseSize * .3;
+                renderedActors.set(id, {
+                    actor, alive, y, stateAge, visualState, koExiting, renderFootY, lift,
+                    visualId: actor.visualId, atlasFrame, facing: actor.lastFacing, scaleX, scaleY, roll: 0,
+                    shadowVisibility: (alive ? 1 : .24) * (cardPose.visible ? cardPose.scale : 0),
+                    x,
+                    footY: renderFootY + lift,
+                    baseSize,
+                    hp: pose.hp,
+                    maxHp: pose.maxHp,
+                    recoil: targetReaction ? actor.phase.recoil : 0,
+                    team: fighter.team,
+                    healthFraction: Math.max(0, Math.min(1,
+                        (pose.maxHp > 0 ? pose.hp / pose.maxHp : 0) * fighter.entryHp,
+                    )),
+                    visibility: actorVisibility,
+                });
+            }
+            const sourceFor = (cue: WarfrontAttackCue) => {
+                const owner = renderedActors.get(cue.actorId);
+                const action = actionTimeline[cue.contactTick]?.find(a => a.actorId === cue.actorId && a.contact === cue.contactTick);
+                return owner && releasePoint(owner, action, tick, cssWidth, cssHeight);
+            };
 
             let contacts = 0;
             let longestDistance = 0;
@@ -663,111 +801,73 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                 if (phase.result > 0) particles += Math.min(4, particlesPerCue);
                 const from = sampleActorByIdInto(result, cue.actorId, cue.tellTick, cueOrigin);
                 const to = sampleActorByIdInto(result, cue.targetId, cue.contactTick, cueTarget);
-                const [ox, projectedOy] = project(from.x, from.z);
+                const [ownerX, ownerY] = project(from.x, from.z);
+                const origin = sourceFor(cue);
+                const ox = origin?.x ?? ownerX;
+                const oy = origin?.y ?? ownerY;
                 const [tx, projectedTy] = project(to.x, to.z);
-                const fromFighter = fighterByActorId.get(cue.actorId);
                 const toFighter = fighterByActorId.get(cue.targetId);
-                const oy = fromFighter
-                    ? riteCanvasLivingWaterFootAnchorY(fromFighter.pet.element, projectedOy, cssWidth, cssHeight, from.hp > 0 && from.state !== "dead", false)
-                    : projectedOy;
                 const ty = toFighter
                     ? riteCanvasLivingWaterFootAnchorY(toFighter.pet.element, projectedTy, cssWidth, cssHeight, to.hp > 0 && to.state !== "dead", false)
                     : projectedTy;
-                const distance = Math.hypot(tx - ox, ty - oy);
+                const distance = Math.hypot(tx - ownerX, ty - ownerY);
                 if (distance > longestDistance) { longestDistance = distance; longestEndpoints = `${from.x.toFixed(2)},${from.z.toFixed(2)}>${to.x.toFixed(2)},${to.z.toFixed(2)}`; }
                 const signature = warfrontElementSignature(cue.element);
                 spectacleElementsSeen.add(signature.element);
                 const radius = Math.max(13, Math.min(28, Math.min(cssWidth, cssHeight) * 0.035));
                 const isHero = cue === heroCue;
                 if (isHero) {
-                    const heroTargetImpactY = ty - Math.max(46, Math.min(108, Math.min(cssWidth, cssHeight) * 0.22)) * 0.44;
+                    const heroTargetImpactY = ty - (renderedActors.get(cue.targetId)?.baseSize ?? 64) * .44;
                     const heroAxisDx = tx - ox;
-                    const heroAxisDy = heroTargetImpactY - (oy - 12);
+                    const heroAxisDy = heroTargetImpactY - oy;
                     const heroAxisLength = Math.max(0.001, Math.hypot(heroAxisDx, heroAxisDy));
                     heroTravelAxisX = heroAxisDx / heroAxisLength;
                     heroTravelAxisY = heroAxisDy / heroAxisLength;
                     const ownerFlareStrength = phase.travel > 0 ? 0 : phase.tell;
-                    drawWarfrontHeroFireFlare(context, ox, oy - 12, ownerFlareStrength);
+                    drawWarfrontHeroFireFlare(context, ox, oy, ownerFlareStrength);
                     if (ownerFlareStrength > 0) heroFlareVisiblePx = WARFRONT_HERO_FLARE_MIN_PX;
-                    heroOriginAnchor = `${ox.toFixed(1)},${(oy - 12).toFixed(1)}`;
+                    heroOriginAnchor = `${ox.toFixed(1)},${oy.toFixed(1)}`;
                     heroTargetAnchor = `${tx.toFixed(1)},${heroTargetImpactY.toFixed(1)}`;
                     heroCorridorLength = heroAxisLength;
                     const travelStrength = tick < cue.contactTick ? phase.travel : 0;
                     heroTravelSpanFraction = warfrontHeroTravelSpanFraction(travelStrength);
-                    drawWarfrontHeroFireCorridor(context, ox, oy - 12, tx, heroTargetImpactY, heroTravelSpanFraction, travelStrength);
+                    drawWarfrontHeroFireCorridor(context, ox, oy, tx, heroTargetImpactY, heroTravelSpanFraction, travelStrength);
                     if (travelStrength > 0) {
                         heroTravelCoreVisiblePx = WARFRONT_HERO_TRAVEL_CORE_PX;
                         heroTravelPlumeVisiblePx = WARFRONT_HERO_TRAVEL_PLUME_PX;
                     }
                 } else {
-                    drawWarfrontElementTell(context, signature, ox, oy - 12, radius, phase.tell, cueIndex + cue.contactTick * 0.013);
+                    drawWarfrontElementTell(context, signature, ox, oy, radius, phase.tell, cueIndex + cue.contactTick * 0.013);
                     // Travel is painted once above actor silhouettes below.
                 }
             }
             maxActiveCues = Math.max(maxActiveCues, activeCues);
 
-            // One broadcast sentence makes the selected exchange legible at a
-            // glance. It is deliberately shared by every element: authored
-            // elemental VFX still supply material identity, while this layer
-            // owns only source, direction and target hierarchy.
+            // Pick out the receiver at contact. The moving highlight belongs
+            // to the same tracer as the shot, even on a point-blank strike.
             let broadcastFocusLabel = "";
-            let broadcastImpactX = 0;
-            let broadcastImpactY = 0;
+            let broadcastImpactVisible = false;
             if (focusCue && focusVisualPhase && focusVisualStrength > 0.01) {
-                const sourcePose = sampleActorByIdInto(result, focusCue.actorId, tick, cameraOrigin);
                 const targetPose = sampleActorByIdInto(result, focusCue.targetId, tick, cameraTarget);
-                const [sourceX, sourceY] = project(sourcePose.x, sourcePose.z);
-                const [targetX, targetY] = project(targetPose.x, targetPose.z);
+                const [aimX, aimY] = project(targetPose.x, targetPose.z);
+                const receiver = renderedActors.get(focusCue.targetId);
+                const targetX = receiver?.x ?? aimX;
+                const targetY = receiver ? receiver.footY - receiver.baseSize * (focusCue === heroCue ? .44 : .32) : aimY;
                 const signature = warfrontElementSignature(focusCue.element);
-                const dx = targetX - sourceX;
-                const dy = targetY - sourceY;
-                const length = Math.max(1, Math.hypot(dx, dy));
-                const nx = dx / length;
-                const ny = dy / length;
-                const bend = Math.max(-42, Math.min(42, length * signature.travelBend));
-                const controlX = (sourceX + targetX) * 0.5 - ny * bend;
-                const controlY = (sourceY + targetY) * 0.5 + nx * bend;
-                const connectionStrength = Math.max(focusVisualPhase.travel, focusVisualPhase.contact, focusVisualPhase.result * 0.62, focusVisualPhase.tell * 0.22);
                 context.save();
                 context.globalCompositeOperation = "lighter";
-                context.globalAlpha = connectionStrength;
-                context.lineCap = "round";
-                context.shadowColor = signature.primary;
-                context.shadowBlur = Math.min(22, 8 + connectionStrength * 14);
-                const beamGradient = context.createLinearGradient(sourceX, sourceY, targetX, targetY);
-                beamGradient.addColorStop(0, RITE_TEAM_COLOR[focusCue.side]);
-                beamGradient.addColorStop(0.5, signature.highlight);
-                beamGradient.addColorStop(1, signature.primary);
-                context.strokeStyle = beamGradient;
-                context.lineWidth = Math.max(2.5, Math.min(6, Math.min(cssWidth, cssHeight) * 0.009));
-                context.beginPath();
-                context.moveTo(sourceX, sourceY - 18);
-                context.quadraticCurveTo(controlX, controlY - 18, targetX, targetY - 18);
-                context.stroke();
-                context.globalAlpha = connectionStrength * 0.95;
-                context.fillStyle = signature.highlight;
-                const travelProgress = focusVisualPhase.travel > 0
-                    ? Math.max(0.18, Math.min(0.9, (tick - (focusCue.contactTick - 5)) / 5))
-                    : focusVisualPhase.contact > 0 || focusVisualPhase.result > 0 ? 0.96 : 0.12;
-                const oneMinus = 1 - travelProgress;
-                const carrierX = oneMinus * oneMinus * sourceX + 2 * oneMinus * travelProgress * controlX + travelProgress * travelProgress * targetX;
-                const carrierY = oneMinus * oneMinus * (sourceY - 18) + 2 * oneMinus * travelProgress * (controlY - 18) + travelProgress * travelProgress * (targetY - 18);
-                context.beginPath();
-                context.arc(carrierX, carrierY, Math.max(4, Math.min(8, cssWidth * 0.014)), 0, Math.PI * 2);
-                context.fill();
                 if (focusVisualPhase.contact > 0 || focusVisualPhase.result > 0) {
                     const impactStrength = Math.max(focusVisualPhase.contact, focusVisualPhase.result * 0.9);
                     const impactRadius = Math.max(34, Math.min(58, Math.min(cssWidth, cssHeight) * 0.115));
-                    const glow = context.createRadialGradient(targetX, targetY - 22, 0, targetX, targetY - 22, impactRadius);
+                    const glow = context.createRadialGradient(targetX, targetY, 0, targetX, targetY, impactRadius);
                     glow.addColorStop(0, `rgba(255,255,255,${0.92 * impactStrength})`);
                     glow.addColorStop(0.18, signature.highlight);
                     glow.addColorStop(0.48, signature.primary);
                     glow.addColorStop(1, "rgba(0,0,0,0)");
-                    context.globalAlpha = 0.36 + impactStrength * 0.44;
+                    context.globalAlpha = Math.sqrt(impactStrength) * .68;
                     context.fillStyle = glow;
-                    context.beginPath(); context.arc(targetX, targetY - 22, impactRadius, 0, Math.PI * 2); context.fill();
-                    broadcastImpactX = targetX;
-                    broadcastImpactY = targetY - 22;
+                    context.beginPath(); context.arc(targetX, targetY, impactRadius, 0, Math.PI * 2); context.fill();
+                    broadcastImpactVisible = true;
                 }
                 context.restore();
                 const actorName = fighterByActorId.get(focusCue.actorId)?.pet.name ?? (focusCue.side === "player" ? "Azure" : "Crimson");
@@ -775,29 +875,6 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                 broadcastFocusLabel = `${actorName} · ${signature.element.toUpperCase()} → ${targetName}`;
             }
 
-            let bodyActive = 0;
-            let lunges = 0;
-            let lethalLunges = 0;
-            let recoils = 0;
-            let koExits = 0;
-            let activeGroundingRings = 0;
-            let idleGroundingActors = 0;
-            let deadGroundingActors = 0;
-            let idleGroundingRings = 0;
-            let deadGroundingRings = 0;
-            let submittedAoCount = 0;
-            let submittedAoMaxRadiusPx = 0;
-            let submittedAoMaxRadiusRatio = 0;
-            let submittedRimCount = 0;
-            let submittedRimMaxRadiusPx = 0;
-            let submittedArenaLightOverlays = 0;
-            let submittedArenaLightMaxAlpha = 0;
-            let submittedArenaLightMultiplyMaxAlpha = 0;
-            let submittedArenaLightEdgeRecoveryMaxAlpha = 0;
-            let groundingFootprints = "";
-            let petCardPhases = "";
-            const authoritativeGroundingActorId = authoritativeGroundingActorAt(cues, tick);
-            ordered.sort((a, b) => project(a.pose.x, a.pose.z)[1] - project(b.pose.x, b.pose.z)[1] || a.fighter.lane - b.fighter.lane);
             const terrain = [...SOLID_TERRAIN].sort((a, b) => project(...warfrontTerrainPoint(a.col, a.row))[1] - project(...warfrontTerrainPoint(b.col, b.row))[1]);
             let terrainIndex = 0;
             const paintTerrain = (cell: typeof WARFRONT_TERRAIN[number]) => {
@@ -811,91 +888,21 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                 if (!image) continue;
                 const [x, y] = project(technique.x, technique.z);
                 drawWarfrontTechnique(context, technique, image, tick, x, y,
-                    RITE_ACTOR_SCALE * Math.max(54, Math.min(140, Math.min(cssWidth, cssHeight) * 0.22)), reducedMotion);
+                    fighterSize, reducedMotion);
             }
             if (actionQaEnabled) warfrontMetric(canvas, "GrandTechniques", grandTechniques.map(a => a.element).join(","));
-            for (const actor of ordered) {
+            for (const [id, screen] of renderedActors) {
+                const { actor, alive, y, stateAge, visualState, koExiting, renderFootY, lift,
+                    x, baseSize, visibility: actorVisibility, atlasFrame, scaleX, scaleY } = screen;
                 const { fighter, pose } = actor;
-                while (terrainIndex < terrain.length && project(...warfrontTerrainPoint(terrain[terrainIndex].col, terrain[terrainIndex].row))[1] <= project(pose.x, pose.z)[1]) paintTerrain(terrain[terrainIndex++]);
-                const id = `${fighter.team}-${fighter.lane}`;
-                if (pose.state !== actor.lastState || tick < actor.stateSince) { actor.lastState = pose.state; actor.stateSince = tick; }
-                const stateAge = Math.max(0, (pose.state === "dead" ? presentationTick : tick) - actor.stateSince);
-                const prior = sampleActorInto(result, fighter.team, fighter.lane, Math.max(0, tick - 0.7), actor.prior);
-                sampleActorInto(result, fighter.team, fighter.lane, tick, actor.next);
-                const vx = pose.x - prior.x;
-                const vz = pose.z - prior.z;
-                const moving = tick > 0.01 && Math.hypot(vx, vz) > 0.018 && !["windup", "strike", "recover", "dead", "stagger"].includes(pose.state);
-                const hereScreen = project(pose.x, pose.z);
-                let facingScreenX = 0;
-                if (pose.targetId) {
-                    const targetPose = sampleActorByIdInto(result, pose.targetId, tick, facingTarget);
-                    if (targetPose.hp > 0 && targetPose.state !== "dead") facingScreenX = project(targetPose.x, targetPose.z)[0] - hereScreen[0];
-                }
-                if (Math.abs(facingScreenX) < 1.25 && moving) {
-                    facingScreenX = hereScreen[0] - project(prior.x, prior.z)[0];
-                }
-                if (Math.abs(facingScreenX) < 1.25) {
-                    facingScreenX = project(pose.x + pose.faceX, pose.z + pose.faceZ)[0] - hereScreen[0];
-                }
-                const facingLocked = pose.state === "strike" || pose.state === "recover" || pose.state === "stagger" || pose.state === "dead";
-                const desiredFacing = facingLocked || Math.abs(facingScreenX) < 1.25
-                    ? actor.lastFacing : facingScreenX >= 0 ? 1 : -1;
-                if (desiredFacing === actor.lastFacing) {
-                    actor.facingCandidate = desiredFacing;
-                    actor.facingCandidateSince = tick;
-                } else if (desiredFacing !== actor.facingCandidate) {
-                    actor.facingCandidate = desiredFacing;
-                    actor.facingCandidateSince = tick;
-                } else if (tick - actor.facingCandidateSince >= (moving ? 3 : 1.5)) {
-                    actor.lastFacing = desiredFacing;
-                    actor.facingFlips++;
-                    actor.facingCandidateSince = tick;
-                }
-                const beat = sampleBody(actor.beats, presentationTick, actor.phase, actor.scratch);
-                if (beat) {
-                    const causesKo = beat.lethal || beat.cues.some((cue) => cue.lethal);
-                    bodyActive++;
-                    if (actor.phase.lunge > 0.01) { lunges++; lungeSeen = true; if (causesKo) lethalLunges++; }
-                    if (actor.phase.recoil > 0.01) { recoils++; recoilSeen = true; }
-                    if (actor.phase.koExit > 0.01) { koExits++; koSeen = true; }
-                }
-                const offset = actor.phase.lunge * BODY_LUNGE_DISTANCE + actor.phase.recoil * BODY_RECOIL_DISTANCE + actor.phase.koExit * BODY_KO_EXIT_DISTANCE;
-                maxBodyOffset = Math.max(maxBodyOffset, offset);
-                const bodyX = beat ? beat.directionX * offset : 0;
-                const bodyZ = beat ? beat.directionZ * offset : 0;
-                const [x, y] = project(pose.x + bodyX, pose.z + bodyZ);
                 const teamColor = RITE_TEAM_COLOR[fighter.team];
-                const alive = pose.hp > 0 && pose.state !== "dead";
-                if (fighter.team === 'player') {
-                    if (recalling || entrancePlaying && !paused) advancePetCardState(actor.card, recalling ? { present: false } : { present: alive, timeline: tick > 0 ? presentationTick / DUEL_TPS : undefined }, cardDelta, recalling ? 0 : .9, reducedMotion);
-                    petCardPhases += `${petCardPhases ? ';' : ''}${id}:${actor.card.phase}:${actor.card.elapsed.toFixed(3)}`;
-                }
-                const cardPose = fighter.team === 'player' ? petCardStatePose(actor.card) : { visible: true, scale: 1, lift: 0 };
-                const isFocusActor = focusCue?.actorId === id || focusCue?.targetId === id;
-                const focusScale = focusVisualStrength > 0.12 ? (isFocusActor ? 1.16 : 0.88) : 1;
-                const baseSize = RITE_ACTOR_SCALE * Math.max(54, Math.min(portrait ? 128 : 140,
-                    Math.min(cssWidth, cssHeight) * 0.22 * Math.min(1.22, Math.sqrt(cameraState.zoom)) * focusScale,
-                ));
-                const targetReaction = beat?.role === "target";
-                const attackerReaction = beat?.role === "attacker";
-                const visualState = targetReaction && actor.phase.recoil > 0.01 ? "stagger" : attackerReaction && actor.phase.lunge > 0.01 ? "strike" : pose.state;
-                const koExiting = actor.phase.koExit > 0;
-                const renderFootY = riteCanvasLivingWaterFootAnchorY(
-                    fighter.pet.element, y, cssWidth, cssHeight, alive, koExiting,
-                );
-                if (visualState === "idle" && alive) idleGroundingActors++;
-                if (!alive) deadGroundingActors++;
-                const deathVisibility = fighter.team !== 'player' && visualState === "dead" ? Math.max(0, 1 - Math.max(0, stateAge - 18) / 10) : 1;
-                // A featured hit may lead the eye, but teammates must remain
-                // solid enough to read the formation and the supporting fire.
-                const actorVisibility = (cardPose.visible ? deathVisibility : 0) * (focusVisualStrength > 0.18 && !isFocusActor ? 0.88 : 1);
-
+                while (terrainIndex < terrain.length && project(...warfrontTerrainPoint(terrain[terrainIndex].col, terrain[terrainIndex].row))[1] <= project(pose.x, pose.z)[1]) paintTerrain(terrain[terrainIndex++]);
                 // Natural contact AO: a compact, fully feathered falloff whose
                 // transparent edge reveals the authored wet slate. This is not
                 // a filled base disc and carries no team ownership by itself.
                 const groundingSuppressedForQa = groundingQaEnabled
                     && canvas.dataset.riteGroundingQaHide === "1";
-                const aoVisibility = (groundingSuppressedForQa ? 0 : alive ? 1 : deathVisibility * 0.24) * (cardPose.visible ? cardPose.scale : 0);
+                const aoVisibility = groundingSuppressedForQa ? 0 : screen.shadowVisibility;
                 const shadowRadius = baseSize * 0.28;
                 const aoDepthScale = riteCanvasGroundingAoDepthScale(fighter.pet.element);
                 const aoForwardOffset = riteGroundingAoCameraForwardOffset(fighter.pet.element, baseSize);
@@ -939,81 +946,34 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                     submittedRimCount++;
                     submittedRimMaxRadiusPx = Math.max(submittedRimMaxRadiusPx, rimRadius);
                 }
-                let atlasFrame = Math.floor(tick * 0.12) % 4;
-                if (visualState === "dead") atlasFrame = 12 + Math.min(2, Math.floor(stateAge / 7));
-                else if (visualState === "stagger") atlasFrame = 11;
-                else if (visualState === "strike") atlasFrame = 9 + Math.min(1, Math.floor(stateAge / 2));
-                else if (visualState === "windup") atlasFrame = 8;
-                else if (visualState === "recover") atlasFrame = 10;
-                else if (visualState === "dash" || visualState === "dodge") atlasFrame = 6 + (Math.floor(tick * 0.35) & 1);
-                else if (moving) atlasFrame = 4 + (Math.floor(tick * 0.28) & 1);
-                let atlasNextFrame = atlasFrame;
-                let atlasBlend = 0;
-                if (moving && visualState !== "dash" && visualState !== "dodge") {
-                    const locomotionPhase = tick * 0.28;
-                    const strideFrame = Math.floor(locomotionPhase) & 1;
-                    atlasFrame = 4 + strideFrame;
-                    atlasNextFrame = 4 + (strideFrame ^ 1);
-                    const strideMix = locomotionPhase - Math.floor(locomotionPhase);
-                    atlasBlend = strideMix * strideMix * (3 - 2 * strideMix);
-                }
                 const cellWidth = actor.image.naturalWidth / 4;
                 const cellHeight = actor.image.naturalHeight / 4;
                 const column = atlasFrame % 4;
                 const row = Math.floor(atlasFrame / 4);
-                const nextColumn = atlasNextFrame % 4;
-                const nextRow = Math.floor(atlasNextFrame / 4);
-                let scaleX = 1;
-                let scaleY = 1;
-                let lift = reducedMotion ? 0 : Math.sin(tick * 0.24 + fighter.lane) * 1.5;
-                let roll = 0;
-                if (moving) { scaleX = 1.03; scaleY = 0.98; roll = -actor.lastFacing * 0.04; }
-                if (visualState === "windup") { scaleX = 1.1; scaleY = 0.86; roll = actor.lastFacing * 0.08; }
-                else if (visualState === "strike") { scaleX = 0.92; scaleY = 1.13; lift += baseSize * 0.08; roll = -actor.lastFacing * 0.12; }
-                else if (visualState === "recover") { scaleX = 1.04; scaleY = 0.94; }
-                else if (visualState === "stagger") { scaleX = 1.09; scaleY = 0.87; roll = -actor.lastFacing * 0.26; }
-                if (attackerReaction) { scaleX = 1.04 - actor.phase.lunge * 0.13; scaleY = 0.9 + actor.phase.lunge * 0.22; lift += baseSize * 0.08 * actor.phase.lunge; }
-                if (targetReaction) { scaleX *= 1 + actor.phase.recoil * 0.09 - actor.phase.koExit * 0.12; scaleY *= 1 - actor.phase.recoil * 0.13 - actor.phase.koExit * 0.18; roll -= actor.lastFacing * (actor.phase.recoil * 0.28 + actor.phase.koExit * 0.62); }
-                const bodyDelta = presentationTick < actor.bodyTick ? 0.05 : (presentationTick - actor.bodyTick) / DUEL_TPS;
-                actor.bodyTick = presentationTick;
-                scaleX = actor.bodyScaleX = dampRiteBodyValue(actor.bodyScaleX, 1 + (scaleX - 1) * actor.motionGain, bodyDelta);
-                scaleY = actor.bodyScaleY = dampRiteBodyValue(actor.bodyScaleY, 1 + (scaleY - 1) * actor.motionGain, bodyDelta);
-                roll = actor.bodyRoll = dampRiteBodyValue(actor.bodyRoll, roll * actor.motionGain, bodyDelta);
-                lift = actor.bodyLift = dampRiteBodyValue(actor.bodyLift, lift * actor.motionGain, bodyDelta);
-                scaleX *= cardPose.scale;
-                scaleY *= cardPose.scale;
-                lift -= cardPose.lift * baseSize * .3;
-                renderedActors.set(id, {
-                    x,
-                    footY: renderFootY + lift,
-                    baseSize,
-                    hp: pose.hp,
-                    maxHp: pose.maxHp,
-                    recoil: targetReaction ? actor.phase.recoil : 0,
-                    team: fighter.team,
-                    healthFraction: Math.max(0, Math.min(1,
-                        (pose.maxHp > 0 ? pose.hp / pose.maxHp : 0) * fighter.entryHp,
-                    )),
-                    visibility: actorVisibility,
-                });
-                if (fighter.team === 'player') drawPetCardSeal(context, sealImage, actor.card, x, renderFootY, baseSize);
+                drawPetCardSeal(context, sealImage, actor.card, x, renderFootY, baseSize);
                 if (actorLightContext && actorLightMaskContext && actorVisibility > 0.001) {
-                    const lightMargin = Math.ceil(baseSize * 0.24);
-                    const lightSize = Math.ceil(baseSize + lightMargin * 2);
-                    if (actorLightSurface.width !== lightSize || actorLightSurface.height !== lightSize) {
+                    const raster = warfrontActorRaster(x, renderFootY + lift, baseSize, dpr);
+                    if (actor.phase.active) {
+                        maxBodyOffset = Math.max(maxBodyOffset, warfrontBodyOffset(
+                            (raster.left + raster.originX) / dpr, (raster.top + raster.originY) / dpr, x, renderFootY + lift,
+                        ));
+                    }
+                    const [footX, footY] = warfrontAtlasPivot(actor.visualId);
+                    const lightSize = raster.edge;
+                    // Reuse the largest mask for this clash. Resizing the backing
+                    // canvas for every adjacent pair of forms stalls mobile GPUs.
+                    if (actorLightSurface.width < lightSize || actorLightSurface.height !== actorLightSurface.width) {
                         actorLightSurface.width = lightSize;
                         actorLightSurface.height = lightSize;
                     } else {
-                        actorLightContext.clearRect(0, 0, lightSize, lightSize);
+                        actorLightContext.clearRect(0, 0, actorLightSurface.width, actorLightSurface.height);
                     }
-                    if (actorLightMaskSurface.width !== lightSize || actorLightMaskSurface.height !== lightSize) {
+                    if (actorLightMaskSurface.width < lightSize || actorLightMaskSurface.height !== actorLightMaskSurface.width) {
                         actorLightMaskSurface.width = lightSize;
                         actorLightMaskSurface.height = lightSize;
                     } else {
-                        actorLightMaskContext.clearRect(0, 0, lightSize, lightSize);
+                        actorLightMaskContext.clearRect(0, 0, actorLightMaskSurface.width, actorLightMaskSurface.height);
                     }
-                    const lightOriginX = lightMargin + baseSize * 0.5;
-                    const lightOriginY = lightMargin + baseSize * 0.82;
                     for (const [surfaceContext, alpha] of [[actorLightContext, actorVisibility], [actorLightMaskContext, 1]] as const) {
                         // Fully visible actors already have the exact coverage needed by the mask.
                         if (surfaceContext === actorLightMaskContext && actorVisibility === 1) {
@@ -1021,18 +981,13 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                             continue;
                         }
                         surfaceContext.save();
-                        surfaceContext.translate(lightOriginX, lightOriginY);
-                        surfaceContext.rotate(roll);
+                        surfaceContext.translate(raster.originX, raster.originY);
                         // The authored atlas faces screen-left when unmirrored.
                         // `lastFacing` is the desired screen direction, so the
                         // native sign must be inverted here.
                         surfaceContext.scale(-actor.lastFacing * scaleX, scaleY);
-                        surfaceContext.globalAlpha = alpha * (1 - atlasBlend);
-                        surfaceContext.drawImage(actor.image, column * cellWidth, row * cellHeight, cellWidth, cellHeight, -baseSize * 0.5, -baseSize * 0.82, baseSize, baseSize);
-                        if (atlasBlend > 0.001) {
-                            surfaceContext.globalAlpha = alpha * atlasBlend;
-                            surfaceContext.drawImage(actor.image, nextColumn * cellWidth, nextRow * cellHeight, cellWidth, cellHeight, -baseSize * 0.5, -baseSize * 0.82, baseSize, baseSize);
-                        }
+                        surfaceContext.globalAlpha = alpha;
+                        surfaceContext.drawImage(actor.image, column * cellWidth, row * cellHeight, cellWidth, cellHeight, -raster.span * footX, -raster.span * footY, raster.span, raster.span);
                         surfaceContext.restore();
                     }
 
@@ -1076,19 +1031,15 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                     context.save();
                     if (quality.id !== "low" && (fighter.pet.element === "Wind" || fighter.pet.element === "Earth")) {
                         context.shadowColor = "rgba(218, 230, 226, 0.3)";
-                        context.shadowBlur = Math.max(2, baseSize * 0.05);
+                        context.shadowBlur = Math.max(2, baseSize * 0.05) * dpr;
                     }
-                    context.drawImage(actorLightSurface, x - lightOriginX, renderFootY + lift - lightOriginY);
+                    context.resetTransform();
+                    context.drawImage(actorLightSurface, raster.left, raster.top);
                     context.restore();
                     submittedArenaLightOverlays++;
                     submittedArenaLightMaxAlpha = Math.max(submittedArenaLightMaxAlpha, multiplyAlpha);
                     submittedArenaLightMultiplyMaxAlpha = Math.max(submittedArenaLightMultiplyMaxAlpha, multiplyAlpha);
                     submittedArenaLightEdgeRecoveryMaxAlpha = Math.max(submittedArenaLightEdgeRecoveryMaxAlpha, recoveryAlpha);
-                }
-                if (beat) {
-                    const causesKo = beat.lethal || beat.cues.some((cue) => cue.lethal);
-                    warfrontMetric(canvas, "BodyReactionLast", `${id}:${beat.role}@${beat.tick}${causesKo ? ":ko" : ""}`);
-                    if (causesKo) warfrontMetric(canvas, "BodyLethalLast", `${id}:${beat.role}@${beat.tick}`);
                 }
             }
             // Local rails are painted after every body so the eight identities
@@ -1132,19 +1083,46 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                 }
             }
             maxActorLocalHpBars = Math.max(maxActorLocalHpBars, actorLocalHpBars);
-            // Readable chest-height elemental travel for EVERY actor, including
-            // melee, misses and support, above bodies rather than hidden at feet.
+            // The ordinary tracer and featured fire corridor each own one
+            // launch. A miss continues past the dodge and never paints a hit.
             const actionVisuals = actionTimeline[Math.floor(tick)] ?? [];
             for (const action of actionVisuals) {
-                const [ox, oy] = project(action.ox, action.oz);
-                const [tx, ty] = project(action.tx, action.tz);
-                const sourceHeight = renderedActors.get(action.actorId)?.baseSize ?? 60;
-                const targetHeight = renderedActors.get(action.targetId)?.baseSize ?? 60;
+                const source = renderedActors.get(action.actorId);
+                const patient = renderedActors.get(action.targetId);
+                if (!source || !patient) continue;
+                const { x: ox, y: oy } = releasePoint(source, action, tick, cssWidth, cssHeight);
+                const targetHeight = patient.baseSize;
                 const progress = warfrontActionProgress(action, tick);
+                const tx = patient.x;
+                const ty = patient.footY;
                 const strength = tick <= action.contact ? 1 : Math.max(0, 1 - (tick - action.contact) / 3);
-                drawWarfrontElementTravel(context, warfrontElementSignature(action.element),
-                    ox, oy - sourceHeight * 0.48, tx, ty - targetHeight * 0.48,
-                    Math.max(0.03, progress), strength, action.contact * 0.017);
+                const featured = action.actorId === heroCue?.actorId && action.contact === heroCue.contactTick;
+                if (!featured && action.actorId !== action.targetId) {
+                    const contactY = ty - targetHeight * .32;
+                    const miss = action.effect === "miss" ? targetHeight * .44 : 0;
+                    const distance = Math.max(1, Math.hypot(tx - ox, contactY - oy));
+                    drawWarfrontElementTravel(context, warfrontElementSignature(action.element),
+                        ox, oy, tx - (contactY - oy) * miss / distance, contactY + (tx - ox) * miss / distance,
+                        progress, strength, action.contact * .017,
+                        action.actorId === focusCue?.actorId && action.contact === focusCue.contactTick);
+                }
+                const aid = progress === 1 ? warfrontContactStyle(action.effect) : null;
+                if (aid) {
+                    const age = (tick - action.contact) / (action.end - action.contact);
+                    const ward = action.effect === "ward";
+                    const radius = targetHeight * (ward ? 0.54 : 0.25 + age * 0.18);
+                    context.save();
+                    context.globalAlpha = Math.max(0, 1 - age);
+                    context.strokeStyle = context.shadowColor = aid.color;
+                    context.shadowBlur = 6;
+                    context.lineWidth = 2;
+                    context.beginPath();
+                    context.ellipse(tx,
+                        ty - targetHeight * (ward ? 0.32 : 0.18 + age * 0.78),
+                        radius, radius * (ward ? 1 : 0.3), 0, 0, Math.PI * 2);
+                    context.stroke();
+                    context.restore();
+                }
                 if (actionQaEnabled) elementalActorsSeen.add(action.actorId);
             }
             if (actionQaEnabled) {
@@ -1152,8 +1130,8 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                 warfrontMetric(canvas, "ElementalActionsActive", actionVisuals.length);
                 warfrontMetric(canvas, "ElementalActorsActive", actionVisuals.map((action) => action.actorId).join(","));
             }
-            // Contact/result paint after bodies: the target owns the brightest
-            // edge while the directional tracer remains behind silhouettes.
+            // Paint the contact on top of the tracer so the hit takes
+            // over as the travelling head disappears.
             let heroHpDelta = 0;
             let heroTargetRecoil = 0;
             let heroLocalHpVisible = false;
@@ -1176,7 +1154,7 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                 const tx = targetScreen?.x ?? projectedTx;
                 const footY = targetScreen?.footY ?? historicalFootY;
                 const isHero = cue === heroCue;
-                const impactY = isHero ? footY - (targetScreen?.baseSize ?? 64) * 0.44 : footY - 12;
+                const impactY = footY - (targetScreen?.baseSize ?? 64) * (isHero ? .44 : .32);
                 const signature = warfrontElementSignature(cue.element);
                 const radius = Math.max(15, Math.min(32, Math.min(cssWidth, cssHeight) * 0.04)) * (cue.lethal ? 1.18 : 1) * (isHero ? 1.18 : 1);
                 if (isHero) {
@@ -1184,16 +1162,8 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                     const burstHold = warfrontHeroBurstHold(cue, tick);
                     const targetWidthPx = Math.max(1, (targetScreen?.baseSize ?? 64) * CANVAS_ACTOR_PAINTED_WIDTH_RATIO);
                     const contactWidthPx = warfrontHeroContactWidthPx(targetWidthPx);
-                    const impactOrigin = sampleActorByIdInto(result, cue.actorId, cue.tellTick, cueOrigin);
-                    const [impactOx, projectedImpactOy] = project(impactOrigin.x, impactOrigin.z);
-                    const originFighter = fighterByActorId.get(cue.actorId);
-                    const impactOy = originFighter
-                        ? riteCanvasLivingWaterFootAnchorY(originFighter.pet.element, projectedImpactOy, cssWidth, cssHeight, impactOrigin.hp > 0 && impactOrigin.state !== "dead", false)
-                        : projectedImpactOy;
-                    const frozenTargetImpactY = historicalFootY - (targetScreen?.baseSize ?? 64) * 0.44;
-                    const frozenAxisLength = Math.max(0.001, Math.hypot(projectedTx - impactOx, frozenTargetImpactY - (impactOy - 12)));
-                    const frozenAxisX = (projectedTx - impactOx) / frozenAxisLength;
-                    const frozenAxisY = (frozenTargetImpactY - (impactOy - 12)) / frozenAxisLength;
+                    const frozenAxisX = heroTravelAxisX;
+                    const frozenAxisY = heroTravelAxisY;
                     const incomingAngle = Math.atan2(frozenAxisY, frozenAxisX);
                     drawWarfrontHeroFireImpact(
                         context,
@@ -1243,8 +1213,9 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                         );
                     }
                 } else {
-                    const source = sampleActorByIdInto(result, cue.actorId, cue.contactTick, cueOrigin);
-                    const [sourceX, sourceY] = project(source.x, source.z);
+                    const source = sourceFor(cue);
+                    const sourceX = source?.x ?? tx;
+                    const sourceY = source?.y ?? impactY;
                     drawWarfrontElementResult(
                         context,
                         signature,
@@ -1280,19 +1251,6 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                 context.shadowColor = "#000";
                 context.shadowBlur = 3;
                 context.fillText(label, cssWidth * 0.5, labelY + 0.5);
-                if (broadcastImpactX || broadcastImpactY) {
-                    const impactSize = Math.max(22, Math.min(38, cssWidth * 0.075));
-                    context.translate(broadcastImpactX, broadcastImpactY);
-                    context.globalCompositeOperation = "lighter";
-                    context.strokeStyle = "rgba(255,255,255,.94)";
-                    context.lineWidth = 3;
-                    context.shadowColor = focusCue ? warfrontElementSignature(focusCue.element).primary : "#fff";
-                    context.shadowBlur = 16;
-                    context.beginPath();
-                    context.moveTo(-impactSize, impactSize * 0.34); context.lineTo(impactSize, -impactSize * 0.34);
-                    context.moveTo(-impactSize * 0.5, -impactSize * 0.75); context.lineTo(impactSize * 0.5, impactSize * 0.75);
-                    context.stroke();
-                }
                 context.restore();
             }
             maxSpectacleParticles = Math.max(maxSpectacleParticles, particles);
@@ -1306,7 +1264,8 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             warfrontMetric(canvas, "GroundingIdleActors", idleGroundingActors);
             warfrontMetric(canvas, "GroundingDeadActors", deadGroundingActors);
             warfrontMetric(canvas, "PetCardPhases", petCardPhases);
-            if (recalling && actorsRef.current.every(actor => actor.fighter.team !== 'player' || actor.card.phase === 'hidden')) {
+            if (recalling && actorsRef.current.every(actor =>
+                (actor.fighter.team !== 'player' && actor.card.present) || actor.card.phase === 'hidden')) {
                 exitResolve.current?.(); exitResolve.current = null;
             }
             if (entrancePlaying && !summonsReported.current && actorsRef.current.every(actor => actor.fighter.team !== 'player' || actor.card.phase === 'settled' || actor.card.phase === 'hidden')) {
@@ -1371,8 +1330,8 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             warfrontMetric(canvas, "CameraFocusActorPx", focusCue ? (renderedActors.get(focusCue.actorId)?.baseSize ?? 0).toFixed(1) : "0");
             warfrontMetric(canvas, "CameraFocusTargetPx", focusCue ? (renderedActors.get(focusCue.targetId)?.baseSize ?? 0).toFixed(1) : "0");
             warfrontMetric(canvas, "BroadcastFocusLabel", broadcastFocusLabel);
-            warfrontMetric(canvas, "BroadcastImpactVisible", Boolean(broadcastImpactX || broadcastImpactY));
-            warfrontMetric(canvas, "BroadcastNonFocusOpacity", focusVisualStrength > 0.18 ? "0.46" : "1");
+            warfrontMetric(canvas, "BroadcastImpactVisible", broadcastImpactVisible);
+            warfrontMetric(canvas, "BroadcastNonFocusOpacity", "1");
             warfrontMetric(canvas, "CameraZoom", cameraState.zoom.toFixed(4));
             warfrontMetric(canvas, "CameraMaxPanPerFrame", cameraState.maxPanPerFrame.toFixed(4));
             warfrontMetric(canvas, "CameraMaxZoomPerFrame", cameraState.maxZoomPerFrame.toFixed(4));

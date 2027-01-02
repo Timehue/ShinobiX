@@ -211,7 +211,10 @@ async function expectDuelOnScreen(page: Page, state: DuelState, size: number) {
     await expect(mine, `every pet the server fielded in the ${state.format} is on screen`).toHaveCount(size);
     await expect(root.locator('.showdown-team-panel.player .showdown-plate-name')).toHaveText(state.player.map((fighter) => fighter.name));
     await expect(theirs, 'one Hound plate per fielded pet').toHaveCount(size);
-    await expect(root.locator('.showdown-team-panel.enemy .showdown-plate-name')).toHaveText(state.enemy.map((fighter) => fighter.name));
+    // The far rank faces the player. Its first Hound stands on our right,
+    // so verify the exact left-to-right names against the mirrored formation.
+    const farRank = state.enemy.map(fighter => fighter.name).reverse();
+    await expect(root.locator('.showdown-team-panel.enemy .showdown-plate-name')).toHaveText(farRank);
 }
 
 type Dive = {
@@ -584,6 +587,12 @@ test('a shinobi encounter reload resumes the same fight and its terminal result 
     await expect(page.locator('.app-shell[data-screen="hollowGateShrine"]')).toBeVisible();
     await expect(page.locator('.mission-arena-fight')).toBeVisible();
 
+    // The arena is visible during its reconnect read. If the server ends
+    // the fight before that read lands, the disabled Wait button can skip
+    // the only command that brings back the terminal revision on our turn.
+    const wait = page.locator('.mission-arena-fight').getByRole('button', { name: /Wait.*End turn/ });
+    await expect(wait).toBeEnabled();
+
     const headers = { 'x-player-name': diver.name, 'x-player-token': diver.token };
     const stateReply = await request.get(`/api/solo-pve/state?sessionId=${opened.runId}&playerName=${diver.name}`, { headers });
     expect(stateReply.status()).toBe(200);
@@ -601,7 +610,6 @@ test('a shinobi encounter reload resumes the same fight and its terminal result 
     // Wait works even when the rolled augment seals retreat. The arena may
     // also learn the terminal state from a poll before this action lands.
     const result = page.getByRole('dialog', { name: 'Hollow Gate combat result', exact: true });
-    const wait = page.locator('.mission-arena-fight').getByRole('button', { name: /Wait.*End turn/ });
     if (await wait.isEnabled()) await wait.click({ timeout: 1000 }).catch(async error => {
         if (!await result.isVisible()) throw error;
     });

@@ -5,6 +5,7 @@ import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
+import { deliveries } from './painted-companions/manifest.mjs';
 
 const client = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(new URL('../package.json', import.meta.url));
@@ -112,12 +113,21 @@ const lodSource = readFileSync(resolve(client, 'src/generated/pet-warfront-lod-m
 
 const lodCertified = JSON.parse(readFileSync(resolve(client, 'public/pet-models/warfront-lod/manifest.json'), 'utf8'));
 
-const expectedLod = Object.fromEntries(lodCertified.entries.map(({ sourceUrl, lodUrl, sourceTriangles, lodTriangles }) => [sourceUrl, { lodUrl, sourceTriangles, lodTriangles }]));
+// The public banks certify the animation sources and URL suffixes. Keep an
+// independent count of the triangles drawn by the two published skins.
+const production = JSON.parse(readFileSync(resolve(client, 'art-source/painted-companions/production.json'), 'utf8'));
+const pairs = new Map(production.entries.map(pair => ['/' + pair.path, pair]));
+const expectedLod = Object.fromEntries(lodCertified.entries.map(({ sourceUrl, lodUrl, sourceSha256, lodSha256 }) => {
+    const pair = pairs.get(sourceUrl);
+    assert.equal(pair.source.sourceSha256, sourceSha256, sourceUrl);
+    assert.equal(pair.battle.sourceSha256, lodSha256, lodUrl);
+    return [sourceUrl, { lodUrl, sourceTriangles: pair.source.triangles, lodTriangles: pair.battle.triangles }];
+}));
 
 const lodWriter = readFileSync(resolve(client, 'scripts/generate-warfront-pet-lods.mjs'), 'utf8');
 
-const renderLodManifest = new Function('invariant', 'REVISION', lodWriter.slice(lodWriter.indexOf('function manifestTs(entries) {'), lodWriter.indexOf('\nconst sources = await existingRuntimeSources();')) + '\nreturn manifestTs;')((condition, message) => { if (!condition)
-    throw new Error(message); }, lodCertified.revision);
+const renderLodManifest = new Function('invariant', 'REVISION', 'deliveries', lodWriter.slice(lodWriter.indexOf('function manifestTs(entries) {'), lodWriter.indexOf('\nconst sources = await existingRuntimeSources();')) + '\nreturn manifestTs;')((condition, message) => { if (!condition)
+    throw new Error(message); }, lodCertified.revision, deliveries);
 
 test('all 161 LOD entries retain certified ordered URLs, suffixes and triangle counts', () => {
     const actual = runtime(lodSource);
@@ -154,6 +164,9 @@ test('LOD generator roundtrips all certified entries without changing URLs or me
     const changed = (values) => lodCertified.entries.map((entry, index) => index === 0 ? { ...entry, ...values } : entry);
     assert.throws(() => renderLodManifest(changed({ sourceUrl: '/external/legendary-0.glb' })), /unexpected LOD source prefix/);
     assert.throws(() => renderLodManifest(changed({ lodUrl: '/pet-models/warfront-lod/another.glb?v=' + lodCertified.revision })), /unexpected certified LOD URL/);
+    for (const key of ['sourceSha256', 'lodSha256']) {
+        assert.throws(() => renderLodManifest(changed({ [key]: 'stale' })), /publish the companion pair/);
+    }
 });
 
 for (const check of [true, false])
@@ -174,8 +187,8 @@ for (const check of [true, false])
         const rename = async (from, to) => { assert.equal(check, false); assert.equal(from, temporary); assert.equal(to, tsPath); renames.push([from, to]); };
         const fail = () => { throw new Error('metadata-only path reached model work'); };
         const fakeProcess = { argv: ['node', 'writer', '--manifest-only', ...(check ? ['--check'] : [])], exit(code) { assert.equal(code, 0); throw stop; } };
-        const execute = new AsyncFunction('resolve', 'dirname', 'sep', 'fileURLToPath', 'readFile', 'writeFile', 'rename', 'mkdir', 'readdir', 'stat', 'MeshoptDecoder', 'MeshoptEncoder', 'MeshoptSimplifier', 'process', 'console', executable);
-        await assert.rejects(execute(resolve, dirname, sep, fileURLToPath, readFile, writeFile, rename, fail, fail, fail, new Proxy({}, { get: fail }), new Proxy({}, { get: fail }), new Proxy({}, { get: fail }), fakeProcess, { log() { } }), error => error === stop);
+        const execute = new AsyncFunction('resolve', 'dirname', 'sep', 'fileURLToPath', 'readFile', 'writeFile', 'rename', 'mkdir', 'readdir', 'stat', 'MeshoptDecoder', 'MeshoptEncoder', 'MeshoptSimplifier', 'process', 'console', 'deliveries', executable);
+        await assert.rejects(execute(resolve, dirname, sep, fileURLToPath, readFile, writeFile, rename, fail, fail, fail, new Proxy({}, { get: fail }), new Proxy({}, { get: fail }), new Proxy({}, { get: fail }), fakeProcess, { log() { } }, deliveries), error => error === stop);
         assert.deepEqual(reads, check ? [jsonPath, tsPath] : [jsonPath]);
         assert.deepEqual(writes, check ? [] : [temporary]);
         assert.deepEqual(renames, check ? [] : [[temporary, tsPath]]);

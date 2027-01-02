@@ -454,7 +454,9 @@ export function projectLadderSpeciesBalance(defense: DefenseDoc, owned: Array<Re
         const owner = byId.get(pet.id);
         const source: Record<string, unknown> = { ...pet, ...(owner?.origin ? { origin: owner.origin } : {}) };
         const current = projectCurrentPetSpecies(source);
-        if (!(Number(current.speciesBalanceVersion) > (Number(pet.speciesBalanceVersion) || 0))) return pet;
+        if (!(Number(current.speciesBalanceVersion) > (Number(pet.speciesBalanceVersion) || 0))) {
+            return current.element !== source.element ? snapshotLadderPet(current) : pet;
+        }
         if (pet.growthBaseStats) return snapshotLadderPet(current);
         // Early ladder snapshots discarded immutable bases and allocations.
         // Recover an effective base from their final stats, removing automatic

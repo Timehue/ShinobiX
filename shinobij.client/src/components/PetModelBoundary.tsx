@@ -16,15 +16,14 @@
  * INSIDE the r3f tree, around a single combatant's model.
  *
  * Because it renders inside the canvas, `fallback` must be an r3f node or null —
- * never DOM. It defaults to null: the caller is expected to use `onFail` to fall
- * back to its own 2D standee path, which is the same path pets with no approved
- * model already take.
+ * never DOM. The caller can use `onFail` to choose another rig, the painted
+ * animation sheet or the last available illustration for that fighter.
  */
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 type Props = {
     children: ReactNode;
-    /** Fired once when the model fails, so the caller can switch to 2D art.
+    /** Fired once when the model fails, so the caller can try a spare rig or the illustration.
      *  Omit where rendering nothing is already the right degrade (a portrait). */
     onFail?: () => void;
     /** Rendered for the commit(s) before `onFail` takes effect. r3f nodes only. */
@@ -43,7 +42,7 @@ export class PetModelBoundary extends Component<Props, State> {
     componentDidCatch(error: Error, info: ErrorInfo): void {
         // Warn, don't report: a missing model is a content/shipping problem, and
         // one 404 would otherwise fire once per frame-driven remount.
-        console.warn("[pet-model] 3D model failed; falling back to 2D art", error, info?.componentStack);
+        console.warn("[pet-model] 3D model failed to load", error, info?.componentStack);
         this.props.onFail?.();
     }
 

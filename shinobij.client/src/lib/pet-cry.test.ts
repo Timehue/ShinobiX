@@ -3,8 +3,23 @@ import { test } from 'node:test';
 import { PET_CATALOG } from '../../../api/pet/_catalog';
 import { PET_FIELD_NOTES } from '../data/pet-field-notes';
 import { petCrySamples, stepSamples, type StepGround } from './pet-cry';
+import { petGrowlSamples, RATE } from './pet-voice';
 
 const species = Object.entries(PET_CATALOG).map(([id, pet]) => ({ id, element: String(pet.element), rarity: String(pet.rarity) }));
+
+test('a waiting companion has a short individual rumble with a silent attack and release', () => {
+    const heard = new Set<string>();
+    for (const { id, rarity } of species) {
+        const breath = petGrowlSamples(id, rarity);
+        assert.deepEqual(breath, petGrowlSamples(id, rarity));
+        assert.ok(breath.length / RATE < 1 && breath.length / RATE > .4);
+        const peak = breath.reduce((top, value) => Math.max(top, Math.abs(value)), 0);
+        assert.ok(peak > .11 && peak < 1, id + ' clipped or silent');
+        assert.ok(Math.abs(breath[0]) < .002 && Math.abs(breath.at(-1)!) < .002);
+        heard.add(breath.slice(304, 320).join());
+    }
+    assert.equal(heard.size, species.length);
+});
 
 test('every species has its own steady call that neither clips nor drags on', () => {
     const heard = new Set<string>();

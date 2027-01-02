@@ -10,20 +10,31 @@ import { PetIdentityEffects3D } from "./PetIdentityEffects3D";
 import { usePetRecallController } from './PetSceneRecall';
 import { bindPetAtlasTexture, copyPetAtlasSampling, lockPetAtlas } from "../lib/pet-atlas-material";
 import { readPetGlbAtlas } from "../lib/pet-glb-atlas";
-import { advanceCombatBodyYaw, attackClipWindow, motionOwnsLocomotion, petDeathChoreography, petLocomotionUsesGallop, resolveCombatBodyFacing, resolveCombatBodyYaw } from "../lib/pet-combat-performance";
+import { companionAnimations, paintedPetUrl } from "../lib/companion-animation";
+import { paintPetMesh, petPigment } from "../lib/pet-painted-surface";
+import { advanceCombatBodyYaw, crossingBodyYaw, attackClipWindow, petDashLanding, petReactionWindow, motionOwnsLocomotion, petDeathChoreography, petLocomotionUsesGallop, resolveCombatBodyFacing, resolveCombatBodyYaw } from "../lib/pet-combat-performance";
 import { petHeroBodyPose, type PetHeroMoveStyle } from "../lib/pet-hero-moves";
-import { stablePetModelPresentationBounds } from "../lib/pet-model-bounds";
+import { petPresentationTransform, stablePetModelPresentationBounds } from "../lib/pet-model-bounds";
 import type { PetModelSurfaceTreatment } from "../lib/pet-model-surface";
 import type { PetSignaturePerformance } from "../lib/pet-signature-performance";
 import { advancePetAnimationMixer, createPetAnimationEpoch, petAnimationBlend, preparePetAnimationPhase, retirePetAnimationMixer, synchronizePetAnimationEpoch, synchronizePetLocomotionPhase, transitionPetAnimation } from "../lib/pet-animation-lifecycle";
+import { createPetAttackMotion, type PetRunFrame, type PetTravelFrame } from "../lib/pet-attack-motion";
+import type { AttackCurve } from "../lib/pet-attack-stride";
+import { createPetTurnSteps } from "../lib/pet-turn-steps";
 import { createPetCombatRigMotion } from "../lib/pet-combat-rig-motion";
+import { createArenaExpression, type ArenaReaction } from "../lib/pet-arena-expression";
+import { petArenaStyle } from "../lib/pet-arena-style";
+import { usesPetForepaw } from "../lib/pet-cast-sockets";
+import { createPetSecondaryMotion } from "../lib/pet-secondary-motion";
 import { INDIVIDUAL_PET_ANIMATION_MODEL_IDS } from "../lib/pet-proper-animation-assets";
 import { disposePetModelResources } from "../lib/pet-model-resources";
-import { petModelGroundY } from '../lib/pet-model-ground-contact';
+import { createFinContact } from '../lib/pet-fin-contact';
+import { createCoilBrace, createCoilGroundProbe, petModelGroundY } from '../lib/pet-model-ground-contact';
 import { petTechniquePose, petTechniqueStyle, petTechniqueTake, type PetTechniqueStyle } from '../lib/pet-technique-pose';
 
 export type PetModelMotion =
     | "idle"
+    | "greeting"
     | "run"
     | "dash"
     | "windup"
@@ -38,6 +49,9 @@ export type PetModelMotion =
 export type PetModelFrame = {
     motion: PetModelMotion;
     moving: boolean;
+    /** Inspection can request an authored stride at its native cadence.
+     * In battle the movement speed and family still control the gait. */
+    previewGait?: "walk" | "gallop";
     speed: number;
     moveX: number;
     moveZ: number;
@@ -54,6 +68,8 @@ export type PetModelFrame = {
      * values so an rAF hitch cannot become a one-frame 180-degree flip. */
     turnRate?: number;
     maxTurnPerFrame?: number;
+    /** Time left for a standing step before the next takeoff. */
+    turnWindow?: number;
     hit: number;
     /** Damage-aware reaction weight. Coliseum supplies roughly 0.48–1.25;
      * other callers may omit it and receive the restrained default. */
@@ -89,8 +105,26 @@ export type PetModelFrame = {
     /** The host enters strike on its resolved impact, so cue extension and
      * full blend weight immediately before the contact clock freezes. */
     contactPose?: boolean;
-    /** Normalized progress inside the host's current attack phase. */
+    /** Only battle hosts with a live opponent and partner timeline opt in. */
+    reaction?: ArenaReaction;
+    /** Route length in this model's parent space, before its own fit scale. */
+    attackTravel?: number;
+    /** The same curved route as the root, including the return to formation. */
+    attackCurve?: AttackCurve;
+    /** Straight run between two ground marks. The replay position owns its phase. */
+    crossing?: PetRunFrame;
+    /** Use the same clock for a sidestep and the paws clearing the floor. */
+    dodgeProgress?: number;
+    /** Melee impact follows anticipation directly, without a travelling dash. */
+    plantedStrike?: boolean;
+    /** Normalized progress inside the host's current attack or hit reaction. */
     attackPhaseProgress?: number;
+    /** Grasp while airborne. Only complete two-legged feather rigs consume it. */
+    talonReach?: number;
+    /** Extension of the striking hand, paw or curled tentacle. */
+    fistReach?: number;
+    /** Fraction of the bill's natural gape while sounding an elemental call. */
+    billOpen?: number;
 };
 
 // eslint-disable-next-line react-refresh/only-export-components -- shared immutable frame seed used by both Coliseum renderers.
@@ -143,6 +177,7 @@ type DeformUniforms = {
 export type PetModelSilhouette = "inverted-hull" | "surface-ink";
 
 type PreparedModel = {
+    painted: boolean;
     surface: THREE.Group;
     outline: THREE.Group | null;
     offset: [number, number, number];
@@ -153,9 +188,6 @@ type PreparedModel = {
     clipsByName: ReadonlyMap<string, THREE.AnimationClip>;
     authoredCombatRig: boolean;
     quadrupedRig: boolean;
-    /** Torso landmarks that lay a KO'd body on its flank (see petKoSpine).
-     * Null when the rig has no torso-weighted (pelvis/spine/chest) surface. */
-    spine: PetKoSpine | null;
 };
 
 const ELEMENT_LIGHT: Record<string, string> = {
@@ -410,7 +442,7 @@ function stylizeApprovedRig(root: THREE.Group, config: PetCombatModelConfig) {
 
 const presentationBoundsByAsset = new WeakMap<THREE.Object3D, Map<string, ReturnType<typeof stablePetModelPresentationBounds>>>();
 
-function cachedPresentationBounds(source: THREE.Group, surface: THREE.Group, visualId: string) {
+function cachedPresentationBounds(source: THREE.Group, surface: THREE.Group, visualId: string, idle?: THREE.AnimationClip) {
     let byVisual = presentationBoundsByAsset.get(source);
     if (!byVisual) {
         byVisual = new Map();
@@ -418,7 +450,7 @@ function cachedPresentationBounds(source: THREE.Group, surface: THREE.Group, vis
     }
     const cached = byVisual.get(visualId);
     if (cached) return cached;
-    const measured = stablePetModelPresentationBounds(surface);
+    const measured = stablePetModelPresentationBounds(surface, idle);
     byVisual.set(visualId, measured);
     return measured;
 }
@@ -436,17 +468,17 @@ function prepareModel(
     // SkeletonUtils is required for independent SkinnedMesh bone trees. Object3D.clone
     // shares skeleton bindings and causes one fighter's animation to corrupt the other.
     const surface = cloneSkeleton(source) as THREE.Group;
-    stylizeApprovedRig(surface, config);
+    const painted = clips.some(clip => clip.name === "greeting");
+    if (!painted) stylizeApprovedRig(surface, config);
     // Blue/red commonly field the same four source assets. Bounds are invariant
     // for a visualId, so CPU-skin/sort each cached GLTF once rather than eight
     // times on every StrictMode mount and reload.
-    const presentationBounds = cachedPresentationBounds(source, surface, config.visualId);
+    const idle = painted ? clips.find(clip => clip.name === "idle") : undefined;
+    const presentationBounds = cachedPresentationBounds(source, surface, config.visualId, idle);
     const box = presentationBounds.fit;
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const offset: [number, number, number] = [-center.x, -presentationBounds.groundY, -center.z];
-    const fitSize = config.fit === "longest" ? Math.max(size.x, size.y, size.z) : size.y;
-    const scale = config.targetHeight / Math.max(0.001, fitSize);
+    const flying = painted && !!surface.getObjectByName("bat_wing_upperL");
+    const { size, offset, fitSize } = petPresentationTransform(presentationBounds, config.fit, flying);
+    const scale = config.targetHeight / fitSize;
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("modelbounds") === "1") {
         const skinned = new THREE.Box3().setFromObject(surface, true);
         const diagnostic = {
@@ -571,13 +603,14 @@ function prepareModel(
             return material;
         });
         node.material = Array.isArray(node.material) ? cloned : cloned[0];
+        if (painted) paintPetMesh(node, petPigment(), silhouette === "surface-ink" ? 1.2 : 1);
     });
 
     const outline = silhouette === "inverted-hull" && quality.outline && config.outlineScale > 1.001
         ? cloneSkeleton(surface) as THREE.Group
         : null;
     if (outline) {
-        stylizeApprovedRig(outline, config);
+        if (!painted) stylizeApprovedRig(outline, config);
         outline.traverse((node) => {
             if (!(node instanceof THREE.Mesh)) return;
             node.castShadow = false;
@@ -599,10 +632,9 @@ function prepareModel(
 
     const clipsByName = new Map(clips.map((clip) => [normalizedClipName(clip), clip]));
     return {
-        surface, outline, offset, scale, materials, uniforms, clips, clipsByName,
+        painted, surface, outline, offset, scale, materials, uniforms, clips, clipsByName,
         authoredCombatRig: isAuthoredCombatRig(config.visualId, clipsByName),
         quadrupedRig,
-        spine: petKoSpine(surface, KO_LONG_AXIS[config.visualId]),
     };
 }
 
@@ -626,6 +658,7 @@ function findClip(clips: ReadonlyMap<string, THREE.AnimationClip>, candidates: r
 
 function combatClip(clips: ReadonlyMap<string, THREE.AnimationClip>, frame: PetModelFrame, profile: PetCombatModelConfig["profile"], previousClip = '', techniqueStyle: PetTechniqueStyle = 'neutral'): THREE.AnimationClip | null {
     if (frame.motion === "dead") return findClip(clips, ["death"]);
+    if (frame.motion === "greeting") return findClip(clips, ["greeting", "idle_2", "idle"]);
     if (frame.victorious) return findClip(clips, ["victory", "idle", "walk"]);
     if (frame.entranceProgress !== undefined && frame.entranceProgress < 1) {
         return findClip(clips, ["entrance", "gallop_jump", "idle"]);
@@ -652,6 +685,7 @@ function combatClip(clips: ReadonlyMap<string, THREE.AnimationClip>, frame: PetM
         return findClip(clips, ["gallop", "swimming_fast", "swimming_impulse", "walk"]);
     }
     if (frame.moving || frame.motion === "run") {
+        if (frame.previewGait && clips.has(frame.previewGait)) return clips.get(frame.previewGait)!;
         // A fast quadruped using its walk take visibly skates across the floor.
         // Crossfade into the shorter gallop cycle once the presentation velocity
         // passes a real running pace. Floating/serpentine pets keep their authored
@@ -665,249 +699,7 @@ function combatClip(clips: ReadonlyMap<string, THREE.AnimationClip>, frame: PetM
     return findClip(clips, ["idle", "swimming_normal", "idle_2"]);
 }
 
-type PetKoSamples = { mesh: THREE.SkinnedMesh; indices: number[] }[];
-
-/** KO pose landmarks, measured once from the rig's bind pose. The torso's
- * live rotation is the skinning transform of its pelvis and chest bones (the
- * exact rotation the renderer applies to torso vertices), and `up`/`length`
- * are the body's up axis and long horizontal axis in geometry space. Both
- * axes come from the MESH, not the bone chain: several generated rigs put an
- * upright biped skeleton inside a four-legged body, or run the bone chain
- * crosswise to the mesh, and a bone-chain "spine" lays those on their heads. */
-interface PetKoSpine {
-    mesh: THREE.SkinnedMesh;
-    bones: number[];
-    up: THREE.Vector3;
-    length: THREE.Vector3;
-    /** Lay the body on its back instead of its flank. */
-    supine: boolean;
-    /** Sampled trunk vertices (see KO_TORSO_BONE), for floor contact. */
-    torso: PetKoSamples;
-}
-
-// The lying body rests on its trunk mass: torso, neck and the upper limbs
-// that bulge at the shoulders and hips. Paws, lower legs, head gear, horns,
-// antlers, wings and tails may dip into the floor instead of propping it up.
-// Insect and crab rigs name their trunk `thorax`/`abdomen`.
-const KO_TORSO_BONE = /^(pelvis|hips|spine\d*|chest|thorax|abdomen|neck|(front|hind)_upper[._]?[LR])$/i;
-const KO_FRAME_BONE = /^(pelvis|hips|chest|thorax|abdomen)$/i;
-/** Trunk core, for the body's long axis: wings, limbs and tails left out. */
-const KO_CORE_BONE = /^(pelvis|hips|spine\d*|chest|thorax|abdomen)$/i;
-/** Last-resort trunk for meshes skinned whole to the head (see petKoSpine). */
-const KO_HEAD_BODY = /^(head|neck)$/i;
-/**
- * Bodies whose trunk box points the wrong way, so the KO pitched them onto
- * their heads instead of rolling them onto a flank. Wing, mane or shell
- * vertices ride the chest bone and widen the box sideways. Each entry was
- * checked front and side in the production renderer (2026-12-11); the rest
- * of the roster keeps the measured axis, which no single rule beats: some
- * meshes run crosswise to their own skeleton.
- */
-const KO_LONG_AXIS: Readonly<Record<string, "x" | "z">> = {
-    "mythic-15": "z", // Celestial Lion: wing feathers on the chest
-    "mythic-0": "z",
-    "mythic-14": "z",
-    "legendary-0": "z",
-    "rare-0": "z",
-    "standard-45": "z", // shell on the chest
-    // The simplified battle mesh measured the other way from its source, so
-    // the same pet fell two different ways. Pin the reviewed one.
-    "standard-10": "z",
-    "standard-11": "z",
-    "standard-27": "x",
-    "standard-31": "x",
-    "rare-22": "z",
-    "legendary-17": "z",
-    "legendary-23": "z",
-    // Battle birds skinned whole to the head (see KO_HEAD_BODY): spread
-    // wings widen that mass, so name the axis their source copy measures.
-    "standard-35": "z",
-    "rare-3": "z",
-    "rare-7": "z",
-    "rare-10": "z",
-    "legendary-1": "z",
-};
-const koVertex = new THREE.Vector3();
-
-function petKoSpine(surface: THREE.Object3D, longAxis?: "x" | "z"): PetKoSpine | null {
-    let spine: PetKoSpine | null = null;
-    const torso: PetKoSamples = [];
-    // Measure in the surface's frame, which stands upright like the pet.
-    // Some meshes carry a node rotation, so their geometry axes are not.
-    surface.updateMatrixWorld(true);
-    const surfaceInverse = surface.matrixWorld.clone().invert();
-    surface.traverse(node => {
-        if (!(node instanceof THREE.SkinnedMesh)) return;
-        const skinIndex = node.geometry.getAttribute("skinIndex");
-        const skinWeight = node.geometry.getAttribute("skinWeight");
-        if (!skinIndex || !skinWeight) return;
-        const bones = node.skeleton.bones;
-        const torsoBones = new Set(bones.flatMap((bone, i) => KO_TORSO_BONE.test(bone.name) ? [i] : []));
-        if (!torsoBones.size) return;
-        const position = node.geometry.getAttribute("position");
-        const indices: number[] = [];
-        const core = new THREE.Box3();
-        // Simplified battle meshes can hand the whole body to the head bone,
-        // leaving no vertex the trunk dominates; those pets then never fell.
-        // Vertices with a real trunk share stand in for them.
-        const shared = new THREE.Box3();
-        const sharedIndices: number[] = [];
-        // Failing even that, the body is skinned whole to the head (some
-        // battle birds): measure that mass, which the collapse lays down
-        // with everything else.
-        const headBody = new THREE.Box3();
-        const headBodyIndices: number[] = [];
-        let coreCount = 0;
-        const toSurface = surfaceInverse.clone().multiply(node.matrixWorld);
-        for (let v = 0; v < skinIndex.count; v++) {
-            let best = 0, bone = -1, trunk = 0, coreShare = 0;
-            for (let k = 0; k < 4; k++) {
-                const w = skinWeight.getComponent(v, k);
-                const b = skinIndex.getComponent(v, k);
-                if (w > best) { best = w; bone = b; }
-                if (torsoBones.has(b)) trunk += w;
-                if (w > 0 && KO_CORE_BONE.test(bones[b]?.name ?? "")) coreShare += w;
-            }
-            if (coreShare >= 0.25) shared.expandByPoint(koVertex.fromBufferAttribute(position, v).applyMatrix4(toSurface));
-            if (trunk >= 0.25) sharedIndices.push(v);
-            else if (KO_HEAD_BODY.test(bones[bone]?.name ?? "")) {
-                headBody.expandByPoint(koVertex.fromBufferAttribute(position, v).applyMatrix4(toSurface));
-                headBodyIndices.push(v);
-            }
-            if (!torsoBones.has(bone)) continue;
-            indices.push(v);
-            if (KO_CORE_BONE.test(bones[bone].name) && ++coreCount) core.expandByPoint(koVertex.fromBufferAttribute(position, v).applyMatrix4(toSurface));
-        }
-        if (core.isEmpty() && !shared.isEmpty() && sharedIndices.length >= 200) {
-            core.copy(shared);
-            if (!indices.length) indices.push(...sharedIndices);
-        } else if (core.isEmpty() && !headBody.isEmpty()) {
-            core.copy(headBody);
-            indices.push(...headBodyIndices);
-        } else if (bones.some(bone => /^thorax$/i.test(bone.name)) && headBodyIndices.length > coreCount) {
-            // A crab's shell rides its head bone. Lying on its back, that
-            // shell must rest on the floor too, or the battle copy's sank
-            // out of sight, leaving only its legs above ground. Only where
-            // the head carries more of the body than the trunk: a beetle's
-            // horn or a moth's head otherwise propped the body off the floor.
-            indices.push(...headBodyIndices);
-        }
-        const stride = Math.max(1, Math.ceil(indices.length / 600));
-        if (indices.length) torso.push({ mesh: node, indices: indices.filter((_, i) => i % stride === 0) });
-        // Where the head carries most of the body (a crab's shell), the
-        // trunk bones barely turn with what is seen, so orient by the head.
-        // Only bug/crab rigs: big-headed mammals and birds stay trunk-led.
-        const headLed = bones.some(bone => /^thorax$/i.test(bone.name)) && headBodyIndices.length > 3 * coreCount;
-        const frameBones = bones.flatMap((bone, i) => (headLed ? KO_HEAD_BODY : KO_FRAME_BONE).test(bone.name) ? [i] : []);
-        if (spine || !frameBones.length || core.isEmpty()) return;
-        const size = core.getSize(new THREE.Vector3());
-        // The long axis is the trunk's larger horizontal extent (spread wings
-        // would otherwise make a winged body read as wide), and a tall biped's
-        // is its facing, as good an axis as any for lying on its side. A few
-        // bodies defeat the measurement (see KO_LONG_AXIS), so a reviewed
-        // list names theirs. Both axes go back into geometry space, where
-        // skinning applies.
-        const alongX = longAxis ? longAxis === "x" : size.x > size.z * 1.1;
-        const toGeometry = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(toSurface)).invert();
-        spine = { mesh: node, bones: frameBones, up: new THREE.Vector3(0, 1, 0).applyQuaternion(toGeometry),
-            length: (alongX ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1)).applyQuaternion(toGeometry),
-            // Bugs and crabs read as fainted lying on their backs, legs up.
-            supine: bones.some(bone => /^thorax$/i.test(bone.name)), torso };
-    });
-    return spine;
-}
-
-/** Bring the rig's world matrices up to this frame's transforms. Ancestors
- * first, then `updateMatrixWorld` on the rig itself: only that path refreshes
- * an attached SkinnedMesh's bindMatrixInverse. Left stale, it still holds the
- * previous frame's root and collapse transforms, and every skinned
- * measurement then feeds the last correction back into the next one. */
-function petKoRefresh(surface: THREE.Object3D): void {
-    surface.parent?.updateWorldMatrix(true, false);
-    surface.updateMatrixWorld(true);
-}
-
-/** Lowest world height of the posed torso, or null without torso samples. */
-function petKoTorsoGroundY(spine: PetKoSpine, surface: THREE.Object3D): number | null {
-    let low = Infinity;
-    petKoRefresh(surface);
-    for (const { mesh, indices } of spine.torso) {
-        mesh.skeleton.update();
-        for (const v of indices) low = Math.min(low, mesh.getVertexPosition(v, koVertex).applyMatrix4(mesh.matrixWorld).y);
-    }
-    return Number.isFinite(low) ? low : null;
-}
-
-const koMatrix = new THREE.Matrix4();
-const koRotation = new THREE.Matrix4();
-const koFrameInverse = new THREE.Quaternion();
-const koBone = new THREE.Quaternion();
-const koTorso = new THREE.Quaternion();
-const koLength = new THREE.Vector3();
-const koUpNow = new THREE.Vector3();
-const koHeading = new THREE.Vector3();
-const koSide = new THREE.Vector3();
-const koCross = new THREE.Vector3();
-const koCurrent = new THREE.Matrix4();
-const koTarget = new THREE.Matrix4();
-const koFull = new THREE.Quaternion();
-const KO_UP = new THREE.Vector3(0, 1, 0);
-
-/**
- * Rotation for `frame` (the group that holds the posed rig) that lays the
- * KO'd body on its flank: its long axis ends level with the floor and its
- * back ends facing sideways, whatever the death take left it doing.
- * Generated takes end rearing, sitting, twisted ~90 degrees or belly-up; a
- * fixed roll about one axis cannot correct all of those, so this reads the
- * live torso rotation and solves for the rotation onto the lying pose. The
- * torso is measured in `frame`'s own space, so its current rotation cancels.
- * `progress` (0..1) blends from no correction to the full one. `memory.side`
- * keeps the flank it chose, so the body never flips over midway.
- */
-function petKoRestingQuaternion(
-    spine: PetKoSpine,
-    frame: THREE.Object3D,
-    surface: THREE.Object3D,
-    progress: number,
-    memory: { side: number },
-    target = new THREE.Quaternion(),
-): THREE.Quaternion {
-    // `target` is usually `frame.quaternion` itself: measure with the frame
-    // as it stands and write the result only at the end.
-    petKoRefresh(surface);
-    frame.getWorldQuaternion(koFrameInverse).invert();
-    const { mesh } = spine;
-    // An attached skinned mesh maps geometry-space directions to world space
-    // through boneWorld * boneInverse * bindMatrix (its own world matrix and
-    // bindMatrixInverse cancel).
-    spine.bones.forEach((index, i) => {
-        koMatrix.copy(mesh.skeleton.bones[index].matrixWorld)
-            .multiply(mesh.skeleton.boneInverses[index]).multiply(mesh.bindMatrix);
-        koBone.setFromRotationMatrix(koRotation.extractRotation(koMatrix)).premultiply(koFrameInverse);
-        if (i === 0) koTorso.copy(koBone);
-        else koTorso.slerp(koBone, 1 / (i + 1));
-    });
-    koLength.copy(spine.length).applyQuaternion(koTorso);
-    koUpNow.copy(spine.up).applyQuaternion(koTorso);
-    // Lay the long axis down along its own heading. One left near vertical
-    // has no heading of its own, so the body falls back, away from its belly.
-    koHeading.set(koLength.x, 0, koLength.z);
-    if (koHeading.lengthSq() < 0.04) koHeading.set(koUpNow.x, 0, koUpNow.z);
-    if (koHeading.lengthSq() < 1e-4) koHeading.set(0, 0, 1);
-    koHeading.normalize();
-    if (spine.supine) koSide.set(0, -1, 0);
-    else {
-        koSide.crossVectors(koHeading, KO_UP).normalize();
-        if (memory.side === 0) memory.side = koUpNow.dot(koSide) < -0.05 ? -1 : 1;
-        koSide.multiplyScalar(memory.side);
-    }
-    koCurrent.makeBasis(koLength, koUpNow, koCross.crossVectors(koLength, koUpNow));
-    koTarget.makeBasis(koHeading, koSide, koCross.crossVectors(koHeading, koSide));
-    koFull.setFromRotationMatrix(koTarget.multiply(koCurrent.transpose()));
-    return target.identity().slerp(koFull, THREE.MathUtils.clamp(progress, 0, 1));
-}
-
-type CombatAnimationFamily ="idle" | "entrance" | "locomotion" | "attack" | "dodge" | "hit" | "death" | "victory" | "guard";
+type CombatAnimationFamily ="idle" | "entrance" | "locomotion" | "attack" | "dodge" | "hit" | "death" | "victory" | "guard" | "rest";
 
 function combatAnimationFamily(frame: PetModelFrame): CombatAnimationFamily {
     if (frame.motion === "dead") return "death";
@@ -917,180 +709,12 @@ function combatAnimationFamily(frame: PetModelFrame): CombatAnimationFamily {
     if (frame.motion === "dodge") return "dodge";
     if (frame.motion === "stagger") return "hit";
     if (frame.motion === "guard") return "guard";
+    if (frame.motion === "rest") return "rest";
     if (frame.moving || frame.motion === "run" || frame.motion === "dash") return "locomotion";
     return "idle";
 }
 
-/** Elemental silhouette pieces turn the approved animal bases into authored battle
- * familiars. They use the same hard toon ramp and ink hull as the base model, so the
- * additions read as part of one anime design instead of glowing VFX glued on top. */
-export function LegacyAnimePetAccents({ config }: { config: PetCombatModelConfig }) {
-    const h = config.targetHeight;
-    const ink = "#160d1c";
-    const orbit = useRef<THREE.Group>(null);
-    const detailOrbit = useRef<THREE.Group>(null);
-
-    useFrame((state) => {
-        const t = state.clock.elapsedTime + (config.visualId.endsWith("-l") ? 1.7 : 0);
-        if (orbit.current) {
-            orbit.current.rotation.y = Math.sin(t * 0.42) * 0.18;
-            orbit.current.position.y = Math.sin(t * 1.18) * h * 0.012;
-        }
-        if (detailOrbit.current) {
-            detailOrbit.current.rotation.y = -Math.sin(t * 0.36) * 0.13;
-            detailOrbit.current.position.y = Math.cos(t * 1.08) * h * 0.01;
-        }
-    });
-    const outlinedOctahedron = (
-        key: string,
-        position: [number, number, number],
-        scale: [number, number, number],
-        color: string,
-        rotation: [number, number, number] = [0, 0, 0],
-        opacity = 1,
-        glow = 0,
-    ) => (
-        <group key={key} position={position} rotation={rotation}>
-            <mesh scale={[scale[0] * 1.14, scale[1] * 1.14, scale[2] * 1.14]}>
-                <octahedronGeometry args={[1, 0]} />
-                <meshBasicMaterial color={ink} side={THREE.BackSide} toneMapped={false} transparent={opacity < 1} opacity={Math.min(1, opacity + 0.16)} />
-            </mesh>
-            <mesh scale={scale} castShadow>
-                <octahedronGeometry args={[1, 0]} />
-                <meshToonMaterial color={color} gradientMap={toonGradient()} transparent={opacity < 1} opacity={opacity} emissive={color} emissiveIntensity={glow} />
-            </mesh>
-        </group>
-    );
-    const outlinedSpike = (
-        key: string,
-        position: [number, number, number],
-        scale: [number, number, number],
-        color: string,
-        rotation: [number, number, number],
-        opacity = 1,
-        glow = 0,
-    ) => (
-        <group key={key} position={position} rotation={rotation}>
-            <mesh scale={[scale[0] * 1.15, scale[1] * 1.1, scale[2] * 1.15]}>
-                <coneGeometry args={[1, 2, 4]} />
-                <meshBasicMaterial color={ink} side={THREE.BackSide} toneMapped={false} transparent={opacity < 1} opacity={Math.min(1, opacity + 0.16)} />
-            </mesh>
-            <mesh scale={scale} castShadow>
-                <coneGeometry args={[1, 2, 4]} />
-                <meshToonMaterial color={color} gradientMap={toonGradient()} transparent={opacity < 1} opacity={opacity} emissive={color} emissiveIntensity={glow} />
-            </mesh>
-        </group>
-    );
-    const outlinedPlate = (
-        key: string,
-        position: [number, number, number],
-        scale: [number, number, number],
-        color: string,
-        rotation: [number, number, number] = [0, 0, 0],
-        opacity = 1,
-        detail = 1,
-        glow = 0,
-    ) => (
-        <group key={key} position={position} rotation={rotation}>
-            <mesh scale={[scale[0] * 1.09, scale[1] * 1.09, scale[2] * 1.28]}>
-                <icosahedronGeometry args={[1, detail]} />
-                <meshBasicMaterial color={ink} side={THREE.BackSide} toneMapped={false} transparent={opacity < 1} opacity={Math.min(1, opacity + 0.14)} />
-            </mesh>
-            <mesh scale={scale} castShadow>
-                <icosahedronGeometry args={[1, detail]} />
-                <meshToonMaterial color={color} gradientMap={toonGradient()} transparent={opacity < 1} opacity={opacity} emissive={color} emissiveIntensity={glow} />
-            </mesh>
-        </group>
-    );
-    const faceEye = (key: string, position: [number, number, number], scale: [number, number, number], color: string, rotation: [number, number, number] = [0, 0, 0]) => (
-        <group key={key} position={position} rotation={rotation}>
-            <mesh scale={[scale[0] * 1.28, scale[1] * 1.36, scale[2] * 1.12]}>
-                <sphereGeometry args={[1, 10, 8]} />
-                <meshBasicMaterial color={ink} toneMapped={false} />
-            </mesh>
-            <mesh position={[0, 0, scale[2] * 0.3]} scale={scale}>
-                <sphereGeometry args={[1, 10, 8]} />
-                <meshBasicMaterial color={color} toneMapped={false} />
-            </mesh>
-        </group>
-    );
-
-    if (config.visualId.startsWith("starter-fire")) {
-        return (
-            // The rig is normalized by its long nose-to-tail axis, so its rendered
-            // height is about 62% of targetHeight. Match that proportion here; using
-            // the longitudinal measure directly produced oversized crystal armor.
-            <group scale={[0.62, 0.62, 1]}>
-                {/* Layered burgundy fur establishes the wolf silhouette. The orange
-                    blaze is repeated from brow to chest to tail like an authored skin. */}
-                {outlinedSpike("fire-ear-l", [-h * 0.13, h * 0.79, h * 0.13], [h * 0.052, h * 0.11, h * 0.046], "#5a1727", [0.08, 0, -0.46])}
-                {outlinedSpike("fire-ear-r", [h * 0.13, h * 0.79, h * 0.13], [h * 0.052, h * 0.11, h * 0.046], "#5a1727", [0.08, 0, 0.46])}
-                {outlinedSpike("fire-brow", [0, h * 0.735, h * 0.335], [h * 0.045, h * 0.09, h * 0.018], "#ff6a32", [0, 0, Math.PI])}
-                {outlinedPlate("fire-mask-l", [-h * 0.055, h * 0.67, h * 0.355], [h * 0.07, h * 0.038, h * 0.016], "#ff6530", [0, 0, -0.16], 1, 0)}
-                {outlinedPlate("fire-mask-r", [h * 0.055, h * 0.67, h * 0.355], [h * 0.07, h * 0.038, h * 0.016], "#ff6530", [0, 0, 0.16], 1, 0)}
-                {faceEye("fire-eye-l", [-h * 0.064, h * 0.715, h * 0.375], [h * 0.029, h * 0.011, h * 0.009], "#ffd65a", [0, 0, 0.08])}
-                {faceEye("fire-eye-r", [h * 0.064, h * 0.715, h * 0.375], [h * 0.029, h * 0.011, h * 0.009], "#ffd65a", [0, 0, -0.08])}
-
-                {outlinedSpike("fire-mane-l-top", [-h * 0.17, h * 0.6, h * 0.045], [h * 0.055, h * 0.125, h * 0.048], "#4a1424", [-0.2, 0.14, -0.82])}
-                {outlinedSpike("fire-mane-r-top", [h * 0.17, h * 0.6, h * 0.045], [h * 0.055, h * 0.125, h * 0.048], "#4a1424", [-0.2, -0.14, 0.82])}
-                {outlinedSpike("fire-mane-l-low", [-h * 0.205, h * 0.49, h * 0.02], [h * 0.05, h * 0.105, h * 0.043], "#6c1c2b", [-0.2, 0.18, -1.02])}
-                {outlinedSpike("fire-mane-r-low", [h * 0.205, h * 0.49, h * 0.02], [h * 0.05, h * 0.105, h * 0.043], "#6c1c2b", [-0.2, -0.18, 1.02])}
-                {outlinedSpike("fire-chest-top", [0, h * 0.53, h * 0.285], [h * 0.075, h * 0.095, h * 0.026], "#ff542c", [0.08, 0, Math.PI])}
-                {outlinedSpike("fire-chest-mid", [0, h * 0.455, h * 0.275], [h * 0.065, h * 0.09, h * 0.025], "#ed3927", [0.08, 0, Math.PI])}
-                {outlinedSpike("fire-chest-tip", [0, h * 0.39, h * 0.255], [h * 0.047, h * 0.07, h * 0.023], "#ff8b35", [0.08, 0, Math.PI])}
-
-                {outlinedSpike("fire-tail-dark", [-h * 0.045, h * 0.47, -h * 0.42], [h * 0.075, h * 0.17, h * 0.062], "#591528", [-0.72, 0.15, -0.24])}
-                {outlinedSpike("fire-tail-orange", [h * 0.06, h * 0.43, -h * 0.48], [h * 0.052, h * 0.13, h * 0.047], "#ff542c", [-0.9, -0.25, 0.28])}
-                {outlinedSpike("fire-tail-gold", [-h * 0.075, h * 0.4, -h * 0.51], [h * 0.038, h * 0.095, h * 0.036], "#ffab32", [-1.0, 0.1, -0.35])}
-
-                {/* The shards are a slow, asymmetrical familiar accessory. Keeping
-                    them off the joints preserves the rig and avoids armor-like blocks. */}
-                <group ref={orbit}>
-                    {outlinedOctahedron("fire-shard-l", [-h * 0.31, h * 0.62, -h * 0.03], [h * 0.038, h * 0.09, h * 0.035], "#ff3d2e", [0.12, 0.22, -0.24], 1, 0.12)}
-                    {outlinedOctahedron("fire-shard-r", [h * 0.32, h * 0.51, h * 0.02], [h * 0.045, h * 0.1, h * 0.038], "#ff7138", [-0.14, -0.18, 0.26], 1, 0.1)}
-                    {outlinedOctahedron("fire-shard-back", [h * 0.19, h * 0.69, -h * 0.25], [h * 0.028, h * 0.067, h * 0.027], "#d52b32", [0.2, 0.35, 0.18], 1, 0.08)}
-                </group>
-            </group>
-        );
-    }
-
-    if (config.visualId.startsWith("starter-water")) {
-        return (
-            <group>
-                {/* A large dark visor, pale face and belly, and simple eyes create
-                    the friendly sea-spirit read before any combat VFX turns on. */}
-                {outlinedPlate("water-visor", [0, h * 0.715, h * 0.245], [h * 0.205, h * 0.105, h * 0.105], "#063b54", [-0.08, 0, 0], 1, 2)}
-                {outlinedPlate("water-visor-shine", [-h * 0.055, h * 0.76, h * 0.34], [h * 0.075, h * 0.035, h * 0.012], "#d9fbff", [-0.08, 0, -0.18], 0.92, 2, 0.03)}
-                {outlinedPlate("water-face", [0, h * 0.64, h * 0.345], [h * 0.15, h * 0.085, h * 0.025], "#d9f4f1", [0.08, 0, 0], 1, 2)}
-                {faceEye("water-eye-l", [-h * 0.072, h * 0.666, h * 0.382], [h * 0.027, h * 0.033, h * 0.012], "#081827")}
-                {faceEye("water-eye-r", [h * 0.072, h * 0.666, h * 0.382], [h * 0.027, h * 0.033, h * 0.012], "#081827")}
-                {outlinedPlate("water-belly", [0, h * 0.435, h * 0.255], [h * 0.13, h * 0.205, h * 0.024], "#bfecea", [0.1, 0, 0], 1, 2)}
-
-                {outlinedSpike("water-cheek-fin-l", [-h * 0.17, h * 0.59, h * 0.2], [h * 0.047, h * 0.125, h * 0.035], "#37b8cd", [0.05, 0.12, -1.08], 0.95)}
-                {outlinedSpike("water-cheek-fin-r", [h * 0.17, h * 0.59, h * 0.2], [h * 0.047, h * 0.125, h * 0.035], "#37b8cd", [0.05, -0.12, 1.08], 0.95)}
-                {outlinedSpike("water-side-fin-l", [-h * 0.205, h * 0.43, h * 0.02], [h * 0.05, h * 0.145, h * 0.035], "#72dce2", [0.08, 0.18, -1.06], 0.92)}
-                {outlinedSpike("water-side-fin-r", [h * 0.205, h * 0.43, h * 0.02], [h * 0.05, h * 0.145, h * 0.035], "#72dce2", [0.08, -0.18, 1.06], 0.92)}
-                {outlinedSpike("water-tail-fin-l", [-h * 0.075, h * 0.3, -h * 0.46], [h * 0.045, h * 0.13, h * 0.034], "#3cc7d5", [-0.82, 0.25, -0.55], 0.94)}
-                {outlinedSpike("water-tail-fin-r", [h * 0.075, h * 0.3, -h * 0.46], [h * 0.045, h * 0.13, h * 0.034], "#82e5e0", [-0.82, -0.25, 0.55], 0.94)}
-
-                {/* Translucent fin shards hover in two loose arcs, mirroring the
-                    concept sheet while staying visibly separate from attack effects. */}
-                <group ref={orbit}>
-                    {outlinedSpike("water-shard-l-high", [-h * 0.3, h * 0.65, h * 0.02], [h * 0.035, h * 0.105, h * 0.021], "#77e8ef", [0.12, 0.2, -0.72], 0.72, 0.04)}
-                    {outlinedSpike("water-shard-r-high", [h * 0.3, h * 0.62, h * 0.01], [h * 0.035, h * 0.105, h * 0.021], "#a9f2ef", [0.12, -0.2, 0.72], 0.72, 0.04)}
-                </group>
-                <group ref={detailOrbit}>
-                    {outlinedOctahedron("water-shard-l-low", [-h * 0.27, h * 0.42, -h * 0.18], [h * 0.028, h * 0.07, h * 0.024], "#35bdd8", [0.2, 0.3, -0.2], 0.76, 0.04)}
-                    {outlinedOctahedron("water-shard-r-low", [h * 0.26, h * 0.38, -h * 0.22], [h * 0.025, h * 0.064, h * 0.022], "#8de9e9", [-0.16, -0.24, 0.22], 0.76, 0.04)}
-                </group>
-            </group>
-        );
-    }
-
-    return null;
-}
-
-function LoadedPetModel3D({ config, frame, element, showIdentity = true, surfaceTreatment, signature, quality: qualityOverride, silhouette = "inverted-hull" }: {
+function LoadedPetModel3D({ config, frame, element, showIdentity = true, surfaceTreatment, signature, quality: qualityOverride, silhouette = "inverted-hull", poseBeforeEffects = false }: {
     config: PetCombatModelConfig;
     frame: MutableRefObject<PetModelFrame>;
     element?: string;
@@ -1099,14 +723,17 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
     signature?: PetSignaturePerformance;
     quality?: PetVisualQualityConfig;
     silhouette?: PetModelSilhouette;
+    /** Showdown reads posed surface vertices before drawing its attacks. */
+    poseBeforeEffects?: boolean;
 }) {
     const recallScene = usePetRecallController();
-    const gltf = useGLTF(config.url) as { scene: THREE.Group; animations: THREE.AnimationClip[]; userData?: { characterMotion?: PetCharacterMotionBank; deathPoseRepair?: { revision?: string } } };
-    const persistentAtlas = (ROSTER_VISUAL_ID.test(config.visualId) || RIGGED_STARTER_VISUAL_ID.test(config.visualId)) ? readPetGlbAtlas(config.url) : null;
+    const url = paintedPetUrl(config.url);
+    const gltf = useGLTF(url) as { scene: THREE.Group; animations: THREE.AnimationClip[]; userData?: { characterMotion?: PetCharacterMotionBank; deathPoseRepair?: { revision?: string }; companionPaint?: { element?: string } } };
+    const persistentAtlas = (ROSTER_VISUAL_ID.test(config.visualId) || RIGGED_STARTER_VISUAL_ID.test(config.visualId)) ? readPetGlbAtlas(url) : null;
     const fallbackQuality = useMemo(() => petVisualQuality(), []);
     const quality = qualityOverride ?? fallbackQuality;
     const prepared = useMemo(
-        () => prepareModel(gltf.scene, config, gltf.animations ?? [], quality, element, persistentAtlas, surfaceTreatment, silhouette),
+        () => prepareModel(gltf.scene, config, companionAnimations(gltf.animations ?? []), quality, element, persistentAtlas, surfaceTreatment, silhouette),
         [gltf.scene, gltf.animations, config, quality, element, persistentAtlas, surfaceTreatment, silhouette],
     );
     const mixer = useMemo(() => prepared.clips.length ? new THREE.AnimationMixer(prepared.surface) : null, [prepared]);
@@ -1115,14 +742,15 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
     const animationEpoch = useMemo(() => createPetAnimationEpoch<CombatAnimationFamily>("idle"), []);
     const root = useRef<THREE.Group>(null);
     const body = useRef<THREE.Group>(null);
-    const collapse = useRef<THREE.Group>(null);
-    // KO pose state: blend progress toward lying down, the flank chosen for
-    // this KO, and the lift that keeps the lying body on the floor.
-    const koProgress = useRef(0);
-    const koMemory = useRef({ side: 0 });
-    const koLift = useRef(0);
+    const coilLift = useRef(0);
+    const coilGround = useMemo(() => prepared.surface.getObjectByName("tail_flex_9")
+        ? createCoilGroundProbe(prepared.surface) : null, [prepared]);
+    const fins = useMemo(() => prepared.painted ? createFinContact(prepared.surface, prepared.outline) : undefined, [prepared]);
+    const coilBrace = useMemo(() => coilGround ? createCoilBrace([prepared.surface, prepared.outline]) : null,
+        [coilGround, prepared]);
     const aura = useRef<THREE.PointLight>(null);
     const lastMotion = useRef<PetModelFrame["motion"]>("idle");
+    const runningSource = useRef<THREE.AnimationClip | null>(null);
     const authoredDeathRecoveryUntil = useRef(-Infinity);
     const technique = useRef<{ name?: string; kind?: string; casting: boolean; style: PetTechniqueStyle }>({ casting: false, style: 'neutral' });
     const motionStart = useRef(0);
@@ -1132,8 +760,20 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
     const facingInitialized = useRef(false);
     const lightColor = surfaceTreatment?.emissive ?? ELEMENT_LIGHT[String(element ?? "")] ?? "#c4b5fd";
     const bakedRigMotion = petHasBakedRigMotion(gltf.userData?.characterMotion);
+    const affinity = gltf.userData?.companionPaint?.element ?? element;
+    const secondary = useMemo(() => createPetSecondaryMotion(prepared.surface, prepared.outline, affinity, config.visualId),
+        [prepared.surface, prepared.outline, affinity, config.visualId]);
+    const attackMotion = useMemo(() => prepared.painted
+        ? createPetAttackMotion(prepared.surface, prepared.clipsByName.get("idle"), config.visualId, config.profile)
+        : null, [prepared, config.visualId, config.profile]);
+    const expression = useMemo(() => prepared.painted
+        ? createArenaExpression(prepared.surface, prepared.outline, config.visualId, attackMotion?.balance)
+        : undefined, [prepared, config.visualId, attackMotion]);
+    const pivot = useMemo(() => attackMotion
+        ? createPetTurnSteps(prepared.surface, prepared.outline, attackMotion.groundedFeet)
+        : null, [prepared, attackMotion]);
     const rigMotion = useMemo(() => createPetCombatRigMotion(
-        [prepared.surface, prepared.outline], bakedRigMotion || INDIVIDUAL_PET_ANIMATION_MODEL_IDS.has(config.visualId),
+        [prepared.surface, prepared.outline], bakedRigMotion || INDIVIDUAL_PET_ANIMATION_MODEL_IDS.has(config.visualId), config.visualId,
     ), [prepared.surface, prepared.outline, config.visualId, bakedRigMotion]);
 
     useEffect(() => {
@@ -1198,10 +838,18 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         lastTimeline.current = timeline;
         // Restore before any mixer evaluation, including a zero-delta hit-stop.
         // A clip is allowed to leave middle wings or distal legs unkeyed.
+        fins?.restore();
+        coilBrace?.restore();
+        pivot?.restore();
+        secondary.restore();
+        expression?.restore();
         rigMotion.restore();
         if (timelineReset) {
             authoredDeathRecoveryUntil.current = -Infinity;
             rigMotion.reset();
+            expression?.reset();
+            pivot?.reset();
+            secondary.reset();
             motionStart.current = timeline;
             animation.activeClip = null;
             animation.activeFamily = "idle";
@@ -1223,9 +871,8 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         if (f.victorious && !lastVictorious.current) victoryStart.current = timeline;
         lastVictorious.current = !!f.victorious;
         const victoryAge = Math.max(0, timeline - victoryStart.current);
-        // A winner gets one authored celebration beat rather than another looping
-        // idle: launch, crest, plant, then hold the proud silhouette. The arc is
-        // deliberately single-shot so quadrupeds do not become rocking horses.
+        // Painted winners raise their heads and unfurl their wings on the
+        // skeleton. Keep the host celebration arc for the original rigs.
         const victoryP = Math.min(1, victoryAge / 0.72);
         const victoryArcShape = signatureDirection?.victory === "monolith" ? 0.28
             : signatureDirection?.victory === "prowl" ? 0.48
@@ -1233,30 +880,89 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
                     : signatureDirection?.victory === "soar" ? 1.25
                         : signatureDirection?.victory === "spiral" ? 1.05
                             : 0.86;
-        const victoryArc = f.victorious
+        const victoryArc = f.victorious && !attackMotion
             ? Math.sin(Math.PI * victoryP) * petVictoryArcHeight(config.targetHeight, config.profile, aquaticSeal) * (signatureDirection?.victoryLift ?? 1) * victoryArcShape
             : 0;
         const victoryLift = f.victorious ? 1 - Math.pow(1 - Math.min(1, victoryAge / 0.48), 3) : 0;
         const avianDive = config.profile === "avian" && f.motion === "dash";
-        const bakedSupport = petBakedSupportOwnsBody(f, config.profile, gltf.userData?.characterMotion, aquaticSeal);
-        const avianDiveP = avianDive ? Math.min(1, motionAge / 0.58) : 0;
-        const avianDiveArc = avianDive ? Math.sin(Math.PI * avianDiveP) * config.targetHeight * 0.19 : 0;
+        const timedDash = f.motion === "dash" && f.contactPose && !f.casting && attackMotion
+            && !f.victorious && (f.entranceProgress ?? 1) >= 1 ? f.attackPhaseProgress : undefined;
+        const fittedPath = f.attackTravel !== undefined;
+        const landing = timedDash === undefined ? null : petDashLanding(timedDash, fittedPath || !!coilGround);
+        // The fitted take follows the same footfalls from launch to impact.
+        // A caller without a path can still blend in from its running loop.
+        const clipFrame = landing ? { ...f, motion: "windup" as const } : f;
+        const family = combatAnimationFamily(clipFrame);
+        const sidestep = family === "dodge" && config.profile !== "avian" && attackMotion?.groundedFeet.length;
+        const crossing = (family === "locomotion" || sidestep) && attackMotion ? f.crossing : undefined;
+        // The route is fixed even if a missed frame limits how far the
+        // body can turn. Resolve that bearing before posing the legs.
+        let crossingYaw: number | undefined, bendYaw: number | undefined, bearingOffset = 0;
+        if (crossing && f.maxTurnPerFrame !== undefined && f.turnRate !== undefined) {
+            const goal = resolveCombatBodyYaw(f.faceX, f.faceZ, config.yawOffset);
+            crossingYaw = facingInitialized.current
+                ? crossingBodyYaw(r.rotation.y, goal, crossing.time * crossing.steps,
+                    presentationDelta, f.turnRate, f.maxTurnPerFrame)
+                : goal;
+            bearingOffset = goal - crossingYaw;
+        }
+        const utility = family === "guard" || family === "rest";
+        // The painted skeleton can fold from this pet's actual posture.
+        // An older rig with its own calibrated collapse keeps its root track.
+        const terminalTake = !attackMotion && gltf.userData?.deathPoseRepair?.revision === '20261021-azure-terminal-collapse-v3';
+        const folding = family === "death" && !!attackMotion;
+        const fitted = (folding || family === "attack" || family === "hit" || !!crossing || utility || family === "victory") && attackMotion;
+        const reacting = !!fitted && family === "hit";
+        const bakedSupport = !!fitted || petBakedSupportOwnsBody(f, config.profile, gltf.userData?.characterMotion, aquaticSeal);
+        const avianDiveP = avianDive ? timedDash ?? Math.min(1, motionAge / 0.58) : 0;
+        const avianDiveArc = avianDive && !fittedPath ? Math.sin(Math.PI * avianDiveP) * config.targetHeight * 0.19 : 0;
         // A dodge is one readable launch-and-land phrase. The presentation track
         // holds the state for ~0.44 s; matching that window prevents the model from
         // finishing its hop halfway through the lateral escape and skating to rest.
-        const dodgeP = Math.min(1, motionAge / 0.42);
+        const dodgeP = f.dodgeProgress ?? Math.min(1, motionAge / 0.42);
         const dodgeArc = f.motion === "dodge" ? Math.sin(Math.PI * dodgeP) : 0;
         // The previous pass calculated a dodge arc but never applied it to root
         // height. That left a lateral position change with only a body tilt—the
         // exact visual signature of a teleport/glitch. Every dodge now has one
         // planted launch, airborne read, and landing; seals stay lower than paws.
-        const dodgeHeight = dodgeArc * config.targetHeight * (aquaticSeal ? 0.075 : config.profile === "heavy" ? 0.085 : 0.13) * (signatureDirection?.dodgeLift ?? 1);
+        const dodgeHeight = crossing ? 0 : dodgeArc * config.targetHeight * (aquaticSeal ? 0.075 : config.profile === "heavy" ? 0.085 : 0.13) * (signatureDirection?.dodgeLift ?? 1);
         if (technique.current.name !== f.moveName || technique.current.kind !== f.moveKind || technique.current.casting !== f.casting) {
-            technique.current = { name: f.moveName, kind: f.moveKind, casting: f.casting, style: petTechniqueStyle(f.moveName, f.casting, f.moveKind) };
+            const tackle = f.contactPose && !f.casting && f.moveName === "Tackle" ? petArenaStyle(config.visualId)?.take : undefined;
+            const paw = f.casting && f.moveName && usesPetForepaw(config.visualId,
+                { moveName: f.moveName, moveKind: f.moveKind ?? "damage", delivery: "ranged" });
+            technique.current = { name: f.moveName, kind: f.moveKind, casting: f.casting,
+                style: paw ? "sweep" : tackle ?? petTechniqueStyle(f.moveName, f.casting, f.moveKind) };
         }
         if (mixer) {
-            const clip = combatClip(prepared.clipsByName, f, config.profile, animation.activeClip ? normalizedClipName(animation.activeClip) : '', technique.current.style);
-            const family = combatAnimationFamily(f);
+            const source = crossing ? findClip(prepared.clipsByName, ["gallop", "swimming_fast", "walk"])
+                : combatClip(prepared.clipsByName, clipFrame, config.profile, animation.activeClip ? normalizedClipName(animation.activeClip) : '', technique.current.style);
+            // A dropped frame may skip the last landing key. Return the
+            // outgoing take to the ground before fading to the next pose.
+            if (!crossing && runningSource.current && attackMotion) {
+                attackMotion(runningSource.current, false, { distance: 1, time: 1, steps: 1 });
+                runningSource.current = null;
+            }
+            if (crossing && source) runningSource.current = source;
+            const atContact = f.contactPose === true && !(fitted && f.casting);
+            const reaction = reacting ? petReactionWindow(f.attackPhaseProgress) : null;
+            const phaseWindow = family === "victory" ? null : fitted && utility && f.attackPhaseProgress !== undefined
+                ? { start: 0, end: 1 }
+                : landing ?? reaction ?? attackClipWindow(f.motion, atContact, !!fitted && !f.casting && !!f.plantedStrike);
+            const travelling = !reacting && atContact && !f.plantedStrike && !f.casting;
+            const travel: boolean | PetTravelFrame = crossing ? {
+                ...crossing, distance: crossing.distance / prepared.scale,
+                angle: (crossing.angle ?? 0) + bearingOffset,
+            }
+                : travelling && phaseWindow && f.attackTravel !== undefined && f.attackPhaseProgress !== undefined
+                ? { distance: f.attackTravel / prepared.scale,
+                    time: THREE.MathUtils.lerp(phaseWindow.start, phaseWindow.end, f.attackPhaseProgress) }
+                : travelling;
+            if (source && fitted && f.attackCurve && !crossing && typeof travel === "object") {
+                travel.bend = fitted.bend(f.attackCurve, travel.distance, travel.time);
+                if (travel.bend) bendYaw = travel.bend.yaw + config.yawOffset;
+            }
+            const clip = source && fitted && (!(utility || family === "victory") || source.name === family)
+                ? fitted(source, family === "attack" && f.casting, travel) : source;
             // NO idle_2 QUIRK. Round 38 broke the idle loop every ~9s with the
             // rig's second idle take to keep pets alive between beats; owner
             // reported models visibly deforming during it. idle_2 is not a
@@ -1268,9 +974,11 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
             // hero-pose layer, which is rig-safe; this take is left alone.
             const oneShot = family === "death" || family === "entrance" || family === "dodge" || family === "hit" || family === "attack" || family === "victory" || family === "guard";
             const enteringOneShot = oneShot && animation.activeFamily !== family;
-            const phaseWindow = attackClipWindow(f.motion, f.contactPose === true);
-            const contactTransition = f.contactPose === true && (f.motion === "strike" || f.motion === "stagger");
-            const enteringAttackPhase = !!phaseWindow && motionChanged;
+            const contactTransition = atContact && (f.motion === "strike" || (f.motion === "stagger" && !reacting));
+            // A continuous, externally timed performance keeps its blend
+            // across all three phases. Only a real contact re-cues it.
+            const enteringAttackPhase = !!phaseWindow && motionChanged
+                && (!fitted || f.attackPhaseProgress === undefined || contactTransition);
             const reusingAttackTake = !!clip && animation.activeClip === clip && !!animation.activeAction && enteringAttackPhase;
             if (reusingAttackTake && clip && phaseWindow) {
                 // Windup, contact, and recovery share one generated take, but each
@@ -1305,7 +1013,7 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
                 // A melee dash swaps to the locomotion bank. Re-entering the
                 // attack take at contact must skip the already-played windup.
                 if (phaseWindow) next.time = clip.duration * phaseWindow.start;
-                const transition = oneShot ? 0.1 : 0.22;
+                const transition = reacting ? .06 : oneShot ? .1 : .22;
                 transitionPetAnimation(next, previous, transition, contactTransition);
                 if (outlineMixer) {
                     const previousOutline = animation.activeOutlineAction;
@@ -1336,7 +1044,7 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
             // anticipation, a signature stretches across its whole long beat.
             const variantPace = (f.performanceVariant === 0 ? 0.96 : f.performanceVariant === 2 ? 1.05 : 1) * signatureCadence;
             const attackPace = (f.attackPace ?? 1) * variantPace;
-            const locomotionRate = authoredCombatRig
+            const locomotionRate = f.previewGait && family === "locomotion" ? 1 : authoredCombatRig
                 ? f.motion === "dodge"
                     ? 1.16
                     : f.motion === "windup"
@@ -1362,22 +1070,13 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
             const rateBlend = petAnimationBlend(presentationDelta, 8);
             if (animation.activeAction) animation.activeAction.timeScale = THREE.MathUtils.lerp(animation.activeAction.timeScale, locomotionRate, rateBlend);
             if (animation.activeOutlineAction) animation.activeOutlineAction.timeScale = THREE.MathUtils.lerp(animation.activeOutlineAction.timeScale, locomotionRate, rateBlend);
-            // Raijin's weighted mane and paws must keep the reviewed side-fall
-            // silhouette after the one-shot reaches its settle frame. Re-sample
-            // that frame while KO is held so later mixer updates cannot relax
-            // the sculpt back toward its standing bind pose.
-            if (config.visualId === "starter-lightning-l" && family === "death" && motionAge >= 1.03 && animation.activeClip && animation.activeAction) {
-                const settleTime = Math.min(animation.activeClip.duration - 0.001, 1.03);
-                const hold = (action: THREE.AnimationAction) => {
-                    action.enabled = true;
-                    action.paused = true;
-                    action.time = settleTime;
-                    action.setEffectiveWeight(1);
-                };
-                hold(animation.activeAction);
-                if (animation.activeOutlineAction && outlineMixer) hold(animation.activeOutlineAction);
-            }
-            if (phaseWindow && f.attackPhaseProgress !== undefined && animation.activeClip && animation.activeAction) {
+            if (crossing && animation.activeAction) {
+                const cycle = (crossing.time * crossing.steps) % 1;
+                preparePetAnimationPhase(animation.activeAction, 0, 1, cycle);
+                if (animation.activeOutlineAction && outlineMixer) {
+                    preparePetAnimationPhase(animation.activeOutlineAction, 0, 1, cycle);
+                }
+            } else if (phaseWindow && f.attackPhaseProgress !== undefined && animation.activeClip && animation.activeAction) {
                 // Seek only the active take, leaving mixer time free to finish
                 // crossfades. Wall-clock playback otherwise parks at the end of
                 // a windup, then skips recovery when the user selects Fast.
@@ -1386,8 +1085,11 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
                     preparePetAnimationPhase(animation.activeOutlineAction, phaseWindow.start, phaseWindow.end, f.attackPhaseProgress);
                 }
             }
-            advancePetAnimationMixer(mixer, presentationDelta);
-            if (outlineMixer) advancePetAnimationMixer(outlineMixer, presentationDelta);
+            // The first sample can already be a fraction of a cell away.
+            // Fading in the leg correction would drag the launch foot along.
+            const blend = crossing && attackMotion?.groundedFeet.length ? 1 : landing?.blend ?? reaction?.blend;
+            advancePetAnimationMixer(mixer, presentationDelta, blend);
+            if (outlineMixer) advancePetAnimationMixer(outlineMixer, presentationDelta, blend);
             if (phaseWindow && animation.activeClip && animation.activeAction) {
                 const phaseEnd = animation.activeClip.duration * phaseWindow.end;
                 if (animation.activeAction.time > phaseEnd) {
@@ -1405,8 +1107,10 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         const activeTake = animation.activeClip;
         const activeName = activeTake ? normalizedClipName(activeTake) : "";
         const gaitPhaseInClip = activeTake && activeTake.duration > 0 ? (animation.activeAction?.time ?? 0) / activeTake.duration : 0;
+        const talonReach = rigMotion.hasTalons ? f.talonReach ?? 0 : 0;
         rigMotion.apply({
-            motion: f.motion, timeline, delta: presentationDelta, phase: gaitPhaseInClip,
+            motion: f.motion, billOpen: f.billOpen, talonReach, talonDive: !f.casting,
+            fistReach: f.fistReach, timeline, delta: presentationDelta, phase: gaitPhaseInClip,
             galloping: activeName === "gallop",
             locomotion: !f.victorious && motionOwnsLocomotion(f.motion, f.moving) && (activeName === "walk" || activeName === "gallop"),
             wingPhase: config.profile === "avian" && (avianDive || f.motion === "dodge") ? avianDive ? avianDiveP : dodgeP : null,
@@ -1537,11 +1241,10 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         const deathPose = petDeathChoreography(motionAge, config.targetHeight, config.profile);
         // This take authors the complete, floor-calibrated fall on its root.
         // Applying the generic host collapse again rolls the creature twice.
-        const authoredTerminalDeath = dead && gltf.userData?.deathPoseRepair?.revision === '20261021-azure-terminal-collapse-v3';
+        const authoredTerminalDeath = dead && terminalTake;
 
-        // Four-legged pets cannot convincingly strafe while their planted-foot
-        // cycle points at the opponent. Face along travel during ordinary running,
-        // then return to opponent-facing for dodge, windup, strike and reactions.
+        // Ordinary runners face along their path. A crossing supplies the
+        // bearing of the body separately from the direction of the steps.
         const faceTravel = !f.lockTargetFacing && (authoredCombatRig || config.profile === "avian") && running;
         const [lookX, lookZ] = resolveCombatBodyFacing({
             faceX: f.faceX,
@@ -1554,7 +1257,12 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         });
         const faceLength = Math.hypot(lookX, lookZ);
         let turnBank = 0;
-        if (faceLength > 0.01 && !f.freezeFacing) {
+        const turning = pivot && facingInitialized.current && !running && !f.moving && !entering
+            && !dead && !dodge && !f.victorious && !crossing && bendYaw === undefined;
+        if (!turning) pivot?.reset();
+        // A blow can arrive before the recorded stagger starts, or halfway
+        // through a turn. Brace on the current prints until the hit clears.
+        if (faceLength > 0.01 && !f.freezeFacing && !(turning && stagger)) {
             const wantedYaw = resolveCombatBodyYaw(lookX, lookZ, config.yawOffset);
             const yawError = Math.atan2(Math.sin(wantedYaw - r.rotation.y), Math.cos(wantedYaw - r.rotation.y));
             turnBank = authoredCombatRig && running ? THREE.MathUtils.clamp(-yawError * 0.1, -0.075, 0.075) : 0;
@@ -1563,12 +1271,13 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
             // target. Large discontinuities are corrected during anticipation;
             // smaller turns remain smoothly animated so ordinary movement never
             // snaps or jitters between competing travel/target headings.
-            if (!facingInitialized.current) {
-                // Spawn already looking at the supplied opponent vector. Smoothing
-                // from Three's zero-yaw default exposed backs/sides for the first
-                // visible frames, especially in the four-pet Coliseum layout.
-                r.rotation.y = wantedYaw;
+            // The curve solve already turns the body in flight. Smoothing
+            // it a second time would keep rotating the paws after landing.
+            if (!facingInitialized.current || crossing?.angle !== undefined || bendYaw !== undefined) {
+                r.rotation.y = bendYaw ?? crossingYaw ?? wantedYaw;
                 facingInitialized.current = true;
+            } else if (turning && pivot) {
+                r.rotation.y = pivot.advance(r.rotation.y, wantedYaw, presentationDelta, f.maxTurnPerFrame, f.turnWindow);
             } else if (f.turnRate !== undefined && f.maxTurnPerFrame !== undefined) {
                 r.rotation.y = advanceCombatBodyYaw(
                     r.rotation.y,
@@ -1588,13 +1297,19 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         // group, but its world root stays planted. In particular the hopper
         // package used to lift the whole actor every loop, which read as constant
         // hopping and made the contact shadow slide despite a stationary sim.
-        const actionLift = idle || bakedSupport ? 0 : heroPose.lift;
-        // The KO pose lays every rig with a spine on its flank (see below).
-        const koOwnsBody = dead && prepared.spine !== null && !bakedSupport && !authoredTerminalDeath;
-        if (!koOwnsBody) koLift.current = 0;
-        if (!koOwnsBody && koProgress.current < 1e-3) koMemory.current.side = 0;
-        const rootHeight = authoredTerminalDeath ? 0 : bob + dodgeHeight + avianDiveArc + victoryArc + actionLift + utilityLift + entryLift + (dead ? deathPose.lift - deathPose.sink + koLift.current : 0);
-        r.position.y = THREE.MathUtils.lerp(r.position.y, dead ? rootHeight : Math.max(0, rootHeight), petAnimationBlend(presentationDelta, avianDive || dodge || dead ? 18 : 12));
+        // Coils spring from the neck. A pounce at the root lifts the tail as well.
+        const actionLift = idle || bakedSupport || coilGround ? 0 : heroPose.lift;
+        const rootHeight = authoredTerminalDeath || folding ? 0 : bob + talonReach * config.targetHeight * .22 + dodgeHeight + avianDiveArc + victoryArc + actionLift + utilityLift + entryLift + (dead ? deathPose.lift - deathPose.sink : 0);
+        // The floor correction belongs to one evaluated pose. Keeping it
+        // in the blend made tightly curled animals bob after every cast.
+        r.position.y -= coilLift.current;
+        coilLift.current = 0;
+        // A timed dodge and the talon grasp already ease in and out with
+        // the ground path. A second damper would leave a landing airborne.
+        const timedLift = (dodge && f.dodgeProgress !== undefined)
+            || ((fittedPath || f.plantedStrike) && rigMotion.hasTalons && fitted);
+        r.position.y = timedLift ? Math.max(0, rootHeight)
+            : THREE.MathUtils.lerp(r.position.y, dead ? rootHeight : Math.max(0, rootHeight), petAnimationBlend(presentationDelta, avianDive || dodge || dead ? 18 : 12));
         // The generated roster takes provide leg/head motion but their attack clip
         // has almost no centre-of-mass commitment. Layer one smooth, restrained
         // anime pose over state edges so the pet coils, drives through contact and
@@ -1642,18 +1357,19 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         // Skeletal poses own the silhouette. Host steering adds only restrained
         // weight transfer; stacking full torso rotations made every species rock.
         const bodyAccent = authoredCombatRig ? 0.3 : 1;
-        b.rotation.x = THREE.MathUtils.lerp(b.rotation.x, bakedSupport || authoredTerminalDeath || koOwnsBody ? 0 : authoredPitch * bodyAccent + techniquePose.pitch, petAnimationBlend(presentationDelta, dead ? 4 : 15));
+        // The neck bones sell a serpent's wind-up. Pitching the entire
+        // extended coil around the chest also drives its tip underground.
+        // Present the feet first. Tilting from the root keeps the beak
+        // behind the extended legs when the wings brake over the target.
+        // The source axes differ across birds. Tip back along the
+        // corrected forward direction even when the rig faces rearward.
+        const talonPitch = (f.casting ? .22 : .56) * talonReach;
+        const attackPitch = (bakedSupport ? 0 : (authoredPitch * bodyAccent + techniquePose.pitch) * (coilGround ? .18 : 1))
+            - (talonPitch ? talonPitch * Math.cos(config.yawOffset) : 0);
+        b.rotation.x = THREE.MathUtils.lerp(b.rotation.x, authoredTerminalDeath ? 0 : attackPitch, petAnimationBlend(presentationDelta, dead ? 4 : 15));
         b.rotation.y = THREE.MathUtils.lerp(b.rotation.y, bakedSupport || authoredTerminalDeath ? 0 : (heroPose.yaw + personalityYaw + entryYaw + victoryYaw) * bodyAccent + techniquePose.yaw, petAnimationBlend(presentationDelta, 13));
-        b.rotation.z = THREE.MathUtils.lerp(b.rotation.z, bakedSupport || authoredTerminalDeath || koOwnsBody ? 0 : authoredRoll * bodyAccent + techniquePose.roll, petAnimationBlend(presentationDelta, 11));
-        // Lay the KO'd body on its flank. Generated death takes end rearing,
-        // sitting, twisted sideways or belly-up, so the target is solved from
-        // the live pose each frame instead of adding one fixed roll.
-        koProgress.current = THREE.MathUtils.lerp(koProgress.current, koOwnsBody ? deathPose.fall : 0, petAnimationBlend(presentationDelta, 11));
-        const c = collapse.current;
-        if (c) {
-            if (koProgress.current < 1e-3 || !prepared.spine) c.quaternion.identity();
-            else petKoRestingQuaternion(prepared.spine, c, prepared.surface, koProgress.current, koMemory.current, c.quaternion);
-        }
+        const attackRoll = (bakedSupport ? 0 : authoredRoll * bodyAccent + techniquePose.roll) - (talonPitch ? talonPitch * Math.sin(config.yawOffset) : 0);
+        b.rotation.z = THREE.MathUtils.lerp(b.rotation.z, authoredTerminalDeath ? 0 : attackRoll, petAnimationBlend(presentationDelta, 11));
         const sx = authoredCombatRig
             ? dead ? 1 + 0.06 * deathPose.fall + 0.045 * deathPose.impact : f.victorious ? 1.025 + victoryLift * 0.012 : strike ? 1 - 0.04 * attackPulse : stagger ? 1.035 : running ? (groundedAuthoredQuadruped ? 1 : 1 + authoredRunWave * 0.012) : 1 + breath * 0.12
             : f.victorious ? (aquaticSeal ? 1.055 : 1.035) : dead ? 1 + 0.08 * deathPose.fall + 0.055 * deathPose.impact : stagger ? 1.07 : strike ? (aquaticSeal ? 0.965 : 0.94) : aquaticSeal && running ? 1 + breath * 0.45 + sealCompression * 0.025 : 1 + breath;
@@ -1704,26 +1420,24 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         b.position.x = THREE.MathUtils.lerp(b.position.x, bakedSupport || authoredTerminalDeath ? 0 : weightX, weightBlend);
         b.position.y = THREE.MathUtils.lerp(b.position.y, bakedSupport || authoredTerminalDeath ? 0 : weightY, weightBlend);
         b.position.z = THREE.MathUtils.lerp(b.position.z, bakedSupport || authoredTerminalDeath ? 0 : driveZ, weightBlend);
-        const authoredCollapseContact = gltf.userData?.deathPoseRepair?.revision === '20261021-azure-terminal-collapse-v3'
-            && (dead || timeline < authoredDeathRecoveryUntil.current);
-        if (koOwnsBody && deathPose.fall > 0.3 && motionAge < 4) {
-            // Rotating the body onto its flank moves its lowest point, so a
-            // lying pet would float or sink. Rest it on the floor exactly, and
-            // fold the correction into the root target so later frames keep it.
-            // After the take has settled the measured lift is simply reused.
-            const groundY = (prepared.spine && petKoTorsoGroundY(prepared.spine, prepared.surface)) ?? petModelGroundY(prepared.surface);
-            if (groundY !== null) {
-                const parent = r.parent;
-                const floorY = parent ? parent.getWorldPosition(new THREE.Vector3()).y : 0;
-                const parentScale = parent ? parent.getWorldScale(new THREE.Vector3()).y : 1;
-                const correction = (floorY - groundY) / Math.max(.001, Math.abs(parentScale));
-                koLift.current += correction;
-                r.position.y += correction;
-            }
-        } else if (!koOwnsBody && (authoredCollapseContact || (dead && authoredCombatRig && deathPose.fall > 0.3))) {
-            // (A KO laid on its flank keeps the lift measured above: its paws,
-            // wings and tail may dip into the floor, and lifting the lowest
-            // vertex clear of it floated the whole body ~0.8 units at 4 s.)
+        if (f.reaction && expression) expression.apply({
+            ...f.reaction, time: personalityTime, dt: presentationDelta,
+            motion: f.motion, action: f.attackPhaseProgress ?? 0, arrival: entranceP,
+            won: !!f.victorious, celebration: victoryP,
+            looking: resolveCombatBodyYaw(f.faceX, f.faceZ, config.yawOffset) - r.rotation.y,
+        });
+        secondary.apply({
+            time: personalityTime, delta: presentationDelta,
+            drive: dashDrive + .92 * contactPunch * signatureStrike + .61 * attackPulse + .42 * dodgeArc,
+            charge: windup + (f.casting ? .38 : 0) + .36 * guardPlant,
+            recoil: recoilWeight * signatureRecoil + .54 * dashBrake + .47 * entryLand
+                + .56 * (f.reaction?.protect ?? 0) + .32 * (f.reaction?.acknowledge ?? 0),
+            resting: !!resting, fallen: !!dead,
+            travelClip: activeName === "idle" || activeName === "walk" || activeName === "gallop" || activeName === "greeting",
+        });
+        if (turning) pivot.apply(r);
+        const authoredCollapseContact = terminalTake && (dead || timeline < authoredDeathRecoveryUntil.current);
+        if (authoredCollapseContact || (!folding && dead && authoredCombatRig && deathPose.fall > 0.3)) {
             // The death take already folds its legs and lowers the pelvis.
             // Imported root motion plus the host fall used to bury the torso.
             // Measure the posed surface once per KO frame and land it on the
@@ -1740,6 +1454,20 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
             }
         }
 
+        if ((coilGround || fins) && (!dead || folding) && !authoredCollapseContact && r.parent) {
+            const planted = !entering && !dodge && (!f.victorious || !!fitted);
+            if (planted && (fitted || guard || resting || f.motion === "dash")) {
+                coilBrace?.apply(r.parent);
+            }
+            // Match the visible underside after the stroke and any secondary
+            // motion. The coiled body then settles on the resulting contact.
+            fins?.apply();
+            if (coilGround) {
+                coilLift.current = coilGround(r.parent, planted);
+                r.position.y += coilLift.current;
+            }
+        }
+
         const skeletal = prepared.clips.length > 0;
         // The rebuilt Selkie has a horizontal torso with a dedicated tail wave.
         // Height-based whole-mesh leaning bends that body like a card, so its
@@ -1748,7 +1476,7 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         const stride = skeletal ? 0 : (running ? Math.min(0.11, 0.025 + f.speed * 0.9) : 0) / prepared.scale;
         const twistBase = config.profile === "serpentine" ? 0.12 : config.profile === "avian" ? 0.07 : 0.04;
         const twist = skeletal || aquaticSeal ? 0 : (running || strike ? twistBase : twistBase * 0.25) / prepared.scale;
-        const swim = aquaticSeal ? ((running ? 0.12 : 0.022) + (strike ? 0.07 : 0) + (dodge ? 0.055 : 0)) / prepared.scale : 0;
+        const swim = aquaticSeal && !skeletal ? ((running ? 0.12 : 0.022) + (strike ? 0.07 : 0) + (dodge ? 0.055 : 0)) / prepared.scale : 0;
         const deformBlend = 1 - Math.exp(-presentationDelta * 18);
         for (const uniform of prepared.uniforms) {
             uniform.time.value = timeline;
@@ -1800,33 +1528,32 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
             aura.current.intensity = THREE.MathUtils.lerp(aura.current.intensity, glow * 0.38, petAnimationBlend(presentationDelta, 12));
             aura.current.distance = f.casting ? 4.6 : 3.2;
         }
-    });
+    }, poseBeforeEffects ? -2 : 0);
     /* eslint-enable react-hooks/immutability */
 
     return (
         <group ref={root}>
             <group ref={body}>
-                <group ref={collapse}>
-                    {prepared.outline && (
-                        <group scale={prepared.scale * config.outlineScale}>
-                            <primitive object={prepared.outline} position={prepared.offset} dispose={null} />
-                        </group>
-                    )}
-                    <group scale={prepared.scale}>
-                        <primitive object={prepared.surface} position={prepared.offset} dispose={null} />
+                {prepared.outline && (
+                    <group scale={prepared.scale * config.outlineScale}>
+                        <primitive object={prepared.outline} position={prepared.offset} dispose={null} />
                     </group>
-                    {showIdentity && <PetIdentityEffects3D config={config} frame={frame} quality={quality} elementColor={lightColor} signature={signature} />}
+                )}
+                <group scale={prepared.scale}>
+                    <primitive object={prepared.surface} position={prepared.offset} dispose={null} />
                 </group>
+                {/* Painted rigs already carry articulated elemental tails and
+                    plumes. The older orbiting shapes would cross the
+                    painted silhouette and read as a second release. */}
+                {showIdentity && !prepared.painted && <PetIdentityEffects3D config={config} frame={frame} quality={quality} elementColor={lightColor} signature={signature} />}
             </group>
             {quality.dynamicPetLight && <pointLight ref={aura} color={lightColor} intensity={0} distance={3.2} decay={2} position={[0, config.targetHeight * 0.55, 0]} />}
         </group>
     );
 }
 
-/** Approved textured GLBs are the production combat bodies. Their dense surface
- * detail reads far more cleanly than the earlier primitive-built prototypes; the
- * shared deformation rig supplies combat motion until authored skeletal clips land. */
-export function PetModel3D({ config, frame, element, showIdentity = true, surfaceTreatment, signature, quality, silhouette = "inverted-hull" }: {
+/** The yard and arena share the same painted body, skeleton and combat takes. */
+export function PetModel3D({ config, frame, element, showIdentity = true, surfaceTreatment, signature, quality, silhouette = "inverted-hull", poseBeforeEffects = false }: {
     config: PetCombatModelConfig;
     frame: MutableRefObject<PetModelFrame>;
     element?: string;
@@ -1837,6 +1564,8 @@ export function PetModel3D({ config, frame, element, showIdentity = true, surfac
     /** Warfront keeps one animated rig and draws its action contour in the
      * surface shader; two-fighter stages retain the larger inverted hull. */
     silhouette?: PetModelSilhouette;
+    /** Showdown reads posed surface vertices before drawing its attacks. */
+    poseBeforeEffects?: boolean;
 }) {
     return (
         <LoadedPetModel3D
@@ -1848,6 +1577,7 @@ export function PetModel3D({ config, frame, element, showIdentity = true, surfac
             signature={signature}
             quality={quality}
             silhouette={silhouette}
+            poseBeforeEffects={poseBeforeEffects}
         />
     );
 }

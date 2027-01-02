@@ -101,6 +101,7 @@ DROP=(docs release-audit mobile android shinobij.client/art-source shinobij.clie
 # verify:dist checks delivered art against these review records, so they ship
 # (each mirrors a `!` exception in .dockerignore).
 KEEP=(-e 'shinobij.client/art-source/pet-portrait-refresh/production.json'
+  -e 'shinobij.client/art-source/painted-companions/production.json'
   -e 'shinobij.client/art-source/hollow-gate-cavern-chambers.json'
   -e 'shinobij.client/art-source/hollow-depths.json'
   -e 'shinobij.client/art-source/relic-wardens.json'
@@ -130,8 +131,11 @@ trap 'rm -f "$INDEX_FILE" "$PATH_LIST"' EXIT
 
 git read-tree "$SHA"
 
+# Vite assembles both companion sizes from the exported WebPs. Exclude
+# just those direct children from removal without reading any blobs.
 for dir in "${DROP[@]}"; do
-  git ls-files -z -- "$dir" | { grep -zvxF "${KEEP[@]}" || true; } > "$PATH_LIST"
+  git ls-files -z -- "$dir" ':(exclude,glob)shinobij.client/art-source/painted-companions/plates/*.webp' |
+    { grep -zvxF "${KEEP[@]}" || true; } > "$PATH_LIST"
   # A folder that does not exist at this commit yields an empty list, and
   # `git rm` with no pathspec is an error, so skip it.
   if [ -s "$PATH_LIST" ]; then

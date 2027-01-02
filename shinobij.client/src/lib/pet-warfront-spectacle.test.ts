@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { petArenaStyle } from "./pet-arena-style";
 import type { DuelEvent } from "./pet-duel-sim";
 import type { WarfrontAttackCue } from "./pet-warfront-attack-causality";
 
@@ -196,4 +197,61 @@ test("audio plan collapses overlap behind terminal/contact hierarchy and spatial
     assert.ok(plan[1].pan < 0);
     assert.ok(plan[1].tick - plan[0].tick >= WARFRONT_AUDIO_MIN_GAP_TICKS);
     assert.ok(plan.every((entry) => entry.gain <= 0.82));
+});
+
+test("a signature breath can yield to its own impact and cannot land on a miss", () => {
+    const tell = event({ t: 4, type: "ultimate", actorId: "caster", signature: true });
+    const hit = event({ t: 16, type: "hit", actorId: "caster", targetId: "near", element: "Water", signature: true, dmg: 90 });
+    const plan = buildWarfrontAudioPlan([tell, hit, { ...hit, targetId: "far" }]);
+    assert.deepEqual(plan.map(x => [x.tick, x.sfx]), [[4, "arena-draw"], [16, "duel-water"]]);
+    assert.ok(plan[0].priority < plan[1].priority);
+    const missed = buildWarfrontAudioPlan([tell, { ...hit, type: "whiff" }]);
+    assert.deepEqual(missed.map(x => x.sfx), ["arena-draw"]);
+    assert.equal(buildWarfrontAudioPlan([tell, { ...hit, dmg: 0 }])[1].sfx, "arena-brace");
+});
+
+test("the sound follows the action, including support and passive recovery", () => {
+    for (const element of ["Water", "Wind", "Earth", "Lightning", "Fire"]) {
+        const cue = buildWarfrontAudioPlan([
+            event({ t: 3, type: "windup", actorId: "caster", element }),
+            event({ t: 15, type: "hit", actorId: "caster", element, ranged: true, dmg: 55 }),
+        ]);
+        const impact = element === "Wind" ? "arena-gust" : "duel-" + element.toLowerCase();
+        assert.notEqual(cue[0].sfx, impact);
+        assert.equal(cue[1].sfx, impact);
+    }
+    const cast = event({ t: 3, type: "cast", actorId: "helper", kind: "heal" });
+    const heal = event({ t: 12, type: "heal", actorId: "helper", targetId: "ally", kind: "heal", dmg: 31 });
+    const cues = buildWarfrontAudioPlan([
+        cast, heal, { ...heal, t: 19, dmg: 0 },
+        event({ t: 25, type: "shield", actorId: "tank", kind: "shield" }),
+        event({ t: 32, type: "hit", actorId: "caster", element: "Fire", dmg: 87 }),
+        event({ t: 32, type: "heal", actorId: "caster", targetId: "caster", dmg: 4 }),
+        event({ t: 40, type: "buff", actorId: "helper", kind: "cleanse" }),
+    ]);
+    assert.deepEqual(cues.map(x => [x.tick, x.sfx]), [
+        [12, "arena-restore"], [25, "arena-brace"], [32, "impact-light"], [40, "arena-restore"],
+    ]);
+});
+
+test("Warfront takes the same creature gestures and holds the attack material through a KO", () => {
+    const styles = new Map([["wings", petArenaStyle("mythic-10")], ["fangs", petArenaStyle("starter-lightning-l")]]);
+    const hit = event({ t: 15, type: "hit", actorId: "fangs", targetId: "opponent", dmg: 80, element: "Lightning" });
+    const result = buildWarfrontAudioPlan([
+        event({ t: 1, type: "windup", actorId: "fangs" }),
+        hit,
+        { ...hit, t: 26, ranged: true },
+        event({ t: 37, type: "windup", actorId: "wings" }),
+        { ...hit, t: 51, actorId: "wings", element: "Fire" },
+        { ...hit, t: 68, signature: true, element: "Water", move: "Frost Shatter" },
+        event({ t: 68, type: "ko", actorId: "opponent", side: "enemy" }),
+    ], styles);
+    assert.deepEqual(result.map(q => [q.tick, q.sfx]), [
+        [15, "arena-bite"], [26, "duel-lightning"], [37, "arena-wing"], [51, "arena-claw"], [68, "duel-fracture"],
+    ]);
+    assert.equal(result.at(-1)?.phase, "ko");
+    assert.ok(result[0].pan > 0 && result[2].pan < 0);
+    const ko = event({ t: hit.t + 1, type: "ko", actorId: "opponent", side: "enemy" });
+    assert.deepEqual(buildWarfrontAudioPlan([hit, ko], styles).map(c => c.sfx), ["arena-bite"]);
+    assert.equal(buildWarfrontAudioPlan([hit, { ...ko, t: 29 }], styles).at(-1)?.sfx, "ko");
 });

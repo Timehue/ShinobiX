@@ -18,5 +18,5 @@ export function petSummonBattleArt(pet: Pet | undefined, instanceId: string, sea
     if (!id) return petBattlefieldArt(pet, instanceId, sharedImages);
 
     const fallback = petBattlefieldArt(id === ownedId ? owner : undefined, id, sharedImages);
-    return { sprite: `/combat-actors/pets/${PET_SUMMON_KINDS.get(id)}/${id}-guard.webp?v=1`, fallback: fallback.sprite };
+    return { sprite: `/combat-actors/pets/${PET_SUMMON_KINDS.get(id)}/${id}-guard.webp?v=2`, fallback: fallback.sprite };
 }
