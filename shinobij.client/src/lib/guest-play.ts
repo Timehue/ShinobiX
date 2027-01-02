@@ -7,6 +7,8 @@
 // its own after two weeks of silence, and is thrown away the moment the account
 // gains a real owner.
 
+import { playerSlug } from "./utils.js";
+
 const GUEST_RESUME_STORAGE = "shinobix:guestResume";
 const GUEST_NAME_STORAGE = "shinobix:guestName";
 
@@ -142,9 +144,13 @@ export async function resumeGuestSession(session: GuestSession): Promise<GuestRe
             forgetGuestSession(session.name);
             return { status: "gone" };
         }
-        if (!response.ok || data?.ok !== true || typeof data.name !== "string" || data.name.toLowerCase() !== session.name.toLowerCase()
+        // The server answers with the account slug ("darkwolf"), while this
+        // browser remembers the guest under the name as typed ("dark wolf").
+        // Compare slugs, and hand back the remembered name so the caller
+        // enters the game under the same key the save was created with.
+        if (!response.ok || data?.ok !== true || typeof data.name !== "string" || playerSlug(data.name) !== playerSlug(session.name)
             || typeof data.token !== "string" || !data.token.trim()) return { status: "failed" };
-        return { status: "resumed", name: data.name, token: data.token };
+        return { status: "resumed", name: session.name, token: data.token };
     } catch {
         return { status: "failed" };
     }

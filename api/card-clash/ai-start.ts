@@ -4,7 +4,7 @@ import { kv } from "../_storage.js";
 import { authedPlayerOrAdmin } from "../_auth.js";
 import { enforceRateLimitKv } from "../_ratelimit.js";
 import { cors, safeName } from "../_utils.js";
-import { withKvLock } from "../_lock.js";
+import { withKvLock, LockContendedError } from "../_lock.js";
 import { mutatePlayerSave } from "../save/_mutate-player-save.js";
 import {
   CHRONICLE_AI_DIFFICULTIES,
@@ -755,6 +755,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ? await withKvLock(`cc-keeper-start:${playerName}`, deal, { failClosed: true })
       : await deal();
   } catch (err) {
+    // A second start for the same player while the first still holds the
+    // table lock. Nothing was dealt, and the same request succeeds on a retry.
+    if (err instanceof LockContendedError) return res.status(503).json({ error: "The Card Hall is busy. Please retry." });
     console.error("[card-clash/ai-start]", err);
     return res.status(500).json({ error: "Internal server error." });
   }

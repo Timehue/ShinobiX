@@ -81,3 +81,11 @@ test("a self gift needs the right item, character and save version", async t => 
     assert.equal(saved._saveVersion, 13);
     assert.deepEqual(pendingTreasuryGifts(clan), []);
 });
+
+test("a gift to a name with a space is confirmed by the recipient's account slug", async t => {
+    const spaced = { recipientName: "Dark Wolf", currency: "ryo", amount: 25 };
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) =>
+        receipt(JSON.parse(String(init.body)), { recipientName: "darkwolf" }));
+    assert.equal((await postTreasuryGift(owner, spaced)).amount, 22);
+    assert.deepEqual(pendingTreasuryGifts(owner), []);
+});

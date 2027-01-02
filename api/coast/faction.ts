@@ -1,6 +1,8 @@
 import type { ApiRequest, ApiResponse } from '../_vercel.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { kv } from '../_storage.js';
+import { LockContendedError } from '../_lock.js';
+import { isPlayerSaveVersionConflict } from '../save/_projected-write.js';
 import { catacombsCaller } from '../catacombs/_http.js';
 import { coastFactionView, pledgeCoastFaction } from './_faction.js';
 import { coastJobDay } from '../../shared/coast-faction-jobs.js';
@@ -132,6 +134,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         }
         return res.status(400).json({ error: 'Unknown action.', errorCode: 'invalid-action' });
     } catch (error) {
+        // Two requests for the same player or the same shared row: nothing was
+        // written, and the same request succeeds on a retry.
+        if (error instanceof LockContendedError || isPlayerSaveVersionConflict(error)) {
+            return res.status(503).json({ error: 'The faction hall is busy. Please retry.', errorCode: 'busy', retryable: true });
+        }
         console.error('[coast/faction]', error instanceof Error ? error.message : String(error));
         return res.status(500).json({ error: 'The faction record could not be read.', errorCode: 'server-error' });
     }

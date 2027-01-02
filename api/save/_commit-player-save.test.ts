@@ -381,6 +381,23 @@ describe('fallbacks', () => {
         assert.equal(ledgerMod.classifyCurrencyLedger(saveRecord(5, { ryo: 10 }), row), 'match');
     });
 
+    test('DISABLE_CURRENCY_LEDGER_ATOMIC=1 still lands a payout proof with its save, or neither', async () => {
+        process.env.DISABLE_CURRENCY_LEDGER_ATOMIC = '1';
+        const before = saveRecord(4);
+        await store.set(SAVE, before);
+        const paid = saveRecord(5, { ryo: 250 });
+        const proof = { key: 'sector:contract:receipt:coinkeeper:job-1', expected: null, value: { paid: 250 } };
+        const { store: s, calls } = spied(store);
+        assert.equal(await commit(s, before, paid, { atomicProof: proof }), true);
+        assert.equal(calls.some((c) => c === `compareSetMany:${SAVE},${proof.key}`), true, 'the ledger row stays out of the transaction');
+        assert.deepEqual(await store.get(proof.key), proof.value);
+        assert.equal(ledgerMod.classifyCurrencyLedger(paid, await store.get<Rec>(LEDGER)), 'match');
+        // The receipt now exists, so the same payout cannot commit a second time.
+        const stored = await store.get<Rec>(SAVE);
+        assert.equal(await commit(store, stored, saveRecord(6, { ryo: 500 }), { atomicProof: proof }), false);
+        assert.deepEqual(await store.get(SAVE), stored);
+    });
+
     test('a store without multi-key support (a test fake) gets the plain compare-and-set', async () => {
         const before = saveRecord(4);
         let stored: unknown = before;

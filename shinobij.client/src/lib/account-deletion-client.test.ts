@@ -127,6 +127,9 @@ test("deletion status must match the player, requested operation and server cloc
     assert.equal(confirmedDeletionStatus(waiting, "Kaya", "request"), true);
     assert.equal(confirmedDeletionStatus(ready, "Kaya"), true);
     assert.equal(confirmedDeletionStatus(ready, "Rill"), false);
+    // The server names the account by slug, so a name with a space still matches.
+    assert.equal(confirmedDeletionStatus({ ...ready, name: "darkwolf" }, "Dark Wolf"), true);
+    assert.equal(confirmedDeletionStatus({ ...ready, name: "darkwolf" }, "Dark Fox"), false);
     assert.equal(confirmedDeletionStatus(idle, "Kaya", "request"), false);
     assert.equal(confirmedDeletionStatus(waiting, "Kaya", "cancel"), false);
     for (const invalid of [null, {}, { ...waiting, ready: true }, { ...ready, ready: false },

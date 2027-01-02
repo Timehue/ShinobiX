@@ -1,4 +1,5 @@
 import { capturePlayerSession } from "../authFetch";
+import { playerSlug } from "./utils";
 
 export const DELETE_ACCOUNT_ERRORS = {
     auth: "Your sign-in could not be verified. Sign in again and check Settings before retrying deletion.",
@@ -23,7 +24,8 @@ export function confirmedDeletionStatus(
     if (!value || typeof value !== "object") return false;
     const data = value as Partial<DeletionStatus> & { ok?: boolean; error?: unknown };
     const { serverNow, availableAt, requestedAt, ready } = data;
-    if (data.ok !== true || data.error || data.name !== player.trim().toLowerCase()
+    // The server answers with the account slug ("darkwolf" for "Dark Wolf").
+    if (data.ok !== true || data.error || typeof data.name !== "string" || playerSlug(data.name) !== playerSlug(player)
         || typeof serverNow !== "number" || !Number.isSafeInteger(serverNow) || serverNow <= 0) return false;
     if (requestedAt === null) return action !== "request" && availableAt === null && ready === false;
     return action !== "cancel" && typeof requestedAt === "number" && Number.isSafeInteger(requestedAt)

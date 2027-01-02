@@ -34,6 +34,31 @@ describe("session-expired re-authentication", () => {
         }
     });
 
+    it("resumes a guest whose name has a space, which the server answers as a slug", async () => {
+        rememberGuestSession({ name: "Dark Wolf", resume: "resume-key-for-dark-wolf-01" });
+        const original = globalThis.fetch;
+        globalThis.fetch = (async () => reply(200, { ok: true, name: "darkwolf", token: "fresh-guest-token" })) as typeof fetch;
+        try {
+            const outcome = await reauthenticate("dark wolf", "", async () => { throw new Error("verify must not run for a guest"); }, resumeGuestFor, () => true, "Dark Wolf");
+            assert.deepEqual(outcome, { status: "ok", token: "fresh-guest-token" });
+            // The caller enters the game under the remembered name, not the slug.
+            assert.deepEqual(await resumeGuestFor("Dark Wolf", (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()), { name: "dark wolf", token: "fresh-guest-token" });
+        } finally {
+            globalThis.fetch = original;
+        }
+    });
+
+    it("refuses a guest resume answered for a different account", async () => {
+        rememberGuestSession({ name: "Dark Wolf", resume: "resume-key-for-dark-wolf-01" });
+        const original = globalThis.fetch;
+        globalThis.fetch = (async () => reply(200, { ok: true, name: "brook", token: "someone-elses-token" })) as typeof fetch;
+        try {
+            assert.equal(await resumeGuestFor("Dark Wolf", (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()), null);
+        } finally {
+            globalThis.fetch = original;
+        }
+    });
+
     it("tells a Google-only account how to get back in instead of 'Incorrect password'", async () => {
         const outcome = await reauthenticate("kaida", "", async () => reply(200, { ok: false, passwordless: true }), resumeGuestFor);
         assert.deepEqual(outcome, { status: "refused", message: GOOGLE_REAUTH_MESSAGE });

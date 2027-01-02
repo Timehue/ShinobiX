@@ -1,6 +1,7 @@
 import type { Character } from "../types/character";
 import type { GameItem } from "../types/combat";
 import { confirmedEconomySave, economyIntentSettled, pendingEconomyIntent, pendingEconomyOrders, readPendingEconomyIntent } from "./economy-request-intent";
+import { playerSlug } from "./utils";
 
 export type TreasuryOwner = { kind: "clan" | "village"; name: string; player: string };
 export type CurrencyGift = { recipientName: string; currency: string; amount: number };
@@ -54,7 +55,8 @@ export async function postTreasuryGift(owner: TreasuryOwner, gift: TreasuryGift,
             && Number.isSafeInteger(data.burned) && data.burned >= 0 && data.amount + data.burned === gift.amount
         : data?.itemId === gift.itemId && (data.item == null || data.item.id === gift.itemId);
     if (!response?.ok || data?.ok !== true || data.requestId !== intent.requestId || typeof data.replayed !== "boolean"
-        || data.recipientName !== normal(gift.recipientName) || !matches || (self && !confirmedEconomySave(data, owner.player))) {
+        // The server names the recipient by account slug ("darkwolf" for "Dark Wolf").
+        || typeof data.recipientName !== "string" || playerSlug(data.recipientName) !== playerSlug(gift.recipientName) || !matches || (self && !confirmedEconomySave(data, owner.player))) {
         throw new Error("Gift unconfirmed. Retry the pending gift to finish the same transfer.");
     }
     intent.complete();

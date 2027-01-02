@@ -295,8 +295,17 @@ async function commitInScope(
         : await store.compareSet(saveKey, expected, intended, match);
 
     if (!store.compareSetMany || currencyLedgerAtomicDisabled()) {
-        if (proofOps.length) throw new Error('Atomic authority proofs require the currency ledger transaction');
-        const committed = await store.compareSet(saveKey, expected, intended, match);
+        // The emergency switch takes the LEDGER row out of the transaction. A
+        // proof (a receipt, a consumed token, a shared row) still has to land
+        // with the save or not at all, exactly as it does on the fast path
+        // above for a write that moves no currency. Refusing here instead made
+        // every proof-carrying payout fail for as long as the switch was on.
+        if (proofOps.length && !store.compareSetMany) {
+            throw new Error('Atomic authority proofs require a transactional store');
+        }
+        const committed = proofOps.length
+            ? await store.compareSetMany!([saveOp, ...proofOps])
+            : await store.compareSet(saveKey, expected, intended, match);
         if (committed && store.set) {
             await syncCurrencyLedger(playerName, intended, {
                 kv: store as Pick<KvLike, 'get' | 'set'>,

@@ -8,6 +8,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { kv } from '../_storage.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY } from '../save/_projected-write.js';
 import { saveUnchangedSince } from '../save/_save-unchanged.js';
 import { applyVillageWarMissionClaim } from './_war-mission.js';
 import { creditClanObjective } from '../clan/_objective-credit.js';
@@ -69,7 +70,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (identified && body.missionDay !== today) return res.status(409).json({ error: 'day-changed' });
 
         type Result = { completed: number; replayed?: true; warMissionToken: string };
-        const result = await mutatePlayerSave<Result>(playerName, async ({ character, record, saveKey }) => {
+        // The claim asserts the whole war row, which war damage from any other
+        // fighter rewrites. Losing that race is ordinary: read both again and
+        // retry once. The token id is fixed by the request, and the fallback
+        // path drops its prewritten token on a conflict, so a rerun cannot mint
+        // a second one.
+        const result = await retryOnSaveVersionConflict(() => mutatePlayerSave<Result>(playerName, async ({ character, record, saveKey }) => {
             const applied = applyVillageWarMissionClaim(character, body.missionIndex, today, month);
             if (!applied.ok && applied.reason !== 'out-of-order') {
                 return { ok: false, status: REFUSAL_STATUS[applied.reason] ?? 409, error: applied.reason };
@@ -127,7 +133,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (await saveUnchangedSince(saveKey, record)) await dropToken();
                 },
             };
-        });
+        }));
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         const clanObjectiveCredit = result.value.replayed ? undefined : await creditClanObjective({
             player: playerName, clan: String(result.character?.clan ?? ''), activity: 'mission',
@@ -138,6 +144,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
         });
     } catch (error) {
+        if (isPlayerSaveVersionConflict(error)) return res.status(503).json(SAVE_VERSION_CONFLICT_REPLY);
         console.error('[village/war-mission]', safeLogValue(error));
         return res.status(500).json({ error: 'Internal server error.' });
     }
