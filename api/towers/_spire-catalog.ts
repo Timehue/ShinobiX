@@ -23,7 +23,7 @@ import { hexZone, towerArenaMap } from './_floor-catalog.js';
 import { SPIRE_MAX_TIER } from './_modifiers.js';
 
 /** Increment only when generated Spire floor rules change. Active runs seal this value. */
-export const SPIRE_CATALOG_VERSION = 'endless-spire-v9' as const;
+export const SPIRE_CATALOG_VERSION = 'endless-spire-v10' as const;
 
 export type SpireBossKey =
     | 'warden' | 'revenant' | 'ravager' | 'sovereign'
@@ -146,6 +146,21 @@ const HP_BY_FLOOR: number[] = [
     30900, 27300, 34700, 27100, 40300,   // 16-20
 ];
 
+// v10 (2027-01-02, owner-approved): four floors no squad could clear.
+// Since tower enemies began sharing one fixed health pool (2026-12-10), a boss with no
+// guards is seated with all 60,000 of it, so HP_BY_FLOOR no longer sets the lone
+// Revenant's health on 17 and 19. The Ravager on 13 and 18 lands a squad-wide hit every
+// round. Measured with four copies of Rill on a scripted squad that uses weapons, items
+// and heals: 13 went from 1 of 448 wins to 78, 17 from 4 of 448 to 38 of 288, 18 from
+// 0 of 448 to 60, 19 from 0 of 448 to 39. They stay the hardest floors in the Spire.
+// The scales are applied to the seated boss by buildTowerEncounter.
+const BOSS_SCALE_BY_FLOOR: Readonly<Record<number, { damageScale?: number; hpScale?: number }>> = {
+    13: { damageScale: 0.7, hpScale: 0.8 },
+    17: { hpScale: 0.65 },
+    18: { damageScale: 0.5, hpScale: 0.6 },
+    19: { hpScale: 0.45 },
+};
+
 /** The four milestone floors (title/border unlocks; keys namespaced spire-tier-N in settle). */
 export const SPIRE_MILESTONE_FLOORS: ReadonlySet<number> = new Set([5, 10, 15, 20]);
 
@@ -211,6 +226,7 @@ export function getSpireFloor(tier: number): TowerFloor | undefined {
         ...(def.regenFlatCap != null ? { regenFlatCap: def.regenFlatCap } : {}),
         ...(def.phasePillars != null ? { phasePillars: def.phasePillars } : {}),
         ...(def.aegis ? { aegis: { ...def.aegis } } : {}),
+        ...BOSS_SCALE_BY_FLOOR[tier],
     };
 
     return {
