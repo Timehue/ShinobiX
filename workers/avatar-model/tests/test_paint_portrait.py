@@ -25,7 +25,7 @@ class CostumePromptTest(unittest.TestCase):
         asset = "2" * 32
 
         def request(_portrait, _source, _template, correction, _previous, *, sector_guide, head_turnaround,
-                    torso_fit=False, reference_identity=False, neutral_light=False, gallery=False):
+                    torso_fit=False, reference_identity=False, neutral_light=False, gallery=False, materials=False):
             return {"guide": sector_guide, "prompt": paint_portrait.PROMPT + (
                 paint_portrait.HEAD_TURNAROUND if head_turnaround else "") + (
                         paint_portrait.MODEL_LIGHT if neutral_light else ""), "correction": correction}
@@ -61,8 +61,15 @@ class CostumePromptTest(unittest.TestCase):
                     self.assertEqual(first_binding.get("headTurnaround", False), enabled)
                     self.assertEqual(first_binding.get("neutralLight", False), enabled)
                     self.assertEqual(first_binding.get("gallery"), paint_portrait.gallery_style.GALLERY if enabled else None)
-                    self.assertEqual([call.kwargs.get("gallery", False) for call in build.call_args_list], [enabled] * 3)
+                    # Only the first painting is shown the gallery.
+                    self.assertEqual([call.kwargs.get("gallery", False) for call in build.call_args_list],
+                                     [enabled, False, False])
                     self.assertEqual([call.kwargs["neutral_light"] for call in build.call_args_list], [enabled] * 3)
+                    # A new job's repairs leave the style reference out. A job first billed before that keeps it.
+                    shown = paint_portrait.SECTOR_GUIDE
+                    self.assertEqual([call.kwargs["sector_guide"] for call in build.call_args_list],
+                                     [shown, None, None] if enabled else [shown] * 3)
+                    self.assertEqual(first_binding.get("portraitRepair", False), enabled)
 
 
 class RepairTest(unittest.TestCase):
@@ -80,7 +87,7 @@ class RepairTest(unittest.TestCase):
 
     @staticmethod
     def request(_portrait, _source, _template, correction, previous, *, sector_guide, head_turnaround,
-                torso_fit=False, reference_identity=False, attempt=2, neutral_light=True, gallery=False):
+                torso_fit=False, reference_identity=False, attempt=2, neutral_light=True, gallery=False, materials=False):
         return {"correction": correction, "previous": sha256(previous).hexdigest() if previous else None,
                 "torsoFit": torso_fit, "attempt": attempt}
 
@@ -216,8 +223,9 @@ class PaletteTest(unittest.TestCase):
             painter = paint_portrait.costume_painter(root / "job", "8" * 32, Mock(return_value=True),
                                                      Mock(return_value=("fixture", self.result)), armored_raccoon=True)
             painter(root / "portrait", "1" * 64, template, 1, None)
-            painter(root / "portrait", "1" * 64, template, 2, "Likeness check: wrong species")
-            self.assertEqual([call.kwargs.get("reference_identity") for call in build.call_args_list], [True, True])
+            painter(root / "portrait", "1" * 64, template, 2, "Repair detached sleeve")
+            # The repair is not shown the style reference, so it has no image 3 to warn about.
+            self.assertEqual([call.kwargs.get("reference_identity") for call in build.call_args_list], [True, None])
             binding = json.loads((root / "job/edit-1/completed.json").read_bytes())["binding"]
             self.assertTrue(binding["referenceIdentity"])
 
@@ -240,6 +248,30 @@ class PaletteTest(unittest.TestCase):
             with patch.object(paint_portrait, "edit_request", side_effect=lambda *a, **k: {"k": sorted(k)}) as build:
                 painter(root / "portrait", source, template, 2, "Repair detached sleeve")
             self.assertNotIn("reference_identity", build.call_args.kwargs)
+            self.assertEqual(build.call_args.kwargs["sector_guide"], paint_portrait.SECTOR_GUIDE)
+            self.assertEqual(build.call_args.args[4], self.art)
+
+    def test_a_job_first_billed_before_fresh_repaints_still_repairs_the_refused_sheet(self):
+        import painted_likeness
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            template = root / "template.json"
+            template.write_bytes(b"template")
+            for label, flag in (("earlier", {}), ("new", {"portraitRepair": True})):
+                asset, source = "b" * 32, "1" * 64
+                first = root / label / "edit-1"
+                first.mkdir(parents=True)
+                (first / "painting.png").write_bytes(self.art)
+                (first / "completed.json").write_text(json.dumps({
+                    "operation": "earlier", "painting": sha256(self.art).hexdigest(),
+                    "binding": {"job": asset, "source": source, "template": sha256(b"template").hexdigest(),
+                                "sectorGuide": paint_portrait.SECTOR_GUIDE, "headTurnaround": True, **flag}}))
+                painter = paint_portrait.costume_painter(root / label, asset, Mock(return_value=True),
+                                                         Mock(return_value=("fixture", self.result)))
+                with patch.object(paint_portrait, "edit_request", side_effect=lambda *a, **k: {"k": sorted(k)}) as build:
+                    painter(root / "portrait", source, template, 2, painted_likeness.REFUSAL + " Paint the head.")
+                self.assertEqual(build.call_args.args[4], None if flag else self.art, label)
+                self.assertEqual(build.call_args.kwargs.get("fresh", False), bool(flag), label)
 
     def test_the_reference_line_follows_the_style_reference_into_the_real_prompt(self):
         import types

@@ -16,6 +16,7 @@ import type { WorldPosition } from '../../../shared/world-position';
 import type { PlayerRecord } from '../types/character';
 import { worldPeerRoster, sameContinuousWorldPeersProps, type ContinuousWorldPeersProps } from '../lib/world-peer-roster';
 import { publishFigureGroundPosition } from '../lib/figure-ground-position';
+import { WORLD_FIGURE_SCALE } from '../lib/sector-marker';
 import { sharedAvatarFor } from '../lib/shared-avatar';
 import { GameIcon } from './icons/GameIcon';
 import { applySeamMove, dropSeamPeer, getLocalWorldPosition, onSeamMove, onSeamSocketLive, SEAM_VIEW_RADIUS, startSeamPoller } from '../lib/world-seam-peers';
@@ -173,13 +174,13 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
                     const x = (item.point.x - chunk.x) * scale, y = (item.point.y - chunk.y) * scale;
                     if (sprite && (dt > 1 || (item.point.rate === undefined && previous !== item.point))) {
                         item.lastMovementAt=undefined;
-                        sprite.snap(x,y,width);
+                        sprite.snap(x,y,width*WORLD_FIGURE_SCALE);
                     } else {
                         if (previous.x!==item.point.x || previous.y!==item.point.y) item.lastMovementAt=now;
                         // A zero-distance moving update holds the painted foot. A brief
                         // missing packet must not restart the authored stop/start graph.
                         const moving = !reduced.matches && peerPoseInMotion(item.lastMovementAt,now);
-                        sprite?.place(x,y,width,moving,
+                        sprite?.place(x,y,width*WORLD_FIGURE_SCALE,moving,
                             nearestSectorGait(item.point.rate ?? sectorGaitTilesPerSecond.walk, Boolean(peer.gaitPresentation)),true);
                         if (sprite && (moving || sprite.stop())) animating = true;
                     }

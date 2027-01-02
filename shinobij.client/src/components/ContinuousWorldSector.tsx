@@ -30,6 +30,7 @@ import { SectorWeeklyOperation } from './SectorWeeklyOperation';
 import { SectorBuildings } from './SectorBuildings';
 import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { usePlayerGaits, useWorldModelArtBase } from '../lib/sector-obstacles';
+import { WORLD_FIGURE_SCALE } from '../lib/sector-marker';
 import { useSprintStyle, isPlayerModel, starterModel } from '../lib/player-model';
 import { WorldRunButton, useWorldRun } from './WorldRunButton';
 import { HEARTWOOD } from '../lib/heartwood-trial-assets';
@@ -95,13 +96,18 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             onRunWindow, sprintStyle: () => peerStyle.current,
             // The tile the player is arriving on: its ground paints during the position round trip.
             provisional: { sector: latest.current.sector, tile: latest.current.playerTile },
-            groundStride: (...args) => {
-                if (!motion.matches) return model.current?.ground(...args);
+            // A smaller figure covers less ground with each step. It steps that much quicker, so the
+            // player travels at the same speed and the feet stay planted.
+            groundStride: (direction, gait, seconds, allowance, afterBrake) => {
+                if (!motion.matches) {
+                    const step = model.current?.ground(direction, gait, seconds / WORLD_FIGURE_SCALE, allowance / WORLD_FIGURE_SCALE, afterBrake);
+                    return step && { ...step, distance: step.distance * WORLD_FIGURE_SCALE };
+                }
                 model.current?.unground();
                 return undefined;
             },
             clipPace: gait => model.current?.pace(gait),
-            onFigure: (x, y, width, moving, gait) => model.current?.place(x, y, width, moving && !motion.matches, gait),
+            onFigure: (x, y, width, moving, gait) => model.current?.place(x, y, width * WORLD_FIGURE_SCALE, moving && !motion.matches, gait),
             paused: () => Boolean(latest.current.suspended || latest.current.paused),
             blocked: () => Boolean(latest.current.suspended || latest.current.worldMovementBlocked?.()
                 || document.querySelector('[aria-modal=true],dialog[open]')),

@@ -25,7 +25,7 @@ import { GameArtIcon } from "./GameArtIcon";
 import type { Biome } from "../types/core";
 import { safeSectorTile, useWorldModelArtBase } from "../lib/sector-obstacles";
 import { createSectorNavigator } from "../lib/sector-path-waypoint";
-import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_BOSS_SCALE, SECTOR_MARKER_ANCHOR, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_BOSS_SCALE, SECTOR_MARKER_ANCHOR, sectorMarkerBox, WORLD_FIGURE_SCALE } from "../lib/sector-marker";
 import { wandererAvatar } from "../lib/wanderer-art";
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import { SectorModelFigure, type SectorModelHandle } from "./SectorModelFigure";
@@ -124,7 +124,7 @@ export function SectorWeeklyBossActor({
         fig.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -${BASE_ANCHOR}%)`;
         layerNpcByDepth(wrapRef.current, posRef.current.row);
         publishFigureGroundPosition(fig, { ...posRef.current, scale: SECTOR_BOSS_SCALE });
-        modelRef.current?.place(cx, cy, w * SECTOR_BOSS_SCALE, modelMoving.current && !reducedMotion.current);
+        modelRef.current?.place(cx, cy, w * SECTOR_BOSS_SCALE * WORLD_FIGURE_SCALE, modelMoving.current && !reducedMotion.current);
     }, []);
     useLayoutEffect(() => { paint(); }, [paint, modelKind, modelArtBase]);
     function setWalking(on: boolean) {

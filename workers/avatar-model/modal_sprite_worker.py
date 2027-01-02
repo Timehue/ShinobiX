@@ -57,7 +57,7 @@ def worker_image():
                 image = image.env({"SPRITE_PORTRAIT_GUIDE": os.environ["SPRITE_PORTRAIT_GUIDE"]})
         for name in ("paint_admitted_costume.py", "limb_repair.py", "paint_portrait.py", "closeup_portrait.py", "armored_raccoon.py",
                      "upright_animal.py", "animal_build.py", "painted_likeness.py", "costume_palette.py", "stocky_body_feet.py",
-                     "portrait_painter.py", "arm_lead.py", "portrait-poses-v1.webp", "starter-poses-v1.webp",
+                     "portrait_painter.py", "portrait_details.py", "arm_lead.py", "portrait-poses-v1.webp", "starter-poses-v1.webp",
                      "weapon-poses-v1.webp",
                      "technique-poses-v1.webp",
                      "sector-costume-light.png", "paint_battle_sprite.py", "battle-stance-reference.png"):
