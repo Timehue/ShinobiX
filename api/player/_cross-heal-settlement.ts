@@ -94,6 +94,31 @@ export class CrossHealSettlementError extends Error {
     }
 }
 
+const HEAL_REFUNDED_MESSAGE = 'The patient’s hospital stay changed before the heal arrived. The heal was cancelled and your chakra was returned.';
+const healRefunded = () => new CrossHealSettlementError(409, HEAL_REFUNDED_MESSAGE, { refunded: true });
+
+/**
+ * The healer with a paid but undeliverable heal undone: the chakra and XP its
+ * own receipt recorded, taken back as deltas so anything earned since is kept.
+ * Null when the receipt does not hold whole amounts.
+ */
+function healerAfterRefund(
+    healer: Record<string, unknown>,
+    paid: Pick<CrossHealCore, 'chakraCost' | 'xpGained'>,
+): Record<string, unknown> | null {
+    const cost = Number(paid.chakraCost);
+    const xp = Number(paid.xpGained);
+    if (!Number.isSafeInteger(cost) || cost < 0 || !Number.isSafeInteger(xp) || xp < 0) return null;
+    const have = Number(healer.chakra ?? 0);
+    const pool = Number(healer.maxChakra);
+    // The pool may have refilled since the payment. Never return chakra past it.
+    const chakra = Number.isFinite(pool) && pool > 0 ? Math.max(have, Math.min(pool, have + cost)) : have + cost;
+    // Choosing another profession already reset this XP.
+    if (healer.profession !== 'healer') return { ...healer, chakra };
+    const professionXp = Math.max(0, Number(healer.professionXp ?? 0) - xp);
+    return { ...healer, chakra, professionXp, professionRank: professionRankForXp('healer', professionXp) };
+}
+
 export function crossHealTransaction(requestId: string, actorName: string, targetName: string) {
     return {
         transactionId: settlementTransactionId('healer-cross-heal', requestId),
@@ -144,9 +169,12 @@ export async function settleCrossPlayerHeal(options: {
     if (started.record.state === 'completed' && started.record.result) {
         return { result: await refreshResult(started.record.result as CrossHealResult), replayed: true, appliedToTarget: false };
     }
+    // Written only after the refund is in the healer's save.
+    if (started.record.state === 'refunded') throw healRefunded();
 
     type Settled =
         | { replay: CrossHealResult }
+        | { refunded: true }
         | { core: Omit<CrossHealResult, '_saveVersion'>; replayed: boolean };
     // Both saves are locked (one sorted order, fail-closed) and must exist
     // before either is written. The healer write commits first; each side's
@@ -168,6 +196,9 @@ export async function settleCrossPlayerHeal(options: {
             const untouchedTarget: PlayerSavesSide = { write: false, character: target };
             if (current.record.state === 'completed' && current.record.result) {
                 return { ok: true, value: { replay: current.record.result as CrossHealResult }, sides: sidesByName(untouchedHealer, untouchedTarget) };
+            }
+            if (current.record.state === 'refunded') {
+                return { ok: true, value: { refunded: true }, sides: sidesByName(untouchedHealer, untouchedTarget) };
             }
 
             const healerReceipt = inspectSettlementReceipt(healer, transactionId, fingerprint);
@@ -258,12 +289,48 @@ export async function settleCrossPlayerHeal(options: {
             let targetSide: PlayerSavesSide = untouchedTarget;
             if (targetReceipt.status === 'fresh') {
                 if (healerReceipt.status === 'replay') {
+                    const paid = healerReceipt.receipt;
+                    const closeRefunded = async () => {
+                        await updateDurableSettlement(transactionId, {
+                            state: 'refunded',
+                            completedAt: Date.now(),
+                            failureReason: 'The patient’s stay changed before the heal was delivered. The healer was refunded.',
+                            result: { status: 409, error: HEAL_REFUNDED_MESSAGE, refunded: true },
+                        }, { kv });
+                    };
+                    // The refund write stamps the receipt it undoes, so a retry
+                    // whose journal never closed cannot refund a second time.
+                    if (Number(paid.value.refundedAt) > 0) {
+                        return {
+                            ok: true,
+                            value: { refunded: true },
+                            sides: sidesByName(untouchedHealer, untouchedTarget),
+                            afterCommit: closeRefunded,
+                        };
+                    }
                     // Only the original treatment is owed. Never carry it into a
                     // later admission or apply a pending heal during a fight.
-                    const paidAt = healerReceipt.receipt.settledAt;
+                    const paidAt = paid.settledAt;
                     if ((target.hospitalized === true) !== coreResult.targetHospitalized
                         || Number(target.hospitalizedAt ?? 0) > paidAt || Number(target.lastDischargeAt ?? 0) > paidAt) {
-                        throw new CrossHealSettlementError(409, 'The patient’s hospital stay changed. The previous payment needs review.');
+                        // That treatment can never be delivered now. Undo the
+                        // healer's side from their own receipt, or they stay
+                        // charged and every retry is refused.
+                        const refunded = healerAfterRefund(healer, coreResult);
+                        if (!refunded) {
+                            throw new CrossHealSettlementError(409, 'The patient’s hospital stay changed. The previous payment needs review.');
+                        }
+                        return {
+                            ok: true,
+                            value: { refunded: true },
+                            sides: sidesByName({
+                                character: appendSettlementReceipt(refunded, healerReceipt.receipts, {
+                                    ...paid,
+                                    value: { ...paid.value, refundedAt: Date.now() },
+                                }),
+                            }, untouchedTarget),
+                            afterCommit: closeRefunded,
+                        };
                     }
                     if (onlineStore.get(options.targetName)?.inBattle) {
                         throw new CrossHealSettlementError(409, 'Treatment is pending. Retry after the patient’s battle.');
@@ -330,6 +397,7 @@ export async function settleCrossPlayerHeal(options: {
     if (!settled.ok) {
         throw new CrossHealSettlementError(404, settled.playerName === options.targetName ? 'Target not found.' : 'Healer not found.');
     }
+    if ('refunded' in settled.value) throw healRefunded();
     if ('replay' in settled.value) return { result: await refreshResult(settled.value.replay), replayed: true, appliedToTarget: false };
     return {
         result: { ...settled.value.core, _saveVersion: settled.saves[options.actorName]!._saveVersion },

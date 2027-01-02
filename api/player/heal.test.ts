@@ -691,15 +691,142 @@ for (const interrupted of [false, true]) {
         assert.equal(repeated.out.statusCode, interrupted ? 409 : 200);
         assert.equal(await kv.get(signal), null, 'an earlier discharge must not trigger a new notification');
         assert.deepEqual(await kv.get(key), later);
-        assert.deepEqual(await kv.get(`save:${HEALER}`), paid);
         if (interrupted) {
+            // The paid treatment belongs to the earlier stay and can never be
+            // delivered, so the healer gets it back instead of staying charged.
+            const healer = (await kv.get<{ character: Record<string, unknown> }>(`save:${HEALER}`))!.character;
+            assert.equal(healer.chakra, 100);
+            assert.equal(healer.professionXp, 0);
             const { crossHealTransaction } = await import('./_cross-heal-settlement.js');
             const { getDurableSettlement } = await import('../_durable-settlement.js');
             const { transactionId } = crossHealTransaction(id, HEALER, TARGET);
-            assert.equal((await getDurableSettlement(transactionId, { kv }))?.state, 'reconciliation-required');
+            assert.equal((await getDurableSettlement(transactionId, { kv }))?.state, 'refunded');
+        } else {
+            assert.deepEqual(await kv.get(`save:${HEALER}`), paid);
         }
     });
 }
+
+for (const journalFails of [false, true]) {
+    test(`a paid heal the patient no longer needs is refunded once from the healer's receipt (journal write ${journalFails ? 'fails once' : 'succeeds'})`, async t => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+        const healerKey = `save:${HEALER}`;
+        const patientKey = `save:${TARGET}`;
+        const cooldownKey = `heal:lastHealedAt:${TARGET}`;
+        const id = `heal_refund_stay_${journalFails ? 'journal' : 'plain'}_0001`;
+        const { professionRankForXp } = await import('../missions/_progress.js');
+        const { crossHealTransaction } = await import('./_cross-heal-settlement.js');
+        const { durableSettlementKey, getDurableSettlement } = await import('../_durable-settlement.js');
+        const { transactionId } = crossHealTransaction(id, HEALER, TARGET);
+        const patientToken = (await import('../_auth.js')).issuePlayerToken(TARGET)!;
+        // Headroom on both numbers, so a second refund would show.
+        const startRank = professionRankForXp('healer', 1_000);
+        await kv.set(healerKey, {
+            _saveVersion: 1, character: { name: HEALER, profession: 'healer', professionXp: 1_000, professionRank: startRank,
+                village: 'Ember Village', chakra: 100, maxChakra: 200 },
+        });
+        await kv.del(cooldownKey);
+        const admittedAt = Date.now();
+        await kv.set(patientKey, {
+            _saveVersion: 1, character: { name: TARGET, profession: 'vanguard', village: 'Ember Village', level: 3, ryo: 1_000,
+                hp: 20, maxHp: 100, hospitalized: true, hospitalizedAt: admittedAt, hospitalizedUntil: admittedAt + 60_000 },
+        });
+        const heal = async () => {
+            const reply = response();
+            await handler(crossHealRequest(id), reply.res);
+            return reply.out;
+        };
+        const healerNow = async () => (await kv.get<{ character: Record<string, unknown> }>(healerKey))!.character;
+
+        // The healer's write commits, the patient's does not.
+        const { compareSet, set } = kv;
+        kv.compareSet = async (...args) => {
+            if (args[0] === patientKey) throw new Error('interrupted hospital write');
+            return compareSet.call(kv, ...args);
+        };
+        try {
+            assert.equal((await heal()).statusCode, 500);
+        } finally {
+            kv.compareSet = compareSet;
+        }
+        const paid = await healerNow();
+        assert.equal(paid.chakra, 80, 'the healer paid');
+        assert.ok(Number(paid.professionXp) > 1_000, 'and was credited');
+
+        // The patient pays their own way out before the healer retries. The
+        // clock stands still, so no idle recovery blurs the refunded amount.
+        const discharge = response();
+        await handler({
+            method: 'POST',
+            body: { targetName: TARGET, paySkip: true, hospitalizedAt: admittedAt },
+            headers: { 'content-type': 'application/json', 'x-player-token': patientToken },
+            socket: { remoteAddress: '127.0.0.1' },
+        } as never, discharge.res);
+        assert.equal(discharge.out.statusCode, 200, JSON.stringify(discharge.out.body));
+        assert.equal(discharge.out.body?.chargedRyo, 75);
+        const discharged = await kv.get(patientKey);
+
+        if (journalFails) {
+            let failed = false;
+            kv.set = async (...args) => {
+                if (!failed && args[0] === durableSettlementKey(transactionId) && (args[1] as { state?: string }).state === 'refunded') {
+                    failed = true;
+                    throw new Error('journal unavailable');
+                }
+                return set.call(kv, ...args);
+            };
+            try {
+                assert.equal((await heal()).statusCode, 500);
+            } finally {
+                kv.set = set;
+            }
+            assert.equal((await healerNow()).chakra, 100, 'the refund is in the save before the journal closes');
+        }
+
+        const refused = await heal();
+        assert.equal(refused.statusCode, 409, JSON.stringify(refused.body));
+        assert.equal(refused.body?.refunded, true);
+        assert.match(String(refused.body?.error), /chakra was returned/);
+        const refunded = await healerNow();
+        assert.equal(refunded.chakra, 100, 'exactly the chakra the receipt recorded comes back');
+        assert.equal(refunded.professionXp, 1_000, 'the XP for a heal that never landed is taken back');
+        assert.equal(refunded.professionRank, startRank);
+        assert.equal((refunded.serverSettlementReceipts as unknown[]).length, 1, 'the receipt stays as the proof');
+        assert.equal((await getDurableSettlement(transactionId, { kv }))?.state, 'refunded');
+        assert.deepEqual(await kv.get(patientKey), discharged, 'the patient is not touched');
+        assert.equal(await kv.get(cooldownKey), null, 'a cancelled heal holds no turn on the patient');
+
+        const stored = await kv.get(healerKey);
+        const again = await heal();
+        assert.equal(again.statusCode, 409);
+        assert.equal(again.body?.refunded, true);
+        assert.deepEqual(await kv.get(healerKey), stored, 'a repeated retry refunds nothing more');
+        assert.equal((await getDurableSettlement(transactionId, { kv }))?.state, 'refunded');
+    });
+}
+
+test('a heal receipt the server never wrote earns no refund', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    // No paid write exists for this request: the healer holds no receipt, so a
+    // changed stay is a plain refusal and no chakra or XP moves.
+    const healerKey = `save:${HEALER}`;
+    const healer = { _saveVersion: 1, character: { name: HEALER, profession: 'healer', professionXp: 1_000,
+        village: 'Ember Village', chakra: 100, maxChakra: 200 } };
+    await kv.set(healerKey, healer);
+    await kv.del(`heal:lastHealedAt:${TARGET}`);
+    const { settleCrossPlayerHeal, CrossHealSettlementError } = await import('./_cross-heal-settlement.js');
+    await kv.set(`save:${TARGET}`, {
+        _saveVersion: 1, character: { name: TARGET, village: 'Ember Village', hp: 100, maxHp: 100, hospitalized: false },
+    });
+    await assert.rejects(
+        settleCrossPlayerHeal({
+            requestId: 'heal_no_receipt_refund_01', actorName: HEALER, targetName: TARGET,
+            core: { xpGained: 240, raidAssist: true, chakraCost: 20, targetHospitalized: true }, admissionAt: Date.now(),
+        }),
+        (error: unknown) => error instanceof CrossHealSettlementError && error.status === 409 && error.details.refunded !== true,
+    );
+    assert.deepEqual(await kv.get(healerKey), healer);
+});
 
 for (const hasNewerSignal of [false, true]) {
     test(`discharge retries a lost signal without overwriting a newer one (replacement ${hasNewerSignal})`, async t => {

@@ -52,13 +52,16 @@ function checkedReply(reply: WorldMovementReply, success: boolean, runOnly = fal
     return reply;
 }
 
-async function readMovement(body?: object, signal?: AbortSignal, runOnly = false) {
+async function readMovement(body?: object, signal?: AbortSignal, runOnly = false, step = false): Promise<WorldMovementReply> {
     signal?.throwIfAborted();
     const deadline = AbortSignal.timeout(15_000);
     const response = await fetch('/api/player/world-move', {
         method: body ? 'POST' : 'GET', signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
         ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
-    });
+    }).catch((error: unknown) => { if (step && !signal?.aborted) return null; throw error; });
+    // A step the server never judged (no connection, a timeout, a 429 or a 5xx) was not refused.
+    // Answered without a cursor, the walker keeps its route and sends the same update again.
+    if (!response || (step && (response.status === 429 || response.status >= 500))) return { ok: false, reason: 'unanswered' };
     // A 409 still carries the authoritative position or the remaining cooldown.
     if (!response.ok && response.status !== 409) throw new Error('World connection unavailable.');
     return checkedReply(await response.json(), response.ok, runOnly);
@@ -85,7 +88,7 @@ export async function worldMovementRequest(position?: WorldPosition, expectedSeq
         if (reply) return checkedReply(reply as WorldMovementReply, true);
     }
     // Retry a lost acknowledgement with the same sequence while the map is still open.
-    return readMovement(payload, signal);
+    return readMovement(payload, signal, false, true);
 }
 
 export function worldRunRequest(action: WorldRunAction, signal: AbortSignal): Promise<{ ok: boolean; run?: WorldRunWindow }> {

@@ -337,18 +337,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
         }
 
+        // Clan objective bars: the shared grant and the points settled above, so
+        // the claimer's mission counts once. It runs while the receipt is still
+        // pending: a finished receipt never credits again, so a claim that died
+        // between the two would lose the credit for good. Keyed by the weekly
+        // claim latch, so finishing a pending claim credits nothing twice. It
+        // never throws.
+        const objective = identity.admin || outcome.alreadyPaid || !claimant ? null : await creditClanObjective({
+            player: claimant, activity: 'mission', eventId: `clan-mission:${slug}:${weekKey}:${missionKey}`, clan,
+        });
+        const clanObjectiveCredit = claimant === playerName ? objective : null;
         if (outcome.newProtocol && !outcome.alreadyPaid) await finishMissionReceipt(claimLatchKey(slug, weekKey, missionKey), `clan-mission:${slug}:${weekKey}:${missionKey}`, CLAIM_TTL);
         if (!paidThisWeek.includes(missionKey)) {
             paidThisWeek.push(missionKey);
             await kv.set(claimedSetKey(slug, weekKey), paidThisWeek, { ex: CLAIM_TTL }).catch(() => undefined);
         }
-        // Clan objective bars: the claim settled above, so the claimer's mission
-        // counts once. Keyed by the weekly claim latch, so a replayed claim (a
-        // lost response retried) credits nothing twice. It never throws.
-        const objective = identity.admin || outcome.alreadyPaid || !claimant ? null : await creditClanObjective({
-            player: claimant, activity: 'mission', eventId: `clan-mission:${slug}:${weekKey}:${missionKey}`, clan,
-        });
-        const clanObjectiveCredit = claimant === playerName ? objective : null;
         return res.status(200).json({
             ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             ok: true,

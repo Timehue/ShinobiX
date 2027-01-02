@@ -1,5 +1,6 @@
 import type { Character, VersionedCharacterCommit } from '../types/character';
-import { readableBattle, type SoloPveSession } from './solo-pve-api';
+import type { SoloPveSession } from './solo-pve-api';
+import { readableBattle } from './solo-pve-battle-shape';
 import { HOLLOW_GATE_DEEP_MAX_FLOOR, HOLLOW_GATE_DEPTH_MILESTONES } from '../../../shared/hollow-gate-depth';
 import { hasPlayerSave } from './save-version';
 import { combatInvite } from './trail-invite';

@@ -658,3 +658,56 @@ for(const action of ['replaying','finishing','finishing an older receipt for'] a
   objectives.evictClanObjectiveCache();
  }
 });
+
+for(const dies of ['after','before'] as const) test(`a claim that dies ${dies} its final receipt write fills the claimant’s objective bar once`,async()=>{
+ const {issuePlayerToken}=await import('../_auth.js');
+ const objectives=await import('./_objective-store.js');
+ objectives.evictClanObjectiveCache();
+ process.env.SESSION_SECRET='lost-receipt-reply-local-test-secret-for-missions';
+ try {
+  const initial=await state();
+  await kv.set(clanKey,{...initial.clan,founderName:playerName,hallTier:1});
+  await kv.set(playerKey,{...initial.player,_saveAt:time,character:{...initial.player!.character,level:40}});
+  const run={runId:'cobj-lostreply',objectiveId:'claim-new-ground',clan:clanName,startedAt:time,pickedBy:playerName,
+    countedMembers:1,barSize:100,memberCap:50,status:'filling'} as const;
+  await objectives.writeClanObjectiveRun(run,time);
+  const {weekKey}=await readMissionBoard();
+  const submit=async()=>{
+   const output={status:200,body:{} as Record<string,any>};
+   const res={setHeader(){return res;},status(n:number){output.status=n;return res;},json(body:Record<string,any>){output.body=body;return res;},end(){return res;}};
+   await mission({method:'POST',body:{playerName,clan:clanName,missionKey:'battle',weekKey},query:{},headers:{
+    'x-player-name':playerName,'x-player-token':issuePlayerToken(playerName),
+   },socket:{remoteAddress:'127.0.0.62'}} as never,res as never);
+   return output;
+  };
+  const bar=async()=>(await objectives.loadRunPoints(run,[playerName])).find(row=>row.name===playerName)?.bars[1]??0;
+  // "after": the request dies at its first step past the receipt's final
+  // write, the weekly listing. "before": that final write itself is lost.
+  // Thrown rather than rejected, so nothing in the handler absorbs it, as
+  // nothing absorbs a dead process.
+  const key=`clan:mission-claimed:recoveryclan:${weekKey}:battle`;
+  const listing=`clan:missions-claimed:recoveryclan:${weekKey}`;
+  let hit=false;
+  kv.set=((k,value,opts)=>{
+   const target=dies==='after'?k===listing:k===key&&(value as {state?:string})?.state==='committed';
+   if(!target||hit)return originalSet(k,value,opts);
+   hit=true;
+   throw new Error(`injected stop ${dies} the final mission receipt`);
+  }) as typeof kv.set;
+  const first=await submit();
+  assert(hit);kv.set=originalSet;
+  assert.ok(first.status>=500);
+  // After: the claim is finished, so the retry is only a replay. Before: the retry finishes it.
+  assert.equal((await kv.get<{state?:string}>(key))?.state,dies==='after'?'committed':'pending');
+  const retry=await submit();
+  assert.equal(retry.status,200);
+  assert.equal(await bar(),5,'the retry reports success, so the mission must be on the bar, and only once');
+  assert.equal((await submit()).status,200);
+  assert.equal(await bar(),5,'a replay never adds it again');
+  assert.equal((await state()).player!.character.clanPoints,4065);
+  assert.equal((await state()).clan!.treasury.ryo,3500);
+ } finally {
+  delete process.env.SESSION_SECRET;
+  objectives.evictClanObjectiveCache();
+ }
+});

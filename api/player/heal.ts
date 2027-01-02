@@ -320,9 +320,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!requestId) return res.status(400).json({ error: 'A valid requestId is required for cross-player healing.' });
         const { transactionId } = crossHealTransaction(requestId, actorName, targetName);
         const priorSettlement = await getDurableSettlement(transactionId, { kv });
-        if (priorSettlement && ['debit-applied', 'credit-applied', 'reconciliation-required', 'completed'].includes(priorSettlement.state)) {
-            const resumed = await settleCrossPlayerHeal({ requestId, actorName, targetName });
-            return res.status(200).json(await treatmentReply(resumed, actorName, targetName, requestId));
+        if (priorSettlement && ['debit-applied', 'credit-applied', 'reconciliation-required', 'completed', 'refunded'].includes(priorSettlement.state)) {
+            try {
+                const resumed = await settleCrossPlayerHeal({ requestId, actorName, targetName });
+                return res.status(200).json(await treatmentReply(resumed, actorName, targetName, requestId));
+            } catch (error) {
+                // A refunded heal never landed, so it holds no turn on this patient.
+                if (error instanceof CrossHealSettlementError && error.details.refunded === true) {
+                    const turnKey = `heal:lastHealedAt:${targetName}`;
+                    const marker = await kv.get<{ transactionId?: string; by?: string }>(turnKey).catch(() => null);
+                    if (marker?.transactionId === transactionId && marker.by === actorName) {
+                        await kv.delIfEqual(turnKey, marker).catch(() => undefined);
+                    }
+                }
+                throw error;
+            }
         }
 
         if (!identity.admin && healerChar.profession !== 'healer') {

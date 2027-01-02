@@ -1170,7 +1170,17 @@ const INITIAL_GRAPH_FAIL_BYTES = 1_500_000;
 // 2026-12-12 INK RESTYLE (#232): owner-approved 2 KiB for the startup styles.
 // CI measured 403,178 B against 402,072 B. Keep the rest of the startup gates.
 const INK_RESTYLE_INITIAL_GZIP_BYTES = 2 * 1024;
-const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024 + 1024 + 1024 + INK_RESTYLE_INITIAL_GZIP_BYTES;
+// 2027-01-02 GAMEPLAY REVIEW (#303): owner-approved 2 KiB raise ("trim what you can then
+// raise limit"). The review adds reply checks, request ids and retries to most startup
+// modules, about 13 KB gzip spread over some sixty files with no single large piece. Main
+// read 389,884 B with CI's env; the branch first read 404,572 B, 452 B over. Two trims:
+// an unused account-deletion re-export (452 B), and the fight reply check moved to
+// lib/solo-pve-battle-shape so the Hollow Gate start call no longer loads the solo fight
+// client at startup (about 900 B; its test keeps it out). The branch reads 402,863 B,
+// so this leaves about 3.3 KB. Revert to drop it.
+const GAMEPLAY_REVIEW_INITIAL_GZIP_BYTES = 2 * 1024;
+const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024 + 1024 + 1024 + INK_RESTYLE_INITIAL_GZIP_BYTES
+    + GAMEPLAY_REVIEW_INITIAL_GZIP_BYTES;
 const SENTRY_VENDOR_FAIL_BYTES = 100_000;
 const SENTRY_VENDOR_RE = /^assets\/sentry-vendor-[^/]+\.js$/;
 // Three.js, React Three Fiber, Drei, and postprocessing are intentionally one
