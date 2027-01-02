@@ -95,7 +95,8 @@ async function post(playerName: string, token: string, action: string, fields: R
             if (action === 'capture' && (response.status === 425 || response.status === 429)) {
                 return { ...unconfirmed, uncertain: false, error: 'Wait a moment, then retry the same seal to check the throw.' };
             }
-            if (response.status === 408 || response.status >= 500) return unconfirmed;
+            // Only a throw can have spent something. Any other refusal is shown in the server's own words.
+            if (action === 'capture' && (response.status === 408 || response.status >= 500)) return unconfirmed;
             return typeof data?.error === 'string' && data.error ? { error: data.error, uncertain: false } : unconfirmed;
         }
         // Only asked whether the battle exists: the reply itself is never drawn.

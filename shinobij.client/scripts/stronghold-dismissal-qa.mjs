@@ -8,7 +8,7 @@ function gate() {
     const observed = new Promise(resolve => { entered = resolve; });
     return { observed, release, handle: async route => { entered(); const response = await waiting; await route.fulfill(response); } };
 }
-const accepted = state => ({ json: { ok: true, runId: 'qa-patrol', session: state.session, sector: 12, targetVillage: 'Moonshadow Village', hush: { name: 'The Moonshadow Anbu' } } });
+const accepted = state => ({ json: { ok: true, runId: 'qa-patrol', session: state.raid, sector: 12, targetVillage: 'Moonshadow Village', hush: { name: 'The Moonshadow Anbu' } } });
 async function challenge(page) {
     await page.getByRole('button', { name: 'Move right', exact: true }).click();
     await page.getByRole('button', { name: 'Challenge', exact: true }).click();

@@ -4,7 +4,8 @@ import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers
 test('Sunscar keeps the exhibition separate from entries, trading and the festival gate', async ({ page }, info) => {
     test.skip(!['chromium-desktop', 'webkit-mobile'].includes(info.project.name), 'Desktop and touch route check');
     test.setTimeout(110_000);
-    const runtime = await installUiAuditRuntime(page, uiAuditSave(), false, undefined, null);
+    // The street view is the sixth argument: null leaves a fresh device on the walk.
+    const runtime = await installUiAuditRuntime(page, uiAuditSave(), false, undefined, undefined, null);
     const writes: string[] = [], errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {

@@ -538,6 +538,9 @@ for (const screen of NON_COMBAT_SCREENS) {
         const runtime = await installUiAuditRuntime(page, save);
         if (screen === "villageWarMap") {
             await page.route("**/api/village/war-map", route => route.fulfill({ json: { ok: true, enabled: true, villages: [], contests: [] } }));
+            // The mercenary list is checked before the panel draws. The shared
+            // fallback reply has none of the lists the server always sends.
+            await page.route("**/api/village/war-merc", route => route.fulfill({ json: { ok: true, contexts: [], tiers: [], leases: [] } }));
         }
         if (screen === "catacombs") {
             await page.route("**/api/catacombs/state**", route => route.fulfill({ json: { run: null } }));

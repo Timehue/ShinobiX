@@ -428,8 +428,10 @@ test('a wild victory without a seal shows the new art, stat changes and carried 
             const events = request.action === 'turn' ? resolveShowdownRound(session,request.commands,[]) : [];
             const state = { ...showdownStateView(session), journeyWildPlace:{area:journey.position.area,habitat:'meadow'} };
             const training = session.outcome === 'win' ? { name:hero.name, gain, ...news } : undefined;
+            // The server lists every seal, owned or not. The screen refuses a reply without the list.
+            const seals = WILD_BINDING_SEALS.map(seal => ({ ...seal, count:0, chance:0, available:false, opportunity:'No seal owned' }));
             return route.fulfill({ json:{ ok:true, state, events,
-                wild:{ name:enemy.name, rarity:'standard', hpPercent:1, resolvePercent:80, tutorial:false, seals:[], training },
+                wild:{ name:enemy.name, rarity:'standard', hpPercent:1, resolvePercent:80, tutorial:false, seals, training },
             } });
         });
     });
@@ -472,6 +474,8 @@ test('a rare seal needs a deliberate selection and a failed last seal returns co
                 attempts.push(body.attemptId);
                 if (attempts.length === 1) return route.fulfill({ status:409, json:{error:'The battle is busy. Try again.'} });
                 spent.push(body.sealId);
+                // A thrown seal leaves the bag, and the reply carries the save that shows it.
+                runtime.commitServerCharacter({ ...runtime.serverSave().character!, itemStacks:[] }, runtime.currentVersion() + 1);
             }
             const seals = WILD_BINDING_SEALS.map(seal=>{
                 const available = !spent.length && seal.id === 'beast-seal-master';
@@ -479,7 +483,8 @@ test('a rare seal needs a deliberate selection and a failed last seal returns co
             });
             return route.fulfill({ json:{ ok:true, state,
                 wild:{ name:enemy.name, rarity:'standard', hpPercent:100, resolvePercent:100, tutorial:false, seals },
-                capture:spent.length ? { success:false, chance:27, sealId:spent[0], replayed:false, pet:null, destination:null } : undefined,
+                ...(body.action === 'capture' && { capture:{ success:false, chance:27, sealId:spent[0], replayed:false, pet:null, destination:null },
+                    character:runtime.serverSave().character, _saveVersion:runtime.currentVersion() }),
             } });
         });
     });

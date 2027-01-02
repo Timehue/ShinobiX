@@ -49,7 +49,8 @@ async function visitTown(page: Page, tier = 1) {
     expect(changes).toEqual([]);
     unreadable = false;
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
-    const town = page.getByRole('main', { name: 'Clan town' });
+    // The town is a labelled region inside the app's one main landmark.
+    const town = page.getByRole('region', { name: 'Clan town' });
     await expect(town.getByRole('heading', { name: 'Pine Landing' })).toBeVisible();
     await expect(field).toHaveCount(0);
     return { field, town, changes };

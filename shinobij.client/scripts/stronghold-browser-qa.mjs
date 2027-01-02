@@ -63,6 +63,11 @@ function fixture(options = {}) {
     const visit = { id: 'qa', layoutVersion: 1, sector: options.sector ?? 12, tile: options.tile ?? 153, steps: options.steps ?? 0, threat: options.threat ?? 0, version: 0, visited: options.visited ?? [153] };
     const state = { visit, steps: 0, polls: 0, leaves: 0, starts: 0, attacks: 0, reports: 0, failLeave: false, failStep: false, failResume: false, terminal: false, lose: false, ...options };
     state.session = structuredClone(session);
+    // The client refuses a fight that is not bound the way the server binds it:
+    // a patrol to this visit and sector, the Anbu fight to its own run.
+    Object.assign(state.session.encounter, { id: String(visit.sector), bindingId: visit.id, metadata: { ...state.session.encounter.metadata, sector: visit.sector } });
+    state.raid = { ...state.session, encounter: { ...state.session.encounter, kind: 'hush-infiltration', id: '12', bindingId: state.session.sessionId,
+        metadata: { sector: 12, targetVillage: 'Moonshadow Village' } } };
     if (state.terminal) Object.assign(state.session, { status: 'done', winner: state.lose ? 'enemy' : 'player', outcome: state.lose ? 'loss' : 'win',
         terminalEvidence: { finishedAt: Date.now(), finalMoveToken: 'qa-terminal', finalVersion: 0, finalEventSeq: 0, winner: state.lose ? 'enemy' : 'player', outcome: state.lose ? 'loss' : 'win', itemsUsed: {}, settlementState: 'pending' } });
     state.peers = Array.from({ length: options.crowd ?? 1 }, (_, n) => ({ name: n ? `LongShinobiPlayerName${n}` : 'Rival', level: 100, village: 'Ashen Leaf Village', stronghold: { sector: visit.sector, tile: 154 + n % 3 }, inBattle: false }));
@@ -90,7 +95,7 @@ async function prepare(browser, viewport, state, query = '', beforeNavigate, { h
         if (action === 'state' && state.failResume) return fail('Connection temporarily unavailable.');
         if (action === 'start') { state.starts++; if (state.onStart) return state.onStart(route); }
         if (route.request().url().includes('/api/qa/stronghold-attack')) { state.attacks++; return state.onAttack ? state.onAttack(route) : route.fulfill({ json: { ok: true } }); }
-        if (action === 'state' || action === 'start' || action === 'recover') return route.fulfill({ json: { ok: true, runId: 'qa-patrol', session: state.session, sector: 12, targetVillage: 'Moonshadow Village', hush: { name: 'The Moonshadow Anbu' } } });
+        if (action === 'state' || action === 'start' || action === 'recover') return route.fulfill({ json: { ok: true, runId: 'qa-patrol', session: state.raid, sector: 12, targetVillage: 'Moonshadow Village', hush: { name: 'The Moonshadow Anbu' } } });
         if (action === 'stronghold-patrol-report' || action === 'report') {
             state.reports++;
             // The in-memory response can unmount the arena before its first paint.
@@ -105,10 +110,13 @@ async function prepare(browser, viewport, state, query = '', beforeNavigate, { h
             }
             if (state.failReport) return fail('Settlement temporarily unavailable.');
             state.visit.threat = 0; state.visit.version++;
-            return route.fulfill({ json: { ok: true, visit: state.visit, peers: state.peers, won: !state.lose, alreadySettled: true, character: session.player.character, _saveVersion: 2 } });
+            // The server names the settled run in its receipt.
+            return route.fulfill({ json: { ok: true, runId: body.runId, visit: state.visit, peers: state.peers, won: !state.lose, alreadySettled: true, character: session.player.character, _saveVersion: 2 } });
         }
         if (route.request().url().includes('/solo-pve/')) return route.fulfill({ json: { ok: true, session: state.session } });
-        return route.fulfill({ json: { ok: true, visit: state.visit, peers: state.peers, ...(state.visit.threat >= 100 ? { patrol: state.session } : {}) } });
+        // An owed patrol is recorded on the visit before its fight is sent.
+        if (state.visit.threat >= 100) return route.fulfill({ json: { ok: true, visit: { ...state.visit, patrolId: state.session.sessionId }, peers: state.peers, patrol: state.session } });
+        return route.fulfill({ json: { ok: true, visit: state.visit, peers: state.peers } });
     }));
     await beforeNavigate?.(page);
     await page.goto(url + query);

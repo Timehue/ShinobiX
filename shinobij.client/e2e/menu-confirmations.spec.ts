@@ -90,8 +90,9 @@ test("staff decisions keep Cancel first and retain the selected target and reaso
         : { ok: true, _saveVersion: ++version } }));
 
     const posts: Array<Record<string, unknown>> = [];
+    // The panels check each reply, so these carry the fields the server sends.
     const objective = { clan: "Copper Flowers", level: 3, hallTier: { stored: 0, allowedByLevel: 1 },
-        run: { name: "Summer Watch", status: "active", startedAt: 100 }, rival: null, blade: null, beastSeal: null };
+        run: { runId: "summer-watch-1", name: "Summer Watch", status: "filling", startedAt: 100 }, rival: null, blade: null, beastSeal: null };
     const party = { partyId: "garden-12", version: 4, status: "forming", readyCount: 1, memberCount: 2 };
     let sendRefresh!: () => void;
     const refresh = new Promise<void>(resolve => { sendRefresh = resolve; });
@@ -100,7 +101,8 @@ test("staff decisions keep Cancel first and retain the selected target and reaso
         const request = route.request();
         if (request.method() === "POST") posts.push(request.postDataJSON());
         else if (refreshing) await refresh;
-        return route.fulfill({ json: { objective, feature: {}, totals: { parties: 1, byStatus: { forming: 1 } }, parties: [party] } });
+        return route.fulfill({ json: { ok: true, recovered: true, clan: objective.clan, objective, feature: {},
+            totals: { parties: 1, byStatus: { forming: 1 } }, parties: [party] } });
     });
     let closed = false;
     await page.route("**/api/admin/catacombs-operations", route => {
@@ -109,7 +111,7 @@ test("staff decisions keep Cancel first and retain the selected target and reaso
             closed = body.closed;
             posts.push(body);
         }
-        return route.fulfill({ json: { closed, overdue: 0, runs: [] } });
+        return route.fulfill({ json: { ok: true, generatedAt: 100, closed, overdue: 0, runs: [] } });
     });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await openLandingLogin(page);

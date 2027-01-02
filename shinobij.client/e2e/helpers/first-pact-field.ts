@@ -282,6 +282,8 @@ export async function routeWildFight(page:Page,options:{
     training?:(session:ReturnType<typeof createShowdownSession>)=>unknown;
     /** What the thrown seal did. */
     capture?:(body:Post)=>Record<string,unknown>;
+    /** The save a throw leaves behind. The real reply always carries it, and the screen waits for it. */
+    save?:(body:Post)=>{character:unknown;_saveVersion:number};
 }){
     const session=createShowdownSession({sessionId:options.token??'field-wild',playerName:options.playerName,format:'1v1',tier:'warrior',
         seed:124,playerPets:options.team as Pets,enemyPets:[options.enemy] as Pets,enemyTeamName:String(options.enemy.name),rewardEligible:false,
@@ -322,8 +324,10 @@ export async function routeWildFight(page:Page,options:{
                 if(!events.length)return route.fulfill({status:409,json:{error:'Choose who goes in next.'}});
             }else events=resolveShowdownRound(session,commands,options.enemyOrders?.(session)??[]);
         }
-        return route.fulfill({json:{ok:true,events,...view(),
-            ...(body.action==='capture'&&options.capture&&{capture:options.capture(body)})}});
+        // Running ends the fight on the server, and the screen leaves only once it has.
+        if(body.action==='forfeit'&&!session.finished){session.finished=true;session.outcome='loss';}
+        const thrown=body.action==='capture'&&options.capture?{capture:options.capture(body),...options.save?.(body)}:{};
+        return route.fulfill({json:{ok:true,events,...view(),...thrown}});
     });
     return {session,requests,orders:()=>requests.filter(r=>r.action==='turn')};
 }

@@ -338,21 +338,23 @@ for (const award of [false, true]) {
             }, { pet, enemy });
             await route.fallback();
         }, { times: 1 });
+        // The arena only plays a duel sealed the way the server seals it: the
+        // replay is named for the challenge and the report key for the token.
         const session = createShowdownSession({
-            sessionId: 'creek', playerName: character.name, format: '1v1', tier: 'warrior', seed: 65,
+            sessionId: 'pet-pvp:local-bout', playerName: character.name, format: '1v1', tier: 'warrior', seed: 65,
             playerPets: [pet], enemyPets: [enemy], enemyTeamName: 'Miraa', rewardEligible: true,
         });
         const initialState = showdownStateView(session);
         const showdownScript = { initialState, events: [{ t: 'end', outcome: 'win' }], finalState: { ...initialState, finished: true, outcome: 'win' } };
         await page.route('**/api/pet/battle-start', route => json(route, {
-            token: 'local-bout', seed: 65, reportKey: 'arena-morning', showdownScript, outcome: 'win', winnerName: character.name,
+            ok: true, token: 'local-bout', seed: 65, reportKey: 'pet:local-bout', showdownScript, outcome: 'win', winnerName: character.name,
         }));
         const entry = { petId: pet.id, petName: pet.name, cardId: CHRONICLE_FIXED_FALLBACK_DECK[0], element: pet.element, wins: award ? 10 : 4 };
         let reports = 0;
         await page.route('**/api/pet/battle-result', route => {
             reports++;
             return json(route, {
-                ok: true, _saveVersion: runtime.currentVersion(), character,
+                ok: true, outcome: 'win', _saveVersion: runtime.currentVersion(), character,
                 chronicleCards: award ? [entry.cardId] : [], witnessedPets: award ? [entry] : [],
                 livingWitnessProgress: [{ ...entry, threshold: 10, sourceReceipt: 'arena-morning', deedRecorded: award, cardPressed: award }],
             });

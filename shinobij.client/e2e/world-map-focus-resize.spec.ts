@@ -127,8 +127,9 @@ test('a focused landmark keeps its touch target beside a sector', async ({ page,
 for (const ownerVillage of [undefined, 'Stormveil Village']) {
     test(`sector exits move with the layout and a clan ${ownerVillage ? 'with' : 'without'} a village keeps its name`, async ({ page, isMobile }) => {
         // Exercise the exit list without a timed encounter taking control of the map.
+        // Road rumors retire at level 50, so the audit player is level 45 here.
         const save = uiAuditSave();
-        save.character = { ...save.character, wandererCooldowns: quietRoadCooldowns([46]) };
+        save.character = { ...save.character, level: 45, wandererCooldowns: quietRoadCooldowns([46]) };
         const runtime = await installUiAuditRuntime(page, save);
         runtime.placeOnWorldTile(46, 66);
         await page.route('**/api/world/resource', route => {
@@ -300,7 +301,10 @@ test('the timed road message stays available while its Dismiss button has focus'
     test.skip(!isMobile, 'Tall phone atlas');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.clock.install();
-    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    // A level 45 player still has an unheard road rumor. They retire at level 50.
+    const save = uiAuditSave();
+    save.character = { ...save.character, level: 45 };
+    const runtime = await installUiAuditRuntime(page, save);
     await expectUiAuditBoot(page, runtime, 'worldMap');
     const dismiss = page.getByRole('button', { name: 'Dismiss road message' });
     await dismiss.focus();

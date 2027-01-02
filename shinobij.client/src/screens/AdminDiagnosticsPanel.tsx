@@ -452,7 +452,9 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
     const loadOperations = useCallback(async (notice = "") => {
         if (recovering.current) return;
         const request = ++operationsRequest.current;
-        setOperations(null);
+        // The rows stay up while a refresh is in flight. An open prompt
+        // closes when the new record arrives, and a failed read clears them.
+        if (!adminPw) setOperations(null);
         setRecoveringPartyId("");
         setOperationsStatus(adminPw ? notice + "Loading..." : "");
         if (!adminPw) return;
@@ -472,7 +474,9 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
             setOperations(data);
             setOperationsStatus(notice);
         } catch (e) {
-            if (request === operationsRequest.current) setOperationsStatus(`${notice}Refresh failed. ${(e as Error).message}`);
+            if (request !== operationsRequest.current) return;
+            setOperations(null);
+            setOperationsStatus(`${notice}Refresh failed. ${(e as Error).message}`);
         }
     }, [adminPw, operationsCursor]);
     const invalidateOperations = useCallback(() => {
@@ -521,6 +525,8 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                 setRecoveringPartyId("");
             }
         }
+        // The disbanded row is stale. Hide it until the follow-up read.
+        setOperations(null);
         await loadOperations(`Recovered ${party.partyId}. Audit entry recorded. `);
     }, [adminPw, ask, loadOperations, recoveryReason]);
 

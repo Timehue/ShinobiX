@@ -158,8 +158,9 @@ test('hospital treatments identify each patient and distinguish waiting, success
         }
         await pending;
         const version = runtime.currentVersion() + 1;
-        runtime.commitServerCharacter({ ...character, professionXp: 3090 }, version);
-        await route.fulfill({ json: { xpGained: 90, professionXp: 3090, professionRank: 5, _saveVersion: version } });
+        runtime.commitServerCharacter({ ...character, chakra: 8980, professionXp: 3090 }, version);
+        // The ward only shows a receipt for the server's full reply to this request.
+        await route.fulfill({ json: { ok: true, kind: 'healer', requestId: route.request().postDataJSON().requestId, xpGained: 90, chakraCost: 20, professionXp: 3090, professionRank: 5, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'hospital');
     const ward = page.locator('.hospital-roster-panel');

@@ -89,6 +89,16 @@ test('temporary refusals keep the throw receipt and give the player a way to rec
     }
 });
 
+test('a busy server is quoted for a start, an order or a run, and a silent one gets the stock line', async t => {
+    let reply: unknown = { error: 'The trail is busy. Try again.' };
+    t.mock.method(globalThis, 'fetch', async () => Response.json(reply, { status: 503 }));
+    const asks = [() => startWildBattle('Bay', sessionId, 'cove'), () => turnWildBattle('Bay', sessionId, [], 2),
+        () => forfeitWildBattle('Bay', sessionId)];
+    for (const ask of asks) assert.deepEqual(await ask(), { error: 'The trail is busy. Try again.', uncertain: false });
+    reply = {};
+    for (const ask of asks) assert.deepEqual(await ask(), { error: 'The wild encounter could not be reached. Try again.', uncertain: false });
+});
+
 test('invalid odds, stock, and capture receipts cannot finalize a throw', async t => {
     const seal = wild.seals[0];
     let reply: unknown;

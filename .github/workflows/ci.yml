@@ -1551,13 +1551,20 @@ jobs:
         env:
           LIVE_E2E_REALTIME: '1'
         run: npm run test:e2e:live --prefix shinobij.client -- pvp-lifecycle-express.spec.ts ranked-queue-express.spec.ts kage-challenge-express.spec.ts npc-duel-express.spec.ts --project=chromium-desktop-live --project=chromium-mobile-live --output=test-results/pvp-lifecycle-ci 2>&1 | tee .ci-evidence/e2e-village-stores/pvp-lifecycle.log
-      # Wild pet binding rides on this server: the step registers 12 of the 25
-      # accounts per IP that registration allows in 15 minutes.
-      - name: Live Express gathering, recipes, crafting settlement and wild pet binding
+      # Registration allows 25 accounts per IP in 15 minutes, and each of these
+      # cases registers one. All four specs on one server register 30 across the
+      # two browser projects, so they run as two steps, each on its own server:
+      # gathering and recipes register 12, crafting and wild pet binding 18.
+      - name: Live Express gathering and recipes
         if: ${{ matrix.shard == 2 }}
         env:
           LIVE_E2E_REALTIME: '1'
-        run: npm run test:e2e:live --prefix shinobij.client -- resource-gathering.spec.ts recipes.spec.ts crafting-lifecycle.spec.ts wild-binding-express.spec.ts --project=chromium-desktop-live --project=chromium-mobile-live --workers=1 --retries=0 --forbid-only --output=test-results/fieldwork-crafting-ci 2>&1 | tee .ci-evidence/e2e-village-stores/fieldwork-crafting.log
+        run: npm run test:e2e:live --prefix shinobij.client -- resource-gathering.spec.ts recipes.spec.ts --project=chromium-desktop-live --project=chromium-mobile-live --workers=1 --retries=0 --forbid-only --output=test-results/fieldwork-gathering-ci 2>&1 | tee .ci-evidence/e2e-village-stores/fieldwork-gathering.log
+      - name: Live Express crafting settlement and wild pet binding
+        if: ${{ matrix.shard == 2 }}
+        env:
+          LIVE_E2E_REALTIME: '1'
+        run: npm run test:e2e:live --prefix shinobij.client -- crafting-lifecycle.spec.ts wild-binding-express.spec.ts --project=chromium-desktop-live --project=chromium-mobile-live --workers=1 --retries=0 --forbid-only --output=test-results/fieldwork-crafting-ci 2>&1 | tee .ci-evidence/e2e-village-stores/fieldwork-crafting.log
       - name: Live Express connected outskirts and village raids on desktop and mobile
         if: ${{ matrix.shard == 2 }}
         env:

@@ -14,7 +14,6 @@ import { FullScreenDialog } from "./ui/Modal";
 import * as THREE from "three";
 import { setPetEffectTexture } from "../lib/pet-effect-texture";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
-import { useOverlayFocus } from "../lib/useOverlayFocus";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Billboard, Html, Sparkles } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
@@ -803,8 +802,11 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
         return new Set(current).add(id);
     }), []);
     const [revealed, setRevealed] = useState(false);
+    // The takeover itself is the dialog (FullScreenDialog): it names itself by
+    // the result title, holds Tab inside and makes the page behind it inert.
+    // The result card must not take focus as a second dialog, or it pulls
+    // focus off the Continue button the moment that button mounts.
     const done = arenaFailed || revealed || round >= total - 1;
-    const resultFocus = useOverlayFocus(done);
     const frameloop = useBattleFrameloop(done);
     const quality = useMemo(() => {
         const requested = petVisualQuality();
@@ -973,7 +975,7 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
 
             {summoning && <StalledEntrance onReveal={() => setRevealed(true)} />}
             {done && (
-                <div className="gauntlet-board-result" role="dialog" aria-modal="true" aria-labelledby="gauntlet-result-title" {...resultFocus}>
+                <div className="gauntlet-board-result" role="status">
                     <div className={`gauntlet-board-result__card gauntlet-board-result__card--${result.result}`}>
                         <span className="gauntlet-board-result__kicker">Formation resolved</span>
                         <div className="gauntlet-board-result__crest" aria-hidden="true">{result.result === "win" ? "✦" : result.result === "loss" ? "✕" : "◇"}</div>

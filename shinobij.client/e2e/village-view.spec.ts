@@ -82,7 +82,7 @@ test.describe('Street terrain on a rotating phone', () => {
     test('the road stays visible as the street changes resolution', async ({ page }, info) => {
         test.skip(info.project.name !== 'webkit-mobile', 'WebKit canvas compositing');
         test.setTimeout(90_000);
-        const runtime = await installUiAuditRuntime(page, uiAuditSave(), false, undefined, null);
+        const runtime = await installUiAuditRuntime(page, uiAuditSave(), false, undefined, undefined, null);
         await expectUiAuditBoot(page, runtime, 'village');
         const village = page.locator('.village-walk-surface');
         const field = village.locator('.field');

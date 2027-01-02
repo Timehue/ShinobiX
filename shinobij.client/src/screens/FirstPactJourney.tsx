@@ -127,6 +127,7 @@ function readSceneBook(){
     return sceneBook??=loadSceneBook().catch(error=>{sceneBook=undefined;throw error;});
 }
 const crossingUnavailable='The crossing could not be reached. Try again.';
+const recordMissing='The journey record is incomplete. Retry the crossing.';
 function currentTravelers(roster:RoadRoster|undefined,area:string|undefined):roster is RoadRoster{
     if(!roster||roster.area!==area||!Array.isArray(roster.travelers))return false;
     const map=journeyArea(roster.area);
@@ -149,6 +150,8 @@ async function request<T>(url:string,body:Record<string,unknown>):Promise<T>{
         const j=data.progress?.journey;
         const map=journeyArea(j?.position?.area);
         if(action==='journey-answer'&&!validInvitation(data.invitation))throw new Error('The challenge reply could not be confirmed.');
+        // A reply with no record at all keeps its own line. A damaged record gets the one below.
+        if(!data.progress)throw new Error(recordMissing);
         if(!hasPactProgress(data.progress)||(j&&(!map||j.position.x>=map.width||j.position.y>=map.height))
             ||(data.previousBattle!=null&&(typeof data.previousBattle!=='string'||!data.previousBattle.trim()))
             ||(data.binding!=null&&(!data.binding.token||typeof data.binding.token!=='string'||typeof data.binding.pet?.name!=='string'))
@@ -298,7 +301,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
     useEffect(()=>{apply.current=onVersionedCharacter;},[onVersionedCharacter]);
     const adopt=useCallback((data:Reply)=>{
         if(!alive.current)return false;
-        if(!data?.progress)throw new Error('The journey record is incomplete. Retry the crossing.');
+        if(!data?.progress)throw new Error(recordMissing);
         if(hasPlayerSave(data,character.name)&&data._saveVersion>0)apply.current?.(data.character,data._saveVersion);
         // A reconnect read may finish after a move. Save receipts and road
         // revisions advance independently, even on the same response.
