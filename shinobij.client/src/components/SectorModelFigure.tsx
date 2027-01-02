@@ -9,7 +9,7 @@ import { terrainStarter, type TerrainStarter } from "../lib/terrain-starter";
 import { advanceSectorStride, fitSectorStride, roadArrivalRelease, sectorClipGait, sectorStartEntry, type GroundStride } from "../../../shared/sector-model-motion";
 import type { DecodePriority, SheetImage, SpriteClip, SpriteView } from "../lib/sector-pose-delivery";
 import { sectorFetchPriority } from "../lib/sector-model-object";
-import { loadSectorModel as loadModel, sectorModelFolder, sectorModelHeight, selectSectorGaits, type SectorModel as Model } from "../lib/sector-model-manifest";
+import { loadSectorModel as loadModel, sectorModelFolder, sectorModelHeight, sectorPoseSize, selectSectorGaits, type SectorModel as Model } from "../lib/sector-model-manifest";
 import { peerStandingKind } from "../lib/peer-standing-kind";
 import { npcCell, npcRevision, paintedNpcKind, paintedNpcModel } from "../lib/painted-npc";
 import { nearestSectorGait, playerGaitPace, playerGaitTilesPerSecond } from "../../../shared/sector-gait-rates";
@@ -164,7 +164,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             let live = true;
             let frameKey = "";
             let lastSheet: SheetImage["image"] | null = null;
-            let lastScale = 0;
+            let lastScale = 0, lastDrawn = 0;
             let lastCellWidth = 0, lastCellHeight = 0, lastColumns = 0, lastAtlasIndex = -1;
             let lastGait = "", lastFacing = -1, lastFrame = -1, lastClip = "";
             let currentUrl = "";
@@ -722,6 +722,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 // A painted in-place cycle rides the continuously moving foot anchor.
                 // Legacy motion pages already contain the travel of each source frame.
                 const anchored = model.placement === "continuous";
+                // Every size below grows from the planted feet, so the ground contact does not move.
+                const drawn = scale * sectorPoseSize(model, view, stride.page);
                 const key = [clip.url, stride.page, gait, view, atlasIndex, scale, anchored ? 0 : stride.time, offsetX, offsetY].join("/");
                 if (key === frameKey) return;
                 frameKey = key;
@@ -735,9 +737,9 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     figure.style.setProperty("--sector-model-height", pos.width * sectorModelHeight(model, model.banks[view]) + "px");
                     if (idleAtPost) figure.style.setProperty("--post-scale", String(pos.width / (model.standingMapWidth ?? model.mapWidth)));
                 }
-                if (scaleChanged || cellChanged) {
-                    layer.style.width = w*scale+"px";
-                    layer.style.height = h*scale+"px";
+                if (drawn !== lastDrawn || cellChanged) {
+                    layer.style.width = w*drawn+"px";
+                    layer.style.height = h*drawn+"px";
                 }
                 if (page !== lastSheet || cellChanged || atlasIndex !== lastAtlasIndex || clip.cols !== lastColumns || (npc && view !== lastFacing)) {
                     if (page !== lastSheet) layer.dataset.sheet = clip.url;
@@ -751,6 +753,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 }
                 lastSheet = page;
                 lastScale = scale;
+                lastDrawn = drawn;
                 lastCellWidth = w;
                 lastCellHeight = h;
                 lastColumns = clip.cols;
@@ -765,13 +768,13 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                         surface.style.animationDelay = -Math.round(Math.abs(pos.x + pos.y) % 4 * 1000) + "ms";
                     }
                 }
-                const dx=(x+offsetX-Math.sin(angle)*residual)*scale;
-                const dy=(y+offsetY-Math.cos(angle)*residual)*scale;
+                const dx=x*drawn+(offsetX-Math.sin(angle)*residual)*scale;
+                const dy=y*drawn+(offsetY-Math.cos(angle)*residual)*scale;
                 layer.style.transform = "translate("+dx+"px,"+dy+"px)";
                 // Use the already oriented cell when compositing onto the journey map.
                 if (canvasFrames) canvasFrame.current = npc
-                    ? {image:surface,sx:0,sy:0,width:w,height:h,dx,dy,scale}
-                    : {image:page,sx:atlasIndex%clip.cols*w,sy:Math.floor(atlasIndex/clip.cols)*h,width:w,height:h,dx,dy,scale};
+                    ? {image:surface,sx:0,sy:0,width:w,height:h,dx,dy,scale:drawn}
+                    : {image:page,sx:atlasIndex%clip.cols*w,sy:Math.floor(atlasIndex/clip.cols)*h,width:w,height:h,dx,dy,scale:drawn};
                 if (gait !== lastGait) layer.dataset.gait = lastGait = gait;
                 if (view !== lastFacing) layer.dataset.facing = String(lastFacing = view);
                 if (index !== lastFrame) layer.dataset.frame = String(lastFrame = index);

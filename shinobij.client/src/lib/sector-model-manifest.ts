@@ -11,6 +11,22 @@ export type SectorModel = { mapWidth: number; standingMapWidth?: number; placeme
 export const sectorModelHeight = (model: SectorModel, bank?: SpriteView) =>
     model.placement || bank?.idle?.times ? 1/12 : .068;
 
+/** How much larger than its page a walking or running portrait-built player is drawn, by facing (south first).
+ * The model maker fits every pose to its guide's height, and the running guide crouches 9% lower. Seen from the
+ * front or behind, the painter draws an upright runner, so the whole body came out small and the player seemed
+ * to grow on stopping. Measured on four finished models on 2027-01-01. From the side the runner really leans, so
+ * that view gets less: any more and the running body looks bigger than the standing one. */
+const POSE_SIZE = {
+    walk: [1.02, 1.015, 1.015, 1.015, 1.02, 1.015, 1.015, 1.015],
+    run: [1.08, 1.06, 1.04, 1.08, 1.1, 1.08, 1.04, 1.06],
+} as const;
+export function sectorPoseSize(model: SectorModel, view: number, page: string): number {
+    if (!model.packed || !model.banks[view]?.idle?.times) return 1;
+    // "start-run", "brake-run-3" and "change-run-0" all show a running pose.
+    const gait = /(?:^|-)(walk|run)/.exec(page)?.[1] as keyof typeof POSE_SIZE | undefined;
+    return gait ? POSE_SIZE[gait][view]! : 1;
+}
+
 /** Resolve one role's complete transition graph before the stride controller indexes its exits. */
 export function selectSectorGaits(bank: SpriteView, style: SprintStyle, player: boolean): SpriteView {
     if (!bank["player-walk"] || !bank["player-run"]) {
