@@ -42,6 +42,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { LockContendedError } from '../_lock.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { currencyLedgerAtomicDisabled, type AtomicSaveTransaction } from '../save/_commit-player-save.js';
 import { isPlayerSaveVersionConflict } from '../save/_projected-write.js';
 import {
     EXPLORE_BATTLE_MARKER_TTL_SECONDS,
@@ -119,8 +120,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const answer = (reply: Reply) => ({ ok: true as const, write: false, character: char, value: reply });
 
             const prior = await kv.get<FleeReceipt>(receiptKey);
-            if (prior?.fleeId === fleeId) return answer({ ok: true, replay: true, cost: prior.cost, totals });
+            if (kind === 'road' && prior?.fleeId === fleeId) return answer({ ok: true, replay: true, cost: prior.cost, totals });
 
+            const atomic = !!kv.compareSetMany && !currencyLedgerAtomicDisabled();
             const now = Date.now();
             let marker: Record<string, unknown> | null = null;
             const markerKey = exploreBattleMarkerKey(playerName, requestId);
@@ -128,26 +130,38 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!(await ownsExploreReceipt(kv, playerName, char, requestId, sector))) {
                     return answer({ ok: false, reason: 'invalid-encounter', error: 'That ambush is no longer on the road.' });
                 }
-                marker = { playerName, fleeId, fled: true, at: now };
-                const claimed = await kv.set(markerKey, marker, { ex: EXPLORE_BATTLE_MARKER_TTL_SECONDS, nx: true });
-                if (claimed !== 'OK') {
-                    const existing = await kv.get<Record<string, unknown>>(markerKey);
-                    if (existing?.fleeId !== fleeId) {
-                        return answer({ ok: false, reason: 'already-resolved', error: existing?.token
-                            ? 'That fight has already begun.'
-                            : 'That ambush has already been settled.' });
+                const existing = await kv.get<Record<string, unknown>>(markerKey);
+                if (existing) {
+                    if (existing.fled === true && existing.fleeId === fleeId && existing.playerName === playerName && !existing.token) {
+                        // The ambush remembers its choice for longer than the cost receipt.
+                        // Once the latter expires we know only that the retry costs nothing.
+                        return answer({ ok: true, replay: true, cost: prior?.cost ?? { hp: 0, ryo: 0 }, totals });
                     }
+                    return answer({ ok: false, reason: 'already-resolved', error: existing.token
+                        ? 'That fight has already begun.'
+                        : 'That ambush has already been settled.' });
+                }
+                if (prior) return answer({ ok: false, reason: 'flee-conflict', error: 'This escape belongs to a different encounter.' });
+                marker = { playerName, fleeId, fled: true, at: now };
+                if (!atomic && await kv.set(markerKey, marker, { ex: EXPLORE_BATTLE_MARKER_TTL_SECONDS, nx: true }) !== 'OK') {
+                    return answer({ ok: false, reason: 'already-resolved', error: 'That ambush has already been settled.' });
                 }
             }
 
             const cost = roadFleeCost(char.hp, char.ryo, char.level);
             const receipt: FleeReceipt = { fleeId, cost, at: now };
+            // The save, ledger, escape receipt and any exploration marker change
+            // together. Single-key stores use the rollback hooks below.
+            const proof: AtomicSaveTransaction | undefined = atomic ? {
+                key: receiptKey, expected: null, value: receipt, ex: ROAD_FLEE_RECEIPT_TTL_SECONDS,
+                additionalOps: marker ? [{ op: 'cas', key: markerKey, expected: null, value: marker, ex: EXPLORE_BATTLE_MARKER_TTL_SECONDS }] : [],
+            } : undefined;
             const handBack = async () => {
                 await kv.delIfEqual(receiptKey, receipt);
                 if (marker) await kv.delIfEqual(markerKey, marker);
             };
             try {
-                await kv.set(receiptKey, receipt, { ex: ROAD_FLEE_RECEIPT_TTL_SECONDS });
+                if (!proof) await kv.set(receiptKey, receipt, { ex: ROAD_FLEE_RECEIPT_TTL_SECONDS });
             } catch (error) {
                 await handBack().catch(() => undefined);
                 throw error;
@@ -162,15 +176,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return {
                 ok: true,
                 character: fled,
+                atomicProof: proof,
                 value: { ok: true, cost, totals: { hp: num(fled.hp), ryo: num(fled.ryo) } },
                 // A lost compare-and-set charged nothing, so the flee is not
                 // spent either: hand back the receipt and the ambush marker.
-                onConflict: handBack,
+                onConflict: proof ? undefined : handBack,
                 // A failed write may or may not have landed. Hand back only when
                 // the stored save provably still holds the version this read, so
                 // a retry is charged; an unreadable or moved save keeps both, so
                 // a flee that DID land is never charged twice.
-                onUnconfirmedWrite: async () => {
+                onUnconfirmedWrite: proof ? undefined : async () => {
                     const stored = await kv.get<Record<string, unknown>>(saveKey).catch(() => undefined);
                     if (stored && Number(stored._saveVersion ?? 0) === Number(record._saveVersion ?? 0)) await handBack();
                 },
@@ -187,7 +202,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         // Totals ride with the version they were read from; a refusal changed nothing.
         return res.status(200).json(committed.value.ok === true
-            ? { ...committed.value, _saveVersion: committed._saveVersion }
+            ? { ...committed.value, fleeId, _saveVersion: committed._saveVersion }
             : committed.value);
     } catch (err) {
         if (err instanceof LockContendedError || isPlayerSaveVersionConflict(err)) {

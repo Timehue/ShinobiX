@@ -341,3 +341,16 @@ describe("applyRoundResult", () => {
         assert.equal(run.status, "won");
     });
 });
+it("one drafted pet fills only one field slot, preserving the selected order", () => {
+    const run = buyOffer(buyOffer({ ...startGauntletRun(7), valor: 30 }, 0), 0);
+    const [a, b] = run.roster;
+    const chosen = setField(run, [b.id, "departed", b.id, b.id, a.id, a.id]);
+    assert.deepEqual(chosen.fieldIds, [b.id, a.id]);
+    assert.deepEqual(fieldedPets(chosen), [b, a]);
+});
+
+it("an unknown rare good or item leaves Valor and the draft unchanged", () => {
+    const ready = { ...startGauntletRun(7), roundsCleared: 9, valor: 100 };
+    assert.equal(buyPremium(ready, "unknown" as never), ready);
+    assert.equal(buyItem(ready, "valueOf" as never), ready);
+});

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { heldUnits } from '../../shared/stacked-materials.js';
 import type { HollowGateActiveEncounter } from './_combat-session.js';
 import { canonicalHollowGateDepth as canonicalSharedHollowGateDepth } from '../../shared/hollow-gate-contract.js';
 import type { HollowGateRewardLedger, HollowGateLedgerItemId } from './_ledger.js';
@@ -78,14 +79,7 @@ export const HG_HIGH_VALUE_ITEM_ID = 'dungeon-legendary-fragment';
 /** Count of a given item id held as counted `itemStacks` ([{itemId,count}]). Used
  *  to seal the entry baseline at START and to read the run total at SETTLE. */
 export function itemStackCount(itemStacks: unknown, itemId: string): number {
-    if (!Array.isArray(itemStacks)) return 0;
-    let total = 0;
-    for (const s of itemStacks as Array<Record<string, unknown>>) {
-        if (s && typeof s === 'object' && String(s.itemId ?? '') === itemId) {
-            total += Math.max(0, Math.floor(Number(s.count) || 0));
-        }
-    }
-    return total;
+    return heldUnits({ itemStacks }, itemId);
 }
 
 // ─── Augments ─────────────────────────────────────────────────────────────────
@@ -101,12 +95,12 @@ export interface Augment {
 }
 
 export const AUGMENT_CATALOG: Record<string, Augment> = {
-    'keen-edge':      { id: 'keen-edge',      label: 'Keen Edge',        description: '+20% damage dealt this dive.',          rarity: 'common', combat: { kind: 'damageBonus', value: 0.20 }, rewardMultiplier: 1.2 },
-    'warded-step':    { id: 'warded-step',    label: 'Warded Step',      description: 'Start each floor with a small shield.', rarity: 'common', combat: { kind: 'roleShield', value: 0.15 }, rewardMultiplier: 1.2 },
-    'chain-reaction': { id: 'chain-reaction', label: 'Chain Reaction',   description: 'Hits occasionally arc to a second foe.', rarity: 'common', combat: { kind: 'chainHit', value: 1 }, rewardMultiplier: 1.3 },
-    'treasure-sense': { id: 'treasure-sense', label: 'Treasure Sense',   description: 'Richer hoard, but fewer healing tiles.', rarity: 'rare', rewardMultiplier: 1.6, riskLabel: 'Fewer healing tiles' },
-    'greedy-pact':    { id: 'greedy-pact',    label: 'Greedy Pact',      description: 'Double the loot, but enemies hit harder.',  rarity: 'rare', combat: { kind: 'enemyPower', value: 0.30 }, rewardMultiplier: 2.0, riskLabel: 'Enemies +30% power' },
-    'berserkers-gamble': { id: 'berserkers-gamble', label: "Berserker's Gamble", description: '+10% damage and a bigger haul, but no retreat.', rarity: 'rare', combat: { kind: 'damageBonus', value: 0.10 }, rewardMultiplier: 1.8, riskLabel: 'No retreat' },
+    'keen-edge':      { id: 'keen-edge',      label: 'Keen Edge',        description: 'Enemies start with one-sixth less HP.',          rarity: 'common', combat: { kind: 'damageBonus', value: 0.20 }, rewardMultiplier: 1.2 },
+    'warded-step':    { id: 'warded-step',    label: 'Warded Step',      description: 'Enemy combat stats drop by 15%.', rarity: 'common', combat: { kind: 'roleShield', value: 0.15 }, rewardMultiplier: 1.2 },
+    'chain-reaction': { id: 'chain-reaction', label: 'Chain Reaction',   description: 'Enemies start with 15% less HP.', rarity: 'common', combat: { kind: 'chainHit', value: 1 }, rewardMultiplier: 1.3 },
+    'treasure-sense': { id: 'treasure-sense', label: 'Treasure Sense',   description: 'Earn more currency. Keepers and medics cannot heal you.', rarity: 'rare', rewardMultiplier: 1.6, riskLabel: 'No keeper or medic healing' },
+    'greedy-pact':    { id: 'greedy-pact',    label: 'Greedy Pact',      description: 'Double currency rewards. Enemies gain 30% HP and stats.',  rarity: 'rare', combat: { kind: 'enemyPower', value: 0.30 }, rewardMultiplier: 2.0, riskLabel: 'Enemy HP and stats +30%' },
+    'berserkers-gamble': { id: 'berserkers-gamble', label: "Berserker's Gamble", description: 'Enemies start with 10% less HP. You cannot flee a fight or leave before defeating a guardian.', rarity: 'rare', combat: { kind: 'damageBonus', value: 0.10 }, rewardMultiplier: 1.8, riskLabel: 'No fleeing or early exit' },
 };
 
 /** The display-only shape sent to the client (no internal fields beyond these). */

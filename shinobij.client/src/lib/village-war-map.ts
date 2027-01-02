@@ -165,7 +165,7 @@ export const GARRISON_UNLOCK_IDLE_MS = 2 * 60 * 60 * 1000;
  *  state. The server re-checks it — this only avoids offering a rejected click. */
 export function garrisonAssaultable(c: SectorWarContest, now: number = Date.now()): boolean {
     if (c.winCondition !== "combat" || c.flipped) return false;
-    if (now >= (Number(c.endsAt) || 0)) return false; // the whistle has gone
+    if (now < (Number(c.startedAt) || 0) || now >= (Number(c.endsAt) || 0)) return false;
     if (c.siege) return c.siege.until > now;
     const lastLive = Math.max(Number(c.lastLiveBattleAt ?? 0) || 0, Number(c.startedAt ?? 0) || 0);
     return lastLive > 0 && now - lastLive >= GARRISON_UNLOCK_IDLE_MS;
@@ -214,20 +214,71 @@ export function isVillageWarMapEnabled(): boolean {
 
 // ── Fetch wrappers ──────────────────────────────────────────────────────────
 
-async function postJson(url: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>> {
-    const r = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal,
-    });
-    // Every action in this module can move the war map, and the screens follow
-    // one with an immediate refresh(). Drop the read memo here so that refresh
-    // really re-reads — the memo is only ever allowed to elide a REPEAT read.
-    clearWarMapCache();
-    const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!r.ok) throw new WarMapRequestError(r.status, data);
-    return data;
+type WarData = Record<string, unknown>;
+const amount = (n: unknown) => Number.isSafeInteger(n) && Number(n) >= 0;
+
+function confirmedSectorPet(order: WarData, reply: WarData) {
+    const session = reply.session as {
+        sectorWarId?: unknown; status?: unknown; p1?: { name?: unknown }; p2?: { name?: unknown };
+        seed?: unknown; winner?: unknown; garrison?: boolean; open?: { engageId?: string };
+    } | undefined;
+    if (order.action === "state" && session === null) return true;
+    if (!session || session.sectorWarId !== order.sectorWarId || typeof session.p1?.name !== "string"
+        || (session.garrison === true) !== (order.garrison === true || order.action === "garrison-duel")
+        || session.open?.engageId !== order.engageId) return false;
+    if (session.status === "awaiting-defender") return !session.garrison && !session.open;
+    return session.status === "done" && typeof session.p2?.name === "string" && Number.isSafeInteger(session.seed)
+        && (session.winner === "p1" || session.winner === "p2" || session.winner === "draw");
+}
+
+// Sector duels return their own session or replay. Paid orders and combat
+// registrations require the matching receipt before the screen advances.
+function confirmedOrder(order: WarData, reply: WarData) {
+    if (reply.ok === false || reply.error) return false;
+    switch (order.action) {
+        case "engage": return !!reply.engageId;
+        case "join": case "garrison-duel": return !!reply.session && typeof reply.session === "object";
+        case "cancel": return reply.cancelled === true;
+        case "state": return "session" in reply;
+        case "watch": return !!reply.script;
+    }
+    if (reply.ok !== true) return false;
+    switch (order.action) {
+        case "declare": return amount(reply.cost) && typeof reply.alreadyOpen === "boolean" && amount(reply.intelBaseCost);
+        case "abandon": return reply.sector === order.sector;
+        case "garrison-feed": return reply.garrisonFed === order.on;
+        case "attack": return order.battleId !== undefined
+            ? reply.battleId === order.battleId && (reply.registered === true || (reply.registered === false && reply.noContest === true))
+            : (reply.winner === "merc" || reply.winner === "player" || reply.winner === "stall")
+                && amount(reply.attackerPoints) && amount(reply.defenderPoints) && amount(reply.mercsRemaining);
+        case "resolve": return typeof reply.outcome === "string";
+        case "hire": return reply.hireId === `mh_${order.requestId}` && reply.tierId === order.tierId
+            && amount(reply.cost) && amount(reply.treasuryRyo) && typeof reply.replayed === "boolean";
+        case "list": return Array.isArray(reply.leases) && Array.isArray(reply.tiers) && Array.isArray(reply.contexts);
+    }
+    if (order.structure) return reply.structure === order.structure && amount(reply.newLevel);
+    return reply.sector === order.sector && reply.winCondition === order.winCondition && reply.terrain === order.terrain;
+}
+
+async function postJson(url: string, body: WarData, signal?: AbortSignal): Promise<WarData> {
+    try {
+        const r = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            signal: signal ?? AbortSignal.timeout(20_000),
+        });
+        const data = await r.json().catch(() => null);
+        if (!r.ok) throw new WarMapRequestError(r.status, data ?? {});
+        const petTable = url === "/api/village/sector-pet" && ["state", "join", "garrison-duel"].includes(String(body.action));
+        if (!data || typeof data !== "object" || !confirmedOrder(body, data) || (petTable && !confirmedSectorPet(body, data))) {
+            throw new WarMapRequestError(502, { message: "The war order is unconfirmed. Refresh the map to check the result." });
+        }
+        return data;
+    } finally {
+        // A disconnected request may already have spent resources.
+        clearWarMapCache();
+    }
 }
 
 /*
@@ -255,15 +306,16 @@ export function clearWarMapCache(): void {
     warMapValue = null;
 }
 
-export function fetchWarMap(): Promise<WarMapResponse> {
+export function fetchWarMap(options: { fresh?: boolean } = {}): Promise<WarMapResponse> {
     if (warMapInFlight) return warMapInFlight;
-    if (warMapValue && Date.now() - warMapAt < WAR_MAP_MEMO_MS) return Promise.resolve(warMapValue);
+    // A reported stock change can arrive before the tab cache expires.
+    if (!options.fresh && warMapValue && Date.now() - warMapAt < WAR_MAP_MEMO_MS) return Promise.resolve(warMapValue);
     const pending = (async () => {
-        const r = await fetch("/api/village/war-map", { method: "GET" });
+        const r = await fetch("/api/village/war-map", { method: "GET", signal: AbortSignal.timeout(15_000) });
         const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
         // Typed, so a caller can tell 404 (the war system is switched off) from
         // an outage. The message is unchanged: this GET never sends `message`.
-        if (!r.ok) throw new WarMapRequestError(r.status, data);
+        if (!r.ok) throw new WarMapRequestError(r.status, data ?? {});
         // A partial refresh must not poison the memo or replace the last map.
         if (!Array.isArray(data?.villages) || !Array.isArray(data?.contests)
             || data.villages.some(village => {
@@ -343,9 +395,11 @@ export async function confirmSectorBattleRegistration(
                 scope.signal.addEventListener("abort", onAbort, { once: true });
             });
         }
+        if (scope.signal.aborted || !scope.isCurrent()) throw new DOMException("PvP create scope changed.", "AbortError");
         try {
-            const result = await registerSectorBattle(playerName, sector, battleId, scope.signal);
-            if (!scope.isCurrent()) throw new DOMException("PvP create scope changed.", "AbortError");
+            const signal = AbortSignal.any([scope.signal, AbortSignal.timeout(6_000)]);
+            const result = await registerSectorBattle(playerName, sector, battleId, signal);
+            if (scope.signal.aborted || !scope.isCurrent()) throw new DOMException("PvP create scope changed.", "AbortError");
             return result;
         } catch (error) {
             if (scope.signal.aborted || !scope.isCurrent()) throw error;
@@ -374,7 +428,7 @@ export function withdrawSectorPet(playerName: string, sectorWarId: string, opene
  *  this module. This is a different endpoint and a different thing — a real
  *  server-resolved pet duel — so it takes a name of its own rather than
  *  loosening a guard that is still protecting something real. */
-export function garrisonSectorPet(playerName: string, sectorWarId: string, petId: string) {
+export function garrisonSectorPet(playerName: string, sectorWarId: string, petId?: string) {
     return postJson("/api/village/sector-pet", { action: "garrison-duel", playerName, sectorWarId, petId }, AbortSignal.timeout(30_000));
 }
 export function sectorPetState(playerName: string, sectorWarId: string, garrison = false, engageId = "") {
@@ -496,6 +550,7 @@ export interface MercListView {
     /** Sieges this village runs — it can no longer hire for those. */
     attacking?: Array<{ contestId: string; sector: number; enemy: string; endsAt: number }>;
     leases?: MercLeaseView[];
+    closedHires?: Array<{ hireId: string; tierId: string; context: string }>;
     viewer?: {
         role: "kage" | "elder" | "none"; seats: string[]; canHire: boolean; canDeploy: boolean;
         /** Only the seated Kage spends the treasury: an Elder hires only bands that cost it nothing. */
@@ -526,25 +581,26 @@ export function newMercRequestId(): string {
 }
 
 /** Hire a merc band FOR one war: a Kage or Elder spends village WR (the server
- *  recomputes the price). `requestId` comes from newMercRequestId — the same id
- *  on a retry. */
-export function hireMerc(playerName: string, village: string, tierId: string, context: MercHireContext, requestId: string): Promise<MercHireResult> {
+ *  recomputes the price). Keep the same `requestId` until the server
+ *  confirms or refuses the order. */
+export function hireMerc(playerName: string, village: string, tierId: string, context: MercHireContext, requestId: string,
+    quote?: { key: string; cost: number; treasuryRyo: number }): Promise<MercHireResult> {
     return postJson("/api/village/war-merc", {
-        action: "hire", playerName, village, tierId, requestId,
+        action: "hire", playerName, village, tierId, requestId, quote,
         context: context.kind,
         ...(context.kind === "sector" ? { contestId: context.contestId } : {}),
-    }) as Promise<MercHireResult>;
+    }, AbortSignal.timeout(20_000)) as Promise<MercHireResult>;
 }
 /** Read this village's WR pool, the tier menu (with the live price), the wars it
  *  can hire for (with the allowance left) and its bands. */
 export function listMercs(playerName: string, village: string): Promise<MercListView> {
-    return postJson("/api/village/war-merc", { action: "list", playerName, village }) as Promise<MercListView>;
+    return postJson("/api/village/war-merc", { action: "list", playerName, village }, AbortSignal.timeout(20_000)) as Promise<MercListView>;
 }
 /** Send one merc of a defender's sector band at an attacking-village player,
  *  wherever they are. The fight resolves SERVER-SIDE (auto, deterministic, can't
  *  be faked); returns { winner, attackerPoints, defenderPoints, mercsRemaining }. */
 export function deployMerc(playerName: string, village: string, bandId: string, targetPlayer: string) {
-    return postJson("/api/village/war-merc", { action: "attack", playerName, village, bandId, targetPlayer }) as Promise<{
+    return postJson("/api/village/war-merc", { action: "attack", playerName, village, bandId, targetPlayer }, AbortSignal.timeout(20_000)) as Promise<{
         ok?: boolean; winner?: "merc" | "player" | "stall"; attackerPoints?: number; defenderPoints?: number; mercsRemaining?: number;
     }>;
 }

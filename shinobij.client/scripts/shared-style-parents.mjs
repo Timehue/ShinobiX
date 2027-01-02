@@ -55,16 +55,21 @@ export function shareParents(container) {
                 if (bytes > saving) { best = prefix; end = j; saving = bytes; }
             }
             if (!best) {
-                // Keep an exact match in its own & rule at its original position.
+                // Later exact matches stay in their own & rule to preserve the cascade.
                 if (offset) rule.selector = lists[i].map(s => '&' + s.slice(offset)).join(',');
                 i++;
                 continue;
             }
             const selector = offset ? '&' + best.slice(offset) : best;
-            const wrapper = rule.clone({ selector, nodes: [] });
-            parent.insertBefore(rule, wrapper);
-            for (let k = i; k < end; k++) wrapper.append(nodes[k]);
-            group(wrapper, i, end, best.length, depth + 1);
+            // A single exact match at the start already has the right selector
+            // and declaration order. Only later siblings need a nested rule.
+            const leading = lists[i].length === 1 && lists[i][0] === best;
+            const wrapper = leading ? rule : rule.clone({ selector, nodes: [] });
+            if (leading) wrapper.selector = selector;
+            else parent.insertBefore(rule, wrapper);
+            const firstChild = leading ? i + 1 : i;
+            for (let k = firstChild; k < end; k++) wrapper.append(nodes[k]);
+            group(wrapper, firstChild, end, best.length, depth + 1);
             i = end;
         }
     }

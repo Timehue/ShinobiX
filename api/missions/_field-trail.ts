@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { savedAcceptedMissionIds } from './_mission-progress-receipt.js';
 
 export type ServerFieldMissionRun = {
     missionId: string;
@@ -32,6 +33,17 @@ export function serverFieldMissionRun(
     const acceptedAt = Math.floor(Number(value.acceptedAt));
     if (value.missionId !== missionId || !runId || !Number.isSafeInteger(acceptedAt) || acceptedAt <= 0) return null;
     return { missionId, runId, acceptedAt };
+}
+
+/** Check the fresh save inside the progress lock. A queued result can outlive
+ * abandonment and a second acceptance of the same contract. */
+export function isCurrentFieldMissionRun(
+    record: Record<string, unknown> | null | undefined,
+    expected: ServerFieldMissionRun,
+): boolean {
+    if (!record || !savedAcceptedMissionIds(record).includes(expected.missionId)) return false;
+    const current = serverFieldMissionRun(record.character as Record<string, unknown> | undefined, expected.missionId);
+    return current?.runId === expected.runId && current.acceptedAt === expected.acceptedAt;
 }
 
 export function withServerFieldMissionRun(

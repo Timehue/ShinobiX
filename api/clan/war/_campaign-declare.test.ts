@@ -242,3 +242,52 @@ test('a plain clan member cannot declare war: refused before any seal is charged
     const { clanWarKey } = await import('./_storage.js');
     assert.equal(await kv.get(clanWarKey('Azure', 'Ember')), null);
 });
+
+test('a pending challenge that already ended the old war cannot block a new campaign as an active war', async () => {
+    await seedClan('Azure', 'azure');
+    await seedClan('Ember', 'ember');
+    const { clanWarKey, clanWarCooldownKey, EXPIRY_PENALTY_HP } = await import('./_storage.js');
+    const now = Date.now();
+    const expired = now - 36_000;
+    const old: ClanWar = {
+        id: 'azure-vs-ember', clans: ['Azure', 'Ember'], villages: {}, hp: { Azure: 500, Ember: EXPIRY_PENALTY_HP },
+        startedAt: now - 9_000_000, updatedAt: now - 4_000_000, declaredBy: 'azure-0', completedChallenges: [],
+        pendingChallenges: [{ id: 'last', fromPlayer: 'azure-0', fromClan: 'Azure', mode: 'pvp1v1',
+            createdAt: expired - 3_600_000, expiresAt: expired, status: 'pending' }],
+    };
+    const key = clanWarKey(...old.clans);
+    await kv.set(key, old);
+    await assert.rejects(declare({ playerName: 'azure-0', toClan: 'Ember', requestId: 'old-ending-001' }), /seven days/);
+    const closed = (await kv.get<ClanWar>(key))!;
+    assert.equal(closed.endedAt, expired);
+    assert.equal(closed.winnerClan, 'Azure');
+    assert.equal(await kv.get(clanWarCooldownKey(...old.clans)), expired);
+    assert.equal((await kv.get<{ character: { honorSeals: number } }>('save:azure-0'))!.character.honorSeals, 500);
+});
+
+test('an interrupted clan XP write can retry without losing the reward or paying it twice', async () => {
+    const { awardWarEndClanXp } = await import('./_war-xp.js');
+    const now = Date.now();
+    const ended: ClanWar = {
+        id: 'azure-end-01', clans: ['Azure', 'Ember'], villages: {}, hp: { Azure: 80, Ember: 0 }, winnerClan: 'Azure',
+        startedAt: now - 9000, updatedAt: now, endedAt: now, declaredBy: 'azure-0', completedChallenges: [], pendingChallenges: [],
+    };
+    await seedClan('Azure', 'azure');
+    await seedClan('Ember', 'ember');
+    const row = 'save:clan-azure', receipt = 'clan-war-xp:azure-end-01:azure';
+    const set = kv.set, multi = kv.compareSetMany!;
+    const initial = await kv.get(row);
+    const fail = () => { throw new Error('clan ledger offline'); };
+    kv.set = async (key, value, options) => key === row ? fail() : set.call(kv, key, value, options);
+    kv.compareSetMany = async ops => ops.some(op => op.key === row) ? fail() : multi.call(kv, ops);
+    try { await assert.rejects(awardWarEndClanXp(ended), /clan ledger offline/); }
+    finally { kv.set = set; kv.compareSetMany = multi; }
+    assert.deepEqual(await kv.get(row), initial);
+    assert.equal(await kv.get(receipt), null, 'no receipt before the clan record commits');
+    await awardWarEndClanXp(ended);
+    const awarded = await kv.get(row);
+    assert.notDeepEqual(awarded, initial);
+    assert.equal(await kv.get(receipt), '1');
+    await awardWarEndClanXp(ended);
+    assert.deepEqual(await kv.get(row), awarded);
+});

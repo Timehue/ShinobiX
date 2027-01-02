@@ -4,7 +4,7 @@ import { kv } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
-import { withKvLock } from '../_lock.js';
+import { LockContendedError, LockOwnershipLostError, withKvLock } from '../_lock.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { previewEnemyForRound, replayGauntletRun } from '../_pet-sim/gauntlet-sim.js';
 import { debitGauntletEntry } from './_gauntlet-entry.js';
@@ -39,7 +39,7 @@ import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, SAVE_VERSION_C
  *     the RE-SIM — never from a client-asserted value. It pays Ryo from the sealed
  *     schedule and banks a Fate Shard / Bone Charm only when the RE-SIMULATED run
  *     actually queued the buy AND cleared round 9 (buyPremium enforces both), still
- *     capped once/day/currency via the NX flags below. A fabricated transcript can
+ *     capped per UTC day in the saved character. A fabricated transcript can
  *     at most reproduce a legal (losing) run — the fights are actually re-fought.
  */
 
@@ -71,6 +71,11 @@ const tokenKey = (id: string) => `petgauntlet:tok:${id}`;
 const commitKey = (id: string) => `petgauntlet:commit:${id}`;
 interface DrawCommit { len: number; hash: string; }
 const transcriptHash = (moves: unknown[]) => createHash('sha256').update(JSON.stringify(moves)).digest('hex');
+
+function gauntletReceipts(character?: Record<string, unknown>): Record<string, unknown>[] {
+    const rows = character?.redeemedPetGauntletRuns;
+    return Array.isArray(rows) ? rows.filter(entry => typeof entry?.token === 'string') : [];
+}
 
 /**
  * Replay a transcript against the run's sealed rolls and return the run plus
@@ -152,6 +157,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // A tab still running the pre-2026-12-17 game expects the whole seed.
             // Refuse it before any fee is charged; it falls back to a free practice run.
             if (body.drawMode !== 'reveal') return res.status(409).json({ code: 'GAUNTLET_CLIENT_OUTDATED', error: 'Refresh the game to play a rewarded Gauntlet run.' });
+            const maxCharge = body.maxChargeRyo;
+            if (maxCharge !== undefined && (!Number.isSafeInteger(maxCharge) || maxCharge < 0)) {
+                return res.status(400).json({ error: 'Invalid Gauntlet entry price.' });
+            }
             const idx = currentWeekIndex();
             const weekKey = weekKeyOf(idx);
             const requestId = String(body.requestId ?? '');
@@ -172,13 +181,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (!saved?.character) return res.status(404).json({ error: 'Player save not found.' });
                     return reply(existing, saved.character, Number(saved._saveVersion), 0, true);
                 }
+                let price: { requiredRyo: number; availableRyo: number; rewardEligible: boolean } | undefined;
                 const reservation = await retryOnSaveVersionConflict(() => mutatePlayerSave<{ chargedRyo: number; sealed: SealedRun }>(me, ({ character: char }) => {
-                    if (Array.isArray(char.redeemedPetGauntletRuns) && char.redeemedPetGauntletRuns.some(entry => (entry as { token?: unknown })?.token === id)) {
+                    if (gauntletReceipts(char).some(entry => entry.token === id)) {
                         return { ok: false, status: 409, error: 'This Gauntlet entry has already finished. Its reward is saved.' };
                     }
-                    const result = debitGauntletEntry(char, dayStamp());
+                    const today = dayStamp();
+                    const result = debitGauntletEntry(char, today);
+                    const requiredRyo = result.ok ? result.charged : result.required;
+                    const used = char.petGauntletRewardDate === today ? Number(char.petGauntletRewardCount ?? 0) : 0;
+                    // A tab open may resume an existing entry or take the free run.
+                    // Confirm a new debit against the price shown for this attempt.
+                    if (maxCharge !== undefined && requiredRyo > maxCharge) {
+                        price = { requiredRyo, availableRyo: Math.max(0, Math.floor(Number(char.ryo) || 0)), rewardEligible: used < REWARDED_RUNS_PER_DAY };
+                        return { ok: false, status: 409, error: 'Confirm the current Gauntlet entry price.' };
+                    }
                     if (!result.ok) return { ok: false, status: 409, error: `A new Gauntlet run costs ${result.required.toLocaleString()} ryo. Not enough ryo.` };
-                    const used = char.petGauntletRewardDate === dayStamp() ? Number(char.petGauntletRewardCount ?? 0) : 0;
                     const schedule = petGauntletRyoSchedule(char.level);
                     const sealed: SealedRun = { player: me, weekKey, secret: randomBytes(32).toString('hex'), rewardEligible: used < REWARDED_RUNS_PER_DAY,
                         perRound: schedule.perRound, clearBonus: schedule.clearBonus, maxRounds: MAX_ROUNDS, startHearts: START_HEARTS };
@@ -187,7 +205,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return { ok: true, character: result.character, value: { chargedRyo: result.charged, sealed },
                         atomicProof: { key: tokenKey(id), value: sealed, ex: TOKEN_TTL_SECONDS } };
                 }));
-                if (!reservation.ok) return res.status(reservation.status).json({ error: reservation.error });
+                if (!reservation.ok) return res.status(reservation.status).json({
+                    error: reservation.error, ...(price && { code: 'GAUNTLET_ENTRY_PRICE', ...price }),
+                });
                 // Economy telemetry (I-19): the committed entry fee, keyed on the
                 // save version that charged it. The day's first run is free and the
                 // zero delta records nothing; a resumed entry charged nothing here.
@@ -225,140 +245,138 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const id = String(body.runToken ?? '');
             if (!id) return res.status(400).json({ error: 'Missing run token.' });
 
-            // The save receipt prevents double payment. The leaderboard must
-            // accept the result before payout can retire the run seal.
-            const sealed = await kv.get<SealedRun>(tokenKey(id));
-            if (!sealed) {
-                const saved = await kv.get<{ character?: Record<string, unknown>; _saveVersion?: number }>(`save:${me}`);
-                const char = saved?.character;
-                const receipts = Array.isArray(char?.redeemedPetGauntletRuns) ? char.redeemedPetGauntletRuns as Array<Record<string, unknown>> : [];
-                const prior = receipts.find(entry => entry.token === id);
-                if (!char || !prior) return res.status(409).json({ code: 'GAUNTLET_REPORT_EXPIRED', error: 'Run token expired and no saved reward receipt is available.' });
-                // A reply lost after both commits still has a paid receipt.
-                // Historical receipts do not contain a score or weekly rank.
-                return res.status(200).json({ ryo: Number(prior.ryo ?? 0), fateShards: Number(prior.fateShards ?? 0), boneCharms: Number(prior.boneCharms ?? 0),
-                    balances: { ryo: Number(char.ryo ?? 0), fateShards: Number(char.fateShards ?? 0), boneCharms: Number(char.boneCharms ?? 0) },
-                    character: char, _saveVersion: saved!._saveVersion, score: null, rank: null, weekKey: '', roundsCleared: null, heartsLeft: null });
-            }
-            if (sealed.player !== me) return res.status(403).json({ error: 'Run token belongs to another player.' });
-
-            // RE-SIMULATE the run from the SEALED seed + the client's decision
-            // transcript. roundsCleared / heartsLeft / premium eligibility are the
-            // SERVER's, computed by re-fighting every round — never the client's word.
-            const transcript = body.transcript;
-            if (transcript != null && (!Array.isArray(transcript) || transcript.length > MAX_TRANSCRIPT)) {
-                return res.status(400).json({ error: 'Invalid run transcript.' });
-            }
-            const moves: unknown[] = Array.isArray(transcript) ? transcript : [];
-            const commit = await kv.get<DrawCommit>(commitKey(id));
-            if (commit && (moves.length < commit.len || transcriptHash(moves.slice(0, commit.len)) !== commit.hash)) {
-                return res.status(409).json({ code: 'GAUNTLET_MOVES_LOCKED', error: 'This run record does not match the moves already played.' });
-            }
-            const final = revealDraws(sealed, moves).run;
-            const replay = { roundsCleared: final.roundsCleared, heartsLeft: final.hearts, boughtFateShard: final.boughtFateShard, boughtBoneCharm: final.boughtBoneCharm };
-            const roundsCleared = clampInt(replay.roundsCleared, 0, sealed.maxRounds);
-            const heartsLeft = clampInt(replay.heartsLeft, 0, sealed.startHearts);
-            const score = scoreOf(roundsCleared, heartsLeft);
-
-            // ── Pay Ryo from the SEALED schedule (under the save lock), honouring
-            //    the daily rewarded-run cap (re-checked atomically here so abandoned
-            //    runs never burn a slot). ─────────────────────────────────────────
-            let ryo = 0;
-            // Premium-currency buys (Fate Shard / Bone Charm) are taken straight from
-            // the RE-SIM: replayGauntlet only sets these when the run actually queued
-            // the buy AND cleared round 9 AND could afford the Valor (buyPremium
-            // enforces all three), so the client can never mint premium currency. Each
-            // is still capped once/day/currency via the NX claim flags below.
-            const wantShard = replay.boughtFateShard;
-            const wantCharm = replay.boughtBoneCharm;
-            const day = dayStamp();
-            const current = await kv.get<{ character?: Record<string, unknown> }>(`save:${me}`);
-            if (!current?.character) return res.status(404).json({ error: 'Player save not found.' });
-            const name = String(current.character.name ?? me).slice(0, 40);
-            const village = typeof current.character.village === 'string' ? current.character.village : undefined;
-            // Deliver the non-currency score first. A failed leaderboard write
-            // leaves an unpaid seal for retry, rather than retaining a paid
-            // seal whose rolling reward receipt could later be evicted.
-            let rank: number | null = null;
-            await withKvLock(lbKey(sealed.weekKey), async () => {
-                const list = (await kv.get<LbEntry[]>(lbKey(sealed.weekKey))) ?? [];
-                const i = list.findIndex((e) => e.slug === me);
-                const entry: LbEntry = { slug: me, name, village, score, roundsCleared, heartsLeft, at: Date.now() };
-                if (i >= 0) { if (score > list[i].score) list[i] = entry; }
-                else list.push(entry);
-                list.sort((a, b) => b.score - a.score || a.at - b.at);
-                const trimmed = list.slice(0, LB_MAX);
-                await kv.set(lbKey(sealed.weekKey), trimmed, { ex: 60 * 24 * 3600 });
-                const pos = trimmed.findIndex((e) => e.slug === me);
-                rank = pos >= 0 ? pos + 1 : null;
-            }, { failClosed: true });
-            let grantedFateShards = 0;
-            let grantedBoneCharms = 0;
-            let saveVersion = 0;
-            let balances = { ryo: 0, fateShards: 0, boneCharms: 0 };
-            let saveMissing = false;
-            let settled = false;
-            // The run's receipt commits with the payout, so re-running the whole
-            // settlement after a lost compare-and-set pays it once.
-            const committed = await retryOnSaveVersionConflict(() => mutatePlayerSave<null>(me, async ({ character: char }) => {
-                balances = { ryo: Number(char.ryo ?? 0), fateShards: Number(char.fateShards ?? 0), boneCharms: Number(char.boneCharms ?? 0) };
-                // Daily once-per-currency claim via NX; fail CLOSED (a KV hiccup just
-                // means no grant this time — never a double-grant, never a crash).
-                const receipts = Array.isArray(char.redeemedPetGauntletRuns) ? char.redeemedPetGauntletRuns as Array<Record<string, unknown>> : [];
-                const prior = receipts.find((entry) => entry.token === id);
-                if (prior) {
-                    ryo = Number(prior.ryo ?? 0); grantedFateShards = Number(prior.fateShards ?? 0); grantedBoneCharms = Number(prior.boneCharms ?? 0);
-                    return { ok: true, write: false, character: char, value: null };
+            // Start, draw and report share the run lock. Keep the recorded moves
+            // fixed from replay through leaderboard and wallet settlement.
+            return await withKvLock(tokenKey(id), async () => {
+                // The save receipt prevents double payment. The leaderboard must
+                // accept the result before payout can retire the run seal.
+                const sealed = await kv.get<SealedRun>(tokenKey(id));
+                if (!sealed) {
+                    const saved = await kv.get<{ character?: Record<string, unknown>; _saveVersion?: number }>(`save:${me}`);
+                    const char = saved?.character;
+                    const receipts = gauntletReceipts(char);
+                    const prior = receipts.find(entry => entry.token === id);
+                    if (!char || !prior) return res.status(409).json({ code: 'GAUNTLET_REPORT_EXPIRED', error: 'Run token expired and no saved reward receipt is available.' });
+                    // A reply lost after both commits still has a paid receipt.
+                    // Historical receipts do not contain a score or weekly rank.
+                    return res.status(200).json({ ryo: Number(prior.ryo ?? 0), fateShards: Number(prior.fateShards ?? 0), boneCharms: Number(prior.boneCharms ?? 0),
+                        balances: { ryo: Number(char.ryo ?? 0), fateShards: Number(char.fateShards ?? 0), boneCharms: Number(char.boneCharms ?? 0) },
+                        character: char, _saveVersion: saved!._saveVersion, score: null, rank: null, weekKey: '', roundsCleared: null, heartsLeft: null });
                 }
-                const rewardedToday = char.petGauntletRewardDate === day ? Math.max(0, Number(char.petGauntletRewardCount ?? 0)) : 0;
-                const rewardThisRun = sealed.rewardEligible && roundsCleared > 0 && rewardedToday < REWARDED_RUNS_PER_DAY;
-                ryo = rewardThisRun ? sealed.perRound * roundsCleared + (roundsCleared >= sealed.maxRounds ? sealed.clearBonus : 0) : 0;
-                const premiumToday = char.petGauntletPremiumDate === day;
-                grantedFateShards = wantShard && (!premiumToday || char.petGauntletFateClaimed !== true) ? 1 : 0;
-                grantedBoneCharms = wantCharm && (!premiumToday || char.petGauntletBoneClaimed !== true) ? 1 : 0;
-                const receipt = { token: id, ryo, fateShards: grantedFateShards, boneCharms: grantedBoneCharms };
-                const next = {
-                    ...char,
-                    ryo: Number(char.ryo ?? 0) + ryo,
-                    fateShards: Number(char.fateShards ?? 0) + grantedFateShards,
-                    boneCharms: Number(char.boneCharms ?? 0) + grantedBoneCharms,
-                    petGauntletRewardDate: day,
-                    petGauntletRewardCount: rewardedToday + (rewardThisRun ? 1 : 0),
-                    petGauntletPremiumDate: day,
-                    petGauntletFateClaimed: (premiumToday && char.petGauntletFateClaimed === true) || grantedFateShards > 0,
-                    petGauntletBoneClaimed: (premiumToday && char.petGauntletBoneClaimed === true) || grantedBoneCharms > 0,
-                    redeemedPetGauntletRuns: [...receipts.slice(-49), receipt],
-                };
-                balances = { ryo: Number(next.ryo), fateShards: Number(next.fateShards), boneCharms: Number(next.boneCharms) };
-                return {
-                    ok: true,
-                    character: next,
-                    value: null,
-                    // The run seal is retired after the reply is built (below);
-                    // only the payout telemetry rides the commit.
-                    afterCommit: async () => {
-                        recordGauntletPayout(me, id, { ryo, fateShards: grantedFateShards, boneCharms: grantedBoneCharms }, next);
-                    },
-                };
-            }));
-            if (!committed.ok) {
-                saveMissing = true;
-            } else {
-                settled = true;
-                saveVersion = committed._saveVersion;
-            }
+                if (sealed.player !== me) return res.status(403).json({ error: 'Run token belongs to another player.' });
 
-            if (saveMissing) return res.status(404).json({ error: 'Player save not found.' });
-            if (!committed.ok) return res.status(503).json({ error: 'Gauntlet result could not be settled. Please retry.' });
-            if (!settled) return res.status(503).json({ error: 'Gauntlet result could not be settled. Please retry.' });
-            await kv.del(tokenKey(id));
-            await kv.del(commitKey(id));
-            return res.status(200).json({ ryo, fateShards: grantedFateShards, boneCharms: grantedBoneCharms, balances, score, rank, weekKey: sealed.weekKey, roundsCleared, heartsLeft, character: committed.character, _saveVersion: saveVersion });
+                // RE-SIMULATE the run from the SEALED seed + the client's decision
+                // transcript. roundsCleared / heartsLeft / premium eligibility are the
+                // SERVER's, computed by re-fighting every round — never the client's word.
+                const transcript = body.transcript;
+                if (transcript != null && (!Array.isArray(transcript) || transcript.length > MAX_TRANSCRIPT)) {
+                    return res.status(400).json({ error: 'Invalid run transcript.' });
+                }
+                const moves: unknown[] = Array.isArray(transcript) ? transcript : [];
+                const commit = await kv.get<DrawCommit>(commitKey(id));
+                if (commit && (moves.length < commit.len || transcriptHash(moves.slice(0, commit.len)) !== commit.hash)) {
+                    return res.status(409).json({ code: 'GAUNTLET_MOVES_LOCKED', error: 'This run record does not match the moves already played.' });
+                }
+                const final = revealDraws(sealed, moves).run;
+                const replay = { roundsCleared: final.roundsCleared, heartsLeft: final.hearts, boughtFateShard: final.boughtFateShard, boughtBoneCharm: final.boughtBoneCharm };
+                const roundsCleared = clampInt(replay.roundsCleared, 0, sealed.maxRounds);
+                const heartsLeft = clampInt(replay.heartsLeft, 0, sealed.startHearts);
+                const score = scoreOf(roundsCleared, heartsLeft);
+
+                // ── Pay Ryo from the SEALED schedule (under the save lock), honouring
+                //    the daily rewarded-run cap (re-checked atomically here so abandoned
+                //    runs never burn a slot). ─────────────────────────────────────────
+                let ryo = 0;
+                // Premium-currency buys (Fate Shard / Bone Charm) are taken straight from
+                // the RE-SIM: replayGauntlet only sets these when the run actually queued
+                // the buy AND cleared round 9 AND could afford the Valor (buyPremium
+                // enforces all three), so the client can never mint premium currency. Each
+                // is capped once per UTC day in the same save as its receipt.
+                const wantShard = replay.boughtFateShard;
+                const wantCharm = replay.boughtBoneCharm;
+                const current = await kv.get<{ character?: Record<string, unknown> }>(`save:${me}`);
+                if (!current?.character) return res.status(404).json({ error: 'Player save not found.' });
+                const name = String(current.character.name ?? me).slice(0, 40);
+                const village = typeof current.character.village === 'string' ? current.character.village : undefined;
+                // Deliver the non-currency score first. A failed leaderboard write
+                // leaves an unpaid seal for retry, rather than retaining a paid
+                // seal whose rolling reward receipt could later be evicted.
+                let rank: number | null = null;
+                await withKvLock(lbKey(sealed.weekKey), async () => {
+                    const list = (await kv.get<LbEntry[]>(lbKey(sealed.weekKey))) ?? [];
+                    const i = list.findIndex((e) => e.slug === me);
+                    const entry: LbEntry = { slug: me, name, village, score, roundsCleared, heartsLeft, at: Date.now() };
+                    if (i >= 0) { if (score > list[i].score) list[i] = entry; }
+                    else list.push(entry);
+                    list.sort((a, b) => b.score - a.score || a.at - b.at);
+                    const trimmed = list.slice(0, LB_MAX);
+                    await kv.set(lbKey(sealed.weekKey), trimmed, { ex: 60 * 24 * 3600 });
+                    const pos = trimmed.findIndex((e) => e.slug === me);
+                    rank = pos >= 0 ? pos + 1 : null;
+                }, { failClosed: true });
+                let grantedFateShards = 0;
+                let grantedBoneCharms = 0;
+                let balances = { ryo: 0, fateShards: 0, boneCharms: 0 };
+                // The run's receipt commits with the payout, so re-running the whole
+                // settlement after a lost compare-and-set pays it once.
+                const committed = await retryOnSaveVersionConflict(() => mutatePlayerSave<null>(me, async ({ character: char }) => {
+                    balances = { ryo: Number(char.ryo ?? 0), fateShards: Number(char.fateShards ?? 0), boneCharms: Number(char.boneCharms ?? 0) };
+                    const receipts = gauntletReceipts(char);
+                    const prior = receipts.find((entry) => entry.token === id);
+                    if (prior) {
+                        ryo = Number(prior.ryo ?? 0); grantedFateShards = Number(prior.fateShards ?? 0); grantedBoneCharms = Number(prior.boneCharms ?? 0);
+                        return { ok: true, write: false, character: char, value: null };
+                    }
+                    const day = dayStamp();
+                    const rewardedToday = char.petGauntletRewardDate === day ? Math.max(0, Number(char.petGauntletRewardCount ?? 0)) : 0;
+                    const rewardThisRun = sealed.rewardEligible && roundsCleared > 0 && rewardedToday < REWARDED_RUNS_PER_DAY;
+                    ryo = rewardThisRun ? sealed.perRound * roundsCleared + (roundsCleared >= sealed.maxRounds ? sealed.clearBonus : 0) : 0;
+                    const premiumToday = char.petGauntletPremiumDate === day;
+                    grantedFateShards = wantShard && (!premiumToday || char.petGauntletFateClaimed !== true) ? 1 : 0;
+                    grantedBoneCharms = wantCharm && (!premiumToday || char.petGauntletBoneClaimed !== true) ? 1 : 0;
+                    const receipt = { token: id, ryo, fateShards: grantedFateShards, boneCharms: grantedBoneCharms };
+                    const next = {
+                        ...char,
+                        ryo: Number(char.ryo ?? 0) + ryo,
+                        fateShards: Number(char.fateShards ?? 0) + grantedFateShards,
+                        boneCharms: Number(char.boneCharms ?? 0) + grantedBoneCharms,
+                        petGauntletRewardDate: day,
+                        petGauntletRewardCount: rewardedToday + (rewardThisRun ? 1 : 0),
+                        petGauntletPremiumDate: day,
+                        petGauntletFateClaimed: (premiumToday && char.petGauntletFateClaimed === true) || grantedFateShards > 0,
+                        petGauntletBoneClaimed: (premiumToday && char.petGauntletBoneClaimed === true) || grantedBoneCharms > 0,
+                        redeemedPetGauntletRuns: [...receipts.slice(-49), receipt],
+                    };
+                    balances = { ryo: Number(next.ryo), fateShards: Number(next.fateShards), boneCharms: Number(next.boneCharms) };
+                    return {
+                        ok: true,
+                        character: next,
+                        value: null,
+                        // The last confirmed move must still match. Retiring the
+                        // seal in this same write keeps a paid run closed even
+                        // when the storage acknowledgement is lost.
+                        atomicProof: {
+                            key: commitKey(id), expected: commit ?? null, assertOnly: true,
+                            additionalOps: [{ op: 'delete', key: tokenKey(id), expected: sealed }],
+                        },
+                        afterCommit: async () => {
+                            recordGauntletPayout(me, id, { ryo, fateShards: grantedFateShards, boneCharms: grantedBoneCharms }, next);
+                        },
+                    };
+                }));
+                if (!committed.ok) return res.status(committed.status).json({ error: committed.error });
+                // The transcript lock also expires with the run. Its cleanup
+                // cannot change a committed result.
+                if (commit) await kv.del(commitKey(id)).catch(() => undefined);
+                return res.status(200).json({ ryo, fateShards: grantedFateShards, boneCharms: grantedBoneCharms, balances, score, rank, weekKey: sealed.weekKey, roundsCleared, heartsLeft, character: committed.character, _saveVersion: committed._saveVersion });
+            }, { failClosed: true });
         }
 
         return res.status(400).json({ error: 'Invalid action.' });
     } catch (err) {
-        // Nothing was written and no run token was minted, so a retry is exact.
+        if (err instanceof LockContendedError || err instanceof LockOwnershipLostError) {
+            return res.status(503).json({ error: 'Gauntlet run is busy. Please retry the same request.' });
+        }
         if (isPlayerSaveVersionConflict(err)) return res.status(409).json(SAVE_VERSION_CONFLICT_REPLY);
         console.error('[pet/gauntlet]', err);
         return res.status(500).json({ error: 'Internal server error.' });

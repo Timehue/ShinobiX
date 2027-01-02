@@ -35,6 +35,7 @@ const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 
 function harness(options?: {
+    useDefaultClock?: boolean;
     flight?: SaveFlightCoordinator;
     latestVersion?: number;
     payloadRevision?: number;
@@ -92,7 +93,7 @@ function harness(options?: {
         onAuthoritativeRyo: (accountName, ryo) => ryoAdoptions.push({ accountName, ryo }),
         onAuthoritativeFateShards: (accountName, fateShards) => shardAdoptions.push({ accountName, fateShards }),
         onAcknowledgedSnapshot: snapshot => acknowledgedSnapshots.push(snapshot.payload),
-        pacingClock: {
+        pacingClock: options?.useDefaultClock ? undefined : {
             now: () => clock.now,
             sleep: async (ms) => { clock.sleeps.push(ms); clock.now += ms; clock.onSleep?.(); },
         },
@@ -140,6 +141,30 @@ const requiredSave = (overrides?: Partial<{
 });
 
 describe("server-owned ryo on save acknowledgements", () => {
+    for (const status of [409, 429, 426]) for (const required of [false, true]) {
+        if (!required && status === 426) continue; // This branch never awaits a body.
+        it(`discards delayed ${status} from a previous session during ${required ? "required save" : "autosave"}`, async () => {
+            const h = harness();
+            let requests = 0;
+            globalThis.fetch = async () => {
+                if (++requests > 1) return jsonResponse(500, {});
+                const response = jsonResponse(status, {});
+                response.json = async () => {
+                    h.state.epoch++; // Sign back into the same character while reading the error.
+                    return { error: "conflict", retryAfterMs: 500 };
+                };
+                return response;
+            };
+            if (required) await assert.rejects(h.persistence.persistRequired(() => requiredSave()), /account changed/);
+            else await h.persistence.persistAutosave(snapshot());
+            assert.equal(requests, 1);
+            assert.deepEqual(h.captured, []);
+            assert.deepEqual(h.blocked, []);
+            assert.equal(h.dirty.current, false);
+            assert.equal(h.failureCount.current, 0);
+        });
+    }
+
     it('keeps a pending save and its balances until a complete success acknowledgement arrives', async () => {
         for (const required of [false, true]) for (const body of [{ _saveVersion: 6 }, { ok: false, _saveVersion: 6 },
             { ok: true, _saveVersion: 6, ryo: '100' }, { ok: true, _saveVersion: 6, savedBloodlineIds: [1] }]) {
@@ -777,6 +802,68 @@ describe("extracted save persistence", () => {
         await blocker;
         await assert.rejects(queued, /active save account changed/i);
         assert.equal(fetchCalls, 0, "retired-account work must be rejected after queue wait and before POST");
+    });
+
+    it("retires queued required work after signing back into the same character", async () => {
+        const flight = createSaveFlightCoordinator();
+        const h = harness({ flight });
+        const release = deferred<void>();
+        const blocker = flight.runRequired(async () => release.promise);
+        const queued = h.persistence.persistRequired(() => assert.fail("retired work must not prepare a new snapshot"));
+        h.state.epoch++;
+        release.resolve();
+        await blocker;
+        await assert.rejects(queued, /active save account changed/i);
+    });
+
+    it("a retired draft restore cannot displace the next login's queued save", async () => {
+        const flight = createSaveFlightCoordinator();
+        const h = harness({ flight });
+        const release = deferred<void>();
+        const blocker = flight.runRequired(() => release.promise);
+        let started = false;
+        const restore = h.persistence.runExclusive(async () => { started = true; });
+        const rejected = assert.rejects(restore, /account changed/);
+        h.state.epoch++;
+        globalThis.fetch = async () => jsonResponse(200, { ok: true, persisted: true, _saveVersion: 6 });
+        const save = h.persistence.persistRequired(() => requiredSave());
+        release.resolve();
+        await Promise.all([blocker, rejected, save]);
+        assert.equal(started, false);
+        assert.equal(h.latestVersion.current, 6);
+    });
+
+    it("a restore finishing after logout cannot retire work queued by the next login", async () => {
+        const h = harness();
+        const started = deferred<void>();
+        const release = deferred<void>();
+        const restore = h.persistence.runExclusive(async () => {
+            started.resolve();
+            await release.promise;
+            throw new Error("The active account changed.");
+        });
+        await started.promise;
+        h.state.epoch++;
+        globalThis.fetch = async () => jsonResponse(200, { ok: true, persisted: true, _saveVersion: 6 });
+        const save = h.persistence.persistRequired(() => requiredSave());
+        release.resolve();
+        await Promise.all([assert.rejects(restore, /account changed/), save]);
+        assert.equal(h.latestVersion.current, 6);
+    });
+
+    it("the default pacing clock delays a restore until the previous write's save window closes", async t => {
+        t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1_000_000 });
+        const h = harness({ useDefaultClock: true });
+        globalThis.fetch = async () => jsonResponse(200, { ok: true, persisted: true, _saveVersion: 6, nextSaveInMs: 500 });
+        await h.persistence.persistRequired(() => requiredSave());
+        let started = false;
+        const restore = h.persistence.runExclusive(async () => { started = true; });
+        t.mock.timers.tick(499);
+        await Promise.resolve();
+        assert.equal(started, false);
+        t.mock.timers.tick(1000);
+        await restore;
+        assert.equal(started, true);
     });
 
     it("retires a queued required payload after a 409 changes authority generation", async () => {

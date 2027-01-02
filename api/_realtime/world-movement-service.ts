@@ -30,13 +30,23 @@ export function nearbyWorldPlayers(viewer: OnlinePlayer) {
     const model = sectorPositionModel(viewer.sector), cursor = worldMovementSnapshot(viewer).worldPosition;
     if (!cursor) return [];
     const origin = model.point(cursor), now = Date.now();
-    return onlineStore.list().filter(p => p.name !== viewer.name && sameWorldMap(viewer.sector, p.sector) && (p.travelingUntil ?? 0) <= now).flatMap(player => {
+    // Preserve roster order on ties. Only the nearest 24 can reach the client.
+    const limit = 24;
+    const nearest: { player: OnlinePlayer; position: NonNullable<typeof cursor>; distance: number }[] = [];
+    for (const player of onlineStore.list()) {
+        if (player.name === viewer.name || !sameWorldMap(viewer.sector, player.sector) || !((player.travelingUntil ?? 0) <= now)) continue;
         const position = model.read(player.worldPosition) ?? model.fallback(player.sector, player.tile ?? 78);
-        if (!position) return [];
+        if (!position) continue;
         const distance = worldDistance(origin, model.point(position));
-        return distance <= 10 ? [{ player, position, distance }] : [];
-    }).sort((a, b) => a.distance - b.distance).slice(0, 24)
-        .map(({ player, position }) => ({ ...toPlayerRecord(player), worldPosition: position, movementSequence: player.movementSeq ?? 0 }));
+        if (!(distance <= 10) || (nearest.length === limit && distance >= nearest[limit - 1]!.distance)) continue;
+        let index = nearest.length;
+        while (index && nearest[index - 1]!.distance > distance) index--;
+        nearest.splice(index, 0, { player, position, distance });
+        if (nearest.length > limit) nearest.pop();
+        // Once all slots are at the viewer's point, nobody later can be closer.
+        if (nearest.length === limit && nearest[limit - 1]!.distance === 0) break;
+    }
+    return nearest.map(({ player, position }) => ({ ...toPlayerRecord(player), worldPosition: position, movementSequence: player.movementSeq ?? 0 }));
 }
 
 /**

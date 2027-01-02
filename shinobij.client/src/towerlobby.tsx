@@ -82,7 +82,7 @@ window.fetch = ((url: RequestInfo | URL, ...rest: unknown[]) => {
 createRoot(document.getElementById("root")!).render(
     <BattleTowersLobby
         character={{ name: "Rill", level: 45, ryo: 12_000, battleTowerBestFloor: 4, battleTowerRating: 1840, battleTowerClearedFloors: [1, 2, 3, 4], battleTowerRecords: {bests:{'story:4:1:elite-shortcut':{mode:'story',floor:4,partySize:1,bestScore:1820,fastestRounds:6,noKnockout:true}},honors:{'tower-clean-clear':1000,'tower-par-clear':1000,'tower-elite-clear':1000}} } as never}
-        updateCharacter={() => {}}
+        onVersionedCharacter={() => false}
         onEnter={() => {}}
         onBack={() => {}}
     />,

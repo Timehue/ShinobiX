@@ -1,4 +1,5 @@
 import type { WeeklyBossRoamInput } from "../../../shared/weekly-boss-roam";
+import { playerSlug } from "./utils";
 export * from "../../../shared/weekly-boss-roam";
 
 // The whole roaming layer — world-map marker, in-sector encounter, and the
@@ -37,7 +38,7 @@ export type RoamingBoss = WeeklyBossRoamInput & {
 
 /** The tracker can still show the global location while the personal encounter is unavailable. */
 export function weeklyBossBackoff(boss: RoamingBoss, player: string, cooldowns: Record<string, number> | undefined, now: number) {
-    if ((boss.attemptsByPlayer?.[player.toLowerCase()] ?? 0) >= 3) return "All three attempts used.";
+    if ((boss.attemptsByPlayer?.[playerSlug(player)] ?? 0) >= 3) return "All three attempts used.";
     const remaining = (cooldowns?.[weeklyBossRoamCooldownId(boss.weekKey, boss.spawnId)] ?? 0) - now;
     if (remaining <= 0) return null;
     return `You can challenge it again in ${remaining < 60_000 ? Math.ceil(remaining / 1000) + "s" : Math.ceil(remaining / 60_000) + "m"}.`;

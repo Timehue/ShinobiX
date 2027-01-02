@@ -345,6 +345,15 @@ export function validateWarBattle(args: ValidateWarBattleArgs): ValidateWarBattl
 
 export const WAR_MISSION_TOKEN_TTL_SEC = 15 * 60;
 
+/** Bind a mission to one declaration, including legacy rows without a generation.
+ * This prefix cannot collide with earlier player-name-prefixed tokens. */
+export function warMissionTarget(war: { id?: unknown; startedAt?: unknown; declarationGeneration?: unknown } | null | undefined): string | null {
+    if (!war || typeof war.id !== 'string' || !/^[a-z0-9]+-vs-[a-z0-9]+$/.test(war.id) || war.id.length > 96
+        || !Number.isSafeInteger(war.startedAt) || Number(war.startedAt) <= 0
+        || (war.declarationGeneration != null && (!Number.isSafeInteger(war.declarationGeneration) || Number(war.declarationGeneration) <= 0))) return null;
+    return `mission@${war.id}:${war.startedAt}:${war.declarationGeneration ?? 0}:`;
+}
+
 export function warMissionTokenKey(tokenId: string): string {
     return `war:mission-token:${tokenId}`;
 }

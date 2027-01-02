@@ -487,8 +487,12 @@ async function campaignStep(war: CampaignWarRow, state: NpcCampaignState, now: n
     if (now - (warState.lastOperationAt ?? -Infinity) >= NPC_WAR_PARTY_TICK_MS) {
         for (const npc of rotation(`${window}:operation`)) {
             if (state.assignments[npc.id] || !(await free(npc))) continue;
+            // An exhausted fighter must not consume the whole squad's window.
+            // Admission rechecks and charges the allowance under the war lock.
+            const kinds = WAR_OPERATIONS.filter(kind => operationAllowanceLeft(c, npc.id, now, kind));
+            if (!kinds.length) continue;
             warState.lastOperationAt = now;
-            const kinds = [...WAR_OPERATIONS].sort((a, b) => hash32(`${npc.id}:${a}:${window}`) - hash32(`${npc.id}:${b}:${window}`));
+            kinds.sort((a, b) => hash32(`${npc.id}:${a}:${window}`) - hash32(`${npc.id}:${b}:${window}`));
             for (const kind of kinds) {
                 const mission = await startNpcFieldOperation(war.id, generation, npc.id, NPC_VILLAGE, kind, now).catch(() => null);
                 if (!mission) continue;
@@ -532,8 +536,12 @@ export function npcRaidTargets(c: VillageCampaign, villages: readonly string[], 
  * admitted.
  */
 function raidAllowanceLeft(c: VillageCampaign, npcId: string, now: number): boolean {
+    return operationAllowanceLeft(c, npcId, now, 'sabotage');
+}
+
+function operationAllowanceLeft(c: VillageCampaign, npcId: string, now: number, kind: WarOperation): boolean {
     const personal = c.usage[`${NPC_VILLAGE}:${campaignDay(c, now)}`]?.players?.[npcId];
-    return !personal || (personal.total < WAR_OPERATION_CAPS.player && (personal.categories.sabotage ?? 0) < WAR_OPERATION_CAPS.byType.sabotage.player);
+    return !personal || (personal.total < WAR_OPERATION_CAPS.player && (personal.categories[kind] ?? 0) < WAR_OPERATION_CAPS.byType[kind].player);
 }
 
 /** Whether this NPC can fight in this stronghold's mode: a war pet team, a legal Chronicle deck, or (combat) itself. */

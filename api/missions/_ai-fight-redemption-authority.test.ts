@@ -93,6 +93,7 @@ describe('AI-fight redemption authority', () => {
         assert.equal(replay.ok, true);
         assert.equal(replay.ok && replay.replayed, true);
         if (replay.ok && replay.replayed) {
+            assert.equal(replay.settledAt, NOW);
             assert.deepEqual(replay.redemption, {
                 token: winningToken,
                 xp: 100,

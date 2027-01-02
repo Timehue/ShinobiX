@@ -1,3 +1,4 @@
+import { FIRST_CONTRACT_LEVEL_LIMIT } from "../../../shared/first-contract";
 import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import { getCharacterElements } from "./elements";
@@ -42,7 +43,7 @@ export function buildAcademyHandoff(character: AcademyHandoffCharacter): Academy
         Boolean(character.academyTrialClaimed) &&
         Boolean(character.academySectorVisited) &&
         !character.academyChecklistClaimed &&
-        character.level < 15;
+        character.level < FIRST_CONTRACT_LEVEL_LIMIT;
     if (!recentlyCompletedAcademy) return null;
 
     const canAwaken = character.level >= 2 && getCharacterElements(character).length === 0;

@@ -18,7 +18,10 @@ import { describe, test } from "node:test";
 describe("accepted field contract sync", () => {
     for (const screen of ["Missions", "Logbook"]) {
         test(`${screen} re-syncs only when the accepted set, its runs, the player or an explicit refresh changes`, () => {
-            const src = readFileSync(new URL(`../screens/${screen}.tsx`, import.meta.url), "utf8");
+            const caller = readFileSync(new URL(`../screens/${screen}.tsx`, import.meta.url), "utf8");
+            assert.equal(caller.match(/useFieldContracts\(/g)?.length, 1);
+            assert.doesNotMatch(caller, /postFieldTrail\(|useFieldTrailRefreshVersion\(/);
+            const src = readFileSync(new URL("./use-field-contracts.ts", import.meta.url), "utf8");
             const effects = [...src.matchAll(/useEffect\(\(\) => \{\s*const owner = character\.name;\s*const ids = acceptedFieldMissionKey[\s\S]*?\n\s*\}, \[([^\]]*)\]\);/g)];
             assert.equal(effects.length, 1, `${screen} must have exactly one accepted-contract sync effect`);
             const deps = effects[0][1].split(",").map((dep) => dep.trim()).sort();
@@ -37,13 +40,22 @@ describe("accepted field contract sync", () => {
     }
 
     test("HunterBoard re-syncs hunts only when the accepted set or the player changes", () => {
-        const src = readFileSync(new URL("../screens/HunterBoard.tsx", import.meta.url), "utf8");
-        const effect = src.match(/useEffect\(\(\) => \{\s*let cancelled = false;\s*const missionIds = acceptedHuntKey[\s\S]*?\n\s*\}, \[([^\]]*)\]\);/);
-        assert.ok(effect, "HunterBoard must keep its accepted-hunt sync effect");
-        const deps = effect[1].split(",").map((dep) => dep.trim());
-        assert.ok(!deps.includes("onVersionedCharacter") && !deps.includes("onServerVersion"),
-            `per-render App callbacks must not be deps: ${deps.join(", ")}`);
-        assert.match(effect[0], /commitRef\.current\.onVersionedCharacter\(/);
+        for (const screen of ["HunterBoard", "WorldMap"]) {
+            const src = readFileSync(new URL("../screens/" + screen + ".tsx", import.meta.url), "utf8");
+            assert.match(src, /useHuntTrails\(\{\s*playerName: character\.name, acceptedMissionIds,/);
+        }
+        const hook = readFileSync(new URL("./use-hunt-trails.ts", import.meta.url), "utf8");
+        assert.match(hook, /const acceptedKey = .*acceptedMissionIds\.includes\(m\.id\).*\.sort\(\)\.join\("\|"\)/);
+        const effects = [...hook.matchAll(/useEffect\(\(\) => \{\s*let cancelled = false;\s*const ids = acceptedKey[\s\S]*?\n\s*\}, \[([^\]]*)\]\);/g)];
+        assert.equal(effects.length, 1, "One sync effect must track the accepted hunts");
+        assert.deepEqual(effects[0][1].split(",").map(dep => dep.trim()), ["acceptedKey", "playerName", "adoptHuntTrail"]);
+        assert.match(effects[0][0], /postWorldHunt\(\{ playerName, action: "state", missionId \}\)[\s\S]*?if \(cancelled\) return;[\s\S]*?adoptHuntTrail\(missionId, result\)/);
+        for (const [name, allowed] of [["updateTrail", ""], ["adoptHuntTrail", "playerName, updateTrail"]]) {
+            const start = hook.indexOf("const " + name + " = useCallback(");
+            assert.notEqual(start, -1);
+            assert.equal(hook.slice(start).match(/\n\s*\}, \[([^\]]*)\]\);/)?.[1], allowed, name + " must not depend on per-render callbacks");
+        }
+        assert.match(hook, /latest\.current = sync;[\s\S]*?const owner = latest\.current;[\s\S]*?owner\.onVersionedCharacter\(character, incoming\)/);
     });
 });
 
@@ -60,11 +72,19 @@ describe("fetching callbacks and hooks do not depend on per-render App callbacks
         // the 2.5s queue poll and, through enterSparMatch, re-fetched the spar
         // inbox on every App render.
         { file: "../screens/CardHall.tsx", anchor: "if (!searching) return;", allowed: ["searching", "activeAuthority", "leaseIsCurrent"], via: /const onStart = onStartRef\.current;/ },
-        { file: "../screens/CardHall.tsx", anchor: "const enterSparMatch = useCallback(", allowed: [], via: /const onStart = onStartRef\.current;/ },
-        { file: "../screens/CardHall.tsx", anchor: "const syncChallenges = async () => {", allowed: ["pageVisible", "character.name", "outgoingChallenge", "enterSparMatch"] },
+        { file: "../screens/CardHall.tsx", anchor: "const leaseIsCurrent = useCallback(", allowed: ["activeAuthority"], via: /leaseRef\.current === lease/ },
+        { file: "../screens/CardHall.tsx", anchor: "const enterSparMatch = useCallback(", allowed: ["leaseIsCurrent"], via: /const onStart = onStartRef\.current;/ },
+        { file: "../screens/CardHall.tsx", anchor: "if (!pageVisible || challengeBusy) return;", allowed: ["pageVisible", "character.name", "challengeBusy", "outgoingChallenge", "enterSparMatch"], via: /const syncChallenges = async \(\) => \{[\s\S]*?if \(polling\) return;[\s\S]*?controller\.abort\(\);\s*stop\(\);/ },
         // The World Boss screen's first fetch and its poll both hang off refresh.
-        { file: "../screens/WorldBossEvent.tsx", anchor: "const refresh = useCallback(", allowed: ["character.name", "dismissedRunId", "fight"], via: /const onVersionedCharacter = commitRef\.current;/ },
+        { file: "../screens/WorldBossEvent.tsx", anchor: "const refresh = useCallback(", allowed: ["character.name", "dismissedRunId", "fight", "reader"], via: /const onVersionedCharacter = commitRef\.current;/ },
     ];
+    test("the World Boss reader is created once per mount and invalidated when the view changes", () => {
+        const src = readFileSync(new URL("../screens/WorldBossEvent.tsx", import.meta.url), "utf8");
+        assert.match(src, /const \[reader\] = useState\(createWorldBossReader\)/);
+        assert.match(src, /mountedRefresh\.current = refresh;\s*void refresh\(\);\s*return \(\) => \{\s*mountedRefresh\.current = null;\s*reader\.invalidate\(\);\s*\};\s*\}, \[refresh, reader\]\);/);
+        assert.match(src, /if \(mountedRefresh\.current\) \{\s*setReceipt\(result\);\s*await mountedRefresh\.current\(\);/);
+    });
+
     for (const { file, anchor, allowed, via } of cases) {
         test(`${file}: ${anchor}`, () => {
             const src = readFileSync(new URL(file, import.meta.url), "utf8");

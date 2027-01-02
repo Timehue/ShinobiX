@@ -19,6 +19,7 @@
 // jutsu, loadout, gear), and a first-time streamer quit in the Training
 // Grounds before reaching it. Saves that started under that older order still
 // finish: see academyStepAfterLoadout and academyStepAfterRecovery.
+import { resolveAcademyStep } from "../../../shared/academy-path";
 import type { Character } from "../types/character";
 import { starterSavedBloodlines } from "../data/jutsu";
 
@@ -35,24 +36,34 @@ export const ACADEMY_STARTER_GEAR_TARGET = 2;
 export const ACADEMY_STARTER_GEAR_IDS = ["rustfang-kunai", "shinobi-vest"] as const;
 export const ACADEMY_JUTSU_LOADOUT_TARGET = 4;
 
+function populatedJutsuId(id: unknown): id is string {
+    return typeof id === "string" && id.length > 0 && id.trim() === id;
+}
+
 export function hasAcademyTrainedExtraJutsu(
     character: Pick<Character, "bloodline" | "jutsuMastery">,
+    initialIds?: ReadonlySet<string>,
 ): boolean {
     const starterName = character.bloodline === "Blue Blade Eyes" ? "Ashen Eyes" : character.bloodline;
     const starterJutsuIds = new Set(
         starterSavedBloodlines.find((bloodline) => bloodline.name === starterName)?.jutsus.map((jutsu) => jutsu.id) ?? [],
     );
-    const mastery = character.jutsuMastery ?? [];
+    const mastery = Array.isArray(character.jutsuMastery) ? character.jutsuMastery : [];
+    const learned = mastery.map(entry => entry?.jutsuId).filter(populatedJutsuId);
     if (starterJutsuIds.size === 0) {
-        return mastery.length > ACADEMY_JUTSU_LOADOUT_TARGET;
+        // Legacy characters without a known starter list can still learn a
+        // genuinely new move while the coach is open.
+        return new Set(learned).size > ACADEMY_JUTSU_LOADOUT_TARGET
+            || (initialIds !== undefined && learned.some(id => !initialIds.has(id)));
     }
-    return mastery.some((entry) => !starterJutsuIds.has(entry.jutsuId));
+    return learned.some(id => !starterJutsuIds.has(id));
 }
 
 export function hasAcademyJutsuLoadoutComplete(
     character: Pick<Character, "equippedJutsuIds">,
 ): boolean {
-    return (character.equippedJutsuIds?.length ?? 0) >= ACADEMY_JUTSU_LOADOUT_TARGET;
+    const equipped = character.equippedJutsuIds;
+    return Array.isArray(equipped) && new Set(equipped.filter(populatedJutsuId)).size >= ACADEMY_JUTSU_LOADOUT_TARGET;
 }
 
 export function academyEquippedItemCount(equipment: Record<string, string | undefined> | null | undefined): number {
@@ -68,10 +79,7 @@ export function normalizeOnboardingStep(
     step: Character["onboardingStep"] | null | "",
 ): CanonicalOnboardingStep {
     if (!step) return "done";
-    if (step === "spar") return "academySpar";
-    if (step === "tour") return "training";
-    if (step === "storyUnlocked") return "sectorReturn";
-    return step;
+    return resolveAcademyStep(step);
 }
 
 export function isAcademyOnboardingActive(

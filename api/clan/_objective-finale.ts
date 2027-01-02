@@ -101,10 +101,19 @@ export type FinaleView = {
     last: { won: boolean; settledAt: number } | null;
 };
 
-export async function finaleView(clan: string, run: ClanObjectiveRun | null, player: string, now = Date.now()): Promise<FinaleView | null> {
+function readyMembers(lobby: FinaleLobby, now: number, roster?: readonly string[]): string[] {
+    return Object.entries(lobby.ready)
+        .filter(([slug, at]) => Number.isFinite(at) && now - at < FINALE_READY_TTL_MS && (!roster || roster.includes(slug)))
+        .sort((a, b) => a[1] - b[1])
+        .map(([slug]) => slug);
+}
+
+export async function finaleView(
+    clan: string, run: ClanObjectiveRun | null, player: string, now = Date.now(), roster?: readonly string[],
+): Promise<FinaleView | null> {
     if (!run) return null;
     const lobby = cleanLobby(await kv.get(clanObjectiveFinaleKey(clan)), run.runId);
-    const ready = Object.entries(lobby.ready).filter(([, at]) => now - at < FINALE_READY_TTL_MS).map(([name]) => name);
+    const ready = readyMembers(lobby, now, roster);
     return {
         ready, imReady: ready.includes(safeName(player)),
         active: lobby.active ?? null,
@@ -160,9 +169,8 @@ export async function startClanObjectiveFinale(playerName: string, hostLoadout: 
         // A sealed win the run has not recorded yet (openRun's heal could not
         // finish it) must not be fought over: a second finale would replace it.
         if (lobby.last?.won) throw new SaveDebitRefusal(409, 'Your clan’s finale win is still being recorded. Try again in a minute.');
-        const party = [name, ...Object.entries(lobby.ready)
-            .filter(([slug, at]) => slug !== name && now - at < FINALE_READY_TTL_MS && roster.includes(slug))
-            .sort((a, b) => a[1] - b[1]).map(([slug]) => slug)].slice(0, FINALE_PARTY_MAX);
+        const party = [name, ...readyMembers(lobby, now, roster).filter(slug => slug !== name)]
+            .slice(0, FINALE_PARTY_MAX);
         if (await findTowerBattleStartConflict(party)) throw new SaveDebitRefusal(409, 'A party member is already in another battle.');
         const towerRunId = `${FINALE_RUN_PREFIX}${randomUUID().replace(/-/g, '')}`;
         const lease = await claimTowerBattleLeases({ runId: towerRunId, members: party });
@@ -417,13 +425,28 @@ export async function settleClanFinaleForTowerRun(towerRunId: string, members: r
  * finale lobby is deleted either way. The fight itself, if any, ends through
  * the lapse path and releases its own leases.
  */
-export async function resetClanObjectiveRun(clan: string, now = Date.now()): Promise<{ before: Record<string, unknown> | null; after: Record<string, unknown> | null }> {
+export async function resetClanObjectiveRun(clan: string, now = Date.now(), expected: {
+    expectedRunId?: unknown; expectedStatus?: unknown; expectedFight?: unknown;
+} = {}): Promise<{ before: Record<string, unknown> | null; after: Record<string, unknown> | null }> {
     const key = clanObjectiveKey(clan);
     const finaleKey = clanObjectiveFinaleKey(clan);
-    const result = await withKvLock(key, async () => {
+    // Match the start path's lock order. The lobby records a win before the
+    // objective and its payment record are updated in a separate step.
+    const result = await withKvLock(finaleKey, () => withKvLock(key, async () => {
         const current = cleanRun(await kv.get(key));
         const lobby = current ? cleanLobby(await kv.get(finaleKey), current.runId) : null;
-        const before = current ? { runId: current.runId, objectiveId: current.objectiveId, status: current.status, activeFight: lobby?.active?.towerRunId ?? null } : null;
+        const activeFight = lobby?.active?.towerRunId ?? null;
+        if ((expected.expectedRunId !== undefined && expected.expectedRunId !== current?.runId)
+            || (expected.expectedStatus !== undefined && expected.expectedStatus !== current?.status)
+            || (expected.expectedFight !== undefined && expected.expectedFight !== activeFight)) {
+            throw new SaveDebitRefusal(409, 'The objective changed. Load the clan again before resetting it.');
+        }
+        const session = activeFight ? await readSession(activeFight) : null;
+        if (runPayoutPending(current) || (current?.status !== 'won'
+            && (lobby?.last?.won || (session?.status === 'done' && session.winner === 'squad')))) {
+            throw new SaveDebitRefusal(409, 'Finale rewards are pending. Settle the win before resetting the objective.');
+        }
+        const before = current ? { runId: current.runId, objectiveId: current.objectiveId, status: current.status, activeFight } : null;
         let after: Record<string, unknown> | null = null;
         if (current?.status === 'finale') {
             const reopened: ClanObjectiveRun = { ...current, status: 'filling' };
@@ -438,13 +461,12 @@ export async function resetClanObjectiveRun(clan: string, now = Date.now()): Pro
         // A fight that is gone or over holds its party's leases for nothing; a
         // live one keeps them until it ends or lapses.
         if (lobby?.active) {
-            const session = await readSession(lobby.active.towerRunId).catch(() => null);
             if (!session || session.status !== 'active') {
                 await releaseTowerBattleLeases(lobby.active.towerRunId, session ? towerBattleLeaseMembers(session) : lobby.active.party).catch(() => undefined);
             }
         }
         return { before, after };
-    }, { failClosed: true });
+    }, { failClosed: true }), { failClosed: true });
     evictClanObjectiveCache(clan);
     return result;
 }

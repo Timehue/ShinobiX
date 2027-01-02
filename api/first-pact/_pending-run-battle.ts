@@ -73,10 +73,12 @@ export const PENDING_RUN_LOSS_NOTE = "Your last run fight was left unfinished, s
  * Settle the run battle left behind, if any. Safe to call before every run
  * action. Returns the outcome it settled, or null when nothing was pending.
  */
-export async function settlePendingRunBattle(playerName: string, expectedSessionId?: string): Promise<"win" | "loss" | null> {
+export async function settlePendingRunBattle(playerName: string, expectedSessionId?: string, expectedExhibitionId?: unknown): Promise<"win" | "loss" | null> {
     const pending = await kv.get<PendingRunBattle>(pendingRunBattleKey(playerName));
     if (!pending || typeof pending.sessionId !== "string" || typeof pending.encounterId !== "string") return null;
     if (expectedSessionId && pending.sessionId !== expectedSessionId) return null;
+    // A stale Exhibition withdrawal must not concede a newer fight.
+    if (expectedExhibitionId !== undefined && pending.exhibitionRunId !== expectedExhibitionId) return null;
     const sessionKey = showdownSessionKey(playerName, pending.sessionId);
     const session = await kv.get<{ finished?: boolean; outcome?: "win" | "loss" }>(sessionKey);
     const outcome = session?.finished && session.outcome ? session.outcome : "loss";

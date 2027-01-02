@@ -6,7 +6,8 @@ import { playerSlug } from '../lib/utils';
 export function ResourceNodeContest({ gatherer, selfName, onContest }: {
     gatherer: string; selfName: string; onContest?: (player: PlayerRecord) => void | Promise<void>;
 }) {
-    const players = useLiveSectorPlayers(), [busy, setBusy] = useState(false), [error, setError] = useState('');
+    const players = useLiveSectorPlayers(), [busy, setBusy] = useState(false);
+    const [error, setError] = useState<{ gatherer: string; message: string } | null>(null);
     if (playerSlug(selfName) === gatherer) return <p role="status">You hold this gathering claim.</p>;
     const target = players.find(player => playerSlug(player.name) === gatherer);
     return <div className="resource-node-contest">
@@ -15,11 +16,11 @@ export function ResourceNodeContest({ gatherer, selfName, onContest }: {
         <button type="button" className="resource-primary" disabled={busy || !target || !onContest}
             onClick={async () => {
                 if (!target || !onContest || busy) return;
-                setBusy(true); setError('');
-                try { await onContest(target); } catch (error) { setError(error instanceof Error ? error.message : 'The fight could not start. Try again.'); }
+                setBusy(true); setError(null);
+                try { await onContest(target); } catch (error) { setError({ gatherer, message: error instanceof Error ? error.message : 'The fight could not start. Try again.' }); }
                 finally { setBusy(false); }
             }}>{busy ? 'Starting fight…' : 'Contest node'}</button>
         {!target && <p>Waiting for this shinobi's current sector presence…</p>}
-        {error && <p role="alert">{error}</p>}
+        {error?.gatherer === gatherer && <p role="alert">{error.message}</p>}
     </div>;
 }

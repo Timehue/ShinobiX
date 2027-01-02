@@ -14,10 +14,22 @@ const currentTeamEngine: TeamEngine = { applyAction, startRound, endTurn, pickAi
  * damage. Resolver previews decide legality and current outcomes only. */
 export function squadAction(session: TowerSession, floor: TowerFloor, actor: TowerActor, cautious: boolean, engine: TeamEngine, preferred: string[] = [], guardCounterplay = false): TowerAction {
     const enemies = session.actors.filter(a => a.side === 'enemy' && a.hp > 0).sort((a, b) => a.hp - b.hp || a.id.localeCompare(b.id));
-    const target = enemies[0];
-    if (!target) return { actorId: actor.id, type: 'wait' };
     const danger = new Set([...(session.map.hazardTiles ?? []), ...(session.map.nextRoundHazardTiles ?? []), ...(session.bossStrike?.tiles ?? [])]);
     const legal = (action: TowerAction) => engine.applyAction(structuredClone({ ...session, log: [], vfx: [] }), floor, action, () => .5).applied;
+    const goal = floor.objective === 'reach-tile' ? floor.goalTile : undefined;
+    if (goal !== undefined) {
+        // Cross to the exit even after all guards have fallen. A fighter who
+        // arrives early holds the sealed exit while their allies cover them.
+        if (actor.pos === goal) return { actorId: actor.id, type: 'wait' };
+        const covered = session.actors.some(a => a.side === 'squad' && a.hp > 0 && a.pos === goal);
+        if (!covered) {
+            const tile = engine.nextStepToward(session, actor.pos, goal, actor.id);
+            const move: TowerAction = { actorId: actor.id, type: 'move', tile };
+            if (tile !== actor.pos && (!cautious || !danger.has(tile)) && legal(move)) return move;
+        }
+    }
+    const target = goal === undefined ? enemies[0] : enemies.find(a => a.pos === goal) ?? enemies[0];
+    if (!target) return { actorId: actor.id, type: 'wait' };
     const vacant = (tile: number) => !session.map.blockedTiles.includes(tile) && !session.actors.some(a => a.hp > 0 && a.id !== actor.id && a.pos === tile);
     if (cautious && danger.has(actor.pos)) {
         const queue = [{ tile: actor.pos, first: actor.pos, depth: 0 }], visited = new Set([actor.pos]);

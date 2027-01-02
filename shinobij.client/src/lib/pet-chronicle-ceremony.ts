@@ -63,7 +63,7 @@ export function petChronicleCeremonyFromSettlement(
                 petId,
                 petName,
                 element: typeof candidate.element === "string" ? candidate.element : "",
-                wins: Math.max(0, Math.floor(Number(candidate.wins) || 0)),
+                wins: Number.isSafeInteger(candidate.wins) ? Math.max(0, Number(candidate.wins)) : 0,
             }];
         })
         : [];
@@ -99,7 +99,7 @@ export function petChronicleProgressFromSettlement(
             wins,
             threshold,
             deedRecorded: candidate.deedRecorded === true,
-            cardPressed: candidate.cardPressed === true,
+            cardPressed: candidate.deedRecorded === true && candidate.cardPressed === true && wins >= threshold,
         }];
     });
     const unique = [...new Map(entries.map((entry) => [`${entry.sourceReceipt}\0${entry.petId}`, entry])).values()];
@@ -143,18 +143,20 @@ export function petChronicleCeremonyCopy(receipt: PetChronicleCeremonyReceipt): 
     recordLine: string;
     announcement: string;
 } {
-    const names = [...new Set(receipt.witnesses.map((witness) => witness.petName))];
-    const petNames = joinNames(names);
-    const highestWinCount = Math.max(0, ...receipt.witnesses.map((witness) => witness.wins));
-    const cardNames = receipt.cardIds.map((id) => getChronicleCard(id)?.name ?? id);
-    const cards = joinNames(cardNames);
-    const witnessedDeed = highestWinCount > 0
-        ? `${petNames} stood beside you through ${highestWinCount} hard-won arena victories.`
-        : `${petNames} carried the memory of this arena deed.`;
-    const recordLine = receipt.grantedCardIds.length
-        ? `The deed was witnessed by your companion and recorded by Ihara. ${cards} ${cardNames.length === 1 ? "is" : "are"} now in your Card Hall collection.`
-        : "The deed was witnessed by your companion and recorded by Ihara. Its Chronicle card will be pressed when your Card Hall record is open.";
-    const title = receipt.witnesses.length === 1 ? "A Living Witness Rises" : "Living Witnesses Rise";
+    const byWins = new Map<number, string[]>();
+    for (const witness of receipt.witnesses) {
+        const names = byWins.get(witness.wins) ?? [];
+        names.push(witness.petName);
+        byWins.set(witness.wins, names);
+    }
+    const witnessedDeed = [...byWins].map(([wins, names]) => wins > 0
+        ? `${joinNames(names)} stood beside you through ${wins} hard-won arena ${wins === 1 ? "victory" : "victories"}.`
+        : `${joinNames(names)} carried the memory of this arena deed.`).join(" ") || "Your companion carried the memory of this arena deed.";
+    const cardNames = receipt.grantedCardIds.map(id => getChronicleCard(id)?.name ?? id);
+    const recordLine = cardNames.length
+        ? `The deed was witnessed by your companion and recorded by Ihara. ${joinNames(cardNames)} ${cardNames.length === 1 ? "is" : "are"} now in your Card Hall collection.`
+        : "The deed was witnessed by your companion and recorded by Ihara. Any missing card will be pressed when your Card Hall record is open.";
+    const title = receipt.witnesses.length > 1 ? "Living Witnesses Rise" : "A Living Witness Rises";
     return {
         title,
         witnessLine: witnessedDeed,

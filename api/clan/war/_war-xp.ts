@@ -1,7 +1,5 @@
 /*
- * Clan XP on war settle — shared by both war-ending endpoints
- * (api/clan/war/report.ts's two-phase report + api/clan/war/tilecards.ts's
- * card-clash finalize), which both settle a war through applyFinalResult.
+ * Clan XP on war settlement, shared by battle services and dispute resolution.
  *
  * A finished war feeds the winner + loser CLAN records XP toward hall-tier
  * growth (the leveling faucet). This is separate from the per-player Clan-Point
@@ -25,21 +23,26 @@ const WAR_XP_RECEIPT_TTL = 60 * 24 * 60 * 60;
 
 // Credit a single clan's record. Member-scaled (10–15 members = 1.0×; small
 // clans dampened, capped at 1.0×) so a tiny clan can't rush hall tiers.
-// Idempotent via a per-clan NX receipt so a re-report / concurrent finalize
-// can't double-credit.
+// Commit both rows together. An interrupted credit must not strand a receipt
+// that prevents the clan from receiving its XP on a later attempt.
 async function creditWarClanXp(clanName: string, warId: string, amount: number): Promise<void> {
     const slug = clanBareSlug(clanName);
     if (!slug) return;
     const clanKey = clanRecordKey(clanName);
     const receiptKey = `clan-war-xp:${warId}:${slug}`;
     await withKvLock(clanKey, async () => {
-        const claimed = await kv.set(receiptKey, '1', { nx: true, ex: WAR_XP_RECEIPT_TTL });
-        if (claimed !== 'OK') return; // already credited for this war
-        const rec = await kv.get<Record<string, unknown>>(clanKey);
-        if (!rec || isNpcClanRecord(rec)) return; // a Cinderhold clan earns no XP
-        const memberCount = Array.isArray(rec.members) ? (rec.members as unknown[]).length : 0;
-        const leveled = addClanXpServer(Number(rec.xp ?? 0) || 0, Number(rec.level ?? 1) || 1, scaledClanXp(amount, memberCount), rec.hallTier);
-        await kv.set(clanKey, { ...rec, xp: leveled.xp, level: leveled.level, hallTier: leveled.hallTier });
+        for (let attempt = 0; attempt < 3; attempt++) {
+            if (await kv.get(receiptKey) !== null) return;
+            const rec = await kv.get<Record<string, unknown>>(clanKey);
+            if (!rec || isNpcClanRecord(rec)) return;
+            const memberCount = Array.isArray(rec.members) ? rec.members.length : 0;
+            const leveled = addClanXpServer(Number(rec.xp ?? 0) || 0, Number(rec.level ?? 1) || 1, scaledClanXp(amount, memberCount), rec.hallTier);
+            if (await kv.compareSetMany?.([
+                { op: 'cas', key: clanKey, expected: rec, value: { ...rec, xp: leveled.xp, level: leveled.level, hallTier: leveled.hallTier } },
+                { op: 'cas', key: receiptKey, expected: null, value: '1', ex: WAR_XP_RECEIPT_TTL },
+            ])) return;
+        }
+        throw new Error('Clan changed while crediting war XP. Retry the award.');
     }, { failClosed: true });
 }
 

@@ -1,22 +1,10 @@
 /**
- * Hollow Gate — run economy helpers (loot snapshot, death claw-back, shard
- * drops). Pure functions, no React/App coupling, so they're unit-testable and
- * keep this logic out of App.tsx (which is at its line-budget ceiling).
- *
- * Death model (per docs/hollow-gate-loop.md): a run death forfeits the entry
- * Key but the player KEEPS 50% of the currencies earned this run (and all XP,
- * pets, and unique items). Rather than tally every reward grant, we snapshot
- * the clawback-eligible currencies at run entry (`entryCurrencies`) and, on
- * death, claw back 50% of the net gain since entry. The shrine is nav-locked
- * (see lib/screen-guards), so between entry and death the only currency changes
- * are the dungeon's own — making `current − entry` exactly the run's haul.
+ * Local Hollow Gate loot estimates and shard previews. Ledger reconciliation
+ * at settlement belongs to the server. Only these currencies can be lost.
  */
 import type { Character, HollowGateShrineRun } from "../types/character";
+import { attunementLootRetention } from "./hollow-gate-attunement";
 
-// Currencies subject to the 50% death claw-back. XP, pets, and unique items are
-// intentionally excluded (kept in full). Honor Seals are listed for
-// completeness — they're only granted by the F5 boss, which leads to extraction
-// (not a mid-run death), so in practice they're rarely at risk.
 export const HOLLOW_GATE_CLAWBACK_KEYS = [
     "ryo",
     "auraDust",
@@ -48,46 +36,54 @@ export function snapshotHollowGateCurrencies(character: Character): HollowGateCu
 }
 
 /**
- * Apply the death claw-back: return a copy of `character` with 50% of each
- * currency earned during this run removed. "Earned" = current balance minus the
- * run's entry snapshot (floored at 0), so spending currency mid-run can never
- * push the claw-back negative, and a balance can never drop below its entry
- * value. If the run has no snapshot (legacy in-progress runs saved before this
- * shipped), nothing is clawed back.
- *
- * NOT a security control — this is client-side pacing/fairness UX, so a tampered
- * client can skip it. The real anti-cheat boundary is the per-save currency
- * gain caps in api/save/[name].ts (hollowShards et al.), which hold server-side.
+ * A wallet-based estimate, never a settlement. The server floors the share
+ * KEPT and protects income from outside this run, including depth milestones.
+ * In-run spending can reduce the actual loss because the server also knows
+ * gross earnings since the last checkpoint. The player sees an upper bound.
  */
-export function clawBackHollowGateLoot(character: Character, run: HollowGateShrineRun, lostFraction = 0.5): Character {
-    const entry = run.entryCurrencies;
-    if (!entry) return character;
-    const frac = Math.max(0, Math.min(1, lostFraction));
-    const next: Record<string, unknown> = { ...(character as Record<string, unknown>) };
-    for (const key of HOLLOW_GATE_CLAWBACK_KEYS) {
-        const current = num(next[key]);
-        const earned = Math.max(0, current - num(entry[key]));
-        const lost = Math.floor(earned * frac);
-        if (lost > 0) next[key] = current - lost;
-    }
-    return next as unknown as Character;
-}
-
-/**
- * How many of this run's earned currencies would be lost on death right now.
- * Drives the death-screen "kept vs lost" summary and the Sanctify Loot preview.
- */
-export function hollowGateClawBackPreview(character: Character, run: HollowGateShrineRun): HollowGateCurrencySnapshot {
+export function hollowGateClawBackPreview(
+    character: Character, run: HollowGateShrineRun, retention = attunementLootRetention(character),
+): HollowGateCurrencySnapshot {
     const entry = run.entryCurrencies;
     const out: HollowGateCurrencySnapshot = {};
     if (!entry) return out;
     const c = character as Record<string, unknown>;
+    const credits = c.hollowGateExternalCredits as { runToken?: string; currencies?: HollowGateCurrencySnapshot } | undefined;
+    const protectedIncome = run.runToken && credits?.runToken === run.runToken ? credits.currencies : undefined;
+    const keep = Math.max(0, Math.min(1, retention));
     for (const key of HOLLOW_GATE_CLAWBACK_KEYS) {
-        const earned = Math.max(0, num(c[key]) - num(entry[key]));
-        const lost = Math.floor(earned * 0.5);
+        const gain = Math.max(0, Math.floor(num(c[key]) - num(entry[key]) - num(protectedIncome?.[key])));
+        const lost = gain - Math.floor(gain * keep);
         if (lost > 0) out[key] = lost;
     }
     return out;
+}
+
+/** Simulate the preview for local planning. Only the server changes a real wallet. */
+export function clawBackHollowGateLoot(character: Character, run: HollowGateShrineRun, lostFraction?: number): Character {
+    const loss = hollowGateClawBackPreview(character, run, lostFraction == null ? undefined : 1 - lostFraction);
+    const next = { ...character } as Record<string, unknown>;
+    for (const key of HOLLOW_GATE_CLAWBACK_KEYS) {
+        if (loss[key]) next[key] = num(next[key]) - loss[key];
+    }
+    return next as Character;
+}
+
+const RISK_NAMES: Record<HollowGateCurrencyKey, string> = {
+    ryo: "ryo", hollowShards: "Hollow Shards", fateShards: "Fate Shards", auraDust: "Aura Dust",
+    auraStones: "Aura Stones", boneCharms: "Bone Charms", honorSeals: "Honor Seals",
+};
+
+/** Keep the two most common drops first on the narrow resource bar. */
+export function hollowGateRiskLabels(loss: HollowGateCurrencySnapshot, format: (value: number) => string): string[] {
+    const labels: string[] = [];
+    for (const key of Object.keys(RISK_NAMES) as HollowGateCurrencyKey[]) {
+        const value = loss[key];
+        if (!value) continue;
+        const label = value === 1 ? RISK_NAMES[key].replace(/s$/, "") : RISK_NAMES[key];
+        labels.push(`${format(value)} ${label}`);
+    }
+    return labels;
 }
 
 /**

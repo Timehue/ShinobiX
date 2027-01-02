@@ -60,8 +60,10 @@ function liveSession() {
         log: [],
         status: "active",
         winner: null,
-        joined: { p1: true },
+        joined: { p1: true, p2: false },
         createdAt: Date.now(),
+        turnStartedAt: Date.now(),
+        lastMoveAt: Date.now(),
     };
 }
 
@@ -79,7 +81,12 @@ function sectorAttackChallenge() {
     };
 }
 
-type Harness = { joinCalls: () => string[]; deliverAttack: () => void; beats: () => number };
+type Harness = {
+    joinCalls: () => string[];
+    deliverAttack: () => void;
+    beats: () => number;
+    snapshot: () => ReturnType<typeof liveSession>;
+};
 
 /**
  * Layered ON TOP of installUiAuditRuntime, which already boots the app into an
@@ -89,7 +96,8 @@ type Harness = { joinCalls: () => string[]; deliverAttack: () => void; beats: ()
  */
 async function installRaidDelivery(page: Page): Promise<Harness> {
     let attackIncoming = false;
-    let challengeDelivered = false;
+    const challenge = sectorAttackChallenge();
+    let session = liveSession();
     const joinCalls: string[] = [];
     let beats = 0;
 
@@ -99,14 +107,11 @@ async function installRaidDelivery(page: Page): Promise<Harness> {
 
         if (path === "/api/player/heartbeat") {
             beats += 1;
-            // One-shot delivery, exactly as api/player/heartbeat.ts behaves: it
-            // reads the challenge inbox and clears it in the same beat.
-            const deliver = attackIncoming && !challengeDelivered;
-            if (deliver) challengeDelivered = true;
+            // The challenge stays in the inbox until the defender acknowledges it.
             return json(route, {
                 sectorMates: [],
                 allPlayers: [],
-                pendingChallenges: deliver ? [sectorAttackChallenge()] : [],
+                pendingChallenges: attackIncoming ? [challenge] : [],
                 pendingAttacker: null,
                 serverNow: Date.now(),
                 sector: 12,
@@ -114,12 +119,36 @@ async function installRaidDelivery(page: Page): Promise<Harness> {
             });
         }
 
-        if (path === "/api/pvp/session") return json(route, liveSession());
+        if (path === "/api/player/challenge" && request.method() === "DELETE") {
+            const body = request.postDataJSON();
+            if (body?.challengeId === challenge.id && body?.targetName === PLAYER && body?.fromName === RAIDER) {
+                attackIncoming = false;
+                return json(route, { ok: true });
+            }
+            return route.fallback();
+        }
+
+        if (path === "/api/pvp/session") return json(route, session);
 
         if (path === "/api/pvp/move") {
             const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
-            if (body.action === "join") joinCalls.push(String(body.role));
-            return json(route, { ...liveSession(), joined: { p1: true, p2: true } });
+            if (body.action === "join") {
+                joinCalls.push(String(body.role));
+                if (!session.joined.p2) {
+                    // The attacker has passed by the time the defender joins.
+                    session = {
+                        ...session, joined: { p1: true, p2: true }, stateRevision: 2,
+                        activePlayer: "p2", turnStartedAt: Date.now(), lastMoveAt: Date.now(),
+                    };
+                }
+            }
+            if (body.action === "wait" && session.activePlayer === "p2") {
+                session = {
+                    ...session, stateRevision: 3, round: 2,
+                    activePlayer: "p1", turnStartedAt: Date.now(), lastMoveAt: Date.now(),
+                };
+            }
+            return json(route, session);
         }
 
         return route.fallback();
@@ -129,10 +158,11 @@ async function installRaidDelivery(page: Page): Promise<Harness> {
         joinCalls: () => [...joinCalls],
         deliverAttack: () => { attackIncoming = true; },
         beats: () => beats,
+        snapshot: () => session,
     };
 }
 
-test("an incoming sector raid pulls the defender into the battle and joins it", async ({ page }) => {
+async function joinRaid(page: Page) {
     test.setTimeout(120_000);
     test.skip(test.info().project.name !== "chromium-desktop",
         "one deterministic Chromium pass is enough — this pins client routing, not layout");
@@ -159,4 +189,52 @@ test("an incoming sector raid pulls the defender into the battle and joins it", 
     // 2. The join handshake is what makes the fight rewardable at all — without
     //    it the server refuses both the payout and the AFK forfeit.
     await expect.poll(harness.joinCalls, { timeout: 30_000 }).toContain("p2");
+    return harness;
+}
+
+test("an incoming sector raid pulls the defender into the battle and joins it", async ({ page }) => {
+    await joinRaid(page);
+});
+
+test("the defender retries one turn until the server gives a definite answer", async ({ page }) => {
+    const harness = await joinRaid(page);
+    const moves: Record<string, unknown>[] = [];
+    await page.route("**/api/pvp/move", async (route) => {
+        const body = route.request().postDataJSON();
+        if (body?.action !== "wait") return route.fallback();
+        moves.push(body);
+        if (moves.length === 1) return json(route, { error: "Receipt delayed." }, 503);
+        if (moves.length === 2) return json(route, { error: "Try again shortly." }, 429);
+        if (moves.length <= 4) {
+            const session = harness.snapshot();
+            return json(route, {
+                ...session,
+                rejected: {
+                    applied: false,
+                    reason: moves.length === 3 ? "" : "The defender can choose again.",
+                    activePlayer: session.activePlayer,
+                    serverRound: session.round,
+                },
+            });
+        }
+        return route.fallback();
+    });
+
+    const wait = page.getByRole("button", { name: /Wait End turn/i });
+    for (const warning of ["Receipt delayed.", "Try again shortly.", "invalid session", "The defender can choose again."]) {
+        await wait.click();
+        await expect(page.locator("body")).toContainText(warning);
+        await expect(wait).toBeEnabled();
+    }
+    await wait.click();
+    await expect(wait).toBeDisabled();
+    await expect(page.locator("body")).not.toContainText("The defender can choose again.");
+    expect(moves).toHaveLength(5);
+    for (const move of moves) {
+        expect(move).toMatchObject({ battleId: BATTLE_ID, role: "p2", expectedRevision: 2 });
+        expect(move.moveToken).toEqual(expect.any(String));
+        expect(move.moveToken).toBeTruthy();
+    }
+    expect(new Set(moves.slice(0, 4).map(move => move.moveToken)).size).toBe(1);
+    expect(moves[4]?.moveToken).not.toBe(moves[0]?.moveToken);
 });

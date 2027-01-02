@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ITEM_CATALOG } from '../api/pvp/_item-catalog.js';
 import { applyInventorySale, unitSaleValue } from '../api/inventory/_sale.js';
 import type { SettlementItem } from '../api/shop/_catalog.js';
-import { saleCostBasis, shopPriceScale, withShopPrice } from './shop-pricing.js';
+import { saleCostBasis, shopItemCurrency, shopPriceScale, withShopPrice } from './shop-pricing.js';
 
 /** The shelf as it stood before the 2026-10-27 price rise, from the shop screenshot that prompted it. */
 const OLD_GEAR_COSTS: Readonly<Record<string, number>> = {
@@ -16,6 +16,19 @@ const OLD_GEAR_COSTS: Readonly<Record<string, number>> = {
 };
 
 describe('shop price scale', () => {
+    it('uses a single currency for every item rarity and refuses unrecognized rarities', () => {
+        for (const rarity of ['common', 'uncommon', 'rare', 'epic']) assert.equal(shopItemCurrency(rarity), 'ryo');
+        for (const rarity of ['legendary', 'mythic']) assert.equal(shopItemCurrency(rarity), 'fateShards');
+        assert.equal(shopItemCurrency('unknown'), null);
+        for (const item of Object.values(ITEM_CATALOG)) {
+            if (item.cost <= 0) continue;
+            assert.ok(shopItemCurrency(item.rarity), item.id);
+            if (item.id.startsWith('schematic-') && item.rarity === 'legendary') {
+                assert.equal(shopItemCurrency(item.rarity), 'fateShards');
+            }
+        }
+    });
+
     it('prices every armor piece and basic gathering tool at exactly 75x its old cost', () => {
         assert.equal(shopPriceScale({ id: 'cloth-hood', slot: 'head', rarity: 'common', cost: 120 }), 75);
         for (const [id, old] of Object.entries(OLD_GEAR_COSTS)) {

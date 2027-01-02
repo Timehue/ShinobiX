@@ -61,6 +61,9 @@ test('World Bosses restores a bundled portrait when custom artwork fails to load
     const portrait = '/test-missing-boss.webp';
     save.creatorAis = [{ id: bossId, name: 'Test Guardian', image: portrait }];
     const runtime = await installUiAuditRuntime(page, save);
+    await page.route('**/api/weekly-boss', route => route.fulfill({
+        json: { boss: { weekKey: '2026-W52', aiId: bossId, startedAt: Date.now() - 1000, damageByPlayer: {} } },
+    }));
     await page.route('**/api/game-state*', route => route.fulfill({
         json: { villageStates: {}, arenaActiveFights: [], weeklyBossAiId: bossId },
     }));
@@ -118,9 +121,10 @@ test('field artwork requests only the responsive images needed by its layout', a
 const portraitIds = ['profession:elder-portrait', 'profession:portrait-petTamer', 'profession:portrait-healer', 'profession:portrait-vanguard'];
 
 async function expectUncropped(images: Locator) {
-    await expect.poll(() => images.evaluateAll(nodes => nodes.every(node => {
+    await expect.poll(() => images.evaluateAll(nodes => nodes.length > 0 && nodes.every(node => {
         const image = node as HTMLImageElement;
-        return image.complete && image.naturalWidth === 600;
+        return image.complete && image.naturalWidth === 600 && image.clientWidth > 0 && image.clientHeight > 0
+            && getComputedStyle(image).objectFit === 'contain';
     }))).toBe(true);
     const frames = await images.evaluateAll(nodes => nodes.map(node => {
         const image = node as HTMLImageElement, style = getComputedStyle(image);
@@ -151,7 +155,7 @@ for (const effects of ['full', 'lite'] as const) {
             await page.addInitScript(mode => localStorage.setItem('liteFx.v1', mode), effects === 'lite' ? '1' : '0');
             const save = uiAuditSave();
             save.character = { ...save.character, profession: undefined };
-            await installUiAuditRuntime(page, save);
+            const runtime = await installUiAuditRuntime(page, save);
             const errors: string[] = [];
             page.on('pageerror', error => errors.push(error.message));
             if (shape !== 'fallback') {
@@ -161,7 +165,7 @@ for (const effects of ['full', 'lite'] as const) {
                 await page.route('**/api/img?*', route => route.fulfill({ contentType: 'image/svg+xml', body:
                     `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${shape === '2:3' ? 900 : 800}"><rect width="600" height="900" fill="#203c59"/><circle cx="300" cy="145" r="90" fill="#cfa67a"/><circle cx="270" cy="140" r="8"/><circle cx="330" cy="140" r="8"/><rect x="150" y="250" width="300" height="400" rx="60" fill="#b16636"/><g fill="white" font-family="sans-serif" font-size="38" text-anchor="middle"><text x="300" y="50">TOP / HEAD</text><text x="300" y="430">TORSO</text><text x="300" y="760">LOWER BODY</text></g></svg>` }));
             }
-            await page.goto('/#/missions');
+            await expectUiAuditBoot(page, runtime, 'missions');
             if (effects === 'lite') await expect(page.locator('html')).toHaveClass(/lite-fx/);
             else await expect(page.locator('html')).not.toHaveClass(/lite-fx/);
             const expectedAnimation = effects === 'lite' ? 'none' : 'pp-kenburns';

@@ -466,6 +466,7 @@ function isCurrentWeeklyBossRun(params: {
         && run.bossStartedAt === boss.startedAt
         && !run.settledAt
         && session.runtime === 'solo-pve'
+        && session.sessionId === activeRunId
         && session.ownerSlug === playerName
         && session.encounter.kind === 'weekly-boss'
         && session.encounter.bindingId === run.runId
@@ -822,16 +823,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 });
             }
             const requestedWeekKey = typeof req.query.weekKey === 'string' ? req.query.weekKey : '';
+            const actorName = identity.admin ? WEEKLY_BOSS_ADMIN_ACTOR : identity.name;
+            const recovery = await probeWeeklyBossRecovery(actorName, boss);
+            // A reload can lose the run id between recording the score and
+            // saving the player. Only that finished run survives the deadline.
+            const closed = boss.rewardsDistributed || Date.now() >= (boss.expiresAt ?? boss.startedAt + WEEKLY_BOSS_LIFETIME_MS);
             if ((requestedWeekKey && requestedWeekKey !== boss.weekKey)
-                || boss.rewardsDistributed
-                || Date.now() >= boss.expiresAt) {
+                || (closed && (recovery?.state !== 'ready' || recovery.session.status !== 'done'
+                    || !recovery.session.terminalEvidence || !Number.isFinite(boss.bankedRunDamage?.[recovery.runId])))) {
                 return res.status(409).json({
-                    error: 'That Weekly Boss fight is no longer recoverable.',
+                    error: closed ? 'No interrupted Weekly Boss result is available.' : 'That Weekly Boss fight is no longer recoverable.',
                     code: 'weekly-boss-recovery-stale',
                 });
             }
-            const actorName = identity.admin ? WEEKLY_BOSS_ADMIN_ACTOR : identity.name;
-            const recovery = await probeWeeklyBossRecovery(actorName, boss);
             if (!recovery) {
                 return res.status(404).json({
                     error: 'No interrupted Weekly Boss fight is available.',
@@ -997,11 +1001,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!boss) return res.status(409).json({ error: 'No boss is currently spawned. An admin needs to hit "Spawn Now" in the admin panel.' });
             if (weekKey && weekKey !== boss.weekKey) return res.status(409).json({ error: 'Stale week: the boss has reset.' });
 
-            // Auto-despawn + distribute. Any POST after the 72-hour mark
-            // triggers reward distribution before refusing further input.
-            if (Date.now() >= boss.expiresAt) {
+            // Closing freezes new contributions. The player may still read a paid
+            // summary or finish a save for damage already banked under the boss lock.
+            if (Date.now() >= boss.expiresAt || boss.rewardsDistributed) {
+                const spawn = weeklyBossSpawnIdentity(boss);
                 boss = await distributeRewardsIfExpired(boss);
-                return res.status(409).json({ error: 'Boss despawned. Rewards have been distributed.', boss });
+                if (weeklyBossSpawnIdentity(boss) !== spawn) {
+                    return res.status(409).json({ error: 'The Weekly Boss has changed.', boss: publicWeeklyBossState(boss) });
+                }
+                if (kind !== 'logFight' && !(kind === 'claim' && boss.rewardsDistributed)) {
+                    return res.status(409).json({
+                        error: boss.rewardsDistributed ? 'Boss despawned. Rewards have been distributed.' : 'Boss despawned. Rewards are still being delivered.',
+                        boss: publicWeeklyBossState(boss),
+                    });
+                }
             }
 
             const actorName = identity.admin ? WEEKLY_BOSS_ADMIN_ACTOR : identity.name;
@@ -1274,14 +1287,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
                 const result = await withKvLock(weeklyBossRunKey(runId), async () => {
                     const run = await kv.get<WeeklyBossAuthoritativeRun>(weeklyBossRunKey(runId));
-                    if (!run) return { status: 404 as const, body: { error: 'Weekly Boss run not found or expired.' } };
+                    if (!run || run.runId !== runId) return { status: 404 as const, body: { error: 'Weekly Boss run not found or expired.' } };
                     if (!identity.admin && run.playerName !== actorName) return { status: 403 as const, body: { error: 'That Weekly Boss run belongs to another player.' } };
                     if (run.settledAt) {
                         const current = await kv.get<WeeklyBossState>(WEEKLY_BOSS_STATE_KEY) ?? boss!;
                         const session = await readSoloPveSession(runId);
-                        const dealt = Math.max(0, Math.floor(Number(run.settledDamage ?? session?.terminalEvidence?.receipt?.rewards?.damage ?? current.bankedRunDamage?.[runId]) || 0));
+                        const sameBoss = current.weekKey === run.weekKey && current.aiId === run.aiId && current.startedAt === run.bossStartedAt;
+                        const receipt = session?.sessionId === runId && session.ownerSlug === run.playerName ? session.terminalEvidence?.receipt : undefined;
+                        const damage = run.settledDamage ?? receipt?.rewards?.damage ?? (sameBoss ? current.bankedRunDamage?.[runId] : undefined);
+                        const dealt = Math.max(0, Math.floor(Number(damage) || 0));
+                        const closed = !sameBoss || !!current.rewardsDistributed || Date.now() >= current.expiresAt;
                         const save = await kv.get<Record<string, unknown>>(`save:${run.playerName}`);
-                        return { status: 200 as const, body: { ok: true, alreadySettled: true, boss: publicWeeklyBossState(current), dealt, attemptsUsed: current.attemptsByPlayer?.[run.playerName] ?? 0,
+                        return { status: 200 as const, body: { ok: true, runId, closed, alreadySettled: true, boss: publicWeeklyBossState(current), dealt, attemptsUsed: current.attemptsByPlayer?.[run.playerName] ?? 0,
                             ...(save?.character ? { character: save.character, _saveVersion: save._saveVersion } : {}),
                         } };
                     }
@@ -1303,14 +1320,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     }
                     const logged = validation.damage;
                     const banked = await withKvLock(WEEKLY_BOSS_STATE_KEY, async () => {
-                        const fresh = await kv.get<WeeklyBossState>(WEEKLY_BOSS_STATE_KEY) ?? boss!;
-                        if (fresh.weekKey !== run.weekKey || fresh.startedAt !== run.bossStartedAt) return null;
-                        if (fresh.rewardsDistributed || Date.now() >= fresh.expiresAt) return null;
+                        const fresh = await kv.get<WeeklyBossState>(WEEKLY_BOSS_STATE_KEY);
+                        if (!fresh || fresh.weekKey !== run.weekKey || fresh.aiId !== run.aiId || fresh.startedAt !== run.bossStartedAt) return null;
+                        if ((fresh.rewardsDistributed || Date.now() >= fresh.expiresAt) && !Number.isFinite(fresh.bankedRunDamage?.[runId])) {
+                            return { expired: true, boss: fresh };
+                        }
                         const applied = applyWeeklyBossRunDamageReceipt(fresh, runId, run.playerName, logged);
                         if (!applied.replayed) await kv.set(WEEKLY_BOSS_STATE_KEY, applied.boss);
                         return applied;
                     }, { failClosed: true });
-                    if (!banked) return { status: 409 as const, body: { error: 'Boss despawned or reset before settlement.' } };
+                    if (!banked) return { status: 409 as const, body: { error: 'Boss despawned or reset before settlement.', boss: publicWeeklyBossState(boss) } };
+                    if ('expired' in banked) return { status: 409 as const, body: {
+                        error: 'The Weekly Boss event ended before this score was recorded.',
+                        code: 'weekly-boss-score-expired', runId, boss: publicWeeklyBossState(banked.boss),
+                    } };
                     const settlementId = `weeklyboss-${runId}`.slice(0, 80);
                     const fingerprint = `${run.weekKey}:${run.aiId}:${run.bossStartedAt}`;
                     // The attempt's HP lands ONCE across this settle and the
@@ -1358,6 +1381,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     }, { failClosed: true }).catch(() => undefined);
                     return { status: 200 as const, body: {
                         ok: true,
+                        runId,
+                        closed: !!banked.boss.rewardsDistributed || Date.now() >= banked.boss.expiresAt,
                         boss: publicWeeklyBossState(banked.boss),
                         dealt: banked.damage,
                         alreadySettled: banked.replayed && usage.value.replayed,
@@ -1379,7 +1404,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 const entry = (boss.distributionSummary ?? []).find(e => e.name === actorName);
                 if (!entry) return res.status(403).json({ error: 'You did not damage this boss.' });
-                return res.status(200).json({ boss, reward: entry, note: 'Rewards were already credited to your save.' });
+                return res.status(200).json({ boss: publicWeeklyBossState(boss), reward: entry, note: 'Rewards were already credited to your save.' });
             }
 
             return res.status(400).json({ error: 'Unknown kind.' });

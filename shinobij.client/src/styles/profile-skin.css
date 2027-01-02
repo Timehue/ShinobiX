@@ -1014,8 +1014,24 @@
     grid-column: 1 / -1;
     margin: 0 !important;
 }
-.profile-page-card .profile-dossier-legacy-hide {
-    display: none !important;
+.profile-dossier-aura .aura-sphere-inline-button[aria-describedby] {
+    display: block;
+    height: auto;
+    white-space: normal;
+}
+@media (min-width: 1181px) {
+    .profile-dossier-aura .aura-sphere-inline-button[aria-describedby] {
+        max-width: 240px;
+    }
+}
+.profile-dossier-aura #profile-aura-change {
+    display: block;
+    margin-top: 4px;
+    font: 600 13px/1.25 "Source Sans 3", sans-serif;
+    text-transform: none;
+    text-wrap: balance;
+    letter-spacing: normal;
+    color: #ffdf9b;
 }
 .profile-page-card .profile-title-manager {
     padding: 0 !important;

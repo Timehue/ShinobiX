@@ -6,7 +6,7 @@ import { sealEraChapter } from '../lib/era-journeys';
 import './world-era-chapter.css';
 
 type WorldEraChapterProps = {
-    eraId: string; playerName: string; progress?: EraChapterProgress; canMutate: boolean;
+    eraId: string; playerName: string; progress?: EraChapterProgress; recordUnavailable?: boolean; canMutate: boolean;
     setScreen: (screen: Screen) => void; onVersionedCharacter: (character: Character, version?: number) => boolean;
     onProgress: (progress: EraChapterProgress) => void;
 };
@@ -15,7 +15,7 @@ export function WorldEraChapter(props: WorldEraChapterProps) {
     return <PersonalEraChapter key={JSON.stringify([props.playerName, props.eraId])} {...props} />;
 }
 
-function PersonalEraChapter({ eraId, playerName, progress, canMutate, setScreen, onVersionedCharacter, onProgress }: WorldEraChapterProps) {
+function PersonalEraChapter({ eraId, playerName, progress, recordUnavailable, canMutate, setScreen, onVersionedCharacter, onProgress }: WorldEraChapterProps) {
     const chapter = ERA_CHAPTERS.find(item => item.eraId === eraId);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -48,7 +48,7 @@ function PersonalEraChapter({ eraId, playerName, progress, canMutate, setScreen,
             <strong>{stage.done ? '✓ ' : index === progress.campaign!.stageIndex && route ? 'Current: ' : ''}{stage.name}</strong>
             <ul>{stage.objectives.map(objective => <li key={objective.id}>{objective.label}: {objective.required}<small>{objective.hint}</small></li>)}</ul>
         </li>)}</ol>}
-        {!progress ? <p role="status">Loading your record…</p> : !progress.available && !progress.completedAt ? <p>{progress.blockedReason ?? 'The community must open this age before you can begin its investigation.'}</p> : progress.completedAt ? <div className="era-chapter-sealed"><span>✓ Account recorded · {new Date(progress.completedAt).toLocaleDateString()}</span><button type="button" onClick={() => setScreen('profile')}>Wear your title →</button></div> : !route ? <>
+        {!progress ? <p role="status">{recordUnavailable ? 'Your record is unavailable. Retry at the top of the Hall.' : 'Loading your record…'}</p> : !progress.available && !progress.completedAt ? <p>{progress.blockedReason ?? 'The community must open this age before you can begin its investigation.'}</p> : progress.completedAt ? <div className="era-chapter-sealed"><span>✓ Account recorded · {new Date(progress.completedAt).toLocaleDateString()}</span><button type="button" onClick={() => setScreen('profile')}>Wear your title →</button></div> : !route ? <>
             <p>{progress.historicalRouteId ? 'Continue with your recorded perspective. Every campaign stage requires new victories and examinations.' : progress.campaign ? 'Choose a narrative perspective. Both require every campaign stage. Only new qualified victories count after acceptance.' : 'Choose one route. Evidence counts from the moment you accept it.'}</p>
             <div className="era-chapter-routes">{chapter.routes.filter(choice => !progress.historicalRouteId || choice.id === progress.historicalRouteId).map(choice => <div key={choice.id}>
                 <strong>{choice.name}</strong><p>{choice.briefing}</p>

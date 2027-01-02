@@ -194,8 +194,8 @@ describe("Tower narrow combat composition", () => {
     it("announces authoritative phase and log updates without changing layout", () => {
         assert.match(source, /<ShinobiCombatShell[\s\S]*?mode="tactical"[\s\S]*?className=\{`screen-battleTowerFight pvp-battle-layout tower-tactical-combat\$\{variant === "team-pvp" \? " tower-team-pvp-fight" : session\.partySize > 1 \? " tower-party-pve-fight" : ""\}`\}/,
             "Tower must preserve the shared shell and distinct authoritative PvP/party MPvE variants");
-        assert.match(source, /triggeredCount > triggeredCountRef\.current/);
-        assert.match(source, /setPhaseBanner\(buildTowerPhaseBanner\(/);
+        assert.match(source, /session\.runId === previous\.run && triggeredCount > previous\.count/);
+        assert.match(source, /setAnnouncedPhase\(phaseKey\);[\s\S]*?announcedPhase === phaseKey && !transforming && !showIntro\s*\? buildTowerPhaseBanner\(session, bossActor,/);
         assert.match(source, /className="spire-phase-banner tower-phase-banner"[\s\S]*?role="status"[\s\S]*?aria-live="polite"[\s\S]*?aria-atomic="true"/);
         assert.equal((source.match(/<PlainCombatBattleLog/g) ?? []).length, 2,
             "desktop and compact Tower layouts must share the structured battle log");

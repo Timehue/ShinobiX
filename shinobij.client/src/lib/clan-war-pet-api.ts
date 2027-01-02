@@ -10,6 +10,7 @@
  * with the client mirror: there is no second engine left to keep in sync.)
  */
 
+import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
 import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract";
 import { clanWarPlayerKey } from "../../../shared/clan-war-campaign";
@@ -35,7 +36,22 @@ export type ClanWarPetSession = {
     updatedAt: number;
 };
 
-type PetResponse = { session?: ClanWarPetSession; error?: string; warEnded?: boolean };
+type PetResponse = {
+    session?: ClanWarPetSession; error?: string; warEnded?: boolean;
+    character?: Character; _saveVersion?: number;
+};
+
+function confirmedPetSession(session: ClanWarPetSession | undefined, order: Record<string, unknown>) {
+    if (!session || session.warId !== order.warId || session.challengeId !== order.challengeId
+        || !Number.isSafeInteger(session.seed) || (session.mode !== "pet1v1" && session.mode !== "pet2v2")) return false;
+    const capacity = session.mode === "pet2v2" ? 2 : 1;
+    const team = (side: ClanWarPetFighter[]) => Array.isArray(side) && side.length <= capacity
+        && side.every(fighter => typeof fighter?.name === "string" && fighter.name.trim() && typeof fighter.pet?.name === "string");
+    if (!team(session.from) || !team(session.to)) return false;
+    if (session.status === "awaiting-pets") return true; // the rival roster is hidden
+    return session.status === "done" && session.from.length === capacity && session.to.length === capacity
+        && (session.winner === "draw" || session.winner === "from-wins" || session.winner === "to-wins");
+}
 
 async function post(body: Record<string, unknown>): Promise<PetResponse> {
     const r = await fetch("/api/clan/war/pet", {
@@ -47,7 +63,10 @@ async function post(body: Record<string, unknown>): Promise<PetResponse> {
     const data = await r.json().catch(() => ({})) as PetResponse;
     if (!r.ok) {
         if (body.action === "state" && r.status === 404) return {};
-        throw new Error(data.error ?? "Your clan war pet duel could not be confirmed. Please retry.");
+        throw new Error(data?.error ?? "Your clan war pet duel could not be confirmed. Please retry.");
+    }
+    if (!confirmedPetSession(data?.session, body)) {
+        throw new Error("This clan pet duel could not be confirmed. Reopen the battle to check your team.");
     }
     return data;
 }

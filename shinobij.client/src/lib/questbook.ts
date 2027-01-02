@@ -4,10 +4,9 @@
  * advance / claim are all recomputed there). Same mirror pattern as the wanderer
  * quest catalog + mercenaries. Keep QUEST_BOOK in sync with the server module.
  *
- * QUEST_BOSSES is the client-only bestiary: it maps a stage's bossId to the data
- * <WorldMap> needs to build + scale the foe AI (the server only tracks the counter,
- * not which foe — the same PvE trust model the shipped ambush/nemesis fights use).
+ * QUEST_BOSSES provides the display details for the selected enemy.
  */
+import { worldContextWinProofCount } from "../../../shared/world-ai-fight";
 import type { AiLoadoutId } from "../types/creator-ai";
 
 // Epic-questbook stages use the first four. `relicSurveyCount` is a WANDERER
@@ -189,16 +188,35 @@ export function metricLabel(metric: QuestMetric): string {
     }
 }
 
-/** Boss stages count only receipts bound to this quest/stage/baseline, just as
- * the server does. General lifetime wins must not light up a false claim. */
-export function questbookStageProgress(character: object, epic: { id: string; stage: number; baseline: number }, stage: QuestStage): number {
-    const fields = character as Record<string, unknown>;
-    if (stage.metric !== "totalAiKills" || !stage.bossId) return Math.max(0, (Number(fields[stage.metric]) || 0) - epic.baseline);
-    const wins = Array.isArray(fields.worldAiContextWins) ? fields.worldAiContextWins as Array<Record<string, unknown>> : [];
+type QuestProgress = { id: string; stage: number; baseline: number };
+
+/** The latest receipt identifies the attempt after a dropped report. Once
+ * identified, include its earlier waves, even those before the pending fight. */
+export function questbookBossWins(character: object, epic: QuestProgress, since = 0): number {
+    const rows = (character as Record<string, unknown>).worldAiContextWins;
+    if (!Array.isArray(rows)) return 0;
     const prefix = `${epic.id}:${epic.stage}:${epic.baseline}:`;
-    return new Set(wins.filter(win => win.kind === "questbook-boss" && win.sourceId === epic.id
-        && Number(win.stage) === epic.stage && typeof win.sealVersion === "string" && win.sealVersion.startsWith(prefix)
-        && typeof win.proofId === "string" && win.proofId.length > 0).map(win => win.proofId)).size;
+    let sealVersion = "", latest = since;
+    for (const row of rows) {
+        if (row?.kind !== "questbook-boss" || row.sourceId !== epic.id
+            || (row.stage !== epic.stage && row.stage !== String(epic.stage))
+            || typeof row.sealVersion !== "string" || !row.sealVersion.startsWith(prefix)
+            || typeof row.proofId !== "string" || !row.proofId.trim()) continue;
+        const at = Number(row.at ?? 0);
+        if (Number.isFinite(at) && at >= latest) {
+            latest = at;
+            sealVersion = row.sealVersion;
+        }
+    }
+    return sealVersion ? worldContextWinProofCount(character, {
+        kind: "questbook-boss", sourceId: epic.id, stage: epic.stage, sealVersion,
+    }) : 0;
+}
+
+export function questbookStageProgress(character: object, epic: QuestProgress, stage: QuestStage): number {
+    if (stage.metric === "totalAiKills" && stage.bossId) return questbookBossWins(character, epic);
+    const fields = character as Record<string, unknown>;
+    return Math.max(0, (Number(fields[stage.metric]) || 0) - epic.baseline);
 }
 
 /** Choice-aware copy for the shared pursuit fight after the defector decision. */
@@ -249,12 +267,12 @@ export function rivalryEscalation(tier: number | null | undefined): { level: num
     return { level: Math.min(12, t * 2), stat: Math.min(8, t * 2) };
 }
 
-/** mm:ss left on a timed stage, or null if no deadline / already expired. */
+/** Round up while any time remains. Only an expired timer reads 0:00. */
 export function timeLeftLabel(deadline: number | null | undefined, now: number): string | null {
     if (!deadline) return null;
     const ms = deadline - now;
     if (ms <= 0) return "0:00";
-    const total = Math.floor(ms / 1000);
+    const total = Math.ceil(ms / 1000);
     const m = Math.floor(total / 60);
     const s = total % 60;
     return `${m}:${String(s).padStart(2, "0")}`;

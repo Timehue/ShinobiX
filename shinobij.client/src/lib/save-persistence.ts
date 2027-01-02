@@ -390,6 +390,7 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
                 if (!params.isCurrentSession(accountKey, epoch)) throw new Error("The active save account changed.");
                 const pending = registerUnresolvedPost(snapshot.name, accountKey, epoch, snapshot.revision, body);
                 const encoded = await encodeSaveRequestBody(pending.serializedBody);
+                if (!params.isCurrentSession(accountKey, epoch)) return;
                 const signal = requestSignal();
                 const response = await fetch(`/api/save/${encodeURIComponent(snapshot.name.toLowerCase())}`, {
                     method: "POST",
@@ -399,8 +400,9 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
                 });
                 if (!params.isCurrentSession(accountKey, epoch)) return;
                 if (response.status === 409) {
-                    authorityGeneration += 1;
                     const currencyAuthority = currencyAuthorityConflict(await readSaveError(await response.json().catch(() => null)));
+                    if (!params.isCurrentSession(accountKey, epoch)) return;
+                    authorityGeneration += 1;
                     try {
                         if (!currencyAuthority) params.captureConflict(snapshot.name, body);
                         const current = params.currentSnapshot();
@@ -416,6 +418,7 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
                 }
                 if (response.status === 429) {
                     const retryAfterMs = validRetryAfterMs((await readSaveError(await response.json().catch(() => null)))?.retryAfterMs);
+                    if (!params.isCurrentSession(accountKey, epoch)) return;
                     // A short hinted 429 (the save window from another tab, or a
                     // travel or reward write briefly holding the save lock) says when
                     // to come back, so it is not a failing save: keep the state dirty
@@ -449,8 +452,8 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
                     if (signal.aborted) throw error;
                     return null;
                 }));
-                noteSaveAccepted(accountKey, acknowledgement);
                 if (!params.isCurrentSession(accountKey, epoch)) return;
+                noteSaveAccepted(accountKey, acknowledgement);
                 params.latestVersion.current = adoptSaveVersion(params.latestVersion.current, acknowledgement?._saveVersion);
                 clearUnresolvedPost(pending);
                 if (params.latestVersion.current === acknowledgement._saveVersion) params.onAcknowledgedSnapshot?.(snapshot);
@@ -476,9 +479,11 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
 
     const persistRequired = async (prepare: () => RequiredSave<TPayload>) => {
         const queuedGeneration = authorityGeneration;
+        const queuedEpoch = params.currentSessionEpoch();
         return params.flight.runRequired(async () => {
         const wait = saveSlotWaitMs();
         if (wait > 0 && wait <= SAVE_MAX_PACING_WAIT_MS) await clock.sleep(wait);
+        if (queuedEpoch !== params.currentSessionEpoch()) throw new Error("The active save account changed before this write started.");
         if (queuedGeneration !== authorityGeneration) throw new SaveConflictError("This queued save was retired after authority changed. Your local draft remains protected.");
         const save = prepare();
         const accountKey = saveConflictAccountKey(save.name);
@@ -490,7 +495,13 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
             ? { ...save.payload, _baseSaveVersion: params.latestVersion.current }
             : save.payload;
         const pending = registerUnresolvedPost(save.name, accountKey, epoch, save.revision, body);
+        const checkSession = () => {
+            if (save.echoVersion && !params.isCurrentSession(accountKey, epoch)) {
+                throw new Error("The active save account changed before this write completed.");
+            }
+        };
         const encoded = await encodeSaveRequestBody(pending.serializedBody);
+        checkSession();
         const signal = requestSignal();
         const response = await fetch(`/api/save/${encodeURIComponent(save.name.toLowerCase())}`, {
             method: "POST",
@@ -500,12 +511,11 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
             body: encoded.body,
             signal,
         });
-        if (save.echoVersion && !params.isCurrentSession(accountKey, epoch)) {
-            throw new Error("The active save account changed before this write completed.");
-        }
+        checkSession();
         if (response.status === 409) {
-            authorityGeneration += 1;
             const currencyAuthority = currencyAuthorityConflict(await readSaveError(await response.json().catch(() => null)));
+            checkSession();
+            authorityGeneration += 1;
             try {
                 if (!currencyAuthority) params.captureConflict(save.name, body);
                 if (!save.echoVersion) throw new Error("The target save changed before this update could be applied.");
@@ -524,20 +534,19 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
         }
         if (response.status === 429) {
             const rejection = await readSaveError(await response.json().catch(() => null));
+            checkSession();
             const error = new SaveRateLimitError(rejection?.retryAfterMs);
             noteSaveThrottled(accountKey, error.retryAfterMs);
             throw error;
         }
         if (response.status === 422 || response.status === 426) {
             const rejection = await readSaveError(await response.json().catch(() => null));
+            checkSession();
             if (response.status === 426) requireRefresh();
             throw new Error(typeof rejection?.error === "string" ? rejection.error
                 : response.status === 426 ? SAVE_REFRESH_REQUIRED_MESSAGE : `Server returned ${response.status}`);
         }
         if (!response.ok) throw new Error(`Server returned ${response.status}`);
-        if (save.echoVersion && !params.isCurrentSession(accountKey, epoch)) {
-            throw new Error("The active save account changed before this write completed.");
-        }
         const raw: unknown = await response.json().catch((error: unknown) => {
             if (signal.aborted) throw error;
             return null;
@@ -552,10 +561,8 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
             if (params.isCurrentSession(accountKey, epoch)) params.dirty.current = true;
             throw error;
         }
+        checkSession();
         noteSaveAccepted(accountKey, acknowledgement);
-        if (save.echoVersion && !params.isCurrentSession(accountKey, epoch)) {
-            throw new Error("The active save account changed before this write completed.");
-        }
         if (!save.echoVersion) { clearUnresolvedPost(pending); return acknowledgement; }
         if (!acknowledgement) throw new Error("Save acknowledgement could not be confirmed.");
         clearUnresolvedPost(pending);
@@ -574,15 +581,24 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
     // Exclusive work (restoring a protected draft) POSTs its own save, so it
     // waits for the window too, and — since its acknowledgement isn't read here —
     // holds the next save back a full window after it.
-    const runExclusive = <T>(work: () => Promise<T>) => params.flight.runRequired(async () => {
-        const wait = saveSlotWaitMs();
-        if (wait > 0 && wait <= SAVE_MAX_PACING_WAIT_MS) await clock.sleep(wait);
-        authorityGeneration += 1;
-        try { return await work(); } finally {
+    const runExclusive = <T>(work: () => Promise<T>) => {
+        const epoch = params.currentSessionEpoch();
+        return params.flight.runRequired(async () => {
+            const wait = saveSlotWaitMs();
+            if (epoch === params.currentSessionEpoch() && wait > 0 && wait <= SAVE_MAX_PACING_WAIT_MS) await clock.sleep(wait);
+            if (epoch !== params.currentSessionEpoch()) {
+                throw new Error("The active account changed. The local draft remains protected.");
+            }
             authorityGeneration += 1;
-            if (pacing.accountKey) pushSlot(pacing.accountKey, clock.now() + EXCLUSIVE_SAVE_SPACING_MS);
-        }
-    });
+            try { return await work(); } finally {
+                // Do not retire saves queued by a new login during this restore.
+                if (epoch === params.currentSessionEpoch()) {
+                    authorityGeneration += 1;
+                    if (pacing.accountKey) pushSlot(pacing.accountKey, clock.now() + EXCLUSIVE_SAVE_SPACING_MS);
+                }
+            }
+        });
+    };
 
     /** Synchronously retires captured/queued writes when authority changes elsewhere. */
     const invalidateAuthority = () => { authorityGeneration += 1; };

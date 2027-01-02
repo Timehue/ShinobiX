@@ -62,7 +62,8 @@ export function castAt(grip: Hand, x: number, y: number, site: Pick<FishingTackl
     };
 }
 
-const lastCast = new WeakMap<SVGSVGElement, number>();
+type PaintedCast = { frame: number; bank: number; water: number; x: number; y: number; gripX: number; gripY: number };
+const lastCast = new WeakMap<SVGSVGElement, PaintedCast>();
 export function paintFishingTackle(node: SVGSVGElement, site: FishingTackle | undefined, atBank: boolean,
     x: number, y: number, now: number, reduced: boolean, grip: Hand) {
     if (!site || !atBank || now < site.startsAt || now >= site.until) {
@@ -71,8 +72,11 @@ export function paintFishingTackle(node: SVGSVGElement, site: FishingTackle | un
         return;
     }
     const frame = reduced ? -1 : Math.floor(now / 66);
-    if (lastCast.get(node) === frame) return;
-    lastCast.set(node, frame);
+    // A still cast can move when a fitted model loads or the board resizes.
+    const last = lastCast.get(node);
+    if (last?.frame === frame && last.bank === site.bank && last.water === site.water
+        && (!reduced || (last.x === x && last.y === y && last.gripX === grip.x && last.gripY === grip.y))) return;
+    lastCast.set(node, { frame, bank: site.bank, water: site.water, x, y, gripX: grip.x, gripY: grip.y });
     node.style.visibility = 'visible';
     const lift = reduced ? 0 : lineTension(now);
     const { rod, cord, wx, bob } = castAt(grip, x, y, site, lift);

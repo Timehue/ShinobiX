@@ -148,7 +148,7 @@ export function prepareContacts(
           const zone = zones.get(key(direct.attacker, direct.zoneIndex));
           const health = direct.defender === viewer ? '[data-health="me"]' : '[data-health="foe"]';
           const player = zone?.closest(".chronicle-table")?.querySelector(health)?.closest(".chronicle-combatant");
-          delay = playChronicleDirectStrike(zone, player) || delay;
+          delay = playChronicleDirectStrike(zone, player, signal) || delay;
         }
         if (clash && source && dest) {
           const zone = zones.get(dest);

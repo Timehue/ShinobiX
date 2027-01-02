@@ -329,13 +329,24 @@ export async function addHallEntry(
     }
 }
 
-export async function readHallEntries(opts?: { includeHidden?: boolean; limit?: number }): Promise<HallEntry[]> {
+/** Complete a previously reserved entry using only its original payload.
+ * Missing, legacy and completed markers cannot establish a new winner. */
+export async function resumePendingHallEntry(nxKey: string): Promise<void> {
+    const marker = await kv.get<HallNxMarker>(`hall:nx:${nxKey}`);
+    if (marker && marker !== '1' && marker.status === 'pending' && marker.entry) {
+        await addHallEntry(marker.entry, { nxKey });
+    }
+}
+
+export async function readHallEntries(opts?: { includeHidden?: boolean; limit?: number; strict?: boolean }): Promise<HallEntry[]> {
     try {
         const list = (await kv.get<HallEntry[]>(HALL_KEY)) ?? [];
         const arr = Array.isArray(list) ? list : [];
+        if (opts?.strict && !Array.isArray(list)) throw new Error('Unreadable Hall history.');
         const visible = opts?.includeHidden ? arr : arr.filter((e) => e.status !== 'hidden');
         return visible.slice(0, Math.max(1, Math.min(opts?.limit ?? 200, HALL_CAP)));
-    } catch {
+    } catch (error) {
+        if (opts?.strict) throw error;
         return [];
     }
 }
@@ -344,16 +355,18 @@ export async function readHallEntries(opts?: { includeHidden?: boolean; limit?: 
 export async function updateHallEntry(
     id: number,
     patch: Partial<Pick<HallEntry, 'status' | 'correctionNote' | 'title' | 'description' | 'player' | 'village'>>,
+    expectedStatus?: unknown,
 ): Promise<HallEntry | null> {
     let updated: HallEntry | null = null;
     await withKvLock(HALL_KEY, async () => {
         const list = (await kv.get<HallEntry[]>(HALL_KEY)) ?? [];
         const arr = Array.isArray(list) ? list : [];
         const idx = arr.findIndex((e) => e.id === id);
-        if (idx < 0) return;
+        if (idx < 0 || (expectedStatus !== undefined && arr[idx].status !== expectedStatus)) return;
         updated = { ...arr[idx], ...patch };
-        arr[idx] = updated;
-        await kv.set(HALL_KEY, arr);
+        const next = [...arr];
+        next[idx] = updated;
+        if (await kv.set(HALL_KEY, next) !== 'OK') throw new Error('Hall correction was not committed.');
     }, { failClosed: true });
     return updated;
 }

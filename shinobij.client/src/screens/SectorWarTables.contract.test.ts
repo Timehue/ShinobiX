@@ -98,7 +98,9 @@ test("a battle drawn onto a contest screen that is already showing remounts it",
     // App keeps the screen mounted when asked to show it again, so each screen
     // keys its battle on the stash's generation (lib/use-open-sector-battle.ts).
     assert.match(petScreen, /const generation = useOpenSectorBattleGeneration\("sectorWarPet\.v1"\);/);
-    assert.match(petScreen, /<SectorWarPetBattleView key=\{generation\} \{\.\.\.props\} \/>/);
+    assert.match(petScreen, /<SectorWarPetBattleView key=\{JSON\.stringify\(\[props\.character\.name, generation\]\)\} \{\.\.\.props\} \/>/);
+    assert.match(duel, /JSON\.stringify\(\[props\.character\.name, props\.config\.endpoint, props\.config\.stashKey, props\.context\]\)/);
+    assert.match(duel, /<DuelTable key=\{key\} \{\.\.\.props\} \/>/);
     assert.match(cardScreen, /const generation = useOpenSectorBattleGeneration\(SECTOR_CARD_CONFIG\.stashKey\);/);
     assert.match(cardScreen, /<SectorWarCardTable key=\{generation\} \{\.\.\.props\} \/>/);
 });

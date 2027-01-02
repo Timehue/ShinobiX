@@ -74,7 +74,7 @@ test('background recovery reuses one request across concurrent mounts and clears
         calls++;
         assert.deepEqual(JSON.parse(String(init?.body)),{playerName:p.name,clan:p.clan,itemId:p.itemId,requestId:p.intent.requestId});
         await held;
-        return new Response(JSON.stringify({ok:true,character:p.character,_saveVersion:4}));
+        return new Response(JSON.stringify({ok:true,character:p.character,_saveVersion:4,item:p.receipt.item,purchaseCount:1,remaining:0}));
     };
     const a=recoverPaidClanExchangePurchase(p.name,p.clan,p.itemId,p.intent.requestId);
     const b=recoverPaidClanExchangePurchase(p.name,p.clan,p.itemId,p.intent.requestId);

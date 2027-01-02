@@ -14,7 +14,7 @@ import { withDuelWitnesses } from './_duel-witnesses.js';
 import { resolveSectorWeather, sectorWeatherElements } from '../../shared/sector-weather.js';
 import { PVP_PREFIGHT_COUNTDOWN_MS } from '../../shared/pvp-turn.js';
 import { shieldExpiryForGrant } from '../combat-core/shields.js';
-import { isCancelledUnstartedPvpDuel, PVP_OPPONENT_UNAVAILABLE, pvpJoinWindowLapsed } from '../../shared/pvp-cancellation.js';
+import { isCancelledUnstartedPvpDuel, PVP_OPPONENT_UNAVAILABLE, PVP_RANKED_NO_CONTEST, pvpJoinWindowLapsed } from '../../shared/pvp-cancellation.js';
 import { clanBareSlug, cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin, playerSessionsEnabled } from '../_auth.js';
 import { enforceRateLimitKv, PUBLIC_READ_IP_BACKSTOP, requestPlayerKey } from '../_ratelimit.js';
@@ -35,6 +35,7 @@ import {
     getPlayerRankedAdmission,
     makePlayerRankedSessionOrphanTombstone,
     markPlayerRankedSessionPublished,
+    readPetRankedSeasonGateFresh,
     parsePlayerRankedSessionCloseTombstone,
     parsePlayerRankedSessionOrphanTombstone,
     playerRankedOrphanTombstoneMatchesAdmission,
@@ -81,7 +82,7 @@ import { safeLogValue } from '../_safe-log.js';
 import { KNOWN_TAG_NAMES, STACKABLE_STATUS, canonicalTagName, REQUIRES_DAMAGE_TAGS, jutsuHasFixedEffectPower, FIXED_EFFECT_STANDARD_EP } from './_tags.js';
 import { sanitizeJutsuVisualEffect } from '../_jutsu-visuals.js';
 import { normalizePlayerBloodlineJutsus } from '../bloodlines/_jutsu-schema.js';
-import { battleLockFlagsForPlayers, settleSaveRecord } from '../_elapsed-state.js';
+import { battleLockFlagsForPlayers, isIncapacitated, settleSaveRecord } from '../_elapsed-state.js';
 import { COMBAT_RESOURCES_V2, v2JutsuCosts } from '../_combat-resources.js';
 import { CHAKRA_CAP_V2, STAMINA_CAP_V2 } from '../_xp-engine.js';
 import { augmentSaveWithForgedDefs, FORGED_ITEM_ID } from '../_forged-item-registry.js';
@@ -555,15 +556,63 @@ function pvpSessionMatchesCreateRetry(existing: unknown, desired: PvpSession): e
         && (row.status === 'active' || row.status === 'done');
 }
 
+// Publication can be interrupted after the battle insert but before the
+// season acknowledges it. A POST retry must repair that gap before it tells
+// the player that a fight can be resumed.
+async function confirmRankedPublication(session: PvpSession, publishing?: PlayerRankedAdmission): Promise<PvpSession | null> {
+    if (publishing && !playerRankedSessionMatchesAdmission(session, publishing)) throw new Error('player-ranked-session-authority-conflict');
+    if (!isPlayerRankedV2Session(session) || session.status === 'done') return session;
+    if (pvpSessionHasRankedCloseFence(session as unknown)) return null;
+    let admission = publishing;
+    if (!admission) {
+        const gate = await readPetRankedSeasonGateFresh(kv);
+        admission = gate?.playerAdmissions.find(row => row.matchId === session.rankedMatchId);
+        if (!admission || admission.phase === 'cancelled') return null;
+        if (admission.phase !== 'active' || !playerRankedSessionMatchesAdmission(session, admission)) {
+            throw new Error('player-ranked-session-authority-conflict');
+        }
+        if (gate?.state === 'open' && admission.sessionPublishedAt) return session;
+    }
+    try {
+        const confirmed = await markPlayerRankedSessionPublished(kv, admission.matchId, session.battleId, Date.now());
+        if (confirmed.phase === 'active' && playerRankedSessionMatchesAdmission(session, confirmed)) return session;
+    } catch (error) {
+        // A transport failure leaves a retryable publication. Only a definitive
+        // refusal by the season can retire a battle.
+        if (!(error instanceof Error) || !['player-ranked-season-admission-closed', 'player-ranked-admission-session-conflict'].includes(error.message)) {
+            throw error;
+        }
+    }
+    const terminal = await quarantineUnconfirmedPlayerRankedSession(admission);
+    if (!terminal) return null;
+    // Closing the season can lose its final write to a completed fight. Only
+    // the exact creation that this request saw can supply that result.
+    if (terminal.status !== 'done' || !pvpSessionMatchesCreateRetry(terminal, session)
+        || !playerRankedSessionMatchesAdmission(terminal, admission)) {
+        throw new Error('player-ranked-session-authority-conflict');
+    }
+    return terminal;
+}
+
 async function quarantineUnconfirmedPlayerRankedSession(
     admission: PlayerRankedAdmission,
-): Promise<void> {
+): Promise<PvpSession | null> {
     if (!admission.battleId) throw new Error('player-ranked-quarantine-battle-missing');
+    const gate = await readPetRankedSeasonGateFresh(kv);
+    if (gate?.state === 'closing' && gate.transitionId && gate.seasonId === admission.seasonId && gate.epoch === admission.seasonEpoch) {
+        // A season transition requires its own cancellation marker. The same
+        // helper the close runner uses preserves a terminal win that won the race.
+        const { fencePlayerRankedSessionForClose } = await import('./_session-mutation.js');
+        const result = await fencePlayerRankedSessionForClose(kv, admission, gate.transitionId, Date.now());
+        return result.status === 'terminal' ? result.session : null;
+    }
     const key = `pvp:${admission.battleId}`;
     const tombstone = makePlayerRankedSessionOrphanTombstone(admission, Date.now());
     for (let attempt = 0; attempt < 20; attempt += 1) {
         const current = await kv.get<unknown>(key);
-        if (playerRankedOrphanTombstoneMatchesAdmission(current, admission)) return;
+        if (playerRankedOrphanTombstoneMatchesAdmission(current, admission)
+            || parsePlayerRankedSessionCloseTombstone(current)?.battleId === admission.battleId
+            || pvpSessionHasRankedCloseFence(current)) return null;
         if (current !== null
             && (!current || typeof current !== 'object' || Array.isArray(current)
                 || !playerRankedSessionMatchesAdmission(current as PvpSession, admission))) {
@@ -572,14 +621,15 @@ async function quarantineUnconfirmedPlayerRankedSession(
             // response path.
             throw new Error('player-ranked-quarantine-authority-conflict');
         }
+        if (current && (current as PvpSession).status !== 'active') return current as PvpSession;
         try {
             if (await kv.compareSet(key, current, tombstone, {
                 ex: PLAYER_RANKED_ORPHAN_TOMBSTONE_TTL_SECONDS,
-            })) return;
+            })) return null;
         } catch (error) {
             const recovered = await kv.get<unknown>(key).catch(() => null);
             if (playerRankedOrphanTombstoneMatchesAdmission(recovered, admission)
-                && isDeepStrictEqual(recovered, tombstone)) return;
+                && isDeepStrictEqual(recovered, tombstone)) return null;
             throw error;
         }
     }
@@ -2013,7 +2063,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     || parsePlayerRankedSessionOrphanTombstone(liveRaw)?.battleId === pointer.battleId
                     || pvpSessionHasRankedCloseFence(liveRaw)) {
                     await clearPvpPendingSessionPointer(kv, requestedPlayer, pointer.battleId, pointer.createdAt, pointer.role);
-                    return res.status(409).json({ error: 'This ranked match ended as a no-contest.' });
+                    return res.status(409).json({ error: 'This ranked match ended as a no-contest.', errorCode: PVP_RANKED_NO_CONTEST });
                 }
                 let session = liveRaw as PvpSession | null;
                 if (session && isPvpSessionLapsed(session)) {
@@ -2125,7 +2175,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (parsePlayerRankedSessionCloseTombstone(sessionRaw)?.battleId === battleId
             || parsePlayerRankedSessionOrphanTombstone(sessionRaw)?.battleId === battleId
             || pvpSessionHasRankedCloseFence(sessionRaw)) {
-            return res.status(409).json({ error: 'This ranked match ended as a no-contest.' });
+            return res.status(409).json({ error: 'This ranked match ended as a no-contest.', errorCode: PVP_RANKED_NO_CONTEST });
         }
         let session = sessionRaw as PvpSession;
         try {
@@ -2307,15 +2357,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             return res.status(409).json({ error: 'That stable battle capability is already bound to another session.' });
                         }
                     }
-                    const existing = fence ? null : existingRaw as PvpSession | null;
-                    if (existing) {
-                        const exactRetry = existing.battleId === battleId
-                            && safeName(existing.p1?.name ?? '') === p1Norm
-                            && safeName(existing.p2?.name ?? '') === p2Norm
-                            && existing.createRequestFingerprint === createRequestFingerprintFor(battleId)
-                            && (existing.status === 'active' || existing.status === 'done');
+                    const priorSession = fence ? null : existingRaw as PvpSession | null;
+                    if (priorSession) {
+                        const exactRetry = priorSession.battleId === battleId
+                            && safeName(priorSession.p1?.name ?? '') === p1Norm
+                            && safeName(priorSession.p2?.name ?? '') === p2Norm
+                            && priorSession.createRequestFingerprint === createRequestFingerprintFor(battleId)
+                            && (priorSession.status === 'active' || priorSession.status === 'done');
                         if (!exactRetry) {
                             return res.status(409).json({ error: 'That stable battle capability is already bound to another session.' });
+                        }
+                        const existing = await confirmRankedPublication(priorSession);
+                        if (!existing) {
+                            await clearPvpPendingSessionPointer(kv, identity.name, battleId, priorSession.createdAt, creatorRole!);
+                            return res.status(409).json({ error: 'This ranked match ended as a no-contest.', errorCode: PVP_RANKED_NO_CONTEST });
                         }
                         if (existing.status === 'done') {
                             const completion = pvpRewardCompletionStatus(await kv.get<unknown>(
@@ -2719,13 +2774,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         && prior.seasonEpoch === rankedSeasonEpoch
                         && prior.battleId) {
                         const existingRaw = await kv.get<unknown>(`pvp:${prior.battleId}`);
-                        if (playerRankedOrphanTombstoneMatchesAdmission(existingRaw, prior)) {
+                        if (playerRankedOrphanTombstoneMatchesAdmission(existingRaw, prior)
+                            || parsePlayerRankedSessionCloseTombstone(existingRaw)?.battleId === prior.battleId) {
                             throw new Error('player-ranked-session-cancelled');
                         }
-                        const existing = existingRaw as PvpSession | null;
-                        if (existing) {
-                            if (!playerRankedSessionMatchesAdmission(existing, prior)) {
+                        const priorSession = existingRaw as PvpSession | null;
+                        if (priorSession) {
+                            if (!playerRankedSessionMatchesAdmission(priorSession, prior)) {
                                 throw new Error('player-ranked-session-authority-conflict');
+                            }
+                            const existing = await confirmRankedPublication(priorSession);
+                            if (!existing) {
+                                if (!identity.admin) await clearPvpPendingSessionPointer(kv, identity.name, priorSession.battleId, priorSession.createdAt);
+                                return res.status(409).json({ error: 'This ranked match ended as a no-contest.', errorCode: PVP_RANKED_NO_CONTEST });
+                            }
+                            if (!identity.admin) {
+                                const pointer = await loadPvpPendingSessionPointer(kv, identity.name);
+                                if (pointer?.phase === 'reserving' && pointer.battleId === existing.battleId
+                                    && pointer.createdAt === existing.createdAt && pointer.createRequestFingerprint === existing.createRequestFingerprint) {
+                                    await activatePvpPendingSessionPointer(kv, identity.name, existing.battleId, existing.createdAt, existing.createRequestFingerprint);
+                                }
                             }
                             return res.status(200).json({
                                 battleId: existing.battleId,
@@ -2766,6 +2834,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         if (proof.token.seasonId !== rankedSeasonId
                             || proof.token.seasonEpoch !== rankedSeasonEpoch) {
                             return res.status(409).json({ error: 'That ranked proof is invalid, stale, or from another season.' });
+                        }
+                        // A knockout may land between pairing and the first launch.
+                        // Check saved health before activation, without blocking
+                        // recovery of an already active session above.
+                        if (isIncapacitated(p1SaveRaw?.character) || isIncapacitated(p2SaveRaw?.character)) {
+                            return res.status(409).json({
+                                error: 'Both fighters must recover before this ranked match can start.',
+                                errorCode: PVP_OPPONENT_UNAVAILABLE,
+                            });
                         }
                         const active = await activatePlayerRankedAdmission(kv, proof.token.matchId, battleId, Date.now());
                         playerRankedAdmissionAuthority = active;
@@ -3503,20 +3580,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
             }
             if (rankedStamp.rankedKind === 'player' && rankedStamp.rankedMatchId) {
-                const confirmed = await markPlayerRankedSessionPublished(
-                    kv,
-                    rankedStamp.rankedMatchId,
-                    battleId,
-                    Date.now(),
-                );
-                if (!confirmed
-                    || confirmed.phase !== 'active'
-                    || confirmed.battleId !== battleId
-                    || confirmed.seasonId !== rankedStamp.rankedSeasonId
-                    || confirmed.seasonEpoch !== rankedStamp.rankedSeasonEpoch) {
-                    if (playerRankedAdmissionAuthority) {
-                        await quarantineUnconfirmedPlayerRankedSession(playerRankedAdmissionAuthority);
-                    }
+                if (!playerRankedAdmissionAuthority) throw new Error('player-ranked-session-authority-missing');
+                const confirmed = await confirmRankedPublication(publishedSession, playerRankedAdmissionAuthority);
+                if (!confirmed) {
                     if (creatorPointerCreated && creatorPointer) {
                         await clearPvpPendingSessionPointer(
                             kv,
@@ -3526,8 +3592,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             creatorPointer.role,
                         );
                     }
-                    return res.status(409).json({ error: 'The season closed before this ranked session became authoritative.' });
+                    return res.status(409).json({ error: 'The season closed before this ranked session became authoritative.', errorCode: PVP_RANKED_NO_CONTEST });
                 }
+                publishedSession = confirmed;
             }
             if (creatorPointer) {
                 try {
@@ -3610,7 +3677,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 || err.message.includes('activation-')
             )) {
                 if (err.message.includes('session-cancelled')) {
-                    return res.status(409).json({ error: 'This ranked match was cancelled before its session became authoritative.' });
+                    return res.status(409).json({ error: 'This ranked match was cancelled before its session became authoritative.', errorCode: PVP_RANKED_NO_CONTEST });
                 }
                 return res.status(503).json({ error: 'Could not confirm the ranked session. Retry the same match proof.' });
             }

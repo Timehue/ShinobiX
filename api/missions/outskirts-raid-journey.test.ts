@@ -83,6 +83,7 @@ async function finish(player: string, sector: number, outcome: 'win' | 'loss' = 
     });
     const settled = await post(report, player, { aiFightToken: started.body.token });
     assert.equal(settled.status, 200, JSON.stringify(settled.body));
+    assert.equal(settled.body.replayed, false);
     return { token: started.body.token, minted };
 }
 
@@ -98,6 +99,7 @@ for (const [homeIndex, [home]] of villages.entries()) for (const [village, secto
         assert.equal(proof?.raidCount, 1);
         const replay = await post(report, player, { aiFightToken: token });
         assert.equal(replay.status, 200, JSON.stringify(replay.body));
+        assert.equal(replay.body.replayed, true);
         assert.equal((await kv.get<Record<string, unknown>>(receiptKey(player, missionId)))?.raidCount, 1);
         assert.equal((await kv.get<Record<string, unknown>>(`save:${player}`))?.currentSector, sector);
         assert.equal(online.get(player)?.sector, sector);

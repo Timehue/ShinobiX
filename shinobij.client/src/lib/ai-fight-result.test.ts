@@ -103,3 +103,14 @@ test('an abandoned spar remains a retreat while a real knockout keeps defeat pre
     assert.match(aiFightNonWinMessage('settled', { hp: 0, hospitalized: true } as Character, false, false, 'knockout'),
         /HP reached zero.*hospital/);
 });
+
+test('a round limit explains defeat even when the player still has health', () => {
+    const survivor = { hp: 5003 } as Character;
+    const text = aiFightNonWinMessage('settled', survivor, false, false, 'round-limit');
+    assert.match(text, /round limit/i);
+    assert.ok(text.includes(survivor.hp.toLocaleString()));
+    assert.doesNotMatch(text, /hospital|escape|retreat/i);
+    assert.match(aiFightNonWinMessage('settled', survivor, false, true, 'round-limit'), /round limit.*spar/i);
+    assert.equal(aiFightHistoryOutcome('enemy', 'round-limit'), 'loss');
+    assert.equal(aiFightLeftLabel('round-limit'), null);
+});

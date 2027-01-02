@@ -7,7 +7,7 @@ import { makeBuild, simulateFight, type BuildTemplate, type Archetype } from './
 import { JUTSU_CATALOG } from '../api/pvp/_jutsu-catalog.js';
 import { jutsuLevelCapForLevel } from '../api/combat-core/formulas.js';
 import { v2JutsuCosts } from '../api/_combat-resources.js';
-import { GLOBAL_JUTSU_VARIANTS, globalJutsuLoadoutIds, type GlobalJutsuVariant } from './global-jutsu-loadouts.js';
+import { GLOBAL_JUTSU_VARIANTS, globalJutsuCapacity, globalJutsuLoadoutIds, type GlobalJutsuVariant } from './global-jutsu-loadouts.js';
 
 const elements = ['Earth', 'Wind', 'Lightning', 'Fire', 'Water'];
 const profiles: Array<{ prefix: string; archetype: Archetype }> = [
@@ -22,10 +22,9 @@ const slots = Number(process.argv.find(arg => arg.startsWith('--slots='))?.split
 const utilityRotation = Number(process.argv.find(arg => arg.startsWith('--utility-rotation='))?.split('=')[1] ?? 0);
 const variant = (process.argv.find(arg => arg.startsWith('--variant='))?.split('=')[1] ?? 'baseline') as GlobalJutsuVariant;
 if (!GLOBAL_JUTSU_VARIANTS.includes(variant)) throw new Error(`--variant must be ${GLOBAL_JUTSU_VARIANTS.join(', ')}`);
-if (![6, 12, 15].includes(slots)) throw new Error('--slots must be 6, 12 or 15');
-if (![0, 1, 2].includes(utilityRotation)) throw new Error('--utility-rotation must be 0, 1 or 2');
+const capacity = globalJutsuCapacity(slots);
 function build(level: number, profile: typeof profiles[number], element: string): BuildTemplate {
-    const result = makeBuild(level, profile.archetype, 'B Rank', { namedGear: false, loadoutSize: slots === 15 ? 15 : 12 });
+    const result = makeBuild(level, profile.archetype, 'B Rank', { namedGear: false, loadoutSize: capacity });
     const jutsu = globalJutsuLoadoutIds(profile.prefix, element, slots, utilityRotation, variant).map(id => {
         const j = JUTSU_CATALOG[id];
         const copy = structuredClone(j);
@@ -36,6 +35,7 @@ function build(level: number, profile: typeof profiles[number], element: string)
     });
     if (jutsu.length !== slots || new Set(jutsu.map(j => j.id)).size !== slots) throw new Error(`Invalid ${slots}-slot ${profile.prefix}/${element} loadout`);
     result.id = result.name = `${level}-${profile.prefix}-${element}`;
+    result.loadoutSize = jutsu.length;
     result.jutsu = jutsu;
     result.fighter.name = result.name;
     Object.assign(result.fighter.character, { element, elements: [element], equippedBloodlineId: undefined, bloodlineMult: 1, jutsu,
@@ -77,7 +77,7 @@ for (const level of [10, 50, 100]) for (const profile of profiles) {
         loadouts: builds.map(b => ({ name: b.name, ids: b.jutsu.map(j => j.id) })), scores, pairs });
     console.log(`Completed level ${level} ${builds[0].discipline} ${profile.archetype}`);
 }
-const report = { basis: `${totalFights} deterministic fights, two gear/stat profiles per discipline. Same profile within each matchup, ${slots} slots: five explicitly selected techniques plus Flicker${slots > 6 ? ', supplemented by same-element Any-discipline utilities' : ''}, maximum level-legal mastery, live v2 single-bar resource costs; swapped seats and openers. Variant ${variant}: attack-5/attack-6 replace the original single attack, utility replaces the first utility, expanded replaces all three primary-family utilities with both new attacks and the elemental utility. Expanded has more attacks at the same slot budget. Health remaining and tag applications are diagnostic proxies, not total damage or healing. A baseline 12-slot kit omits the three utilities of one other discipline, selected by utilityRotation; a baseline 15-slot kit includes all twelve same-element utility techniques and has Supporter entitlement. No legacy or bloodline techniques; bloodline multiplier reset to 1. Uses live PvP resolution with a heuristic pilot; cannot establish optimal-play balance or cross-discipline power. For mirrors use actual p1Score/openerScore: identity scoreA is symmetric by construction and cannot detect initiative bias. Timeout verdicts are diagnostic, not a tuning mandate.`, originalIgnition, mirrorsOnly, slots, utilityRotation, variant, totalFights, rows };
+const report = { basis: `${totalFights} deterministic fights, two gear/stat profiles per discipline. Same profile within each matchup, ${slots} slots: five explicitly selected techniques plus Flicker${slots > 6 ? ', supplemented by same-element Any-discipline utilities' : ''}, maximum level-legal mastery, live v2 single-bar resource costs; swapped seats and openers. Variant ${variant}: attack-5/attack-6 replace the original single attack, utility replaces the first utility, expanded replaces all three primary-family utilities with both new attacks and the elemental utility. Expanded has more attacks at the same slot budget. Health remaining and tag applications are diagnostic proxies, not total damage or healing. The 12-slot control omits one other discipline’s three utilities. At 14 slots, utilityRotation omits one of nine utilities from other disciplines. The 15-slot kit includes them all and has Supporter entitlement. No legacy or bloodline techniques; bloodline multiplier reset to 1. Uses live PvP resolution with a heuristic pilot; cannot establish optimal-play balance or cross-discipline power. For mirrors use actual p1Score/openerScore: identity scoreA is symmetric by construction and cannot detect initiative bias. Timeout verdicts are diagnostic, not a tuning mandate.`, originalIgnition, mirrorsOnly, slots, utilityRotation, variant, totalFights, rows };
 const output = resolve(process.argv[2] ?? '.ci-evidence/global-jutsu/balance.json');
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, JSON.stringify(report, null, 2) + '\n');

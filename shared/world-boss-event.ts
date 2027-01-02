@@ -366,7 +366,8 @@ export function worldBossEventPosition(
     const activePauseMs = event.movementPausedAt != null
         ? Math.max(0, Math.min(now, event.roamEndsAt) - Math.max(event.startedAt, event.movementPausedAt))
         : 0;
-    const elapsed = Math.max(0, now - event.startedAt - completedPauseMs - activePauseMs);
+    // A queue pause costs movement time, never extra hops during the final stand.
+    const elapsed = Math.max(0, Math.min(now, event.roamEndsAt) - event.startedAt - completedPauseMs - activePauseMs);
     const started = now >= event.startedAt;
     const maximumTimelineHop = Math.max(0, Math.floor((event.roamEndsAt - event.startedAt) / WORLD_BOSS_EVENT_HOP_MS));
     const movingHop = started ? Math.floor(elapsed / WORLD_BOSS_EVENT_HOP_MS) : 0;
@@ -382,7 +383,7 @@ export function worldBossEventPosition(
     const selectedRouteAtFinalStand = !!selectedRoute && now >= event.roamEndsAt;
     const hopIndex = selectedRouteAtFinalStand ? maximumRoamHop : Math.min(movingHop, maximumRoamHop);
     const currentSector = path[hopIndex] ?? ROAM_SECTORS[0]!;
-    const nextSector = hopIndex < maximumRoamHop ? path[hopIndex + 1] ?? currentSector : currentSector;
+    const nextSector = now < event.roamEndsAt && hopIndex < maximumRoamHop ? path[hopIndex + 1] ?? currentSector : currentSector;
     const moving = started && now < event.roamEndsAt && hopIndex < maximumRouteHop;
     return {
         active: started && now < event.endsAt,

@@ -7,6 +7,12 @@
 export const AWAKENING_ELEMENTS = ['Water', 'Wind', 'Earth', 'Lightning', 'Fire'] as const;
 export const AWAKENING_REROLL_COST = { single: 10, both: 15 } as const;
 
+/** Read the rollable slots in save order, including the legacy primary only once. */
+export function ownedAwakeningElements(character: { elements?: unknown; element?: unknown }): string[] {
+    const raw = [...(Array.isArray(character.elements) ? character.elements : []), character.element];
+    return [...new Set(raw.filter((v): v is string => typeof v === 'string' && AWAKENING_ELEMENTS.includes(v as typeof AWAKENING_ELEMENTS[number])))];
+}
+
 /**
  * A single reroll lands on an element the player does not hold, whichever
  * owned element it replaces (2026-10 economy rebalance: a paid roll never pays

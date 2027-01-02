@@ -327,6 +327,9 @@ describe('a collected pet expedition counts toward the daily missions exactly on
         assert.equal(first.statusCode, 500);
         // The settle deletes the cache after its commit; this one survived.
         await kv.set(tokenKey, tokenCache, { ex: 3600 });
+        const save = (await kv.get<{ character: Json }>(`save:${name}`))!;
+        save.character.redeemedPetExpeditionTokens = [TOKEN, ...Array.from({ length: 63 }, (_, i) => `collected-${i}`)];
+        await kv.set(`save:${name}`, save);
 
         const retry = await collect(name, '127.0.0.81');
         assert.equal(retry.statusCode, 200, JSON.stringify(retry.body));

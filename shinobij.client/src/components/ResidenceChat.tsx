@@ -33,7 +33,7 @@ export const ResidenceChat = memo(function ResidenceChat({ open, ...props }: Cha
     const [drafts, setDrafts] = useState<Record<string, Draft>>({});
     if (!open) return null;
     const room = channel === "Global" ? GLOBAL_CHAT_ROOM : channel === "Village" ? props.character.village : props.character.clan;
-    const key = channel + "/" + room;
+    const key = JSON.stringify([props.character.name, channel, room]);
     const editor = {
         ...props, channel, room: room ?? "", draft: drafts[key] ?? { text: "" },
         save: (draft: Draft) => setDrafts(prev => ({ ...prev, [key]: draft })),
@@ -66,9 +66,9 @@ function TavernFeed(props: RoomProps) {
 function ClanFeed(props: RoomProps) {
     const { character, room } = props;
     const { locked, loading } = useSocialLock(character.name);
-    const { messages, merge } = useClanChatFeed(character.name, room);
+    const { messages, merge, loading: reading, failed, retry } = useClanChatFeed(character.name, room);
     const lines = useMemo(() => messages.map(m => ({ ...m, author: m.name })), [messages]);
-    return <Transcript {...props} messages={lines} readOnly={locked} checking={loading} send={async text => {
+    return <Transcript {...props} messages={lines} loading={reading} retry={failed ? retry : undefined} readOnly={locked} checking={loading} send={async text => {
         const result = await sendClanChat(character.name, room, text);
         if (!result.ok) throw new Error(result.error || CLAN_CHAT_SEND_FAILED);
         if (result.messages) merge(result.messages);

@@ -3,8 +3,11 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createFirstPactProgress } from "../../../shared/first-pact-contract.js";
 import { FIRST_PACT_NPCS } from "./first-pact-world.js";
-import { firstPactReactiveDialogue } from "../screens/first-pact/narrative.js";
+import { firstPactReactiveDialogue, mainQuestCopy, questCopy } from "../screens/first-pact/narrative.js";
 import {
+    acceptStableQuest,
+    advanceFirstPactMainBeat,
+    settleFirstPactTournamentEncounter,
     FIRST_PACT_ANCHOR_QUALITIES,
     FIRST_PACT_BALANCING_STANDING,
     FIRST_PACT_FINDING_COST,
@@ -159,4 +162,46 @@ test("Orin keeps Vale Stable's entry slate open while the player is short of sta
 
     progress.stableQuest = { status: "complete", tournamentWins: 3, battleProofs: [] };
     assert.equal(firstPactReactiveDialogue(orin, progress, []).action, undefined);
+});
+
+test("main quest markers follow the speakers who advance the record", () => {
+    const progress = createFirstPactProgress(1);
+    const point = (id: string) => FIRST_PACT_NPCS.find(npc => npc.id === id)!.position;
+    progress.courtStanding = FIRST_PACT_BALANCING_STANDING;
+    for (const [step, speaker] of [
+        ["meet-scribe-vey", "scribe-vey"], ["return-to-vey", "scribe-vey"],
+        ["recover-withheld-record", "scribe-vey"], ["meet-engineer-tam", "engineer-tam"],
+        ["challenge-lattice-guardian", "engineer-tam"], ["make-first-pact", "keeper-sena"],
+        ["challenge-court-menagerie", "registrar-orin"], ["challenge-court-echo", "registrar-orin"],
+    ] as const) {
+        assert.deepEqual(mainQuestCopy({ ...progress, mainStep: step }).target, point(speaker), step);
+    }
+    progress.mainStep = "meet-scribe-vey";
+    let active = advanceFirstPactMainBeat(progress, "meet-scribe", 2).progress;
+    for (const [beat, speaker] of [
+        ["omen-bell", "bellwarden-isu"], ["omen-aqueduct", "engineer-tam"], ["omen-gardens", "garden-keeper"],
+    ] as const) {
+        assert.deepEqual(mainQuestCopy(active).target, point(speaker), beat);
+        active = advanceFirstPactMainBeat(active, beat, 3).progress;
+    }
+    assert.equal(active.mainStep, "return-to-vey");
+    assert.deepEqual(mainQuestCopy({ ...active, mainStep: "investigate-city-omens" }), mainQuestCopy(active));
+    assert.deepEqual(mainQuestCopy(active).target, point("scribe-vey"));
+});
+
+test("the stable quest shows only the next unbeaten round and returns the winner to Sena", () => {
+    const entry = createFirstPactProgress(1);
+    entry.mainStep = "meet-scribe-vey";
+    assert.match(questCopy(entry).detail, /Sena/);
+    let progress = acceptStableQuest(entry, 2);
+    for (const fight of FIRST_PACT_TOURNAMENT) {
+        const before = questCopy(progress);
+        assert.equal(before.title, fight.title);
+        assert.match(before.detail, /Orin/);
+        const loss = settleFirstPactTournamentEncounter(progress, fight.id, "loss", "loss-" + fight.id);
+        assert.deepEqual(questCopy(loss.progress), before);
+        progress = settleFirstPactTournamentEncounter(progress, fight.id, "win", "won-" + fight.id).progress;
+    }
+    assert.equal(progress.stableQuest.status, "complete");
+    assert.match(questCopy(progress).detail, /Return to Sena/);
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { modelJobIdPattern } from '../../../shared/avatar-model-job';
+import { capturePlayerSession } from '../authFetch';
 import { checkText } from '../lib/model-check-text';
 
 type Read = { summary: string; readToken: string };
@@ -14,6 +15,7 @@ function limitMessage(result: { error?: unknown; code?: unknown }) {
 
 /** Starts from the authenticated saved portrait. An accepted portrait is submitted at once and uses the monthly slot. */
 export function ProfileModelCreation({ name, onCreated }: { name: string; onCreated: (id: string) => void }) {
+    const [sameSession] = useState(capturePlayerSession);
     const [read, setRead] = useState<Read | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
@@ -30,7 +32,7 @@ export function ProfileModelCreation({ name, onCreated }: { name: string; onCrea
     const elapsed = busy && now > startedAt ? Math.floor((now - startedAt) / 1000) : 0;
 
     async function submit() {
-        if (active.current) return;
+        if (active.current || !sameSession()) return;
         const controller = new AbortController();
         active.current = controller;
         setBusy(true);
@@ -50,7 +52,7 @@ export function ProfileModelCreation({ name, onCreated }: { name: string; onCrea
                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]),
                 });
                 const result = await res.json();
-                if (controller.signal.aborted) return;
+                if (controller.signal.aborted || !sameSession()) return;
                 // The server finishes a started check and starts the model without this page (_auto-start.ts), so a
                 // busy or briefly failing server means wait, never "it failed" (Mayari, 2026-11-25: an error was
                 // shown while the check passed and the model built).
@@ -63,18 +65,18 @@ export function ProfileModelCreation({ name, onCreated }: { name: string; onCrea
                     if (result.error === 'failed') throw new Error(checkText.failed);
                     throw new Error('Something went wrong on our side. You can retry.');
                 }
-                if (accepted && typeof result.jobId === 'string' && modelJobIdPattern.test(result.jobId)) {
+                if (res.ok && accepted && typeof result.jobId === 'string' && modelJobIdPattern.test(result.jobId)) {
                     onCreated(result.jobId);
                     return;
                 }
-                if (!accepted && result.state === 'ready' && typeof result.summary === 'string' &&
+                if (res.ok && !accepted && result.state === 'ready' && typeof result.summary === 'string' &&
                     typeof result.readToken === 'string' && modelJobIdPattern.test(result.readToken)) {
                     accepted = { summary: result.summary, readToken: result.readToken };
                     setRead(accepted);
                     setMessage('Accepted. Starting your model…');
                     continue;
                 }
-                if (!accepted && result.state === 'declined') {
+                if (res.ok && !accepted && result.state === 'declined') {
                     setMessage(checkText.declined);
                     return;
                 }
@@ -86,13 +88,19 @@ export function ProfileModelCreation({ name, onCreated }: { name: string; onCrea
                     const timer = setTimeout(finish, 5000);
                     controller.signal.addEventListener('abort', finish, { once: true });
                 });
-                if (controller.signal.aborted) return;
+                if (controller.signal.aborted || !sameSession()) return;
             }
         } catch (error) {
             if (!controller.signal.aborted) setMessage(error instanceof Error && error.name === 'Error' ? error.message : 'Connection interrupted. You can retry.');
         } finally {
             active.current = null;
-            if (!controller.signal.aborted) setBusy(false);
+            if (!controller.signal.aborted) {
+                setBusy(false);
+                if (!sameSession()) {
+                    setRead(null);
+                    setMessage('Your session changed. Reopen your profile to check your model.');
+                }
+            }
         }
     }
     return <div>

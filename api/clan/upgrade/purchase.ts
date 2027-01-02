@@ -21,7 +21,7 @@ import { clanLeadershipRole } from '../_leadership.js';
  * clan war) may purchase. Funded from the clan treasury, NOT the actor's wallet,
  * so we never touch the actor's save here.
  *
- * Body: { playerName, clan, upgradeKey }
+ * Body: { playerName, clan, upgradeKey, expectedLevel? }
  *
  * Cost curve + max level are duplicated from shinobij.client/src/lib/clan-upgrades.ts
  * (separate TS build, no shared import). KEEP IN SYNC with that file.
@@ -69,6 +69,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(400).json({ error: 'Invalid upgrade.' });
         }
 
+        const expectedLevel = body.expectedLevel;
+        if (expectedLevel !== undefined && (!Number.isSafeInteger(expectedLevel) || Number(expectedLevel) < 0 || Number(expectedLevel) >= MAX_LEVEL)) {
+            return res.status(400).json({ error: 'Invalid building level.' });
+        }
+
         const identity = await authedPlayerOrAdmin(req, playerName);
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });
         if (!identity.admin && identity.name !== playerName) {
@@ -100,6 +105,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const treasury = (clanRec.treasury ?? {}) as Record<string, unknown>;
             const upgrades = { ...((clanRec.upgrades ?? {}) as Record<string, number>) };
             const level = num(upgrades[upgradeKey]);
+            // Older clients omit the quote. For a quoted tier, a retry or
+            // another officer's purchase must never buy a dearer next tier.
+            if (expectedLevel !== undefined && expectedLevel !== level) {
+                return { ok: false as const, status: 409, error: 'The building level changed. No charge was made for this request. Check the new price.' };
+            }
             if (level >= MAX_LEVEL) return { ok: false as const, status: 400, error: 'This building is already at max level.' };
 
             const cost = upgradeCost(level);

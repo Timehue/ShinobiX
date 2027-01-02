@@ -1174,6 +1174,7 @@ test.describe("Awakening Stone cinematic", () => {
             requestedKind = String((route.request().postDataJSON() as { kind?: string }).kind ?? "");
             const character = {
                 ...initialCharacter,
+                redeemedAwakeningActions: [route.request().postDataJSON().actionId],
                 element: "Lightning",
                 elements: ["Lightning"],
                 claimedAwakenings: ["awakening-free-lv2"],
@@ -1184,6 +1185,8 @@ test.describe("Awakening Stone cinematic", () => {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({
+                    ok: true,
+                    alreadyApplied: false,
                     character,
                     _saveVersion: saveVersion,
                 }),
@@ -1238,6 +1241,7 @@ test.describe("Awakening Stone cinematic", () => {
             }
             const character = {
                 ...initialCharacter,
+                redeemedAwakeningActions: [route.request().postDataJSON().actionId],
                 element: "Fire",
                 elements: ["Fire", "Wind"],
                 fateShards: Number(initialCharacter.fateShards) - 10,
@@ -1248,6 +1252,8 @@ test.describe("Awakening Stone cinematic", () => {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({
+                    ok: true,
+                    alreadyApplied: false,
                     character,
                     _saveVersion: saveVersion,
                 }),
@@ -1333,6 +1339,7 @@ test.describe("Awakening Stone cinematic", () => {
             requestedKind = String((route.request().postDataJSON() as { kind?: string }).kind ?? "");
             const character = {
                 ...initialCharacter,
+                redeemedAwakeningActions: [route.request().postDataJSON().actionId],
                 element: "Earth",
                 elements: ["Earth", "Lightning"],
                 fateShards: Number(initialCharacter.fateShards) - 15,
@@ -1343,6 +1350,8 @@ test.describe("Awakening Stone cinematic", () => {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({
+                    ok: true,
+                    alreadyApplied: false,
                     character,
                     _saveVersion: saveVersion,
                 }),

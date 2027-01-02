@@ -20,7 +20,9 @@ import type {
     ShowdownTurnResponse,
 } from "../../../shared/pet-showdown-contract";
 import type { FirstPactEncounterId, FirstPactProgress } from "../../../shared/first-pact-contract";
-import { fetchFirstPactProgress, type FirstPactExhibitionView, type FirstPactGrant } from "./first-pact-api";
+import { cleanPetIds, DUNGEON_PET_AUTHORITY_VERSION, dungeonPetWasWon, proofFields } from "../../../shared/dungeon-duel-proof";
+import { confirmedTurn, hasBattle, hasPlayerSave, matchesRoster } from "./showdown-response";
+import { exhibitionOf, fetchFirstPactProgress, hasPactProgress, type FirstPactExhibitionView, type FirstPactGrant } from "./first-pact-api";
 
 export {
     SHOWDOWN_BENCH_SIZE,
@@ -39,10 +41,14 @@ export type {
     ShowdownTurnResponse,
 } from "../../../shared/pet-showdown-contract";
 
+function responseError(message: unknown, fallback: string) {
+    return typeof message === "string" && message.trim() ? message : fallback;
+}
+
 async function post(body: Record<string, unknown>): Promise<Response | null> {
     try {
         return await fetch("/api/pet/showdown", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(30_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
         });
@@ -75,7 +81,7 @@ export async function startShowdown(
     const r = await post({ action: "start", playerName, format, tier, petIds, sparring });
     if (!r) return { error: "Network error: couldn't reach the Showdown." };
     const data = await r.json().catch(() => null) as { state?: ShowdownStateView; error?: string } | null;
-    if (!r.ok || !data?.state) return { error: data?.error ?? "The Showdown gate is closed right now." };
+    if (!r.ok || !hasBattle(data)) return { error: responseError(data?.error, "The Showdown gate is closed right now.") };
     return { state: data.state };
 }
 
@@ -89,9 +95,8 @@ export async function startWandererShowdown(
     const data = await r.json().catch(() => null) as {
         state?: ShowdownStateView; petIds?: unknown; character?: unknown; _saveVersion?: unknown; error?: string;
     } | null;
-    if (!r.ok || !data?.state || !Array.isArray(data.petIds) || !data.petIds.every((id) => typeof id === "string")
-        || !data.character || !Number.isSafeInteger(data._saveVersion)) {
-        return { error: data?.error ?? "The beast's challenge could not be started." };
+    if (!r.ok || !hasBattle(data) || !matchesRoster(data.petIds, data.state) || !hasPlayerSave(data, playerName)) {
+        return { error: responseError(data?.error, "The beast's challenge could not be started.") };
     }
     return { state: data.state, petIds: data.petIds, character: data.character, saveVersion: Number(data._saveVersion) };
 }
@@ -110,8 +115,8 @@ export async function startFirstPactShowdown(
         error?: string;
         firstPact?: { progress?: FirstPactProgress };
     } | null;
-    if (!r.ok || !data?.state || !data.firstPact?.progress) {
-        return { error: data?.error ?? "The tournament gate is closed right now." };
+    if (!r.ok || !hasBattle(data) || !hasPactProgress(data.firstPact?.progress)) {
+        return { error: responseError(data?.error, "The tournament gate is closed right now.") };
     }
     return { state: data.state, progress: data.firstPact.progress };
 }
@@ -143,17 +148,17 @@ export async function startHollowGatePetDuel(
     const r = await post({ action: "hollow-gate", playerName, hollowGate: { token: hollowGate.token, runId: hollowGate.runId } });
     if (!r) return { error: "The pet battle request could not be confirmed. Reopen the encounter to check its status.", retryable: true };
     const data = await r.json().catch(() => null) as {
-        state?: ShowdownStateView; petIds?: unknown; decided?: { petReceipt?: unknown; outcome?: unknown }; error?: string;
+        ok?: boolean; state?: ShowdownStateView; petIds?: unknown; decided?: { petReceipt?: unknown; outcome?: unknown }; error?: string;
     } | null;
-    if (r.ok && typeof data?.decided?.petReceipt === "string") {
-        return { decided: { petReceipt: data.decided.petReceipt, outcome: String(data.decided.outcome ?? "") } };
+    if (r.ok && data?.ok !== false && typeof data?.decided?.petReceipt === "string" && data.decided.petReceipt.trim()
+        && typeof data.decided.outcome === "string" && ["win", "loss", "draw"].includes(data.decided.outcome)) {
+        return { decided: { petReceipt: data.decided.petReceipt, outcome: data.decided.outcome } };
     }
-    if (!r.ok || !data?.state || !Array.isArray(data.petIds) || !data.petIds.every((id) => typeof id === "string")) {
+    if (!r.ok || !hasBattle(data) || !matchesRoster(data.petIds, data.state)) {
         return {
-            error: data?.error ?? "The seal would not open the duel.",
-            // Only a busy or failing server is worth asking again. A refusal
-            // is the Gate's answer about this encounter.
-            retryable: r.status >= 500,
+            error: responseError(data?.error, "The seal would not open the duel."),
+            // A truncated success may already have opened the duel.
+            retryable: r.ok || r.status >= 500,
         };
     }
     return { state: data.state, petIds: data.petIds };
@@ -181,11 +186,11 @@ export async function startArenaBout(
     if (!r) return { error: "Network error: couldn't reach the arena." };
     const data = await r.json().catch(() => null) as
         { state?: ShowdownStateView; error?: string; capped?: boolean; dailyPetWins?: number; dailyCap?: number; character?: unknown; _saveVersion?: number } | null;
-    if (!r.ok || !data?.state) {
-        return { error: data?.error ?? "The arena gate is closed right now.", capped: data?.capped };
+    if (!r.ok || !hasBattle(data)) {
+        return { error: responseError(data?.error, "The arena gate is closed right now."), capped: data?.capped };
     }
     return { state: data.state, dailyPetWins: data.dailyPetWins, dailyCap: data.dailyCap,
-        ...(data.character && Number.isSafeInteger(data._saveVersion) ? { character: data.character, saveVersion: data._saveVersion } : {}),
+        ...(hasPlayerSave(data, playerName) ? { character: data.character, saveVersion: data._saveVersion } : {}),
     };
 }
 
@@ -205,20 +210,60 @@ export async function startArenaBout(
  */
 export type ShowdownEncounterRef =
     // slot "hold": the Beast Hold duel inside an Elemental boss fight.
-    | { kind: "dungeon-seal"; runToken: string; slot?: "hold" }
+    | { kind: "dungeon-seal"; runToken: string; slot?: "hold"; resumeSessionId?: string }
     | { kind: "story-event"; eventId: string; petId: string; difficulty?: string };
+
+/** A terminal duel must match the original companion, slot and parent run, including after a lost reply. */
+export function savedDungeonPetOutcome(character: unknown, encounter: ShowdownEncounterRef, sessionId: string, petId: string): "win" | "loss" | null {
+    if (encounter.kind !== "dungeon-seal" || !encounter.runToken || !sessionId) return null;
+    const run = (character as { activeDungeonRun?: Record<string, unknown> } | null)?.activeDungeonRun;
+    const slot = encounter.slot ?? "guardian";
+    const f = proofFields("pet", slot);
+    if (!run || run.token !== encounter.runToken || run[f.arenaSessionId] !== sessionId
+        || run[f.version] !== DUNGEON_PET_AUTHORITY_VERSION || run[f.lastProofId] !== sessionId
+        || !Number.isFinite(run[f.settledAt])) return null;
+    const roster = cleanPetIds(run[f.lastPetIds]);
+    if (roster?.length !== 1 || roster[0] !== petId) return null;
+    if (run[f.lastOutcome] === "loss" && run[f.defeated] !== true) return "loss";
+    return dungeonPetWasWon(run, slot) ? "win" : null;
+}
 
 export async function startAuthoredEncounter(
     playerName: string,
     petId: string,
     encounter: ShowdownEncounterRef,
 ): Promise<{ state: ShowdownStateView; character?: unknown; _saveVersion?: number } | { completed: true; character: unknown; _saveVersion: number } | { error: string }> {
-    const r = await post({ action: "encounter", playerName, petIds: [petId], encounter });
+    const resumeId = encounter.kind === "dungeon-seal" ? encounter.resumeSessionId : undefined;
+    const r = await post({ action: "encounter", playerName, petIds: resumeId ? [] : [petId], encounter });
     if (!r) return { error: "The pet battle request could not be confirmed. Reopen the encounter to check its status." };
-    const data = await r.json().catch(() => null) as { state?: ShowdownStateView; error?: string; completed?: boolean; character?: unknown; _saveVersion?: number } | null;
-    if (r.ok && encounter.kind === 'dungeon-seal' && data?.completed === true && data.character && Number.isSafeInteger(data._saveVersion)) return { completed: true, character: data.character, _saveVersion: data._saveVersion! };
-    if (!r.ok || !data?.state) return { error: data?.error ?? "This encounter cannot be fought right now." };
-    return { state: data.state, ...(data.character && Number.isSafeInteger(data._saveVersion) ? { character: data.character, _saveVersion: data._saveVersion } : {}) };
+    const data = await r.json().catch(() => null) as { ok?: boolean; state?: ShowdownStateView; error?: string; completed?: boolean; character?: unknown; _saveVersion?: number } | null;
+    if (!r.ok || !data || data.ok === false) return { error: responseError(data?.error, "This encounter cannot be fought right now.") };
+    const battle = hasBattle(data, resumeId) && data.state.format === "1v1"
+        && data.state.player.length === 1 && data.state.enemy.length === 1 ? data.state : null;
+    if (encounter.kind === "story-event") {
+        if (battle && !data.completed && matchesRoster([petId], battle)) return { state: battle };
+        return { error: "Reopen the event to confirm your selected companion." };
+    }
+
+    // A retry can field the originally admitted pet even after a roster change.
+    // The recorded run, slot and battle identify that fight, not today's team.
+    const retry = { error: "Reopen the Dungeon to confirm the saved pet battle." };
+    if (!hasPlayerSave(data, playerName)) return retry;
+    const run = (data.character as { activeDungeonRun?: Record<string, unknown> }).activeDungeonRun;
+    if (!run || !encounter.runToken || run.token !== encounter.runToken) return retry;
+    const slot = encounter.slot ?? "guardian";
+    const fields = proofFields("pet", slot);
+    const bound = run[fields.arenaSessionId];
+    const proof = run[fields.proofId];
+    const won = dungeonPetWasWon(run, slot);
+    const save = { character: data.character, _saveVersion: data._saveVersion };
+    if (data.completed === true) {
+        if (data.state != null || !won || (bound != null && bound !== proof) || (resumeId && resumeId !== proof)) return retry;
+        return { completed: true, ...save };
+    }
+    if (!battle || bound !== battle.sessionId || won !== (battle.outcome === "win") || (won && proof !== bound)) return retry;
+    if (battle.finished && savedDungeonPetOutcome(data.character, encounter, battle.sessionId, battle.player[0].id) !== battle.outcome) return retry;
+    return { state: battle, ...save };
 }
 
 export type ShowdownTurnResult = ShowdownTurnResponse | { expired: true } | null;
@@ -244,7 +289,8 @@ export async function submitShowdownTurn(
         }
         if (r.status === 404) return { expired: true };
         if (!r.ok) return null;
-        return await r.json().catch(() => null) as ShowdownTurnResponse | null;
+        const data = await r.json().catch(() => null) as ShowdownTurnResponse | null;
+        return confirmedTurn(data, playerName, sessionId, expectedRound) ? data : null;
     }
     return null;
 }
@@ -258,8 +304,7 @@ export async function forfeitShowdown(playerName: string, sessionId: string, onC
     const data = await r.json().catch(() => null) as { ok?: boolean; character?: unknown; _saveVersion?: number } | null;
     if (data?.ok !== true) return false;
     if (onCommit) {
-        if (!data?.character || !Number.isSafeInteger(data._saveVersion)) return false;
-        if (!onCommit(data.character, data._saveVersion!)) return false;
+        if (!hasPlayerSave(data, playerName) || !onCommit(data.character, data._saveVersion)) return false;
     }
     return true;
 }
@@ -277,8 +322,8 @@ export async function forfeitFirstPactShowdown(
     } | null;
     if (data?.ok !== true) return { error: "The Court did not confirm the concession. Retry before leaving." };
     // A conceded Exhibition round ends the run; its view rides along.
-    if (data?.firstPact?.progress) {
-        return { progress: data.firstPact.progress, ...(data.firstPact.exhibition !== undefined ? { exhibition: data.firstPact.exhibition } : {}) };
+    if (hasPactProgress(data.firstPact?.progress)) {
+        return { progress: data.firstPact.progress, ...(data.firstPact.exhibition !== undefined ? { exhibition: exhibitionOf(data.firstPact.exhibition) } : {}) };
     }
     // An expired/already-removed session still answers ok. Read today's record
     // before closing, retaining any versioned completion grant it carries.
@@ -292,23 +337,25 @@ export async function fetchShowdownState(
     const r = await post({ action: "state", playerName, sessionId });
     if (!r || !r.ok) return null;
     const data = await r.json().catch(() => null) as { state?: ShowdownStateView } | null;
-    return data?.state ?? null;
+    return hasBattle(data, sessionId) ? data.state : null;
 }
 
 export type ShowdownRecovery = { state: ShowdownStateView; settlement?: ShowdownTurnResponse } | { expired: true } | { error: string };
 
 /** Retain the resume pointer on an outage; claim either terminal outcome before closing it. */
-export async function recoverShowdownSession(playerName: string, sessionId: string): Promise<ShowdownRecovery> {
+export async function recoverShowdownSession(
+    playerName: string, sessionId: string, accepts?: (state: ShowdownStateView) => boolean,
+): Promise<ShowdownRecovery> {
     const r = await post({ action: 'state', playerName, sessionId });
     if (r?.status === 404) return { expired: true };
     const data = await r?.json().catch(() => null) as { state?: ShowdownStateView } | null;
-    if (!r?.ok || data?.state?.sessionId !== sessionId || typeof data.state.finished !== 'boolean') {
+    if (!r?.ok || !hasBattle(data, sessionId) || (accepts && !accepts(data.state))) {
         return { error: 'Your pet battle could not be loaded. Your saved battle is still available; try again.' };
     }
     if (!data.state.finished) return { state: data.state };
     const settlement = await submitShowdownTurn(playerName, sessionId, []);
     if (settlement && 'expired' in settlement) return settlement;
-    if (!settlement?.ok || !settlement.state?.finished || settlement.state.sessionId !== sessionId) {
+    if (!settlement?.state.finished || settlement.state.outcome !== data.state.outcome || (accepts && !accepts(settlement.state))) {
         return { error: 'Your pet battle result could not be confirmed. Try again before starting another battle.' };
     }
     return { state: settlement.state, settlement };

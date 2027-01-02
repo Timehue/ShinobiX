@@ -115,3 +115,46 @@ test('generic saves and presence cannot choose banners or provide their proofs',
         }
     }
 });
+
+test('silence blocks custom text but permits earned titles and clearing without touching the wallet', async () => {
+    const key = 'save:' + player;
+    const original = { _saveVersion: 7, character: { name: player, serverTitles: ['Stormbreaker'], customTitle: 'Sage' } };
+    await kv.set(key, original);
+    await kv.set('mod:silence:' + player, { until: Date.now() + 60_000, reason: 'Fixture' });
+    const choose = (value: string) => post(profile, { playerName: player, action: 'title', value });
+    try {
+        assert.equal((await choose('Wave Watch')).status, 403);
+        assert.deepEqual(await kv.get(key), original);
+        for (const [value, version] of [['Stormbreaker', 8], ['', 9]] as const) {
+            const next = await choose(value);
+            assert.equal(next.status, 200, JSON.stringify(next.body));
+            const saved = await kv.get<{ character: Json; _saveVersion: number }>(key);
+            assert.equal(saved?._saveVersion, version);
+            assert.equal(saved?.character.customTitle, value);
+            assert.equal(saved?.character.fateShards, undefined);
+            assert.equal((await choose(value)).status, 200);
+            assert.deepEqual(await kv.get(key), saved);
+        }
+    } finally {
+        await kv.del('mod:silence:' + player);
+    }
+});
+
+test('a repeated paid choice does not advance the save and a broken balance cannot be charged', async () => {
+    const key = 'save:' + player;
+    const choose = () => post(profile, { playerName: player, action: 'style', value: 'frost' });
+    const original = { _saveVersion: 17, character: { name: player, fateShards: '40' } };
+    await kv.set(key, original);
+    assert.equal((await choose()).status, 409);
+    assert.deepEqual(await kv.get(key), original);
+    await kv.set(key, { _saveVersion: 17, character: { name: player, fateShards: 40 } });
+    const paid = await choose();
+    assert.equal(paid.status, 200, JSON.stringify(paid.body));
+    assert.equal((paid.body as Json).cost, 40);
+    const saved = await kv.get<{ character: Json; _saveVersion: number }>(key);
+    assert.equal(saved?.character.fateShards, 0);
+    const replay = await choose();
+    assert.equal(replay.status, 200);
+    assert.equal((replay.body as Json).cost, 0);
+    assert.deepEqual(await kv.get(key), saved);
+});

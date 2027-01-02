@@ -11,14 +11,21 @@ import { runInNewContext } from 'node:vm';
 // host. JSX rendering and React scheduling are deliberately outside this unit
 // harness; browser tests remain responsible for the real DOM integration.
 // A Windows checkout (core.autocrlf) has CRLF; the boundaries below are LF.
-const source = readFileSync(new URL('./SectorWanderer.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const start = source.indexOf('const GRID_W =');
-const end = source.lastIndexOf('    return inNpcLayer(npcLayer, (\n');
-assert.ok(start >= 0 && end > start, 'component fixture boundaries must exist');
-const executable = stripTypeScriptTypes(source.slice(start, end).replace('export function SectorWanderer', 'function SectorWanderer') + '\n}\nSectorWanderer;', { mode: 'strip' });
+function actorHooks(name: 'SectorWanderer' | 'SectorWeeklyBossActor') {
+    const source = readFileSync(new URL(`./${name}.tsx`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    const start = source.indexOf('const GRID_W =');
+    const end = source.lastIndexOf('    return inNpcLayer(npcLayer, (\n');
+    assert.ok(start >= 0 && end > start, 'component fixture boundaries must exist');
+    const component = source.slice(start, end).replace('export function ' + name, 'function ' + name);
+    return stripTypeScriptTypes(component + '\nreturn modelRef;\n}\n' + name + ';', { mode: 'strip' });
+}
+const wandererHooks = actorHooks('SectorWanderer');
+const bossHooks = actorHooks('SectorWeeklyBossActor');
 
-function mount({ reduced = false, width = 0, height = width, near = false, routine = false, native = false, unconsumedMs = 0,
+function mount({ boss = false, reduced = false, width = 0, height = width, near = false, routine = false, native = false, unconsumedMs = 0,
     worldPlayer = true, movement = 'pursue', playerCol = near ? 4 : 1 } = {}) {
+    let covered = false, scheduler = '';
+    const coverChanges = new Set<() => void>(), motionChanges = new Set<() => void>();
     let now = 100, reads = 0, nextId = 0, refIndex = 0;
     let rect = { width, height };
     const queue = new Map<number, (at: number) => void>();
@@ -34,7 +41,8 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
     const schedule = (fn: (at: number) => void) => { const id = ++nextId; queue.set(id, fn); return id; };
     const life = routine ? { id: 'resident', name: 'Resident', restTile: 64, activity: 'rest' } : undefined;
     const context = {
-        cellCentre, sectorGridSpacing,
+        cellCentre, sectorGridSpacing, SECTOR_BOSS_SCALE: 1.5, nearestSectorGait: () => 'run',
+        subscribeMotionPreference: (notify: () => void) => { motionChanges.add(notify); return () => motionChanges.delete(notify); },
         useRef(value: unknown) {
             const index = refIndex++;
             return { current: index === 0 ? { parentElement: grid } : index === 1 ? figure : index === 2 ? { style } : value };
@@ -43,7 +51,7 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
         // Supply each context's value directly. The player can be on the road
         // view without being in the middle of a sector crossing.
         useContext: (value: unknown) => value,
-        WorldPlayerPosition: worldPlayer ? { current: { sector: native ? 6 : 24, col: playerCol, row: 5 } } : null,
+        WorldPlayerPosition: worldPlayer ? { current: { sector: native ? 6 : 24, col: boss && near ? 5 : playerCol, row: boss ? 4 : 5 } } : null,
         WorldCrossing: false,
         useLayoutEffect: (fn: () => unknown) => layouts.push(fn),
         useEffect: (fn: () => unknown) => effects.push(fn),
@@ -63,27 +71,33 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
         npcBoard: (overlay: { parentElement?: unknown } | null) => overlay?.parentElement ?? null,
         groundWorkPresentation: (_life: unknown, presentation: unknown) => presentation,
         lifeActivityAtPosition: () => ({ activity: 'rest' }), lifeActivityAt: () => ({ activity: 'rest' }),
-        sectorTrackerAway: () => false, isCoveredByCombat: () => false, subscribeCombatCover: () => () => {},
-        sectorGaitTilesPerSecond: { walk: 1, run: 2 }, createSectorNavigator: () => () => {},
+        sectorTrackerAway: () => false, isCoveredByCombat: () => covered,
+        subscribeCombatCover: (notify: () => void) => { coverChanges.add(notify); return () => coverChanges.delete(notify); },
+        sectorGaitTilesPerSecond: { walk: 1, run: 2 }, createSectorNavigator: () => (_sector: number, _p: unknown, target: unknown) => target,
         advanceAuthoredGroundMotion(args: { elapsedMs: number; speed: number; position: { col: number; row: number } }) {
             motion.push(args); return { position: { col: args.position.col + (args.elapsedMs > 0 ? 0.01 : 0), row: args.position.row },
                 unconsumedMs, facingDelta: 0, remainingDistance: 0.5 };
         },
         ResizeObserver: class { constructor(fn: () => void) { observer = fn; } observe() {} disconnect() { disconnected = true; } },
         getComputedStyle: () => ({ paddingLeft: '8px', paddingTop: '8px', columnGap: '1px', rowGap: '1px' }),
-        performance: { now: () => now }, requestAnimationFrame: schedule,
+        performance: { now: () => now },
+        requestAnimationFrame: (fn: (at: number) => void) => { scheduler = 'frame'; return schedule(fn); },
         cancelAnimationFrame: (id: number) => queue.delete(id),
         document: { hidden: false, addEventListener() {}, removeEventListener() {} },
-        window: { matchMedia: () => ({ matches: reduced }), setTimeout: schedule, clearTimeout: (id: number) => queue.delete(id) },
+        window: { matchMedia: () => ({ matches: reduced }), clearTimeout: (id: number) => queue.delete(id),
+            setTimeout: (fn: () => void) => { scheduler = 'timer'; return schedule(fn); } },
     };
-    const Component = runInNewContext(executable, context);
-    Component({ wanderer: { id: `bandit-${native ? 6 : 24}`, name: 'Road shinobi', homeTile: 64,
+    const Component = runInNewContext(boss ? bossHooks : wandererHooks, context);
+    const modelRef = Component({ wanderer: { id: `bandit-${native ? 6 : 24}`, name: 'Road shinobi', homeTile: 64,
         waypoints: [64, 67], movement, verb: native ? 'angler' : 'attack', avatarKey: 'bandit' },
         sector: native ? 6 : 24, playerIndex: worldPlayer ? (near ? 64 : 61) : 60 + playerCol, biome: 'forest', routine: life,
         onEngage: () => { engagements++; return true; } });
     for (const effect of [...layouts, ...effects]) { const cleanup = effect(); if (typeof cleanup === 'function') cleanups.push(cleanup as () => void); }
     return {
-        figure, motion, classes,
+        figure, motion, classes, modelRef,
+        get scheduler() { return scheduler; },
+        cover(next: boolean) { covered = next; for (const change of coverChanges) change(); },
+        reduce(next: boolean) { reduced = next; for (const change of motionChanges) change(); },
         get reads() { return reads; }, get engagements() { return engagements; }, get greetings() { return greetings; },
         get queued() { return queue.size; }, get disconnected() { return disconnected; },
         resize(w: number, h = w, notify = true) { rect = { width: w, height: h }; if (notify) observer!(); },
@@ -128,6 +142,31 @@ for (const native of [false, true]) {
     });
 }
 
+for (const reduced of [false, true]) {
+    test(`a scheduled patrol reports its path across a long frame (${reduced ? 'reduced' : 'animated'})`, () => {
+        const host = mount({ routine: true, reduced });
+        const placements: { moving: boolean; routed: boolean }[] = [];
+        host.modelRef.current = {
+            roadDepartureReady: () => true,
+            stop() {},
+            place(_x: number, _y: number, _width: number, moving: boolean, _gait: unknown, routed: boolean) {
+                placements.push({ moving, routed });
+            },
+        };
+        host.resize(637);
+        host.tick(1000);
+        host.tick(1700);
+        assert.equal(host.motion.at(-1)!.elapsedMs, 700);
+        assert.deepEqual(placements.at(-1), { moving: !reduced, routed: !reduced });
+        host.resize(0);
+        host.tick(2100);
+        host.resize(637);
+        host.tick(4000);
+        assert.deepEqual(placements.at(-1), { moving: false, routed: false });
+        host.dispose();
+    });
+}
+
 for (const worldPlayer of [true, false]) {
     test(`a patrolling NPC walks at its authored pace (${worldPlayer ? 'road view' : 'sector board'})`, () => {
         // Off the road view this used to be WALK_TILES_PER_SEC (5 tiles/s), which
@@ -162,5 +201,60 @@ for (const reduced of [false, true]) {
         host.tick(8200);
         assert.equal(host.engagements, 1, 'the existing 2200 ms first-valid arm delay is preserved');
         host.dispose();
+    });
+}
+
+for (const reduced of [false, true]) {
+    test(`the weekly boss waits for a visible board before arming (${reduced ? 'reduced' : 'animated'})`, () => {
+        const host = mount({ boss: true, near: true, reduced });
+        host.tick(3000);
+        assert.equal(host.engagements, 0);
+        host.resize(637);
+        host.tick(4000);
+        host.tick(5399);
+        assert.equal(host.engagements, 0);
+        host.cover(true);
+        assert.equal(host.queued, 0);
+        host.cover(false);
+        host.tick(5500);
+        assert.equal(host.engagements, 1);
+        host.tick(5700);
+        assert.equal(host.engagements, 1);
+        host.dispose();
+        assert.equal(host.queued, 0);
+        assert.equal(host.disconnected, true);
+    });
+}
+
+for (const boss of [false, true]) {
+    test(`${boss ? 'weekly boss' : 'wanderer'} switches schedulers in place as motion preferences change`, () => {
+        const host = mount({ boss, routine: !boss });
+        host.resize(600);
+        host.tick(500);
+        host.tick(2400);
+        assert.equal(host.queued, 1);
+        assert.equal(host.classes.has('is-walking'), true);
+        host.reduce(true);
+        assert.equal(host.queued, 1);
+        assert.equal(host.scheduler, 'timer');
+        host.tick(2600);
+        assert.equal(host.classes.has('is-walking'), false);
+        host.cover(true);
+        assert.equal(host.queued, 0);
+        host.reduce(false);
+        assert.equal(host.queued, 0);
+        host.cover(false);
+        assert.equal(host.queued, 1);
+        assert.equal(host.scheduler, 'frame');
+        host.tick(3600);
+        host.tick(3616);
+        assert.equal(host.classes.has('is-walking'), true);
+        host.resize(0);
+        host.tick(3700);
+        assert.equal(host.classes.has('is-walking'), false);
+        host.dispose();
+        host.reduce(true);
+        host.cover(false);
+        assert.equal(host.queued, 0);
     });
 }

@@ -45,6 +45,7 @@ let lastTrackIndex = -1;
 let battleVolume = 0.4;
 let fadeTimer: number | null = null;
 let currentTheme: BattleMusicTheme | null = null;
+let pendingTrack = false;
 let currentIntensity: BattleMusicIntensity = "calm";
 let duckRestoreTimer: number | null = null;
 const muteListeners = new Set<() => void>();
@@ -84,7 +85,13 @@ function syncBattlePlayback(): void {
             duckRestoreTimer = null;
         }
         audioEl.pause();
-    } else if (currentTheme !== null && audioEl.src) {
+    } else if (currentTheme !== null) {
+        if (pendingTrack) {
+            pendingTrack = false;
+            audioEl.loop = currentTheme === "hollow-gate";
+            audioEl.src = musicDeliverySrc(audioEl.loop ? HOLLOW_GATE_TRACK : nextBattleTrack());
+            audioEl.currentTime = 0;
+        }
         applyBattleMix(currentIntensity);
         void audioEl.play().catch(() => {});
     }
@@ -95,6 +102,9 @@ function syncBattlePlayback(): void {
 // A first-time streamer asked "is there sound?" over a silent intro.
 // After graduation the muted default returns.
 let academySoundDefault = false;
+// A full or blocked store must not prevent silencing the current session.
+let sessionMute: boolean | undefined;
+let sessionVolume: number | undefined;
 
 /** App sets this from the character's onboarding step. It only changes the
  * default for a player with no saved choice; an explicit choice always wins. */
@@ -113,6 +123,7 @@ export function isAudioMuted(): boolean {
 
 /** isAudioMuted as it would read with the given Academy default (pure). */
 export function isAudioMutedWithAcademyDefault(academyDefault: boolean): boolean {
+    if (sessionMute !== undefined) return sessionMute;
     let saved: string | null;
     try { saved = localStorage.getItem(MASTER_MUTE_KEY); } catch { saved = null; }
     if (saved === null) return !academyDefault;
@@ -131,12 +142,16 @@ function notifyMuteListeners(): void {
 }
 
 export function setAudioMuted(muted: boolean): void {
-    try { localStorage.setItem(MASTER_MUTE_KEY, muted ? "1" : "0"); } catch { /* ignore */ }
+    try {
+        localStorage.setItem(MASTER_MUTE_KEY, muted ? "1" : "0");
+        sessionMute = undefined;
+    } catch { sessionMute = muted; }
     syncBattlePlayback();
     notifyMuteListeners();
 }
 
 export function getAudioVolume(): number {
+    if (sessionVolume !== undefined) return sessionVolume;
     try {
         const saved = localStorage.getItem(MASTER_VOLUME_KEY);
         const value = saved === null ? 1 : Number(saved);
@@ -146,7 +161,11 @@ export function getAudioVolume(): number {
 
 export function setAudioVolume(value: number): void {
     if (!Number.isFinite(value)) return;
-    try { localStorage.setItem(MASTER_VOLUME_KEY, String(Math.max(0, Math.min(1, value)))); } catch { /* private mode */ }
+    const clamped = Math.max(0, Math.min(1, value));
+    try {
+        localStorage.setItem(MASTER_VOLUME_KEY, String(clamped));
+        sessionVolume = undefined;
+    } catch { sessionVolume = clamped; }
     if (audioEl) audioEl.volume = battleVolume * getAudioVolume();
     notifyMuteListeners();
 }
@@ -165,7 +184,7 @@ function ensureEl(): HTMLAudioElement | null {
         el.volume = 0.4 * getAudioVolume();
         el.muted = isAudioMuted() || isAudioBackgrounded();
         el.onended = () => {
-            if (currentTheme === null || el.loop) return;
+            if (currentTheme === null || pendingTrack || el.loop) return;
             el.src = musicDeliverySrc(nextBattleTrack());
             el.currentTime = 0;
             syncBattlePlayback();
@@ -208,23 +227,12 @@ export function setBattleMusicIntensity(intensity: BattleMusicIntensity): void {
 
 /** Start (or restart) battle music from the same gesture that primes SFX. */
 export function startBattleMusic(theme: BattleMusicTheme = "standard"): void {
-    if (isAudioMuted()) return;
-    const el = ensureEl();
-    if (!el) return;
+    if (!ensureEl()) return;
     clearFade();
     currentTheme = theme;
-
-    // Both combat tracks are MP3s, so musicDeliverySrc leaves them unchanged.
-    el.loop = theme === "hollow-gate";
-    if (theme === "hollow-gate") {
-        el.src = musicDeliverySrc(HOLLOW_GATE_TRACK);
-    } else {
-        el.src = musicDeliverySrc(nextBattleTrack());
-    }
-
-    el.currentTime = 0;
-    el.playbackRate = 1;
-    applyBattleMix(currentIntensity);
+    currentIntensity = "calm";
+    // Own the scene immediately, but only load a track once audible.
+    pendingTrack = true;
     syncBattlePlayback();
     notifyBattleMusicListeners();
 }
@@ -240,6 +248,7 @@ export function stopBattleMusic(): void {
     }
     const wasActive = currentTheme !== null;
     currentTheme = null;
+    pendingTrack = false;
     if (wasActive) notifyBattleMusicListeners();
 
     if (isAudioMuted() || isAudioBackgrounded()) {

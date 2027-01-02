@@ -7,9 +7,9 @@ import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
-import { grantWildPet, type WildPetTrait } from './_encounter.js';
+import { grantWildPet, PET_ENCOUNTER_HISTORY_LIMIT, type WildPetTrait } from './_encounter.js';
 import { petAcquisitionDestination } from './_placement.js';
-import { storePetInSanctuary } from './_sanctuary.js';
+import { prepareSanctuaryDeposit } from './_sanctuary.js';
 import { withKvLock } from '../_lock.js';
 import {
     cleanPetEncounterPointer,
@@ -36,7 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const key = `pet-encounter:${playerName}:${token}`;
         const result = await mutatePlayerSave<{ replayed: boolean; trait: WildPetTrait | null; destination: BefriendDestination | null; pet: Record<string, unknown> | null }>(playerName, async ({ character }) => {
             const receipts = Array.isArray(character.redeemedPetEncounters) ? character.redeemedPetEncounters as string[] : [];
-            if (receipts.includes(token)) return { ok: true as const, character, value: { replayed: true, trait: null, destination: null, pet: null } };
+            if (receipts.includes(token)) return { ok: true as const, write: false, character, value: { replayed: true, trait: null, destination: null, pet: null } };
             const encounter = await kv.get<{
                 playerName: string;
                 pet: Record<string, unknown>;
@@ -69,13 +69,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const granted = grantWildPet(character, encounter.pet, () => randomInt(1_000_000_000) / 1_000_000_000);
             if (!granted.ok) return { ok: false as const, status: 409, error: granted.reason };
             const destination: BefriendDestination = petAcquisitionDestination(character);
-            const finalPet = destination === 'sanctuary'
-                ? (await storePetInSanctuary(playerName, granted.pet, 'wild')).item.pet
-                : granted.pet;
+            const deposit = destination === 'sanctuary' ? await prepareSanctuaryDeposit(playerName, granted.pet, 'wild') : null;
+            const finalPet = deposit?.item.pet ?? granted.pet;
             const nextCharacter = destination === 'roster' ? granted.character : character;
             return {
                 ok: true as const,
-                character: { ...nextCharacter, redeemedPetEncounters: [...receipts.slice(-49), token] },
+                atomicProof: deposit?.atomicProof,
+                character: { ...nextCharacter, redeemedPetEncounters: [...receipts, token].slice(-PET_ENCOUNTER_HISTORY_LIMIT) },
                 value: { replayed: false, trait: finalPet.trait as WildPetTrait, destination, pet: finalPet },
             };
         });

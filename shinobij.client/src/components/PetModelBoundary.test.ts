@@ -11,7 +11,7 @@ import { PetModelBoundary } from "./PetModelBoundary";
  * These assert the class contract without a DOM. The wiring itself — React
  * calling getDerivedStateFromError/componentDidCatch on a throwing child — is
  * React's own guarantee, and the same pattern already ships in
- * features/intro-cinematic/IntroCompanion3D.tsx (ModelBoundary). What is worth
+ * features/intro-cinematic/IntroCompanion3D.tsx. What is worth
  * pinning here is the behaviour that is EASY to regress: defaulting to null
  * (never DOM, which would break inside a Canvas) and firing onFail so the
  * caller can drop to its 2D standee.

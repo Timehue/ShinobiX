@@ -26,8 +26,10 @@ test("ready-room side effects run only for an accepted monotonic match revision"
     const rejection = adoption.indexOf("return false");
     assert.ok(rejection >= 0 && rejection < adoption.indexOf("onMatchLockChange"));
     assert.ok(rejection < adoption.indexOf("onEnter(nextMatch)"));
-    assert.match(panel, /if \(requestRef\.current\) \{[\s\S]{0,120}?refreshPending = true;[\s\S]{0,80}?return;/,
-        "an HTTP read predating a mutation must not overwrite its response");
+    assert.match(panel, /const signal = requests\.beginPoll\(\)/);
+    assert.match(panel, /fetchTowerPvpPresence\(playerName, signal\)[\s\S]*?if \(!alive \|\| signal\.aborted\) return;\s*adoptPresence\(next\)/,
+        "even a response buffered before the action must not overwrite the new presence");
+    assert.match(panel, /if \(!requests\.beginAction\(\)\) return;[\s\S]*?await request\(\)[\s\S]*?requests\.finishAction\(\)/);
 });
 
 test("forfeit bypasses turn-target gating and cannot present a clickable silent no-op", () => {

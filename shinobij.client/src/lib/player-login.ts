@@ -5,17 +5,46 @@
 // the two apart is what lets Google sign-in, guest resume, and a remembered
 // account all reuse the same second half without re-implementing this first one.
 
-import { sessionLoadFetch } from "./session-load-authority";
+import { beginSessionLoad, sessionLoadFetch } from "./session-load-authority";
 import { readPlayerSaveSnapshot } from './save-api';
 import { isTokenExpired } from "../authFetch";
-import { accountKey, forgetAccountToken, loadPlayerAccounts } from "./player-accounts";
-import { resumeGuestFor } from "./guest-play";
+import { accountKey, forgetAccountToken, loadPlayerAccounts, savePlayerAccounts } from "./player-accounts";
+import { clearSavePreview } from "./save-preview";
+import { clearGuestSessionFor, loadGuestSession, resumeGuestSession } from "./guest-play";
 import { DISCORD_INVITE_URL } from "../constants/game";
 import {
     authRateLimitMessage,
     requiresLegacyAdminRecovery,
     type PlayerAuthResponse,
 } from "./player-auth-policy";
+
+/** An interrupted registration can leave a login without a save. Only a
+ * confirmed release lets the player reuse that name. The server checks for
+ * a live save before releasing the record. */
+export async function releaseIncompleteRegistration(name: string, password?: string): Promise<boolean> {
+    try {
+        const response = await sessionLoadFetch("/api/player-auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "delete", name: accountKey(name), ...(password ? { password } : {}) }),
+        });
+        if (!response.ok) return false;
+        const receipt = await response.json();
+        return receipt?.ok === true && !receipt.error;
+    } catch {
+        return false;
+    }
+}
+
+export function forgetRemovedPlayer(name: string): void {
+    const key = accountKey(name);
+    if (!key) return;
+    const accounts = loadPlayerAccounts();
+    delete accounts[key];
+    savePlayerAccounts(accounts);
+    clearSavePreview(name);
+    clearGuestSessionFor(name, (a, b) => accountKey(a) === accountKey(b));
+}
 
 export const FORGOT_PASSWORD_HINT =
     `Player name or password is incorrect.\n\nCheck for typos and capitals in your name. If you've forgotten your password, choose "Forgotten your password?" to use a recovery code. Without one, ask a moderator on Discord (${DISCORD_INVITE_URL.replace(/^https:\/\//, "")}) to verify your character and reset it.`;
@@ -90,6 +119,7 @@ const VERIFY_UNREACHABLE = "Could not reach server to verify password. Check you
 export async function continueRememberedPlayer(
     name: string,
     enterWithToken: (name: string, token?: string, opts?: { silentExpiry?: boolean }) => Promise<SaveLoadFailure | "ok" | "superseded">,
+    generation: Parameters<typeof beginSessionLoad>[0],
 ): Promise<void> {
     const stored = loadPlayerAccounts()[accountKey(name)]?.token;
     // Expired credentials cannot load a save. A revoked but unexpired token
@@ -99,8 +129,17 @@ export async function continueRememberedPlayer(
         const outcome = await enterWithToken(name, stored, { silentExpiry: true });
         if (outcome !== "expired") return;
     }
-    const guest = await resumeGuestFor(name, (a, b) => accountKey(a) === accountKey(b));
-    if (guest) { await enterWithToken(guest.name, guest.token); return; }
+    // Reserve this selection before waiting for a token. A later click, even on
+    // the same character, owns the next sign-in and any messages it produces.
+    const selection = beginSessionLoad(generation, name);
+    const key = accountKey(name);
+    const session = key && loadGuestSession(key);
+    if (session) {
+        const guest = await resumeGuestSession(session);
+        if (!selection.isCurrent()) return;
+        if (guest.status === "resumed") { await enterWithToken(guest.name, guest.token); return; }
+        if (guest.status === "failed") { alert("Could not resume your guest character. Please try again."); return; }
+    }
     alert(SESSION_ENDED_MESSAGE);
 }
 
@@ -130,7 +169,7 @@ export async function verifyPlayerCredentials(
             }, 15000);
             if (!isCurrent()) return { status: "superseded" };
             if (response.status === 503 && attempt < 1) continue; // storage unavailable — retry
-            const data = await response.json().catch(() => ({})) as PlayerAuthResponse;
+            const data = (await response.json().catch(() => null) ?? {}) as PlayerAuthResponse;
             if (!isCurrent()) return { status: "superseded" };
 
             if (requiresLegacyAdminRecovery(response.status, data)) {
@@ -161,24 +200,28 @@ export async function verifyPlayerCredentials(
                 // There is no password on this account to be right or wrong.
                 // Saying so is the difference between a Google player finding
                 // their way in and one who assumes they have been locked out.
-                if (body.passwordless) {
+                if (body.passwordless === true) {
                     return {
                         status: "passwordless",
                         google: body.google === true,
-                        message: body.error ?? "This account signs in another way.",
+                        message: typeof body.error === "string" && body.error || "This account signs in another way.",
                     };
                 }
                 // Token presence is NOT part of the verdict: the server returns
                 // none when SESSION_SECRET is unset, which is the documented
                 // password fallback. Requiring one rejected correct passwords.
-                result = data.ok === true
-                    ? { status: "ok", token: data.token ?? undefined, ...(data.name ? { name: data.name } : {}) }
-                    : { status: "rejected", message: FORGOT_PASSWORD_HINT };
+                if (data.ok === false) return { status: "rejected", message: FORGOT_PASSWORD_HINT };
+                if (data.ok !== true || data.error ||
+                    (data.name !== undefined && (typeof data.name !== "string" || !data.name.trim())) ||
+                    (data.token != null && (typeof data.token !== "string" || !data.token.trim()))) {
+                    return { status: "rejected", message: "Could not confirm sign-in. Please try again." };
+                }
+                result = { status: "ok", token: data.token ?? undefined, ...(data.name ? { name: data.name } : {}) };
             } else {
                 verified = true; // non-retriable HTTP error
                 // A wrong password answers 200 { ok: false }, so nothing here is
                 // one: say what the server said (maintenance, storage) instead.
-                result = { status: "rejected", message: data.error || (response.status < 500 ? FORGOT_PASSWORD_HINT : VERIFY_UNREACHABLE) };
+                result = { status: "rejected", message: typeof data.error === "string" && data.error || (response.status < 500 ? FORGOT_PASSWORD_HINT : VERIFY_UNREACHABLE) };
             }
         } catch {
             // Network/timeout — retry once, then require an online login.

@@ -95,3 +95,72 @@ test('a prototype-like member name remains an ordinary contributor and assignmen
     const actual=await view('constructor');assert.equal(actual.project.progress,10);assert.equal(actual.project.memberUsed,10);
     assert.equal(actual.assignments.constructor,'quartermaster');
 });
+
+test('a contribution cannot spend a later week or a different clan, while a paid replay still carries its receipt', async () => {
+    await seed();
+    const now = Date.now(), later = now + 7 * 86_400_000;
+    const { weekKey } = await view('akira', now);
+    const input = { action: 'fund', itemId: 'gather-field-herb', count: 4, requestId: 'hall-confirmed-week-0001', clan: 'Azure', weekKey };
+    const first = await act('akira', input, now);
+    const replay = await act('akira', input, later);
+    const { action: _action, ...contribution } = input;
+    assert.deepEqual(first.contribution, contribution);
+    assert.deepEqual(replay.contribution, contribution);
+    assert.equal((await character()).itemStacks[0].count, 16);
+    const refusal = (e: unknown) => (e as { details?: { contributionDeclined?: boolean } }).details?.contributionDeclined === true;
+    await assert.rejects(act('akira', { ...input, requestId: 'hall-unused-week-0002' }, later), refusal);
+    await assert.rejects(act('akira', { ...input, requestId: 'hall-unused-week-0003', clan: 'Ruby' }, now), refusal);
+    await assert.rejects(act('akira', { ...input, requestId: 'hall-unused-week-0004', count: 9 }, now), refusal);
+    assert.equal((await character()).itemStacks[0].count, 16);
+    assert.equal((await view('akira', later)).project.progress, 0);
+    assert.equal((await view('akira', now)).project.progress, 4);
+});
+
+test('an unspent confirmation cannot silently move to the next project', async () => {
+    await seed();
+    const now = Date.now(), { weekKey } = await view('akira', now);
+    const before = await kv.get('save:akira');
+    await assert.rejects(act('akira', { action: 'fund', itemId: 'gather-field-herb', count: 4,
+        requestId: 'hall-confirmed-week-0007', clan: 'Azure', weekKey }, now + 7 * 86_400_000), /week/i);
+    assert.deepEqual(await kv.get('save:akira'), before);
+});
+
+test('an assignment made on an old clan screen cannot change a new roster', async () => {
+    await seed();
+    await assert.rejects(act('akira', { action: 'assign', clan: 'Ruby', assignment: 'fighter' }), /clan/i);
+    assert.deepEqual((await view('akira')).assignments, {});
+});
+
+test('the Hall credit compares against the same clan record used to calculate the change', async () => {
+    await seed();
+    const key = 'save:clan-azure', before = await kv.get<Record<string,unknown>>(key);
+    const newer = { ...before, notices: [{ title: 'New rally' }] };
+    await kv.set(key, newer);
+    const { CLAN_PROJECT_SAGA } = await import('../_save-debit-kinds.js');
+    await assert.rejects(CLAN_PROJECT_SAGA.save(key, { ...before, level: 2 }, before!), /changed/);
+    assert.deepEqual(await kv.get(key), newer);
+});
+
+test('unreadable Hall records cannot accept a charge or a duplicate weekly award', async () => {
+    const { clanProgram } = await import('./_program-rules.js');
+    const week = { key: '2026-W15', claimed: {}, supplies: {} };
+    const data = { version: 1, assignments: {}, weeks: [week], completedProjects: 0, hallRestored: false };
+    for (const patch of [{ assignments: { akira: 'constructor' } }, { weeks: [week, week] }, { weeks: [{ ...week, claimed: [] }] },
+        { weeks: [{ ...week, claimed: { operation: { at: 15 } } }] }, { weeks: [{ ...week, supplies: 'oops' }] }]) {
+        assert.throws(() => clanProgram({ program: { ...data, ...patch } }), /invalid/i);
+    }
+});
+
+test('a later objective, Landing or rematch credit survives an older replacement attempt', async () => {
+    const { CLAN_OBJECTIVE_DONATE_SAGA, COAST_LANDING_SAGA, COAST_REMATCH_SUPPLY_SAGA } = await import('../_save-debit-kinds.js');
+    for (const definition of [CLAN_OBJECTIVE_DONATE_SAGA, COAST_LANDING_SAGA, COAST_REMATCH_SUPPLY_SAGA]) {
+        const key = 'credit-race-' + definition.kind;
+        const before = { points: 5 }, newer = { points: 18 };
+        await kv.set(key, newer);
+        await assert.rejects(definition.save(key, { points: 11 }, before), /changed/);
+        assert.deepEqual(await kv.get(key), newer);
+        await kv.del(key);
+        await assert.rejects(definition.save(key, { points: 11 }, before), /changed/);
+        assert.equal(await kv.get(key), null);
+    }
+});

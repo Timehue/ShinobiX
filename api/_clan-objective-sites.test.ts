@@ -53,7 +53,8 @@ test('a settle and its replay credit once: creditClanObjective dedupes by event 
 test('clan and village-war missions credit the mission activity after their commit', () => {
     const clanMission = src('api/clan/mission/claim.ts');
     assert.match(clanMission, /import \{ creditClanObjective \} from '\.\.\/_objective-credit\.js';/);
-    assert.match(clanMission, /creditClanObjective\(\{\s*player: playerName, activity: 'mission', eventId: `clan-mission:\$\{slug\}:\$\{weekKey\}:\$\{missionKey\}`/);
+    assert.match(clanMission, /creditClanObjective\(\{\s*player: claimant, activity: 'mission', eventId: `clan-mission:\$\{slug\}:\$\{weekKey\}:\$\{missionKey\}`/);
+    assert.match(clanMission, /outcome\.alreadyPaid \|\| !claimant \? null : await creditClanObjective/);
     const warMission = src('api/village/war-mission.ts');
     assert.match(warMission, /activity: 'mission',\s*eventId: `village-war-mission:/);
     // After the commit: the credit follows the refusal check of the save write.

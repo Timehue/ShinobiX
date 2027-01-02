@@ -4,7 +4,7 @@ import { kv } from '../../_storage.js';
 import { safeName, cors, clanRecordKey } from '../../_utils.js';
 import { authedPlayerOrAdmin } from '../../_auth.js';
 import { enforceRateLimitKv } from '../../_ratelimit.js';
-import { offerEscort } from './_storage.js';
+import { escortRoster, offerEscort, OFFER_TTL_S } from './_storage.js';
 
 // Pet Tamer offers escort to their clan. Sets a 1h-TTL marker; the offer
 // auto-expires if not refreshed. Vanguards in the same clan who win a raid
@@ -44,14 +44,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // matched the actual record key ("stormclan"), so the membership check
         // silently failed for every multi-word clan name. (audit #19)
         const clanRecord = await kv.get<Record<string, unknown>>(clanRecordKey(clanName));
-        const members = Array.isArray(clanRecord?.members) ? (clanRecord!.members as Array<Record<string, unknown>>) : [];
-        const isMember = members.some((m) => safeName(String(m?.name ?? '')) === playerName);
-        if (!isMember) {
+        if (!escortRoster(clanRecord).has(playerName)) {
             return res.status(403).json({ error: 'You are no longer a member of that clan.' });
         }
 
         await offerEscort(clanName, playerName);
-        return res.status(200).json({ ok: true, clanName, petTamer: playerName, expiresInSeconds: 60 * 60 });
+        return res.status(200).json({ ok: true, clanName, petTamer: playerName, expiresInSeconds: OFFER_TTL_S });
     } catch (err) {
         console.error('[clan/pet-escort/offer]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

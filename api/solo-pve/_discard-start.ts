@@ -52,6 +52,6 @@ export function discardFailedStart(
             if (value !== null && value !== undefined) await store.delIfEqual(key, value).catch(() => false);
         }
         if (!input.sessionId) return;
-        await retireBattlePresence(store, input.playerName, input.sessionId, deps.noteEnded).catch(() => false);
+        await retireBattlePresence(store, input.playerName, { kind: 'solo-pve', sessionId: input.sessionId }, deps.noteEnded).catch(() => false);
     });
 }

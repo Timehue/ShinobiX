@@ -379,3 +379,17 @@ test('closing the store forgets every stamp, so a read still in flight cannot re
     assert.equal(await pending, OLD_ART);
     assert.deepEqual(instance._readCacheSizesForTest(), { entries: 0, stamps: 0 });
 });
+
+test('clan mission progress and the paid list immediately see another worker’s grant', async () => {
+    const progressKey = 'clan:mission-baseline:river:2026-09:battle';
+    const paidKey = 'clan:missions-claimed:river:2026-W38';
+    const baseline = { week: '2026-W38', totals: { battle: 20, mission: 0, event: 0 } };
+    assert.equal(await storage.kv.get(progressKey), null);
+    assert.equal(await storage.kv.get(paidKey), null);
+    rows.set(progressKey, { value: baseline, expires_at: null });
+    rows.set(paidKey, { value: ['battle'], expires_at: null });
+    assert.deepEqual(await storage.kv.mget(progressKey, paidKey), [baseline, ['battle']]);
+    const next = { ...baseline, week: '2026-W39' };
+    rows.set(progressKey, { value: next, expires_at: null });
+    assert.deepEqual(await storage.kv.get(progressKey), next);
+});

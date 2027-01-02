@@ -214,13 +214,32 @@ describe('4-5. member release', () => {
         assert.equal(clanStandingReleasePatch(record, 'kuro'), null);
     });
 
-    test('leave and kick clear the blade, the host turn and the Scroll slot', () => {
-        for (const file of ['leave.ts', 'kick.ts']) {
-            const source = readFileSync(`api/clan/${file}`, 'utf8');
-            assert.match(source, /clanStandingReleasePatch\(clanRec,/, `${file} releases the blade and host turns`);
-            assert.match(source, /equipmentWithoutClanScroll\(character\)/, `${file} empties the Scroll slot`);
-        }
-    });
+    for (const action of ['leave', 'kick'] as const) {
+        test(`${action} clears the blade, the host turn and the Scroll slot`, async () => {
+            await seed('festival', {
+                clanBlade: { def: { id: 'b' }, holder: { slug: 'rei', from: NOW, until: NOW + DAY }, history: [] },
+                beastSeal: { tails: 1, beastId: 'x', from: NOW, until: NOW + DAY, hosts: ['akira', 'rei', 'mei'] },
+            });
+            const player = (await kv.get<Json>('save:rei'))!;
+            await kv.set('save:rei', { ...player, character: { ...player.character,
+                equipment: { scroll: 'clan-forbidden-binding-circle', hand: 'dagger' },
+            } });
+            const actor = action === 'leave' ? 'rei' : 'akira';
+            const route = action === 'leave' ? await import('./leave.js') : await import('./kick.js');
+            const response = await call(route.default as never, { playerName: actor, clan: 'Azure', targetName: 'rei' }, actor);
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            const clan = (await kv.get<Json>('save:clan-azure'))!;
+            assert.equal(clan.clanBlade.holder, null);
+            assert.deepEqual(clan.beastSeal.hosts, ['akira', 'mei']);
+            assert.deepEqual(clan.members.map((m: Json) => m.name), ['akira', 'kuro', 'mei']);
+            assert.equal(clan.founderName, 'akira');
+            const after = (await kv.get<Json>('save:rei'))!;
+            assert.equal(after.character.clan, null);
+            assert.equal(after.character.equipment.scroll, null);
+            assert.equal(after.character.equipment.hand, 'dagger');
+            assert.equal(after._saveVersion, player._saveVersion + 1);
+        });
+    }
 
     test('a server reset empties the Scroll slot', async () => {
         const { stripWorldStanding } = await import('../admin/server-reset.js');
@@ -385,10 +404,12 @@ describe('9. view fields', () => {
 });
 
 type Res = { status: number; body: Json };
-function call(handler: (req: never, res: never) => Promise<unknown>, body: Json): Promise<Res> {
+async function call(handler: (req: never, res: never) => Promise<unknown>, body: Json, player?: string, query?: Json): Promise<Res> {
+    const headers = player ? { 'x-player-name': player, 'x-player-token': (await import('../_auth.js')).issuePlayerToken(player) }
+        : { 'x-admin-password': 'clan-objective-audit-admin' };
     const out: Res = { status: 200, body: {} };
     const res = { setHeader() { return res; }, status(code: number) { out.status = code; return res; }, json(value: Json) { out.body = value; return res; }, end() { return res; } };
-    return handler({ method: 'POST', body, query: {}, headers: { 'x-admin-password': 'clan-objective-audit-admin' }, socket: { remoteAddress: '127.0.0.61' } } as never, res as never)
+    return handler({ method: query ? 'GET' : 'POST', body, query: query ?? {}, headers, socket: { remoteAddress: '127.0.0.61' } } as never, res as never)
         .then(() => out);
 }
 
@@ -420,7 +441,11 @@ describe('10. admin', () => {
         const handler = (await import('../admin/clan-boss-operations.js')).default as never;
         const refused = await call(handler, { action: 'reset-clan-objective', clan: 'Azure' });
         assert.equal(refused.status, 400);
-        const out = await call(handler, { action: 'reset-clan-objective', clan: 'Azure', confirm: true, reason: 'operator-request' });
+        const request = { action: 'reset-clan-objective', clan: 'Azure', confirm: true, reason: 'operator-request' };
+        const stale = await call(handler, { ...request, expectedRunId: 'previous-objective' });
+        assert.equal(stale.status, 409);
+        assert.equal((await runRow()).status, 'finale');
+        const out = await call(handler, request);
         assert.equal(out.status, 200, JSON.stringify(out.body));
         assert.equal((await runRow()).status, 'filling');
         assert.equal(await kv.get('clan-objective-finale:azure'), null);
@@ -518,5 +543,114 @@ describe('12. scroll debit', () => {
         assert.match(source, /if \(!identity\.admin\) await debitClanScrollUses\(/);
         const uses = readFileSync('api/clan/_clan-scroll-uses.ts', 'utf8');
         assert.match(uses, /the player keeps that use for free/);
+    });
+});
+
+
+describe('Clan Boss diagnostics', () => {
+    test('paging older parties finishes discovery even as earlier pages populate the registry', async () => {
+        const handler = (await import('../admin/clan-boss-operations.js')).default as never;
+        const { createPartyRecord, listRegisteredPartyIds, partyKey } = await import('../clan-boss/_party.js');
+        const ids = [1, 2, 3].map(n => 'cbp-' + String(n).padStart(32, '0'));
+        // The route checks presence against the clock on each request.
+        const seenAt = Date.now();
+        const records = ids.map((id, n) => ({
+            ...createPartyRecord({
+                id, weekId: 'week-5', bossId: 'lake', sectorId: 1, visibility: 'public',
+                now: seenAt - (n === 0 ? 120_000 : 0),
+                player: { slug: 'member-' + n, displayName: 'Private Member', clanName: 'Azure', saveVersion: 1, character: {} },
+            }),
+            status: ['forming', 'queued', 'active'][n],
+            ...(n === 2 ? { runId: 'missing-session' } : {}),
+        }));
+        for (const record of [...records].reverse()) await kv.set(partyKey(record.id), record);
+
+        const page = async (cursor: string | null, limit = 1) => {
+            const { status, body } = await call(handler, {}, undefined, { cursor, limit });
+            assert.equal(status, 200);
+            assert.equal(body.ok, true);
+            assert.equal(body.page.cursor, cursor);
+            assert.doesNotMatch(JSON.stringify(body), /Private Member|member-[012]|missing-session/);
+            return body;
+        };
+        let cursor: string | null = null;
+        for (const [n, id] of ids.entries()) {
+            const data = await page(cursor);
+            assert.deepEqual(data.parties.map((row: Json) => row.partyId), [id]);
+            assert.equal(data.page.registryTotal, 3);
+            assert.equal(data.page.legacyFallback, true);
+            assert.equal(data.totals.scope, 'page');
+            assert.equal(data.totals.staleMembers, Number(n === 0));
+            assert.equal(data.totals.publicQueued, Number(n === 1));
+            assert.equal(data.totals.missingSessions, Number(n === 2));
+            assert.deepEqual((await listRegisteredPartyIds()).ids, ids.slice(0, n + 1));
+            cursor = data.page.nextCursor;
+            assert.equal(!!cursor, n < 2);
+        }
+        const indexed = await page(null, 2);
+        assert.equal(indexed.page.legacyFallback, false);
+        assert.equal(indexed.page.nextCursor, ids[1]);
+        const last = await page(indexed.page.nextCursor, 2);
+        assert.equal(last.parties[0].partyId, ids[2]);
+        assert.equal(last.page.nextCursor, null);
+        assert.equal(last.page.legacyFallback, false);
+        const all = await page(null, 10);
+        assert.equal(all.totals.scope, 'all');
+        assert.equal(all.totals.parties, 3);
+        for (const record of records) assert.deepEqual(await kv.get(partyKey(record.id)), record);
+    });
+});
+
+describe('staff recovery preserves earned clan rewards', () => {
+    for (const stage of ['finished fight', 'sealed lobby', 'payment in progress']) {
+        test(`a ${stage} survives a reset request and still pays each member once`, async () => {
+            const run = await seed();
+            const fight = await finale.startClanObjectiveFinale('akira', {}, NOW);
+            await finish(fight.runId, 'squad');
+            const key = 'clan-objective-finale:azure';
+            if (stage !== 'finished fight') {
+                const lobby = (await kv.get<Json>(key))!;
+                delete lobby.active;
+                lobby.last = { towerRunId: fight.runId, won: true, settledAt: NOW + 1, bonus: {} };
+                await kv.set(key, lobby);
+                if (stage === 'payment in progress') {
+                    await kv.set('clan-objective:azure', { ...await runRow(), status: 'won', wonAt: NOW + 1, payout: { bonus: {} } });
+                }
+            }
+            const before = await runRow();
+            const lobbyBefore = await kv.get(key);
+            await assert.rejects(finale.resetClanObjectiveRun('Azure', NOW + 2), { status: 409, message: /rewards/i }, stage);
+            assert.deepEqual(await runRow(), before);
+            assert.deepEqual(await kv.get(key), lobbyBefore);
+            assert.equal(((await kv.get<Json[]>('audit:combat')) ?? []).some(row => row.action === 'clan-objective.reset'), false);
+
+            await finale.healStaleClanFinale('Azure', NOW + 5);
+            const paid = await runRow();
+            assert.equal(paid.runId, run.runId);
+            assert.ok(paid.payout?.paidAt);
+            const amounts = await Promise.all(MEMBERS.map(async name => (await char(name)).ryo));
+            assert.equal(amounts[0], 5000);
+            assert.equal(amounts[1], 5000);
+            await finale.healStaleClanFinale('Azure', NOW + 10);
+            assert.deepEqual(await Promise.all(MEMBERS.map(async name => (await char(name)).ryo)), amounts);
+            const cleared = await finale.resetClanObjectiveRun('Azure', NOW + 11, { expectedRunId: run.runId, expectedStatus: 'won' });
+            assert.equal(cleared.before?.runId, run.runId);
+            assert.equal(cleared.after, null);
+            assert.equal(await kv.get('clan-objective:azure'), null);
+            assert.deepEqual(await Promise.all(MEMBERS.map(async name => (await char(name)).ryo)), amounts);
+        });
+    }
+    test('a stale recovery screen cannot reset a different run, stage or battle', async () => {
+        const run = await seed();
+        const fight = await finale.startClanObjectiveFinale('akira', {}, NOW);
+        const expected = { expectedRunId: run.runId, expectedStatus: 'finale', expectedFight: fight.runId };
+        for (const patch of [{ expectedRunId: 'older' }, { expectedStatus: 'filling' }, { expectedFight: 'previous' }, { expectedFight: null }]) {
+            await assert.rejects(finale.resetClanObjectiveRun('Azure', NOW + 1, { ...expected, ...patch }), { status: 409 });
+            assert.equal((await runRow()).status, 'finale');
+            assert.equal((await kv.get<Json>('clan-objective-finale:azure'))!.active.towerRunId, fight.runId);
+        }
+        const reopened = await finale.resetClanObjectiveRun('Azure', NOW + 2, expected);
+        assert.equal(reopened.after?.status, 'filling');
+        assert.equal((await runRow()).status, 'filling');
     });
 });

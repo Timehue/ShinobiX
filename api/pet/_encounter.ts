@@ -8,6 +8,8 @@ import { PET_MAX_LEVEL } from './_growth.js';
 const TRAITS = ['Loyal', 'Aggressive', 'Guardian', 'Swift', 'Lucky', 'Battleborn'] as const;
 export type WildPetTrait = typeof TRAITS[number];
 export const DAILY_WILD_ENCOUNTER_ATTEMPTS = 150;
+/** Binding attempts and completed discoveries share the same saved history. */
+export const PET_ENCOUNTER_HISTORY_LIMIT = 256;
 
 /**
  * Cumulative Explore-roll ceilings per rarity. Owner rebalance 2026-11: the

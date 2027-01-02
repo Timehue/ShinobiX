@@ -1,9 +1,10 @@
+import { WORLD_CRISIS_ID, WORLD_CRISIS_MIN_TARGET, WORLD_CRISIS_MAX_TARGET } from "../../../shared/world-crisis";
 import { AdminWorldCrisisControlPanel, type AdminWorldCrisisConfig } from "./AdminWorldCrisisControlPanel";
 
 const CONFIG: AdminWorldCrisisConfig = {
     endpoint: "/api/world-crisis",
-    defaultTarget: 100,
-    targetRange: [10, 500],
+    crisisId: WORLD_CRISIS_ID,
+    targetRange: [WORLD_CRISIS_MIN_TARGET, WORLD_CRISIS_MAX_TARGET],
     title: "⚠ The Fourfold Breach",
     description: "Global level-37 awakening and Outskirts defense. Operator actions are audited. Combat contributions remain server-sealed.",
     loadingLabel: "Loading crisis state…",

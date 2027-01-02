@@ -158,7 +158,10 @@ test("a delayed rift completion response cannot mutate a different signed-in cha
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => new Response(JSON.stringify({
         ok: true,
-        ryo: 500,
+        ryo: 500, totalRyo: 850,
+        fateShards: 1, totalFateShards: 3,
+        boneCharms: 2, totalBoneCharms: 5,
+        cooldownUntil: 1234 + 6 * 60 * 60 * 1000,
         firstClear: true,
         firstClearAt: 1234,
         completedRiftId: "rift-legacy-echo",
@@ -171,6 +174,7 @@ test("a delayed rift completion response cannot mutate a different signed-in cha
         assert.equal(current?.ryo, 10);
         assert.equal(current?.riftFirstClears, undefined);
         assert.equal(logs.length, 1, "the settled account may still receive its ordinary activity log");
+        assert.match(logs[0], /Rift sealed.*500 ryo, 1 fate shard, 2 bone charms/);
     } finally {
         globalThis.fetch = originalFetch;
     }

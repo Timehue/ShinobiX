@@ -5,6 +5,8 @@ import { MAX_LEVEL, STARTING_STAT_POINTS } from "../constants/game";
 import { villages } from "../data/sectors";
 import { rankFromLevel } from "./stats";
 import { normalizeCharacter } from "./normalize-character";
+import { noteServerTime, resetServerClock } from "./server-clock";
+import { currentMonthKey } from "./utils";
 import { tacticsPreset } from "../../../shared/pet-tactics-roster";
 import { rankedBuildForPet } from "../../../shared/pet-tactics-build";
 import { petPool } from "./pet-roster";
@@ -24,6 +26,39 @@ import { petPool } from "./pet-roster";
 function save(over: Partial<Character>): Character {
     return { name: "tester", ...over } as unknown as Character;
 }
+
+describe("counter dates on load", () => {
+    it("reads the map's own server day and keeps older saves without an exploration date usable", t => {
+        t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-02T10:00:00Z") });
+        const today = "2027-01-02";
+        const previous = "2027-01-01";
+        const map = { serverExploreDate: today, serverExploresToday: 6, dailyTilesExplored: 2, dailyAiKills: 8 };
+        const first = normalizeCharacter(save({ ...map, lastDailyReset: previous }));
+        assert.deepEqual([first.dailyTilesExplored, first.dailyAiKills], [6, 0]);
+        const later = normalizeCharacter(save({ ...map, lastDailyReset: today, serverExploreDate: previous }));
+        assert.deepEqual([later.dailyTilesExplored, later.dailyAiKills], [0, 8]);
+        assert.equal(normalizeCharacter(save({ dailyTilesExplored: 4, lastDailyReset: today })).dailyTilesExplored, 4);
+        assert.equal(normalizeCharacter(save({ dailyTilesExplored: 4, lastDailyReset: previous })).dailyTilesExplored, 0);
+    });
+
+    it("uses one server calendar for the month, daily reset, hunts and village tasks", t => {
+        t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-01T00:00:03Z") });
+        t.after(resetServerClock);
+        noteServerTime(Date.parse("2026-12-31T23:59:57Z"));
+        const day = "2026-12-31";
+        const loaded = normalizeCharacter(save({
+            pvpKillMonth: "2026-12", monthlyPvpKills: 11, lastDailyReset: day, dailyAiKills: 2,
+            lastHuntReset: day, dailyHuntsCompleted: 4, villageWarMissionDate: day, villageWarRaidProgress: 3,
+        }));
+        assert.deepEqual([loaded.pvpKillMonth, loaded.monthlyPvpKills], ["2026-12", 11]);
+        assert.equal(currentMonthKey(), "2026-12");
+        assert.deepEqual([loaded.lastDailyReset, loaded.dailyAiKills, loaded.dailyHuntsCompleted, loaded.villageWarRaidProgress], [day, 2, 4, 3]);
+        t.mock.timers.tick(6000);
+        const fresh = normalizeCharacter(loaded);
+        assert.deepEqual([fresh.pvpKillMonth, fresh.monthlyPvpKills, fresh.lastDailyReset], ["2027-01", 0, "2027-01-01"]);
+        assert.deepEqual([fresh.dailyAiKills, fresh.dailyHuntsCompleted, fresh.villageWarRaidProgress], [0, 0, 0]);
+    });
+});
 
 describe("level and vitals", () => {
     it("floors and clamps level into 1..MAX_LEVEL", () => {

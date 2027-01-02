@@ -121,6 +121,12 @@ export function sanitizeClaimsAndHospital(char: Record<string, unknown>, exChar:
         char[field] = incoming;
     }
 
+    // The progression clamp keeps the stored AI count through an ordinary
+    // autosave. If this save advances the shared day first, that count is stale.
+    if (char.lastDailyReset === SERVER_UTC_DATE && exChar.lastDailyReset !== SERVER_UTC_DATE) {
+        char.dailyAiKills = 0;
+    }
+
     // Daily mission / hunt completion counters are the ONLY thing bounding the
     // server-authoritative claim-mission payouts (api/missions/claim-mission.ts),
     // which write ryo + premium currency directly under the save lock — bypassing

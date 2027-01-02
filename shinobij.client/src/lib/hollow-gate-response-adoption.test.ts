@@ -7,6 +7,7 @@ import { createCharacter } from "./create-character";
 import { createPlayerSaveCoordinator } from "./player-save-coordinator";
 import { finalizeHollowGateRunEnd, settleHollowGateRunOnly, type HollowGateOutcome } from "./hollow-gate-server";
 import { useHollowGateAppFlow } from "./hollow-gate-app-flow";
+import type { HollowGateEventModal } from "./hollow-gate-tile";
 
 const originalFetch = globalThis.fetch;
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -16,7 +17,7 @@ afterEach(() => {
     else Reflect.deleteProperty(globalThis, "window");
 });
 
-function fixture() {
+function fixture(endpoint = "/api/hollow-gate/settle") {
     const notices: string[] = [];
     Object.defineProperty(globalThis, "window", { configurable: true, value: { alert: (text: string) => notices.push(text) } });
     const run = { runToken: "sealed-run-a", floor: 1, tiles: [] } as unknown as HollowGateShrineRun;
@@ -41,7 +42,7 @@ function fixture() {
     };
     const requests: Array<{ body: { playerName: string; token: string; action: string }; reply: (body: unknown, status?: number) => void; reject: () => void }> = [];
     globalThis.fetch = async (url, init) => {
-        assert.equal(url, "/api/hollow-gate/settle");
+        assert.equal(url, endpoint);
         return new Promise<Response>((resolve, reject) => {
             requests.push({
                 body: JSON.parse(String(init?.body)),
@@ -68,32 +69,139 @@ function fixture() {
     function mountFlow() {
         let flow!: ReturnType<typeof useHollowGateAppFlow>;
         const effects: string[] = [];
+        let latestEvent: HollowGateEventModal = null;
         function Probe() {
             flow = useHollowGateAppFlow({
                 character: initial, run, sharedImages: {}, commitCharacter,
                 captureSessionScope: owner.saveAuthority.captureCreateScope,
                 setRun: update => { liveRun.current = typeof update === "function" ? update(liveRun.current) : update; effects.push("run"); },
-                setEvent: () => effects.push("event"), setHiddenChamber: () => effects.push("chamber"), setPetFight: () => effects.push("pet"),
+                setEvent: update => {
+                    latestEvent = typeof update === "function" ? update(latestEvent) : update;
+                    effects.push("event");
+                },
+                setHiddenChamber: () => effects.push("chamber"), setPetFight: () => effects.push("pet"),
+                setPveFight: () => effects.push("pve"),
                 setScreen: screen => effects.push(`screen:${screen}`), clearRunState: () => effects.push("expired"),
                 clearLog: () => effects.push("log"), pushLog: text => effects.push(text), buildRunSummary: () => "summary",
             });
             return null;
         }
         renderToString(createElement(Probe));
-        return { flow, effects };
+        return { flow, effects, event: (): HollowGateEventModal => latestEvent };
     }
     return { initial, run, owner, characterRef, currentAccountNameRef, liveRun, requests, notices,
         finish, adoption, switchSession, mountFlow, adoptionCalls: () => adoptionCalls };
 }
 
+function combatFixture(mode: "pet" | "pve" = "pve") {
+    const f = fixture("/api/hollow-gate/combat-settle");
+    const fight = { runId: "fight-a", nodeId: "floor:1:tile:0", kind: "battle" as const, floor: 1, mode };
+    f.run.activeCombat = fight;
+    f.run.tiles = [{ kind: "battle", resolved: false }] as HollowGateShrineRun["tiles"];
+    const gate = { ...fight, token: f.run.runToken! };
+    const reply = {
+        ok: true, won: true, character: { ...f.initial, hollowGateRun: { ...f.run, activeCombat: undefined } },
+        _saveVersion: 6, reward: { ryo: 400, fragments: 2 },
+    };
+    return { ...f, fight, gate, reply, ...f.mountFlow() };
+}
+
 test("a pet win logs what the server paid, once", () => {
-    const f = fixture(), { flow, effects } = f.mountFlow();
-    const gate = { token: f.run.runToken, floor: 1, kind: "battle", nodeId: "battle" } as Parameters<typeof flow.onPetBattleEnd>[1];
-    const reward = { ryo: 400, fragments: 2 };
-    flow.onPetBattleEnd({ won: true, reward } as Parameters<typeof flow.onPetBattleEnd>[0], gate);
-    assert.ok(effects.includes("Server reward banked: +400 ryo, +2 Legendary Fragments."));
-    flow.onPetBattleEnd({ won: true, alreadyReported: true, reward } as Parameters<typeof flow.onPetBattleEnd>[0], gate);
-    assert.equal(effects.filter(line => line.startsWith("Server reward banked")).length, 1);
+    for (const alreadyReported of [false, true]) {
+        const f = combatFixture("pet");
+        f.flow.onPetBattleEnd({ ...f.reply, alreadyReported }, f.gate);
+        assert.equal(f.effects.filter(line => line === "Server reward banked: +400 ryo, +2 Legendary Fragments.").length, alreadyReported ? 0 : 1);
+        assert.equal(f.liveRun.current?.tiles[0].resolved, true);
+        assert.equal(f.liveRun.current?.activeCombat, undefined);
+    }
+});
+
+test("a replaced fight on the same floor cannot clear its successor or adopt an old reply", async () => {
+    const pet = combatFixture("pet");
+    pet.flow.onPetBattleEnd(pet.reply, { ...pet.gate, runId: "another" });
+    assert.deepEqual(pet.effects, []);
+    assert.equal(pet.adoptionCalls(), 0);
+    const f = combatFixture();
+    const pending = f.flow.settlePveBattle(f.fight.runId, f.initial.name);
+    f.run.activeCombat = { ...f.fight, runId: "fight-b" };
+    f.requests[0].reply(f.reply);
+    await assert.rejects(pending, /no longer active/);
+    f.flow.onPveBattleEnd(f.reply, f.fight);
+    assert.equal(f.adoptionCalls(), 0);
+    assert.deepEqual(f.effects, []);
+    assert.equal(f.liveRun.current?.activeCombat?.runId, "fight-b");
+});
+
+test("a logout and sign-in with the same name invalidates a pending shinobi settlement", async () => {
+    const f = combatFixture();
+    const pending = f.flow.settlePveBattle(f.fight.runId, f.initial.name);
+    const latest = f.switchSession(f.initial.name);
+    f.requests[0].reply({ ...f.reply, _saveVersion: 22 });
+    await assert.rejects(pending, /no longer active/);
+    assert.equal(f.characterRef.current, latest);
+    assert.equal(f.adoptionCalls(), 0);
+    assert.deepEqual(f.effects, []);
+});
+
+test("stale saves, another floor and an interrupted new dive do not close the encounter", async () => {
+    const f = combatFixture();
+    const settle = () => f.flow.settlePveBattle(f.fight.runId, f.initial.name);
+    const stale = settle();
+    f.requests[0].reply({ ...f.reply, _saveVersion: 4 });
+    await assert.rejects(stale, /newer save/);
+    const advanced = settle();
+    f.requests[1].reply({ ...f.reply, character: { ...f.initial, hollowGateRun: { ...f.run, floor: 2 } } });
+    await assert.rejects(advanced, /moved on/);
+    const replaced = settle();
+    f.requests[2].reply({ ...f.reply, character: { ...f.initial, hollowGateRun: null,
+        lastHollowGateStart: { token: "next-run", requestId: "next", at: Date.now() } } });
+    await assert.rejects(replaced, /run changed/);
+    assert.deepEqual(f.effects, []);
+    const retry = settle();
+    f.requests[3].reply(f.reply);
+    f.flow.onPveBattleEnd(await retry, f.fight);
+    assert.equal(f.liveRun.current?.tiles[0].resolved, true);
+    assert.equal(f.owner.latestSaveVersionRef.current, 6);
+    assert.equal(f.effects.filter(l => l.startsWith("Server reward banked")).length, 1);
+});
+
+test("ended replays return safely, a live start marker survives, and defeats reach the hospital", async () => {
+    for (const mode of ["pet", "pve"] as const) {
+        for (const status of ["extracted", "marker", "fallen"] as const) {
+            const f = combatFixture(mode);
+            const character = { ...f.initial, hollowGateRun: null, hp: status === "fallen" ? 0 : 90,
+                lastHollowGateStart: status === "marker" ? { token: f.gate.token, requestId: "same", at: Date.now() } : undefined };
+            const data = { ...f.reply, character, alreadyReported: true };
+            if (mode === "pet") f.flow.onPetBattleEnd(data, f.gate);
+            else {
+                const pending = f.flow.settlePveBattle(f.fight.runId, f.initial.name);
+                f.requests[0].reply(data);
+                f.flow.onPveBattleEnd(await pending, f.fight);
+            }
+            assert.ok(!f.effects.some(line => line.startsWith("Server reward banked")));
+            if (status === "marker") {
+                assert.equal(f.liveRun.current?.tiles[0].resolved, true);
+                assert.ok(!f.effects.some(line => line.startsWith("screen:")));
+            } else {
+                assert.equal(f.liveRun.current, null);
+                assert.ok(f.effects.includes(status === "fallen" ? "screen:hospital" : "screen:worldMap"));
+            }
+        }
+    }
+});
+
+test("an escape and a revival keep the unresolved tile and clear the active fight", async () => {
+    for (const outcome of ["escaped", "revived"] as const) {
+        const f = combatFixture();
+        f.run.secondWindArmed = true;
+        const pending = f.flow.settlePveBattle(f.fight.runId, f.initial.name);
+        f.requests[0].reply({ ...f.reply, won: false, [outcome]: true,
+            character: { ...f.initial, hollowGateRun: { runToken: f.gate.token, floor: 1 } } });
+        f.flow.onPveBattleEnd(await pending, f.fight);
+        assert.equal(f.liveRun.current?.tiles[0].resolved, false);
+        assert.equal(f.liveRun.current?.activeCombat, undefined);
+        assert.equal(f.liveRun.current?.secondWindArmed, outcome === "escaped");
+    }
 });
 
 test("a delayed terminal reply cannot overwrite a newer accepted wallet and external-credit ledger", async () => {
@@ -243,3 +351,55 @@ test("a current network failure retains the run and releases the pending guard f
     await retry;
     assert.equal(f.adoptionCalls(), 1);
 });
+
+for (const outcome of ["extract", "death"] as const) {
+    test(`a replay reporting ${outcome} reaches the committed destination even when the opposite reply arrives first`, async () => {
+        const f = fixture(), { flow, effects } = f.mountFlow();
+        const pending = flow.leave();
+        const forced = flow.leave({ death: true, force: true });
+        assert.equal(f.requests.length, 2);
+        const first = outcome === "extract" ? 1 : 0;
+        const result = {
+            ok: true, outcome, _saveVersion: 6,
+            character: { ...f.initial, hollowGateRun: null, hospitalized: outcome === "death" },
+        };
+        f.requests[first].reply({ ...result, alreadyReported: true });
+        await (first ? forced : pending);
+        f.requests[1 - first].reply(result);
+        await Promise.all([pending, forced]);
+        assert.equal(f.adoptionCalls(), 1);
+        assert.deepEqual(effects, ["run", "event", "chamber", "log", `screen:${outcome === "death" ? "hospital" : "worldMap"}`]);
+    });
+}
+
+for (const floor of [5, 10, 15, 20]) {
+    test(`the Floor ${floor} victory offers the actual next floor and names its guardian destination`, async () => {
+        for (const mode of ["pve", "pet"] as const) {
+            const f = combatFixture(mode);
+            const fight = { ...f.fight, kind: "boss" as const, floor, nodeId: `floor:${floor}:tile:0` };
+            f.run.floor = floor;
+            f.run.activeCombat = fight;
+            f.run.tiles[0].kind = "boss";
+            if (floor > 5) f.run.depthCap = floor;
+            const reply = { ...f.reply, character: { ...f.initial, hollowGateRun: { ...f.run, activeCombat: undefined } } };
+            if (mode === "pet") f.flow.onPetBattleEnd(reply, { ...fight, token: f.gate.token });
+            else {
+                const pending = f.flow.settlePveBattle(fight.runId, f.initial.name);
+                f.requests[0].reply(reply);
+                f.flow.onPveBattleEnd(await pending, fight);
+            }
+            assert.equal(f.liveRun.current?.activeCombat, undefined);
+            assert.equal(f.liveRun.current?.tiles[0].resolved, true);
+            assert.equal(f.liveRun.current?.completed, floor === 20);
+            const victory = f.event();
+            assert.ok(victory && victory.kind === "boss");
+            assert.equal(victory.choices.filter(c => c.deepStair).length, floor === 20 ? 0 : 1);
+            if (floor < 20) {
+                assert.ok(victory.body.includes(`Floor ${floor + 1}`), victory.body);
+                assert.ok(victory.body.includes(`Floor ${floor + 5}`), victory.body);
+            } else {
+                assert.doesNotMatch(victory.body, /Floor 21|descend/i);
+            }
+        }
+    });
+}

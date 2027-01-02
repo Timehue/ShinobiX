@@ -6,12 +6,40 @@ import { hollowRifts } from "../data/hollow-rifts";
 import { createCharacter } from "./create-character";
 import { riftIntroEvent, riftRewardLine } from "./hollow-rifts";
 import { createPlayerSaveCoordinator } from "./player-save-coordinator";
-import { completeRiftRun, riftClaimShouldRetry, runRiftClaim } from "./rift-server";
+import { abandonRift, acceptRift, completeRiftRun, riftClaimShouldRetry, runRiftClaim } from "./rift-server";
 import { claimableRiftId } from "./use-rift-claim";
 
 const receipt = { riftId: "rift-legacy-echo", runToken: "run-token-1", combatRunId: "combat:1", acceptedAt: 1, clearedAt: 2 };
 const char = (over: Partial<Character>) => ({ name: "Aki", ...over }) as Character;
 const closedSave = char({ riftQuestBossReceipt: null, activeRiftQuest: null });
+
+test("the map only closes the displayed Rift after the same account confirms it", async t => {
+    const quest = { id: "rift-legacy-echo", stage: "travel" as const, targetSector: 12, baseline: 2, bossName: "The Unremembered" };
+    const active = char({ activeRiftQuest: quest });
+    const saved = { ok: true, character: closedSave, _saveVersion: 9 };
+    const attempts = [
+        () => { throw new DOMException("timed out", "TimeoutError"); },
+        () => Response.json(saved, { status: 503 }),
+        () => Response.json({ ok: true }),
+        () => Response.json({ ...saved, character: { ...closedSave, name: "Nari" } }),
+        () => Response.json({ ...saved, character: active }),
+    ];
+    const request = t.mock.method(globalThis, "fetch", async () => attempts.shift()!());
+    const commits: unknown[] = [];
+    const leave = () => abandonRift("Aki", quest, (updated, version) => {
+        commits.push([updated, version]);
+        return true;
+    });
+    while (attempts.length) assert.equal(await leave(), false);
+    assert.deepEqual(commits, []);
+    assert.deepEqual(JSON.parse(String(request.mock.calls[0].arguments[1]?.body)), { action: "abandon", playerName: "Aki", expectedQuest: quest });
+    assert.ok(request.mock.calls[0].arguments[1]?.signal instanceof AbortSignal);
+    request.mock.mockImplementation(async () => Response.json({ ok: false, reason: "changed", character: active, _saveVersion: 8 }));
+    assert.equal(await leave(), false);
+    request.mock.mockImplementation(async () => Response.json(saved));
+    assert.equal(await leave(), true);
+    assert.deepEqual(commits, [[active, 8], [closedSave, 9]]);
+});
 
 test("a rift is claimable from its boss receipt only once the run has ended", () => {
     assert.equal(claimableRiftId(char({ riftQuestBossReceipt: receipt })), "rift-legacy-echo");
@@ -174,4 +202,66 @@ test("every rift states its pay at the player's level before the accept choice",
         }
     }
     assert.match(riftRewardLine(hollowRifts[0], 12), /^The bounty is 280 ryo, 1 Fate Shard, 4 Bone Charms, and one Veil of the Hollow\./);
+});
+
+test("Rift acceptance requires the requested quest and a versioned field destination", async t => {
+    const quest = { id: receipt.riftId, targetSector: 57, stage: "travel", baseline: 0, bossName: "The Unremembered" };
+    const accepted = { ok: true, activeRiftQuest: quest, _saveVersion: 3 };
+    const request = t.mock.method(globalThis, "fetch", async () => Response.json(accepted));
+    assert.deepEqual(await acceptRift("Aki", receipt.riftId), accepted);
+    for (const change of [{ id: "next" }, { targetSector: 54 }, { targetSector: 900 }, { stage: "descend" }, { baseline: -1 }, { bossName: null }]) {
+        request.mock.mockImplementation(async () => Response.json({ ...accepted, activeRiftQuest: { ...quest, ...change } }));
+        assert.equal((await acceptRift("Aki", receipt.riftId)).ok, false);
+    }
+    for (const data of [{ ...accepted, _saveVersion: undefined },
+        { ok: false, reason: "busy", character: { name: "Kai" }, _saveVersion: 4 }]) {
+        request.mock.mockImplementation(async () => Response.json(data));
+        assert.deepEqual(await acceptRift("Aki", receipt.riftId), { ok: false, reason: "offline" });
+    }
+});
+
+test("a partial claim, mismatched Rift or wrong account never consumes a victory", async t => {
+    const claim = { ok: true, completedRiftId: receipt.riftId, ryo: 280, totalRyo: 780, fateShards: 1,
+        boneCharms: 4, character: { ...closedSave, ryo: 780, fateShards: 1, boneCharms: 4 }, _saveVersion: 5 };
+    const request = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+    const effects: unknown[] = [];
+    for (const data of [{ ok: true }, { ok: false, reason: "none" },
+        { ...claim, completedRiftId: "another" }, { ...claim, _saveVersion: -1 }, { ...claim, ryo: -1 },
+        { ...claim, character: { ...closedSave, name: "Kai" } },
+        { ...claim, character: { ...claim.character, riftQuestBossReceipt: receipt } },
+        { ...claim, totalRyo: 1000 }, { ...claim, totalBoneCharms: 0 }]) {
+        request.mock.mockImplementation(async () => Response.json(data));
+        const result = await completeRiftRun("Aki", receipt.riftId, update => effects.push(update),
+            message => effects.push(message), next => { effects.push(next); return true; });
+        assert.deepEqual(effects, []);
+        assert.ok(riftClaimShouldRetry(result));
+    }
+});
+
+test("a Rift mirror uses saved totals once and cannot clear a different quest", async t => {
+    const paid = { ok: true, ryo: 280, totalRyo: 780, fateShards: 1, totalFateShards: 3,
+        boneCharms: 4, totalBoneCharms: 8, cooldownUntil: 42, completedRiftId: receipt.riftId };
+    t.mock.method(globalThis, "fetch", async () => Response.json(paid));
+    let current = char({ fateShards: 3, boneCharms: 8, riftQuestBossReceipt: receipt });
+    const claim = () => completeRiftRun("Aki", receipt.riftId, update => { current = update(current)!; }, () => {});
+    await claim();
+    assert.equal(current.fateShards, 3);
+    assert.equal(current.boneCharms, 8);
+    assert.equal(current.riftQuestBossReceipt, null);
+    const replacement = char({ riftQuestBossReceipt: { ...receipt, riftId: "next" } });
+    current = replacement;
+    await claim();
+    assert.equal(current, replacement);
+});
+
+test("retiring a Rift claim while the reply is pending suppresses the old commit and notice", async t => {
+    let current = true;
+    let commits = 0;
+    t.mock.method(globalThis, "fetch", async () => {
+        current = false;
+        return Response.json({ ok: false, reason: "none", character: closedSave, _saveVersion: 4 });
+    });
+    await runRiftClaim("Aki", receipt.riftId, () => assert.fail("retired mirror"),
+        () => { commits++; return true; }, () => current);
+    assert.equal(commits, 0);
 });

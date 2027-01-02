@@ -599,20 +599,32 @@ test('re-accept AFTER progression still returns the CURRENT stage', async () => 
 test('bind trial: start (variant 0) → reroll swaps the ask (attempt 2, variant 1) → stage 3', async () => {
     let r = fakeRes();
     await trial(fakeReq('POST', { action: 'start', playerName: P }), r.res);
-    let b = r.out.body as { ok: boolean; trial: { kind: string; attempt: number; variant?: number; objectives: Array<{ stat: string }> } };
+    let b = r.out.body as { ok: boolean; trial: { id: string; kind: string; attempt: number; variant?: number; objectives: Array<{ stat: string }> } };
     assert.equal(b.ok, true);
     assert.equal(b.trial.kind, 'bind');
     assert.equal(b.trial.attempt, 1);
     assert.ok(b.trial.objectives.length >= 2, 'bind must add the cross-category secondary');
     const v0 = JSON.stringify(b.trial.objectives.map((o) => o.stat));
 
+    const reset = { action: 'reroll', playerName: P, trialId: b.trial.id };
     r = fakeRes();
-    await trial(fakeReq('POST', { action: 'reroll', playerName: P }), r.res);
+    await trial(fakeReq('POST', reset), r.res);
     b = r.out.body as typeof b;
     assert.equal(b.ok, true);
     assert.equal(b.trial.attempt, 2);
     assert.equal(b.trial.variant, 1);
     assert.notEqual(JSON.stringify(b.trial.objectives.map((o) => o.stat)), v0, 'reroll must change the ask');
+    assert.notEqual(b.trial.id, reset.trialId);
+    const current = structuredClone(store.get(`legacy:trial:${P}`));
+    const ledger = structuredClone(store.get(`legacy:events:${P}`));
+    for (const trialId of [reset.trialId, '', null]) {
+        const duplicate = fakeRes();
+        await trial(fakeReq('POST', { ...reset, trialId }), duplicate.res);
+        assert.equal(duplicate.out.statusCode, 409, 'a stale tab cannot reset the replacement attempt');
+        assert.equal((duplicate.out.body as { reason: string }).reason, 'stale-trial');
+        assert.deepEqual(store.get(`legacy:trial:${P}`), current);
+        assert.deepEqual(store.get(`legacy:events:${P}`), ledger);
+    }
 
     satisfyActiveTrial();
     r = fakeRes();
@@ -657,4 +669,64 @@ test('status endpoint reflects the finished journey (stage 5, 3 titles, category
     assert.equal(b.legacyCategory, chosenDef().category);
     assert.equal(typeof b.eligibleCount, 'number');
     assert.equal(b.eligibleCounts, undefined, 'status must not expose per-rarity eligibility counts');
+});
+
+test('a blank receipt slot cannot hide an earned trial, and a receipt for another Legacy cannot replay', async () => {
+    const key = `save:${P}`;
+    type TrialReceipt = { id: string; legacyId: string; kind: string; stage: number; trialStartedAt: number; attempt: number };
+    const saved = store.get(key) as { character: { legacy: { trialCompletionReceipts: TrialReceipt[] } } };
+    const { character } = saved;
+    const earned = character.legacy.trialCompletionReceipts[0]!;
+    assert.ok(earned.id);
+    const otherId = [...LEGACY_BY_ID.keys()].find(id => id !== earned.legacyId)!;
+    const useReceipts = (trialCompletionReceipts: unknown[]) => store.set(key, {
+        ...saved, character: { ...character, legacy: { ...character.legacy, trialCompletionReceipts } },
+    });
+    const eventsBefore = JSON.stringify(store.get(`legacy:events:${P}`));
+    try {
+        useReceipts([{ ...earned, legacyId: otherId }]);
+        const wrong = fakeRes();
+        await trial(fakeReq('POST', { action: 'complete', playerName: P, trialId: earned.id }), wrong.res);
+        assert.equal((wrong.out.body as { ok: boolean }).ok, false);
+
+        useReceipts([{ ...earned, stage: 2 }]);
+        const wrongStage = fakeRes();
+        await trial(fakeReq('POST', { action: 'complete', playerName: P, trialId: earned.id }), wrongStage.res);
+        assert.equal((wrongStage.out.body as { ok: boolean }).ok, false);
+
+        useReceipts([null, ...character.legacy.trialCompletionReceipts]);
+        const trialKey = `legacy:trial:${P}`;
+        const current = { id: earned.id, legacyId: earned.legacyId, kind: earned.kind, startedAt: earned.trialStartedAt, attempt: earned.attempt + 1 };
+        store.set(trialKey, current);
+        try {
+            const stale = fakeRes();
+            await trial(fakeReq('POST', { action: 'complete', playerName: P, trialId: earned.id }), stale.res);
+            assert.equal(stale.out.statusCode, 409);
+            const reset = fakeRes();
+            await trial(fakeReq('POST', { action: 'reroll', playerName: P, trialId: earned.id }), reset.res);
+            assert.equal(reset.out.statusCode, 409, 'the stage has already advanced');
+            for (const read of [trial, statsEp]) {
+                const result = fakeRes();
+                await read(fakeReq('GET', undefined, { playerName: P }), result.res);
+                assert.equal(result.out.statusCode, 200);
+                assert.equal((result.out.body as { trial: unknown }).trial, null, 'an obsolete trial cannot hide the next stage');
+            }
+            assert.deepEqual(store.get(trialKey), current);
+        } finally {
+            store.delete(trialKey);
+        }
+        for (const trialId of [earned.id, undefined]) {
+            const replay = fakeRes();
+            await trial(fakeReq('POST', { action: 'complete', playerName: P, trialId }), replay.res);
+            assert.equal(replay.out.statusCode, 200);
+            assert.equal((replay.out.body as { receiptId: string }).receiptId, earned.id);
+        }
+        const status = fakeRes();
+        await statsEp(fakeReq('GET', undefined, { playerName: P }), status.res);
+        assert.equal(status.out.statusCode, 200);
+        assert.equal((status.out.body as { effectsPending: boolean }).effectsPending, false);
+        assert.equal(JSON.stringify(store.get(`legacy:events:${P}`)), eventsBefore);
+    } finally {
+        store.set(key, saved);
+    }
 });

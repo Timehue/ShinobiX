@@ -10,7 +10,7 @@ import { carriedRegenCursor, settleIdleRecovery, writeVersionedPlayerSave } from
 import { breedingResultKey, type SealedPetBreedingResult } from './_breeding.js';
 import { petBreedingRequirementsComplete, settlePetBreedingSession, type PetBreedingSession } from './_breeding-requirements.js';
 import { canonicalPetTemplate, createOwnedPet, migrateCharacterOwnedPets, rollBredOwnedPetTrait } from './_owned-pet.js';
-import { getPetFromSanctuary, storePetInSanctuary } from './_sanctuary.js';
+import { getPetFromSanctuary, prepareSanctuaryDeposit } from './_sanctuary.js';
 
 type HatchDestination = 'roster' | 'sanctuary';
 type HatchReceipt = { sessionId: string; petId: string; destination?: HatchDestination; revealPending?: boolean; revealedAt?: number };
@@ -43,7 +43,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const settled = settlePetBreedingSession(migrated.character, now);
             const character = settled.character;
             const hatchReceipts = Array.isArray(character.petBreedingHatchReceipts)
-                ? (character.petBreedingHatchReceipts as unknown[]).filter((entry): entry is HatchReceipt => Boolean(entry && typeof entry === 'object' && typeof (entry as HatchReceipt).sessionId === 'string')).slice(-31)
+                ? (character.petBreedingHatchReceipts as unknown[]).filter((entry): entry is HatchReceipt => Boolean(entry && typeof entry === 'object' && typeof (entry as HatchReceipt).sessionId === 'string')).slice(-32)
                 : [];
             const prior = hatchReceipts.find((receipt) => receipt.sessionId === sessionId);
             if (prior) {
@@ -91,7 +91,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ...(sealed.chromatic ? { paletteVariantId: sealed.paletteVariantId } : {}),
             });
             const destination: HatchDestination = 'sanctuary';
-            const child = (await storePetInSanctuary(playerName, createdChild, 'bred', now)).item.pet;
+            const deposit = await prepareSanctuaryDeposit(playerName, createdChild, 'bred', now);
+            const child = deposit.item.pet;
             const receipts = Array.isArray(character.petBreedingReceipts)
                 ? (character.petBreedingReceipts as unknown[]).filter((entry): entry is string => typeof entry === 'string').slice(-63)
                 : [];
@@ -100,10 +101,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 pets,
                 petBreeding: null,
                 petBreedingReceipts: [...receipts, `hatch:${sessionId}`],
-                petBreedingHatchReceipts: [...hatchReceipts, { sessionId, petId: String(child.id), destination, revealPending: true }],
+                petBreedingHatchReceipts: [...hatchReceipts, { sessionId, petId: String(child.id), destination, revealPending: true }].slice(-32),
                 petBreedingProgressReceipts: undefined,
             };
             const written = await writeVersionedPlayerSave(`save:${playerName}`, record, nextCharacter, {}, {
+                atomicProof: deposit.atomicProof,
                 regenAt: carriedRegenCursor(recovery.character, nextCharacter, recovery.regen),
             });
             return { ok: true, character: nextCharacter, pet: child, destination, version: written._saveVersion, replayed: false, sealedKey };

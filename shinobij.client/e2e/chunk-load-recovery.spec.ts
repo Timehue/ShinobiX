@@ -4,7 +4,7 @@ import { previewRootFor, smokeE2ePort } from "../e2e-ports";
 import { expectUiAuditBoot, installUiAuditRuntime } from "./helpers/ui-audit-runtime";
 
 // A lazy screen whose chunk will not load gets ONE automatic page reload (the
-// stale-deploy fix), then the "A new version is available" card. The guard used
+// stale-deploy fix), then the "Part of the game didn’t load" card. The guard used
 // to be cleared by the root boundary's mount on every boot, which comes before
 // any lazy chunk loads, so a chunk that failed every time reloaded the page
 // forever: every ~4.4 s in Chromium, 8 times in 35 s (measured 2026-09-13).
@@ -19,12 +19,14 @@ test.beforeEach(async ({ page: _page }, testInfo) => {
     // Collection runs before webServer creates its immutable snapshot.
     const manifest = JSON.parse(readFileSync(new URL(`../${previewRootFor(smokeE2ePort())}/.vite/manifest.json`, import.meta.url), "utf8"));
     worldBossesHubChunk = `/${manifest["src/screens/WorldBossesHub.tsx"].file}`;
+    worldBossesHubStyle = `/${manifest["src/screens/WorldBossesHub.tsx"].css[0]}`;
 });
 
 // Weekly and world bosses now share the lazy-loaded hub chunk; keep this stale-
 // chunk recovery check aligned with the route that actually loads both tabs.
 let worldBossesHubChunk: string;
-const NEW_VERSION_CARD = { name: "A new version is available" } as const;
+let worldBossesHubStyle: string;
+const LOAD_ERROR_CARD = { name: "Part of the game didn’t load" } as const;
 
 function countDocumentLoads(page: Page): () => number {
     let loads = 0;
@@ -42,7 +44,7 @@ async function openWorldBossesFromCentralHub(page: Page) {
 
 const reloadStamp = (page: Page) => page.evaluate(() => sessionStorage.getItem("__sj_chunk_reloaded"));
 
-test("a chunk that never loads reloads once, then stays on the new-version card", async ({ page }) => {
+test("a chunk that never loads reloads once, then stays on the recovery card", async ({ page }) => {
     test.setTimeout(90_000);
     const documentLoads = countDocumentLoads(page);
     await page.route((url) => url.pathname === worldBossesHubChunk, (route) => route.abort("failed"));
@@ -55,10 +57,11 @@ test("a chunk that never loads reloads once, then stays on the new-version card"
     // renders its card even on the way to a reload, so the card alone proves
     // nothing; it has to still be there, with no third load, after the moment
     // the old guard would have reloaded (immediately after the card rendered).
-    const card = page.getByRole("heading", NEW_VERSION_CARD);
+    const card = page.getByRole("heading", LOAD_ERROR_CARD);
     await expect(card).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(4_000);
     await expect(card).toBeVisible();
+    await expect(page.getByText(/Check your connection, then reload.*last autosave may be lost/)).toBeVisible();
     expect(documentLoads(), "page reloads after the first automatic one").toBe(2);
     expect(await reloadStamp(page)).toMatch(/^\d+$/);
 });
@@ -101,7 +104,29 @@ test("a stale deploy's missing chunk reloads once, then the new build's chunk lo
     // The World Bosses hub renders under the weeklyBoss screen id (App.tsx).
     await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "weeklyBoss");
     await expect(page.locator(".weekly-boss-screen").filter({ hasText: "Weekly Boss" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("heading", NEW_VERSION_CARD)).toHaveCount(0);
+    await expect(page.getByRole("heading", LOAD_ERROR_CARD)).toHaveCount(0);
     expect(documentLoads()).toBe(2);
     expect(await reloadStamp(page)).toMatch(/^\d+$/);
+});
+
+test("refreshing while a screen stylesheet is pending leaves the next recovery available", async ({ page }) => {
+    test.setTimeout(120_000);
+    const documentLoads = countDocumentLoads(page);
+    // Hold a real stylesheet and control the event order. Some engines tear
+    // down the old document before reporting that its download was canceled.
+    let cancel: (() => Promise<void>) | undefined;
+    await page.route(url => url.pathname === worldBossesHubStyle, route => {
+        cancel = () => route.abort("aborted");
+    }, { times: 1 });
+    await openWorldBossesFromCentralHub(page);
+    await expect.poll(() => !!cancel, { timeout: 30_000 }).toBe(true);
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    await cancel!();
+    await expect(page.getByRole("heading", LOAD_ERROR_CARD)).toBeVisible({ timeout: 30_000 });
+    expect(await reloadStamp(page)).toBeNull();
+    expect(documentLoads()).toBe(1);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator(".weekly-boss-screen").filter({ hasText: "Weekly Boss" })).toBeVisible({ timeout: 30_000 });
+    expect(documentLoads()).toBe(2);
+    expect(await reloadStamp(page)).toBeNull();
 });

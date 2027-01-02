@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { CARD_COLLECTION_CAP } from '../card-clash/_collection-cap.js';
+import { CHRONICLE_STARTER_GRANT_IDS } from '../../shared/chronicle-duel.js';
 import { sanitizeCharacterSave } from './[name].js';
 import {
     LEGACY_PROGRESSION_CARD_IDS,
@@ -44,7 +46,25 @@ describe('generic-save ownership entitlement', () => {
             tileCards: [],
         } }, { character: existing });
         const char = result.character as { tileCards: string[] };
-        assert.deepEqual(char.tileCards, progressionCards);
+        assert.deepEqual(char.tileCards, existing.tileCards);
+    });
+
+    it('keeps server copy counts and order through partial, reordered and malformed drafts', () => {
+        const existing = { ...stored, tileCards: ['tc-01', 'tc-02', 'tc-01', 'tc-03'] };
+        for (const tileCards of [null, [], ['tc-03', 'tc-01'], ['tc-01', 'tc-01', 'tc-01'], { length: 2 }]) {
+            const result = sanitizeCharacterSave({ character: { ...stored, tileCards } }, { character: existing });
+            const char = result.character as { tileCards: string[] };
+            assert.deepEqual(char.tileCards, existing.tileCards);
+            assert.notEqual(char.tileCards, existing.tileCards);
+        }
+    });
+
+    it('preserves starter copies and unique progression records beyond the ordinary collection cap', () => {
+        const record = STORY_PROGRESSION_CARD_IDS[0];
+        const ordinary = Array(CARD_COLLECTION_CAP).fill('ordinary-card');
+        const existing = { ...stored, tileCards: [...ordinary, 'extra', ...CHRONICLE_STARTER_GRANT_IDS, record, record] };
+        const result = sanitizeCharacterSave({ character: { ...stored, tileCards: [] } }, { character: existing });
+        assert.deepEqual((result.character as typeof stored).tileCards, [...ordinary, ...CHRONICLE_STARTER_GRANT_IDS, record]);
     });
 
     it('treats an omitted legacy-client card field as unchanged', () => {

@@ -5,13 +5,9 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { LockContendedError } from '../_lock.js';
 import { SaveDebitRefusal } from '../_save-debit-saga.js';
 import { clanObjectiveView, donateToClanObjective, pickClanObjective } from './_objective-store.js';
-import { finaleView, setFinaleReady, settleClanObjectiveFinale, startClanObjectiveFinale } from './_objective-finale.js';
+import { setFinaleReady, settleClanObjectiveFinale, startClanObjectiveFinale } from './_objective-finale.js';
 import { recordAudit } from '../_audit.js';
-import { CLAN_OBJECTIVES, type ClanObjectiveView } from '../../shared/clan-objectives.js';
-
-async function withFinale(view: ClanObjectiveView, name: string): Promise<ClanObjectiveView> {
-    return { ...view, finale: view.run ? await finaleView(view.clan, view.run, name) : null };
-}
+import { CLAN_OBJECTIVES } from '../../shared/clan-objectives.js';
 
 /**
  * Every admin POST here acts as a player, so each one leaves an audit row
@@ -94,7 +90,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const { clanScrollStatus } = await import('./_clan-jutsu.js');
             return res.status(200).json({ scroll: await clanScrollStatus(name) });
         }
-        if (req.method === 'GET') return res.status(200).json({ view: await withFinale(await clanObjectiveView(name), name) });
+        if (req.method === 'GET') return res.status(200).json({ view: await clanObjectiveView(name) });
         if (!identity.admin && !(await enforceRateLimitKv(req, res, 'clan-objective', 30, 60_000, name))) return;
         if (input.action === 'scroll-equip' || input.action === 'scroll-unequip') {
             if (identity.admin) return res.status(403).json({ error: 'Only the player can wear their scroll.' });
@@ -118,12 +114,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const { membership } = await import('./_objective-store.js');
             await styleClanBlade((await membership(name)).clan, name, { name: input.bladeName, art: input.bladeArt, slot: input.bladeSlot });
             await auditAdminAction(identity, name, input);
-            return res.status(200).json({ view: await withFinale(await clanObjectiveView(name), name) });
+            return res.status(200).json({ view: await clanObjectiveView(name) });
         }
         if (input.action === 'finale-ready' || input.action === 'finale-unready') {
             await setFinaleReady(name, input.action === 'finale-ready');
             await auditAdminAction(identity, name, input);
-            return res.status(200).json({ view: await withFinale(await clanObjectiveView(name), name) });
+            return res.status(200).json({ view: await clanObjectiveView(name) });
         }
         if (input.action === 'finale-start') {
             const loadout = input.hostLoadout && typeof input.hostLoadout === 'object' ? input.hostLoadout as Record<string, unknown> : {};

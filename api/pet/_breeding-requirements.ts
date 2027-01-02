@@ -85,7 +85,7 @@ export function recordPetBreedingProgress(
         return { character: working, changed: settled.changed, completedIds: [] };
     }
     const receipts = Array.isArray(working.petBreedingProgressReceipts)
-        ? (working.petBreedingProgressReceipts as unknown[]).filter((entry): entry is string => typeof entry === 'string').slice(-63)
+        ? (working.petBreedingProgressReceipts as unknown[]).filter((entry): entry is string => typeof entry === 'string')
         : [];
     if (event.receipt && receipts.includes(event.receipt)) return { character: working, changed: settled.changed, completedIds: [] };
     const amount = Math.max(1, Math.min(100, Math.floor(Number(event.amount ?? 1))));
@@ -104,7 +104,7 @@ export function recordPetBreedingProgress(
         character: {
             ...working,
             petBreeding: { ...session, requirements },
-            ...(event.receipt ? { petBreedingProgressReceipts: [...receipts, event.receipt] } : {}),
+            ...(event.receipt ? { petBreedingProgressReceipts: [...receipts, event.receipt].slice(-64) } : {}),
         },
         changed: true,
         completedIds,

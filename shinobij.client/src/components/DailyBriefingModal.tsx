@@ -19,6 +19,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GameArtIcon } from "./GameArtIcon";
+import { LEGACY_MIN_LEVEL } from "../../../shared/legacy-discovery";
 import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import { currentDateKey } from "../lib/utils";
@@ -133,10 +134,10 @@ export function DailyBriefingModal({
     // discovery arc would never reach them. Surface the next unheard milestone
     // here too — the SEEN_KEY dedupes with the world-map whisper, so a player
     // never hears the same beat twice across surfaces.
-    const [rumor, setRumor] = useState<{ milestone: number; text: string } | null>(null);
+    const [rumor, setRumor] = useState<{ characterName: string; text: string } | null>(null);
     useEffect(() => {
         if (!shouldShow || !legacyAvailable) return;
-        if (character.legacy) return;
+        if (character.legacy || character.level >= LEGACY_MIN_LEVEL) return;
         let alive = true;
         // Other menus mount the briefing host too. Load the story lines only
         // while an eligible briefing is visible.
@@ -145,13 +146,9 @@ export function DailyBriefingModal({
             const milestone = stories.nextUnseenRumorMilestone(character.level, character.name);
             if (milestone == null) return;
             const status = await fetchLegacyStatus(character.name);
-            if (!alive || !status || status.legacy) return;
-            const top = status.strongest?.[0];
-            const category = stories.rememberedRumorCategory(character.name, top?.category);
-            const text = stories.rumorForCategory(category, milestone, { playerName: character.name, tier: top?.tier });
-            setRumor({ milestone, text });
-            stories.markLevelRumorSeen(character.name, milestone);
-            stories.recordRumorHeard(character.name, milestone, text);
+            if (!alive || !status) return;
+            const text = stories.takeLegacyRumor(character.name, character.level, milestone, status);
+            if (text) setRumor({ characterName: character.name, text });
         }).catch(() => { /* The rest of the briefing remains usable offline. */ });
         return () => { alive = false; };
     }, [shouldShow, legacyAvailable, character.level, character.name, character.legacy]);
@@ -343,14 +340,14 @@ export function DailyBriefingModal({
                             )}
 
                             {/* ── Legacy rumor (pre-50 discovery arc, map-avoider safety) ── */}
-                            {legacyAvailable && rumor && (
+                            {legacyAvailable && !character.legacy && character.level < LEGACY_MIN_LEVEL && rumor?.characterName === character.name && (
                                 <section className="db-section">
                                     <h3>A whisper on the wind</h3>
                                     <p style={{ margin: 0, fontSize: ".84rem", color: "var(--sj-gold-bright)", fontStyle: "italic", lineHeight: 1.5 }}>
                                         “{rumor.text}”
                                     </p>
                                     <p style={{ margin: "5px 0 0", fontSize: ".72rem", color: "var(--sj-text-secondary)" }}>
-                                        Reach level 50 and one of these paths may open to you.
+                                        Reach level {LEGACY_MIN_LEVEL} and one of these paths may open to you.
                                     </p>
                                 </section>
                             )}

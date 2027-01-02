@@ -218,6 +218,8 @@ test('the Town Hall rows show the war-map read, and a poll move re-reads rather 
     assert.doesNotMatch(townHall, /state\.treasury\.(provisions|materialPoints) \?\? storesSnapshot/, 'the poll must not shadow the snapshot again');
     // The poll only asks for a quiet re-read, and only after it has moved.
     assert.match(townHall, /if \(storesPollDisagrees\(\{ provisions: polledProvisions, materialPoints: polledMaterials \}, storesSnapshot\)\) readVillageStores\(true\);/);
+    assert.match(townHall, /fetchWarMap\(\{ fresh: reread \}\)/, 'a stock change must bypass the short tab cache');
+    assert.match(townHall, /if \(writes !== storesWriteRef\.current\) \{ setStoresFetch\("ready"\); return; \}/, 'a late read error must preserve a newer receipt');
     // A donation or a structure build answered mid-read keeps its figures; the
     // read may not land over them.
     assert.equal(townHall.match(/storesWriteRef\.current \+= 1;\s*setStoresSnapshot\(/g)?.length, 2, 'the donation AND the structure build hand over their figures');

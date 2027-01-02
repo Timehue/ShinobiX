@@ -15,7 +15,7 @@ const TIER_HINTS: Record<PetAbilityTier, string> = {
 };
 const TIER_LABELS: Record<PetAbilityTier, string> = { basic: 'Basic', utility: 'Utility', advanced: 'Advanced', signature: 'Final Art' };
 
-export function PetAbilityProgression({ pet, compact = false, draftPreferences = false }: { pet: Pet; compact?: boolean; draftPreferences?: boolean }) {
+export function PetAbilityProgression({ pet, compact = false, draftPreferences = false, presetPreferences = false }: { pet: Pet; compact?: boolean; draftPreferences?: boolean; presetPreferences?: boolean }) {
     const progression = petProgressionPresentation(pet);
     return <section className="pet-ability-progression" aria-label="Companion ability progression">
         <div className="pet-progression-heading"><h4>Ability progression</h4><strong>Level {progression.level}</strong></div>
@@ -33,8 +33,8 @@ export function PetAbilityProgression({ pet, compact = false, draftPreferences =
             </li>;
         })}</ol>
         {!compact && <><h4>{draftPreferences ? 'Eligible draft loadout (unsaved)' : 'Eligible loadout now'}</h4><ul className="pet-progression-active">{progression.active.map((move, index) => <li key={`${move.name}-${index}`}>{move.tier ? `${TIER_LABELS[move.tier]}: ` : ''}{String(move.name)}{'upgrade' in move && move.upgrade ? ` • ${PET_MASTERY_LABELS[move.upgrade]}` : ''}</li>)}</ul>
-            {progression.savedLocked.length > 0 && <p role="status">{draftPreferences ? 'Draft for later' : 'Saved for later'}: {progression.savedLocked.map(move => `${move.name} (level ${move.unlockLevel})`).join(', ')}. Eligible defaults fill those slots until earned. Your saved choices are preserved.</p>}
-            {progression.savedInactive.length > 0 && <p role="status">{draftPreferences ? 'Draft inactive in progression' : 'Saved but inactive in progression'}: {progression.savedInactive.map(move => move.name).join(', ')}. Your native basic attack takes one of four ordinary slots when no preferred basic is selected, so only the first three earned preferences fit. Choose a preferred basic attack to use all four preference slots.</p>}
+            {progression.savedLocked.length > 0 && <p role="status">{draftPreferences ? 'Draft for later' : presetPreferences ? 'Preset for later' : 'Saved for later'}: {progression.savedLocked.map(move => `${move.name} (level ${move.unlockLevel})`).join(', ')}. Eligible defaults fill those slots until earned.{!presetPreferences && !draftPreferences && ' Your saved choices are preserved.'}</p>}
+            {progression.savedInactive.length > 0 && <p role="status">{draftPreferences ? 'Draft inactive in progression' : presetPreferences ? 'Preset inactive in progression' : 'Saved but inactive in progression'}: {progression.savedInactive.map(move => move.name).join(', ')}. Your native basic attack takes one of four ordinary slots when no preferred basic is selected, so only the first three earned preferences fit. Choose a preferred basic attack to use all four preference slots.</p>}
             <details><summary>Progression update &amp; battle rules</summary>
                 <p>Your companions, level, XP, Growth Points, evolution and equipment are preserved. Review your allocation in Growth &amp; training; the free respec returns committed points for redistribution and grants no extra points.</p>
                 <p>Happiness affects adventure summons and training. It does not change sealed Colosseum stats. In adventure summons, Final Art becomes ready after two companion techniques; movement does not count. Range applies only in spatial battles.</p>

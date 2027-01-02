@@ -20,6 +20,7 @@
  * client-supplied). In PvE the enemy is counted as its AI profile.
  */
 import { kv } from './_storage.js';
+import { isUsageCounts, type UsageCounts } from '../shared/combat-usage-counts.js';
 import { isNpcAccount } from '../shared/npc-village-roster.js';
 import { safeName } from './_utils.js';
 import { withTelemetryLock } from './_telemetry-lock.js';
@@ -35,7 +36,7 @@ export const COMBAT_USAGE_KINDS = ['jutsu', 'bloodline', 'weapon', 'ai'] as cons
 export type CombatUsageKind = typeof COMBAT_USAGE_KINDS[number];
 
 export type UsageOutcome = 'win' | 'loss' | 'draw' | 'fled';
-export type UsageCounts = { equipped: number; used: number; win: number; loss: number; draw: number; fled: number };
+export type { UsageCounts };
 
 export type CombatUsageAggregate = {
     version: 1;
@@ -82,11 +83,13 @@ function uniqueIds(values: unknown[]): string[] {
 }
 
 function bump(table: Record<string, UsageCounts>, id: string, patch: Partial<UsageCounts>): void {
-    let row = table[id];
-    if (!row) {
-        if (Object.keys(table).length >= MAX_ENTRIES_PER_KIND) return;
+    const exists = Object.hasOwn(table, id);
+    if (!exists && Object.keys(table).length >= MAX_ENTRIES_PER_KIND) return;
+    let row = exists ? table[id] : undefined;
+    if (!isUsageCounts(row)) {
         row = { equipped: 0, used: 0, win: 0, loss: 0, draw: 0, fled: 0 };
-        table[id] = row;
+        // Content names can also be inherited properties. Always own the new row.
+        Object.defineProperty(table, id, { value: row, writable: true, enumerable: true, configurable: true });
     }
     for (const [k, v] of Object.entries(patch) as Array<[keyof UsageCounts, number]>) row[k] += v;
 }

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { refreshVillageMemberState } from './village-member-state';
-import { adoptVillageMemberState, hydrateSharedGameState, loadVillageState, saveVillageState, villageMemberEditCount } from './world-state';
+import { makeNoticePost } from './clan-notices';
+import { adoptVillageMemberState, adoptVillageOrders, clearVillageMemberState, villageMemberStateLoaded, hydrateSharedGameState, loadVillageState, saveVillageState, villageMemberEditCount } from './world-state';
 
 /*
  * A village's members-only record (owner ruling 2026-10-08). The public
@@ -108,5 +109,67 @@ describe('the shared village cache with a members-only record', () => {
         assert.equal(sent.length, 1);
         for (const field of MEMBER_FIELDS) assert.equal(Object.hasOwn(sent[0].state, field), false, `${field} is not sent before it is read`);
         assert.equal(Object.hasOwn(sent[0].state, 'warRecords'), true, 'the public fields still are');
+    });
+});
+
+describe('membership changes and delayed replies', () => {
+    it('a village switch starts a fresh request and rejects a prior session even on return', async () => {
+        const first = "Cedar Village", next = "Moss Village";
+        const stale = Promise.withResolvers<Response>();
+        let calls = 0;
+        globalThis.fetch = async () => { calls++; return stale.promise; };
+        const pending = refreshVillageMemberState(first, { force: true });
+        assert.equal(refreshVillageMemberState(first, { force: true }), pending);
+        assert.equal(calls, 1);
+        serve(next, { treasury: treasury(120), notices: ["Meet at the pass"] });
+        assert.equal(await refreshVillageMemberState(next), true);
+        assert.equal(loadVillageState(next).treasury.ryo, 120);
+        clearVillageMemberState();
+        assert.equal(villageMemberStateLoaded(next), false);
+        assert.equal(loadVillageState(next).treasury.ryo, 0);
+        assert.ok(!loadVillageState(next).notices.includes("Meet at the pass"));
+        const newRead = serve(next, { treasury: treasury(45) });
+        assert.equal(await refreshVillageMemberState(next), true);
+        assert.equal(newRead.length, 1);
+        stale.resolve(Response.json({ ok: true, village: first, state: { treasury: treasury(990) } }));
+        assert.equal(await pending, false);
+        assert.equal(villageMemberStateLoaded(first), false);
+        assert.equal(loadVillageState(next).treasury.ryo, 45);
+    });
+
+    it('wrong village and unreadable replies do not consume the next refresh or open the board', async () => {
+        const village = "North Hill";
+        for (const data of [
+            { ok: true, village: "South Hill", state: { treasury: treasury(32) } },
+            { ok: false, village, state: { notices: ["incorrect"] } },
+            { ok: true, village, state: [] }, { ok: true, village, state: { noticePosts: 2 } },
+            { ok: true, village, state: { unrelated: "field" } },
+        ]) {
+            globalThis.fetch = async () => Response.json(data);
+            assert.equal(await refreshVillageMemberState(village), false);
+            assert.equal(villageMemberStateLoaded(village), false);
+        }
+        const calls = serve(village, { treasury: treasury(190) });
+        assert.equal(await refreshVillageMemberState(village), true);
+        assert.equal(calls.length, 1);
+        assert.equal(villageMemberStateLoaded("South Hill"), false);
+    });
+
+    it('an order posted during a first read survives the old reply and the fresh read', async () => {
+        const village = "Brook Village";
+        const old = Promise.withResolvers<Response>();
+        globalThis.fetch = () => old.promise;
+        const waiting = refreshVillageMemberState(village);
+        const order = makeNoticePost("order", "New order", "Hold the pass", "Mika", "Kage", true);
+        adoptVillageOrders(village, [order]);
+        old.resolve(Response.json({ ok: true, village, state: { noticePosts: [] } }));
+        assert.equal(await waiting, false);
+        assert.deepEqual(loadVillageState(village).noticePosts, [order]);
+        serve(village, { noticePosts: [order], treasury: treasury(12) });
+        await refreshVillageMemberState(village);
+        adoptVillageOrders(village, [{ ...order, pinned: false }]);
+        hydrateSharedGameState({ villageStates: { brookvillage: {} } });
+        assert.equal(loadVillageState(village).noticePosts[0].pinned, false);
+        assert.equal(loadVillageState(village).treasury.ryo, 12);
     });
 });

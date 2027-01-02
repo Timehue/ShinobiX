@@ -17,9 +17,12 @@ import { validateVillageStateWrite, loadAuthoritativeKage } from './_village-sta
 import { exceedsRowGrowthCap, ROW_GROWTH_CAPS, ROW_TOO_LARGE_ERROR } from './_row-growth-cap.js';
 import { publicVillageStateView } from './_village-state-view.js';
 import { mutatePlayerSave } from './save/_mutate-player-save.js';
+import { saveUnchangedSince } from './save/_save-unchanged.js';
 import { applyTournamentVictory } from './achievements/_tournament.js';
 import { setCircuitEnabled } from './dojo-circuit/_store.js';
 import { readActiveBoostEvent } from './_boost-event.js';
+import { TOURNAMENT_KEY } from './tournaments/_bracket.js';
+import { publicTournamentSchedule } from '../shared/tournaments.js';
 import { DAILY_COMBAT_STAT_CAP, statGainMultiplier } from './_stat-growth.js';
 import { trainingRateTable } from './_training-config.js';
 import { huntAsChance, huntFsChance } from './missions/_mission-catalog.js';
@@ -102,7 +105,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return WAR_VILLAGES.find(village => leadershipVillageKey(village) === slug) ?? slug;
                 });
                 const kageKeys = villageNames.map(village => `village:kage:${village.toLowerCase().replace(/\s+/g, '-')}`);
-                const stateKeys = [...villageStateKeys, ...clanPetBattleKeys, ...kageKeys];
+                const stateKeys = [...villageStateKeys, ...clanPetBattleKeys, ...kageKeys, TOURNAMENT_KEY];
                 const stateValues = stateKeys.length ? await kv.mget<unknown[]>(...stateKeys) : [];
                 const candidates = villageStateKeys.length ? [...(await readPublicPlayerIndex({ backfill: true, logContext: 'game-state-hush' })).entries.values()] : [];
                 // Membership needs only the current village, not each complete
@@ -140,8 +143,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     });
                 }
 
+                const tournamentSchedule = publicTournamentSchedule(stateValues[stateKeys.length - 1]);
                 const built = {
                     villageStates,
+                    ...(tournamentSchedule ? { tournamentSchedule } : {}),
                     arenaTournament: arenaTournament ?? null,
                     arenaActiveFights: Array.isArray(arenaActiveFights) ? arenaActiveFights : [],
                     clanPetBattles,
@@ -296,16 +301,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             if (kind === 'arenaTournament') {
-                const { tournament } = body as { tournament?: unknown };
-                if (tournament != null && await kv.get<boolean>(DOJO_CIRCUIT_ENABLED_KEY) !== true) {
-                    return res.status(409).json({ error: 'The Dojo Circuit is disabled.' });
+                const { tournament } = body as { tournament?: Record<string, unknown> | null };
+                if (tournament !== null && (!tournament || typeof tournament.id !== 'string' || !tournament.id.trim()
+                    || !Array.isArray(tournament.participants) || !Array.isArray(tournament.advancedPlayers)
+                    || ![...tournament.participants, ...tournament.advancedPlayers].every(name => typeof name === 'string' && safeName(name))
+                    || tournament.winnerName != null || tournament.endedAt != null)) {
+                    return res.status(400).json({ error: 'An open bracket or an explicit clear is required. Finalize a winner separately.' });
                 }
-                if (tournament == null) {
-                    await kv.del(ARENA_TOURNAMENT_KEY);
-                } else {
-                    await kv.set(ARENA_TOURNAMENT_KEY, tournament);
-                }
-                return res.status(200).json({ ok: true });
+                const result = await withKvLock(ARENA_TOURNAMENT_KEY, async () => {
+                    if (tournament === null) {
+                        await kv.del(ARENA_TOURNAMENT_KEY);
+                        return { ok: true };
+                    }
+                    if (await kv.get<boolean>(DOJO_CIRCUIT_ENABLED_KEY) !== true) {
+                        return { ok: false, error: 'The Dojo Circuit is disabled.' };
+                    }
+                    const current = await kv.get<Record<string, unknown>>(ARENA_TOURNAMENT_KEY);
+                    if (current && current.id === tournament.id && (current.winnerName || current.endedAt)) {
+                        return { ok: false, error: 'That tournament already has a result.' };
+                    }
+                    return await kv.compareSet(ARENA_TOURNAMENT_KEY, current, tournament)
+                        ? { ok: true } : { ok: false, error: 'Tournament changed. Refresh the bracket.' };
+                }, { failClosed: true });
+                return res.status(result.ok ? 200 : 409).json(result);
             }
 
             if (kind === 'arenaTournamentWinner') {
@@ -335,23 +353,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         return { ok: false as const, status: 409, error: 'Tournament already has a different winner.' };
                     }
 
-                    const credited = await mutatePlayerSave(canonicalWinner, ({ character }) => {
+                    const tournament = {
+                        ...current, winnerName: canonicalWinner, endedAt: Number(current.endedAt) || Date.now(),
+                    };
+                    const credited = await mutatePlayerSave<{ replayed: boolean }>(canonicalWinner, async ({ character, record, saveKey }) => {
                         const victory = applyTournamentVictory(character, id);
+                        const proof = { key: ARENA_TOURNAMENT_KEY, expected: current, value: tournament };
+                        if (!victory.replayed && kv.compareSetMany) {
+                            // A second finalist cannot be credited in the gap
+                            // between saving a victory and recording the winner.
+                            return { ok: true, character: victory.character, value: { replayed: false }, atomicProof: proof };
+                        }
+                        const recorded = current.winnerName === canonicalWinner && current.endedAt === tournament.endedAt;
+                        if (!recorded && !await kv.compareSet(proof.key, current, tournament)) {
+                            return { ok: false, status: 409, error: 'The bracket changed. Refresh the tournament.' };
+                        }
+                        if (victory.replayed) return { ok: true, character, value: { replayed: true }, write: false };
+                        // A single-row store reserves the champion first. Only
+                        // give up this reservation on a proven failed credit.
+                        const restore = async () => {
+                            if (!recorded) await kv.compareSet(proof.key, tournament, current);
+                        };
                         return {
-                            ok: true as const,
-                            character: victory.character,
-                            write: victory.replayed ? false : undefined,
-                            value: { replayed: victory.replayed },
+                            ok: true, character: victory.character, value: { replayed: false },
+                            onConflict: restore,
+                            onUnconfirmedWrite: async () => {
+                                if (await saveUnchangedSince(saveKey, record)) await restore();
+                            },
                         };
                     });
                     if (!credited.ok) return { ok: false as const, status: credited.status, error: credited.error };
-
-                    const tournament = {
-                        ...current,
-                        winnerName: canonicalWinner,
-                        endedAt: Number(current.endedAt) || Date.now(),
-                    };
-                    await kv.set(ARENA_TOURNAMENT_KEY, tournament);
                     return {
                         ok: true as const,
                         tournament,

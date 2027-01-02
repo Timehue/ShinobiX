@@ -1,4 +1,6 @@
 import type { Character } from "../types/character";
+import { chronicleTableKind } from "./chronicle-pvp-refresh";
+import { timedJsonPostInit } from "./json-post-init";
 import type { EchoesBattleBeat } from "../../../shared/echoes-witness";
 import type { TileCard } from "../data/tile-cards";
 import { CHRONICLE_PAINTED_ART } from "../../../shared/chronicle-painted-art";
@@ -51,6 +53,8 @@ export type HallLadderSettleSummary = {
 export type ChronicleAiResult = {
     ok: boolean;
     error?: string;
+    interruptedMatchId?: string;
+    matchUnavailable?: boolean;
     /** Save version accompanying a server-owned deck write or terminal settlement. */
     _saveVersion?: number;
     matchId?: string;
@@ -136,6 +140,44 @@ export function validateOwnedChronicleDeck(deck: readonly string[], owned: Reado
     return validateDeckIds(deck, owned);
 }
 
+function playableProjection(view: ChronicleProjection | undefined): view is ChronicleProjection {
+    return view?.viewerSide === "p1" && chronicleTableKind(view) === "board";
+}
+
+async function readAiReply(response: Response, expected?: string, playerName?: string): Promise<ChronicleAiResult> {
+    const data = await response.json().catch(() => null) as (ChronicleAiResult & { retired?: boolean }) | null;
+    if (!response.ok || data?.ok !== true) {
+        const interrupted = data?.interruptedMatchId;
+        return {
+            ok: false,
+            error: typeof data?.error === "string" && data.error ? data.error : "The duel could not be confirmed. Try again.",
+            ...(expected === undefined && response.status === 409 && typeof interrupted === "string" && interrupted.trim()
+                ? { interruptedMatchId: interrupted } : {}),
+            ...(expected !== undefined && (response.status === 404 || response.status === 410
+                || (response.status === 409 && data?.retired === true)) ? { matchUnavailable: true } : {}),
+        };
+    }
+    const id = expected ?? data.matchId;
+    const table = data.session;
+    if (!id || typeof id !== "string" || !id.trim() || table?.matchId !== id
+        || (data.matchId != null && data.matchId !== id) || !playableProjection(table)
+        || (playerName !== undefined && table.p1.name.trim().toLowerCase() !== playerName.trim().toLowerCase())) {
+        return { ok: false, error: "The duel record was incomplete. Retry to recover the table." };
+    }
+    const outcome = table.status !== "complete" ? undefined
+        : table.winner === "p1" ? "player" : table.winner === "p2" ? "opponent" : "draw";
+    if ((table.winnerResult != null && table.winnerResult !== outcome)
+        || (data.reward && (!outcome || data.reward.result !== outcome))) {
+        return { ok: false, error: "The duel result was inconsistent. Retry to recover the table." };
+    }
+    // A corrupt replay need not hide an intact authoritative board.
+    if (data.aiSteps != null && (!Array.isArray(data.aiSteps) || !data.aiSteps.every(step =>
+        playableProjection(step) && step.p1.name === table.p1.name && step.p2.name === table.p2.name))) {
+        delete data.aiSteps;
+    }
+    return data;
+}
+
 export async function startChronicleAi(
     playerName: string,
     deck: readonly string[],
@@ -149,41 +191,28 @@ export async function startChronicleAi(
     hallLadderBout?: number,
     /** "hold": the Card Hold duel inside an Elemental Dungeon boss fight. */
     dungeonSlot?: "hold",
+    /** Only an explicit decision to start over may replace this particular Hall match. */
+    replaceMatchId: string | null = null,
 ): Promise<ChronicleAiResult> {
     try {
-        const response = await fetch("/api/card-clash/ai-start", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                playerName,
-                deck,
-                difficulty,
-                externalStakes,
-                // Only this nested envelope is eligible for a Dungeon proof.
-                // A generic external-stakes duel stays economically neutral but
-                // cannot impersonate the run-bound Card seal.
-                ...(dungeonRunToken ? { dungeon: { token: dungeonRunToken, ...(dungeonSlot ? { slot: dungeonSlot } : {}) } } : {}),
-                // Echoes of War campaign seal: the server fixes the opponent
-                // deck, difficulty and Chronicle Point reward from this id.
-                ...(echoesEncounterId ? { echoes: { encounterId: echoesEncounterId } } : {}),
-                ...(keeperRun ? { keeperRun: true } : {}),
-                ...(typeof hallLadderBout === "number" ? { hallLadder: { bout: hallLadderBout } } : {}),
-            }),
-        });
-        const body = await response.json().catch(() => ({})) as ChronicleAiResult;
-        return response.ok && body.ok ? body : { ...body, ok: false, error: body.error ?? "Could not start the duel." };
+        const response = await fetch("/api/card-clash/ai-start", timedJsonPostInit({
+            playerName, deck, difficulty, externalStakes,
+            ...(dungeonRunToken ? { dungeon: { token: dungeonRunToken, ...(dungeonSlot ? { slot: dungeonSlot } : {}) } } : {}),
+            ...(echoesEncounterId ? { echoes: { encounterId: echoesEncounterId } } : {}),
+            ...(keeperRun ? { keeperRun: true } : {}),
+            ...(typeof hallLadderBout === "number" ? { hallLadder: { bout: hallLadderBout } } : {}),
+            ...(!externalStakes && !keeperRun && !dungeonRunToken && !echoesEncounterId ? { replaceMatchId } : {}),
+        }));
+        return await readAiReply(response, undefined, playerName);
     } catch {
         return { ok: false, error: "Could not start the duel." };
     }
 }
 
-export async function chronicleAiAction(matchId: string, intent: ChronicleActionIntent): Promise<ChronicleAiResult> {
+export async function chronicleAiAction(matchId: string, intent: ChronicleActionIntent, playerName?: string): Promise<ChronicleAiResult> {
     try {
-        const response = await fetch("/api/card-clash/ai-move", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ matchId, ...intent }),
-        });
-        const body = await response.json().catch(() => ({})) as ChronicleAiResult;
-        return response.ok && body.ok ? body : { ...body, ok: false, error: body.error ?? "That action was not legal." };
+        const response = await fetch("/api/card-clash/ai-move", timedJsonPostInit({ ...intent, matchId }));
+        return await readAiReply(response, matchId, playerName);
     } catch {
         return { ok: false, error: "The duel server could not be reached." };
     }

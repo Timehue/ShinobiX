@@ -371,3 +371,55 @@ test('a Caravan wild battle binds once and pet-return recovers after a lost resp
     assert.equal(replay._saveVersion, returned._saveVersion);
     assert.equal(replay.character.pets.length, 2);
 });
+
+test('a normal defeat writes the engine’s ending exactly once', async () => {
+    const { ambushFloor } = await import('./_caravan-combat.js');
+    const { checkTowerWinner } = await import('../towers/_engine.js');
+    const { readSession, writeSession } = await import('../towers/_tower-store.js');
+    const opened = await prepareFight(false);
+    const session = (await readSession(opened.session.runId))!;
+    const { floor } = ambushFloor(opened.progress.current, null, 30);
+    for (const actor of session.actors) if (actor.side === 'squad') actor.hp = 0;
+    checkTowerWinner(session, floor);
+    assert.equal(session.winner, 'enemy');
+    await writeSession(session);
+    const result = ok(await call(caravan, { action: 'combat-result', runId: opened.progress.current.id }));
+    const actions = result.character.battleHistory[0].actions;
+    assert.equal(actions.filter((a: Obj) => a.headline.endsWith('The escort has ended.')).length, 1);
+    assert.equal(actions.at(-1).headline, session.log.at(-1));
+});
+
+test('an unattended Caravan ambush records one loss even if the result screen never opens', async () => {
+    const { readSession, writeSession, towerRunExpiresAt } = await import('../towers/_tower-store.js');
+    const { terminalizeLapsedTowerRun } = await import('../towers/_lapse.js');
+    const opened = await prepareFight(false);
+    const session = (await readSession(opened.session.runId))!;
+    const escort = session.actors.find(actor => actor.side === 'squad' && !actor.ai)!;
+    escort.hp = 137;
+    await writeSession(session);
+    const deadline = towerRunExpiresAt(session);
+    now = deadline + 1;
+
+    const closed = await terminalizeLapsedTowerRun(session.runId);
+    assert.ok(closed.ok && closed.transitioned && closed.settled);
+    const after = await stored();
+    assert.equal(after.character.hp, 137);
+    assert.equal(after.character.ryo, opened.character.ryo);
+    const journal = after.character.battleHistory;
+    assert.equal(journal?.length, 1);
+    assert.equal(journal[0].id, `arena-${session.runId}`);
+    assert.equal(journal[0].ts, deadline);
+    assert.equal(journal[0].mode, 'Caravan ambush');
+    assert.equal(journal[0].outcome, 'loss');
+    assert.equal(journal[0].actions.filter((a: Obj) => a.headline.endsWith('The escort has ended.')).length, 1);
+
+    const retry = await terminalizeLapsedTowerRun(session.runId);
+    assert.ok(retry.ok && !retry.settled);
+    const board = ok(await call(caravan, {}, { method: 'GET', query: { playerName: player } }));
+    assert.equal(board.progress.current.status, 'failed');
+    assert.equal(board.progress.current.result.ryo, 0);
+    assert.equal(board.progress.history.length, 1);
+    const replay = ok(await call(caravan, { action: 'combat-result', runId: opened.progress.current.id }));
+    assert.deepEqual(replay.character.battleHistory, journal);
+    assert.deepEqual(await stored(), after);
+});

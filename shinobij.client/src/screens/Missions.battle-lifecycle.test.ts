@@ -61,13 +61,20 @@ test("mission battle state clears on failed start, authoritative terminal resolu
 });
 
 test("all successful Mission Hall claims use atomic versioned character adoption", () => {
-    assert.equal([...missions.matchAll(/postClaimMission\(/g)].length, 3);
-    assert.equal([...missions.matchAll(/applySuccessfulMissionClaim\(result\)/g)].length, 3);
+    const field = readFileSync(new URL("../lib/use-field-contracts.ts", import.meta.url), "utf8");
+    assert.equal([...field.matchAll(/postClaimMission\(/g)].length, 1);
+    assert.match(field, /applySuccessfulMissionClaim\(result\)/);
+    for (const screen of [missions, hunterBoard, logbook, field]) {
+        assert.equal([...screen.matchAll(/recoverMissionClaim\(result, onVersionedCharacter\)/g)].length,
+            [...screen.matchAll(/postClaimMission\(/g)].length, "all claim actions reconcile paid responses before rejecting a retry");
+    }
+    assert.equal([...(missions + field).matchAll(/postClaimMission\(/g)].length, 3);
+    assert.equal([...(missions + field).matchAll(/applySuccessfulMissionClaim\(result\)/g)].length, 3);
     assert.match(missions, /commitAuthoritativeMissionClaim\(result, onVersionedCharacter\)/);
     assert.equal([...hunterBoard.matchAll(/postClaimMission\(/g)].length, 2);
     assert.equal([...hunterBoard.matchAll(/applySuccessfulMissionClaim\(result\)/g)].length, 2);
-    assert.equal([...logbook.matchAll(/postClaimMission\(/g)].length, 2);
-    assert.equal([...logbook.matchAll(/applySuccessfulMissionClaim\(result\)/g)].length, 2);
+    assert.equal([...(logbook + field).matchAll(/postClaimMission\(/g)].length, 2);
+    assert.equal([...(logbook + field).matchAll(/applySuccessfulMissionClaim\(result\)/g)].length, 2);
     for (const source of [hunterBoard, logbook]) {
         assert.match(source, /commitAuthoritativeMissionClaim\(result, onVersionedCharacter\)/);
         assert.match(source, /if \(!onServerVersion\(result\._saveVersion\)\) return;/);
@@ -75,7 +82,7 @@ test("all successful Mission Hall claims use atomic versioned character adoption
 });
 
 test("creator field mission battles fail closed until they have a run-bound contract", () => {
-    const creatorStart = missions.slice(missions.indexOf("function startCreatorMissionBattle"), missions.indexOf("function acceptFetchMission"));
+    const creatorStart = missions.slice(missions.indexOf("function startCreatorMissionBattle"), missions.indexOf("const sortedFieldMissions"));
     assert.match(creatorStart, /awaiting a sealed Mission Hall contract/);
     assert.doesNotMatch(creatorStart, /requestAiFight|onMissionBattleStart/);
     assert.match(app, /const \[missionBattleActive, setMissionBattleActive\] = useState\(false\);/,

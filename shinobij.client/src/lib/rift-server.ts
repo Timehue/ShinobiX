@@ -3,7 +3,9 @@
  * authoritative; the client never pays out. Kept out of the startup graph:
  * only WorldMap and a claim after a cleared rift ever need it.
  */
+import { isPlayableWildSector } from "../../../shared/sector-geo";
 import { gameToast } from "../components/GameToast";
+import { timedJsonPostInit } from "./json-post-init";
 import type { Character, VersionedCharacterCommit } from "../types/character";
 
 const CLAIM_RETRY_MS = 30_000;
@@ -32,31 +34,62 @@ export type RiftResponse = {
     character?: Character;
 };
 
-async function postRift(body: Record<string, unknown>): Promise<RiftResponse> {
+const count = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
+const unconfirmed = (): RiftResponse => ({ ok: false, reason: "offline" });
+
+async function postRift(body: { playerName: string } & Record<string, unknown>): Promise<RiftResponse> {
     try {
-        const res = await fetch("/api/sector/rift-quest", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-        });
-        return (await res.json()) as RiftResponse;
+        const res = await fetch("/api/sector/rift-quest", timedJsonPostInit(body));
+        const data = await res.json() as RiftResponse;
+        if (!res.ok || typeof data?.ok !== "boolean" || (data.ok && data.reason)) return unconfirmed();
+        const saved = data.character;
+        if (saved !== undefined && (!count(data._saveVersion) || typeof saved?.name !== "string"
+            || saved.name.trim().toLowerCase() !== body.playerName.trim().toLowerCase())) return unconfirmed();
+        return data;
     } catch {
-        return { ok: false, reason: "offline" };
+        return unconfirmed();
     }
 }
 
-/** Seal the rift baseline + target sector (rejected if a rift is already active
- *  or on cooldown). */
-export function acceptRift(playerName: string, riftId: string): Promise<RiftResponse> {
-    return postRift({ action: "accept", playerName, riftId });
+export async function acceptRift(playerName: string, riftId: string): Promise<RiftResponse> {
+    const reply = await postRift({ action: "accept", playerName, riftId });
+    const quest = reply.activeRiftQuest;
+    // The server can correct the preview sector. Only travel for the accepted quest.
+    if (reply.ok && (!count(reply._saveVersion) || quest?.id !== riftId || quest.stage !== "travel"
+        || !isPlayableWildSector(quest.targetSector) || !count(quest.baseline)
+        || typeof quest.bossName !== "string" || !quest.bossName.trim())) return unconfirmed();
+    return reply;
 }
-/** Complete: the server redeems the exact accepted-rift boss receipt and pays. */
-export function completeRift(playerName: string, riftId: string): Promise<RiftResponse> {
-    return postRift({ action: "complete", playerName, riftId });
+
+function validPayment(amount: unknown, total: unknown, saved: unknown): boolean {
+    return count(amount) && (total === undefined || (count(total) && total >= amount
+        && (saved === undefined || saved === total)));
 }
-/** Abandon the active rift. */
-export function abandonRift(playerName: string): Promise<RiftResponse> {
-    return postRift({ action: "abandon", playerName });
+
+export async function completeRift(playerName: string, riftId: string): Promise<RiftResponse> {
+    const reply = await postRift({ action: "complete", playerName, riftId });
+    const saved = reply.character;
+    if (!reply.ok && reply.reason !== "none") return reply;
+    if (saved?.activeRiftQuest || saved?.riftQuestBossReceipt) return unconfirmed();
+    // A lost reply can come back as already closed. Recover the credited save.
+    if (!reply.ok) return saved ? reply : unconfirmed();
+    if ((reply.completedRiftId !== undefined && reply.completedRiftId !== riftId)
+        || !count(reply.totalRyo) || !validPayment(reply.ryo, reply.totalRyo, saved?.ryo)
+        || !validPayment(reply.fateShards, reply.totalFateShards, saved?.fateShards)
+        || !validPayment(reply.boneCharms, reply.totalBoneCharms, saved?.boneCharms)
+        || (reply.veils !== undefined && !count(reply.veils))
+        || (reply.itemStacks !== undefined && !Array.isArray(reply.itemStacks))
+        || ((!saved || reply.cooldownUntil !== undefined) && !count(reply.cooldownUntil))) return unconfirmed();
+    return reply;
+}
+/** Keep the journal intact until the server confirms the displayed Rift. */
+export async function abandonRift(
+    playerName: string, expectedQuest: NonNullable<Character["activeRiftQuest"]>, commit: VersionedCharacterCommit,
+): Promise<boolean> {
+    const { ok, reason, character, _saveVersion } = await postRift({ action: "abandon", playerName, expectedQuest });
+    if (!character || character.name !== playerName || !Number.isSafeInteger(_saveVersion) || Number(_saveVersion) < 0
+        || (ok ? character.activeRiftQuest || character.riftQuestBossReceipt : reason !== "changed")) return false;
+    return commit(character, _saveVersion) && ok === true;
 }
 
 /**
@@ -72,17 +105,21 @@ export async function completeRiftRun(
     apply: (updater: (prev: Character | null) => Character | null) => void,
     log: (msg: string) => void,
     commit?: VersionedCharacterCommit,
+    isCurrent: () => boolean = () => true,
 ): Promise<RiftResponse> {
     const account = playerName.trim().toLowerCase();
-    const belongsToAccount = (candidate: Character | null): candidate is Character =>
-        candidate?.name.trim().toLowerCase() === account;
+    const matchesQuest = (candidate: Character | null): candidate is Character =>
+        candidate?.name.trim().toLowerCase() === account
+        && (!candidate.activeRiftQuest || candidate.activeRiftQuest.id === riftId)
+        && (!candidate.riftQuestBossReceipt || candidate.riftQuestBossReceipt.riftId === riftId);
     const resp = await completeRift(playerName, riftId);
+    if (!isCurrent()) return { ok: false, reason: "superseded" };
     // The committed save also carries the save version, so the next autosave
     // does not run into a 409. A refused commit is not a failed claim: a newer
     // save is held, it already has this payout, and the coordinator reads the
     // stored save back. Mirroring here would write stale totals over that save
     // and pay the deltas twice, so the mirror is only for a reply without a save.
-    const committed = commit ? resp.character : undefined;
+    const committed = commit && (resp.ok || resp.reason === "none") ? resp.character : undefined;
     if (committed) commit?.(committed, resp._saveVersion);
     const adopted = Boolean(committed);
     if (!resp.ok) {
@@ -92,7 +129,7 @@ export async function completeRiftRun(
         // server self-heals a stranded rift (reason "none") clear the local mirror
         // too so the roaming giver can offer a fresh rift.
         if (resp.reason === "none") {
-            if (!adopted) apply((prev) => belongsToAccount(prev) ? ({ ...prev, activeRiftQuest: null, riftQuestBossReceipt: null }) : prev);
+            if (!adopted) apply((prev) => matchesQuest(prev) ? ({ ...prev, activeRiftQuest: null, riftQuestBossReceipt: null }) : prev);
             log("This rift report is already closed. A new rift can appear.");
         } else if (resp.reason === "incomplete") {
             log("The rift boss wasn't registered as defeated. Defeat the boss, then return.");
@@ -105,13 +142,13 @@ export async function completeRiftRun(
         }
         return resp;
     }
-    if (!adopted) apply((prev) => belongsToAccount(prev) ? ({
+    if (!adopted) apply((prev) => matchesQuest(prev) ? ({
         ...prev,
         // The server wrote the post-credit balance; adopt it rather than re-adding
         // the delta to a local balance that may already be stale.
         ryo: typeof resp.totalRyo === "number" ? resp.totalRyo : (prev.ryo ?? 0) + (resp.ryo ?? 0),
-        fateShards: (prev.fateShards ?? 0) + (resp.fateShards ?? 0),
-        boneCharms: (prev.boneCharms ?? 0) + (resp.boneCharms ?? 0),
+        fateShards: resp.totalFateShards ?? ((prev.fateShards ?? 0) + (resp.fateShards ?? 0)),
+        boneCharms: resp.totalBoneCharms ?? ((prev.boneCharms ?? 0) + (resp.boneCharms ?? 0)),
         itemStacks: resp.itemStacks ?? prev.itemStacks,
         activeRiftQuest: null,
         riftQuestBossReceipt: null,
@@ -148,7 +185,7 @@ export async function runRiftClaim(
     for (let attempt = 1; attempt <= CLAIM_MAX_ATTEMPTS; attempt += 1) {
         if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, CLAIM_RETRY_MS));
         if (!isCurrent()) return;
-        const response = await completeRiftRun(playerName, riftId, apply, (line) => gameToast(line, { kind: "info" }), commit);
+        const response = await completeRiftRun(playerName, riftId, apply, (line) => gameToast(line, { kind: "info" }), commit, isCurrent);
         if (!riftClaimShouldRetry(response)) return;
     }
 }

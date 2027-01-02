@@ -29,6 +29,8 @@ for (const kind of ['battle', 'elite', 'ambush', 'beast', 'boss']) test(`${kind}
     assert.equal(s.round, 26); assert.equal(s.status, 'active'); assert.equal(s.hollowGateRoundLimit, 40);
     s.round = 40; s.activeSide = 'enemy'; sealHollowGateTelegraph(s); endSoloPveTurn(s);
     assert.equal(s.round, 41); assert.equal(s.outcome, 'loss'); assert.equal(s.terminalReason, 'round-limit');
+    assert.ok(s.log.includes('--- Round 26 ---'));
+    assert.ok(!s.log.includes('--- Round 41 ---'));
     const lastHit = boss(40, 1); lastHit.encounter.metadata!.combatKind = kind;
     const won = applySoloPveAction(lastHit, { type: 'basicAttack' }).session;
     assert.equal(won.outcome, 'win'); assert.equal(won.round, 40); assert.equal(won.terminalReason, 'knockout');

@@ -1,4 +1,5 @@
 import type { VersionedCharacterCommit } from '../types/character';
+import { confirmedEconomySave } from './economy-request-intent';
 import { resourceRequest, type ResourceResponse } from './resource-api';
 
 type RecoveryTarget = { id: string; nodeId: string };
@@ -18,15 +19,15 @@ export async function recoverResourceStatus({ playerName, attempt, commit, isCur
         if (!isCurrent()) return null;
         const response = await request({ action: 'status', playerName, requestId: target?.id, nodeId: target?.nodeId });
         if (!isCurrent()) return null;
-        const accepted = Boolean(response.ok && response.character && commit(response.character, response._saveVersion));
+        if (!response.ok || !response.character || !confirmedEconomySave(response, playerName)) return { accepted: false, response, target };
+        const accepted = commit(response.character, response._saveVersion);
         // Status may itself close an interrupted attempt. Keep its receipt
         // address even when the latest character no longer contains active.
         const active = response.character?.resourceGathering?.active;
         const id = response.receipt?.id ?? active?.id ?? target?.id;
         const nodeId = response.nodeId ?? active?.nodeId ?? target?.nodeId;
-        if (response.ok && response.character?.name === playerName && id && nodeId) target = { id, nodeId };
-        if (accepted || !response.ok || !response.character || response.character.name !== playerName
-            || !Number.isSafeInteger(response._saveVersion) || Number(response._saveVersion) <= 0 || read === 1) {
+        if (id && nodeId) target = { id, nodeId };
+        if (accepted || read === 1) {
             return { accepted, response, target };
         }
     }

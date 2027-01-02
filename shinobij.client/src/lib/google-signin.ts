@@ -11,6 +11,7 @@
 // moment in the app: a fresh page load on a renegotiating mobile radio.
 
 import { sessionLoadFetch } from "./session-load-authority";
+import { capturePlayerSession } from "../authFetch";
 import { isAppShell } from "./surface";
 
 /**
@@ -42,7 +43,8 @@ function recallNonce(): string {
     try { return sessionStorage.getItem(NONCE_STORAGE) ?? ""; } catch { return ""; }
 }
 
-export function forgetGoogleNonce(): void {
+export function forgetGoogleNonce(expected?: string): void {
+    if (expected !== undefined && recallNonce() !== expected) return;
     try { sessionStorage.removeItem(NONCE_STORAGE); } catch { /* private mode */ }
 }
 
@@ -68,21 +70,30 @@ export function googleStartBody(nonce: string, mode: "login" | "link", password?
  * the patched fetch rather than a plain link.
  */
 export async function startGoogleSignIn(mode: "login" | "link" = "login", password?: string): Promise<string | null> {
+    const current = capturePlayerSession();
     const nonce = randomNonce();
     rememberNonce(nonce);
+    if (recallNonce() !== nonce) return "Allow session storage in this tab to sign in with Google.";
     try {
         const response = await sessionLoadFetch("/api/auth/google/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(googleStartBody(nonce, mode, password)),
         });
-        const data = await response.json().catch(() => null) as { url?: string; error?: string } | null;
-        if (!response.ok || !data?.url) {
-            return data?.error ?? "Google sign-in is unavailable right now.";
+        const data = await response.json().catch(() => null) as { ok?: boolean; url?: string; error?: string } | null;
+        if (recallNonce() !== nonce) return "Another sign-in has started in this tab.";
+        if (!current()) {
+            forgetGoogleNonce(nonce);
+            return "Your session changed. Start Google sign-in again.";
+        }
+        if (!response.ok || data?.ok !== true || typeof data.url !== "string" || !data.url) {
+            forgetGoogleNonce(nonce);
+            return typeof data?.error === "string" && data.error ? data.error : "Google sign-in is unavailable right now.";
         }
         window.location.href = data.url;
         return null;
     } catch {
+        forgetGoogleNonce(nonce);
         return "Could not reach the server to start Google sign-in.";
     }
 }
@@ -121,20 +132,33 @@ const OUTCOME_MESSAGES: Partial<Record<GoogleAuthOutcome, string>> = {
     error: "Google sign-in did not complete. Try again.",
 };
 
+type GoogleRedirect = { outcome: GoogleAuthOutcome; ticket: string };
+const pendingClaims = new WeakMap<GoogleRedirect, Promise<GoogleClaimResult>>();
+
 /**
  * Route a finished redirect to whichever of the three things happens next:
  * bring the player in, send them to the character creator, or explain why not.
  * Keeping the fan-out here is what stops App.tsx growing a fourth login branch.
  */
 export async function finishGoogleRedirect(
-    redirect: { outcome: GoogleAuthOutcome; ticket: string },
+    redirect: GoogleRedirect,
     on: {
+        isCurrent?: () => boolean;
         signedIn: (name: string, token?: string, linked?: boolean) => Promise<void> | void;
         needsSignup: (handoff: { suggestedName: string; signupTicket: string; nonce: string }) => void;
         failed: (message: string) => void;
     },
 ): Promise<void> {
-    const claimed = await claimGoogleSignIn(redirect.outcome, redirect.ticket);
+    // React can replace a subscriber while the same single-use return is
+    // waiting on the network. Both effects must await the same request.
+    let request = pendingClaims.get(redirect);
+    if (!request) {
+        request = claimGoogleSignIn(redirect.outcome, redirect.ticket);
+        pendingClaims.set(redirect, request);
+    }
+    const claimed = await request;
+    pendingClaims.delete(redirect);
+    if (on.isCurrent?.() === false) return;
     if (claimed.status === "needs-signup") {
         on.needsSignup({ suggestedName: claimed.suggestedName, signupTicket: claimed.signupTicket, nonce: claimed.nonce });
         return;
@@ -171,6 +195,7 @@ export async function claimGoogleSignIn(
             body: JSON.stringify({ ticket, nonce }),
         });
         const data = await response.json().catch(() => null) as {
+            ok?: boolean;
             name?: string;
             token?: string;
             linked?: boolean;
@@ -180,29 +205,29 @@ export async function claimGoogleSignIn(
             error?: string;
         } | null;
 
+        if (recallNonce() !== nonce) return { status: "failed", message: "Another sign-in has started in this tab." };
         if (response.status === 403) {
-            forgetGoogleNonce();
+            forgetGoogleNonce(nonce);
             return { status: "banned", message: data?.error ?? "Account is banned." };
         }
-        if (!response.ok || !data) {
-            forgetGoogleNonce();
-            return { status: "failed", message: data?.error ?? "Google sign-in did not complete. Try again." };
-        }
-        // The signup ticket is redeemed later by the character creator, so the
-        // nonce has to survive until then.
-        if (data.needsSignup && data.signupTicket) {
+        // Only character creation needs this nonce again.
+        if (response.ok && data?.ok === true && data.needsSignup === true
+            && typeof data.signupTicket === "string" && data.signupTicket.trim()) {
             return {
                 status: "needs-signup",
-                suggestedName: data.suggestedName ?? "",
+                suggestedName: typeof data.suggestedName === "string" ? data.suggestedName : "",
                 signupTicket: data.signupTicket,
                 nonce,
             };
         }
-        forgetGoogleNonce();
-        if (!data.name) return { status: "failed", message: "Google sign-in did not complete. Try again." };
-        return { status: "signed-in", name: data.name, token: data.token, linked: data.linked };
+        forgetGoogleNonce(nonce);
+        if (!response.ok || data?.ok !== true || data.needsSignup
+            || typeof data.name !== "string" || !data.name.trim() || typeof data.token !== "string" || !data.token.trim()) {
+            return { status: "failed", message: data?.error ?? "Google sign-in did not complete. Try again." };
+        }
+        return { status: "signed-in", name: data.name, token: data.token, linked: data.linked === true };
     } catch {
-        forgetGoogleNonce();
+        forgetGoogleNonce(nonce);
         return { status: "failed", message: "Could not reach the server to finish signing in." };
     }
 }

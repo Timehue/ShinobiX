@@ -14,6 +14,7 @@ import {
     mergeSaveConflictRevisions,
     sanitizeSaveConflictPayload,
     saveConflictAccountKey,
+    saveConflictRevisionStorageKey,
     serializeSaveConflictDownload,
     writeSaveConflictRevision,
     type SaveConflictStorage,
@@ -191,6 +192,72 @@ describe("save-conflict drafts", () => {
             assert.ok(afterReload.revisions[2].detectedAt > afterReload.revisions[1].detectedAt,
                 "a fresh store instance must order after revisions it discovers in durable storage");
         } finally { Date.now = originalNow; }
+    });
+
+    it("never deletes a protected draft when storage refuses one read", () => {
+        const storage = new MemoryStorage();
+        const keys = ["one", "two"].map((id) => {
+            const revision = createSaveConflictRevision({ accountName: "Kaya", id, payload: { character: { name: "Kaya" } } });
+            writeSaveConflictRevision(storage, revision);
+            return saveConflictRevisionStorageKey(revision);
+        });
+        const get = storage.getItem.bind(storage);
+        storage.getItem = (key) => {
+            if (key === keys[0]) throw new Error("Temporary read failure");
+            return get(key);
+        };
+        const errors: unknown[] = [];
+        const store = createSaveConflictDraftStore({ storage, activeAccountKey: () => "kaya",
+            onVisibleDraft: () => {}, reportStorageFailure: (error) => errors.push(error) });
+        assert.deepEqual(store.load("Kaya")?.revisions.map(r => r.id), ["two"]);
+        assert.equal(storage.length, 2);
+        assert.equal(errors.length, 1);
+        storage.getItem = get;
+        assert.deepEqual(store.load("Kaya")?.revisions.map(r => r.id), ["one", "two"]);
+    });
+
+    it("rejects a mixed account or key without touching the other character's matching revision", async () => {
+        const storage = new MemoryStorage();
+        const saved = (accountName: string) => createSaveConflictRevision({
+            accountName, id: "overlap", payload: { character: { name: accountName, level: 8 } },
+        });
+        const a = saved("Kaya"), b = saved("Ren");
+        writeSaveConflictRevision(storage, b);
+        const first = saveConflictRevisionStorageKey(a), second = saveConflictRevisionStorageKey(b);
+        const untouched = storage.getItem(second);
+        const store = createSaveConflictDraftStore({ storage, activeAccountKey: () => "kaya",
+            onVisibleDraft: () => {}, reportStorageFailure: assert.fail });
+        for (const value of [
+            { ...a, accountName: b.accountName },
+            { ...a, id: "wrong-key" },
+            { ...a, payload: b.payload },
+            { ...a, expiresAt: a.detectedAt + 20000, detectedAt: a.detectedAt + 30000 },
+        ]) {
+            storage.setItem(first, JSON.stringify(value));
+            assert.equal(await store.rehydrate("KAYA", a.payload), null);
+            assert.equal(storage.getItem(second), untouched);
+            assert.equal(storage.getItem(first), null);
+        }
+        assert.deepEqual(store.load(" Ren ")?.revisions, [b]);
+    });
+
+    it("keeps the visible draft when a different character's earlier recovery finishes", () => {
+        const storage = new MemoryStorage(), visible: (string | null)[] = [];
+        let active = "kaya";
+        const store = createSaveConflictDraftStore({ storage, activeAccountKey: () => active,
+            onVisibleDraft: draft => visible.push(draft?.accountKey ?? null), reportStorageFailure: assert.fail });
+        const first = store.capture("Kaya", { character: { name: "Kaya" } });
+        store.capture("Kaya", { character: { name: "Kaya" }, currentSector: 4 });
+        active = "ren";
+        store.capture("Ren", { character: { name: "Ren" } });
+        store.discard(first.revisions[0]);
+        store.clear("Kaya");
+        assert.deepEqual(visible, []);
+        assert.equal(store.load("Kaya"), null);
+        assert.equal(store.load("Ren")?.revisions.length, 1);
+        store.clear("REN");
+        assert.deepEqual(visible, [null]);
+        assert.equal(storage.length, 0);
     });
 
     it("expires old revisions and never crosses account boundaries", () => {
@@ -596,11 +663,12 @@ describe("save-conflict App and accessibility contracts", () => {
             /if \(opts\.authoritative !== false && typeof incomingSaveVersion === "number"[^\n]*\) \{\s*latestSaveVersionRef\.current = adoptSaveVersion/,
             "only an authoritative snapshot may adopt its save version",
         );
-        assert.match(
-            appSource,
-            /applyServerSnapshot\(cachedPreview as ReturnType<typeof buildPlayerSavePayload>, \{ authoritative: false \}\)/,
-            "the login path's preview paint is a cache paint too",
-        );
+        // The protected hub reload above is now the only preview paint.
+        // A manual sign-in has no blocking overlay and must wait at the gate.
+        const entry = appSource.slice(appSource.indexOf("async function enterGameAsPlayer"), appSource.indexOf("async function deleteCharacter"));
+        assert.doesNotMatch(entry, /readSavePreview\(|authoritative:\s*false/);
+        assert.match(entry, /await fetchPlayerSave\(name, loginLoad\.isCurrent\)[\s\S]*?if \(saveRes\?\.ok\)[\s\S]*?applyServerSnapshot\(serverSnapshot\)/);
+        assert.equal(entry.match(/applyServerSnapshot\(/g)?.length, 1);
     });
 
     it("adopts the save version from every read of the player's OWN combat save", () => {

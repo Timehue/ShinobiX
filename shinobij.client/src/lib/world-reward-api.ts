@@ -1,10 +1,15 @@
 import type { Character } from '../types/character';
 import { makeId } from './utils';
+import type { VillageWar } from './world-state';
+import { hasPlayerSave } from './save-version';
+import { economyIntentSettled, pendingEconomyIntent, readPendingEconomyIntent } from './economy-request-intent';
 import { noteSectorPoolView, type SectorPoolView } from './sector-pool';
 import { bumpSectorContractRevision } from './sector-contract';
 import { runSingleFlight } from './single-flight';
 import { expectGearDropReveal } from './gear-drop-store';
-import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
+import { cleanOrdinaryPveEncounter, type OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
+import { validGatherFind } from '../../../shared/gathering';
+import { isExplorableSector } from '../../../shared/world-maps';
 
 /**
  * World-map reward settlement.
@@ -118,6 +123,37 @@ export function worldRewardFailureMessage(result: WorldRewardFailure, kind: 'exp
     return (kind === 'chest' ? 'The chest reward could not be confirmed right now. ' : 'The exploration could not be confirmed right now. ') + recovery;
 }
 
+const quantity = (value: number) => Number.isSafeInteger(value) && value >= 0;
+
+function validOutcome(
+    outcome: SectorExploreOutcome | undefined, sector: number, id: string,
+    options: { resolveOutcome?: boolean; externalOutcomeProof?: ExternalExploreProof },
+    replayedRyo: number | undefined,
+): boolean {
+    if (options.externalOutcomeProof) {
+        return outcome?.kind === 'external' && outcome.source === options.externalOutcomeProof.kind;
+    }
+    // Older quiet receipts carry the payment alone. The account mirror also
+    // restores external discoveries by id, without a browser's sealed token.
+    if (outcome === undefined) return !options.resolveOutcome || (replayedRyo !== undefined && replayedRyo > 0);
+    switch (outcome?.kind) {
+        case 'external': return replayedRyo === 0 && (outcome.source === 'dungeon' || outcome.source === 'pet');
+        case 'gather': return validGatherFind(outcome.find) && outcome.find.id === id && outcome.find.sector === sector;
+        case 'battle': return outcome.encounter === undefined || cleanOrdinaryPveEncounter(outcome.encounter)?.sourceId === id;
+        case 'chest':
+        case 'none': return true;
+        default: return false;
+    }
+}
+
+function validLoot(loot: AncientChestLoot): boolean {
+    return quantity(loot.xp) && [loot.ryo, loot.fateShards, loot.boneCharms, loot.auraStones,
+        loot.auraDust, loot.chroniclePoints, loot.duplicateSaleRyo].every(n => n === undefined || quantity(n))
+        && (loot.schematicIds === undefined || (Array.isArray(loot.schematicIds)
+            && loot.schematicIds.every(id => typeof id === 'string' && id.trim().length > 0)))
+        && [loot.cardId, loot.itemId].every(s => s === undefined || (typeof s === 'string' && s.trim().length > 0));
+}
+
 const pendingExplorations = new Map<string, Promise<SectorExploreResult>>();
 const pendingChests = new Map<string, Promise<AncientChestResult>>();
 
@@ -153,6 +189,21 @@ export async function recordSectorExplore(
         () => retryWorldReward(() => requestSectorExplore(playerName, sector, credit, operationId, options)));
 }
 
+function validFieldProgress(progress: FieldExploreProgress[], runs: Character['serverFieldMissionRuns']): boolean {
+    if (!Array.isArray(progress)) return false;
+    const seen = new Set<string>();
+    for (const entry of progress) {
+        if (!entry || typeof entry.missionId !== 'string' || !entry.missionId.trim()
+            || typeof entry.runId !== 'string' || !entry.runId.trim() || seen.has(entry.missionId)
+            || !quantity(entry.exploreCount) || typeof entry.replayed !== 'boolean') return false;
+        // Older saves can lack the run map. A supplied map must confirm the same contract.
+        const run = runs?.[entry.missionId];
+        if (runs !== undefined && (run?.missionId !== entry.missionId || run.runId !== entry.runId)) return false;
+        seen.add(entry.missionId);
+    }
+    return true;
+}
+
 async function requestSectorExplore(
     playerName: string,
     sector: number,
@@ -162,7 +213,7 @@ async function requestSectorExplore(
 ): Promise<SectorExploreResult> {
     try {
         const response = await fetch('/api/world/explore', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 playerName,
                 sector,
@@ -173,7 +224,7 @@ async function requestSectorExplore(
             }),
         });
         const data = await response.json().catch(() => null) as
-            { reward?: { sector: number; xp: number; ryo: number }; outcome?: SectorExploreOutcome; encounter?: OrdinaryPveEncounter; replayed?: boolean; character?: Character; fieldProgress?: FieldExploreProgress[]; _saveVersion?: number; sectorPool?: SectorPoolView; error?: string; reason?: string; requestId?: string; sector?: number } | null;
+            { ok?: boolean; reward?: { sector: number; xp: number; ryo: number }; outcome?: SectorExploreOutcome; encounter?: OrdinaryPveEncounter; replayed?: boolean; character?: Character; fieldProgress?: FieldExploreProgress[]; _saveVersion?: number; sectorPool?: SectorPoolView; error?: string; reason?: string; requestId?: string; sector?: number } | null;
         // Both the payout and a 'sector-depleted' refusal carry the live pool.
         if (data?.sectorPool) noteSectorPoolView(sector, data.sectorPool);
         // The server ticks contract progress off this same explore receipt, so
@@ -181,20 +232,26 @@ async function requestSectorExplore(
         // than at the call site: every explore path funnels through this
         // response, and a replayed one is safe to re-read (it did not tick).
         bumpSectorContractRevision();
-        if (!response.ok || !data?.character) {
-            const failure = worldRewardFailure(data?.error || 'explore-failed', response.ok ? undefined : response.status, { reason: data?.reason });
+        if (!response.ok || !data?.character || (data.ok !== undefined && data.ok !== true) || data.error) {
+            const failure = worldRewardFailure(typeof data?.error === 'string' && data.error || 'explore-failed',
+                response.ok ? undefined : response.status, { reason: typeof data?.reason === 'string' ? data.reason : undefined });
             const pendingBattle = data?.error === 'pending-battle-discovery'
-                && typeof data.requestId === 'string' && data.requestId
-                && Number.isFinite(Number(data.sector))
-                ? { requestId: data.requestId, sector: Math.floor(Number(data.sector)), ...(data.encounter ? { encounter: data.encounter } : {}) }
+                && typeof data.requestId === 'string' && /^[A-Za-z0-9_-]{8,96}$/.test(data.requestId)
+                && typeof data.sector === 'number' && isExplorableSector(data.sector)
+                && (data.encounter === undefined || cleanOrdinaryPveEncounter(data.encounter)?.sourceId === data.requestId)
+                ? { requestId: data.requestId, sector: data.sector, ...(data.encounter ? { encounter: data.encounter } : {}) }
                 : null;
             return pendingBattle ? { ...failure, pendingBattle } : failure;
         }
-        const fieldProgress = Array.isArray(data.fieldProgress)
-            ? data.fieldProgress.filter((entry): entry is FieldExploreProgress => Boolean(entry)
-                && typeof entry.missionId === 'string' && typeof entry.runId === 'string'
-                && Number.isFinite(entry.exploreCount) && typeof entry.replayed === 'boolean')
-            : undefined;
+        const { reward, fieldProgress } = data;
+        if (!hasPlayerSave(data, playerName) || data._saveVersion < 1
+            || (data.requestId !== undefined && data.requestId !== operationId)
+            || (data.replayed !== undefined && typeof data.replayed !== 'boolean')
+            || (reward !== undefined && (!reward || reward.sector !== sector || !quantity(reward.ryo) || !quantity(reward.xp)))
+            || !validOutcome(data.outcome, sector, operationId, options, data.replayed ? reward?.ryo : undefined)
+            || (fieldProgress !== undefined && !validFieldProgress(fieldProgress, data.character.serverFieldMissionRuns))) {
+            return worldRewardFailure('explore-failed');
+        }
         return {
             reward: data.reward,
             outcome: data.outcome,
@@ -216,6 +273,7 @@ export type AncientChestLoot = {
     chroniclePoints?: number;
     /** Ryo, already inside `ryo`, the server paid for gear already owned (its NPC sale value). */
     duplicateSaleRyo?: number;
+    schematicIds?: string[];
 };
 
 export type AncientChestResult = {
@@ -256,17 +314,22 @@ async function requestAncientChest(
 ): Promise<AncientChestResult> {
     try {
         const response = await fetch('/api/world/open-chest', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ playerName, sector, requestId: operationId, worldExploreRequestId }),
         });
         const data = await response.json().catch(() => null) as
-            { loot?: AncientChestLoot; replayed?: boolean; character?: Character; _saveVersion?: number; sectorPool?: SectorPoolView; error?: string; reason?: string } | null;
+            { ok?: boolean; requestId?: string; worldExploreRequestId?: string; loot?: AncientChestLoot; replayed?: boolean; character?: Character; _saveVersion?: number; sectorPool?: SectorPoolView; error?: string; reason?: string } | null;
         if (data?.sectorPool) noteSectorPoolView(sector, data.sectorPool);
-        if (!response.ok || !data?.loot || !data.character) {
+        if (!response.ok || !data?.loot || data.error || (data.ok !== undefined && data.ok !== true)
+            || !hasPlayerSave(data, playerName) || data._saveVersion < 1 || !validLoot(data.loot)
+            || (data.requestId !== undefined && data.requestId !== operationId)
+            || (data.worldExploreRequestId !== undefined && data.worldExploreRequestId !== worldExploreRequestId)
+            || (data.replayed !== undefined && typeof data.replayed !== 'boolean')) {
             // The chest already exists — it was discovered, sealed, and charged
             // to the player's daily chest limit by /world/explore. A refusal here
             // is a delay, never a verdict, so this leg never retires a payout.
-            return worldRewardFailure(data?.error || 'chest-failed', response.ok ? undefined : response.status, { committedReward: true, reason: data?.reason });
+            return worldRewardFailure(typeof data?.error === 'string' && data.error || 'chest-failed',
+                response.ok ? undefined : response.status, { committedReward: true, reason: typeof data?.reason === 'string' ? data.reason : undefined });
         }
         // The chest opens its own reveal for this item, so the gear pop-up stays quiet
         // for it. Asked before the caller adopts the character that holds the item.
@@ -283,28 +346,50 @@ export type WarMissionResult = {
     saveVersion?: number;
     /** Single-use token authorizing this mission's village-war HP damage. */
     warMissionToken?: string;
+    complete?: () => void;
     error?: string;
 };
 
-/**
- * Claim one village-war daily mission. Every field the reward touches
- * (villageWarMissionsCompleted, clanMissionContrib, totalMissionsCompleted) is
- * frozen by the sanitizer, so the old inline claim burned the day's stamp and
- * paid nothing — and since the completed counter never advanced, mission 0 was
- * the only mission reachable.
- */
-export async function claimWarMissionServer(playerName: string, missionIndex: number): Promise<WarMissionResult> {
+function missionIdentity(player: string, index: number, day: string, war: VillageWar) {
+    return [player.trim().toLowerCase(), day, index, war.id, war.startedAt, war.declarationGeneration];
+}
+
+export function hasPendingWarMission(player: string, index: number, day: string, war: VillageWar): boolean {
+    return !!readPendingEconomyIntent('village-war-mission', missionIdentity(player, index, day, war));
+}
+
+export async function claimWarMissionServer(
+    playerName: string, missionIndex: number, missionDay: string, war: VillageWar,
+): Promise<WarMissionResult> {
+    const intent = pendingEconomyIntent('village-war-mission', missionIdentity(playerName, missionIndex, missionDay, war));
+    const { id, startedAt, declarationGeneration } = war;
     try {
         const response = await fetch('/api/village/war-mission', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ playerName, missionIndex }),
+            method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playerName, missionIndex, missionDay, requestId: intent.requestId,
+                war: { id, startedAt, declarationGeneration } }),
         });
-        const data = await response.json().catch(() => null) as
-            { completed?: number; character?: Character; _saveVersion?: number; warMissionToken?: string; error?: string } | null;
-        if (!response.ok || !data?.character) return { error: data?.error || 'war-mission-failed' };
-        // Single-use token authorizing the mission's war-HP damage on the
-        // world-state write (the server won't accept unbacked war damage).
-        return { completed: data.completed, character: data.character, saveVersion: data._saveVersion, warMissionToken: data.warMissionToken };
+        const data = await response.json().catch(() => null) as {
+            ok?: boolean; requestId?: string; completed?: number; character?: Character;
+            _saveVersion?: number; warMissionToken?: string; error?: string;
+        } | null;
+        if (!response.ok) {
+            if (data?.error && economyIntentSettled(response.status, data)) intent.complete();
+            return { error: data?.error || 'war-mission-failed' };
+        }
+        if (data?.ok !== true || data.error || data.requestId !== intent.requestId
+            || !hasPlayerSave(data, playerName) || data._saveVersion < 1
+            || data.completed !== missionIndex + 1 || data.character.villageWarMissionDate !== missionDay
+            || !Number.isSafeInteger(data.character.villageWarMissionsCompleted)
+            || (data.character.villageWarMissionsCompleted ?? 0) < data.completed
+            || !war.villages.includes(data.character.village)
+            || typeof data.warMissionToken !== 'string' || !data.warMissionToken.trim()) {
+            return { error: 'war-mission-failed' };
+        }
+        // Leave the intent recoverable across a reload until the HP write
+        // confirms a hit, or the server says it cannot be applied.
+        return { completed: data.completed, character: data.character, saveVersion: data._saveVersion,
+            warMissionToken: data.warMissionToken, complete: intent.complete };
     } catch {
         return { error: 'offline' };
     }

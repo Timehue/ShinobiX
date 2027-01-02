@@ -44,6 +44,7 @@ before(async () => {
 });
 
 beforeEach(async () => {
+    (await import('../_ratelimit.js')).__resetRateLimitsForTest();
     const keys = await kv.keys('*');
     if (keys.length) await kv.del(...keys);
 });
@@ -67,10 +68,8 @@ function fakeRes() {
     return { res: res as never, out };
 }
 
-// Real per-player identity (a minted token), not the admin bypass — the
-// ownership/participant checks in doGarrisonStart/doGarrisonResolveLocked are
-// all `!identity.admin && ...`, so calling as admin would silently skip
-// exactly the checks these tests exist to exercise.
+// A minted player token exercises the participant checks during admission
+// and settlement. An admin identity would skip them.
 async function call(body: Record<string, unknown>): Promise<ResponseOut> {
     const { res, out } = fakeRes();
     const playerName = String(body.playerName ?? '');
@@ -196,6 +195,41 @@ describe('Sector Combat garrison assault (rebuilt on Solo PvE)', { concurrency: 
         const second = await startGarrison();
         assert.equal((first.body as { runId: string }).runId, (second.body as { runId: string }).runId);
         assert.equal((second.body as { replayed: boolean }).replayed, true);
+    });
+
+    it('refresh after a lost terminal reply replays that assault even if another tab has started a new one', async () => {
+        await seedBaseState(Date.now());
+        const { runId } = (await startGarrison()).body as { runId: string };
+        const resume = { action: 'garrison-start', playerName: ATTACKER_PLAYER, sector: SECTOR, resumeRunId: runId };
+        assert.equal((await call(resume)).body?.runId, runId);
+        await terminateSession(runId, 'win');
+        const settled = await call({ action: 'garrison-resolve', playerName: ATTACKER_PLAYER, runId });
+        assert.equal(settled.statusCode, 200);
+        const replay = await call(resume);
+        assert.equal(replay.body?.runId, runId);
+        assert.equal(replay.body?.settledPrevious, true);
+        assert.deepEqual(replay.body?.result, settled.body);
+        const next = await startGarrison();
+        assert.equal(next.statusCode, 200);
+        assert.notEqual(next.body?.runId, runId);
+        assert.deepEqual((await call(resume)).body, replay.body);
+        assert.equal((await startGarrison()).body?.runId, next.body?.runId);
+        assert.equal((await kv.get<{ attackerPoints: number }>(CONTEST_KEY))?.attackerPoints, 2);
+    });
+
+    it('never replaces an expired or mismatched resume with a new assault', async () => {
+        await seedBaseState(Date.now());
+        const request = { action: 'garrison-start', playerName: ATTACKER_PLAYER, sector: SECTOR };
+        for (const resumeRunId of ['', ' ', 5, null, 'a'.repeat(129)]) {
+            assert.equal((await call({ ...request, resumeRunId })).statusCode, 400);
+        }
+        assert.equal((await call({ ...request, resumeRunId: 'missing' })).statusCode, 404);
+        const first = await startGarrison();
+        assert.equal(first.body?.replayed, false);
+        const resumeRunId = first.body?.runId;
+        assert.equal((await call({ ...request, resumeRunId, sector: SECTOR + 1 })).statusCode, 404);
+        assert.equal((await call({ ...request, resumeRunId: 'missing' })).statusCode, 404);
+        assert.equal((await startGarrison()).body?.runId, resumeRunId);
     });
 
     it('refuses to resolve an unfinished assault', async () => {

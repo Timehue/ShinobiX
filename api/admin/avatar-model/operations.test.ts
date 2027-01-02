@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ModelOperations } from '../../../shared/avatar-model-operations.js';
+import { isModelOperations, type ModelOperations } from '../../../shared/avatar-model-operations.js';
 
 test('world model activity is full-admin only and exposes aggregate queue, retry and settled billing data', async () => {
     Object.assign(process.env, { NODE_ENV: 'test', SHINOBIX_QA_MEMORY_KV: '1',
@@ -72,6 +72,14 @@ test('world model activity is full-admin only and exposes aggregate queue, retry
         { pipeline: 'pipeline-v4', kit: 'kit-v3', count: 6 },
         { pipeline: 'Unknown', kit: 'kit-v3', count: 1 },
     ]);
+    assert.equal(isModelOperations(data), true);
+    assert.equal(isModelOperations({ ...data, queue: { ...data.queue, oldestSeconds: null },
+        billing: { ...data.billing, averageReadyMicros: null, workerMilliseconds: null }, failures: {}, versions: [] }), true);
+    for (const partial of [
+        { queue: null }, { paths: { ...data.paths, B: {} } }, { retries: {} }, { failures: [] },
+        { billing: { ...data.billing, averageReadyMicros: -1 } }, { versions: [null] },
+        { versions: [{ pipeline: {}, kit: 'kit', count: 2 }] }, { failures: { unknown: '1' } },
+    ]) assert.equal(isModelOperations({ ...data, ...partial }), false);
     const serialized = JSON.stringify(data);
     for (const privateValue of [privateSlug, privatePortrait, ...Object.keys(jobs)]) {
         assert.equal(serialized.includes(privateValue), false);

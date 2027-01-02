@@ -52,9 +52,15 @@ for (const width of [1024, 1280, 1440, 1920]) {
         const runtime = await installUiAuditRuntime(page, uiAuditSave());
         await expectUiAuditBoot(page, runtime, "settings");
         const cells = page.locator(".left-profile-card .left-caps-label, .left-profile-card .left-caps-value");
-        // Eight cells (label + value each): Explores, Missions, Mining, Fishing,
-        // Harvesting, Hunts, Reset In, Sealed Crates.
-        await expect(cells).toHaveCount(16);
+        const rail = page.locator(".left-profile-card");
+        await expect(rail.locator(".left-caps-label")).toHaveText([
+            "Explores", "Missions", "Fishing", "Mining", "Harvesting", "Woodcutting",
+            "Hunts", "Reset In", "Sealed Crates",
+        ]);
+        const values = rail.locator(".left-caps-value");
+        await expect(values).toHaveCount(9);
+        await expect(values.first()).toHaveText(/^\d+\/100$/);
+        for (const index of [2, 3, 4, 5]) await expect(values.nth(index)).toHaveText(/^\d+\/50$/);
         const clipped = await cells.evaluateAll(nodes => nodes
             .filter(node => node.scrollWidth > node.clientWidth)
             .map(node => node.textContent));

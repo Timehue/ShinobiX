@@ -12,6 +12,11 @@ const source = readFileSync(new URL('./ClanBattlesTab.tsx', import.meta.url), 'u
  * behaviour instead of the retirement it used to guard.
  */
 describe('Clan War shinobi 2v2 admission', () => {
+    it('leads accepted fights back to the match without asking for a player verdict', () => {
+        assert.match(source, /launchBattle\(ch\)/);
+        assert.doesNotMatch(source, /opposing client's report|tentative report|auto-confirm|Confirm to apply damage/i);
+    });
+
     it('offers 2v2 in the challenge picker alongside every other authoritative mode', () => {
         assert.deepEqual(CW_ADMITTED_CHALLENGE_MODES, ['pvp1v1', 'pvp2v2', 'pet1v1', 'pet2v2', 'tilecards']);
         assert.match(source, /CW_ADMITTED_CHALLENGE_MODES\.map/);

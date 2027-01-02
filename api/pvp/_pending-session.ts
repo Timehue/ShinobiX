@@ -1,10 +1,10 @@
 import type { KvLike } from '../_storage.js';
 import { safeName } from '../_utils.js';
 import type { PvpSession } from './session.js';
-import { noteBattleStarted, publishBattleProjection } from '../_realtime/battle-projection.js';
-import { SESSION_TTL } from '../combat-core/constants.js';
+import { battleStateKey, isBattleStateProjection, noteBattleStarted } from '../_realtime/battle-projection.js';
+import { pvpSessionLapsesAt, pvpSessionMayLapse } from './_lapse-rules.js';
 
-type PendingSessionStore = Pick<KvLike, 'get' | 'compareSet' | 'delIfEqual'> & Partial<Pick<KvLike, 'set'>>;
+type PendingSessionStore = Pick<KvLike, 'get' | 'compareSet' | 'delIfEqual'> & Partial<Pick<KvLike, 'set' | 'compareSetMany'>>;
 
 export const PVP_PENDING_SESSION_TTL_SECONDS = 48 * 60 * 60;
 export const PVP_PENDING_PUBLICATION_LEASE_MS = 30_000;
@@ -256,23 +256,6 @@ export async function publishPvpPendingSessionPointers(
             pointer.createRequestFingerprint,
         );
     }
-    // F01/F08: a live duel makes both real fighters provably in battle from
-    // this moment (presence), and leaves the projection the lapse sweep reads.
-    // The projection's expiry is a hint refreshed here only; the session row's
-    // own `lastMoveAt`/`turnStartedAt` decide whether it truly lapsed.
-    if (session.status === 'active') {
-        for (const pointer of pointers) {
-            noteBattleStarted(pointer.playerName);
-            if (store.set) {
-                await publishBattleProjection(store as Parameters<typeof publishBattleProjection>[0], pointer.playerName, {
-                    kind: 'pvp',
-                    sessionId: session.battleId,
-                    startedAt: session.createdAt,
-                    expiresAt: Math.max(Number(session.lastMoveAt) || 0, Number(session.turnStartedAt) || 0, session.createdAt) + SESSION_TTL * 1000,
-                }, PVP_PENDING_SESSION_TTL_SECONDS).catch(() => undefined);
-            }
-        }
-    }
 }
 
 export function pendingPointerForSessionRole(
@@ -307,6 +290,39 @@ export async function requirePvpPendingSessionOwnership(
     return current;
 }
 
+// Creators and joiners activate separately. Leave the same expiry hint for
+// each real fighter even if neither returns for a heartbeat. A delayed retry
+// may refresh this duel, but must not overwrite a successor's projection.
+async function publishPvpLapseHint(
+    store: PendingSessionStore,
+    pointer: PvpPendingSessionPointer,
+    rawPointer: unknown,
+    session: PvpSession,
+): Promise<void> {
+    if (!pvpSessionMayLapse(session) || !session.joined?.[pointer.role]) return;
+    const key = battleStateKey(pointer.playerName);
+    const previous = await store.get<unknown>(key);
+    const expiresAt = pvpSessionLapsesAt(session);
+    if (previous !== null) {
+        if (!isBattleStateProjection(previous)) return;
+        const same = previous.kind === 'pvp' && previous.sessionId === pointer.battleId
+            && previous.startedAt === pointer.createdAt;
+        // A terminal row can be visible for one second after retirement.
+        if (!same && previous.expiresAt !== 0) return;
+        if (same && (previous.expiresAt === 0 || previous.expiresAt >= expiresAt)) return;
+    }
+    const value = { version: 1, kind: 'pvp', sessionId: pointer.battleId, startedAt: pointer.createdAt, expiresAt };
+    const pointerKey = pvpPendingSessionKey(pointer.playerName);
+    if (store.compareSetMany) {
+        await store.compareSetMany([
+            { op: 'assert', key: pointerKey, expected: rawPointer },
+            { op: 'cas', key, expected: previous, value, ex: PVP_PENDING_SESSION_TTL_SECONDS },
+        ]);
+    } else if (await store.get(pointerKey) === rawPointer) {
+        await store.compareSet(key, previous, value, { ex: PVP_PENDING_SESSION_TTL_SECONDS });
+    }
+}
+
 export async function activatePvpPendingSessionPointer(
     store: PendingSessionStore,
     playerName: string,
@@ -316,14 +332,14 @@ export async function activatePvpPendingSessionPointer(
 ): Promise<PvpPendingSessionPointer> {
     const normalized = safeName(playerName);
     const key = pvpPendingSessionKey(normalized);
-    async function activated(pointer: PvpPendingSessionPointer) {
-        // Creation and join publish one pointer at a time; they do not pass
-        // through publishPvpPendingSessionPointers' presence hook. Prove the
-        // live session before setting attack immunity and invalidating any
-        // gathering seal, even when a lost acknowledgement replays activation.
+    async function activated(pointer: PvpPendingSessionPointer, rawPointer: unknown) {
+        if (pointer.recoveryExpiresAt !== undefined) return pointer;
         const session = await store.get<PvpSession>(`pvp:${pointer.battleId}`);
         if (session?.status === 'active' && pendingPointerMatchesSession(pointer, session)) {
-            noteBattleStarted(pointer.playerName);
+            noteBattleStarted(pointer.playerName, Date.now(), pointer.battleId);
+            // The committed session and recovery pointer remain authoritative
+            // if the optional background cleanup hint is unavailable.
+            await publishPvpLapseHint(store, pointer, rawPointer, session).catch(() => undefined);
         }
         return pointer;
     }
@@ -336,7 +352,7 @@ export async function activatePvpPendingSessionPointer(
             || current.createRequestFingerprint !== createRequestFingerprint) {
             throw new Error('pvp-pending-session-activation-conflict');
         }
-        if (current.phase === 'active') return activated(current);
+        if (current.phase === 'active') return activated(current, raw);
         const active: PvpPendingSessionPointer = {
             version: 1,
             playerName: current.playerName,
@@ -356,11 +372,11 @@ export async function activatePvpPendingSessionPointer(
             if (await store.compareSet(key, raw, activeRaw, {
                 ex: pointerTtlSeconds(active, Date.now()),
             })) {
-                return activated(active);
+                return activated(active, activeRaw);
             }
         } catch (error) {
             const recovered = await store.get<unknown>(key).catch(() => null);
-            if (recovered === activeRaw) return activated(active);
+            if (recovered === activeRaw) return activated(active, activeRaw);
             throw error;
         }
     }

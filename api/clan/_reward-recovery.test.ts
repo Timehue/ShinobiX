@@ -409,3 +409,252 @@ test('mission CAS fences a suspended shared writer after both lock and active re
  assert.equal((await state()).clan!.treasury.ryo,3500);
  assert.equal((await state()).player!.character.clanPoints,4065);
 });
+
+async function readMissionBoard() {
+ const output={status:200,body:{} as Record<string,any>};
+ const res={setHeader(){return res;},status(n:number){output.status=n;return res;},json(body:Record<string,any>){output.body=body;return res;},end(){return res;}};
+ await mission({method:'GET',query:{clan:clanName},headers:{},socket:{remoteAddress:'127.0.0.89'}} as never,res as never);
+ assert.equal(output.status,200);
+ return output.body;
+}
+
+test('a prior reward displays new progress separately and another goal cannot mark it paid',async()=>{
+ const paid=await post(mission,{missionKey:'battle'});
+ assert.equal(paid.status,200);
+ assert.deepEqual((await readMissionBoard()).paidThisWeek,['battle']);
+ time+=7*86_400_000;
+ const clan=(await state()).clan!;
+ clan.members[0].battleContrib=27;
+ clan.members[0].missionContrib=50;
+ await kv.set(clanKey,clan);
+ const board=await readMissionBoard();
+ assert.ok(board.claimed.includes('battle'),'older clients still hide a premature claim');
+ assert.deepEqual(board.paidThisWeek,[]);
+ assert.equal(board.progressSinceClaim.battle,7);
+ const next=await post(mission,{missionKey:'mission',weekKey:board.weekKey});
+ assert.equal(next.status,200);
+ assert.deepEqual(next.body.paidThisWeek,['mission']);
+ const saved=(await state()).clan!;
+ saved.members[0].battleContrib=40;
+ await kv.set(clanKey,saved);
+ const ready=await readMissionBoard();
+ assert.equal(ready.progressSinceClaim.battle,20);
+ assert.equal(ready.claimed.includes('battle'),false);
+ assert.equal(ready.paidThisWeek.includes('battle'),false);
+ assert.equal((await post(mission,{missionKey:'battle',weekKey:board.weekKey})).status,200);
+ assert.equal((await state()).clan!.treasury.ryo,9500);
+});
+
+test('a partial clan mission payment remains finishable on the board after reloading',async()=>{
+ const restore=interruptWrite(playerKey,'before');
+ const attempt=await post(mission,{missionKey:'battle'});
+ restore();
+ assert.ok(attempt.status>=500);
+ const pending=await readMissionBoard();
+ assert.deepEqual(pending.pending,['battle']);
+ assert.equal(pending.paidThisWeek.includes('battle'),false);
+ assert.equal(pending.claimed.includes('battle'),false);
+ const recovered=await post(mission,{missionKey:'battle',weekKey:pending.weekKey});
+ assert.equal(recovered.status,200);
+ const paid=await readMissionBoard();
+ assert.deepEqual(paid.pending,[]);
+ assert.deepEqual(paid.paidThisWeek,['battle']);
+ assert.equal((await state()).clan!.treasury.ryo,3500);
+ assert.equal((await state()).player!.character.clanPoints,4065);
+});
+
+test('a button held across the weekly reset cannot redeem a different week',async()=>{
+ const board=await readMissionBoard();
+ time+=7*86_400_000;
+ const before=await state();
+ const reply=await post(mission,{missionKey:'battle',weekKey:board.weekKey});
+ assert.equal(reply.status,409);
+ assert.deepEqual(await state(),before);
+ assert.equal((await post(mission,{missionKey:'battle',weekKey:(await readMissionBoard()).weekKey})).status,200);
+});
+
+test('only a named catalog mission can be redeemed',async()=>{
+ const before=await state();
+ for(const missionKey of ['unassigned','toString','constructor']){
+  assert.equal((await post(mission,{missionKey})).status,400);
+ }
+ assert.deepEqual(await state(),before);
+});
+
+test('mission progress reads only this membership and month, caps goals, and reports no individual counters', async()=>{
+ const clan=(await state()).clan!;
+ clan.members=[
+  {name:playerName, level:15, month:'2026-09', battleContrib:6, missionContrib:2, eventContrib:30},
+  {name:'oldermember', level:80, month:'2026-08', battleContrib:100, missionContrib:100, eventContrib:50},
+ ];
+ await kv.set(clanKey,clan);
+ const player=(await state()).player!;
+ player.character.clanContribMonth='2026-09';
+ player.character.clanBattleContrib=125;
+ await kv.set(playerKey,player);
+ const board=await readMissionBoard();
+ assert.deepEqual(board.progressSinceClaim,{battle:6,mission:2,hush:1,guard:1,donation:25000,training:57,raid:5});
+ assert.doesNotMatch(JSON.stringify(board),/oldermember|recoverymember|battleContrib|memberContribBase/);
+ assert.equal((await post(mission,{missionKey:'battle',weekKey:board.weekKey})).status,409);
+});
+
+test('an interrupted mission progress write cannot separate the treasury grant from the battles it spent',async()=>{
+ const key='clan:mission-baseline:recoveryclan:2026-09:battle';
+ const restore=interruptWrite(key,'before');
+ const attempt=await post(mission,{missionKey:'battle'});
+ restore();
+ assert.ok(attempt.status>=500);
+ assert.equal((await state()).clan!.treasury.ryo,1000);
+ assert.equal((await state()).player!.character.clanPoints,4000);
+ assert.equal(await kv.get(key),null);
+ assert.equal((await post(mission,{missionKey:'battle'})).status,503,'the original reservation is still live');
+ time+=61_000;
+ assert.equal((await post(mission,{missionKey:'battle'})).status,200);
+ time+=7*86_400_000;
+ assert.equal((await post(mission,{missionKey:'battle'})).status,409);
+ assert.equal((await state()).clan!.treasury.ryo,3500);
+ assert.equal((await state()).player!.character.clanPoints,4065);
+});
+
+test('losing the acknowledgement for progress keeps the matching treasury grant and the original count',async()=>{
+ const key='clan:mission-baseline:recoveryclan:2026-09:battle';
+ const restore=interruptWrite(key,'after');
+ const attempt=await post(mission,{missionKey:'battle'});
+ restore();
+ assert.equal(attempt.status,200);
+ assert.equal((await kv.get<{totals:{battle:number}}>(key))?.totals.battle,20);
+ assert.equal((await post(mission,{missionKey:'battle'})).status,200);
+ assert.equal((await state()).clan!.treasury.ryo,3500);
+ assert.equal((await state()).player!.character.clanPoints,4065);
+});
+
+test('a clan claim waiting for the hall to unlock cannot settle last week against this week’s progress',async()=>{
+ time=Date.parse('2026-09-20T23:59:59.999Z');
+ const board=await readMissionBoard();
+ const before=await state();
+ const originalKeys=kv.keys;
+ // The territory read runs between the request check and the locked clan read.
+ kv.keys=async pattern=>{
+  const keys=await originalKeys(pattern);
+  time=Date.parse('2026-09-21T00:00:00.000Z');
+  return keys;
+ };
+ try {
+  const attempt=await post(mission,{missionKey:'battle',weekKey:board.weekKey});
+  assert.equal(attempt.status,409);
+ } finally {kv.keys=originalKeys;}
+ assert.notEqual((await readMissionBoard()).weekKey,board.weekKey);
+ assert.deepEqual(await state(),before);
+ assert.equal((await post(mission,{missionKey:'battle',weekKey:(await readMissionBoard()).weekKey})).status,200);
+});
+
+test('a same-week replay after a month change cannot spend the next month’s work',async()=>{
+ time=Date.parse('2026-09-30T23:58:00Z');
+ const {weekKey}=await readMissionBoard();
+ assert.equal((await post(mission,{missionKey:'battle',weekKey})).status,200);
+ time=Date.parse('2026-10-02T12:00:00Z');
+ const clan=(await state()).clan!;
+ clan.members[0]={...clan.members[0],month:'2026-10',battleContrib:20};
+ await kv.set(clanKey,clan);
+ assert.equal((await readMissionBoard()).weekKey,weekKey);
+ assert.equal((await post(mission,{missionKey:'battle',weekKey})).status,200);
+ time=Date.parse('2026-10-05T12:00:00Z');
+ const board=await readMissionBoard();
+ assert.equal(board.progressSinceClaim.battle,20);
+ assert.equal((await post(mission,{missionKey:'battle',weekKey:board.weekKey})).status,200);
+ assert.equal((await state()).clan!.treasury.ryo,6000);
+ assert.equal((await state()).player!.character.clanPoints,4130);
+});
+
+test('a store without multi-key writes keeps a failed counter update pending until retry',async()=>{
+ const combine=kv.compareSetMany;
+ assert.ok(combine);
+ const key='clan:mission-baseline:recoveryclan:2026-09:battle';
+ try {
+  delete kv.compareSetMany;
+  const restore=interruptWrite(key,'before');
+  const attempt=await post(mission,{missionKey:'battle'});
+  restore();
+  assert.ok(attempt.status>=500);
+  assert.equal((await state()).clan!.treasury.ryo,3500);
+  assert.equal((await state()).player!.character.clanPoints,4000);
+  const board=await readMissionBoard();
+  assert.deepEqual(board.pending,['battle']);
+  assert.equal((await post(mission,{missionKey:'battle',weekKey:board.weekKey})).status,200);
+  assert.equal((await kv.get<{totals:{battle:number}}>(key))?.totals.battle,20);
+  assert.equal((await state()).clan!.treasury.ryo,3500);
+  assert.equal((await state()).player!.character.clanPoints,4065);
+  time+=7*86_400_000;
+  assert.equal((await post(mission,{missionKey:'battle'})).status,409);
+ } finally {kv.compareSetMany=combine;}
+});
+
+for(const action of ['replaying','finishing','finishing an older receipt for'] as const) test(`a second member ${action} a mission cannot take another claim bonus or objective credit`,async()=>{
+ const interrupted=action!=='replaying';
+ const {issuePlayerToken}=await import('../_auth.js');
+ const objectives=await import('./_objective-store.js');
+ objectives.evictClanObjectiveCache();
+ process.env.SESSION_SECRET='two-member-local-test-secret-for-missions';
+ const relief='harborfriend';
+ const reliefKey='save:'+relief;
+ try {
+  const initial=await state();
+  await kv.set(clanKey,{...initial.clan,founderName:playerName,hallTier:1,members:[
+   initial.clan!.members[0],{name:relief,month:'2026-09',battleContrib:5},
+  ]});
+  await kv.set(playerKey,{...initial.player,_saveAt:time,character:{...initial.player!.character,level:40}});
+  await kv.set(reliefKey,{_saveVersion:1,_saveAt:time,character:{name:relief,clan:clanName,level:40,clanPoints:100}});
+  const run={runId:'cobj-harbor',objectiveId:'claim-new-ground',clan:clanName,startedAt:time,pickedBy:playerName,
+    countedMembers:2,barSize:100,memberCap:50,status:'filling'} as const;
+  await objectives.writeClanObjectiveRun(run,time);
+  const {weekKey}=await readMissionBoard();
+  const submit=async(name:string)=>{
+   const output={status:200,body:{} as Record<string,any>};
+   const res={setHeader(){return res;},status(n:number){output.status=n;return res;},json(body:Record<string,any>){output.body=body;return res;},end(){return res;}};
+   await mission({method:'POST',body:{playerName:name,clan:clanName,missionKey:'battle',weekKey},query:{},headers:{
+    'x-player-name':name,'x-player-token':issuePlayerToken(name),
+   },socket:{remoteAddress:'127.0.0.61'}} as never,res as never);
+   return output;
+  };
+  const restore=interrupted?interruptWrite(playerKey,'before'):null;
+  const first=await submit(playerName);
+  restore?.();
+  if(interrupted)assert.ok(first.status>=500);
+  else assert.equal(first.status,200);
+  if(action==='finishing an older receipt for'){
+   const key=`clan:mission-claimed:recoveryclan:${weekKey}:battle`;
+   const receipt=await kv.get<Record<string,any>>(key);
+   assert.equal(receipt?.state,'pending');
+   assert.equal(receipt?.metadata.claimant,playerName);
+   delete receipt!.metadata.claimant;
+   await kv.set(key,receipt);
+  }
+  const follow=await submit(relief);
+  assert.equal(follow.status,200);
+  assert.equal(follow.body.character?.name,relief,'the reply can only carry the caller’s save');
+  assert.equal(follow.body.character.clanPoints,140,'the contributing teammate keeps only the contribution');
+  assert.equal(follow.body.clanObjectiveCredit,undefined,'no second objective line');
+  assert.equal((await state()).player!.character.clanPoints,4065);
+  const points=await objectives.loadRunPoints(run,[playerName,relief]);
+  assert.equal(points.find(row=>row.name===playerName)?.bars[1],5);
+  assert.equal(points.find(row=>row.name===relief)?.bars[1]??0,0);
+  assert.equal((await state()).clan!.treasury.ryo,3500);
+  assert.equal((await submit(playerName)).body.character?.clanPoints,4065);
+  assert.equal((await submit(relief)).body.character?.clanPoints,140);
+  const spectator='quietcove';
+  const spectatorSave={_saveVersion:1,character:{name:spectator,level:50,clan:clanName,clanPoints:80}};
+  const updated=(await state()).clan!;
+  updated.members.push({name:spectator,month:'2026-09',battleContrib:0});
+  await kv.set(clanKey,updated);
+  await kv.set('save:'+spectator,spectatorSave);
+  const replay=await submit(spectator);
+  assert.equal(replay.status,200);
+  assert.equal(replay.body.character,undefined);
+  assert.equal(replay.body._saveVersion,undefined);
+  assert.equal(replay.body.clanObjectiveCredit,undefined);
+  assert.deepEqual(await kv.get('save:'+spectator),spectatorSave);
+ } finally {
+  delete process.env.SESSION_SECRET;
+  objectives.evictClanObjectiveCache();
+ }
+});

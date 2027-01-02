@@ -76,6 +76,34 @@ describe('GET /api/messages?with=', { concurrency: false }, () => {
         assert.deepEqual((out.body as DmMessage[]).map((m) => m.text), ['after']);
     });
 
+
+    it('does not clear a new arrival while committing an earlier read', async () => {
+        const originalGet = kv.get.bind(kv);
+        const late = { from: 'bob', text: 'one more', ts: 400 };
+        let reads = 0;
+        kv.get = (async (key: string) => {
+            if (key === INBOX && ++reads === 2) {
+                const old = (await originalGet<InboxEntry[]>(INBOX))!;
+                await kv.set(threadKey(ME, 'bob'), [...thread, late]);
+                await kv.set(INBOX, [{ with: 'bob', lastTs: late.ts, lastText: late.text, unread: 3 }, old[1]]);
+            }
+            return originalGet(key);
+        }) as typeof kv.get;
+        try {
+            const out = await get({ with: 'bob' });
+            assert.equal(out.status, 200);
+            assert.deepEqual((out.body as DmMessage[]).map(m => m.text), ['before', 'after']);
+            const inbox = await originalGet<InboxEntry[]>(INBOX);
+            assert.equal(inbox?.find(e => e.with === 'bob')?.unread, 1);
+            assert.equal(inbox?.find(e => e.with === 'cara')?.unread, 1);
+        } finally {
+            kv.get = originalGet as typeof kv.get;
+        }
+        const next = await get({ with: 'bob' });
+        assert.equal((next.body as DmMessage[]).at(-1)?.text, late.text);
+        assert.equal((await kv.get<InboxEntry[]>(INBOX))?.find(e => e.with === 'bob')?.unread, 0);
+    });
+
     it('does not take the inbox lock or rewrite the inbox when nothing is unread', async () => {
         await get({ with: 'bob' });
         const originalSet = kv.set.bind(kv);

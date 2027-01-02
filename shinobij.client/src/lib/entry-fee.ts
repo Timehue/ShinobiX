@@ -45,3 +45,10 @@ export function battleEntryCost(character: Character): number {
 export function gauntletNewRunFee(character: Pick<Character, "level">): number {
     return petGauntletRyoSchedule(character.level).entryFee;
 }
+
+/** Display the server's next entry price, including the first free run after midnight UTC. */
+export function gauntletEntryFeeToday(character: Pick<Character, "level" | "petGauntletEntryDate" | "petGauntletEntryCount">, day = todayKey()): number {
+    const entries = Number(character.petGauntletEntryCount);
+    return character.petGauntletEntryDate === day && Number.isFinite(entries) && entries >= 1
+        ? gauntletNewRunFee(character) : 0;
+}

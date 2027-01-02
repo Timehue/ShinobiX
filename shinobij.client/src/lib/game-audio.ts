@@ -672,7 +672,11 @@ export function playGameSfx(
   const requestedAt = now;
   const generation = playbackGeneration;
   void loadBuffer(path).then((buffer) => {
-    if (!buffer || options.signal?.aborted || generation !== playbackGeneration || performance.now() - requestedAt > 180) return;
+    if (!buffer || options.signal?.aborted || generation !== playbackGeneration) return;
+    // A caption can outlast a cold download. Its owner aborts when the page changes.
+    // Impacts and other time-sensitive cues still expire after 180 ms.
+    const tiedToScene = definition.group === "story" && options.signal;
+    if (!tiedToScene && performance.now() - requestedAt > 180) return;
     startSfx(cue, buffer, options.gain ?? 1, options.playbackRate, options.pan, options.channel, options.priority, when, options.signal);
   });
 }

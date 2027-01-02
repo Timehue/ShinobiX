@@ -173,7 +173,11 @@ test("all eight fighters enter at their exact committed cells before movement", 
 
 test("clashes resolve in a watchable tactical window", () => {
     for (const seed of [1, 7, 42, 2024]) {
-        const clash = runWarfrontRite(band("b"), band("r"), seed, plan(), plan()).clashes[0];
+        const rite = runWarfrontRite(band("b"), band("r"), seed, plan(), plan());
+        const frames = rite.clashes.reduce((sum, entry) => sum + entry.result.snapshots.length, 0);
+        assert.equal(rite.totalTicks, frames);
+        assert.equal(rite.totalSeconds, frames / DUEL_TPS);
+        const clash = rite.clashes[0];
         assert.ok(clash.ticks >= DUEL_TPS * 4, `seed ${seed} ended before the opening developed`);
         assert.ok(clash.ticks <= DUEL_TPS * 38 + 1, `seed ${seed} exceeded the tactical clock`);
     }

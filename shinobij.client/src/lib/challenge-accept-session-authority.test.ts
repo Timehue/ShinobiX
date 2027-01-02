@@ -23,7 +23,7 @@ function assertOrdered(source: string, needles: readonly string[], label: string
 
 const petAccept = sliceBetween(
     appSource,
-    "async function acceptPetChallengeGlobal",
+    "function acceptPetChallengeGlobal",
     "// Fetch full server player list",
 );
 const playerAccept = sliceBetween(
@@ -45,7 +45,7 @@ describe("challenge acceptance save-session authority", () => {
             assertOrdered(handler, captureSequence, `${label} acceptance capture`);
             const capture = handler.indexOf(captureSequence.at(-1)!);
             const firstMutation = Math.min(
-                ...["retireStalePetDuel(", "setProcessingChallengeIds(", "dismissChallengeLocally(", "alert("]
+                ...["petInvitationEntry(", "setProcessingChallengeIds(", "dismissChallengeLocally(", "alert("]
                     .map((needle) => handler.indexOf(needle))
                     .filter((offset) => offset >= 0),
             );
@@ -54,24 +54,33 @@ describe("challenge acceptance save-session authority", () => {
         }
     });
 
-    it("rechecks pet acceptance after every suspension before persisting or routing", () => {
+    it("routes only an eligible invitation and leaves its acceptance to the scoped team picker", () => {
         assertOrdered(petAccept, [
-            'const smart = await import("./lib/pet-battle-sim")',
             "if (!acceptanceIsCurrent()) return;",
-            "setProcessingChallengeIds(prev => [...prev, challenge.id]);",
-            "await clearChallengeOnServer(challenge);",
-            "if (!acceptanceIsCurrent()) return;",
-            "const acceptedNotice: DuelChallenge",
-            // player-api is imported lazily so it (and pvp-session-runtime, which
-            // it pulls in) stay off the startup graph; the ordering it sits in —
-            // and the fact that THIS path awaits the notice before routing — is
-            // unchanged. Same shape as loadPvpSessionCreate/loadOwnSaveRead below.
-            "const notified = await (await loadPlayerApi()).postPlayerChallengeNotice(challenge.fromName, acceptedNotice, { shouldContinue: acceptanceIsCurrent });",
-            "if (!acceptanceIsCurrent()) return;",
-            "localStorage.setItem(PENDING_PET_PVP_KEY",
-            "setPendingPetBattleOpponent(opponentForResume);",
+            "processingChallengeIds.includes(challenge.id)",
+            "dismissedChallengeIdsRef.current.has(challenge.id)",
+            "petInvitationEntry(challenge, character.name, available)",
+            'if (entry.action === "ignore") return;',
+            'if (entry.action !== "wait") dismissChallengeLocally(challenge.id);',
+            'if (entry.action !== "choose")',
+            "setPendingArenaResponse(challenge);",
             'setScreen("petArena");',
-        ], "pet acceptance");
+        ], "pet invitation");
+        assert.doesNotMatch(petAccept, /\bawait\b|clearChallengeOnServer|postPlayerChallengeNotice|localStorage|setPendingPetBattleOpponent/);
+        const arena = readFileSync(new URL("../screens/PetArena.tsx", import.meta.url), "utf8");
+        const accept = sliceBetween(arena, "async function respondToArenaChallenge(", "const selectedPet =");
+        assertOrdered(accept, [
+            'const request = beginInvitation("accept")',
+            "await fetch('/api/player/challenge'",
+            "await response.json()",
+            "if (!request.isCurrent()) return;",
+            "parseAcceptedWarfrontMatch(",
+            "if (!acceptedMatch)",
+            "request.finish()",
+            "onArenaResponseHandled?.()",
+            "void startArenaMatch(",
+        ], "server-confirmed Warfront acceptance");
+        assert.match(arena, /inviteRequest\.current === request && !request\.signal\.aborted && playerAuthorityIsActive\(scope\)/);
     });
 
     it("routes the accepter on publication, before the advisory notice can hang", () => {
@@ -127,17 +136,32 @@ describe("challenge acceptance save-session authority", () => {
         const playerCatch = sliceBetween(playerAccept, "} catch (error) {", "} finally {");
         assertOrdered(playerCatch, [
             "if (!acceptanceIsCurrent()) return;",
-            "setDuelChallenges(",
-            "if (!acceptanceIsCurrent()) return;",
             "alert(",
         ], "stale player catch");
+        assert.doesNotMatch(playerCatch, /setDuelChallenges\(|dismissChallengeLocally\(/,
+            "a failed acceptance cannot retire a current invitation or resurrect a withdrawn one");
+        assertOrdered(playerAccept, [
+            "replyingToDuel.current || processingChallengeIds.includes(challenge.id)",
+            "replyingToDuel.current = true;",
+            "setProcessingChallengeIds(",
+            "try {",
+            "const createResult = await createModule.createPvpSessionWithRecovery(",
+            "if (!acceptanceIsCurrent()) return;",
+            'if (createResult.kind === "rejected") throw',
+            'if (createResult.kind === "recovered")',
+            "installPvpRecovery(createResult.pending);",
+            "return;",
+            "dismissChallengeLocally(challenge.id);",
+        ], "start only one acceptance and retire the row only on publication");
+        assert.equal(playerAccept.match(/dismissChallengeLocally\(/g)?.length, 1);
+        assert.match(playerAccept, /\.catch\(\(\) => false\)\.then\(\(notified\) =>/,
+            "a module load failure must also warn the player");
 
-        for (const [label, handler] of [["pet", petAccept], ["player", playerAccept]] as const) {
-            assert.match(
-                handler,
-                /} finally \{\s*setProcessingChallengeIds\(prev => prev\.filter\(id => id !== challenge\.id\)\);\s*}/,
-                `${label} acceptance must always remove only its own processing id`,
-            );
-        }
+        assert.doesNotMatch(petAccept, /setProcessingChallengeIds\(/, "choosing a team cannot start a pending request");
+        assert.match(
+            playerAccept,
+            /} finally \{\s*if \(acceptanceIsCurrent\(\)\) \{\s*replyingToDuel\.current = false;\s*setProcessingChallengeIds\(prev => prev\.filter\(id => id !== challenge\.id\)\);\s*}\s*}/,
+            "player acceptance must remove only its own processing id in its original session",
+        );
     });
 });

@@ -1,12 +1,13 @@
 /*
  * Weekly mission board panel (Mission Hall → Weekly tab). A global, weekly-
  * rotating set of cross-system goals. Reads/claims via api/missions/weekly-board;
- * the server is authoritative, so on claim we just reflect the returned reward
- * locally and mark the mission claimed.
+ * only a confirmed weekly receipt can update the character and mark a goal paid.
  */
 import { useEffect, useState } from "react";
-import type { Character } from "../types/character";
-import { fetchWeeklyBoard, claimWeeklyMission, rewardText, weeklyClaimErrorText, type WeeklyBoard as Board } from "../lib/weekly-board";
+import type { Character, VersionedCharacterCommit } from "../types/character";
+import { commitAuthoritativeMissionClaim } from "../lib/versioned-mission-claim";
+import { serverNow } from "../lib/server-clock";
+import { weeklyRefreshDelay, fetchWeeklyBoard, claimWeeklyMission, isWeeklyBoard, mergeWeeklyBoard, rewardText, weeklyClaimErrorText, type WeeklyBoard as Board } from "../lib/weekly-board";
 import { readScreenCache, writeScreenCache } from "../lib/screen-cache";
 import { GameArtIcon } from "./GameArtIcon";
 import { gameToast } from "./GameToast";
@@ -18,74 +19,62 @@ function weeklyBoardCacheKey(playerName: string): string {
     return `weekly-board:${encodeURIComponent(playerName)}`;
 }
 
-function isWeeklyBoard(value: unknown): value is Board {
-    if (!value || typeof value !== "object") return false;
-    const candidate = value as Partial<Board>;
-    return typeof candidate.weekKey === "string"
-        && Number.isFinite(candidate.endsAt)
-        && Array.isArray(candidate.missions);
-}
-
 /**
  * The " · Xd Yh left" countdown to the board's rotation. It reads the clock, so
  * the board renders it inside a SharedClockLeaf, which recomputes it on every
  * one-second tick without re-rendering the board around it.
  */
 function timeLeftLabel(endsAt: number): string {
-    const msLeft = Math.max(0, endsAt - Date.now());
+    const msLeft = Math.max(0, endsAt - serverNow());
     const days = Math.floor(msLeft / 86_400_000);
     const hours = Math.floor((msLeft % 86_400_000) / 3_600_000);
     return ` · ${days}d ${hours}h left`;
 }
 
-export function WeeklyBoard({ character, updateCharacter }: { character: Character; updateCharacter: (c: Character | ((prev: Character | null) => Character | null)) => void }) {
+export function WeeklyBoard({ character, onVersionedCharacter }: { character: Character; onVersionedCharacter: VersionedCharacterCommit }) {
+    const [refresh, setRefresh] = useState(0);
     const [board, setBoard] = useState<Board | null>(() => readScreenCache(weeklyBoardCacheKey(character.name), isWeeklyBoard));
-    const [loading, setLoading] = useState(() => !readScreenCache(weeklyBoardCacheKey(character.name), isWeeklyBoard));
+    const [loading, setLoading] = useState(!board);
     const [busy, setBusy] = useState<string | null>(null);
 
     useEffect(() => {
         let alive = true;
-        const cached = readScreenCache(weeklyBoardCacheKey(character.name), isWeeklyBoard);
-        // Cache hydration is deliberately deferred one microtask: it keeps
-        // render state updates out of the synchronous effect body while still
-        // painting cached data before the network request can resolve.
-        queueMicrotask(() => {
-            if (!alive) return;
-            setBoard(cached);
-            setLoading(!cached);
-        });
+        // The player key remounts this panel. A refresh keeps the current claims
+        // until the server replies, even if an older cache entry is still valid.
         fetchWeeklyBoard(character.name).then((b) => {
             if (!alive) return;
-            setBoard(b);
-            if (b) writeScreenCache(weeklyBoardCacheKey(character.name), b, CACHE_TTL_MS);
+            setBoard(previous => b ? mergeWeeklyBoard(previous, b) : null);
             setLoading(false);
         });
         return () => { alive = false; };
-    }, [character.name]);
+    }, [character.name, refresh]);
+
+    useEffect(() => {
+        if (board) writeScreenCache(weeklyBoardCacheKey(character.name), board, CACHE_TTL_MS);
+    }, [board, character.name]);
+
+    useEffect(() => {
+        if (!board) return;
+        const timer = window.setTimeout(() => setRefresh(v => v + 1), weeklyRefreshDelay(board.endsAt));
+        return () => window.clearTimeout(timer);
+    }, [board]);
 
     async function claim(missionId: string) {
-        if (busy) return;
+        if (busy || !board) return;
         setBusy(missionId);
-        const res = await claimWeeklyMission(character.name, missionId);
+        const res = await claimWeeklyMission(character.name, missionId, board.weekKey);
         setBusy(null);
-        if (!res.ok) { alert(weeklyClaimErrorText(res)); return; }
-        if (res.balances) {
-            updateCharacter((prev) => prev ? {
-                ...prev,
-                ryo: res.balances!.ryo,
-                fateShards: res.balances!.fateShards,
-                boneCharms: res.balances!.boneCharms,
-            } : prev);
+        if (!res.ok) {
+            gameToast(weeklyClaimErrorText(res));
+            if (res.reason === "week-changed") setRefresh(v => v + 1);
+            return;
         }
-        if (res.reward) {
-            gameToast(`Reward claimed: ${rewardText(res.reward)}.`);
-        }
-        setBoard((previous) => {
-            if (!previous) return previous;
-            const next = { ...previous, missions: previous.missions.map((m) => m.id === missionId ? { ...m, claimed: true } : m) };
-            writeScreenCache(weeklyBoardCacheKey(character.name), next, CACHE_TTL_MS);
-            return next;
-        });
+        const adopted = commitAuthoritativeMissionClaim(res, onVersionedCharacter);
+        if (adopted && res.reward && !res.alreadyClaimed) gameToast(`Reward claimed. ${rewardText(res.reward)}.`);
+        else gameToast("Weekly reward already recorded.");
+        setBoard(previous => previous?.weekKey === board.weekKey ? {
+            ...previous, missions: previous.missions.map(m => m.id === missionId ? { ...m, claimed: true } : m),
+        } : previous);
     }
 
     // The countdown is the board's only render-time clock read. It sits in a
@@ -97,41 +86,43 @@ export function WeeklyBoard({ character, updateCharacter }: { character: Charact
             <p className="hint">Four rotating goals matched to your level and available activities. Resets every Monday{board ? <SharedClockLeaf>{() => timeLeftLabel(board.endsAt)}</SharedClockLeaf> : ""}. Progress counts from when you first open the board each week.</p>
             {loading
                 ? <p className="hint">Loading weekly board…</p>
-                : !board || board.missions.length === 0
-                    ? <p className="hint">No weekly missions available right now.</p>
-                    : (
-                        <div className="mh-fetch-grid">
-                            {board.missions.map((m) => {
-                                const pct = Math.min(100, (m.progress / Math.max(1, m.target)) * 100);
-                                return (
-                                    <div key={m.id} className={`mh-fetch-card${m.complete ? " mh-fetch-complete" : ""}`}>
-                                        <div className="mh-fetch-info">
-                                            <strong>{m.name}</strong>
-                                            <span className="mh-fetch-meta">{m.desc}</span>
-                                        </div>
-                                        <div className="mh-fetch-rewards">
-                                            {m.reward.ryo ? <span><GameArtIcon kind="ryo" /> {m.reward.ryo.toLocaleString()} ryo</span> : null}
-                                            {m.reward.fateShards ? <span><GameArtIcon kind="fateShard" /> {m.reward.fateShards} Fate Shards</span> : null}
-                                            {m.reward.boneCharms ? <span><GameArtIcon kind="boneCharm" /> {m.reward.boneCharms} Bone Charms</span> : null}
-                                        </div>
-                                        <div className="mh-fetch-progress-wrap">
-                                            <div className="mh-fetch-progress-label">
-                                                <span>{Math.min(m.progress, m.target)}/{m.target}</span>
+                : !board
+                    ? <p role="status" className="hint">Couldn’t load the weekly board. <button type="button" onClick={() => { setLoading(true); setRefresh(v => v + 1); }}>Retry weekly board</button></p>
+                    : board.missions.length === 0
+                        ? <p className="hint">No weekly missions available right now.</p>
+                        : (
+                            <div className="mh-fetch-grid">
+                                {board.missions.map((m) => {
+                                    const pct = Math.min(100, (m.progress / Math.max(1, m.target)) * 100);
+                                    return (
+                                        <div key={m.id} className={`mh-fetch-card${m.complete ? " mh-fetch-complete" : ""}`}>
+                                            <div className="mh-fetch-info">
+                                                <strong>{m.name}</strong>
+                                                <span className="mh-fetch-meta">{m.desc}</span>
                                             </div>
-                                            <div className="mission-progress"><span style={{ width: `${pct}%` }} /></div>
+                                            <div className="mh-fetch-rewards">
+                                                {m.reward.ryo ? <span><GameArtIcon kind="ryo" /> {m.reward.ryo.toLocaleString()} ryo</span> : null}
+                                                {m.reward.fateShards ? <span><GameArtIcon kind="fateShard" /> {m.reward.fateShards} Fate Shards</span> : null}
+                                                {m.reward.boneCharms ? <span><GameArtIcon kind="boneCharm" /> {m.reward.boneCharms} Bone Charms</span> : null}
+                                            </div>
+                                            <div className="mh-fetch-progress-wrap">
+                                                <div className="mh-fetch-progress-label">
+                                                    <span>{Math.min(m.progress, m.target)}/{m.target}</span>
+                                                </div>
+                                                <div className="mission-progress"><span style={{ width: `${pct}%` }} /></div>
+                                            </div>
+                                            <div className="mh-fetch-actions">
+                                                {m.claimed
+                                                    ? <button disabled>✓ Claimed</button>
+                                                    : m.complete
+                                                        ? <button className="mh-claim-btn" disabled={busy !== null} onClick={() => { void claim(m.id); }}>{busy === m.id ? "Claiming…" : <><GameArtIcon kind="ryo" size={16} /> Claim reward</>}</button>
+                                                        : <button disabled>In progress</button>}
+                                            </div>
                                         </div>
-                                        <div className="mh-fetch-actions">
-                                            {m.claimed
-                                                ? <button disabled>✓ Claimed</button>
-                                                : m.complete
-                                                    ? <button className="mh-claim-btn" disabled={busy === m.id} onClick={() => { void claim(m.id); }}>{busy === m.id ? "Claiming…" : <><GameArtIcon kind="ryo" size={16} /> Claim reward</>}</button>
-                                                    : <button disabled>In progress</button>}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
+                                    );
+                                })}
+                            </div>
+                        )}
         </section>
     );
 }

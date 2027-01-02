@@ -377,7 +377,7 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     .landing-topbar-inner { min-height: 60px; padding: 0 3%; gap: 12px; }
     .landing-logo--nav { width: 100px; }
     .landing-logo--nav .landing-logo-art { height: 52px; }
-    .landing-navlink { min-height: 40px; font-size: 9px; }
+    .landing-navlink { min-height: 44px; font-size: 12px; }
     .landing-hero {
         min-height: max(300px, calc(100svh - 61px));
         padding: 6px 4% 18px;
@@ -391,22 +391,22 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     .landing-logo--hero { width: min(290px, 100%); }
     .landing-logo--hero .landing-logo-art { max-height: clamp(60px, 100svh - 300px, 126px); }
     #landing-home .landing-hero-hook { margin: 3px 0 6px; font-size: clamp(18px, 2.4vw, 21px); } #landing-home .landing-hero-hook .ink-lettering { height: 19px !important; } #landing-home .landing-hero-hook .ink-lettering + .ink-lettering { margin-top: 1px !important; }
-    #landing-home .landing-tagline { max-width: 380px; font-size: 10px; line-height: 1.45; }
+    #landing-home .landing-tagline { max-width: 380px; font-size: 12px; line-height: 1.3; }
     .landing-hero-actions { gap: 8px; margin-top: 12px; }
     #landing-home .landing-hero-actions .landing-cta { min-height: 44px; padding: 8px 14px; font-size: 15px; }
-    #landing-home .landing-cta-note { margin-top: 8px; font-size: 9px; }
+    #landing-home .landing-cta-note { margin-top: 8px; font-size: 12px; }
 }
 
 /* Narrow split-screen and compact landscape windows sit below the breakpoint
    above. Keep the mobile controls, but reclaim enough vertical room to show
-   the brand, both entry actions, and the free-to-play note together. */
+   the brand, both entry actions, and any registration notice together. */
 @media (orientation: landscape) and (max-height: 520px) and (max-width: 599px) {
     .landing-topbar-inner { min-height: 54px; padding: 0 10px; gap: 8px; }
     .landing-logo--nav { width: 96px; }
     .landing-logo--nav .landing-logo-art { height: 46px; }
     .landing-nav-actions { gap: 6px; }
     .landing-menu-toggle { width: 44px; min-height: 44px; }
-    #landing-home .landing-nav-play, #landing-home .landing-desktop-login { min-height: 44px; padding: 10px 12px; font-size: 8px; }
+    #landing-home .landing-nav-play, #landing-home .landing-desktop-login { min-height: 44px; padding: 10px 12px; font-size: clamp(12px, 2.9vw, 14px); }
     .landing-hero {
         min-height: max(260px, calc(100svh - 55px));
         padding: 8px 14px 12px;
@@ -424,21 +424,21 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     .landing-logo--hero { width: min(190px, 100%); }
     .landing-logo--hero .landing-logo-art { max-height: 60px; }
     #landing-home .landing-hero-hook { margin: 3px 0 5px; font-size: clamp(16px, 3.7vw, 19px); line-height: 1.15; } #landing-home .landing-hero-hook .ink-lettering { height: 16px !important; } #landing-home .landing-hero-hook .ink-lettering + .ink-lettering { margin-top: 1px !important; }
-    #landing-home .landing-tagline { max-width: 47ch; font-size: 8px; line-height: 1.25; }
+    #landing-home .landing-tagline { max-width: 54ch; font-size: 12px; line-height: 1.3; }
     .landing-hero-actions { gap: 8px; margin-top: 7px; }
-    .landing-hero-actions .landing-cta {
+    #landing-home .landing-hero-actions .landing-cta {
         flex: 1 1 0;
         width: auto;
         min-width: 0;
         min-height: 44px;
         padding: 6px 5px;
-        font-size: 8px;
+        font-size: clamp(12px, 3.2vw, 16px);
         line-height: 1.2;
         letter-spacing: .02em;
         gap: 4px;
         white-space: nowrap;
     }
-    #landing-home .landing-cta-note { margin-top: 4px; font-size: 8px; }
+    #landing-home .landing-cta-note { margin-top: 4px; font-size: 12px; }
 }
 
 /* On an open foldable the CSS viewport can be wide while still being short
@@ -458,7 +458,7 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     #landing-home .landing-tagline { font-size: 11px; line-height: 1.5; }
     .landing-hero-actions { gap: 8px; margin-top: 14px; }
     .landing-hero-actions .landing-cta { min-height: 44px; padding: 10px 16px; }
-    #landing-home .landing-cta-note { margin-top: 8px; font-size: 9px; }
+    #landing-home .landing-cta-note { margin-top: 8px; font-size: 12px; }
 }
 
 /* Hero motion: mist drifting over the painted village, and the copy arriving in turn. */
@@ -527,7 +527,8 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
 .landing-hero-copy > :nth-child(3) { animation-delay: .4s; }
 .landing-hero-copy > :nth-child(4) { animation-delay: .55s; }
 .landing-hero-copy > :nth-child(n + 5) { animation-delay: .7s; }
-@keyframes landing-hero-arrive { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+/* Fade in place on short screens so the registration note never starts below the fold. */
+@keyframes landing-hero-arrive { from { opacity: 0; transform: translateY(clamp(0px, 100svh - 340px, 16px)); } to { opacity: 1; transform: none; } }
 @keyframes landing-hero-logo { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @media (max-width: 900px) {
     .landing-hero-fx { mask-image: linear-gradient(transparent, #000 18%, #000 36%, #0005 50%, transparent 62%); }
@@ -545,6 +546,9 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     .landing-hero-fx span:first-child { inset: 45% 14% 7% -35%; }
     .landing-hero-fx span:last-of-type { inset: 55% -45% 0 9%; }
 }
+#landing-home [data-landing-offscreen],
+#landing-home .landing-hero-fx[data-landing-offscreen] span,
+#landing-home .landing-hero-fx[data-landing-offscreen]::before { animation-play-state: paused; }
 html.lite-fx .landing-hero-fx span, html.lite-fx .landing-hero-fx::before { animation: none; }
 html.lite-fx .landing-hero-copy > * { animation: none; }
 /* The lazily loaded story picture stays still so it can be scrolled into view. */ .landing-feature-card > img, .landing-companion-art img { animation: landing-art-drift 16s ease-in-out infinite alternate; }

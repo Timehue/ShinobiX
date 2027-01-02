@@ -71,7 +71,7 @@ const PAINTED_PROP: Partial<Record<HollowGateTileKind, string>> = {
 import { useFissureClock } from '../../lib/use-fissure-clock';
 import { hollowGateArenaFissures, hollowGateFissureState, type HollowGateFissureState } from "../../lib/hollow-gate-arena";
 import { hollowGateBossDisplayName, hollowGateRunMaxFloor } from "../../lib/hollow-gate-variant";
-import { hollowGateClawBackPreview } from "../../lib/hollow-gate-run";
+import { hollowGateClawBackPreview, hollowGateRiskLabels } from "../../lib/hollow-gate-run";
 import { hollowGateAffixById, hollowGateNextDepthCap } from "../../../../shared/hollow-gate-depth";
 import {
     HOLLOW_GATE_ALPHA_CINEMATIC,
@@ -86,7 +86,8 @@ import {
     hollowGateRiftFloorProfile,
 } from "../../lib/hollow-gate-presentation";
 import type { HollowGateEventModal } from "../../lib/hollow-gate-tile";
-import { isPetOnExpedition } from "../../lib/pet";
+import { hollowGateCompanion } from "../../lib/pet";
+import { useBreedingParentIds } from "../../lib/use-breeding-parents";
 import { formatCompact, formatExact } from '../../lib/format-number';
 import {
     playGameSfx,
@@ -331,7 +332,7 @@ type HollowGateShrineViewProps = {
     setHollowGateRun: React.Dispatch<React.SetStateAction<HollowGateShrineRun | null>>;
     onVersionedCharacter: VersionedCharacterCommit;
     pushHollowGateLog: (line: string) => void;
-    petEligible: boolean;
+    petEligible?: boolean;
     exitPending: boolean;
     onEmergencyForfeit: () => void;
     onSearchHiddenChamber: () => void;
@@ -357,7 +358,7 @@ export function HollowGateShrineView({
     setHollowGateRun,
     onVersionedCharacter,
     pushHollowGateLog,
-    petEligible,
+    petEligible: allowCompanion = true,
     exitPending,
     onEmergencyForfeit,
     onSearchHiddenChamber,
@@ -474,7 +475,9 @@ export function HollowGateShrineView({
     useEffect(() => {
         if (hiddenChamberOpen) playGameSfx("reveal", { gain: 0.68 });
     }, [hiddenChamberOpen]);
-    const pet = character.pets.find(p => p.id === character.activePetId);
+    const lead = hollowGateCompanion(character, useBreedingParentIds(character));
+    const pet = lead?.pet;
+    const petEligible = allowCompanion && lead?.reason === null;
     const shrineBg = sharedImages["shrine:hollow-gate-background"];
     const cardBackground = shrineBg
         ? `linear-gradient(180deg, rgba(23,21,20,0.78), rgba(14,13,13,0.88)), url(${shrineBg}) center/cover no-repeat`
@@ -493,7 +496,10 @@ export function HollowGateShrineView({
     const bossName = hollowGateBossDisplayName(run);
     const floorProfile = isQuestRift ? hollowGateRiftFloorProfile(run.floor, maxFloor, bossName, rift) : hollowGateFloorProfile(run.floor, prison, region);
     const lootAtRisk = hollowGateClawBackPreview(character, run);
-    const ryoAtRisk = lootAtRisk.ryo ?? 0, shardsAtRisk = lootAtRisk.hollowShards ?? 0;
+    const riskLabels = hollowGateRiskLabels(lootAtRisk, formatExact);
+    const riskDetails = riskLabels.join(" · ");
+    const riskSummary = riskLabels.length > 2
+        ? `${riskLabels.length} currencies` : hollowGateRiskLabels(lootAtRisk, formatCompact).join(" · ");
     const isFinalFloor = run.floor >= maxFloor;
     const weeklyAffix = hollowGateAffixById(run.weeklyAffixId);
     const bossCleared = Boolean(run.completed) || run.tiles.some(t => t.kind === "boss" && t.resolved);
@@ -627,7 +633,7 @@ export function HollowGateShrineView({
     const boardH = run.height * tilePx;
 
     return (
-                        <div className={`card expedition-ui hollow-gate-shrine underground-world underground-world--cave${prison ? ' underground-world--prison' : ''}${isQuestRift ? ' underground-world--rift' : ''}`} data-region={region} data-hg-rift={isQuestRift ? run.variant?.id : undefined} data-hg-depths={maxFloor} data-hg-floor={floorProfile.floor} data-hg-loot-at-risk={Boolean(ryoAtRisk || shardsAtRisk)} style={floorStyle}>
+                        <div className={`card expedition-ui hollow-gate-shrine underground-world underground-world--cave${prison ? ' underground-world--prison' : ''}${isQuestRift ? ' underground-world--rift' : ''}`} data-region={region} data-hg-rift={isQuestRift ? run.variant?.id : undefined} data-hg-depths={maxFloor} data-hg-floor={floorProfile.floor} data-hg-loot-at-risk={riskLabels.length > 0} style={floorStyle}>
                             {showBossIntro && (
                                 <HollowGateBossCinematic
                                     mode="entrance"
@@ -697,9 +703,9 @@ export function HollowGateShrineView({
                                         <span className="hg-resource" role="group" aria-label={`Shrine Keys: ${formatExact(run.keys)}`} title={`Shrine Keys: ${formatExact(run.keys)}`}><GameArtIcon kind="key" size={22} /><b>{formatCompact(run.keys)}</b><small>Keys</small></span>
                                         <span className="hg-resource" title="Torch of Reiki"><GameArtIcon kind="elementFire" size={22} /><b>{run.torch}/10</b><small>Torch</small></span>
                                         <span className="hg-resource" role="group" aria-label={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`} title={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`}><GameArtIcon kind="hollowShard" size={22} /><b>{formatCompact(character.hollowShards)}</b><small>Shards</small></span>
-                                        {(ryoAtRisk > 0 || shardsAtRisk > 0) && <span className="hg-resource-risk"
-                                            title={`Lost if you die now: ${[ryoAtRisk ? `${formatExact(ryoAtRisk)} ryo` : '', shardsAtRisk ? `${formatExact(shardsAtRisk)} Hollow Shards` : ''].filter(Boolean).join(' · ')}. Sanctify Loot to protect it.`}>
-                                            <GameArtIcon kind="warning" size={15} /> {[ryoAtRisk ? `${formatCompact(ryoAtRisk)} ryo` : '', shardsAtRisk ? `${formatCompact(shardsAtRisk)} Hollow Shards` : ''].filter(Boolean).join(' · ')} at risk
+                                        {riskDetails && <span className="hg-resource-risk" role="group" aria-label={`Estimated loss if defeated, ${riskDetails}`}
+                                            title={`Up to ${riskDetails} at risk. Sanctify Loot to protect it.`}>
+                                            <GameArtIcon kind="warning" size={15} /> {riskSummary} at risk
                                         </span>}
                                     </div>
                                 </div>
@@ -904,6 +910,10 @@ export function HollowGateShrineView({
                                             </div>
                                         );
                                     })()}
+                                    {riskDetails && <div>
+                                        <h4>Loot at risk</h4>
+                                        <p>Falling or abandoning the dive could cost up to {riskDetails}. Sanctify Loot protects what you have collected so far.</p>
+                                    </div>}
                                     <div>
                                         <h4>Map Legend</h4>
                                         {/* Legend uses the same atlas icon as the dungeon when the admin
@@ -951,7 +961,7 @@ export function HollowGateShrineView({
                                             <>
                                                 <div><strong>{pet.name}</strong> · Lv. {pet.level}</div>
                                                 <div style={{ color: petEligible ? "var(--green-300)" : "var(--red-300)" }}>
-                                                    {petEligible ? "Available for companion duels" : isPetOnExpedition(pet) ? "On expedition" : "Not PvE-ready (needs Lv. 50)"}
+                                                    {petEligible ? "Available for companion duels" : lead?.reason ?? "Unavailable for companion duels"}
                                                 </div>
                                             </>
                                         ) : <div className="hint">No active pet selected.</div>}
@@ -1055,7 +1065,7 @@ export function HollowGateShrineView({
                                             <h3 id="hg-event-title">{hollowGateEvent.title}</h3>
                                             <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{hollowGateEvent.body}</p>
                                             {hollowGateEvent.error && <p role="alert" className="hg-event-error">{hollowGateEvent.error}</p>}
-                                            {hollowGateEvent.pending && <p role="status" className="hg-event-pending">{hollowGateEvent.kind === 'descend' ? 'Opening the staircase.' : 'Receiving gift…'}</p>}
+                                            {hollowGateEvent.pending && <p role="status" className="hg-event-pending">{hollowGateEvent.kind === 'descend' ? 'Opening the staircase.' : hollowGateEvent.kind === 'shrine' ? 'Confirming your blessing…' : hollowGateEvent.kind === 'pet_event' ? 'Confirming your companion…' : 'Receiving gift…'}</p>}
                                             <div className="expedition-actions">
                                                 {hollowGateEvent.choices.map((c, i) => (
                                                     <button key={i} autoFocus={i === 0} disabled={hollowGateEvent.pending || exitPending} className={c.tone === "danger" ? "danger-button" : ""} onClick={c.onSelect}>{c.label}</button>

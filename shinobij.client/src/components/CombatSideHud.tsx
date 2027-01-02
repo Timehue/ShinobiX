@@ -210,9 +210,7 @@ export function CombatSideHud({
                 )}
             </div>
 
-            {/* `resource-line--hp` lets the mobile combat CSS hide JUST the HP row
-                (chakra/stamina share `.resource-line`) once HP is shown on the
-                board via FighterHpBadge — chakra/stamina/shield stay visible. */}
+            {/* The field badge and this row show the same health total. */}
             <div className="resource-line resource-line--hp">
                 <span className="resource-label">HP <small>{unlimitedHealth ? "∞ Unlimited" : `${hp} / ${maxHp}`}</small></span>
                 <div
@@ -299,7 +297,7 @@ export function PendingEffectsStrip({ statuses }: { statuses: readonly (CombatDi
     if (grouped.length === 0) return null;
     return (
         <div className="combat-pending-effects" aria-label="Effects activating next round">
-            <strong>Next round</strong>
+            <strong>Next<span> round</span></strong>
             <div>
                 {grouped.map((status) => (
                     <span className="pending-effect-pill" key={status.name} title={`${status.name} activates next round. ${STATUS_HELP[status.name] ?? ""} Lasts ${status.rounds} rounds.`}>

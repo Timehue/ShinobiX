@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { rivalryEscalation, epicForWanderer, metricLabel, questbookStageText, questbookStageProgress, QUEST_BOOK } from "./questbook";
+import { bossStatBonusFromChoices, rivalryEscalation, epicForWanderer, metricLabel, questbookStageText, questbookStageProgress, questbookBossWins, QUEST_BOOK } from "./questbook";
 
 describe("rivalryEscalation (Kazan capstone)", () => {
     it("scales with the rivalry tier and is capped", () => {
@@ -43,6 +43,23 @@ describe("epicForWanderer gating", () => {
 });
 
 describe("quest stage copy", () => {
+    it("recovers earlier waves from the same attempt after the last report was interrupted", () => {
+        const epic = { id: "qb-caravan", stage: 1, baseline: 10 };
+        const win = { kind: "questbook-boss", sourceId: epic.id, stage: 1, sealVersion: "qb-caravan:1:10:1234" };
+        const character = { worldAiContextWins: [
+            { ...win, at: 2000, proofId: "first" },
+            { ...win, at: 4000, proofId: "last" },
+            { ...win, at: 4000, proofId: " last " },
+            { ...win, at: 5000, proofId: "  " },
+            { ...win, at: 3000, proofId: "second", stage: "1" },
+            { ...win, at: 1000, proofId: "previous", sealVersion: "qb-caravan:1:10:800" },
+            { ...win, at: 6000, proofId: "other", sealVersion: "qb-caravan:1:15:5000" },
+            null,
+        ] };
+        assert.equal(questbookBossWins(character, epic, 3500), 3);
+        assert.equal(questbookBossWins(character, epic, 4001), 0);
+        assert.equal(questbookStageProgress(character, epic, QUEST_BOOK[epic.id].stages[epic.stage]), 3);
+    });
     it("counts fresh quest-boss receipts instead of unrelated AI victories", () => {
         const epic = { id: "qb-caravan", stage: 1, baseline: 10 };
         const stage = QUEST_BOOK[epic.id].stages[epic.stage];
@@ -76,5 +93,15 @@ describe("quest stage copy", () => {
         assert.match(offer.choice!.options[1].blurb, /prisoner.*intelligence office/i);
         assert.match(questbookStageText(pursuit, { offer: "trust" }), /protect the witness.*courier/i);
         assert.match(questbookStageText(pursuit, { offer: "turnin" }), /protect the prisoner.*intelligence office/i);
+    });
+});
+
+describe("the Bell-Wraith encounter", () => {
+    it("adds the seal penalty only for leaving the clapper active", () => {
+        assert.equal(bossStatBonusFromChoices("qb-bell", { curse: "raw" }), 4);
+        for (const choices of [{ curse: "cleanse" }, { curse: "unknown" }, { thief: "raw" }, null]) {
+            assert.equal(bossStatBonusFromChoices("qb-bell", choices), 0);
+        }
+        assert.equal(bossStatBonusFromChoices("unknown", { curse: "raw" }), 0);
     });
 });

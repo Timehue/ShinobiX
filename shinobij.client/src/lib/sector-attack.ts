@@ -17,29 +17,17 @@
  *   2. A "recovered" create installs the reconciled pointer in the same mount.
  * Every await is followed by a createIsCurrent() re-check: the account can change
  * under a slow request, and painting a foreign save is the failure being fenced.
- *
- * getPvpJutsuLoadout and normalizeCharacter were briefly injected as parameters,
- * because both still lived in App.tsx and importing them would have dragged
- * App's `.webp` and component CSS in — the thing that makes a module unloadable
- * under node:test. Both have since moved to lib/ (./jutsu-loadout,
- * ./normalize-character), so they are plain imports again and the option object
- * lost two fields.
  */
 import { requireServerSettlement } from "./server-settlement-gate";
 import { claimWorldAttack, releaseWorldAttack } from "./world-attack-claim";
-import { getAllItems } from "./items";
-import { pvpFighterLoadout } from "./equipment-stats";
-import { getBloodlineMultiplier } from "./combat-math";
+import { postPlayerChallengeNotice } from "./player-api";
 import { pvpSessionEnvironment, stringifyPvpSessionPayload } from "./pvp-session";
 import { makeId } from "./utils";
 import { weatherEffects } from "../data/world";
-import { getPvpJutsuLoadout } from "./jutsu-loadout";
-import { normalizeCharacter } from "./normalize-character";
 import type { PendingPvpRecovery, PvpRecoveryContext } from "./pvp-pending-session";
 import type { Character, PlayerRecord } from "../types/character";
 import type { GameItem, Jutsu, SavedBloodline } from "../types/combat";
 import type { Biome, Screen, WeatherType } from "../types/core";
-import type { DuelChallenge } from "../types/duel-challenge";
 import type { PvpSessionState } from "../types/pvp-ui";
 
 /** Kept identical to App's own lazy loader so the create helper stays off the startup graph. */
@@ -68,7 +56,7 @@ export type SectorAttackOptions = {
 
 export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<void> {
     const {
-        opponent, character, isTraveling, creatorItems, creatorJutsus, savedBloodlines,
+        opponent, character, isTraveling,
         currentSector, currentBiome, currentWeather, capturePvpCreateScope, installPvpRecovery,
         setPvpBattleId, setPvpRole, setPvpBattleContext, setPvpSeedSession, setRaidBattleKind, setScreen,
     } = opts;
@@ -90,18 +78,8 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
         if (claim.sectorContest) return (await import("./village-war-map")).engageRefusedSectorAttack(claim.sectorContest, character.name, opponent.name, setScreen, createIsCurrent);
         return void alert(claim.error);
     }
-    // Use local character data for the request body. The server hydrates both
-    // fighters from their saves and rejects this player attack if either save
-    // cannot be loaded, including its named gear.
-    const selfChar = character;
-    const selfAllItems = getAllItems(creatorItems);
-    const p1Jutsus = getPvpJutsuLoadout(savedBloodlines, creatorJutsus, selfChar);
-
-    // Heartbeat roster characters can be avatar-only. The session server loads
-    // the opponent's full save and named gear by name before publication.
-    const oppChar = normalizeCharacter({ ...(opponent.character as Character | undefined), name: opponent.name } as Character);
-    const p2Jutsus = getPvpJutsuLoadout(savedBloodlines, creatorJutsus, oppChar);
-
+    // Session creation reads both saved fighters, including equipment. An
+    // avatar-only roster entry is enough to identify the defending player.
     const createBody = stringifyPvpSessionPayload({
         useCurrentVitals: true,
         requireWorldCoLocation: true,
@@ -109,8 +87,8 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
         baseRewards: true,
         rewardSector: opts.firstPactRoad ? 0 : currentSector,
         ...pvpSessionEnvironment(false, currentBiome, weatherEffects[currentWeather]?.positiveElement, weatherEffects[currentWeather]?.negativeElement),
-        p1Character: { ...selfChar, jutsu: p1Jutsus, ...pvpFighterLoadout(selfChar, selfAllItems, getBloodlineMultiplier(selfChar, savedBloodlines)) },
-        p2Character: { ...oppChar, jutsu: p2Jutsus, ...pvpFighterLoadout(oppChar, selfAllItems, getBloodlineMultiplier(oppChar, savedBloodlines)) },
+        p1Character: { name: character.name },
+        p2Character: { name: opponent.name },
     });
     let creator: Awaited<ReturnType<typeof loadPvpSessionCreate>>;
     try {
@@ -123,13 +101,14 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
         return;
     }
     if (!createIsCurrent()) return;
-    setPvpBattleId(creator.pvpStableBattleIdFromRequestBody(createBody));
+    const intendedId = creator.pvpStableBattleIdFromRequestBody(createBody);
+    setPvpBattleId(intendedId);
     setPvpRole("p1");
     setPvpBattleContext({ mode: "standard", sectorAttack: true, ...(opts.firstPactRoad ? {firstPactRoad:true} : {raidKind:"raidPlayer",sector:currentSector}) });
     const createResult = await creator.createPvpSessionWithRecovery(fetch, createOwnerName, createBody, {
         signal: createScope.signal, isCurrent: createIsCurrent,
-    });
-    if (!createIsCurrent()) return;
+    }).catch(() => ({ kind: "ambiguous" as const, battleId: intendedId }));
+    if (!createIsCurrent() || createScope.signal.aborted) return;
     if (createResult.kind === "recovered") {
         installPvpRecovery(createResult.pending);
         setScreen("pvpBattle");
@@ -182,28 +161,12 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
     setScreen("pvpBattle");
 
     // Notification is advisory after session+pointer publication.
-    const challenge: DuelChallenge = {
-        id: makeId(),
-        fromName: character.name,
-        toName: opponent.name,
-        challenger: character,
-        challengerJutsus: p1Jutsus,
-        challengerBloodlineMult: getBloodlineMultiplier(character, savedBloodlines),
-        createdAt: Date.now(),
-        mode: "standard" as const,
-        sectorAttack: true,
-        battleId,
-    };
-    fetch('/api/player/challenge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetName: opponent.name, challenge }),
-    }).then((res) => {
-        if (!res.ok) {
-            alert(`The battle is live, but ${opponent.name} could not be notified yet.`);
-        }
-    }).catch(() => { /* defender notification is best-effort; session is live regardless */ });
-
+    void postPlayerChallengeNotice(opponent.name, {
+        id: makeId(), fromName: character.name, toName: opponent.name,
+        mode: "standard", sectorAttack: true, battleId,
+    }, { signal: createScope.signal, shouldContinue: createIsCurrent }).then(notified => {
+        if (!notified && createIsCurrent()) alert(`The battle is live, but ${opponent.name} could not be notified yet.`);
+    });
 }
 
 export { routeOpenSectorBattleNotice } from "./sector-attack-entry";

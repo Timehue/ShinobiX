@@ -40,6 +40,7 @@ import { RoadBeastFigure } from './RoadBeastFigure';
 import { PET_MENTOR_WANDERER_ID } from "../lib/pet-tutorial-mentor";
 import { sectorTrackerAway } from '../lib/sector-life-art';
 import { isCoveredByCombat, subscribeCombatCover } from '../lib/combat-cover';
+import { subscribeMotionPreference } from '../lib/motion-preference';
 import {useSectorServiceRoutine} from '../lib/sector-service-routine';
 import {layoutWandererLabels} from '../lib/wanderer-label-layout';
 import {publishFigureGroundPosition} from '../lib/figure-ground-position';
@@ -228,7 +229,11 @@ export function SectorWanderer({
         publishFigureGroundPosition(fig, modelWalking.current ? { ...posRef.current, moving: true } : posRef.current);
         const roadPx = remainingRoadTiles.current === undefined ? undefined :
             remainingRoadTiles.current * (w-2*padX+gapX)/GRID_W;
-        modelRef.current?.place(cx,cy,w,modelWalking.current && !reducedTool.current,travelGait.current,undefined,undefined,roadPx);
+        // The navigator already followed each segment between frames. A slow
+        // paint on that route is still a stride, even after a long frame.
+        const moving = modelWalking.current && !reducedTool.current;
+        const routed = moving && roadPx !== undefined;
+        modelRef.current?.place(cx,cy,w,moving,travelGait.current,routed,undefined,roadPx);
         layoutWandererLabels(fig);
         if (workToolRef.current) {
             const working = !!presentation && 'working' in presentation && presentation.working === true;
@@ -296,20 +301,19 @@ export function SectorWanderer({
 
     // The movement loop.
     useEffect(() => {
-        const reduced = prefersReducedMotion();
+        reducedTool.current = prefersReducedMotion();
         // In the connected world an actor may follow you onto its sector's open land.
         const clearance=()=>routineRef.current?.clearance;
         const navigate = createSectorNavigator(worldPlayer !== null);
         // Authored work and closing routes stay on the same board mask used by the server.
         let routineNavigate = createSectorNavigator(false,clearance);
-        const maxDt = reduced ? REDUCED_STEP_MS / 1000 : SMOOTH_MAX_DT;
         let routineDebtMs = 0;
         const canDepart = (dx: number, dy: number, speed: number) =>
-            reduced || modelWalking.current || (modelRef.current?.roadDepartureReady(dx, dy, speed) ?? true);
+            reducedTool.current || modelWalking.current || (modelRef.current?.roadDepartureReady(dx, dy, speed) ?? true);
         let armedAt: number | undefined;
         const schedule = () => {
             if (document.hidden || isCoveredByCombat()) return;
-            if (reduced) stepTimerRef.current = window.setTimeout(() => tick(performance.now()), REDUCED_STEP_MS);
+            if (reducedTool.current) stepTimerRef.current = window.setTimeout(() => tick(performance.now()), REDUCED_STEP_MS);
             else rafRef.current = requestAnimationFrame(tick);
         };
         const wps = (wanderer.waypoints.length ? wanderer.waypoints : [wanderer.homeTile]).map(tile => safeSectorTile(sector, tile));
@@ -328,6 +332,8 @@ export function SectorWanderer({
             const wanderer = wandererRef.current;
             if (!lastTsRef.current) lastTsRef.current = ts;
             const elapsedMs = Math.max(0, ts - lastTsRef.current);
+            const reduced = reducedTool.current;
+            const maxDt = reduced ? REDUCED_STEP_MS / 1000 : SMOOTH_MAX_DT;
             const dt = Math.min(maxDt, elapsedMs / 1000);
             lastTsRef.current = ts;
 
@@ -472,7 +478,10 @@ export function SectorWanderer({
         const syncRoutine = () => {
             cancelAnimationFrame(rafRef.current); window.clearTimeout(stepTimerRef.current); lastTsRef.current = 0;
             routineDebtMs = 0;
-            const nextPaused=document.hidden||isCoveredByCombat();
+            const reduced = prefersReducedMotion();
+            reducedTool.current = reduced;
+            const nextPaused = document.hidden || isCoveredByCombat();
+            if (nextPaused || reduced) setWalking(false);
             if(paused&&!nextPaused&&routineRef.current){
                 const now=serverNow(),pose=lifeActorPosition(sector,routineRef.current,reduced?Math.floor(now/REDUCED_STEP_MS)*REDUCED_STEP_MS:now);
                 posRef.current={col:pose.col,row:pose.row};routineNavigate=createSectorNavigator(false,clearance);setWalking(false);paint();
@@ -480,11 +489,12 @@ export function SectorWanderer({
             paused=nextPaused;
             schedule();
         };
+        const stopMotion = subscribeMotionPreference(syncRoutine);
         const stopCover = subscribeCombatCover(syncRoutine);
         document.addEventListener('visibilitychange', syncRoutine);
         schedule();
         return () => {
-            stopCover(); document.removeEventListener('visibilitychange', syncRoutine);
+            stopMotion(); stopCover(); document.removeEventListener('visibilitychange', syncRoutine);
             cancelAnimationFrame(rafRef.current);
             window.clearTimeout(stepTimerRef.current);
             window.clearTimeout(bubbleTimer.current);

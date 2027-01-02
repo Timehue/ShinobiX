@@ -11,16 +11,16 @@ import { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { visiblePoll } from "../lib/poll";
 import type { Character } from "../types/character";
-import type { ArenaSlot } from "../lib/pet-arena-sim";
+import { readLobbyReply, type ArenaInvite, type PublicLobby } from "../lib/arena-coop-reply";
 import { isPetAvailableForWarfront, petDisplayName } from "../lib/pet";
-import { activeClientBreedingParentIds } from "../lib/pet-breeding";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
 import coopHero from "../assets/coliseum/coop-hero.webp";
 import { GameArtIcon } from "./GameArtIcon";
 import { activeCarriedPets } from "../lib/entitlements";
 import { normalizeCoopWarfrontMatch } from "../lib/pet-coop-warfront";
-import { InvitePlayers, IncomingInvitations, type PlayerInvitation } from "./PlayerInvitations";
+import { InvitePlayers, IncomingInvitations } from "./PlayerInvitations";
 
 // The sealed co-op match plays as the Hollow Warfront Rite. It renders as a
 // SPECTATOR: no formation panel and no re-form, because a shared replay cannot
@@ -30,17 +30,7 @@ import { InvitePlayers, IncomingInvitations, type PlayerInvitation } from "./Pla
 const PetWarfrontRite = lazy(() => import("./PetWarfrontRite").then((m) => ({ default: m.PetWarfrontRite })));
 
 type Team = "blue" | "red";
-type Seat = { team: Team; slot: 0 | 1; name: string | null; ready: boolean; petCount: number; isYou: boolean };
-type MatchPayload = { seed: number; blue: ArenaSlot[]; red: ArenaSlot[] };
-type PublicLobby = {
-    code: string; host: string; state: "lobby" | "running"; invited: string[];
-    you: { team: Team; slot: 0 | 1 } | null; seats: Seat[]; match: MatchPayload | null; createdAt: number;
-};
-
-type ArenaInvite = PlayerInvitation & { room: string };
-type LobbyReply = { lobby?: PublicLobby; ok?: boolean; invitations?: ArenaInvite[] };
-
-async function lobbyApi(name: string, action: string, extra: Record<string, unknown> = {}): Promise<LobbyReply> {
+async function lobbyApi(name: string, action: string, extra: Record<string, unknown> = {}) {
     // Hard 12s deadline (same as the PvP move submit): this component is a
     // full-screen portal, so a hung request must resolve into the error line
     // rather than hold `busy` forever. The throw is the flow's normal error path.
@@ -60,17 +50,23 @@ async function lobbyApi(name: string, action: string, extra: Record<string, unkn
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data?.error || "Request failed."), { status: res.status });
-    return data;
+    return readLobbyReply(data, name, action, extra);
 }
 
 const PANEL: React.CSSProperties = { background: "var(--slate-900)", border: "1px solid var(--slate-800)", borderRadius: 10, padding: "0.7rem 0.85rem" };
 const TEAM_COLOR: Record<Team, string> = { blue: "var(--sj-gold-bright)", red: "var(--danger)" };
 
-export function ArenaCoopLobby({ character, sharedImages, onExit }: {
+type LobbyProps = {
     character: Character; sharedImages: Record<string, string>; onExit: () => void;
-}) {
+};
+
+export function ArenaCoopLobby(props: LobbyProps) {
+    return <CoopRoom key={props.character.name} {...props} />;
+}
+
+function CoopRoom({ character, sharedImages, onExit }: LobbyProps) {
     const myName = character.name;
-    const breedingPetIds = activeClientBreedingParentIds(character);
+    const breedingPetIds = useBreedingParentIds(character);
     const availablePets = activeCarriedPets(character).filter((pet) => isPetAvailableForWarfront(pet, breedingPetIds));
     const [lobby, setLobby] = useState<PublicLobby | null>(null);
     // A tab may reload after an invitation has already been consumed. This
@@ -83,7 +79,14 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
     const [invites, setInvites] = useState<ArenaInvite[]>([]);
     const [pollError, setPollError] = useState("");
     const revision = useRef(0);
-    const [picks, setPicks] = useState<string[]>([]);
+    const pending = useRef(false);
+    const leaving = useRef(false);
+    const submittedPicks = useRef<string[] | null>(null);
+    const [draft, setDraft] = useState<string[] | null>(null);
+    const locked = lobby?.yourPetIds ?? [];
+    // Rehydrate after reload. A pet that went away must not occupy a hidden slot.
+    const picks = (draft ?? locked).filter(id => availablePets.some(pet => pet.id === id));
+    const confirmed = picks.length === 2 && picks.every((id, i) => id === locked[i]);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const sealedMatch = lobby?.match;
@@ -100,12 +103,22 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
     useEffect(() => {
         if (lobby?.state === "running" || busy) return;
         let active = true;
-        const epoch = revision.current;
         const poll = async () => {
+            if (pending.current || leaving.current) return;
+            const epoch = revision.current;
             try {
                 const data = await lobbyApi(myName, roomId ? "poll" : "invitations", { code: roomId });
                 if (!active || epoch !== revision.current) return;
-                if (data.lobby) setLobby(data.lobby);
+                if (data.lobby) {
+                    const room = data.lobby;
+                    setLobby(room);
+                    // The server can accept a join or pair even if its reply was lost.
+                    if (restoring || submittedPicks.current?.every((id, i) => id === room.yourPetIds[i])) {
+                        submittedPicks.current = null;
+                        setDraft(null);
+                        setError("");
+                    }
+                }
                 if (data.invitations) setInvites(data.invitations);
                 setPollError("");
             } catch (e) {
@@ -113,7 +126,7 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                 if (roomId && [400, 403, 404].includes((e as { status?: number }).status ?? 0)) {
                     setResumeId("");
                     setLobby(null);
-                    setPicks([]);
+                    setDraft(null);
                     setInvites([]);
                     setPollError("");
                     setError((e as Error).message);
@@ -124,46 +137,64 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
         return () => { active = false; stop(); };
     }, [roomId, restoring, lobby?.state, myName, busy]);
 
-    const run = (fn: () => Promise<void>) => async () => {
-        if (busy) return;
+    const run = async (fn: () => Promise<void>) => {
+        if (pending.current || leaving.current) return;
+        pending.current = true;
+        submittedPicks.current = null;
         revision.current++;
         setBusy(true); setError(""); setPollError("");
-        try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+        try { await fn(); } catch (e) { setError((e as Error).message); } finally { pending.current = false; setBusy(false); }
     };
-    const create = run(async () => { const d = await lobbyApi(myName, "create"); if (d.lobby) setLobby(d.lobby); });
+    function enterRoom(room: PublicLobby) {
+        // Closing while a room opens must not strand a host or guest in it.
+        if (leaving.current) void lobbyApi(myName, "leave", { code: room.code }).catch(() => {});
+        else setLobby(room);
+    }
+    const create = () => run(async () => {
+        const d = await lobbyApi(myName, "create");
+        if (d.lobby) enterRoom(d.lobby);
+    });
     const respond = (action: "join" | "decline", inviteId: string) => run(async () => {
         const code = invites.find(invite => invite.id === inviteId)?.room;
         // A lost join reply may still have consumed the invitation.
         if (action === "join" && code) setResumeId(code);
         const d = await lobbyApi(myName, action, { inviteId, code });
-        if (d.lobby) setLobby(d.lobby);
+        if (d.lobby) enterRoom(d.lobby);
         if (d.invitations) setInvites(d.invitations);
-    })();
+    });
     const invite = (action: "invite" | "revoke-invite", name: string) => run(async () => {
         const d = await lobbyApi(myName, action, { code: roomId, target: name });
         if (d.lobby) setLobby(d.lobby);
         if (action === "invite") setTarget("");
-    })();
-    const lockIn = run(async () => {
-        if (picks.length !== 2) { setError("Pick exactly 2 pets."); return; }
-        if (picks.some((id) => !availablePets.some((pet) => pet.id === id))) {
-            setError("A selected pet is busy. Choose two available pets."); return;
-        }
-        const d = await lobbyApi(myName, "pets", { code: lobby!.code, petIds: picks }); if (d.lobby) setLobby(d.lobby);
     });
-    const startMatch = run(async () => { const d = await lobbyApi(myName, "start", { code: lobby!.code }); if (d.lobby) setLobby(d.lobby); });
+    const lockIn = () => run(async () => {
+        if (!lobby || picks.length !== 2 || confirmed) return;
+        submittedPicks.current = picks;
+        const d = await lobbyApi(myName, "pets", { code: lobby.code, petIds: picks });
+        if (d.lobby) { submittedPicks.current = null; setLobby(d.lobby); setDraft(null); }
+    });
+    const startMatch = () => run(async () => {
+        if (!lobby || !confirmed) return;
+        const d = await lobbyApi(myName, "start", { code: lobby.code, petIds: picks });
+        if (d.lobby) setLobby(d.lobby);
+    });
     const exit = () => {
         try { sessionStorage.removeItem(resumeKey); } catch { /* optional tab state */ }
         onExit();
     };
     const leave = () => {
+        leaving.current = true;
         revision.current++;
         if (roomId) void lobbyApi(myName, "leave", { code: roomId }).catch(() => {});
         exit();
     };
 
-    const togglePick = (id: string) =>
-        setPicks((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 2 ? p : [...p, id]));
+    const togglePick = (id: string) => {
+        if (pending.current) return;
+        submittedPicks.current = null;
+        if (picks.includes(id)) setDraft(picks.filter(x => x !== id));
+        else if (picks.length < 2) setDraft([...picks, id]);
+    };
 
     // ── Running → run the sealed replay (identical on every client) ────────────
     if (lobby?.state === "running" && match) {
@@ -176,7 +207,7 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
 
     const mySeat = lobby?.seats.find((s) => s.isYou) ?? null;
     const iAmHost = !!mySeat && lobby?.host === mySeat.name;
-    const readyToStart = !!mySeat?.ready && lobby?.seats.every(s => !s.name || s.ready);
+    const readyToStart = confirmed && !!mySeat?.ready && lobby?.seats.every(s => !s.name || s.ready);
 
     return (
         <Overlay>
@@ -234,21 +265,31 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                         {/* My pet picker */}
                         <div style={PANEL}>
                             <div style={{ display: "flex", alignItems: "center", marginBottom: "0.35rem" }}>
-                                <strong style={{ fontSize: "0.85rem" }}>Your pets {mySeat?.ready ? "✓ locked in" : `(${picks.length}/2)`}</strong>
-                                <button onClick={lockIn} disabled={busy || picks.length !== 2 || availablePets.length < 2}
+                                <strong aria-live="polite" aria-atomic="true" style={{ fontSize: "0.85rem" }}>
+                                    {confirmed ? "Your pets ✓ locked in" : `Your pets (${picks.length}/2)`}
+                                </strong>
+                                <button onClick={lockIn} disabled={busy || picks.length !== 2 || confirmed}
                                     style={{ marginLeft: "auto", background: mySeat?.ready ? "var(--slate-700)" : "var(--sj-surface-high)" }}>
                                     {mySeat?.ready ? "Change picks" : "Lock in 2 pets"}
                                 </button>
                             </div>
+                            {picks.length === 2 && (
+                                <p style={{ fontSize: "0.78rem", margin: "0 0 0.4rem", overflowWrap: "anywhere" }}>
+                                    {picks.map((id, i) => `${i + 1}. ${petDisplayName(availablePets.find(p => p.id === id)!)}`).join(" · ")}
+                                </p>
+                            )}
+                            {mySeat?.ready && !confirmed && (
+                                <p role="status">Your last pair stays locked until you confirm your changes.</p>
+                            )}
                             {availablePets.length < 2 ? (
-                                <p style={{ color: "var(--gold-2)", margin: 0, fontSize: "0.8rem" }}>You need at least 2 pets that aren't on expeditions.</p>
+                                <p style={{ color: "var(--gold-2)", margin: 0, fontSize: "0.8rem" }}>You need two carried pets free from breeding and expeditions.</p>
                             ) : (
                                 <div role="group" aria-label="Choose two pets" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(72px, 1fr))", gap: "0.35rem" }}>
                                     {availablePets.map((pet) => {
                                         const sel = picks.includes(pet.id);
                                         const img = petCardImage(pet, sharedImages);
                                         return (
-                                            <button key={pet.id} className={petVisualVariantClass(pet)} aria-pressed={sel} onClick={() => togglePick(pet.id)}
+                                            <button key={pet.id} className={petVisualVariantClass(pet)} aria-pressed={sel} disabled={busy || (!sel && picks.length === 2)} onClick={() => togglePick(pet.id)}
                                                 style={{ padding: "0.25rem", background: sel ? "var(--sj-surface-high)" : "var(--slate-800)", border: sel ? "2px solid var(--sj-gold)" : "2px solid transparent", borderRadius: 8, display: "grid", justifyItems: "center", gap: 2 }}>
                                                 {img
                                                     ? <img src={img} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "contain" }} />
@@ -268,13 +309,13 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                             )}
                             <button onClick={leave} style={{ background: "var(--sj-seal)" }}>Leave lobby</button>
                         </div>
-                        {mySeat?.ready && (!iAmHost || !readyToStart) && <p role="status" style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.85rem", textAlign: "center" }}>
+                        {confirmed && (!iAmHost || !readyToStart) && <p role="status" style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.85rem", textAlign: "center" }}>
                             {iAmHost ? "Waiting for all players to lock in their pets…" : "Waiting for the host to start…"}
                         </p>}
                     </div>
                 )}
 
-                {error && <p style={{ color: "var(--red-400)", marginTop: "0.6rem", marginBottom: 0, fontSize: "0.85rem" }}>{error}</p>}
+                {error && <p role="alert" style={{ color: "var(--red-400)", marginTop: "0.6rem", marginBottom: 0, fontSize: "0.85rem" }}>{error}</p>}
             </div>
         </Overlay>
     );

@@ -17,16 +17,22 @@ export function WarGuardStronghold({ character, warId, sector, onAttackPlayer, o
     useEffect(() => {
         let alive = true, ready = false, pending = false;
         const update = async (action: string) => {
-            if (pending) return;
+            if (!alive || pending) return;
             pending = true;
             try {
                 const result = await campaignRequest(character.name, warId, action, { sector, visitId });
-                if (alive) { ready = !!result.guard?.inside; setInside(ready); setPeers(result.peers ?? []); setError(''); }
-                else if (action === 'guard-enter') void campaignRequest(character.name, warId, 'guard-leave', { sector, visitId }).catch(() => undefined);
+                if (!alive) {
+                    if (action === 'guard-enter') void campaignRequest(character.name, warId, 'guard-leave', { sector, visitId }).catch(() => undefined);
+                    return;
+                }
+                if (!result.guard?.inside || result.guard.sector !== sector) throw new Error('Your guard visit ended.');
+                ready = true;
+                setInside(true); setPeers(result.peers ?? []); setError('');
             } catch (reason) { if (alive) { setInside(false); setError(reason instanceof Error ? reason.message : 'Guard post unavailable.'); } }
             finally { pending = false; }
         };
-        void update('guard-enter');
+        // A discarded effect must not register, then leave, the next effect's visit.
+        queueMicrotask(() => void update('guard-enter'));
         const stop = visiblePoll(() => ready ? update('guard-state') : Promise.resolve(), 3_000);
         return () => { alive = false; stop(); };
     }, [character.name, warId, sector, visitId, attempt]);

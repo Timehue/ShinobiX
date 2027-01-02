@@ -100,15 +100,6 @@ export type GuestResumeResult =
     | { status: "failed" };
 
 /**
- * Trade a stored resume credential for a fresh session token.
- *
- * "gone" means the character is genuinely unavailable — swept for inactivity,
- * deleted, or since claimed with Google — and the local credential is dropped
- * so the player is not offered a door that no longer opens. A network failure
- * is "failed" and keeps the credential, because a flaky connection must never
- * cost someone their character.
- */
-/**
  * Forget the local guest credential once that character has a real owner.
  *
  * Only for the matching name: another guest character in this browser must keep
@@ -135,19 +126,24 @@ export async function resumeGuestFor(
     return resumed.status === "resumed" ? { name: resumed.name, token: resumed.token } : null;
 }
 
+/** Only a definitive refusal retires this specific guest credential. */
 export async function resumeGuestSession(session: GuestSession): Promise<GuestResumeResult> {
     try {
         const response = await fetch("/api/player-auth", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(15_000),
             body: JSON.stringify({ action: "guest-resume", name: session.name, guestResume: session.resume }),
         });
-        const data = await response.json().catch(() => null) as { name?: string; token?: string } | null;
+        const data = await response.json().catch(() => null) as { ok?: boolean; name?: string; token?: string } | null;
+        // Another selection or tab may already have replaced this credential.
+        if (loadGuestSession(session.name)?.resume !== session.resume) return { status: "failed" };
         if (response.status === 410 || response.status === 409) {
             forgetGuestSession(session.name);
             return { status: "gone" };
         }
-        if (!response.ok || !data?.name) return { status: "failed" };
+        if (!response.ok || data?.ok !== true || typeof data.name !== "string" || data.name.toLowerCase() !== session.name.toLowerCase()
+            || typeof data.token !== "string" || !data.token.trim()) return { status: "failed" };
         return { status: "resumed", name: data.name, token: data.token };
     } catch {
         return { status: "failed" };

@@ -14,7 +14,7 @@ import { PVE_SPECIALIST_FIELDS } from '../../../shared/relics';
  */
 
 import type { EquipmentSlot, EquipmentSlots, ArmorQuality, GameItem } from "../types/combat";
-import { wildBindingSeal } from "../../../shared/wild-binding";
+import { wildBindingSeal, WILD_BINDING_SEAL_HOLD_CAP } from "../../../shared/wild-binding";
 
 // Canonical equipment slots + their human-readable labels. Aliases like
 // "weapon" / "armor" / "accessory" are normalised by normalizeEquipmentSlot
@@ -143,15 +143,12 @@ export const THROWN_HOLD_CAP = 50;
 export const COMBAT_ITEM_HOLD_CAP = 50;
 export const POTION_HOLD_CAP = 2;
 
-// The most a player may hold of a given combat consumable, or null when the
-// item isn't one of the three capped categories (throwable / combat item /
-// potion). Pet food, scrolls, keys, crafting materials etc. return null and
-// stay uncapped, unchanged from before.
+// Carry limits for combat items, pet food and binding seals.
 export function consumableHoldCap(
     item: Pick<GameItem, "slot" | "weaponEffect" | "apCost" | "weaponEp" | "restoreChakra" | "restoreStamina"> & { id?: string },
 ): number | null {
     if (item.id && ['pet-treat', 'elemental-pet-treat', 'ancient-pet-treat', 'golden-apple'].includes(item.id)) return 9999;
-    if (wildBindingSeal(item.id)) return 99;
+    if (wildBindingSeal(item.id)) return WILD_BINDING_SEAL_HOLD_CAP;
     const slot = normalizeEquipmentSlot(item.slot);
     if (slot === "potion") return POTION_HOLD_CAP;
     if (slot === "thrown") return THROWN_HOLD_CAP;

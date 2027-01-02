@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DAILY_SECTOR_EXPLORE_LIMIT } from "./resource-gathering.js";
 import { FESTIVAL_SECTOR, PLAYABLE_WILD_SECTOR_IDS, WILD_SECTOR_IDS, sectorRewardTier } from "./sector-geo.js";
 import { WORLD_DAY_MS, WORLD_HOUR_MS } from "./world-clock.js";
 import {
@@ -56,7 +57,6 @@ test("targets and payouts stay inside their authored bands", () => {
 });
 
 test("chasing every posted contract cannot consume a player's daily explore ceiling", () => {
-    const DAILY_SECTOR_EXPLORE_LIMIT = 100;   // api/world/_explore.ts
     for (const day of DAYS) {
         const cost = contractSectorsForDay(day)
             .reduce((sum, sector) => sum + sectorContractFor(sector, day)!.target, 0);

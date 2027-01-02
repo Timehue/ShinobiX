@@ -115,3 +115,36 @@ test('wins after the threshold never restage the card-pressed event', () => {
     assert.deepEqual(settled.livingWitnessProgress, []);
     assert.equal((settled.character.pets as Array<Record<string, unknown>>)[0].chronicleArenaWins, 11);
 });
+
+test('two companions completing the same element earn both wins but only the recorded witness presses its card', () => {
+    const source = 'pet-casual:twin-wins';
+    const result = recordPetArenaVictory({
+        starterCardsClaimed: true, tileCards: [],
+        pets: [pet({ chronicleArenaWins: 9 }), pet({ id: 'pet-2', nickname: 'Rain', chronicleArenaWins: 9 })],
+    }, ['pet-1', 'pet-2'], 789, source);
+    assert.deepEqual(result.granted, ['pet-witness-water']);
+    assert.deepEqual(result.witnessed.map(entry => entry.petId), ['pet-1']);
+    assert.deepEqual(result.livingWitnessProgress.map(p => [p.petId, p.wins, p.deedRecorded, p.cardPressed]), [
+        ['pet-1', 10, true, true], ['pet-2', 10, false, false],
+    ]);
+    assert.deepEqual(petWitnessReceiptForSettlement(result.character, source).livingWitnessProgress, result.livingWitnessProgress);
+});
+
+test('a card granted later in the Card Hall is not announced as newly pressed by a replay', () => {
+    const source = 'pet-casual:before-scribe';
+    const result = recordPetArenaVictory({ pets: [pet({ chronicleArenaWins: 9 })] }, ['pet-1'], 789, source);
+    const opened = backfillChronicleProgressionCards({ ...result.character, starterCardsClaimed: true });
+    assert.ok(opened.granted.includes('pet-witness-water'));
+    const replay = petWitnessReceiptForSettlement(opened.character, source);
+    assert.deepEqual(replay.granted, []);
+    assert.deepEqual(replay.livingWitnessProgress, result.livingWitnessProgress);
+});
+
+test('a returning champion beyond ten wins can recover a newly recorded deed without adding an extra win', () => {
+    const source = 'pet-casual:later-deed';
+    const result = recordPetArenaVictory({ starterCardsClaimed: true, pets: [pet({ chronicleArenaWins: 22 })] }, ['pet-1'], 789, source);
+    assert.deepEqual(result.granted, ['pet-witness-water']);
+    assert.deepEqual(result.livingWitnessProgress, []);
+    const replay = recordPetArenaVictory(result.character, ['pet-1'], 910, source);
+    assert.deepEqual(replay, result);
+});

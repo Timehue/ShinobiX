@@ -99,7 +99,8 @@ export async function activePlayersByVillage(now: number): Promise<Record<string
     const counts: Record<string, number> = {};
     for (const [key, entry] of entries) {
         if (!isPublicPlayerIndexKey(key) || isNpcAccount(key)) continue;
-        if (!(now - Number(entry.lastSeen ?? 0) <= NPC_WAR_ACTIVE_WINDOW_MS)) continue;
+        const age = now - entry.lastSeen;
+        if (!Number.isFinite(age) || entry.lastSeen <= 0 || age < 0 || age > NPC_WAR_ACTIVE_WINDOW_MS) continue;
         const village = String(entry.village ?? '').trim();
         if (village) counts[village] = (counts[village] ?? 0) + 1;
     }

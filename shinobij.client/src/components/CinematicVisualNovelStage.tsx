@@ -232,6 +232,7 @@ export function CinematicVisualNovelStage({
     const lastCompleteRef = useRef(0);
     const rootRef = useRef<HTMLDivElement>(null);
     const dialogueRef = useRef<HTMLElement>(null);
+    const settingsToggleRef = useRef<HTMLButtonElement>(null);
     const settingsMenuId = useId();
     const immersive = surface === "immersive";
     const settingsKey = `${eventId}:${pageIndex}`;
@@ -372,11 +373,13 @@ export function CinematicVisualNovelStage({
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (event.defaultPrevented) return;
+            if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
             const root = rootRef.current;
-            if (!immersive && root && !root.contains(document.activeElement)) return;
+            if (!root || (!immersive && !root.contains(document.activeElement))) return;
+            const target = event.target instanceof Element ? event.target : null;
+            const dialog = target?.closest('[role="dialog"], [role="alertdialog"]');
+            if (dialog && dialog !== root) return;
             if (event.key === "Tab" && immersive) {
-                if (!root) return;
                 const focusable = focusableElements(root);
                 if (!focusable.length) {
                     event.preventDefault();
@@ -402,16 +405,20 @@ export function CinematicVisualNovelStage({
                 }
                 return;
             }
-            if ((event.target as HTMLElement | null)?.closest?.("button, input, textarea, select")) return;
             if (event.key === "Escape") {
                 event.preventDefault();
+                if (event.repeat) return;
                 if (settingsOpen) {
                     setSettingsOpenKey("");
+                    settingsToggleRef.current?.focus({ preventScroll: true });
                     return;
                 }
                 onCancel();
                 return;
             }
+            // Keep the line still while changing reading preferences. Let native
+            // controls handle Enter and Space without also advancing the scene.
+            if (settingsOpen || target?.closest("button, input, textarea, select, a, [contenteditable]")) return;
             if (event.key === "Enter" || event.key === " " || event.key === "ArrowRight") {
                 event.preventDefault();
                 advanceByPlayer();
@@ -511,6 +518,7 @@ export function CinematicVisualNovelStage({
                     <div className="cvn-settings-wrap">
                         <button
                             type="button"
+                            ref={settingsToggleRef}
                             className="cvn-icon-control cvn-settings-toggle"
                             aria-label="Visual novel settings"
                             aria-expanded={settingsOpen}

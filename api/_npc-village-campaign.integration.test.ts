@@ -344,6 +344,41 @@ describe('Cinderhold in a five-day village war', { concurrency: false }, () => {
         online.remove(target);
     });
 
+    it('a fighter at the daily limit leaves the field order for an available teammate', async (t) => {
+        const now = NOW + 40 * 86_400_000;
+        mock.timers.enable({ apis: ['Date'], now });
+        t.after(() => mock.timers.reset());
+        const { createVillageCampaign } = await import('./_village-war-campaign.js');
+        const { reserveCampaignOperation, WAR_OPERATION_CAPS } = await import('../shared/village-war-campaign.js');
+        const veteran = roster.NPC_WAR_DEFENDERS[0]!;
+        const teammate = everyone().find(n => n.rank === 'chunin')!;
+        for (const npc of [veteran, teammate]) {
+            const save = await kv.get<{ character: Record<string, unknown> }>(`save:${npc.id}`);
+            online.upsert({ name: npc.name, sector: 67, character: save!.character, tile: 60, tileSector: 67 } as never);
+            t.after(() => { online.remove(npc.name); });
+        }
+        const id = 'ashenleafvillage-vs-cinderholdvillage';
+        const villages = ['Ashen Leaf Village', CH];
+        const state = createVillageCampaign(villages, now - 60_000, 47);
+        // Anbu are considered before the reserves. This one has spent all
+        // four admissions, including both allowed sabotage operations.
+        for (const kind of ['supply', 'sabotage', 'sabotage', 'espionage'] as const) {
+            assert.equal(reserveCampaignOperation(state, CH, veteran.id, kind, now), true);
+        }
+        await kv.set(`world:war:${id}`, { id, villages, declarationGeneration: 1,
+            startedAt: state.startsAt, updatedAt: now, campaign: state, contributions: {} });
+        const deps = { now, fighterFree: async (name: string) => name === veteran.id || name === teammate.id };
+        const first = await campaign.runNpcVillageCampaign(deps);
+        assert.deepEqual(first.operations.map(op => [op.npc, op.stage]), [[teammate.id, 'started']]);
+        const repeat = await campaign.runNpcVillageCampaign(deps);
+        assert.deepEqual(repeat.operations, []);
+        const war = await kv.get<{ campaign: typeof state }>(`world:war:${id}`);
+        const usage = war!.campaign.usage[`${CH}:0`]!;
+        assert.equal(usage.players[veteran.id]!.total, WAR_OPERATION_CAPS.player);
+        assert.equal(usage.players[teammate.id]!.total, 1);
+        assert.equal(Object.keys(war!.campaign.admissions).length, 1);
+    });
+
     it('the peace rule: at most half the enemy total and at least 100 behind', async () => {
         const { npcAcceptsPeace } = await import('../shared/village-war-campaign.js');
         const c = (pvpCh: number, pvpEnemy: number) => ({ pvp: { [CH]: pvpCh, [MOON]: pvpEnemy }, pve: {} } as never);

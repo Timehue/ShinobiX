@@ -129,7 +129,7 @@ export async function payCatacombsMember(run: CatacombsRun, slug: string, deps: 
         const fingerprint = `catacombs:${run.id}:${shards}`;
         const saved = await mutatePlayerSave(slug, ({ character }) => {
             const seen = inspectSettlementReceipt(character, requestId, fingerprint);
-            if (seen.status === 'replay') return { ok: true as const, character, value: null as number | null };
+            if (seen.status === 'replay') return { ok: true as const, write: false, character, value: null as number | null };
             if (seen.status !== 'fresh') return { ok: false as const, status: 409, error: 'The Catacombs payout receipt could not be read.' };
             const credited = { ...character, hollowShards: Math.max(0, Math.floor(Number(character.hollowShards) || 0)) + shards };
             return { ok: true as const, value: credited.hollowShards as number | null, character: appendSettlementReceipt(credited, seen.receipts,

@@ -11,12 +11,14 @@
  * any session that carries no player credential of its own.
  */
 
-import { hasPlayerIdentity } from "../authFetch";
+import { capturePlayerSession, hasPlayerIdentity } from "../authFetch";
 import { visiblePoll } from "./poll";
 
 const POLL_MS = 30000;
 
 let unread = 0;
+let ownerIsCurrent: (() => boolean) | undefined;
+let inFlight: AbortController | undefined;
 const subs = new Set<(n: number) => void>();
 let stopPoll: (() => void) | null = null;
 
@@ -27,51 +29,58 @@ function emit(): void {
 }
 
 async function poll(): Promise<void> {
-    // Don't poll a backgrounded tab — saves the request and respects the
-    // bandwidth budget. The visibilitychange handler re-polls on return.
-    if (typeof document !== "undefined" && document.hidden) return;
-    // Admins have no inbox: /api/messages answers 403 for an admin identity and
-    // 401 with no identity at all, so a poll without a player credential can
-    // only ever log a console error. The badge mounts on shared chrome that the
-    // admin panel renders too, which is how the operator's console filled with
-    // red every 30s.
-    if (!hasPlayerIdentity()) return;
+    const signedIn = hasPlayerIdentity();
+    if (!signedIn || (ownerIsCurrent && !ownerIsCurrent())) {
+        inFlight?.abort();
+        ownerIsCurrent = undefined;
+        unread = 0;
+        emit();
+    }
+    if (!signedIn || (typeof document !== "undefined" && document.hidden)) return;
+
+    // A read receipt may need an immediate refresh during a scheduled poll.
+    // The older response must never undo it, even on a return to this name.
+    const isCurrent = ownerIsCurrent ??= capturePlayerSession();
+    inFlight?.abort();
+    const request = inFlight = new AbortController();
     try {
-        const r = await fetch("/api/messages");
-        if (!r.ok) return; // 401 when logged out, etc. — keep last known count
+        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12000)]);
+        const r = await fetch("/api/messages", { signal });
+        if (!r.ok) return;
         const inbox = await r.json();
-        if (!Array.isArray(inbox)) return;
-        const next = inbox.reduce((sum: number, e) => sum + (Number(e?.unread) || 0), 0);
-        if (next !== unread) {
+        if (signal.aborted || !isCurrent() || !hasPlayerIdentity()) return;
+        if (!Array.isArray(inbox) || !inbox.every(e => typeof e?.with === "string" && e.with.trim()
+            && Number.isSafeInteger(e.unread) && e.unread >= 0)) return;
+        const next = inbox.reduce((sum: number, e) => sum + e.unread, 0);
+        if (Number.isSafeInteger(next) && next !== unread) {
             unread = next;
             emit();
         }
     } catch {
         /* offline — keep last known count */
+    } finally {
+        if (inFlight === request) inFlight = undefined;
     }
 }
 
 function start(): void {
     if (stopPoll) return;
-    void poll();
-    // visiblePoll already owns the three things this hand-rolled: skip the tick
-    // while hidden, re-poll the moment the tab is shown, and jitter the interval
-    // so every badge-bearing client does not hit /api/messages on one tick.
-    stopPoll = visiblePoll(() => void poll(), POLL_MS);
+    stopPoll = visiblePoll(poll, POLL_MS, 0.1, { immediate: true });
 }
 
 function stop(): void {
+    inFlight?.abort();
     if (stopPoll) { stopPoll(); stopPoll = null; }
 }
 
 export function getUnreadMail(): number {
-    return unread;
+    return ownerIsCurrent?.() && hasPlayerIdentity() ? unread : 0;
 }
 
 /** Subscribe to unread-count changes; immediately invoked with the current value. */
 export function subscribeUnreadMail(cb: (n: number) => void): () => void {
     subs.add(cb);
-    cb(unread);
+    cb(getUnreadMail());
     if (subs.size === 1) start();
     return () => {
         subs.delete(cb);

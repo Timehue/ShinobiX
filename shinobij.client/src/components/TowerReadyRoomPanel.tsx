@@ -20,8 +20,9 @@ import {
     type TowerPartyView,
     type TowerSession,
 } from "../lib/towers-api";
-import type { Character } from "../types/character";
-import { canStartTowerRoomPoll, isTowerRoomResponseCurrent, reconcileTowerRoomEnvelope, type TowerRoomResultMode } from "../lib/tower-party-state";
+import type { Character, VersionedCharacterCommit } from "../types/character";
+import { confirmTowerEntry } from "../lib/tower-board";
+import { canStartTowerRoomPoll, isTowerRoomResponseCurrent, reconcileTowerRoomEnvelope, towerRoomConflict, type TowerRoomResultMode } from "../lib/tower-party-state";
 import { gameConfirm } from "./GameAlert";
 // Escape hatch for a wedged launch: while a party sits in "launching"/"active"
 // the room locks its edits, so Leave unlocks once the status outlives the
@@ -238,7 +239,7 @@ export function TowerReadyRoomPanel({
     towersUnlocked,
     externalBattleActive = false,
     hostLoadout,
-    updateCharacter,
+    onVersionedCharacter,
     onPartyChange,
     onEnter,
 }: {
@@ -252,7 +253,7 @@ export function TowerReadyRoomPanel({
     towersUnlocked: boolean;
     externalBattleActive?: boolean;
     hostLoadout?: TowerHostLoadout;
-    updateCharacter: (character: Character) => void;
+    onVersionedCharacter: VersionedCharacterCommit;
     onPartyChange: (party: TowerPartyView | null) => void;
     onEnter: (runId: string, session: TowerSession) => void;
 }) {
@@ -360,7 +361,8 @@ export function TowerReadyRoomPanel({
             const startedEpoch = roomRequestEpochRef.current;
             fetchTowerParty(playerName, activePartyId, controller.signal).then(next => {
                 if (!alive || !isTowerRoomResponseCurrent(startedEpoch, roomRequestEpochRef.current)) return;
-                const normalized = next.party?.status === "closed" ? { ...next, party: null } : next;
+                const joined = next.party?.status !== "closed" && next.party?.members.some(member => member.slug === meSlug && !member.ai);
+                const normalized = joined ? next : { ...next, party: null };
                 if (next.party?.status === "closed") {
                     setNotice("That Ready Room has closed. You can open or join a new squad.");
                 }
@@ -402,7 +404,7 @@ export function TowerReadyRoomPanel({
             stopFallback();
             if (roomRefreshRef.current === refresh) roomRefreshRef.current = () => {};
         };
-    }, [activePartyId, enterActiveRoom, playerName, realtimeConnected]);
+    }, [activePartyId, enterActiveRoom, meSlug, playerName, realtimeConnected]);
 
     async function runRequest(
         label: string,
@@ -430,10 +432,7 @@ export function TowerReadyRoomPanel({
         } catch (requestError) {
             if (!mountedRef.current || !isTowerRoomResponseCurrent(requestEpoch, roomRequestEpochRef.current)) return null;
             if (reconcileError && requestError instanceof TowerPartyApiError && requestError.party !== undefined) {
-                setRoom(current => reconcileTowerRoomEnvelope(current, {
-                    ...current,
-                    party: requestError.party?.status === "closed" ? null : requestError.party ?? null,
-                }));
+                setRoom(current => towerRoomConflict(current, requestError.party ?? null, meSlug));
             }
             setError(partyErrorText(requestError));
             return null;
@@ -491,17 +490,15 @@ export function TowerReadyRoomPanel({
         try {
             const response = await launchTowerPartyWithLostResponseRetry(playerName, party, hostLoadout);
             if (!mountedRef.current || !isTowerRoomResponseCurrent(requestEpoch, roomRequestEpochRef.current)) return;
+            if (response?.partyId !== party.id) throw new Error("That launch belongs to a different Ready Room. Check your current squad.");
+            confirmTowerEntry(response, playerName, onVersionedCharacter);
             setRoom(current => reconcileTowerRoomEnvelope(current, { ...current, party: response.party }));
-            if (response.character) updateCharacter(response.character);
             enteringRunRef.current = response.runId;
             onEnter(response.runId, response.session);
         } catch (launchError) {
             if (!mountedRef.current || !isTowerRoomResponseCurrent(requestEpoch, roomRequestEpochRef.current)) return;
             if (launchError instanceof TowerPartyApiError && launchError.party !== undefined) {
-                setRoom(current => reconcileTowerRoomEnvelope(current, {
-                    ...current,
-                    party: launchError.party?.status === "closed" ? null : launchError.party ?? null,
-                }));
+                setRoom(current => towerRoomConflict(current, launchError.party ?? null, meSlug));
             }
             setError(partyErrorText(launchError));
         } finally {
@@ -595,7 +592,7 @@ export function TowerReadyRoomPanel({
                 </div>
             )}
             {externalBattleActive && !party && (
-                <div className="tower-ready-room-notice" role="status">Finish or leave your Team Arena match before opening a co-op room.</div>
+                <div className="tower-ready-room-notice" role="status">Resume your current battle before opening a co-op room.</div>
             )}
 
             {!party ? (

@@ -4,10 +4,8 @@
  *
  * This section sells Fate Shards. Card packs spend them in the Card Hall.
  *
- * Nothing here grants currency. A tile opens a Tebex checkout bound server-side
- * to the signed-in player; shards arrive later via the webhook. The only local
- * write is re-reading the authoritative save afterwards — see
- * refreshPurchasedSave for why that re-read is load-bearing rather than polish.
+ * The server binds checkout to the signed-in player. Only an accepted save
+ * can update the balance or show an active subscription after returning.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Character, VersionedCharacterCommit } from "../types/character";
@@ -26,7 +24,8 @@ import {
     shardRail,
     type ShardTier,
 } from "../lib/shard-store";
-import { SUBSCRIPTION_ID } from "../../../shared/shard-packages";
+import { isPatreonSubscriber } from "../lib/entitlements";
+import { shardPackage, SUBSCRIPTION_ID } from "../../../shared/shard-packages";
 import { useWorldModelCreationAvailable } from "../lib/sector-obstacles";
 import '../styles/premium-offers.css';
 
@@ -66,18 +65,16 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
     const [tiers, setTiers] = useState<ShardTier[]>(() => buildShardTiers([]));
     const [busyId, setBusyId] = useState<string | null>(null);
     const [status, setStatus] = useState<string>("");
-    const [awaitingPurchase, setAwaitingPurchase] = useState(false);
+    const [awaitingPurchase, setAwaitingPurchase] = useState<{ packageId: string; balance: number } | null>(null);
+    const request = useRef<AbortController | null>(null);
+    useEffect(() => () => { request.current?.abort(); }, []);
     const [refreshing, setRefreshing] = useState(false);
     const worldModelCreationAvailable = useWorldModelCreationAvailable();
     const rail = shardRail();
-    // `character.patreon` keeps its original storage key — it is live save data
-    // and provider-agnostic; only the rail that writes it changed.
-    const isSupporter = (character as { patreon?: { active?: boolean } }).patreon?.active === true;
+    const isSupporter = isPatreonSubscriber(character);
     const [supporterPrice, setSupporterPrice] = useState<{ amount: number; currency: string } | null>(null);
 
-    // Prices come from Tebex, not from the catalogue's reference USD — a player
-    // in France is charged euros including VAT, and showing them dollars would
-    // be wrong. An empty result just means the tiles render without a price.
+    // Show catalog prices where available. Checkout supplies the final amount.
     useEffect(() => {
         const abort = new AbortController();
         void fetchShardPrices(abort.signal).then((prices) => {
@@ -90,26 +87,38 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
     }, []);
 
     const refreshBalance = useCallback(async (quiet: boolean) => {
+        if (!awaitingPurchase || request.current) return;
+        const pending = new AbortController();
+        request.current = pending;
         setRefreshing(true);
         try {
-            const fresh = await refreshPurchasedSave(character.name);
-            if (!fresh) {
-                if (!quiet) setStatus("Could not reach the server to check your balance. Try again in a moment.");
+            const fresh = await refreshPurchasedSave(character.name, pending.signal);
+            if (pending.signal.aborted) return;
+            if (!fresh || !onVersionedCharacter(fresh.character, fresh.version)) {
+                if (!quiet) setStatus("Your purchase could not be confirmed. Check again in a moment.");
                 return;
             }
-            const before = character.fateShards;
-            const after = fresh.character.fateShards ?? before;
-            onVersionedCharacter(fresh.character, fresh.version);
-            if (after > before) {
-                setStatus(`${after - before} Fate Shards added. Thank you for supporting Shinobi Journey.`);
-                setAwaitingPurchase(false);
-            } else if (!quiet) {
-                setStatus("No new shards yet. Payments can take a moment to clear. Try again shortly.");
+            if (awaitingPurchase.packageId === SUBSCRIPTION_ID) {
+                if (!isPatreonSubscriber(fresh.character)) {
+                    if (!quiet) setStatus("Shinobi Supporter is not active yet. Check again shortly.");
+                    return;
+                }
+                setStatus("Shinobi Supporter is active. Thank you for supporting Shinobi Journey.");
+            } else {
+                const added = fresh.character.fateShards - awaitingPurchase.balance;
+                const pack = shardPackage(awaitingPurchase.packageId);
+                if (!pack || added < pack.shards) {
+                    if (!quiet) setStatus("The full pack is not visible in your balance yet. Check again shortly.");
+                    return;
+                }
+                setStatus(added + " Fate Shards added. Thank you for supporting Shinobi Journey.");
             }
+            setAwaitingPurchase(null);
         } finally {
-            setRefreshing(false);
+            request.current = null;
+            if (!pending.signal.aborted) setRefreshing(false);
         }
-    }, [character.name, character.fateShards, onVersionedCharacter]);
+    }, [awaitingPurchase, character.name, onVersionedCharacter]);
 
     // Coming back to this tab is the signal that checkout is over — the buyer
     // finished or abandoned it in the other tab, and either way the stored save
@@ -124,29 +133,31 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
     }, [awaitingPurchase]);
 
     async function buy(packageId: string) {
-        if (busyId) return;
+        if (request.current) return;
         // Opened SYNCHRONOUSLY, before any await: a popup blocker only trusts a
         // window opened directly from the click. The tab sits blank while the
         // basket is created, then gets pointed at checkout.
         const tab = window.open("about:blank", "_blank");
         if (tab) tab.opener = null;
+        const pending = new AbortController();
+        request.current = pending;
         setBusyId(packageId);
         setStatus("");
         try {
-            const result = await openShardCheckout(packageId, tab);
+            const result = await openShardCheckout(packageId, tab, pending.signal);
+            if (pending.signal.aborted) return;
             if (!result.ok) {
                 setStatus(result.error ?? "Could not open checkout.");
                 return;
             }
-            if (!tab) {
-                // The blocker won. Give them the reason rather than a dead button.
-                setStatus("Your browser blocked the checkout window. Allow pop-ups for this site and try again.");
-                return;
-            }
-            setAwaitingPurchase(true);
-            setStatus("Checkout opened in a new tab. Come back here when you are done and your shards will appear.");
+            const supporter = packageId === SUBSCRIPTION_ID;
+            setAwaitingPurchase({ packageId, balance: character.fateShards ?? 0 });
+            setStatus(supporter
+                ? "Checkout opened. Return here to check your Supporter status."
+                : "Checkout opened. Return here to check your shard balance.");
         } finally {
-            setBusyId(null);
+            request.current = null;
+            if (!pending.signal.aborted) setBusyId(null);
         }
     }
 
@@ -197,7 +208,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                     <button
                         key={tier.pack.id}
                         onClick={() => void buy(tier.pack.id)}
-                        disabled={busyId !== null}
+                        disabled={busyId !== null || refreshing}
                         // The tile's words live inside the artwork, which a screen
                         // reader cannot read, so the button carries the whole offer.
                         aria-label={`Buy ${tier.pack.shards} Fate Shards${tier.bonusPercent > 0 ? `, ${tier.bonusPercent}% extra` : ""}${tier.price ? ` for ${formatPrice(tier.price)}` : ""}`}
@@ -219,7 +230,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                                 ? formatPrice(tier.price)
                                 /* No provider price yet — labelled as an estimate
                                    rather than presented as the amount charged. */
-                                : `about $${tier.pack.usd} USD`}
+                                : "Price at checkout"}
                         </span>
                     </button>
                 ))}
@@ -234,7 +245,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
             <div style={{ display: "grid", gridTemplateColumns: "minmax(150px, 232px)", gap: 12 }}>
                 <button
                     onClick={() => void buy(SUBSCRIPTION_ID)}
-                    disabled={busyId !== null || isSupporter}
+                    disabled={busyId !== null || refreshing || isSupporter}
                     aria-label={isSupporter ? "Shinobi Supporter is already active" : "Subscribe to Shinobi Supporter"}
                     style={nativePresentationStyle0}
                 >
@@ -253,15 +264,15 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                             ? "Already active"
                             : supporterPrice
                                 ? `${formatPrice(supporterPrice)} / month`
-                                : "about $15 USD / month"}
+                                : "Monthly price at checkout"}
                     </span>
                 </button>
             </div>
 
             {awaitingPurchase && (
                 <p style={{ marginTop: "0.8rem", marginBottom: 0 }}>
-                    <button onClick={() => void refreshBalance(false)} disabled={refreshing}>
-                        {refreshing ? "Checking…" : "I have paid, check my balance"}
+                    <button onClick={() => void refreshBalance(false)} disabled={refreshing || busyId !== null}>
+                        {refreshing ? "Checking…" : awaitingPurchase.packageId === SUBSCRIPTION_ID ? "Check my Supporter status" : "Check my balance"}
                     </button>
                 </p>
             )}

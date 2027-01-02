@@ -1,3 +1,4 @@
+import { timedJsonPostInit } from './json-post-init';
 import { apiErrorContract, type Contract, type ContractType } from '../../../shared/api-contract';
 import {
     bankTransferRequestContract, bankTransferResponseContract,
@@ -10,11 +11,7 @@ type ApiError = ContractType<typeof apiErrorContract>;
 export type BankReply<T> = { status: number; data: T | null; error: ApiError | null };
 
 async function post<T>(url: string, body: unknown, response: Contract<T>): Promise<BankReply<T>> {
-    const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-    });
+    const res = await fetch(url, timedJsonPostInit(body));
     const raw: unknown = await res.json().catch(() => null);
     if (res.ok) {
         const parsed = response.safeParse(raw);

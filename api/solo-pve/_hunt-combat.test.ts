@@ -63,6 +63,26 @@ describe('Tower-powered hunt encounters', () => {
         assert.equal(applySoloPveAction(s, { type: 'basicAttack' }).reason, 'hunt-action-required');
     });
 
+    it('never carries a contract opening into a pack or reinitializes an active board', () => {
+        const original = session(forms[4]);
+        const s = createSoloPveSession({ sessionId: 'hunt-test-session', ownerSlug: 'hunter',
+            encounter: { kind: 'generic-ai', id: 'hunt-wild-boar', level: 20 },
+            player: fighter('Hunter'), enemy: fighter('Wild Boar'), now: NOW });
+        const pack = { kind: 'hunt-pack', sourceId: 'hunt-wild-boar', missionId: 'hunt-wild-boar',
+            huntRunId: 'accepted-hunt-run', sector: 25, stage: 0, displayName: 'Wild Boar',
+            huntFormation: forms[4]!, huntOpening: 'cornered' } as const;
+        attachHuntCombat(s, pack);
+        const live = s.huntCombat!.battle;
+        assert.equal(live.actors.length, 4);
+        assert.deepEqual(live.actors.filter(a => a.side === 'enemy').map(a => a.maxHp), [1000, 1000, 1000]);
+        assert.deepEqual(s.enemy.character.stats, original.enemy.character.stats);
+        live.actors[1].hp = 73;
+        live.round = 4;
+        const snapshot = structuredClone(live);
+        attachHuntCombat(s, { ...pack, huntOpening: 'enraged' });
+        assert.deepEqual(s.huntCombat!.battle, snapshot);
+    });
+
     it('avoids blocked spawn tiles', () => {
         const s = session(forms[4], [62, 33, 57, 81]);
         for (const actor of s.huntCombat!.battle.actors) assert.ok(!s.environment.blockedTiles.includes(actor.pos));

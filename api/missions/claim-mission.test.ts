@@ -128,3 +128,14 @@ test('Legacy mission progress is derived from committed save receipts', () => {
         apexWeekClaimed: '2026-W36',
     })?.receiptId, 'mission:apex:2026-W36');
 });
+
+test('two Apex claims in one day deliver distinct Legacy receipts, including a retry', () => {
+    const character = {
+        apexWeekClaimed: '2027-W01',
+        claimedServerMissions: ['apex:2027-W01', 'apex:2026-W53', '2027-01-04:hunt:boar:1'],
+    };
+    const receipt = (proof?: string) => legacyMissionProgressSpec('apex', 'apex-weekly', '2027-01-04', character, proof)?.receiptId;
+    assert.equal(receipt('apex:2027-W01'), 'mission:apex:2027-W01');
+    assert.equal(receipt('apex:2026-W53'), 'mission:apex:2026-W53');
+    assert.equal(receipt(), 'mission:apex:2026-W53');
+});

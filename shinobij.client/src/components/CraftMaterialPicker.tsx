@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { craftMaterialName, planSelectedCraftIngredients, type CraftIngredient, type CraftMaterialSelection } from '../../../shared/crafting-recipes';
+import type { SupplyOrder } from '../lib/craft-api';
 import { Modal } from './ui/Modal';
 import { CraftingSequence } from './CraftingSequence';
 import { primeGameAudio } from '../lib/game-audio';
 import './craft-material-picker.css';
 
 export type CraftPickerRecipe = {
-    kind: 'supply' | 'weapon' | 'armor'; recipeId: string; name: string;
+    kind: 'supply' | 'weapon' | 'armor'; recipeId: string; name: string; retry?: SupplyOrder;
     quantity: number; output: number; ryo: number; ingredients: readonly CraftIngredient[]; image?: string; materialImages?: Record<string, string>;
 };
 type Props = {
@@ -32,17 +33,20 @@ function preselectedAmount(ingredient: CraftIngredient, id: string, quantity: nu
 
 export function CraftMaterialPicker({ recipe, owned, ryo, opener, onCancel, onConfirm, hasPendingRetry }: Props) {
     const returnFocusRef = useRef(opener);
-    const [materials, setMaterials] = useState<Record<string, number>[]>(() => recipe.ingredients.map(ingredient =>
+    const [materials, setMaterials] = useState<Record<string, number>[]>(() => recipe.retry?.materials.map(row => ({ ...row })) ?? recipe.ingredients.map(ingredient =>
         Object.fromEntries(ingredient.ids.map(id => [id, preselectedAmount(ingredient, id, recipe.quantity, owned)]))));
     const [busy, setBusy] = useState(false);
     const [confirmed, setConfirmed] = useState(false);
     const [error, setError] = useState('');
     const submitting = useRef(false);
-    const ready = hasPendingRetry(materials)
-        || (planSelectedCraftIngredients(recipe.ingredients, owned, recipe.quantity, materials) !== null && ryo >= recipe.ryo);
+    const retrying = hasPendingRetry(materials);
+    const ready = retrying || (!recipe.retry && ryo >= recipe.ryo
+        && planSelectedCraftIngredients(recipe.ingredients, owned, recipe.quantity, materials) !== null);
     return <Modal open bare size="lg" ariaLabel="Choose crafting materials" className={`craft-material-picker${busy ? ' craft-material-picker--working' : ''}`}
         returnFocusRef={returnFocusRef} onClose={onCancel}>
-        <form onSubmit={async event => {
+        {/* A refreshed balance may be below the original selection. Only the
+            exact pending receipt can bypass the current stock limits. */}
+        <form noValidate={retrying} onSubmit={async event => {
             event.preventDefault();
             if (!ready || busy || submitting.current) return;
             submitting.current = true; setBusy(true); setError('');
@@ -59,7 +63,9 @@ export function CraftMaterialPicker({ recipe, owned, ryo, opener, onCancel, onCo
                 <button type="button" onClick={onCancel} aria-label="Close material selection">×</button>
             </header>
             {busy ? <CraftingSequence recipe={recipe} materials={materials} confirmed={confirmed} onClose={onCancel} /> : <>
-            <p className="craft-picker-intro">Choose exactly what to spend. You can mix eligible materials within each group.</p>
+            <p className="craft-picker-intro">{recipe.retry
+                ? 'This is your original order. Retry to finish it or recover its receipt. The forge charges for it only once.'
+                : 'Choose exactly what to spend. You can mix eligible materials within each group.'}</p>
             <div className="craft-picker-groups">
                 {recipe.ingredients.map((ingredient, index) => {
                     const required = ingredient.count * recipe.quantity;
@@ -67,11 +73,15 @@ export function CraftMaterialPicker({ recipe, owned, ryo, opener, onCancel, onCo
                     return <fieldset key={index}>
                         <legend>{ingredient.label.replace(' or better', ' minimum')} <span>{selected} / {required}</span></legend>
                         <div className="craft-picker-options">
-                            {ingredient.ids.map(id => <label key={id} className="craft-picker-option">
-                                <span><strong>{craftMaterialName(id)}</strong><small>{owned(id)} owned</small></span>
-                                {ingredient.ids.length === 1 ? <b>×{required}</b> : <input type="number" min={0} max={Math.min(required, owned(id))} step={1}
+                            {ingredient.ids.filter(id => !recipe.retry || materials[index][id] > 0).map(id => <label key={id} className="craft-picker-option">
+                                <span><strong>{craftMaterialName(id)}</strong><small>{owned(id)} owned
+                                    {!retrying && !recipe.retry && ingredient.ids.length > 1 && materials[index][id] > owned(id)
+                                        && (owned(id) === 0 ? ' · Clear this amount' : ' · Reduce this amount')}
+                                </small></span>
+                                {recipe.retry || ingredient.ids.length === 1 ? <b>×{materials[index][id]}</b> : <input type="number" min={0} max={Math.min(required, owned(id))} step={1}
                                     aria-label={`${craftMaterialName(id)} quantity`} value={materials[index][id]}
-                                    disabled={busy || owned(id) === 0} onChange={event => {
+                                    aria-invalid={!retrying && materials[index][id] > owned(id)}
+                                    disabled={busy || (owned(id) === 0 && !materials[index][id])} onChange={event => {
                                         const amount = event.currentTarget.valueAsNumber || 0;
                                         setMaterials(rows => rows.map((row, rowIndex) => rowIndex === index ? { ...row, [id]: amount } : row));
                                         setError('');
@@ -84,10 +94,10 @@ export function CraftMaterialPicker({ recipe, owned, ryo, opener, onCancel, onCo
             <footer>
                 <p className="craft-picker-summary">Batch ×{recipe.quantity} · Output ×{recipe.output} · {recipe.ryo ? `${recipe.ryo.toLocaleString()} ryo` : 'No ryo cost'}</p>
                 {error && <p role="alert" className="craft-picker-error">{error}</p>}
-                {!ready && <p className="craft-picker-hint" role="status">{ryo < recipe.ryo ? 'Not enough ryo for this batch.' : 'Fill each material group to its required quantity using stock you own.'}</p>}
+                {!ready && <p className="craft-picker-hint" role="status">{recipe.retry ? 'This order is no longer pending. Check your inventory.' : ryo < recipe.ryo ? 'Not enough ryo for this batch.' : 'Fill each material group to its required quantity using stock you own.'}</p>}
                 <div className="craft-picker-actions">
                     <button type="button" onClick={onCancel}>{busy ? 'Close' : 'Cancel'}</button>
-                    <button type="submit" className="craft-picker-confirm" disabled={!ready || busy}>{busy ? 'Crafting…' : 'Confirm craft'}</button>
+                    <button type="submit" className="craft-picker-confirm" disabled={!ready || busy}>{busy ? 'Crafting…' : recipe.retry ? 'Retry original order' : 'Confirm craft'}</button>
                 </div>
             </footer>
             </>}

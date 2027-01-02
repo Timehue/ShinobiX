@@ -28,15 +28,20 @@ test("a paid Mission Hall, Hunter Guild or Logbook claim finishes even when its 
         assert.doesNotMatch(source, /if \(!applySuccessfulMissionClaim\(/, `${file}: a refused commit must not stop the claim's step`);
     }
     // Each caller still clears the card and shows what was paid.
-    assert.match(handler(missions, "claimFetchMission"), /applySuccessfulMissionClaim\(result\);\s*setAcceptedMissionIds\(/);
-    assert.match(handler(hunterBoard, "claimHuntOnce"), /applySuccessfulMissionClaim\(result\);\s*setAcceptedMissionIds\(/);
-    assert.match(handler(logbook, "claimMissionOnce"), /applySuccessfulMissionClaim\(result\);\s*setAcceptedMissionIds\(/);
+    const field = read("../lib/use-field-contracts.ts");
+    for (const board of [missions, logbook]) {
+        assert.match(board, /useFieldContracts\(\{[^}]+onVersionedCharacter, applySuccessfulMissionClaim, onReward:/);
+    }
+    assert.doesNotMatch(field, /if \(!applySuccessfulMissionClaim\(/);
+    assert.match(handler(field, "claimFetchMission"), /applySuccessfulMissionClaim\(result\);\s*setAcceptedMissionIds\(/);
+    assert.match(handler(hunterBoard, "claimHuntOnce"), /applySuccessfulMissionClaim\(result\);\s*clearHuntTrail\(mission\.id\);\s*setAcceptedMissionIds\(/);
+    assert.match(handler(field, "claimFetchMission"), /setMissionProgress\([^;]+;\s*onReward\(/);
 });
 
 test("a settled village-war mission spends its war-damage token even when its commit is refused", () => {
     const claim = handler(logbook, "claimWarMission");
     assert.doesNotMatch(claim, REFUSAL_RETURNS);
-    assert.match(claim, /onVersionedCharacter\(settled\.character, settled\.saveVersion\);\s*const war = (?:await )?applyVillageWarMissionDamage\(settled\.character, settled\.warMissionToken\);/);
+    assert.match(claim, /onVersionedCharacter\(settled\.character, settled\.saveVersion\);\s*const war = (?:await )?applyVillageWarMissionDamage\(settled\.character, settled\.warMissionToken, activeVillageWar\);/);
 });
 
 test("world rewards finish when their reply is refused as stale", () => {

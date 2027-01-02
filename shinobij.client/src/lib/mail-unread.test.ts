@@ -105,4 +105,57 @@ describe("unread-mail poller identity guard", () => {
             restore();
         }
     });
+
+    it("ignores a late count after a refresh, a sign-out or a different player", async () => {
+        const restore = installStorage();
+        const descriptor = Object.getOwnPropertyDescriptor(globalThis, "fetch");
+        try {
+            setActivePlayer("Reader", null);
+            setActiveToken("a.token.value");
+            const requests: ((unread: number) => void)[] = [];
+            Object.defineProperty(globalThis, "fetch", { configurable: true, value: () =>
+                new Promise(resolve => requests.push(n => resolve(Response.json([{ with: "rain", unread: n }])))) });
+            refreshUnreadMail();
+            refreshUnreadMail();
+            requests[1]!(2);
+            await settle();
+            requests[0]!(8);
+            await settle();
+            assert.equal(getUnreadMail(), 2, "old count cannot replace a more recent read");
+
+            refreshUnreadMail();
+            setActivePlayer(null);
+            setActivePlayer("Reader", null);
+            setActiveToken("new.token.value");
+            requests[2]!(9);
+            await settle();
+            assert.equal(getUnreadMail(), 0, "returning to the same player starts a new inbox");
+            refreshUnreadMail();
+            requests[3]!(3);
+            await settle();
+            assert.equal(getUnreadMail(), 3);
+            setActivePlayer("Other", null);
+            setActiveToken("other.token.value");
+            assert.equal(getUnreadMail(), 0);
+        } finally {
+            if (descriptor) Object.defineProperty(globalThis, "fetch", descriptor);
+            restore();
+        }
+    });
+
+    it("keeps the last complete count on a broken response", async () => {
+        const restore = installStorage();
+        try {
+            setActivePlayer("Reader", null);
+            setActiveToken("a.token.value");
+            for (const value of [4, -2, "3", null, 2.5, undefined]) {
+                installFetch([{ with: "rain", unread: value }]);
+                refreshUnreadMail();
+                await settle();
+                assert.equal(getUnreadMail(), 4);
+            }
+        } finally {
+            restore();
+        }
+    });
 });

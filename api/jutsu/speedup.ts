@@ -8,8 +8,8 @@ import { masteryBonus, masteryHasCapstone } from '../_profession-mastery.js';
 import { kv } from '../_storage.js';
 import { weekEndsAt, weekKey } from '../missions/_weekly-board.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
-import { saveUnchangedSince } from '../save/_save-unchanged.js';
-import { randomUUID } from 'node:crypto';
+import { claimTimedBenefit } from '../save/_timed-claim.js';
+import { isPlayerSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY } from '../save/_projected-write.js';
 import { recordEconomyTxn } from '../_economy.js';
 
 // Honor Seal training speedup. Each Seal reduces the active jutsu lesson's
@@ -49,7 +49,7 @@ type Reply = { status: number; body: Record<string, unknown> };
  * button, so an ordinary −5 min click never burns it), for 0 Seals. The week
  * is the weekly mission board's (resets Monday 00:00 UTC). Usage is a dated key
  * outside the save — the same shape as the other per-period counters — so no
- * client autosave can reset it; it is claimed NX under the save lock.
+ * client autosave can reset it. The benefit is spent with the lesson.
  */
 const LOGISTICIAN_ID = 'logistician';
 const LOGISTICIAN_KEY_TTL_SEC = 8 * 24 * 60 * 60;
@@ -59,12 +59,6 @@ export const logisticianKey = (playerName: string, now: number) => `logistician-
 
 function ownsLogistician(character: Record<string, unknown>): boolean {
     return masteryHasCapstone(character.profession, character.masterySpec, LOGISTICIAN_ID);
-}
-
-/** Hand back a claim only while it is still ours (the token matches). */
-async function releaseFreeClaim(claim: { key: string; token: string } | null): Promise<void> {
-    if (!claim) return;
-    try { await kv.delIfEqual(claim.key, claim.token); } catch { /* the week's key expires on its own */ }
 }
 
 /** GET ?playerName= — does this player have a free Logistician speedup this week? */
@@ -94,15 +88,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'GET') return logisticianStatus(req, res);
     if (req.method !== 'POST') return res.status(405).end();
 
-    let freeClaim: { key: string; token: string } | null = null;
-    let writeOwnsFreeClaim = false;
     try {
         const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
         const playerName = safeName(String(body.playerName ?? ''));
         const useFree = body.free === true;
-        const sealsRequested = Math.floor(Number(body.seals ?? 0));
+        const sealsRequested = Number(body.seals ?? 0);
         if (!playerName) return res.status(400).json({ error: 'Invalid player name.' });
-        if (!useFree && (!Number.isFinite(sealsRequested) || sealsRequested <= 0)) {
+        if (!useFree && (!Number.isSafeInteger(sealsRequested) || sealsRequested <= 0)) {
             return res.status(400).json({ error: 'seals must be a positive integer.' });
         }
         if (!useFree && sealsRequested > MAX_SEALS_PER_CALL) {
@@ -134,9 +126,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await mutatePlayerSave<Reply>(playerName, async ({ record, character: char, saveKey }) => {
             // Verify there's actually an active jutsu lesson that isn't already
             // finished — otherwise the player would lose Seals for nothing.
-            const activeJutsuTraining = record.activeJutsuTraining as { endsAt?: number; jutsuId?: string } | undefined | null;
-            if (!activeJutsuTraining || !activeJutsuTraining.endsAt) {
+            const activeJutsuTraining = record.activeJutsuTraining as { endsAt?: number; jutsuId?: string; serverToken?: string } | undefined | null;
+            if (!activeJutsuTraining || !Number.isSafeInteger(activeJutsuTraining.endsAt)) {
                 return refuse(char, { status: 400, body: { error: 'No active jutsu training to speed up.' } });
+            }
+            // The queue may have advanced, or another tab may have shortened the
+            // same lesson, while a confirmation or request was pending. Compare
+            // the displayed terms before consuming any Seals or the weekly claim.
+            if ((body.serverToken !== undefined && body.serverToken !== (activeJutsuTraining.serverToken ?? ''))
+                || (body.jutsuId !== undefined && body.jutsuId !== activeJutsuTraining.jutsuId)
+                || (body.expectedEndsAt !== undefined && body.expectedEndsAt !== activeJutsuTraining.endsAt)) {
+                return refuse(char, { status: 409, body: { error: 'The lesson changed. Refresh your training before spending again.' } });
             }
             const now = Date.now();
             const remainingMs = Number(activeJutsuTraining.endsAt) - now;
@@ -154,34 +154,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (remainingMs < LOGISTICIAN_MIN_REMAINING_MS) {
                     return refuse(char, { status: 400, body: { error: 'This lesson is nearly done. Save your free weekly speedup for a longer one.' } });
                 }
-                // Claim with a unique token, recorded BEFORE the write: if the write
-                // lands but its reply is lost (throws), the catch below can still
-                // hand back exactly this claim — delete-if-still-ours never touches
-                // another request's claim.
-                const key = logisticianKey(playerName, now);
-                const token = `${now}:${randomUUID()}`;
-                freeClaim = { key, token };
-                const claimed = await kv.set(key, token, { nx: true, ex: LOGISTICIAN_KEY_TTL_SEC });
-                if (!claimed) {
-                    freeClaim = null;
+                const claim = await claimTimedBenefit({ saveKey, record }, logisticianKey(playerName, now), LOGISTICIAN_KEY_TTL_SEC);
+                if (!claim) {
                     return refuse(char, { status: 409, body: { error: 'You already used this week\'s free speedup.', resetsAt: weekEndsAt(now) } });
                 }
-                // From here the claim belongs to the save write below, whose
-                // onConflict / onUnconfirmedWrite decide whether to hand it back.
-                // The catch must not: a write that threw may have landed.
-                const heldClaim = freeClaim;
-                writeOwnsFreeClaim = true;
                 return {
                     ok: true as const,
                     character: char,
-                    // A lost compare-and-set committed nothing: the free speedup is
-                    // unspent. Any other failed write may have landed, so the claim
-                    // goes back only while the stored save still holds the version
-                    // this read; an unreadable or moved save keeps it spent.
-                    onConflict: () => releaseFreeClaim(heldClaim),
-                    onUnconfirmedWrite: async () => {
-                        if (await saveUnchangedSince(saveKey, record)) await releaseFreeClaim(heldClaim);
-                    },
+                    ...claim,
                     recordPatch: { activeJutsuTraining: { ...activeJutsuTraining, endsAt: now } },
                     value: {
                         status: 200,
@@ -189,6 +169,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             ok: true, free: true, sealsRequested: blocksLeft, sealsSpent: 0,
                             minutesReduced: remainingMinutes, honorSealsRemaining: Number(char.honorSeals ?? 0),
                             newEndsAt: now, freeResetsAt: weekEndsAt(now),
+                            activeJutsuTraining: { ...activeJutsuTraining, endsAt: now },
                         },
                     },
                 };
@@ -233,7 +214,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         sealsSpent: cost,
                         minutesReduced,
                         honorSealsRemaining: balance - cost,
-                        newEndsAt,
+                        newEndsAt, activeJutsuTraining: { ...activeJutsuTraining, endsAt: newEndsAt },
                     },
                 },
                 // The Honor Seals the speedup spent (the free weekly one spends none).
@@ -243,19 +224,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             };
         });
         if (!result.ok) {
-            await releaseFreeClaim(freeClaim);
             return res.status(result.status).json({ error: result.error });
         }
-        // Committed: a claimed free speedup is spent for good from here on.
-        freeClaim = null;
         const { status, body: reply } = result.value;
-        return res.status(status).json(status === 200 ? { ...reply, _saveVersion: result._saveVersion } : reply);
+        return res.status(status).json(status === 200 ? { ...reply, character: result.character, _saveVersion: result._saveVersion } : reply);
     } catch (err) {
-        // A free speedup claimed but never handed to the save write (the claim
-        // itself threw) is handed back here. Once the write owns the claim, its
-        // hooks decide: a write that threw may have landed, and handing the
-        // claim back then lets the free speedup be used a second time.
-        if (!writeOwnsFreeClaim) await releaseFreeClaim(freeClaim);
+        if (isPlayerSaveVersionConflict(err)) return res.status(409).json(SAVE_VERSION_CONFLICT_REPLY);
         if (err instanceof LockContendedError) {
             res.setHeader('Retry-After', '1');
             return res.status(503).json({ error: 'Your save is being updated. Retrying is safe.' });

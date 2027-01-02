@@ -71,8 +71,13 @@ test('a pledge needs the invitation, and standing with every faction is kept whe
     const pledged = await call(name, { action: 'pledge', faction: 'sovereigns' });
     assert.equal(pledged.status, 200, JSON.stringify(pledged.body));
     assert.equal(pledged.body.changed, true);
+    const committed = (await kv.get<Json>('save:' + name))!;
+    assert.deepEqual(pledged.body.character, committed.character);
+    assert.equal(pledged.body._saveVersion, committed._saveVersion);
     assert.equal(pledged.body.view.pledge.faction, 'sovereigns');
     const again = await call(name, { action: 'pledge', faction: 'sovereigns' });
+    assert.deepEqual(again.body.character, committed.character);
+    assert.equal(again.body._saveVersion, committed._saveVersion);
     assert.equal(again.body.changed, false, 'the same pledge again changes nothing');
 
     // Within the week a change is refused.

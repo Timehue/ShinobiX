@@ -1,3 +1,5 @@
+import type { Character } from "../types/character";
+import type { GauntletRun } from "./pet-gauntlet";
 import type { PetVisualQualityConfig } from "./pet-visual-quality";
 import { PET_VISUAL_QUALITY_PRESETS } from "./pet-visual-quality";
 
@@ -40,4 +42,22 @@ export function resolveGauntletBoardQuality(
     return pressured && (compact || constrainedMemory)
         ? PET_VISUAL_QUALITY_PRESETS.low
         : requested;
+}
+
+type PremiumHistory = Pick<Character, "petGauntletPremiumDate" | "petGauntletFateClaimed" | "petGauntletBoneClaimed">;
+
+export function gauntletGoodsLimit(character: PremiumHistory, kind: "fateShard" | "boneCharm", sealed: boolean, now = new Date()) {
+    if (!sealed) return "Practice";
+    if (character.petGauntletPremiumDate !== now.toISOString().slice(0, 10)) return null;
+    const claimed = kind === "fateShard" ? character.petGauntletFateClaimed : character.petGauntletBoneClaimed;
+    return claimed === true ? "Claimed today" : null;
+}
+
+export function gauntletResultTitle(run: Pick<GauntletRun, "status" | "roundsCleared" | "maxRounds">) {
+    if (run.status !== "won") return "Run Over";
+    return run.roundsCleared >= run.maxRounds ? "Gauntlet Cleared!" : "Gauntlet Survived";
+}
+/** Keep enough Valor for a recruit, even if a first-time drafter rerolls or visits the bazaar first. */
+export function gauntletRecruitReserve(run: Pick<GauntletRun, "shop" | "roster">): number {
+    return run.roster.length ? 0 : Math.min(...run.shop.map(offer => offer.cost));
 }

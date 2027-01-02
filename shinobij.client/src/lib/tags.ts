@@ -291,6 +291,8 @@ export const opponentAffectingTags = [
     "Recoil",
 ];
 
+const opponentTagSet = new Set(opponentAffectingTags);
+
 // Mirrors the server's `affectsOpponent` (api/pvp/move.ts): a jutsu touches the
 // opponent when it deals damage OR carries an opponent-affecting tag. The PvP
 // battle screen uses this to decide auto-cast (self) vs arm-then-click-opponent,
@@ -301,8 +303,7 @@ export function pvpAffectsOpponent(jutsu: {
     tags?: ReadonlyArray<{ name?: string }>;
 }): boolean {
     if ((jutsu.effectPower ?? 0) > 0) return true;
-    const set = new Set(opponentAffectingTags);
-    return (jutsu.tags ?? []).some((tag) => set.has(normalizeTagName(tag.name ?? "")));
+    return (jutsu.tags ?? []).some((tag) => opponentTagSet.has(normalizeTagName(tag.name ?? "")));
 }
 
 const fixedEffectPowerTags = [...binaryTags, "Push", "Pull"];

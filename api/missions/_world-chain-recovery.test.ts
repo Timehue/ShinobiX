@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyWorldAiFightSettlement, clearCompletedWorldAiPendingChain } from './_world-ai-fight.js';
+import { applyWorldAiFightSettlement, clearCompletedWorldAiPendingChain, worldContextWinProofCount } from './_world-ai-fight.js';
 import { mergePreservingImages } from '../_utils.js';
 import type { WorldAiFightContext } from '../../shared/world-ai-fight.js';
 
@@ -55,4 +55,30 @@ test('completed hunt pack requires all three exact stage proofs', () => {
     const proofSet = wins.slice(0, 3).map(w => ({ ...w, kind: 'hunt-pack', sourceId: 'hunt-wild-boar' }));
     const before = { worldAiPendingChain: pack, worldAiChainWins: proofSet };
     assert.deepEqual(clearCompletedWorldAiPendingChain(before), { ...before, worldAiPendingChain: null });
+});
+
+test('a gap in a saved win history does not prevent the next victory from settling exactly once', () => {
+    const before = { robberStreak: 5, worldAiPendingChain: pending, worldAiChainWins: [null, ...wins.slice(0, 3)] };
+    const first = applyWorldAiFightSettlement(before, context, 'win', 'proof_3');
+    const replay = applyWorldAiFightSettlement(first, context, 'win', 'proof_3');
+    assert.equal(first.worldAiPendingChain, null);
+    assert.deepEqual(replay.worldAiChainWins, first.worldAiChainWins);
+    assert.equal((first.worldAiChainWins as unknown[]).filter(Boolean).length, 4);
+});
+
+test('quest and story wave counts require distinct proofs for the correct stage and seal', () => {
+    for (const kind of ['questbook-boss', 'story-reckoning'] as const) {
+        const expected = { kind, sourceId: 'hollow-road', stage: 0, sealVersion: 'hollow-road:0:0:35' };
+        const one = { ...expected, proofId: 'road-boss-1' };
+        const rows = [
+            null, one, { ...one }, { ...one, stage: null, proofId: 'missing-stage' },
+            { ...one, sealVersion: 'expired', proofId: 'old-seal' },
+            { ...one, proofId: '   ' }, { ...one, sourceId: 'elsewhere', proofId: 'wrong-place' },
+        ];
+        assert.equal(worldContextWinProofCount({ worldAiContextWins: rows }, expected), 1);
+        const next = applyWorldAiFightSettlement({ worldAiContextWins: rows }, {
+            ...expected, sector: 60, displayName: 'Road Warden',
+        }, 'win', 'road-boss-2');
+        assert.equal(worldContextWinProofCount(next, expected), 2);
+    }
 });

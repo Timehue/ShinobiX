@@ -1,3 +1,5 @@
+import { playerSlug } from "./utils";
+import { readPlayerPetReplay } from "./war-pet-replay";
 import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract";
 
 /*
@@ -13,9 +15,9 @@ import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract
  * participants call this and must never be told different things about who won.
  */
 
-export type RankedPetWatch = { script: ShowdownReplayScript; winnerName: string };
+export type RankedPetWatch = { script: ShowdownReplayScript; winnerName: string; outcome: "win" | "loss" };
 
-export async function fetchRankedPetDuel(matchToken: string): Promise<RankedPetWatch | null> {
+export async function fetchRankedPetDuel(matchToken: string, player: string, opponent: string): Promise<RankedPetWatch | null> {
     try {
         const r = await fetch("/api/pet/ranked-watch", {
             method: "POST",
@@ -24,9 +26,13 @@ export async function fetchRankedPetDuel(matchToken: string): Promise<RankedPetW
             signal: AbortSignal.timeout(12_000),
         });
         if (!r.ok) return null;
-        const data = await r.json().catch(() => null) as Partial<RankedPetWatch> | null;
-        if (!data?.script || typeof data.winnerName !== "string") return null;
-        return { script: data.script, winnerName: data.winnerName };
+        const data = await r.json().catch(() => null) as { ok?: boolean; winnerName?: unknown; script?: unknown } | null;
+        if (data?.ok !== true || typeof data.winnerName !== "string") return null;
+        const me = playerSlug(player), foe = playerSlug(opponent), winner = playerSlug(data.winnerName);
+        if (!me || !foe || me === foe || (winner !== me && winner !== foe)) return null;
+        const outcome = winner === me ? "win" : "loss";
+        const script = readPlayerPetReplay(data.script, foe, outcome);
+        return script ? { script, winnerName: data.winnerName, outcome } : null;
     } catch {
         return null;
     }

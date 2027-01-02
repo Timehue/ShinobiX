@@ -85,6 +85,32 @@ test('an offering debits once and credits the shrine ledger once', async () => {
     assert.deepEqual((await ledger()).topWeek, [{ name: PLAYER, amount: 1_000 }]);
 });
 
+test('a damaged success retries the same offering through the client even after the last ryo was spent', async t => {
+    const { offerAtShrine, hasPendingShrineOffering } = await import('../../shinobij.client/src/lib/sector-traces.js');
+    const requests: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        requests.push(body.requestId);
+        const result = await call(body);
+        assert.equal(result.statusCode, 200);
+        return Response.json(requests.length === 1 ? { ok: true } : result.body);
+    });
+    const args = [PLAYER, SHRINE, 1_000] as const;
+    await kv.set(`save:${PLAYER}`, { _saveVersion: 1, character: { name: PLAYER, ryo: 1000 } });
+    assert.equal((await offerAtShrine(...args)).ok, false);
+    assert.equal(await ryo(), 0);
+    assert.equal(hasPendingShrineOffering(...args), true);
+    const result = await offerAtShrine(...args);
+    assert.ok(result.ok);
+    assert.equal(result.ryo, 0);
+    assert.equal(result._saveVersion, 2);
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0], requests[1]);
+    assert.equal(hasPendingShrineOffering(...args), false);
+    assert.equal((await ledger()).total, 1000);
+    assert.equal(await ryo(), 0);
+});
+
 test('a retry after a lost response returns the original result and charges nothing', async () => {
     const first = await call({ amount: 1_000, requestId: 'shrine-lost-response-01' });
     assert.equal(first.statusCode, 200);

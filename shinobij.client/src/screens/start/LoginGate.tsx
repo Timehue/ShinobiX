@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { rememberedShinobi } from "../../lib/player-accounts";
 import { loadPublicCapabilities } from "../../lib/live-capabilities";
 import { useLiveCapabilities } from "../../lib/live-capabilities-context";
@@ -107,7 +107,29 @@ export function LoginGate({
     // the player made, so it belongs in the list — but it is the impermanent
     // one, and saying so here is the last chance to mention that before they
     // commit more time to it.
-    const [remembered] = useState(rememberedShinobi);
+    const [remembered, setRemembered] = useState(rememberedShinobi);
+    const [selection, setSelection] = useState("");
+    const selectionId = useRef(0);
+    const busy = Boolean(status || selection);
+
+    // A different remembered character can supersede this one. Only the
+    // latest attempt can re-enable the rest of the sign-in form.
+    async function resume(name: string) {
+        if (status || selection === name) return;
+        const id = ++selectionId.current;
+        setError("");
+        setSelection(name);
+        try {
+            await onContinueAs(name);
+        } catch {
+            if (selectionId.current === id) setError("Could not open your save. Please try again.");
+        } finally {
+            if (selectionId.current === id) {
+                setRemembered(rememberedShinobi());
+                setSelection("");
+            }
+        }
+    }
 
     // Ask the server which doors are actually open rather than rendering a
     // button whose only possible answer is a 503. This only warms a cold store
@@ -132,18 +154,27 @@ export function LoginGate({
         return raw.trim().toLowerCase().replace(/\s+/g, "") === "admin2";
     }
 
+    async function enter(name: string, password: string) {
+        if (busy) return;
+        setStatus("Entering…");
+        try {
+            await onLogin(name, password);
+        } catch {
+            setError("Could not open your save. Please try again.");
+        } finally {
+            setRemembered(rememberedShinobi());
+            setStatus("");
+        }
+    }
+
     async function submitLogin() {
+        if (busy) return;
         setError("");
         if (loginName.trim().length < 2) { setError("Enter your shinobi name."); return; }
         if (!loginPassword) { setError("Enter your password."); return; }
         if (isAdminTwo(loginName)) { onAdmin(loginPassword); return; }
 
-        setStatus("Entering…");
-        try {
-            await onLogin(loginName.trim(), loginPassword);
-        } finally {
-            setStatus("");
-        }
+        await enter(loginName.trim(), loginPassword);
     }
 
     async function beginGoogle() {
@@ -164,7 +195,10 @@ export function LoginGate({
                     onCancel={() => setRecovering(false)}
                     onRecovered={(name, password) => {
                         setRecovering(false);
-                        return onLogin(name, password);
+                        setLoginName(name);
+                        setLoginPassword("");
+                        setShowPasswordForm(true);
+                        return enter(name, password);
                     }}
                 />
             </div>
@@ -188,6 +222,7 @@ export function LoginGate({
             {notice && <p className="start-hint landing-auth-notice">{notice}</p>}
             {error && <p className="start-hint gate-error" role="alert">{error}</p>}
 
+            {selection && <p role="status" className="start-hint">Loading your character…</p>}
             <div className="landing-auth-body">
                 {remembered.length > 0 && (
                     <div className="gate-remembered">
@@ -201,8 +236,8 @@ export function LoginGate({
                                 // action out for screen readers, since a bare
                                 // name gives no clue what pressing it does.
                                 aria-label={`Continue as ${accountName || name}${guest ? " (guest character)" : ""}`}
-                                disabled={Boolean(status)}
-                                onClick={() => { setError(""); void onContinueAs(name); }}
+                                disabled={Boolean(status) || selection === name}
+                                onClick={() => void resume(name)}
                             >
                                 {/* The player's initial, not a shared icon. Three
                                     identical crests read as an unfinished list;
@@ -226,7 +261,7 @@ export function LoginGate({
                                 type="button"
                                 className="gate-google-btn"
                                 onClick={() => void beginGoogle()}
-                                disabled={Boolean(status)}
+                                disabled={busy}
                             >
                                 <GoogleMark />
                                 <span>Sign in with Google</span>
@@ -237,7 +272,7 @@ export function LoginGate({
                                 type="button"
                                 className="gate-guest-btn"
                                 onClick={() => { setError(""); onPlayAsGuest(); }}
-                                disabled={Boolean(status)}
+                                disabled={busy}
                             >
                                 Play as a guest
                             </button>
@@ -257,7 +292,7 @@ export function LoginGate({
                     <button
                         type="button"
                         className="landing-auth-secondary gate-password-toggle"
-                        onClick={() => setShowPasswordForm(true)}
+                        disabled={busy} onClick={() => setShowPasswordForm(true)}
                     >
                         Use a name and password
                     </button>
@@ -271,6 +306,7 @@ export function LoginGate({
                             <input
                                 className="start-input"
                                 value={loginName}
+                                readOnly={busy}
                                 onChange={(e) => setLoginName(e.target.value)}
                                 placeholder="Enter existing shinobi name"
                                 autoComplete="username"
@@ -287,6 +323,7 @@ export function LoginGate({
                                     className="start-input has-toggle"
                                     type={showLoginPw ? "text" : "password"}
                                     value={loginPassword}
+                                    readOnly={busy}
                                     onChange={(e) => setLoginPassword(e.target.value)}
                                     onKeyDown={(e) => e.key === "Enter" && void submitLogin()}
                                     placeholder="Enter your password"
@@ -307,14 +344,14 @@ export function LoginGate({
                         <button
                             className="start-primary-btn landing-login-primary"
                             onClick={() => void submitLogin()}
-                            disabled={Boolean(status)}
+                            disabled={busy}
                         >
                             {status || "Enter village"}
                         </button>
                     </div>
                 )}
 
-                <button type="button" className="landing-auth-secondary" onClick={onCreateAccount}>
+                <button type="button" className="landing-auth-secondary" disabled={busy} onClick={onCreateAccount}>
                     Create a new shinobi
                 </button>
 
@@ -326,6 +363,7 @@ export function LoginGate({
                 <button
                     type="button"
                     className="landing-auth-secondary gate-recovery-toggle"
+                    disabled={busy}
                     onClick={() => { setError(""); setRecovering(true); }}
                 >
                     Forgotten your password?

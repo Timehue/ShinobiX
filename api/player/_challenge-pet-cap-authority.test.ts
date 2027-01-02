@@ -289,3 +289,97 @@ test('Warfront challenge authority rejects retired 2v2 invitations', async () =>
     assert.equal(sent.statusCode, 400);
     assert.match(String(sent.body?.error), /exactly four pets/i);
 });
+
+
+test('a Warfront acceptance retry keeps the original teams, stats, order and plans for both seats', async () => {
+    const fromName = 'frostpine', toName = 'mistriver', id = 'warfront-retry-team';
+    const host = await seedPlayer(fromName);
+    const guests = await seedPlayer(toName);
+    const plan = { buyPolicy: 'balanced', stance: 'jungle', doctrine: 'warden-pact' };
+    const sent = await post(fromName, { targetName: toName, challenge: {
+        id, fromName, toName, mode: 'clanWarPet', arenaMatch: true, arenaSize: 4,
+        challengerTeamIds: host.slice(0, 4).map(p => p.id), challengerWarfrontPlan: plan,
+    } }, '127.0.0.81');
+    assert.equal(sent.statusCode, 200);
+    const accept = (responderTeam: typeof guests, stance = 'turtle') => post(toName, { targetName: fromName, challenge: {
+        id, fromName: toName, toName: fromName, accepted: true,
+        responderTeam, responderWarfrontPlan: { ...plan, stance },
+    } }, '127.0.0.82');
+    const inbox = async () => (await kv.get<Record<string, unknown>[]>(`challenges:${fromName}`))?.filter(n => n.id === id);
+    const original = guests.slice(0, 4).reverse();
+    const first = await accept(original.map(p => ({ ...p, attack: 99999 })));
+    assert.equal(first.statusCode, 200);
+    const match = first.body?.warfrontMatch as { red: typeof guests };
+    assert.deepEqual(match.red, original, 'stats come from the live server roster');
+    const receipt = await inbox();
+    assert.equal(receipt?.length, 1);
+    await kv.set(`save:${fromName}`, { _saveVersion: 2, character: {
+        name: fromName, level: 54, activePetId: host[0].id, pets: host.map(p => ({ ...p, hp: p.hp + 50 })),
+    } });
+    const second = await accept(guests.slice(1, 5), 'balanced');
+    assert.equal(second.statusCode, 200);
+    assert.equal(second.body?.replay, true);
+    assert.deepEqual(second.body?.warfrontMatch, first.body?.warfrontMatch);
+    assert.deepEqual(await inbox(), receipt);
+    await kv.set(`save:${toName}`, { _saveVersion: 3, character: { name: toName, level: 54, pets: [] } });
+    const recovery = await accept(original);
+    assert.equal(recovery.statusCode, 200);
+    assert.deepEqual(recovery.body?.warfrontMatch, first.body?.warfrontMatch);
+    assert.deepEqual(await inbox(), receipt);
+});
+
+test('only an eligible quartet can send a new Warfront challenge', async () => {
+    const fromName = 'flameoak', toName = 'riverlotus';
+    const host = await seedPlayer(fromName);
+    await seedPlayer(toName);
+    const ids = host.map(p => p.id);
+    const challenges = [ids.slice(0, 3), ids.slice(0, 5), [ids[1], ...ids.slice(0, 3)], [...ids.slice(0, 3), ids[5]]];
+    for (const [index, challengerTeamIds] of challenges.entries()) {
+        const id = `warfront-invalid-band-${index}`;
+        const reply = await post(fromName, { targetName: toName, challenge: {
+            id, fromName, toName, mode: 'clanWarPet', arenaMatch: true, arenaSize: 4,
+            challengerTeamIds, challengerWarfrontPlan: { buyPolicy: 'balanced', stance: 'jungle', doctrine: 'warden-pact' },
+        } }, '127.0.0.83');
+        assert.equal(reply.statusCode, 400);
+        assert.equal(await kv.get(`challenges:record:${id}`), null);
+    }
+    assert.equal(await kv.get(`challenges:${toName}`), null);
+});
+
+
+test('two simultaneous Warfront responses recover the same confirmed band and plan', async () => {
+    const fromName = 'birchglen', toName = 'maplerain', id = 'warfront-crossed-replies';
+    const host = await seedPlayer(fromName);
+    const guests = await seedPlayer(toName);
+    const plan = { buyPolicy: 'defense', stance: 'jungle', doctrine: 'vanguard' };
+    const sent = await post(fromName, { targetName: toName, challenge: {
+        id, fromName, toName, mode: 'clanWarPet', arenaMatch: true, arenaSize: 4,
+        challengerTeamIds: host.slice(0, 4).map(p => p.id), challengerWarfrontPlan: plan,
+    } }, '127.0.0.84');
+    assert.equal(sent.statusCode, 200);
+    const accept = (team: typeof guests, stance: string) => post(toName, { targetName: fromName, challenge: {
+        id, fromName: toName, toName: fromName, accepted: true, responderTeam: team,
+        responderWarfrontPlan: { ...plan, stance },
+    } }, '127.0.0.85');
+    assert.equal((await accept(guests.slice(0, 5), 'jungle')).statusCode, 409);
+    const a = guests.slice(0, 4), b = guests.slice(1, 5);
+    const replies = await Promise.all([accept(a, 'siege'), accept(b, 'balanced')]);
+    assert.deepEqual(replies.map(r => r.statusCode), [200, 200]);
+    const [first, retry] = replies.sort((l, r) => Number(l.body?.replay) - Number(r.body?.replay));
+    assert.equal(first.body?.replay, false);
+    assert.equal(retry.body?.replay, true);
+    assert.deepEqual(first.body?.warfrontMatch, retry.body?.warfrontMatch);
+    const match = first.body?.warfrontMatch as { red: typeof guests; plans: { red: typeof plan } };
+    const chosen = match.plans.red.stance;
+    assert.ok(chosen === 'siege' || chosen === 'balanced');
+    assert.deepEqual(match.red, chosen === 'siege' ? a : b);
+    const inbox = await kv.get<Record<string, unknown>[]>(`challenges:${fromName}`);
+    assert.equal(inbox?.length, 1);
+    assert.deepEqual(inbox?.[0].responderTeam, match.red);
+    assert.deepEqual(inbox?.[0].responderWarfrontPlan, match.plans.red);
+    const foreign = await post('bystander', { targetName: fromName, challenge: {
+        id, fromName: toName, toName: fromName, accepted: true,
+    } }, '127.0.0.86');
+    assert.equal(foreign.statusCode, 403);
+    assert.equal(foreign.body?.warfrontMatch, undefined);
+});

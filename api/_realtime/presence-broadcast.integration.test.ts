@@ -10,6 +10,15 @@ import { setTimeout as delay } from 'node:timers/promises';
 // frame and an older client as the legacy per-player `presence:update`.
 
 type Json = Record<string, unknown>;
+// A delayed event loop may run both the batch timer and a test timer before
+// it reads the resulting socket traffic. Keep the observation window, then
+// allow the clients to consume those frames before comparing the exact lists.
+async function observeDelivery(windowMs: number, received: () => boolean) {
+    await delay(windowMs);
+    const until = Date.now() + 3_000;
+    while (!received() && Date.now() < until) await delay(10);
+}
+
 const MOVER = 'batchmover';
 const WATCHER = 'batchwatcher';
 const LEGACY = 'batchlegacy';
@@ -65,7 +74,8 @@ test('HP ticks stay quiet; visible changes arrive batched (current) or per playe
     const mover = await connect(MOVER, true);
     await connect(WATCHER, true);
     await connect(LEGACY, false);
-    await delay(700);
+    await observeDelivery(700, () => events[WATCHER].some(([event, payload]) =>
+        event === 'presence:updates' && (payload.players as Json[]).some(p => p.name === LEGACY)));
     // Arrivals ride the batch too (a join and an update are both an upsert).
     const arrivals = events[WATCHER].filter(([event]) => event === 'presence:updates')
         .flatMap(([, payload]) => (payload.players as Json[]).map((p) => p.name));
@@ -81,7 +91,8 @@ test('HP ticks stay quiet; visible changes arrive batched (current) or per playe
 
     // A level-up is visible, so it goes out on the next flush.
     mover.emit('presence', { sector: 21, displayName: MOVER, character: { name: MOVER, level: 8, hp: 63, maxHp: 100 } });
-    await delay(1_000);
+    await observeDelivery(1_000, () => events[WATCHER].some(([event]) => event === 'presence:updates')
+        && events[LEGACY].some(([event]) => event === 'presence:update'));
     const batched = events[WATCHER].filter(([event]) => event.startsWith('presence:'));
     assert.deepEqual(batched.map(([event]) => event), ['presence:updates']);
     const players = batched[0][1].players as Json[];
@@ -117,35 +128,31 @@ test('a fight host\'s flag flip and a socket-less trip reach a live client', { t
     const events: Array<[string, Json]> = [];
     watcher.onAny((event: string, payload: Json) => events.push([event, payload]));
     await new Promise<void>((done, fail) => { watcher.once('connect', done); watcher.once('connect_error', fail); watcher.connect(); });
-    const placed = new Promise<void>((done) => watcher.once('presence:sector', () => done()));
-    watcher.emit('presence', { sector: 21, displayName: WATCHER, character: { name: WATCHER, level: 7 } });
-    await placed;
-
-    // A peer in sector 21 with no socket at all (the HTTP heartbeat's world).
+    // The peer has no socket. A raw store write does not send the HTTP
+    // heartbeat's announcement, so check the peer in the joining snapshot.
     onlineStore.upsert({ name: MOVER, sector: 21, character: { name: MOVER, level: 7 } });
-    await delay(700);
-    // Drain any delayed join/update frame before observing the battle-specific
-    // change below. Under a busy CI runner, the batch timer can run later than
-    // the delay above and otherwise coalesce a watcher refresh into this frame.
-    const { flushPresenceUpdates } = await import('./presence-broadcast.js');
-    flushPresenceUpdates();
-    await delay(50);
+    const placed = new Promise<{ players: Json[] }>(done => watcher.once('presence:sector', done));
+    watcher.emit('presence', { sector: 21, displayName: WATCHER, character: { name: WATCHER, level: 7 } });
+    assert.ok((await placed).players.some(p => p.name === MOVER), 'the peer is visible before the battle starts');
+    const updates = () => events.filter(([event]) => event === 'presence:updates').flatMap(([, p]) => p.players as Json[]);
+    await observeDelivery(700, () => updates().some(p => p.name === WATCHER));
+    assert.ok(updates().some(p => p.name === WATCHER), 'the initial arrival batch has drained');
     events.length = 0;
 
     noteBattleStarted(MOVER);
-    await delay(800);
-    const started = events.filter(([event]) => event === 'presence:updates').flatMap(([, p]) => p.players as Json[]);
+    await observeDelivery(800, () => updates().some(p => p.inBattle === true));
+    const started = updates();
     assert.deepEqual(started.map((p) => [p.name, p.inBattle]), [[MOVER, true]], 'peers see the fight start');
     noteBattleEnded(MOVER);
-    await delay(800);
-    const ended = events.filter(([event]) => event === 'presence:updates').flatMap(([, p]) => p.players as Json[]);
+    await observeDelivery(800, () => updates().some(p => p.inBattle === false));
+    const ended = updates();
     assert.deepEqual(ended.map((p) => [p.name, p.inBattle]), [[MOVER, true], [MOVER, false]], 'and the fight end');
 
     events.length = 0;
     assert.ok(onlineStore.startTravel(MOVER, 22, Date.now() + 50));
     await delay(80);
     assert.equal(onlineStore.get(MOVER)?.sector, 22, 'the trip settles on a plain read');
-    await delay(200);
+    await observeDelivery(200, () => events.some(([event]) => event === 'presence:leave'));
     const leaves = events.filter(([event]) => event === 'presence:leave').flatMap(([, p]) => p.names as string[]);
     assert.deepEqual(leaves, [MOVER], 'the origin hears the departure');
     onlineStore.remove(MOVER);

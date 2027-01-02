@@ -3,6 +3,7 @@ import { enforceRateLimit } from '../_ratelimit.js';
 import { kv } from '../_storage.js';
 import { catacombsCaller } from '../catacombs/_http.js';
 import { coastFactionView, pledgeCoastFaction } from './_faction.js';
+import { coastJobDay } from '../../shared/coast-faction-jobs.js';
 import { claimCoastJob, readCoastJobs, takeCoastJob } from './_faction-jobs.js';
 import { buyCoastBrokerGood, listCoastBrokers } from './_broker-shop.js';
 import { readCoastBanner, setCoastBanner } from './_banner.js';
@@ -17,12 +18,13 @@ import { cleanCoastPledge } from '../../shared/coast-factions.js';
  *
  *   state                 -> { ok, view, banner }  standing, ranks and invitations for all five, the pledge, the clan banner
  *   banner  { faction|null } -> { ok, changed, banner }  founder or leader sets the clan's coast banner
- *   pledge  { faction }   -> { ok, changed, view }
+ *   pledge  { faction }   -> { ok, changed, view, character, _saveVersion }
  *   jobs                  -> { ok, jobs }  today's faction job board and what the player took
- *   take-job  { job }     -> { ok, jobs }
- *   claim-job { job }     -> { ok, paid, jobs }
+ *   take-job  { job, day? }  -> { ok, jobs }
+ *   claim-job { job, day? }  -> { ok, paid, jobs, character, _saveVersion }
  *   brokers               -> { ok, brokers }  this week's goods at all five brokers
  *   buy { good, requestId } -> { ok, bought, remaining, tideCoins, character, _saveVersion, brokers }
+ *   check-buy, check-bracket-pick { good, requestId } -> a matching receipt only, with no new charge or grant
  *   whistle               -> { ok, whistle }  the coast hunting table, whistles held and the marked trail
  *   blow-whistle { region, requestId } -> { ok, whistle, character, _saveVersion }  the Wild Ascendants' Tracked Whistle (api/coast/_whistle.ts)
  *   bracket-pick { good, requestId } -> { ok, itemId, count, character, _saveVersion, brokers }  a free coast bracket pick (api/coast/_bracket-prize.ts)
@@ -61,31 +63,44 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (action === 'pledge') {
             const result = await pledgeCoastFaction(slug, input.faction);
             if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code });
-            const save = await kv.get<Record<string, unknown>>(`save:${slug}`);
-            return res.status(200).json({ ok: true, changed: result.changed, view: coastFactionView(save) });
+            return res.status(200).json({ ok: true, changed: result.changed, view: result.view,
+                character: result.character, _saveVersion: result._saveVersion });
         }
         if (action === 'jobs') return res.status(200).json({ ok: true, jobs: await readCoastJobs(slug) });
+        const now = Date.now();
+        if ((action === 'take-job' || action === 'claim-job') && input.day !== undefined && input.day !== coastJobDay(now)) {
+            return res.status(409).json({ error: 'The job board changed. Check today’s jobs.', errorCode: 'board-changed',
+                jobs: await readCoastJobs(slug, now) });
+        }
         if (action === 'take-job') {
-            const result = await takeCoastJob(slug, input.job);
+            const result = await takeCoastJob(slug, input.job, now);
             if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code });
             return res.status(200).json({ ok: true, jobs: result.view });
         }
         if (action === 'claim-job') {
-            const result = await claimCoastJob(slug, input.job);
+            const result = await claimCoastJob(slug, input.job, now);
+            if (!result.ok && result.code === 'claimed') {
+                // The first reply might have been lost after the hand-in.
+                const save = await kv.get<{ character?: unknown; _saveVersion?: number }>(`save:${slug}`);
+                return res.status(result.status).json({ error: result.error, errorCode: result.code, jobs: await readCoastJobs(slug, now),
+                    character: save?.character, _saveVersion: save?._saveVersion });
+            }
             if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code });
-            return res.status(200).json({ ok: true, paid: result.paid, jobs: result.view });
+            return res.status(200).json({ ok: true, paid: result.paid, jobs: result.view,
+                character: result.character, _saveVersion: result._saveVersion });
         }
         if (action === 'brokers') {
             const brokers = await listCoastBrokers(slug);
             if (!brokers) return res.status(404).json({ error: 'Your save could not be read.', errorCode: 'save-missing' });
             return res.status(200).json({ ok: true, brokers, bracket: await bracketView(slug) });
         }
-        if (action === 'buy') {
+        if (action === 'buy' || action === 'check-buy') {
             const requestId = String(input.requestId ?? '');
             if (!/^[A-Za-z0-9_-]{8,96}$/.test(requestId)) return res.status(400).json({ error: 'That purchase could not be read. Try again.', errorCode: 'invalid-request' });
-            const result = await buyCoastBrokerGood({ slug, goodId: input.good, requestId });
+            const result = await buyCoastBrokerGood({ slug, goodId: input.good, requestId, checkOnly: action === 'check-buy' });
             if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.errorCode });
-            return res.status(200).json({ ok: true, ...(result.drawn ? { drawn: { ...result.drawn, name: ITEM_CATALOG[result.drawn.itemId]?.name ?? result.drawn.itemId } } : {}), bought: result.bought, remaining: result.remaining, tideCoins: result.tideCoins, replayed: result.replayed,
+            return res.status(200).json({ ok: true, requestId, order: 'buy', goodId: result.good.id,
+                ...(result.drawn ? { drawn: { ...result.drawn, name: ITEM_CATALOG[result.drawn.itemId]?.name ?? result.drawn.itemId } } : {}), bought: result.bought, remaining: result.remaining, tideCoins: result.tideCoins, replayed: result.replayed,
                 character: result.character, _saveVersion: result._saveVersion, brokers: await listCoastBrokers(slug) });
         }
         if (action === 'warlord') return res.status(200).json({ ok: true, warlord: await coastWarlordView(slug) });
@@ -101,12 +116,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             return res.status(200).json({ ok: true, replayed: result.replayed, whistle: await coastWhistleView(slug),
                 ...(result.character ? { character: result.character, _saveVersion: result._saveVersion } : {}) });
         }
-        if (action === 'bracket-pick') {
+        if (action === 'bracket-pick' || action === 'check-bracket-pick') {
             const requestId = String(input.requestId ?? '');
             if (!/^[A-Za-z0-9_-]{8,96}$/.test(requestId)) return res.status(400).json({ error: 'Missing request id.', errorCode: 'invalid-request' });
-            const result = await claimCoastBracketPick({ slug, goodId: input.good, requestId });
+            const result = await claimCoastBracketPick({ slug, goodId: input.good, requestId, checkOnly: action === 'check-bracket-pick' });
             if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code });
-            return res.status(200).json({ ok: true, replayed: result.replayed, itemId: result.itemId, name: ITEM_CATALOG[result.itemId]?.name ?? result.itemId, count: result.count,
+            return res.status(200).json({ ok: true, requestId, order: 'bracket-pick', goodId: input.good,
+                replayed: result.replayed, itemId: result.itemId, name: ITEM_CATALOG[result.itemId]?.name ?? result.itemId, count: result.count,
                 character: result.character, _saveVersion: result._saveVersion, brokers: await listCoastBrokers(slug), bracket: await bracketView(slug) });
         }
         if (action === 'bracket-restock') {

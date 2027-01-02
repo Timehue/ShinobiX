@@ -9,10 +9,8 @@
  * line stamped with how long ago it happened.
  *
  * It mounts ITSELF into <body> on its own React root — deliberately. The
- * heartbeat calls lib/offline-notices.applyOfflineNotices from a lazy import,
- * and App.tsx has one line of headroom left in its size ratchet, so there is no
- * room there for a host component + its state. Nothing here needs app context:
- * it is a read-only dialog with one dismiss.
+ * heartbeat loads the digest on demand. The dialog needs no shared UI state.
+ * Its session signal closes it even if the player never clicks Dismiss.
  *
  * Styling reuses the vetted .game-alert-backdrop / .game-alert-card chrome
  * (z-index above every fixed rail, portal-safe) plus the .away-* rules in
@@ -24,6 +22,7 @@
 // co-locates gameConfirm with its host.
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
 import { useBodyScrollLock } from "../lib/useBodyScrollLock";
 import type { OfflineNoticeDigest } from "../lib/offline-notices";
 import { GameArtIcon, type GameArtIconKind } from "./GameArtIcon";
@@ -56,7 +55,9 @@ export function OfflineNoticeDigestCard({ digest, onClose }: { digest: OfflineNo
         window.addEventListener("keydown", onKey);
         return () => {
             window.removeEventListener("keydown", onKey);
-            requestAnimationFrame(() => { if (restore?.isConnected) restore.focus(); });
+            requestAnimationFrame(() => {
+                if (restore?.isConnected && document.activeElement === document.body) restore.focus();
+            });
         };
     }, [onClose]);
 
@@ -103,35 +104,29 @@ export function OfflineNoticeDigestCard({ digest, onClose }: { digest: OfflineNo
     );
 }
 
-let openContainer: HTMLDivElement | null = null;
-let openRoot: { unmount: () => void } | null = null;
+let dismissOpenDigest: (() => void) | undefined;
 
-/** Mount the digest on its own root in <body>; a second call replaces the first. */
-export function showOfflineNoticeDigest(digest: OfflineNoticeDigest): void {
-    if (typeof document === "undefined" || digest.entries.length === 0) return;
-    void import("react-dom/client").then(({ createRoot }) => {
-        closeOfflineNoticeDigest();
-        const container = document.createElement("div");
-        container.className = "away-digest-root";
-        document.body.appendChild(container);
-        const root = createRoot(container);
-        openContainer = container;
-        openRoot = root;
-        root.render(<OfflineNoticeDigestCard digest={digest} onClose={closeOfflineNoticeDigest} />);
-    });
+/** Mount one digest. A late click on the previous card cannot dismiss its successor. */
+export function showOfflineNoticeDigest(digest: OfflineNoticeDigest, signal?: AbortSignal): void {
+    if (typeof document === "undefined" || !digest.entries.length || signal?.aborted) return;
+    closeOfflineNoticeDigest();
+    const container = document.createElement("div");
+    container.className = "away-digest-root";
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const dismiss = () => {
+        if (dismissOpenDigest !== dismiss) return;
+        dismissOpenDigest = undefined;
+        signal?.removeEventListener("abort", dismiss);
+        container.remove();
+        // Unmount after any React commit currently in progress.
+        setTimeout(() => root.unmount(), 0);
+    };
+    dismissOpenDigest = dismiss;
+    signal?.addEventListener("abort", dismiss, { once: true });
+    root.render(<OfflineNoticeDigestCard digest={digest} onClose={dismiss} />);
 }
 
-/** Tear the digest down. Safe to call when nothing is open. */
 export function closeOfflineNoticeDigest(): void {
-    const root = openRoot;
-    const container = openContainer;
-    openRoot = null;
-    openContainer = null;
-    if (!root) return;
-    // Unmount off the current React commit — calling unmount() from inside the
-    // root's own click handler would tear the tree down mid-render.
-    setTimeout(() => {
-        root.unmount();
-        container?.remove();
-    }, 0);
+    dismissOpenDigest?.();
 }

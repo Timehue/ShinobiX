@@ -2,13 +2,14 @@ import test from "node:test";
 import { strict as assert } from "node:assert";
 import {
     actionCategory,
+    battleLogParticipants,
     actionLabel,
     isBattleHistorySummary,
     isDurableActionReceipt,
     BASIC_CATEGORIES,
     type DurableActionReceipt,
 } from "../types/battle-log";
-import { mergeOlderEntries } from "./pvp-combat-log-api";
+import { fetchBattleHistory, fetchBattleLog, isAbort, mergeOlderEntries } from "./pvp-combat-log-api";
 import { mergeBattleHistory, legacyBattleId } from "./battle-history-merge";
 import { groupEntriesByRound, defaultOpenRounds } from "../components/DurableBattleRoundLog";
 import type { BattleHistoryEntry } from "../types/character";
@@ -216,4 +217,123 @@ test("malformed rows are rejected rather than rendered", () => {
     assert.equal(isDurableActionReceipt(null), false);
     assert.equal(isDurableActionReceipt({ seq: 1 }), false);
     assert.equal(isDurableActionReceipt(receipt()), true);
+});
+
+test("history advances an offset, rejects an incomplete page and keeps only usable summaries", async (t) => {
+    const replies = [
+        { entries: [summary(), { ...summary({ battleId: "b2" }), mode: {} }], nextCursor: 21 },
+        { entries: [summary()], nextCursor: 20 },
+        {}, { entries: [null] }, { entries: [] },
+    ];
+    t.mock.method(globalThis, "fetch", async (url: string) => {
+        assert.equal(url, "/api/pvp/combat-history?limit=20&cursor=20");
+        return Response.json(replies.shift());
+    });
+    assert.deepEqual(await fetchBattleHistory({ limit: 20, cursor: 20 }), { ok: true, entries: [summary()], nextCursor: 21 });
+    for (let i = 0; i < 3; i++) {
+        const result = await fetchBattleHistory({ limit: 20, cursor: 20 });
+        assert.equal(result.ok, false);
+        if (!result.ok) assert.equal(result.kind, "server");
+    }
+    assert.equal((await fetchBattleHistory({ limit: 20, cursor: 20 })).ok, true);
+});
+
+test("a battle record accepts only actions for its own battle and orders distinct sequences", async (t) => {
+    const log = { battleId: "b1", source: "receipts", battle: null, entries: [receipt({ seq: 2 }), receipt(), receipt()] };
+    const replies = [log, { ...log, battleId: "b2" }, { ...log, battle: { battleId: "b2" } },
+        { ...log, entries: [receipt({ battleId: "b2" })] }, {}, { ...log, entries: null },
+        { ...log, entries: [], source: "legacy-final-log", legacyLog: ["A final strike"] }];
+    const urls: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string) => { urls.push(url); return Response.json(replies.shift()); });
+    const page = await fetchBattleLog(" b1 ", { limit: 20, beforeSeq: 8, actor: "self", includeBasic: false });
+    assert.equal(urls[0], "/api/pvp/combat-log?id=b1&limit=20&beforeSeq=8&actor=self&includeBasic=false");
+    assert.ok(page.ok);
+    assert.deepEqual(page.entries.map(entry => entry.seq), [1, 2]);
+    for (let i = 0; i < 5; i++) assert.equal((await fetchBattleLog("b1")).ok, false);
+    const legacy = await fetchBattleLog("b1");
+    assert.ok(legacy.ok);
+    assert.deepEqual(legacy.legacyLog, ["A final strike"]);
+});
+
+test("cancellation stays silent and a request error retains its category", async (t) => {
+    const statuses = [401, 403, 404, 500];
+    const abort = new DOMException("tab closed", "AbortError");
+    t.mock.method(globalThis, "fetch", async () => {
+        const status = statuses.shift();
+        if (!status) throw abort;
+        return Response.json({}, { status });
+    });
+    for (const kind of ["unauthorized", "forbidden", "not-found", "server"]) {
+        const response = await fetchBattleLog("b1");
+        assert.ok(!response.ok);
+        assert.equal(response.kind, kind);
+    }
+    assert.equal((await fetchBattleLog("   ")).ok, false);
+    await assert.rejects(fetchBattleLog("b1"), isAbort);
+    await assert.rejects(fetchBattleHistory(), isAbort);
+});
+
+test("duplicate actions within a page cannot displace a current receipt", () => {
+    const current = [receipt({ seq: 5 }), receipt({ seq: 5 })];
+    const older = [receipt({ seq: 3 }), receipt({ seq: 3 }), receipt({ seq: 5, actorName: "Past" })];
+    assert.deepEqual(mergeOlderEntries(current, older), [older[0], current[0]]);
+    assert.equal(current.length, 2);
+    assert.equal(older.length, 3);
+});
+
+test("an invalid display name or action line cannot reach the battle renderer", () => {
+    for (const patch of [{ seq: -1 }, { seq: 0.5 }, { summaryLines: [{}] }, { actorName: [] },
+        { display: { label: {}, category: "jutsu" } }, { round: {} }]) {
+        assert.equal(isDurableActionReceipt({ ...receipt(), ...patch }), false);
+    }
+});
+
+test("a live record resolves both viewers from action receipts without assuming the first side", () => {
+    assert.deepEqual(battleLogParticipants(null, [receipt()], " bob "), { myRole: "p2", selfName: "Bob", oppName: "Alice" });
+    assert.equal(battleLogParticipants(null, [receipt()], "Alice").myRole, "p1");
+    assert.equal(battleLogParticipants(null, [receipt()], "Sam").myRole, null);
+    assert.equal(battleLogParticipants(null, [receipt({ targetName: "Alice" })], "Alice").myRole, null);
+    assert.equal(battleLogParticipants(null, [], "").myRole, null);
+});
+
+test("damaged local history cannot hide intact fights or paint invalid action fields", () => {
+    const action = { round: 1, role: "player", actor: "Alice", headline: "Strike", effectLines: ["Hit"] } as const;
+    const old = legacy({ actions: [
+        null, action, { ...action, round: "two" }, { ...action, actor: {} },
+        { ...action, headline: {} }, { ...action, effectLines: ["Shield", null, {}] },
+    ] as unknown as BattleHistoryEntry["actions"] });
+    const broken = { ...old, opponent: {} } as unknown as BattleHistoryEntry;
+    const rows = mergeBattleHistory([summary()], [broken, old, legacy({ id: "other", actions: {} as never })]);
+    assert.equal(rows.length, 3);
+    const saved = rows.filter(row => row.kind === "legacy");
+    assert.deepEqual(saved[0].entry.actions, [action, { ...action, effectLines: ["Shield"] }]);
+    assert.deepEqual(saved[1].entry.actions, []);
+    assert.equal(old.actions.length, 6);
+    assert.equal(mergeBattleHistory([summary()], {} as never).length, 1);
+});
+
+test("history and record deadlines allow a retry without aborting the active screen", async t => {
+    const scope = new AbortController();
+    const deadlines: AbortController[] = [];
+    t.mock.method(AbortSignal, "timeout", () => {
+        const timer = new AbortController();
+        deadlines.push(timer);
+        return timer.signal;
+    });
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        deadlines.at(-1)?.abort(new DOMException("Slow page", "TimeoutError"));
+        init.signal?.throwIfAborted();
+        return Response.json({ entries: [summary()] });
+    });
+    const history = await fetchBattleHistory({ signal: scope.signal });
+    const record = await fetchBattleLog("b1", { signal: scope.signal });
+    for (const result of [history, record]) {
+        assert.equal(result.ok, false);
+        if (!result.ok) assert.equal(result.kind, "network");
+    }
+    assert.equal(deadlines.length, 2);
+    assert.equal(scope.signal.aborted, false);
+    scope.abort();
+    await assert.rejects(fetchBattleHistory({ signal: scope.signal }), isAbort);
+    await assert.rejects(fetchBattleLog("b1", { signal: scope.signal }), isAbort);
 });

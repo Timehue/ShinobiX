@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { VersionedCharacterCommit } from "../types/character";
 import { visiblePoll } from "./poll";
+import { publishWeeklyBossCard } from "./weekly-boss";
 import { syncWeeklyBossRewards } from "./weekly-boss-reward-sync";
 
 /** How often a signed in player re-reads the boss. The endpoint is edge cached, so this is cheap. */
@@ -28,27 +29,38 @@ export function useWeeklyBossRewardSync(name: string | null, commit: VersionedCh
         let alive = true;
         let retries = 0;
         let retryTimer: ReturnType<typeof setTimeout> | undefined;
-        const check = () => {
-            void fetch("/api/weekly-boss", { method: "GET" })
-                .then((response) => (response.ok ? response.json() : null))
-                .then(async (data) => {
-                    if (!alive || !data?.boss) return;
-                    const result = await syncWeeklyBossRewards(data.boss, {
-                        name,
-                        commit: (character, version) => latest.current.commit(character, version),
-                        isSaveClean: () => latest.current.isSaveClean(),
-                        isCurrent: () => alive,
-                    });
-                    if (result === "deferred" && alive && retries < MAX_QUICK_RETRIES) {
-                        retries += 1;
-                        retryTimer = setTimeout(check, WEEKLY_BOSS_REWARD_RETRY_MS);
-                    } else if (result !== "deferred") {
-                        retries = 0;
-                    }
-                })
-                .catch(() => { /* best effort: the next check or a refresh adopts it */ });
+        let checking = false;
+        const controller = new AbortController();
+        const check = async () => {
+            if (!alive || checking || document.hidden) return;
+            clearTimeout(retryTimer);
+            checking = true;
+            try {
+                const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]);
+                const response = await fetch("/api/weekly-boss", { method: "GET", signal });
+                const data = response.ok ? await response.json() : null;
+                if (!alive) return;
+                publishWeeklyBossCard(data?.boss);
+                if (!data?.boss) return;
+                const result = await syncWeeklyBossRewards(data.boss, {
+                    name,
+                    commit: (character, version) => latest.current.commit(character, version),
+                    isSaveClean: () => latest.current.isSaveClean(),
+                    isCurrent: () => alive,
+                });
+                if (result === "deferred" && alive && retries < MAX_QUICK_RETRIES) {
+                    retries += 1;
+                    retryTimer = setTimeout(check, WEEKLY_BOSS_REWARD_RETRY_MS);
+                } else if (result !== "deferred") {
+                    retries = 0;
+                }
+            } catch {
+                if (alive) publishWeeklyBossCard(undefined);
+            } finally {
+                checking = false;
+            }
         };
         const stop = visiblePoll(check, WEEKLY_BOSS_REWARD_CHECK_MS, 0.1, { immediate: true });
-        return () => { alive = false; clearTimeout(retryTimer); stop(); };
+        return () => { alive = false; controller.abort(); clearTimeout(retryTimer); stop(); publishWeeklyBossCard(undefined); };
     }, [name]);
 }

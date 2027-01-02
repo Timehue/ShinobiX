@@ -63,7 +63,7 @@ test("the Hunting board and Mission Hall re-render each second only for a live c
         assert.match(source, /const claimCooldownMs = useLiveActionDeadline\(missionClaimActionScope\(character\.name\)\);/);
     }
     // The Apex fight starts against the week its card rendered.
-    assert.match(board, /\{canTakeApex\(character\) && <SharedClockLeaf>\{\(\) => \{\s*const apexWeek = isoWeekKey\(new Date\(\)\);/);
+    assert.match(board, /\{canTakeApex\(character\) && <SharedClockLeaf>\{\(\) => \{\s*const now = serverNow\(\);\s*const apexWeek = isoWeekKey\(new Date\(now\)\);\s*const previous = isoWeekKey\(new Date\(now - 7 \* 86_400_000\)\);/);
     assert.match(board, /onClick=\{\(\) => faceApex\(apexWeek\)\}/);
     // The inline mission fight keeps its every-second re-render; the hall does not.
     assert.match(missions, /const hallClock = \(\) => 0;/);

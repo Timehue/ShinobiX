@@ -327,3 +327,19 @@ test('Lyra victory shuts the conduit down while rematches retain the historical 
     assert.doesNotMatch(presentation(historical, 0).backgroundImage, /conduit-shutdown/);
     assert.equal(secondaryVnActorAbsent('echoes-10-halden-rematch', 'Halden', '/uploads/halden.webp'), false);
 });
+
+test('a restored chapter keeps its shipped backdrop and a blank fallback uses village art', () => {
+    const event = { ...opening("Moonshadow Village"), id: "story-moonshadow-village-15-1", image: "" };
+    const page = { ...event.vnPages![0], scene: "The civic hall", image: "", cinematic: undefined };
+    const inferredImage = "/scenes/story/cinematic/storywide/moonshadow-blackout.webp";
+    const pageImage = `/scenes/story/${event.id}.webp`;
+    const input = { event, page, pageImage, inferredImage, lineIndex: 0 };
+    assert.equal(resolveVnArtworkBackground(input), pageImage);
+    assert.equal(resolveVnArtworkBackground({ ...input, pageImage: "" }), pageImage);
+    const preview = { ...input, event: { ...event, id: "story-moonshadow-village-preview" }, pageImage: "" };
+    assert.equal(resolveVnArtworkBackground(preview), inferredImage);
+    assert.equal(resolveVnArtworkBackground({ ...input, inferredImage: undefined }), pageImage);
+    assert.equal(resolveVnArtworkBackground({ ...preview, pageImage: "/uploads/backdrop.webp" }), "/uploads/backdrop.webp");
+    assert.equal(resolveVnArtworkBackground({ ...input, event: { ...event, image: pageImage } }), pageImage);
+    assert.equal(resolveVnArtworkBackground({ ...input, page: { ...page, image: "/uploads/page.webp" } }), "/uploads/page.webp");
+});

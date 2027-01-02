@@ -6,6 +6,9 @@
  * The server judges every clear and every pick; this only shows and asks.
  */
 import { useEffect, useRef, useState } from "react";
+import { capturePlayerSession } from "../authFetch";
+import { hasPlayerSave } from "../lib/save-version";
+import { ownsRelic } from "../../../shared/relics";
 import type { Character } from "../types/character";
 import "./coast-records.css";
 
@@ -18,6 +21,19 @@ const ask = (playerName: string, body: Record<string, unknown>) =>
     fetch("/api/coast/faction", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerName, ...body }), signal: AbortSignal.timeout(12_000) })
         .then(async response => ({ ok: response.ok, data: await response.json().catch(() => null) }));
 
+const text = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+const count = (v: number) => Number.isSafeInteger(v) && v >= 0;
+function readable(view?: Warlord): view is Warlord {
+    return !!view && count(view.seals) && typeof view.trialsOpen === "boolean"
+        && !!view.rule && count(view.rule.level) && count(view.rule.infamy)
+        && Array.isArray(view.territories) && view.territories.length > 0
+        && view.territories.every(t => text(t?.name) && count(t.region) && typeof t.stamped === "boolean")
+        && (view.trials === undefined || (Array.isArray(view.trials)
+            && view.trials.every(t => text(t?.id) && text(t.name) && text(t.title) && typeof t.cleared === "boolean" && typeof t.open === "boolean")))
+        && (view.regalia === undefined || (!!view.regalia && count(view.regalia.picks) && Array.isArray(view.regalia.choices)
+            && view.regalia.choices.every(r => text(r?.id) && text(r.name) && text(r.image) && text(r.description) && typeof r.taken === "boolean")));
+}
+
 export default function CoastWarlordRecord({ playerName, level, onVersionedCharacter }: {
     playerName: string;
     level: number;
@@ -25,30 +41,61 @@ export default function CoastWarlordRecord({ playerName, level, onVersionedChara
 }) {
     const [view, setView] = useState<Warlord | null>(null);
     const [note, setNote] = useState("");
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
+    const pending = useRef<Regalia | null>(null);
     useEffect(() => {
         let alive = true;
-        ask(playerName, { action: "warlord" })
-            .then(({ data }) => { if (alive && data?.warlord) setView(data.warlord); })
-            .catch(() => undefined);
+        const current = capturePlayerSession();
+        ask(playerName, { action: "warlord" }).then(({ ok, data }) => {
+            if (!alive || !current()) return;
+            if (!ok || data?.ok !== true || !readable(data.warlord)) throw new Error();
+            setView(data.warlord);
+            const choice = pending.current;
+            if (choice) {
+                const recorded = data.warlord.regalia?.choices.some((r: Regalia) => r.id === choice.id && r.taken);
+                setNote(recorded ? choice.name + " is recorded. Refresh your save if the item is missing." : "Check the available choices before trying again.");
+                pending.current = null;
+            }
+        }).catch(() => { if (alive && current()) setFailed(true); });
         return () => { alive = false; };
-    }, [playerName]);
+    }, [playerName, attempt]);
 
-    const choose = (regalia: Regalia) => {
-        if (busyRef.current) return;
+    const choose = async (regalia: Regalia) => {
+        if (busyRef.current || pending.current) return;
+        const current = capturePlayerSession();
         busyRef.current = true;
         setBusy(true);
         setNote("");
-        ask(playerName, { action: "claim-regalia", regalia: regalia.id }).then(({ ok, data }) => {
-            if (data?.warlord) setView(data.warlord);
-            if (!ok) { setNote(String(data?.error || "The Regalia could not be given. Try again.")); return; }
-            if (data?.character) onVersionedCharacter?.(data.character, data._saveVersion);
-            setNote(`${regalia.name} is in your inventory.`);
-        }).catch(() => setNote("The Regalia could not be given. Try again.")).finally(() => { busyRef.current = false; setBusy(false); });
+        try {
+            const { ok, data } = await ask(playerName, { action: "claim-regalia", regalia: regalia.id });
+            if (!current()) return;
+            if (!ok || data?.ok !== true || data.regalia !== regalia.id || !hasPlayerSave(data, playerName)
+                || !ownsRelic(data.character, regalia.id) || !readable(data.warlord)
+                || !data.warlord.regalia?.choices.some((r: Regalia) => r.id === regalia.id && r.taken)) {
+                throw new Error(!ok && typeof data?.error === "string" ? data.error : "");
+            }
+            setView(data.warlord);
+            onVersionedCharacter?.(data.character, data._saveVersion);
+            setNote(regalia.name + " is recorded in your collection.");
+        } catch (error) {
+            if (!current()) return;
+            pending.current = regalia;
+            setFailed(true);
+            setNote(error instanceof Error && error.message || "The Regalia choice could not be confirmed.");
+        } finally {
+            busyRef.current = false;
+            setBusy(false);
+        }
     };
 
-    // Nothing here can be acted on, so a record that cannot be read is left out, not reported.
+    if (failed) return <section className="quest-line-group" aria-label="The Warlord trials">
+        <h3>The Warlord Trials</h3>
+        <p role="status">{note || "The trial record could not be loaded."}</p>
+        <button type="button" onClick={() => { setView(null); setFailed(false); setAttempt(n => n + 1); }}>Check trial record</button>
+    </section>;
     if (!view) return null;
     const missing = view.territories.filter(entry => !entry.stamped);
     return <section aria-label="The Warlord trials" className="quest-line-group">
@@ -78,7 +125,7 @@ export default function CoastWarlordRecord({ playerName, level, onVersionedChara
                     {view.regalia.choices.map(entry => <li key={entry.id} className="has-art">
                         <img src={entry.image} alt="" width={44} height={44} loading="lazy" />
                         <div><strong>{entry.name}</strong>: {entry.description}{entry.taken ? " You have chosen it." : ""}
-                            {!entry.taken && view.regalia!.picks > 0 && <div className="coast-record-actions"><button type="button" disabled={busy} onClick={() => choose(entry)}>Choose it</button></div>}</div>
+                            {!entry.taken && view.regalia!.picks > 0 && <div className="coast-record-actions"><button type="button" disabled={busy} onClick={() => void choose(entry)}>Choose it</button></div>}</div>
                     </li>)}
                 </ul>
                 {note && <p role="status">{note}</p>}

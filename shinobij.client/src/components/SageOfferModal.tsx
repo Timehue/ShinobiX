@@ -43,7 +43,9 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
     onDismissed?: () => void;
 }) {
     const [busy, setBusy] = useState(false);
+    const [retired, setRetired] = useState(false);
     const busyRef = useRef(false);
+    const confirmation = useRef<AbortController | null>(null);
     const mountedRef = useRef(false);
     const requestRef = useRef(0);
     const departureTimerRef = useRef<number | null>(null);
@@ -57,21 +59,32 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
         mountedRef.current = true;
         return () => {
             mountedRef.current = false;
+            confirmation.current?.abort();
             requestRef.current += 1;
             if (departureTimerRef.current !== null) window.clearTimeout(departureTimerRef.current);
         };
     }, []);
 
-    function scheduleDeparture(callback: () => void) {
-        if (departureTimerRef.current !== null) window.clearTimeout(departureTimerRef.current);
+    function retire(message: string) {
+        setRetired(true);
+        setNote(message);
         departureTimerRef.current = window.setTimeout(() => {
             departureTimerRef.current = null;
-            if (mountedRef.current) callback();
+            if (mountedRef.current) { (onDismissed ?? onDeclined)(); onClose(); }
         }, 3500);
     }
 
+    function refused(reason: string | undefined, fallback: string) {
+        if (reason === "sealed") retire("You have already chosen a permanent Legacy. The Sage bows and departs.");
+        else if (reason === "no-offer") retire("This offer has closed. The Sage has moved on.");
+        else if (reason === "offer-changed") retire("The Sage’s offer has changed. Speak with him again to see the new paths.");
+        else if (reason === "offer-no-longer-eligible") setNote("You no longer qualify for this path. Choose another or turn him down for now.");
+        else if (reason === "unverified") retire("The Sage’s answer was incomplete. Check Profile → Legacy before choosing again.");
+        else setNote(fallback);
+    }
+
     async function handleDecline() {
-        if (busyRef.current) return;
+        if (busyRef.current || retired) return;
         if (!actionsAllowed || !canMutate()) {
             setNote("Legacy choices are temporarily paused. You can leave this screen; your current offer is saved.");
             return;
@@ -79,11 +92,12 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
         const request = ++requestRef.current;
         busyRef.current = true;
         setBusy(true);
+        setNote(null);
         try {
-            const result = await sageDecline(playerName);
+            const result = await sageDecline(playerName, offer.spawnedAt);
             if (!mountedRef.current || request !== requestRef.current) return;
-            if (!result?.ok) {
-                setNote("The Sage could not confirm your answer. Check your connection and try again.");
+            if (result?.ok !== true) {
+                refused(result?.reason, "The Sage could not confirm your answer. Check your connection and try again.");
                 return;
             }
             onDeclined();
@@ -95,7 +109,7 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
     }
 
     async function handleAccept(legacyId: string) {
-        if (busyRef.current) return;
+        if (busyRef.current || retired) return;
         if (!actionsAllowed || !canMutate()) {
             setNote("Legacy choices are temporarily paused. No permanent choice was submitted.");
             return;
@@ -105,28 +119,28 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
         const request = ++requestRef.current;
         busyRef.current = true;
         setBusy(true);
+        setNote(null);
         try {
+            confirmation.current = new AbortController();
             const sure = await gameConfirm(
                 `You may only ever have ONE Legacy. This cannot be changed later. There is no respec and no exchange, ever. Accept the ${picked.name} and it is yours for life.`,
-                { title: "The Point of No Return", confirmLabel: "I accept this path forever", cancelLabel: "Go back", danger: true },
+                { title: "The Point of No Return", confirmLabel: "I accept this path forever", cancelLabel: "Go back", danger: true, signal: confirmation.current.signal },
             );
             if (!mountedRef.current || request !== requestRef.current || !sure) return;
             if (!canMutate()) {
                 setNote("Legacy choices paused while you were deciding. No permanent choice was submitted.");
                 return;
             }
-            const result = await sageAccept(playerName, legacyId);
+            const result = await sageAccept(playerName, legacyId, offer.spawnedAt);
             if (!mountedRef.current || request !== requestRef.current) return;
-            if (result?.ok && result.legacy) {
-                if (!result.character || typeof result._saveVersion !== "number") {
-                    setNote("Your permanent Legacy choice was saved, but your updated character could not be loaded. Refresh before continuing.");
+            if (result?.ok && result.legacy && result.character && result._saveVersion !== undefined) {
+                // An already newer local save does not undo a confirmed seal.
+                onVersionedCharacter(result.character, result._saveVersion);
+                if (result.legacy.stage > 1) {
+                    retire("This path is already yours. See your current stage in Profile → Legacy.");
                     return;
                 }
-                // The Legacy is sealed for life even if a newer save was adopted
-                // first and this commit is refused as stale (the coordinator then
-                // reads the stored save back), so begin its trial rather than tell
-                // the player their permanent choice was ignored.
-                onVersionedCharacter(result.character, result._saveVersion);
+                setRetired(true);
                 const chronicleRecord = buildChronicleRecordReceipt(result.chronicleCards, "sage-acceptance");
                 setMoment({
                     mode: "trial-start",
@@ -137,14 +151,8 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                     hint: "Your trial is already underway. Track it anytime in Profile → Legacy.",
                     ...(chronicleRecord ? { chronicleRecord } : {}),
                 });
-            } else if (result?.reason === "no-offer") {
-                setNote("“Ah. I'm afraid this offer has closed, shinobi. Don't worry about it. I found you once, and I will find you again.”");
-                scheduleDeparture(() => { (onDismissed ?? onDeclined)(); onClose(); });
-            } else if (result?.reason === "sealed") {
-                setNote("You have already chosen a permanent Legacy. The Sage bows and departs.");
-                scheduleDeparture(() => { (onDismissed ?? onDeclined)(); onClose(); });
             } else {
-                setNote("The Sage could not confirm your permanent choice. Refresh your character before choosing again.");
+                refused(result?.reason, "The Sage could not confirm your permanent choice. Refresh your character before choosing again.");
             }
         } finally {
             busyRef.current = false;
@@ -152,29 +160,13 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
         }
     }
 
-    /*
-     * Escape and "Step Away" are NOT gated on busy, deliberately.
-     *
-     * sageAccept/sageDecline go through postJson, which is a bare fetch with no
-     * AbortController and no timeout, so a stalled connection leaves the promise
-     * pending forever. This modal used to disable all four of its exits while
-     * that was in flight — both buttons, the backdrop, and Escape via this
-     * callback — which meant one dropped connection trapped the player in a
-     * dialog with every control dead and only a refresh out.
-     *
-     * SessionExpiredModal already carries this lesson: "an escape hatch a busy
-     * flag can disable is no hatch at all". This modal's own copy makes the
-     * promise explicit too — "stepping away remains safe", "step away and he
-     * keeps waiting here" — so disabling that button contradicted the text
-     * beside it.
-     *
-     * Stepping away mid-request is safe: an in-flight decline may still land
-     * server-side, which is exactly what the button said would happen anyway,
-     * and the mountedRef/requestRef guards already stop a late response
-     * touching state. The backdrop stays guarded because it is easy to hit by
-     * accident and is not the only way out.
-     */
-    const close = useCallback(() => { onClose(); }, [onClose]);
+    // Leaving does not undo a submission. Allow Escape and Step away even on
+    // a stalled connection, and let the next map read reconcile the answer.
+    const close = useCallback(() => {
+        ++requestRef.current;
+        if (retired || busyRef.current) onDismissed?.();
+        onClose();
+    }, [onClose, onDismissed, retired]);
 
     return (
         <>
@@ -208,6 +200,8 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                             <button
                                 key={o.legacyId}
                                 type="button"
+                                disabled={busy || retired}
+                                aria-pressed={selected === o.legacyId}
                                 onClick={() => { setSelected(o.legacyId); document.getElementById(`offer-card-${o.legacyId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }}
                                 style={{ flex: 1, minWidth: 0, textAlign: "center", cursor: "pointer", border: `1px solid ${selected === o.legacyId ? "var(--purple-400)" : "rgba(148,163,184,.25)"}`, background: selected === o.legacyId ? "rgba(192,132,252,.12)" : "transparent", borderRadius: 10, padding: "8px 6px" }}
                             >
@@ -232,6 +226,7 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                     >
                         <button
                             type="button"
+                            disabled={busy || retired}
                             aria-label={`Select ${o.name}`}
                             aria-pressed={selected === o.legacyId}
                             onClick={() => setSelected(o.legacyId)}
@@ -266,7 +261,7 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                         {selected === o.legacyId && (
                             <button
                                 type="button"
-                                disabled={busy || !actionsAllowed}
+                                disabled={busy || retired || !actionsAllowed}
                                 onClick={() => { void handleAccept(o.legacyId); }}
                                 style={{ marginTop: 8, width: "100%", background: "var(--purple-400)", color: "#0b1020", fontWeight: 700 }}
                             >
@@ -281,16 +276,16 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                 )}
 
                 <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                    <button disabled={busy || !actionsAllowed} onClick={() => void handleDecline()} style={{ flex: 1 }}>
+                    <button disabled={busy || retired || !actionsAllowed} onClick={() => void handleDecline()} style={{ flex: 1 }}>
                         Turn down for now
                     </button>
-                    <button onClick={onClose} style={{ flex: 1 }}>
+                    <button onClick={close} style={{ flex: 1 }}>
                         Step away
                     </button>
                 </div>
                 {!actionsAllowed && <p role="status" style={{ margin: "8px 0 0", fontSize: ".76rem", color: "#e6c477", textAlign: "center" }}>Legacy choices are temporarily paused. Reading the offer and stepping away remain safe.</p>}
                 <p style={{ margin: "6px 0 0", fontSize: ".7rem", color: "#9aa3b2", textAlign: "center" }}>
-                    Turn him down and he departs for a few days · step away and he keeps waiting here.
+                    {busy ? "Stepping away won’t cancel a choice already sent." : !retired && "Turn him down and he departs for a few days · step away and he keeps waiting here."}
                 </p>
             </div>
         </Modal>

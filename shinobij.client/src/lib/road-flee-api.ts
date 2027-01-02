@@ -64,10 +64,15 @@ export async function fleeRoadAmbush(playerName: string, fleeId: string, target:
             signal: AbortSignal.timeout(12_000),
         });
         const data = await res.json().catch(() => ({})) as {
-            ok?: boolean; reason?: string; error?: string; cost?: RoadFleeCost; totals?: { hp: number; ryo: number }; _saveVersion?: number;
+            ok?: boolean; fleeId?: string; reason?: string; error?: string; cost?: RoadFleeCost; totals?: { hp: number; ryo: number }; _saveVersion?: number;
         };
-        if (res.ok && data.ok === true && data.cost && data.totals) return { ok: true, cost: data.cost, totals: data.totals, _saveVersion: data._saveVersion };
-        return { ok: false, reason: data.reason, error: data.error || fallback };
+        if (res.ok && data?.ok === true && (data.fleeId === undefined || data.fleeId === fleeId)
+            && data.cost && data.totals
+            && [data.cost.hp, data.cost.ryo, data.totals.hp, data.totals.ryo].every(n => Number.isFinite(n) && n >= 0)
+            && (data._saveVersion === undefined || (Number.isSafeInteger(data._saveVersion) && data._saveVersion >= 0))) {
+            return { ok: true, cost: data.cost, totals: data.totals, _saveVersion: data._saveVersion };
+        }
+        return { ok: false, reason: data?.ok === false ? data.reason : undefined, error: typeof data?.error === 'string' && data.error || fallback };
     } catch {
         return { ok: false, error: fallback };
     }

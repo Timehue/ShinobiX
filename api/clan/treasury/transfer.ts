@@ -122,7 +122,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!ALLOWED_CURRENCIES.has(currency as TransferCurrency)) {
                 return res.status(400).json({ error: `Unsupported currency: ${currency}` });
             }
-            if (amount < 1) return res.status(400).json({ error: 'amount must be ≥ 1.' });
+            if (!Number.isSafeInteger(amount) || amount < 1) return res.status(400).json({ error: 'amount must be ≥ 1.' });
             const cap = MAX_GIFT_PER_CALL[currency as TransferCurrency];
             if (amount > cap) return res.status(400).json({ error: `amount exceeds per-call cap of ${cap}.` });
         }
@@ -297,8 +297,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // transfer has committed, so a refusal never eats budget, and only when
         // it MOVED something. A replay returns the stored result without
         // touching either row; billing it would charge the officer for a gift
-        // that sent nothing, and with no requestId from the client a repeat gift
-        // of the same amount to the same member resolves as exactly that.
+        // that sent nothing. Older clients rely on the content fingerprint.
         const transfer = outbound
             ? await withOutboundBudgetGate(outbound.sender, outbound.currency, async () => {
                 const settled = await settle();
@@ -330,6 +329,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const toCaller = !isAdmin && identity.name === recipientName;
         const reply = await crossKeyTransferReply(transfer.result, toCaller, recipientKey);
+        if (requestId === body.requestId) Object.assign(reply, { requestId, recipientName, replayed: transfer.replayed });
         return res.status(200).json(toCaller && forged ? { ...reply, item: forged } : reply);
     } catch (err) {
         if (err instanceof SettlementValidationError) {

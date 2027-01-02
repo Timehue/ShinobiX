@@ -65,6 +65,8 @@ test("Clan Hall territory and dissolution controls preserve authoritative player
     const landBodies: Array<Record<string, unknown>> = [];
     let supplyRequests = 0;
     let deleteRequests = 0;
+    let releaseDelete!: () => void;
+    const deleteHeld = new Promise<void>(resolve => { releaseDelete = resolve; });
     // Deferred gate for the in-flight declaration; released by the test once it
     // has seen the button go busy. A fixed sleep here loses that race on a
     // loaded machine. Awaiting an already-resolved gate is a no-op.
@@ -74,15 +76,13 @@ test("Clan Hall territory and dissolution controls preserve authoritative player
     await page.route("**/api/save/clan-shadowcell", async (route) => {
         if (route.request().method() === "DELETE") {
             deleteRequests += 1;
-      // Keep the mocked request in flight long enough for the loading-state
-      // assertion to remain observable under the fully parallel browser matrix.
-      await new Promise((resolve) => setTimeout(resolve, 400));
+            await deleteHeld;
             return json(route, {
                 ok: true,
                 dissolution: { members: 3, membersCleared: 3, territoriesReleased: 1, warsForfeited: 1, replayed: false },
             });
         }
-        return json(route, clan);
+        return json(route, route.request().method() === "POST" ? { ok: true } : clan);
     });
     await page.route("**/api/world-state**", (route) => json(route, { territories: [], wars: [], standings: [] }));
     await page.route("**/api/coast/land", async (route) => {
@@ -213,16 +213,14 @@ test("Clan Hall territory and dissolution controls preserve authoritative player
     await page.getByRole("alertdialog", { name: "Confirm" }).getByRole("button", { name: "Delete" }).click();
     await expect(page.getByRole("button", { name: "Deleting clan…" })).toBeDisabled();
     await expect.poll(() => deleteRequests).toBe(1);
+    releaseDelete();
     await expect(page.getByRole("heading", { name: "Create Clan" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete clan", exact: true })).toHaveCount(0);
     // The one refused declaration above is the only failed request this journey makes.
     expect(runtimeErrors.filter((message) => !/Failed to load resource:.*409 \(Conflict\)/.test(message))).toEqual([]);
 });
 
-// The Clan Hall loads the clan once and does not poll, yet every change writes
-// the WHOLE clan document back. Built from the copy the hall opened with, that
-// write replayed the treasury (erasing donations made since, for leadership)
-// and dropped join requests and other leaders' notices posted since.
+// A notice edit should preserve recent donations, requests and other leaders’ notices.
 test("a Clan Hall change lands on the clan as it stands now, not the copy the hall opened with", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop", "one engine covers the save contract; the change is not layout");
 
@@ -265,7 +263,7 @@ test("a Clan Hall change lands on the clan as it stands now, not the copy the ha
     await expect(page.getByRole("heading", { name: "Shadow Cell" })).toBeVisible();
     // The load-time member sync is an update too: it must not carry the treasury.
     await expect.poll(() => writes.length).toBeGreaterThanOrEqual(1);
-    expect(Object.hasOwn(writes[0], "treasury")).toBe(false);
+    expect(writes[0]).toEqual({ _syncMember: { name: founder.name, specialty: expect.any(String) } });
     const writesBeforeNotice = writes.length;
 
     served = latest;
@@ -278,11 +276,268 @@ test("a Clan Hall change lands on the clan as it stands now, not the copy the ha
     await page.getByRole("button", { name: "Post clan notice", exact: true }).click();
 
     await expect.poll(() => writes.length).toBe(writesBeforeNotice + 1);
-    const posted = writes[writes.length - 1] as { treasury?: unknown; joinRequests: Array<{ name: string }>; notices: Array<{ id: string; title: string }> };
-    expect(Object.hasOwn(posted, "treasury"), "an update never replays the treasury").toBe(false);
-    expect(posted.joinRequests.map((request) => request.name), "a join request sent since the hall opened survives").toEqual(["LateRecruit"]);
+    const posted = writes[writes.length - 1] as { notices: Array<{ id: string; title: string }> };
+    expect(Object.keys(posted).sort()).toEqual(["_clanBase", "notices"]);
+    expect(posted).toMatchObject({ _clanBase: { createdAt: opened.createdAt, notices: [otherLeaderNotice] } });
+    const stored = { ...latest, ...posted };
+    expect(stored.joinRequests).toEqual([lateRequest]);
+    expect(stored.treasury.ryo).toBe(90_000);
     expect(posted.notices.map((notice) => notice.id), "another leader's notice posted since survives").toContain("other-leader-order");
     expect(posted.notices.some((notice) => notice.title === "Rally at the gate")).toBe(true);
     // And the board now shows the clan as it stands, not the opening copy.
     await expect(page.getByText("Hold Sector 40")).toBeVisible();
+});
+
+test("Clan mentorship retries unavailable rosters and keeps confirmed students after a refused release", async ({ page }, testInfo) => {
+    test.skip(!["chromium-desktop", "chromium-mobile"].includes(testInfo.project.name), "Check both sizes of the clan panel.");
+    const save = uiAuditSave();
+    save.character = { ...save.character, clan: "Stone Pine", clanFounder: true };
+    await installUiAuditRuntime(page, save);
+    const founder = { name: save.character.name, village: save.character.village, level: 85, isFounder: true };
+    const clan = { name: "Stone Pine", village: founder.village, founderName: founder.name, level: 5, xp: 200,
+        createdAt: Date.now() - 86_400_000, treasury: treasury(0), roleOverrides: {}, notices: [], warHistory: [], joinRequests: [],
+        members: [founder, { ...founder, name: "Wren", level: 10, isFounder: false }] };
+    await page.route("**/api/save/clan-stonepine", route => json(route, route.request().method() === "POST" ? { ok: true } : clan));
+    await page.route("**/api/world-state**", route => json(route, { territories: [], wars: [], standings: [] }));
+
+    let available = false;
+    let assigned = false;
+    const actions: string[] = [];
+    await page.route("**/api/clan/mentor**", async route => {
+        if (route.request().method() === "POST") {
+            const { action, studentName } = route.request().postDataJSON();
+            actions.push(`${action} ${studentName}`);
+            if (action === "release" && actions.length === 2) return json(route, { error: "Mentorship changed while releasing. Please retry." }, 503);
+            assigned = action === "assign";
+            return json(route, { ok: true });
+        }
+        if (!available) return json(route, { error: "Unavailable" }, 503);
+        const students = assigned ? [{ student: "Wren", claimed: [], claimable: ["academy"], startedAt: 1 }] : [];
+        return json(route, { asSensei: { students }, asStudent: { sensei: null } });
+    });
+
+    await page.goto("/#/clan", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: clan.name })).toBeVisible();
+    const tip = page.locator(".screen-hint-dismiss");
+    if (await tip.isVisible()) await tip.click();
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button("Mentor").click();
+    const empty = page.getByText("You're not mentoring anyone yet.");
+    await expect(button("Retry students")).toBeVisible();
+    await expect(empty).toHaveCount(0);
+    available = true;
+    await button("Retry students").click();
+    await expect(empty).toBeVisible();
+    await page.getByPlaceholder("New clan member name").fill("Wren");
+    await button("Take on student").click();
+    const ready = page.getByText("Ready to claim: Academy graduate");
+    await expect(ready).toBeVisible();
+
+    async function release() {
+        await button("Release").click();
+        const dialog = page.getByRole("alertdialog", { name: "Confirm" });
+        await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+        await dialog.getByRole("button", { name: "Release" }).click();
+    }
+    await release();
+    await expect(page.getByText("Mentorship changed while releasing. Please retry.")).toBeVisible();
+    await page.locator(".game-alert-ok").click();
+    await expect(ready).toBeVisible();
+    await release();
+    await expect(empty).toBeVisible();
+    expect(actions).toEqual(["assign Wren", "release Wren", "release Wren"]);
+});
+
+test("the roster protects peer officers and leaves only on a matching save", async ({ page }) => {
+    const save = uiAuditSave();
+    save.character = { ...save.character, clan: "Summer Pine", clanFounder: true };
+    const runtime = await installUiAuditRuntime(page, save);
+    const self = { name: save.character.name, village: save.character.village, level: 85, specialty: "Ninjutsu",
+        battleContrib: 0, eventContrib: 0, missionContrib: 0, isFounder: true, month: "2026-08" };
+    const clan = { name: "Summer Pine", village: self.village, founderName: "Wren", createdAt: 500,
+        roleOverrides: { [String(self.name).toLowerCase()]: "Officer", northwind: "Leader" },
+        members: [self, { ...self, name: "Wren" }, { ...self, name: "North Wind", isFounder: false }, { ...self, name: "Rook", isFounder: false }],
+        treasury: treasury(0), joinRequests: [], notices: [], warHistory: [] };
+    const writes: unknown[] = [];
+    await page.route("**/api/save/clan-summerpine", route => {
+        if (route.request().method() !== "POST") return json(route, clan);
+        writes.push(route.request().postDataJSON());
+        return json(route, { ok: true });
+    });
+    await page.route("**/api/clans/list", route => json(route, []));
+    await page.route("**/api/world-state**", route => json(route, { territories: [], wars: [], standings: [] }));
+    const confirm = page.getByRole("alertdialog", { name: "Confirm" });
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    let kicks = 0;
+    await page.route("**/api/clan/kick", route => {
+        ++kicks;
+        expect(route.request().postDataJSON()).toMatchObject({ playerName: self.name, clan: clan.name, targetName: "Rook" });
+        clan.members = clan.members.filter(m => m.name !== "Rook");
+        return json(route, { ok: true, members: clan.members });
+    });
+    let leaves = 0;
+    await page.route("**/api/clan/leave", route => {
+        const version = runtime.currentVersion() + 1;
+        const character = { ...runtime.serverSave().character, clan: null, clanFounder: false };
+        const result = { ok: true, _saveVersion: version, succession: "not-founder", newFounder: null,
+            members: clan.members.filter(m => m.name !== self.name), character };
+        if (++leaves === 1) return json(route, { ...result, character: { ...character, name: "Rook" } });
+        runtime.commitServerCharacter(character, version);
+        return json(route, result);
+    });
+    await page.goto("/#/clan", { waitUntil: "domcontentloaded" });
+    await expect(button("Roster")).toBeVisible();
+    const dismiss = page.locator(".screen-hint-dismiss");
+    if (await dismiss.isVisible()) await dismiss.click();
+    await button("Roster").click();
+    await expect(page.locator(".clan-member-me .clan-rank-badge")).toHaveText("Officer");
+    await expect(button("Delete clan")).toHaveCount(0);
+    await expect(page.locator(".clan-role-select")).toHaveCount(0);
+    await expect(button("Kick")).toHaveCount(1);
+    await button("Kick").click();
+    await expect(confirm).toContainText("Rook");
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    expect(kicks).toBe(0);
+    await button("Kick").click();
+    await confirm.getByRole("button", { name: "Remove" }).click();
+    await expect(page.locator(".clan-member-row-v2")).toHaveCount(3);
+    expect(kicks).toBe(1);
+    expect(writes.length).toBeGreaterThan(0);
+    for (const write of writes) expect(write).toEqual({ _syncMember: { name: self.name, specialty: expect.any(String) } });
+    const leave = async () => {
+        await button("Leave clan").click();
+        await expect(confirm).not.toContainText("You're the founder");
+        await confirm.getByRole("button", { name: "Leave" }).click();
+    };
+    await leave();
+    await expect(page.getByText(/Could not confirm the saved membership/)).toBeVisible();
+    await page.locator(".game-alert-ok").click();
+    await expect(button("Leave clan")).toBeEnabled();
+    await leave();
+    await expect(page.getByRole("heading", { name: "Create Clan" })).toBeVisible();
+    expect(leaves).toBe(2);
+    expect(runtime.saveConflictCount()).toBe(0);
+    expect(runtime.serverSave().character?.clan).toBeFalsy();
+});
+
+test("separately confirmed identical gifts show both clan debits and the net credit", async ({ page }) => {
+    const save = uiAuditSave();
+    save.character = { ...save.character, clan: "Stone Pine", clanFounder: true };
+    await installUiAuditRuntime(page, save);
+    const founder = { name: save.character.name, village: save.character.village, level: 85, isFounder: true };
+    const clan = { name: "Stone Pine", village: founder.village, founderName: founder.name, level: 5, xp: 200,
+        createdAt: Date.now() - 86_400_000, treasury: { ...treasury(0), ryo: 100 }, roleOverrides: {}, notices: [], warHistory: [], joinRequests: [],
+        members: [founder, { ...founder, name: "Wren", level: 10, isFounder: false }] };
+    await page.route("**/api/save/clan-stonepine", route => json(route, route.request().method() === "POST" ? { ok: true } : clan));
+    await page.route("**/api/world-state**", route => json(route, { territories: [], wars: [], standings: [] }));
+    let unavailable = true;
+    await page.route("**/api/clan/seal-pool/get**", route => json(route, unavailable ? {} : {
+        clanName: clan.name, balance: 70, log: [{ kind: "war-refund", amount: 40, by: "office", at: Date.now() }],
+    }));
+    const ids: string[] = [];
+    await page.route("**/api/clan/treasury/transfer", async route => {
+        const body = route.request().postDataJSON();
+        const replayed = ids.includes(body.requestId);
+        ids.push(body.requestId);
+        if (!replayed) clan.treasury.ryo -= body.amount;
+        return json(route, { ok: true, requestId: body.requestId, recipientName: "wren", currency: "ryo", amount: 22, burned: 3, replayed });
+    });
+    await page.goto("/#/clan", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: clan.name })).toBeVisible();
+    const tip = page.locator(".screen-hint-dismiss");
+    if (await tip.isVisible()) await tip.click();
+    await page.getByRole("button", { name: "Treasury", exact: true }).click();
+    const warning = page.getByRole("status").filter({ hasText: "Seal Pool balance unavailable." });
+    await expect(warning).toBeVisible();
+    unavailable = false;
+    await warning.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("70 Seals", { exact: true })).toBeVisible();
+    await page.getByText("Recent activity (1)", { exact: true }).click();
+    await expect(page.getByText("40 Seals returned to the pool")).toBeVisible();
+    await page.locator("#clan-gift-recipient").selectOption("Wren");
+    await page.getByRole("spinbutton", { name: "Gift amount" }).fill("25");
+    for (const balance of [75, 50]) {
+        await page.getByRole("button", { name: "Send resource", exact: true }).click();
+        const prompt = page.getByRole("alertdialog", { name: "Confirm" });
+        await expect(prompt).toContainText("They receive 22");
+        await prompt.getByRole("button", { name: "Send", exact: true }).click();
+        await expect(page.locator(".treasury-grid").first()).toContainText("Ryo: " + balance);
+    }
+    expect(ids).toHaveLength(2);
+    expect(ids.every(Boolean)).toBeTruthy();
+    expect(ids[0]).not.toBe(ids[1]);
+});
+
+test("Hall assignments and contracts survive a mismatched contribution receipt and a tab switch", async ({ page }, info) => {
+    test.skip(!["chromium-desktop", "chromium-mobile"].includes(info.project.name), "Check both sizes of the Hall");
+    const save = uiAuditSave();
+    const itemId = "gather-field-herb";
+    save.character = { ...save.character, clan: "Stone Pine", clanFounder: true, itemStacks: [{ itemId, count: 6 }] };
+    const runtime = await installUiAuditRuntime(page, save);
+    const founder = { name: save.character.name, village: save.character.village, level: 85, isFounder: true };
+    const clan = { name: "Stone Pine", village: founder.village, founderName: founder.name, level: 5, xp: 200,
+        createdAt: Date.now() - 86_400_000, treasury: treasury(0), roleOverrides: {}, notices: [], warHistory: [], joinRequests: [],
+        members: [founder, { ...founder, name: "Wren", level: 10, isFounder: false }] };
+    await page.route("**/api/save/clan-stonepine", route => json(route, route.request().method() === "POST" ? { ok: true } : clan));
+    await page.route("**/api/world-state**", route => json(route, { territories: [], wars: [], standings: [] }));
+    await page.route("**/api/clan/mentor**", route => json(route, { asSensei: { students: [] }, asStudent: { sensei: null } }));
+    const weekKey = "2026-W52";
+    const contract = { id: "campaign", progress: 8, contributors: ["wren"], claimed: false, available: true };
+    const project = { progress: 7, memberUsed: 0, completed: false, completedProjects: 0, hallRestored: false };
+    const view = { weekKey, serverNow: Date.now(), resetsAt: Date.now() + 3600000, clan: clan.name,
+        assignments: {} as Record<string, string>, contracts: [contract], project };
+    const orders: Array<Record<string, unknown>> = [];
+    const actions: string[] = [];
+    await page.route("**/api/clan/program", route => {
+        if (route.request().method() === "GET") return json(route, { view });
+        const body = route.request().postDataJSON();
+        actions.push(body.action);
+        expect(body).toMatchObject({ clan: clan.name, weekKey });
+        if (body.action === "assign") {
+            expect(body).toMatchObject({ member: "Wren", assignment: "scout" });
+            view.assignments.wren = body.assignment;
+        } else if (body.action === "claim") {
+            expect(body.contractId).toBe("campaign");
+            contract.claimed = true;
+        } else if (body.action === "fund") {
+            orders.push(body);
+            expect(body).toMatchObject({ count: 2, itemId });
+            if (orders.length === 1) return json(route, { view, contribution: { ...body, requestId: "another-order" },
+                character: { ...save.character, itemStacks: [] }, _saveVersion: runtime.currentVersion() + 1 });
+            project.progress += body.count;
+            project.memberUsed += body.count;
+            const character = { ...runtime.serverSave().character, itemStacks: [{ itemId, count: 4 }] };
+            runtime.commitServerSave({ character }, runtime.currentVersion() + 1);
+            return json(route, { view, contribution: body, character, _saveVersion: runtime.currentVersion() });
+        }
+        return json(route, { view });
+    });
+    await page.goto("/#/clan", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: clan.name })).toBeVisible();
+    const tip = page.locator(".screen-hint-dismiss");
+    if (await tip.isVisible()) await tip.click();
+    const hall = page.getByRole("region", { name: "Clan overview" });
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await hall.getByRole("combobox", { name: "Member", exact: true }).selectOption("Wren");
+    await hall.getByRole("combobox", { name: "Assignment", exact: true }).selectOption("scout");
+    await expect(hall.locator(".clan-assignment-list")).toContainText("Shrine scout");
+    await button("Collect clan reward").click();
+    await expect(button("Reward collected")).toBeDisabled();
+    await hall.getByRole("spinbutton", { name: "Quantity" }).fill("2");
+    await button("Contribute materials").click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Confirm", exact: true }).click();
+    await expect(hall.getByRole("alert")).toContainText("contribution is unconfirmed");
+    await button("Mentor").click();
+    await expect(hall).toHaveCount(0);
+    await button("Overview").click();
+    await button("Retry recorded contribution").click();
+    await expect(hall).toContainText("Your share 2 / 10");
+    await expect(hall).toContainText("4 held");
+    await expect(button("Retry recorded contribution")).toHaveCount(0);
+    await expect(button("Reward collected")).toBeDisabled();
+    await expect(hall.locator(".clan-assignment-list")).toContainText("Shrine scout");
+    expect(actions).toEqual(["assign", "claim", "fund", "fund"]);
+    expect(orders[0]?.requestId).toBeTruthy();
+    expect(orders[1]).toEqual(orders[0]);
+    expect(runtime.saveConflictCount()).toBe(0);
 });

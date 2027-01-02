@@ -70,6 +70,12 @@ test("reported formation plays consecutive rounds and settles once after WebGL c
     const continueButton = page.getByRole("button", { name: /continue the run/i });
     await expect(continueButton).toBeVisible();
     await expect(page.getByText(/your battle result is saved/i)).toBeVisible();
+    await expect(continueButton).toBeFocused();
+    for (const key of ["Tab", "Shift+Tab", "Escape"]) {
+        await page.keyboard.press(key);
+        await expect(continueButton).toBeFocused();
+    }
+    await expect(page.locator("#root")).toHaveJSProperty("inert", true);
     const runState = page.getByTestId("pet-board-run-state");
     const initialValor = Number(await runState.getAttribute("data-valor"));
     const result = await runState.getAttribute("data-result");
@@ -78,8 +84,46 @@ test("reported formation plays consecutive rounds and settles once after WebGL c
     await expect(page.getByTestId("pet-board-continue-count")).toHaveAttribute("data-count", "1");
     await expect(page.getByRole("button", { name: /continue the run/i })).toHaveCount(0);
     await expect(page.getByTestId("pet-gauntlet-3d-arena")).toHaveCount(0);
+    await expect(page.locator("#root")).toHaveJSProperty("inert", false);
     await expect(runState).toHaveAttribute("data-status", "drafting");
     await expect(runState).toHaveAttribute("data-round", result === "win" ? "2" : "1");
     await expect(runState).toHaveAttribute("data-cleared", result === "win" ? "1" : "0");
     await expect(runState).toHaveAttribute("data-valor", String(initialValor + (result === "win" ? 5 : 3)));
+});
+
+test("a stalled entrance can show the same result and continue the round once", async ({ page }) => {
+    // Let the floor and every fighter load, then withhold animation frames
+    // until the player chooses to leave the summoning phase.
+    await page.addInitScript(() => {
+        const requestFrame = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = (callback) => requestFrame(time => {
+            if (!document.querySelector('.gauntlet-board-takeover[data-summoning="true"]')) callback(time);
+        });
+    });
+    await page.goto(reportedFormation, { waitUntil: "commit" });
+    const arena = page.getByTestId("pet-gauntlet-3d-arena");
+    await expect(arena).toHaveAttribute("data-summoning", "true", { timeout: 180_000 });
+    const result = page.getByRole("button", { name: "View battle result" });
+    await expect(result).toHaveCount(0);
+    await expect(result).toBeVisible({ timeout: 45_000 });
+    const state = page.getByTestId("pet-board-run-state");
+    const initialValor = Number(await state.getAttribute("data-valor"));
+    await expect(state).toHaveAttribute("data-result", "win");
+    await result.click();
+    await expect(result).toHaveCount(0);
+    await expect(arena.locator("canvas")).toHaveCount(0);
+    await expect(arena).toHaveRole("dialog");
+    await expect(arena).toHaveAccessibleName("Victory");
+    await expect(arena).toHaveAttribute("aria-modal", "true");
+    await expect(arena.getByRole("heading", { name: "Victory", exact: true })).toBeVisible();
+    await expect(page.getByTestId("pet-board-continue-count")).toHaveAttribute("data-count", "0");
+    const resume = arena.getByRole("button", { name: /continue the run/i });
+    await expect(resume).toBeFocused();
+    await resume.press("Enter");
+    await expect(arena).toHaveCount(0);
+    await expect(page.getByTestId("pet-board-continue-count")).toHaveAttribute("data-count", "1");
+    await expect(state).toHaveAttribute("data-status", "drafting");
+    await expect(state).toHaveAttribute("data-round", "2");
+    await expect(state).toHaveAttribute("data-cleared", "1");
+    await expect(state).toHaveAttribute("data-valor", String(initialValor + 5));
 });

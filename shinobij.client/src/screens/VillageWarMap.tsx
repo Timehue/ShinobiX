@@ -29,6 +29,8 @@ import {
     type WinCondition,
 } from "../lib/village-war-map";
 import { contestBackKey } from "../lib/sector-war-engagement";
+import { writeSectorSelection } from "../lib/sector-selection";
+import { writeGarrisonStash } from "../lib/sector-war-garrison-api";
 import { useSectorGarrisonAttack } from "../lib/use-sector-garrison-attack";
 import { isVillageHush } from "../lib/world-state";
 import { revealedIntelForSector } from "../lib/village-intel";
@@ -248,6 +250,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
             // reads "The treasury is short — 800 Honor Seals needed.", never
             // "insufficient-seals".
             setError(warMapErrorAfterAction(String((e as Error).message || e)));
+            await refresh();
         } finally {
             setBusy("");
         }
@@ -256,21 +259,15 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
     // Card contests are fought on the interactive Sector War Card Battle screen —
     // stash the contest id and navigate; that screen auto-joins as attacker/defender.
     const launchCardBattle = useCallback((sectorWarId: string) => {
-        try {
-            sessionStorage.setItem("sectorWarCard.v1", JSON.stringify({ sectorWarId }));
-            // Clear any return target a previous world-map entry left behind, or
-            // Back from this launch would bounce to the map instead of here.
-            sessionStorage.removeItem(contestBackKey("sectorWarCard.v1"));
-        } catch { /* ignore */ }
+        writeSectorSelection("sectorWarCard.v1", JSON.stringify({ sectorWarId }));
+        writeSectorSelection(contestBackKey("sectorWarCard.v1"), null);
         setScreen("sectorCard");
     }, [setScreen]);
     // Pet contests are fought on the Sector War Pet Battle screen — a server-resolved
     // deterministic duel, then a byte-identical client replay. Stash + navigate.
     const launchPetBattle = useCallback((sectorWarId: string) => {
-        try {
-            sessionStorage.setItem("sectorWarPet.v1", JSON.stringify({ sectorWarId }));
-            sessionStorage.removeItem(contestBackKey("sectorWarPet.v1"));
-        } catch { /* ignore */ }
+        writeSectorSelection("sectorWarPet.v1", JSON.stringify({ sectorWarId }));
+        writeSectorSelection(contestBackKey("sectorWarPet.v1"), null);
         setScreen("sectorPet");
     }, [setScreen]);
     // Combat's liveness fallback — assault the sector's Anbu garrison when no
@@ -278,7 +275,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
     // fight against the defending village's sealed Anbu; stash the sector and
     // navigate, mirroring the card/pet battle launches above.
     const launchGarrisonAssault = useCallback((sector: number) => {
-        try { sessionStorage.setItem("sectorWarGarrison.v1", JSON.stringify({ sector })); } catch { /* ignore */ }
+        writeGarrisonStash({ sector });
         setScreen("sectorGarrison");
     }, [setScreen]);
 

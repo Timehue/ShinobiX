@@ -49,7 +49,7 @@ test('a restored clan shinobi duel does not reopen from a stale accepted challen
     await page.route('**/api/clan/war/pet', route => {
         expect(route.request().postDataJSON()).toMatchObject({ warId: 'completed-war', challengeId: 'next-pets' });
         return route.fulfill({ json: { session: {
-            status: 'awaiting-pets', mode: 'pet1v1', from: [{ name: 'AuditNinja', pet: { ...STARTER_PETS[0].pet, name: 'Next Companion' } }], to: [],
+            warId: 'completed-war', challengeId: 'next-pets', seed: 52, status: 'awaiting-pets', mode: 'pet1v1', from: [{ name: 'AuditNinja', pet: { ...STARTER_PETS[0].pet, name: 'Next Companion' } }], to: [],
         } } });
     });
     await page.goto('/#/pvpBattle');
@@ -134,6 +134,9 @@ test('the next clan 2v2 match clears the previous load failure while the return 
     } finally { releaseHub(); releaseWars(); }
 });
 
+const cardSeat = (name: string) => ({ name, lifePoints: 8000, deckCount: 35, handCount: 5, hand: [],
+    monsterZones: [null, null, null, null, null], magicTrapZones: [null, null, null, null, null], graveyard: [] });
+
 test('the next clan card match replaces the previous table while the return hub is still loading', async ({ page }) => {
     const save = uiAuditSave();
     save.character = { ...save.character, clan: 'Audit Clan' };
@@ -156,8 +159,6 @@ test('the next clan card match replaces the previous table while the return hub 
             }] }] } });
     });
     let nextJoins = 0;
-    const seat = (name: string) => ({ name, lifePoints: 8000, deckCount: 35, handCount: 5, hand: [],
-        monsterZones: [null, null, null, null, null], magicTrapZones: [null, null, null, null, null], graveyard: [] });
     await page.route('**/api/clan/war/tilecards', route => {
         const body = route.request().postDataJSON();
         if (body.challengeId === 'old-cards') return route.fulfill({ json: { session: { status: 'awaiting-p2' } } });
@@ -165,7 +166,7 @@ test('the next clan card match replaces the previous table while the return hub 
         if (body.action === 'join') nextJoins++;
         return route.fulfill({ json: { session: { rulesVersion: 10, status: 'active', viewerSide: 'p1', firstPlayer: 'p1',
             activePlayer: 'p1', turnNumber: 1, phase: 'main1', normalSummonUsed: false, winner: null, activeField: null, responseWindow: null,
-            p1: seat('AuditNinja'), p2: seat('Next Rival'), log: [], events: [], turnStartedAt: Date.now(),
+            p1: cardSeat('AuditNinja'), p2: cardSeat('Next Rival'), log: [], events: [], turnStartedAt: Date.now(),
         } } });
     });
     try {
@@ -187,4 +188,40 @@ test('the next clan card match replaces the previous table while the return hub 
         expect(Math.abs(activeBox!.width - waitingBox!.width)).toBeLessThanOrEqual(1);
         expect(nextJoins).toBe(1);
     } finally { releaseHub(); releaseWars(); }
+});
+
+test('a completed clan card table returns to its shrine after clearing the match', async ({ page }) => {
+    test.setTimeout(120_000);
+    const save = uiAuditSave();
+    save.character = { ...save.character, clan: 'Audit Clan' };
+    const runtime = await installUiAuditRuntime(page, { ...save, currentSector: 13, currentTile: 44, worldGeoV: 2 });
+    await page.addInitScript(() => {
+        sessionStorage.setItem('navigation.v1:auditninja', JSON.stringify({ screen: 'tilecardsDuel', trail: ['worldMap'] }));
+        localStorage.setItem('navigation.v1:auditninja:screen', 'tilecardsDuel');
+        sessionStorage.setItem('clanWarChallenge.v1', JSON.stringify({
+            warId: 'night-war', challengeId: 'shrine-cards', returnScreen: 'worldMap', shrineSector: 13, shrineWindowIndex: 0,
+        }));
+    });
+    await page.route('**/api/clan/war/list', route => route.fulfill({ json: { wars: [] } }));
+    await page.route('**/api/player/heartbeat', route => route.fulfill({ json: {
+        sector: 13, tile: 44, traveling: false, sectorMates: [], pendingChallenges: [], pendingNotices: [],
+    } }));
+    await page.route('**/api/clan/war/tilecards', route => {
+        const body = route.request().postDataJSON();
+        expect(body).toMatchObject({ warId: 'night-war', challengeId: 'shrine-cards' });
+        expect(body).not.toHaveProperty('shrineSector');
+        return route.fulfill({ json: { session: {
+            rulesVersion: 10, status: 'complete', viewerSide: 'p1', firstPlayer: 'p1', activePlayer: 'p1', turnNumber: 8,
+            phase: 'main1', normalSummonUsed: false, winner: 'p1', activeField: null, responseWindow: null,
+            p1: cardSeat('AuditNinja'), p2: { ...cardSeat('Ash Rival'), lifePoints: 0 }, log: [], events: [], turnStartedAt: Date.now(),
+        } } });
+    });
+    await expectUiAuditBoot(page, runtime, 'tilecardsDuel');
+    await expect(page.locator('.chronicle-table')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('clanWarChallenge.v1'))).toBeNull();
+    await page.getByRole('button', { name: 'Return to Clan War', exact: true }).first().click();
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap', { timeout: 30_000 });
+    await expect(page.locator('.sector-hud-region')).toContainText('Sector 13', { timeout: 30_000 });
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('clan.shrineReopen') ?? 'null')))
+        .toEqual({ warId: 'night-war', index: 0 });
 });

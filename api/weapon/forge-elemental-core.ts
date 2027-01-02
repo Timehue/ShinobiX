@@ -1,54 +1,29 @@
+import { creditItemStack, itemStackRoom, spendStoredItems } from '../../shared/stacked-materials.js';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin, bodyNameMatchesAuth } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
+import { settleFixedForge } from '../craft/_fixed-forge.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 
 export const ELEMENTAL_SHARDS_PER_CORE = 10;
 const SHARD_ID = 'elemental-shard';
 const CORE_ID = 'elemental-core';
 
-function whole(value: unknown): number {
-    return Math.max(0, Math.floor(Number(value) || 0));
-}
-
 export function forgeElementalCore(character: Record<string, unknown>) {
-    const stacks = Array.isArray(character.itemStacks)
-        ? (character.itemStacks as Array<Record<string, unknown>>).map((stack) => ({ ...stack }))
-        : [];
-    const inventory = Array.isArray(character.inventory)
-        ? (character.inventory as unknown[]).filter((item): item is string => typeof item === 'string')
-        : [];
-    const stackedShards = stacks.reduce((sum, stack) => sum + (stack.itemId === SHARD_ID ? whole(stack.count) : 0), 0);
-    const inlineShards = inventory.filter((item) => item === SHARD_ID).length;
-    if (stackedShards + inlineShards < ELEMENTAL_SHARDS_PER_CORE) {
+    const remaining = spendStoredItems(character, SHARD_ID, ELEMENTAL_SHARDS_PER_CORE);
+    if (!remaining) {
         return { ok: false as const, status: 409, error: `You need ${ELEMENTAL_SHARDS_PER_CORE} Elemental Shards.` };
     }
-
-    let remaining = ELEMENTAL_SHARDS_PER_CORE;
-    const itemStacks = stacks
-        .map((stack) => {
-            if (stack.itemId !== SHARD_ID || remaining <= 0) return stack;
-            const count = whole(stack.count);
-            const spent = Math.min(count, remaining);
-            remaining -= spent;
-            return { ...stack, count: count - spent };
-        })
-        .filter((stack) => whole(stack.count) > 0);
-    const nextInventory = inventory.filter((item) => {
-        if (item !== SHARD_ID || remaining <= 0) return true;
-        remaining -= 1;
-        return false;
-    });
-
-    const coreStack = itemStacks.find((stack) => stack.itemId === CORE_ID);
-    if (coreStack) coreStack.count = whole(coreStack.count) + 1;
-    else itemStacks.push({ itemId: CORE_ID, count: 1 });
+    if (itemStackRoom(remaining.itemStacks, CORE_ID) < 1) {
+        return { ok: false as const, status: 409, error: 'Your Elemental Core stack is full.' };
+    }
+    const itemStacks = creditItemStack(remaining.itemStacks, CORE_ID, 1);
 
     return {
         ok: true as const,
-        character: { ...character, inventory: nextInventory, itemStacks },
+        character: { ...character, inventory: remaining.inventory, itemStacks },
         value: { shardsSpent: ELEMENTAL_SHARDS_PER_CORE, coresForged: 1 },
     };
 }
@@ -66,7 +41,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!bodyNameMatchesAuth(identity, playerName)) return res.status(403).json({ error: 'Can only forge for your own character.' });
         if (!identity.admin && !(await enforceRateLimitKv(req, res, 'forge-elemental-core', 12, 60_000, identity.name))) return;
 
-        const result = await mutatePlayerSave(playerName, ({ character }) => forgeElementalCore(character));
+        const result = await mutatePlayerSave(playerName, ({ character }) =>
+            settleFixedForge(character, body.requestId, 'elemental-core', () => forgeElementalCore(character)));
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         return res.status(200).json({
             ok: true,

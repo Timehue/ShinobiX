@@ -19,6 +19,8 @@ import { towerPvpBindingOf } from '../../../shared/tower-pvp.js';
 import type { StoredTowerPvpMatch } from '../../towers/_pvp-session.js';
 import {
     applyFinalResult,
+    challengeEndedClanWar,
+    withChallengeLists,
     CLAN_WAR_KEY_PREFIX,
     CLAN_WAR_REMATCH_COOLDOWN_SEC,
     clanWarCooldownKey,
@@ -26,6 +28,7 @@ import {
     type ClanChallenge,
     type ClanWar,
 } from './_storage.js';
+import { clanWar2v2Lineup } from './_mpvp.js';
 import { settleClanWar2v2Consumables } from './_mpvp-consumables.js';
 import { awardPvpFinalizedWarPoints } from './_war-points.js';
 import { awardPvpWarEndClanXp } from './_war-xp.js';
@@ -69,6 +72,18 @@ export function clanWar2v2Result(match: StoredTowerPvpMatch): ChallengeResult | 
     return winner === 'draw' ? 'draw' : null;
 }
 
+/** A challenge can outlive the lineup that opened the battle. Score only
+ * the four participants recorded for the two clans, including on recovery. */
+function sameTeams(match: StoredTowerPvpMatch, war: ClanWar, challenge: ClanChallenge): boolean {
+    const binding = towerPvpBindingOf(match);
+    const sides = clanWar2v2Lineup(challenge);
+    if (binding.kind !== 'clan-war' || !sides || match.roster.length !== 4
+        || binding.fromClan !== challenge.fromClan || binding.fromClan === binding.toClan
+        || !war.clans.includes(binding.fromClan) || !war.clans.includes(binding.toClan)) return false;
+    return sides.from.every(slug => match.roster.some(m => m.teamId === 'amber' && m.slug === slug))
+        && sides.to.every(slug => match.roster.some(m => m.teamId === 'violet' && m.slug === slug));
+}
+
 function exactReceipt(value: unknown, expected: ClanWar2v2Receipt): boolean {
     return !!value && typeof value === 'object' && !Array.isArray(value) && isDeepStrictEqual(value, expected);
 }
@@ -77,11 +92,14 @@ function exactReceipt(value: unknown, expected: ClanWar2v2Receipt): boolean {
 function recordsCompletion(
     war: ClanWar | null,
     challengeId: string,
+    matchId: string,
     result: ChallengeResult,
     completedAt: number,
 ): boolean {
     return !!war && Array.isArray(war.completedChallenges) && war.completedChallenges.some(entry => (
         entry.id === challengeId
+        && entry.battleId === matchId
+        && entry.mode === 'pvp2v2'
         && entry.status === 'completed'
         && entry.result === result
         && entry.pvpSettlementVersion === 1
@@ -127,17 +145,25 @@ export async function settleClanWar2v2Match(
     const result = clanWar2v2Result(match);
     if (!result) throw new Error('clan-war-2v2-match-not-terminal');
 
-    const terminalAt = Number(match.updatedAt);
+    // Each teammate's acknowledgement advances updatedAt. Use the original
+    // finish for a new settlement, and honor a completion already published
+    // by an older server, which may have used a later acknowledgement time.
+    const finish = match.status === 'done' ? match.combat.terminalAt : undefined;
+    const terminalAt = Number(finish ?? match.updatedAt);
     if (!Number.isSafeInteger(terminalAt)
         || terminalAt < Number(match.createdAt)
         || terminalAt > Date.now() + 60_000) {
         throw new Error('clan-war-2v2-terminal-time-invalid');
     }
 
+    const validPublicationTime = (at: number) => Number.isSafeInteger(at)
+        && at >= (finish == null ? Number(match.createdAt) : terminalAt) && at <= Date.now() + 60_000;
     const warKey = `${CLAN_WAR_KEY_PREFIX}${binding.warId}`;
     const prior = await kv.get<ClanWar2v2Receipt>(receiptKey(match.matchId));
     if (prior) {
-        if (prior.result !== result || prior.challengeId !== binding.challengeId) {
+        if (prior.version !== 1 || prior.matchId !== match.matchId || prior.warId !== binding.warId
+            || prior.result !== result || prior.challengeId !== binding.challengeId || !validPublicationTime(prior.settledAt)
+            || (prior.outcome !== 'applied' && prior.outcome !== 'superseded')) {
             throw new Error('clan-war-2v2-receipt-result-conflict');
         }
         const war = await kv.get<ClanWar>(warKey);
@@ -159,8 +185,9 @@ export async function settleClanWar2v2Match(
     }
 
     const publication = await withKvLock(warKey, async () => {
-        const current = await kv.get<ClanWar>(warKey);
-        if (!current || current.id !== binding.warId) throw new Error('clan-war-2v2-row-missing');
+        const stored = await kv.get<ClanWar>(warKey);
+        if (!stored || stored.id !== binding.warId) throw new Error('clan-war-2v2-row-missing');
+        const current = withChallengeLists(stored);
 
         const completed = current.completedChallenges.find(entry => entry.id === binding.challengeId);
         if (completed) {
@@ -169,16 +196,25 @@ export async function settleClanWar2v2Match(
             if (completed.result && completed.result !== result) {
                 throw new Error('clan-war-2v2-completed-conflict');
             }
+            // The result may be durable while one or more fighter credits
+            // are still missing. Only this exact match can finish those writes.
+            const at = Number(completed.completedAt);
+            const applied = validPublicationTime(at) && recordsCompletion(current, binding.challengeId, match.matchId, result, at);
+            if (completed.pvpSettlementVersion === 1 && (!applied || !sameTeams(match, current, completed))) {
+                throw new Error('clan-war-2v2-completed-conflict');
+            }
             return {
                 war: current,
                 challenge: completed,
-                outcome: 'superseded' as const,
-                warEnded: Number.isSafeInteger(current.endedAt),
+                outcome: applied ? 'applied' as const : 'superseded' as const,
+                warEnded: challengeEndedClanWar(current, completed),
             };
         }
 
         const challenge = current.pendingChallenges.find(entry => entry.id === binding.challengeId);
-        if (!challenge || challenge.mode !== 'pvp2v2') throw new Error('clan-war-2v2-challenge-conflict');
+        if (!challenge || challenge.status !== 'accepted' || !sameTeams(match, current, challenge)) {
+            throw new Error('clan-war-2v2-challenge-conflict');
+        }
         if (current.endedAt) {
             // The war closed under the fight. Record the outcome without moving
             // HP on a finished war.
@@ -202,14 +238,14 @@ export async function settleClanWar2v2Match(
             warEnded: projected.warJustEnded,
         };
         try {
-            if (await kv.compareSet(warKey, current, candidate)) return applied;
+            if (await kv.compareSet(warKey, stored, candidate)) return applied;
         } catch (error) {
             // The write can land with its reply lost. A retry would then find the
             // challenge completed and record it as superseded, so the duel's war
             // points and war-end clan XP would never be paid. Under this lock only
             // this call can have recorded this exact completion.
             const recovered = await kv.get<ClanWar>(warKey).catch(() => null);
-            if (recordsCompletion(recovered, binding.challengeId, result, terminalAt)) return applied;
+            if (recordsCompletion(recovered, binding.challengeId, match.matchId, result, terminalAt)) return applied;
             throw error;
         }
         throw new Error('clan-war-2v2-publication-busy');
@@ -223,15 +259,16 @@ export async function settleClanWar2v2Match(
         console.warn('[clan-war 2v2] consumable settlement deferred', error);
     });
 
+    const settledAt = publication.outcome === 'applied' ? publication.challenge.completedAt! : terminalAt;
     if (publication.outcome === 'applied') {
         await awardPvpFinalizedWarPoints({
             war: publication.war,
             challenge: publication.challenge,
             warEnded: publication.warEnded,
             tentative: false,
-        }, match.matchId, terminalAt);
+        }, match.matchId, settledAt);
         if (publication.warEnded) {
-            await awardPvpWarEndClanXp(publication.war, match.matchId, terminalAt);
+            await awardPvpWarEndClanXp(publication.war, match.matchId, settledAt);
         }
     }
     await ensureCooldown(publication.war);
@@ -243,7 +280,7 @@ export async function settleClanWar2v2Match(
         challengeId: binding.challengeId,
         result,
         outcome: publication.outcome,
-        settledAt: terminalAt,
+        settledAt,
     };
     await commitReceipt(receipt);
     return {

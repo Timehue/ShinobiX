@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { createContext, runInContext } from 'node:vm';
+import { requestWorldTravel, type TravelOrder } from '../lib/player-travel';
 import { createSectorActionGuard, createTravelPresentationScope } from '../lib/travel-presentation';
 import { exploreAmbushDialogState, exploreAmbushFightRequest } from '../lib/road-flee-api';
 
@@ -11,6 +12,7 @@ const source = readFileSync(new URL('./WorldMap.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('WorldMap.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const names = new Set(['beginSectorTravel', 'travelToSector', 'triggerTravelPoint', 'runWhenSectorConfirmed',
     'advanceHuntTrail', 'presentExploreAmbush', 'focusDiscoverySector', 'triggerCreatorEvent', 'startPvpRaid', 'focusSectorCombat',
+    'selectedSectorCombatEnvironment', 'handleSelectedSectorVillageWarRaid', 'challengeVillageGuard', 'pickGuardAi',
     'launchAiGuardRaid', 'launchWorldMapFight', 'startExploreAmbushFight', 'launchCreatorEventFight', 'huntSector', 'resolveHuntChoice', 'launchHuntBeastFight']);
 const functions: string[] = [];
 let navigation = '';
@@ -34,10 +36,11 @@ const code = ts.transpileModule([...functions, navigation].join('\n'), {
 // Execute the production handlers with a controlled server and arrival clock.
 // No duplicate travel implementation or full game bootstrap is needed.
 function harness(options: { sector?: number; tile?: number; ok?: boolean; travelMs?: number; arrivalTile?: number;
-    destination?: number; reopen?: number; field?: boolean; raidReply?: Promise<unknown>; huntReply?: Promise<unknown> } = {}) {
+    travelReply?: Record<string, unknown>; destination?: number; reopen?: number; reload?: boolean; field?: boolean; raidReply?: Promise<unknown>; huntReply?: Promise<unknown> } = {}) {
     let arrival: (() => void) | undefined;
     let destination = options.destination ?? null;
     let reopen = options.reopen ?? null;
+    let reload = !!options.reload;
     const requests: number[] = [];
     const actions: (() => void)[] = [];
     const fights: unknown[] = [];
@@ -49,9 +52,14 @@ function harness(options: { sector?: number; tile?: number; ok?: boolean; travel
     const state = createContext({
         currentSector: options.sector ?? 12, selectedSector: options.sector ?? 12,
         combatActive: false, isCombatActive: () => state.combatActive,
+        openingField: reopen !== null || reload,
+        openingTransitions: [] as boolean[],
+        setOpeningField(value: boolean) { state.openingField = value; state.openingTransitions.push(value); },
         entryEncounterChanges: [] as boolean[],
         onEntryEncounterActiveChange(active: boolean) { state.entryEncounterChanges.push(active); },
         huntEncounterRef: { current: null as unknown },
+        huntRequestRef: { current: null as string | null }, huntCalls: [] as string[], huntUpdates: [] as string[],
+        setHuntRequest(value: string | null) { state.huntRequestRef.current = value; },
         wandererDialog: null as unknown, wandererChoiceRef: { current: null as unknown },
         requiresWandererChoice: (dialog: { msg?: unknown; w?: { verb?: string } } | null) => !!dialog && !dialog.msg && dialog.w?.verb === 'attack',
         sectorPlayerPos: options.tile ?? 43, isTraveling: false, travelingUntil: 0,
@@ -63,15 +71,16 @@ function harness(options: { sector?: number; tile?: number; ok?: boolean; travel
         travelRequestInFlight: { current: false }, travelPresentation: { current: scope },
         pending: null as unknown, toast: null as unknown, event: null as unknown, dialog: null as unknown,
         biome: '', weather: '', screens: [] as string[],
-        fetch: async (_url: string, init: { body: string }) => {
-            requests.push(JSON.parse(init.body).destinationSector);
-            return { ok: options.ok !== false, json: async () => ({ arrivalAt: Date.now() + 3000,
-                travelMs: options.travelMs ?? 3000, arrivalTile: options.arrivalTile ?? 17, error: 'Road blocked' }) };
-        },
+        requestWorldTravel: (order: TravelOrder) => requestWorldTravel(order, async (_url, init) => {
+            const { destinationSector } = JSON.parse(String(init?.body));
+            requests.push(destinationSector);
+            if (options.ok === false) return Response.json({ error: 'Road blocked' }, { status: 409 });
+            return Response.json({ ok: true, destinationSector, arrivalAt: Date.now() + 3000,
+                travelMs: options.travelMs ?? 3000, arrivalTile: options.arrivalTile ?? 17, ...options.travelReply });
+        }),
         AbortSignal, Date, Number, queueMicrotask,
         prefetchTravelDestination() {}, confirmRoadPosition: async () => true,
         sameSector: (a: number, b: number) => a === b,
-        travelMaskMs: (ms: number) => ms,
         biomeForSector: (sector: number) => `biome-${sector}`,
         weatherForSector: (sector: number) => `weather-${sector}`,
         weatherForBiome: (biome: string) => `weather-${biome}`,
@@ -89,7 +98,7 @@ function harness(options: { sector?: number; tile?: number; ok?: boolean; travel
         setRouteHoverSector() {}, setSelectedVillageTerritory() {},
         setScreen(screen: string) { state.screens.push(screen); },
         window: { setTimeout(callback: () => void) { actions.push(callback); } },
-        takeSectorReopen: () => { const next = reopen; reopen = null; return next; }, consumeReloadIntoSector: () => false,
+        takeSectorReopen: () => { const next = reopen; reopen = null; return next; }, consumeReloadIntoSector: () => { const next = reload; reload = false; return next; },
         setSectorReopen(sector: number | null) { reopen = sector; },
         takeSectorTravelIntent: () => { const next = destination; destination = null; return next; },
         takeFieldMissionNavigationIntent: () => options.field ? { missionId: 'fetch', targetSector: 57, objective: 'explore' } : null,
@@ -114,9 +123,12 @@ function harness(options: { sector?: number; tile?: number; ok?: boolean; travel
         creatorEventPracticeOpponent: () => ({ id: 'practice-bandit' }),
         huntTrailForSector: () => ({ mission: { id: 'hunt', aiProfileId: 'beast' } }),
         playableAis: [{ id: 'beast', name: 'Beast' }],
-        postWorldHunt: async () => options.huntReply ?? { ok: true, state: { sector: options.sector ?? 12, claimable: true } },
+        postWorldHunt: async ({ action }: { action: string }) => {
+            state.huntCalls.push(action);
+            return options.huntReply ?? { ok: true, state: { sector: options.sector ?? 12, claimable: true } };
+        },
         onVersionedCharacter: () => true, onServerVersion: () => true,
-        setAcceptedMissionIds() {}, adoptHuntProgressMirror() {}, setAuthoritativeHuntStates() {},
+        adoptHuntTrail(missionId: string) { state.huntUpdates.push(missionId); return true; },
         setHuntEncounter(encounter: unknown) { state.huntEncounter = encounter; state.huntEncounterRef.current = encounter; },
     });
     runInContext(code, state);
@@ -248,8 +260,8 @@ test('current hunt state opens its encounter and a recorded choice arrives on th
     assert.equal(state.state.huntEncounter.view.sign.id, 'sealed-sign');
 
     const choice = harness({ huntReply: Promise.resolve({ ok: true, progress: 1, nextSector: 57 }) });
-    await choice.call('resolveHuntChoice', { sector: 12, trail: { mission: { id: 'hunt' }, progress: 0, requiredTracks: 3 },
-        ai: { name: 'Beast' } }, { id: 'track' });
+    choice.state.setHuntEncounter(state.state.huntEncounter);
+    await choice.call('resolveHuntChoice', choice.state.huntEncounter, { id: 'track' });
     await choice.respond();
     assert.deepEqual(choice.requests, [57]);
     assert.equal(choice.state.currentSector, 12);
@@ -273,6 +285,37 @@ test('an ambient battle or hostile choice winning a delayed hunt read keeps its 
         assert.equal(h.state.wandererChoiceRef.current, hostile);
         assert.deepEqual(h.fights, []);
     }
+});
+
+test('one request owns a hunt read or choice until its response, including failure', async () => {
+    const read = deferred<unknown>();
+    const h = harness({ huntReply: read.promise });
+    const pending = h.call('huntSector', 12);
+    await h.call('huntSector', 12);
+    assert.deepEqual(h.state.huntCalls, ['state']);
+    assert.equal(h.state.huntRequestRef.current, 'read');
+    read.resolve({ ok: false, error: 'Temporary failure', acceptedMissionIds: [] });
+    await pending;
+    assert.deepEqual(h.state.huntUpdates, []);
+    assert.equal(h.state.huntRequestRef.current, null);
+    await h.call('huntSector', 12);
+    assert.deepEqual(h.state.huntCalls, ['state', 'state']);
+
+    const save = deferred<unknown>();
+    const scene = harness({ huntReply: save.promise });
+    const lead = { sector: 12, trail: { mission: { id: 'hunt' }, progress: 1 }, ai: { name: 'Beast' } };
+    scene.state.setHuntEncounter(lead);
+    const choice = scene.call('resolveHuntChoice', lead, { id: 'push' });
+    await scene.call('resolveHuntChoice', lead, { id: 'wait' });
+    await scene.call('huntSector', 12);
+    assert.deepEqual(scene.state.huntCalls, ['choose']);
+    assert.equal(scene.state.huntRequestRef.current, 'choice');
+    save.resolve({ ok: false, error: 'Trail moved' });
+    await choice;
+    assert.equal(scene.state.huntRequestRef.current, null);
+    await scene.call('resolveHuntChoice', lead, { id: 'push' });
+    assert.deepEqual(scene.state.huntCalls, ['choose'], 'a closed encounter cannot act again');
+    assert.deepEqual(scene.state.huntUpdates, []);
 });
 
 test('a displayed hunt blocks ambient presentation and a stale engage cannot replace combat', async () => {
@@ -326,6 +369,7 @@ test('React effect replay consumes a navigation intent only in the surviving map
     h.call('enterWorldMap');
     await h.respond();
     arrival?.();
+    assert.deepEqual(h.state.openingTransitions, [false]);
     assert.deepEqual(h.requests, [57]);
     assert.equal(h.state.currentSector, 57);
     assert.equal(h.state.selectedSector, 57);
@@ -334,8 +378,11 @@ test('React effect replay consumes a navigation intent only in the surviving map
 
 test('reopening the current sector preserves the walked tile without another trip', async () => {
     const h = harness({ tile: 91, reopen: 12 });
+    assert.equal(h.state.openingField, true);
     h.call('enterWorldMap');
+    assert.equal(h.state.openingField, true);
     await h.respond();
+    assert.equal(h.state.openingField, false);
     assert.deepEqual(h.requests, []);
     assert.equal(h.state.selectedSector, 12);
     assert.equal(h.state.sectorPlayerPos, 91);
@@ -493,4 +540,141 @@ test('choosing a coast trail gives the continuous walker a destination without c
     state.busy = false;
     state.world.sectors = {};
     assert.equal(trail().disabled, true);
+});
+
+test('a reloaded field does not release the opening view until the tile is restored', async () => {
+    const h = harness({ sector: 12, tile: 87, reload: true });
+    h.state.selectedSector = null;
+    h.call('enterWorldMap');
+    assert.equal(h.state.openingField, true);
+    await h.respond();
+    assert.deepEqual(h.requests, []);
+    assert.deepEqual(h.state.openingTransitions, [false]);
+    assert.equal(h.state.selectedSector, 12);
+    assert.equal(h.state.sectorPlayerPos, 87);
+});
+
+test('a mismatched travel confirmation cannot trigger a destination action', async () => {
+    for (const travelReply of [{ destinationSector: 58 }, { ok: false }, { arrivalAt: 0 }, { arrivalTile: -1 }]) {
+        const h = harness({ travelReply });
+        let actions = 0;
+        h.call('runWhenSectorConfirmed', 57, () => actions++);
+        await h.respond();
+        h.arrive();
+        assert.deepEqual(h.requests, [57]);
+        assert.equal(h.state.currentSector, 12);
+        assert.equal(h.state.sectorPlayerPos, 43);
+        assert.equal(h.state.pending, null);
+        assert.equal(h.state.travelingUntil, 0);
+        assert.equal(actions, 0);
+        assert.equal(h.state.travelRequestInFlight.current, false);
+    }
+});
+
+test('a timed crossing survives closing the coast but never moves a replacement session', async () => {
+    const file = readFileSync(new URL('./world-map/CoastWorld.tsx', import.meta.url), 'utf8');
+    const coast = ts.createSourceFile('CoastWorld.tsx', file, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const component = coast.statements.filter(ts.isFunctionDeclaration).find(node => node.name?.text === 'CoastWorld');
+    const travel = component?.body?.statements.filter(ts.isFunctionDeclaration).find(node => node.name?.text === 'travel');
+    assert.ok(travel);
+    const js = ts.transpileModule(travel.getText(coast), { compilerOptions: { target: ts.ScriptTarget.ES2023 } }).outputText;
+
+    for (const phase of ['boarding', 'crossing', 'closed', 'arrived'] as const) {
+        const moves: number[] = [], tiles: number[] = [], timers: number[] = [], stops: number[] = [];
+        let owner = true, orders = 0;
+        const alive = { current: true };
+        const state = createContext({
+            character: { name: 'Rain' }, alive, busy: false, tripInFlight: { current: false }, clock: () => 2_000,
+            setBusy() {}, setStatus() {}, setAtlasOpen() {}, setPendingTravel() {},
+            setTravelingUntil: (at: number) => timers.push(at),
+            setCurrentSector: (sector: number) => moves.push(sector),
+            setLocalSectorTile: (tile: number) => tiles.push(tile),
+            setSectorTravelIntent: (_name: string, dest: number) => stops.push(dest),
+            capturePvpCreateScope: () => ({ isCurrent: () => owner }),
+            coastTravel: async () => {
+                orders++;
+                return { ok: true, travelMs: 3_000, arrivalTile: 0 };
+            },
+            pause: async () => {
+                if (phase === 'closed') alive.current = false;
+                if (phase === 'crossing') owner = false;
+            },
+        });
+        runInContext(js, state);
+        const first = state.travel(7, 'Home', 57);
+        const duplicate = state.travel(7, 'Home', 57);
+        if (phase === 'boarding') owner = false;
+        await Promise.all([first, duplicate]);
+        assert.equal(orders, 1);
+        assert.equal(state.tripInFlight.current, false);
+        assert.deepEqual(timers, phase === 'boarding' ? [] : phase === 'crossing' ? [5_000] : [5_000, 0]);
+        assert.deepEqual(moves, owner ? [7] : []);
+        assert.deepEqual(tiles, owner ? [0] : []);
+        assert.deepEqual(stops, phase === 'arrived' ? [57] : []);
+    }
+});
+
+
+function warGround(post: unknown) {
+    const h = harness();
+    const posts: Array<{ village: string; guardName?: string }> = [];
+    const duels: string[] = [];
+    const war = { id: 'ice-fields', warGroundSector: 12, warGroundHp: 50, villages: ['Home', 'Reed'] };
+    const current = { account: true, admission: true, wars: [war] };
+    Object.assign(h.state, {
+        character: { name: 'Wren', village: 'Home', level: 30 },
+        guardRaidInFlight: { current: false }, performance,
+        fetch: async () => { throw new Error('Unexpected network call'); },
+        activeVillageWarsFor: () => current.wars,
+        capturePvpCreateScope: () => ({ signal: new AbortController().signal, isCurrent: () => current.account }),
+        requireServerSettlement: () => true,
+        mutationAvailability: () => current.admission,
+        capabilityAdmissionAllowed: (open: boolean) => open,
+        askVillageGuardPost: async (body: { village: string }) => { posts.push(body); return post; },
+        startPvpRaid: async (defender: { name: string }) => { duels.push(defender.name); },
+    });
+    return { ...h, current, posts, duels, attack: () => h.call('handleSelectedSectorVillageWarRaid') };
+}
+
+test('a war ground asks for a reachable guard even on an empty roster and sends one duel', async () => {
+    const reply = deferred<unknown>();
+    const h = warGround(reply.promise);
+    const attack = h.attack();
+    await h.attack();
+    reply.resolve({ kind: 'duel', guard: { name: 'Hazel' } });
+    await attack;
+    assert.deepEqual(h.posts.map(row => row.village), ['Reed']);
+    assert.deepEqual(h.duels, ['Hazel']);
+    assert.deepEqual(h.raidRequests, []);
+});
+
+test('only an explicit garrison reply starts an AI raid on a war ground', async () => {
+    for (const kind of ['refused', 'garrison']) {
+        const h = warGround({ kind, message: 'Unavailable' });
+        await h.attack();
+        assert.equal(h.raidRequests.length, kind === 'garrison' ? 1 : 0);
+        assert.deepEqual(h.duels, []);
+        assert.equal(h.state.guardRaidInFlight.current, false);
+    }
+});
+
+test('a pending guard lookup retires with the visit, account, admission or war', async () => {
+    for (const retire of ['travel', 'account', 'admission', 'war', 'map']) {
+        for (const kind of ['garrison', 'duel']) {
+            const reply = deferred<unknown>();
+            const h = warGround(reply.promise);
+            const attack = h.attack();
+            if (retire === 'travel') h.state.travelRequestInFlight.current = true;
+            if (retire === 'account') h.current.account = false;
+            if (retire === 'admission') h.current.admission = false;
+            if (retire === 'war') h.current.wars = [];
+            if (retire === 'map') h.dispose();
+            reply.resolve({ kind, guard: { name: 'Hazel' } });
+            await attack;
+            assert.equal(h.posts.length, 1);
+            assert.deepEqual(h.duels, [], retire);
+            assert.deepEqual(h.raidRequests, [], retire);
+            assert.equal(h.state.guardRaidInFlight.current, false);
+        }
+    }
 });

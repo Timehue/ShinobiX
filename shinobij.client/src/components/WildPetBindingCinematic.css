@@ -48,6 +48,7 @@
 .wild-binding-toggle { border-color: rgba(224, 200, 151, .65); background: rgba(12, 31, 38, .94); font-size: .76rem; letter-spacing: .03em; }
 .wild-binding-panel {
   position: relative;
+  scroll-padding-block: 8px min(165px, 45%);
   padding: 16px;
   border-color: rgba(211, 190, 144, .52);
   background: var(--sj-surface);
@@ -82,6 +83,7 @@
 .wild-binding-seal em { font-size: .78rem; }
 .wild-binding-readiness { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 10px; color: #e4c8a7; background: rgba(141, 77, 60, .15); border: 1px solid rgba(218, 152, 120, .26); border-radius: 7px; }
 .wild-binding-action-dock { position: sticky; z-index: 2; bottom: -16px; margin: 0 -16px; padding: 1px 16px 15px; background: var(--sj-surface-high); box-shadow: 0 -9px 22px rgba(6, 18, 25, .55); }
+.wild-binding-action-dock .wild-binding-error { margin: 8px 0 0; max-height: 18dvh; overflow: auto; font-size: .78rem; line-height: 1.35; }
 .wild-binding-readiness.is-ready { color: #a4f1d6; background: rgba(72, 169, 133, .13); border-color: rgba(139, 225, 188, .34); }
 .wild-binding-readiness span { flex-shrink: 0; font-size: .56rem; font-weight: 900; letter-spacing: .12em; }
 .wild-binding-readiness strong { min-width: 0; font-size: .64rem; font-weight: 600; text-align: right; }

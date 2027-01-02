@@ -453,3 +453,31 @@ test("a clash call survives the rewind, so the server replay agrees with the scr
     assert.deepEqual(replayInputLog(make, [{ t: at, cmd: { kind: "clash", actorId: "player-0", pick: 1 } }]), played,
         "replaying the logged clash call must reproduce the played fight exactly");
 });
+
+test("a duel restores the same routes after another arena changes its walls", () => {
+    const makeDuel = () => createLiveCinematicDuel(pet("reed", "Earth"), pet("tide", "Water"), 219);
+    const solo = makeDuel();
+    const initial = checkpointCinematicDuel(solo);
+    const ticks = DUEL_TPS * 3;
+    const barrier = { x: 0, y: 2.6, r: 1.6, expiry: DUEL_TPS * 2, ownerId: "enemy-0" };
+    solo.walls.push({ ...barrier });
+    for (let i = 0; i < ticks; i++) stepCinematicDuel(solo);
+    const reference = structuredClone(solo.snapshots);
+    assert.equal(solo.walls.length, 0, "the temporary barrier should have expired");
+
+    const open = makeDuel();
+    for (let i = 0; i < ticks; i++) stepCinematicDuel(open);
+    const positions = (sim: typeof solo) => sim.snapshots.map(frame => frame.actors.map(actor => [actor.x, actor.y]));
+    assert.notDeepEqual(positions(open), positions(solo), "the wall must affect movement for this seed");
+
+    restoreCinematicDuel(solo, initial);
+    solo.walls.push({ ...barrier });
+    const party = createLivePartyCinematicDuel(pet("ash", "Fire"), pet("rain", "Water"),
+        pet("stone", "Earth"), pet("gust", "Wind"), 94);
+    party.walls.push({ ...barrier, x: -2.25, y: 1.5, expiry: DUEL_TPS });
+    for (let i = 0; i < ticks; i++) {
+        stepCinematicDuel(party);
+        stepCinematicDuel(solo);
+    }
+    assert.deepEqual(solo.snapshots, reference);
+});

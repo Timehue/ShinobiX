@@ -1,7 +1,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Character, HollowGateShrineRun } from '../types/character';
-import { finishHollowGateCardAmbushFlow } from './hollow-gate-card-return';
+import { finishHollowGateCardAmbushFlow, openHollowGateCardAmbush } from './hollow-gate-card-return';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -83,4 +83,68 @@ test('a mismatched server run cannot be committed or close the current card bind
     await assert.rejects(finishHollowGateCardAmbushFlow(h.params), /saved rift changed/);
     assert.equal(h.state.commits, 0);
     assert.equal(h.state.closed, 0);
+});
+
+function cardStart() {
+    const state = harness().state;
+    const events: (import('./hollow-gate-tile').HollowGateEventModal)[] = [];
+    const opened: string[] = [];
+    const busy: boolean[] = [];
+    const params: Parameters<typeof openHollowGateCardAmbush>[0] = {
+        playerName: character.name, token: binding.token, nodeId: binding.nodeId,
+        slot: { current: null }, isCurrent: () => state.current,
+        setEvent: event => events.push(typeof event === 'function' ? event(events.at(-1) ?? null) : event),
+        setBusy: value => busy.push(value),
+        open: record => opened.push(record.matchId), pushLog: line => state.logs.push(line),
+        recovered: (_next, version, ended) => { state.commits++; state.screen = ended ? 'hospital' : 'hollowGateShrine'; assert.equal(version, 4); },
+    };
+    return { state, params, events, opened, busy, begin: () => openHollowGateCardAmbush(params) };
+}
+
+test('one Retry Showdown opens the original match with no duplicate forfeit or second start', async () => {
+    const f = cardStart();
+    let count = 0;
+    globalThis.fetch = async () => ++count === 1 ? Response.json({ ok: false, error: 'Busy' }, { status: 503 })
+        : Response.json({ ok: true, resumed: true, matchId: 'sealed-card' });
+    await f.begin();
+    const notice = f.events[0]!;
+    assert.deepEqual(notice.choices.map(c => c.label), ['Retry Showdown']);
+    notice.choices[0].onSelect();
+    notice.choices[0].onSelect();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(f.opened, ['sealed-card']);
+    assert.equal(count, 2);
+    assert.deepEqual(f.busy, [true, false, true, false]);
+    assert.equal(f.events.at(-1), null);
+});
+
+test('a stale card opening cannot steal the next room or clear its controls', async () => {
+    const f = cardStart();
+    let release!: (response: Response) => void;
+    let count = 0;
+    globalThis.fetch = () => { count++; return new Promise<Response>(resolve => { release = resolve; }); };
+    const first = f.begin();
+    await f.begin();
+    f.state.current = false;
+    const replacement = f.params.slot.current = new AbortController();
+    release(Response.json({ ok: true, matchId: 'past-match' }));
+    await first;
+    assert.deepEqual(f.events, []);
+    assert.deepEqual(f.opened, []);
+    assert.deepEqual(f.busy, [true]);
+    assert.equal(f.params.slot.current, replacement);
+    assert.equal(count, 1);
+});
+
+test('a recovered card result returns a living diver to the shrine or a fallen one to the hospital', async () => {
+    for (const hp of [0, 20]) {
+        const f = cardStart();
+        const saved = { ...character, hp, hollowGateRun: null, lastHollowGateStart: hp ? { token: binding.token } : null };
+        globalThis.fetch = async () => Response.json({ ok: true, resolved: true, character: saved, _saveVersion: 4 });
+        await f.begin();
+        assert.equal(f.state.commits, 1);
+        assert.equal(f.state.screen, hp ? 'hollowGateShrine' : 'hospital');
+        assert.deepEqual(f.opened, []);
+        assert.deepEqual(f.events, []);
+    }
 });

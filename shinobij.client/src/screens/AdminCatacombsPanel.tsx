@@ -3,7 +3,8 @@
  * runs being played now, and the switch that closes or reopens the mode.
  * Closing stops new parties and new runs. A run already open plays to its end.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useAdminView } from "../lib/use-admin-view";
 
 type View = {
     closed: boolean; overdue: number; generatedAt: number;
@@ -13,38 +14,59 @@ type View = {
     }>;
 };
 
+function validView(value: View | null): value is View {
+    const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+    return !!value && typeof value.closed === "boolean" && count(value.overdue) && Number.isFinite(value.generatedAt)
+        && Array.isArray(value.runs) && value.runs.every(run => run && typeof run.id === "string"
+            && typeof run.clan === "string" && Number.isFinite(run.endsAt)
+            && count(run.bossesDead) && count(run.bosses) && run.bossesDead <= run.bosses
+            && Array.isArray(run.members) && run.members.every(member => member && typeof member.name === "string"
+                && count(member.floor) && count(member.points) && typeof member.left === "boolean" && typeof member.fighting === "boolean"));
+}
+
+function timeLeft(ms: number) {
+    if (ms <= 0) return ms === 0 ? "time up" : `${Math.ceil(-ms / 60_000)} min overdue`;
+    return `${Math.ceil(ms / 60_000)} min left`;
+}
+
 export function AdminCatacombsPanel({ adminPw, canSwitch }: { adminPw: string; canSwitch: boolean }) {
-    const [view, setView] = useState<View | null>(null);
-    const [status, setStatus] = useState("");
-    const load = useCallback(async (closed?: boolean) => {
-        try {
+    const { request, view, busy, message } = useAdminView<View>(adminPw, canSwitch ? "manage" : "view");
+    const load = useCallback((closed?: boolean) => {
+        if (!adminPw || (closed !== undefined && !canSwitch)) return;
+        return request(async signal => {
             const headers = { "Content-Type": "application/json", "x-admin-password": adminPw };
-            const r = await fetch("/api/admin/catacombs-operations", closed === undefined ? { headers }
-                : { method: "POST", headers, body: JSON.stringify({ action: "set-closed", closed, confirm: true }) });
+            const r = await fetch("/api/admin/catacombs-operations", closed === undefined ? { headers, signal }
+                : { method: "POST", headers, signal, body: JSON.stringify({ action: "set-closed", closed, confirm: true }) });
             const data = await r.json();
-            if (!r.ok) throw new Error(data.error);
-            setView(data as View);
-            setStatus("");
-        } catch (e) {
-            setStatus(`X ${(e as Error).message}`);
-        }
-    }, [adminPw]);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+            if (!r.ok || data?.ok !== true) throw new Error(data?.error || "Could not read the Catacombs.");
+            if (!validView(data) || (closed !== undefined && data.closed !== closed)) {
+                throw new Error("Invalid Catacombs status.");
+            }
+            return data;
+        }, closed === undefined ? "" : closed ? "Closed to new runs." : "Open to new runs.");
+    }, [adminPw, canSwitch, request]);
     useEffect(() => { void load(); }, [load]);
+
+    function toggleRunAdmission() {
+        if (!view || !canSwitch || busy) return;
+        const prompt = view.closed ? "Reopen the Catacombs?" : "Close the Catacombs? Open runs play to their end.";
+        if (window.confirm(prompt)) void load(!view.closed);
+    }
 
     return (
         <div>
-            <button onClick={() => void load()}>Refresh</button>{" "}
+            <button type="button" disabled={!adminPw || busy} onClick={() => void load()}>Refresh</button>{" "}
             {view && canSwitch && (
-                <button onClick={() => { if (window.confirm(view.closed ? "Reopen the Catacombs?" : "Close the Catacombs? Open runs play to their end.")) void load(!view.closed); }}>
+                <button type="button" disabled={busy} onClick={toggleRunAdmission}>
                     {view.closed ? "Reopen" : "Close"} the Catacombs
                 </button>
             )}
-            <pre>{status || !view ? status : [
+            {message && <p role="status">{message}</p>}
+            {view && <pre>{[
                 `The Catacombs are ${view.closed ? "CLOSED" : "open"}. Runs being played: ${view.runs.length}. Past their time and not yet closed: ${view.overdue}.`,
-                ...view.runs.map((run) => `${run.id} · ${run.clan} · ${Math.round((run.endsAt - view.generatedAt) / 60_000)} min left · bosses ${run.bossesDead}/${run.bosses}\n  `
+                ...view.runs.map((run) => `${run.id} · ${run.clan} · ${timeLeft(run.endsAt - view.generatedAt)} · bosses ${run.bossesDead}/${run.bosses}\n  `
                     + run.members.map((member) => `${member.name}: ${member.left ? "left" : `floor ${member.floor}${member.fighting ? ", fighting" : ""}`}, ${member.points} pts`).join(" · ")),
-            ].join("\n")}</pre>
+            ].join("\n")}</pre>}
         </div>
     );
 }

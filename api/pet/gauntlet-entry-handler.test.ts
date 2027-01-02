@@ -139,3 +139,46 @@ test('a low-level start seals ryo pay and charges its entry at that level', asyn
     assert.equal(paid.body?.chargedRyo, 300);
     assert.equal((await kv.get<any>(`save:${player}`)).character.ryo, 700);
 });
+
+test('opening a paid Gauntlet asks for the current price first and never exceeds the accepted amount', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T23:59:59.999Z') });
+    const player = 'gauntletpricecheck';
+    const auth = (await import('../_auth.js')).issuePlayerToken(player)!;
+    const day = new Date().toISOString().slice(0, 10);
+    const saved = { _saveVersion: 6, character: { name: player, level: 70, ryo: 1_500, petGauntletEntryCount: 2, petGauntletEntryDate: day } };
+    await kv.set(`save:${player}`, saved);
+    const settle = async (maxChargeRyo: unknown, requestId: string) => {
+        const { out, res } = response();
+        await handler(request({ requestId, maxChargeRyo }, auth), res);
+        return out;
+    };
+    const id = randomUUID();
+    for (const amount of [0, 1_499]) {
+        const quote = await settle(amount, id);
+        assert.equal(quote.statusCode, 409);
+        assert.equal(quote.body?.code, 'GAUNTLET_ENTRY_PRICE');
+        assert.equal(quote.body?.requiredRyo, 1_500);
+        assert.equal(quote.body?.availableRyo, 1_500);
+        assert.equal(quote.body?.rewardEligible, true);
+        assert.deepEqual(await kv.get(`save:${player}`), saved);
+        assert.equal(await kv.get(`petgauntlet:tok:${id}`), null);
+    }
+    const accepted = await settle(1_500, id);
+    assert.equal(accepted.statusCode, 200);
+    assert.equal(accepted.body?.chargedRyo, 1_500);
+    const recovered = await settle(0, id);
+    assert.equal(recovered.statusCode, 200);
+    assert.equal(recovered.body?.chargedRyo, 0);
+    assert.deepEqual(recovered.body?.draws, accepted.body?.draws);
+    const tooLittle = await settle(0, randomUUID());
+    assert.equal(tooLittle.body?.requiredRyo, 1_500);
+    assert.equal(tooLittle.body?.availableRyo, 0);
+    t.mock.timers.tick(1);
+    const free = await settle(0, randomUUID());
+    assert.equal(free.statusCode, 200);
+    assert.equal(free.body?.chargedRyo, 0);
+    const stored = await kv.get<typeof saved>(`save:${player}`);
+    assert.equal(stored?._saveVersion, 8);
+    assert.equal(stored?.character.petGauntletEntryCount, 1);
+    assert.equal(stored?.character.ryo, 0);
+});

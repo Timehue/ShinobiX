@@ -110,33 +110,34 @@ type WebGlStageModule = Readonly<{
     preloadRitePetModels: (pets: readonly Pet[]) => Promise<void>;
 }>;
 
-type StageRoute = Readonly<{ useWebGl: boolean; reason: "qa-canary" | "hardware-3d" | "safe-default" }>;
+type StageRoute = Readonly<{ useWebGl: boolean; webGlAvailable: boolean; reason: "qa-canary" | "hardware-3d" | "safe-default" }>;
 let cachedRoute: StageRoute | null = null;
 
 function rawRendererName(): string | null {
     const canvas = document.createElement("canvas");
-    const context = canvas.getContext("webgl2", { powerPreference: "high-performance" })
-        ?? canvas.getContext("webgl", { powerPreference: "high-performance" });
+    const context = canvas.getContext("webgl2", { powerPreference: "high-performance" });
     if (!context) return null;
-    const debug = context.getExtension("WEBGL_debug_renderer_info") as { UNMASKED_RENDERER_WEBGL: number } | null;
-    const renderer = String(context.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER) ?? "unknown");
-    context.getExtension("WEBGL_lose_context")?.loseContext();
-    canvas.width = 1;
-    canvas.height = 1;
-    return renderer;
+    try {
+        const debug = context.getExtension("WEBGL_debug_renderer_info") as { UNMASKED_RENDERER_WEBGL: number } | null;
+        return String(context.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER) ?? "unknown");
+    } finally {
+        context.getExtension("WEBGL_lose_context")?.loseContext();
+        canvas.width = 1;
+        canvas.height = 1;
+    }
 }
 
 function stageRoute(): StageRoute {
     if (cachedRoute) return cachedRoute;
-    if (warfront3dQaCanaryRequested(window.location.search)) {
-        return cachedRoute = { useWebGl: true, reason: "qa-canary" };
-    }
     let stored: string | null = null;
     try { stored = window.localStorage.getItem(WARFRONT_ROUTE_STORAGE_KEY); } catch { /* storage is optional */ }
     let renderer: string | null = null;
     try { renderer = rawRendererName(); } catch { /* retain Canvas when WebGL is unavailable */ }
+    if (renderer && warfront3dQaCanaryRequested(window.location.search)) {
+        return cachedRoute = { useWebGl: true, webGlAvailable: true, reason: "qa-canary" };
+    }
     const useWebGl = warfrontShouldAttempt3d(renderer, stored);
-    return cachedRoute = { useWebGl, reason: useWebGl ? "hardware-3d" : "safe-default" };
+    return cachedRoute = { useWebGl, webGlAvailable: renderer !== null, reason: useWebGl ? "hardware-3d" : "safe-default" };
 }
 
 function impostorUrl(pet: Pet): string | null {
@@ -155,9 +156,10 @@ function loadImpostorImage(url: string): Promise<HTMLImageElement> {
 
 /** Deployment warming follows the same physical import gate as mounting. */
 export async function preloadRitePetModels(pets: readonly Pet[]): Promise<void> {
-    const impactSpriteReady = loadImpostorImage(WARFRONT_HERO_FIRE_IMPACT_SPRITE_URL);
     const route = stageRoute();
     const atlasComplete = pets.every((pet) => impostorUrl(pet) !== null);
+    if (!route.webGlAvailable && !atlasComplete) return;
+    const impactSpriteReady = loadImpostorImage(WARFRONT_HERO_FIRE_IMPACT_SPRITE_URL);
     if (!route.useWebGl && atlasComplete) {
         await Promise.all([impactSpriteReady, IMPOSTOR_IMAGE_CACHE.warm(pets.map((pet) => impostorUrl(pet)!))]);
         return;
@@ -772,7 +774,8 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                 context.restore();
                 const actorName = fighterByActorId.get(focusCue.actorId)?.pet.name ?? (focusCue.side === "player" ? "Azure" : "Crimson");
                 const targetName = fighterByActorId.get(focusCue.targetId)?.pet.name ?? (focusCue.side === "player" ? "Crimson" : "Azure");
-                broadcastFocusLabel = `${actorName} · ${signature.element.toUpperCase()} → ${targetName}`;
+                const element = signature.element === "None" ? "" : ` · ${signature.element.toUpperCase()}`;
+                broadcastFocusLabel = `${actorName}${element} → ${targetName}`;
             }
 
             let bodyActive = 0;
@@ -1663,7 +1666,7 @@ class WarfrontRenderBoundary extends Component<{ children: ReactNode; onFail: ()
  * the renderer. Tokens and health are painted from the same authoritative
  * snapshots as the HUD, by one rAF loop that writes the DOM directly.
  */
-function ReducedBattleStage({ sceneKey, result, fighters, clockRef, onReady, onSummonsComplete, onLoadProgress, onRendererAvailability, onRetryGraphics }: PetWarfrontRiteStageProps & Readonly<{ onRetryGraphics: () => void }>) {
+function ReducedBattleStage({ sceneKey, result, fighters, clockRef, onReady, onSummonsComplete, onLoadProgress, onRendererAvailability, onRetryGraphics }: PetWarfrontRiteStageProps & Readonly<{ onRetryGraphics?: () => void }>) {
     const tokens = useRef<(HTMLSpanElement | null)[]>([]);
     const standingOut = useRef<HTMLElement>(null);
     const poses = useMemo(() => fighters.map(() => createActorPoseSample()), [fighters]);
@@ -1719,7 +1722,7 @@ function ReducedBattleStage({ sceneKey, result, fighters, clockRef, onReady, onS
                 <strong>REDUCED BATTLE VIEW</strong>
                 <span>Battle graphics could not load. The fight plays on.</span>
                 <span className="wfr-reduced-standing">Standing <b ref={standingOut} /></span>
-                <button type="button" className="wfr-btn-ghost" onClick={onRetryGraphics}>Retry full graphics</button>
+                {onRetryGraphics && <button type="button" className="wfr-btn-ghost" onClick={onRetryGraphics}>Retry full graphics</button>}
             </div>
             <div className="wfr-reduced-board" role="img" aria-label="Reduced battle view of both formations">
                 {fighters.map((fighter, index) => (
@@ -1760,7 +1763,7 @@ export function PetWarfrontRiteStage(props: PetWarfrontRiteStageProps) {
         onRendererAvailability?.(false);
         setFailed(true);
     }, [onRendererAvailability, onRouteTransition]);
-    const retryGraphics = useCallback(() => {
+    const retryCanvas = useCallback(() => {
         // Retry the independent Canvas loader: GLTF/useLoader can cache a
         // rejected request for the rest of this document's lifetime. The veil
         // closes first so the retried scene still reveals atomically; a second
@@ -1769,8 +1772,12 @@ export function PetWarfrontRiteStage(props: PetWarfrontRiteStageProps) {
         setFailed(true);
         setCanvasFailed(false);
     }, [onRouteTransition]);
-    const route = warfrontStageRoute(wantsWebGl, { webgl: failed, canvas: canvasFailed });
-    const useWebGl = wantsWebGl || canvasFailed;
+    // A missing mapping cannot be repaired by reloading an image.
+    const retryGraphics = atlasComplete ? retryCanvas : undefined;
+    const route = warfrontStageRoute(wantsWebGl, {
+        webgl: failed, canvas: canvasFailed || !atlasComplete,
+    }, requestedRoute.webGlAvailable);
+    const useWebGl = route === "webgl";
     useEffect(() => {
         rendererReady.current = false;
         if (!useWebGl || failed) return;

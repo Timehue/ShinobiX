@@ -1,12 +1,26 @@
 import { biomeForWorldSector, worldSectorOptions } from "../data/sectors";
 import { isWildSector, FESTIVAL_SECTOR } from "../../../shared/sector-geo";
 import type { CreatorMission } from "../types/missions";
+import type { WorldHuntTrailView } from "./world-hunt-api";
 
 export function huntRequiredTracks(mission: Pick<CreatorMission, "exploreCount">): number {
     return Math.max(1, Math.floor(Number(mission.exploreCount) || 1));
 }
+/** A pack interrupts the trail at the last sign, even if the target is now known. */
+export function nextHuntAction(progress: number, requiredTracks: number,
+    trail?: Pick<WorldHuntTrailView, "packPending" | "packSettled"> | null) {
+    if (trail?.packPending && !trail.packSettled) return "pack";
+    return Math.max(0, Math.floor(progress)) >= requiredTracks - 1 ? "target" : "track";
+}
+export type HuntActionStep = ReturnType<typeof nextHuntAction>;
+
+export function huntDirections(step: HuntActionStep, sector: number) {
+    const action = step === "pack" ? "Resolve the pack ambush" : step === "target" ? "Confront the target" : "Read the next sign";
+    return `${action} in Sector ${sector}. Follow the paw on the World Map.`;
+}
+
 export function huntReadyForFight(mission: Pick<CreatorMission, "exploreCount">, progress: number): boolean {
-    return Math.max(0, Math.floor(progress)) >= huntRequiredTracks(mission) - 1;
+    return nextHuntAction(progress, huntRequiredTracks(mission)) === "target";
 }
 
 function hashString(value: string): number {

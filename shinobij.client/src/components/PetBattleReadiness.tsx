@@ -4,7 +4,7 @@ import { openPetArenaView, openPetColosseum } from "../lib/pet-arena-navigation"
 import {
     TACTICAL_ARENA_PET_REQUIREMENT,
     canEnterTacticalArena,
-    colosseumPetBusyReason,
+    colosseumBlocker,
     isPetAvailableForWarfront,
     petDisplayName,
     warfrontPetBusyReason,
@@ -25,15 +25,6 @@ type PetBattleReadinessProps = {
     isOverflow: boolean;
     setScreen: (screen: Screen) => void;
 };
-
-function colosseumBlocker(pet: Pet, breedingPetIds: ReadonlySet<string>, now: number): string | null {
-    switch (colosseumPetBusyReason(pet, breedingPetIds, now)) {
-        case "expedition":
-            return pet.expedition && now >= pet.expedition.endsAt ? "Expedition results unclaimed" : "On expedition";
-        case "breeding": return "Committed to the Shinobi Hatchery";
-        default: return null;
-    }
-}
 
 type WarfrontBlocker = { status: string; action: string };
 
@@ -109,7 +100,7 @@ export function PetBattleReadiness({
                     </PetCircuitStatus>
                     <p className="pet-circuit-summary">
                         <b>{colosseumReadyPets.length} ready</b><span>1v1 / 2v2 / 3v3 · {pvpGear?.name ?? "No PvP gear"}</span>
-                        <b>{paidWinsLeft}/{SHOWDOWN_DAILY_WIN_CAP} paid</b><span>{totalPetWins.toLocaleString()} victories</span>
+                        <b>{paidWinsLeft} paid wins left</b><span>{totalPetWins.toLocaleString()} victories</span>
                     </p>
                     <button
                         type="button"
@@ -132,7 +123,7 @@ export function PetBattleReadiness({
                             : tacticalUnlocked ? `${name} is slotted first` : `${tacticalReadyPets.length}/${TACTICAL_ARENA_PET_REQUIREMENT} companions ready`}
                     </PetCircuitStatus>
                     <p className="pet-circuit-summary">
-                        <b>{tacticalReadyPets.length}/{TACTICAL_ARENA_PET_REQUIREMENT} ready</b><span>suggested squad</span>
+                        <b>{tacticalReadyPets.length} ready</b><span>Squad of {TACTICAL_ARENA_PET_REQUIREMENT}</span>
                         <b>{roleMeta.label}</b><span>{subRole} directive</span>
                     </p>
                     <button

@@ -58,6 +58,15 @@ test('claim grants exact stacks, declines trace, rejects forgery and replays wit
         assert.equal((result.character.inventory as unknown[]).length,500,'stacked finds do not grow a full bag');
         const replay=applyGatherClaim(result.character,find.id,find.sector,{common,takeTrace});
         assert.equal(replay.ok,true);if(replay.ok){assert.equal(replay.replayed,true);assert.deepEqual(replay.character,result.character);}
+        const receipts = result.character.redeemedGatherFinds;
+        assert.ok(Array.isArray(receipts));
+        const older = { ...result.character, redeemedGatherFinds: [null, ...receipts] };
+        const recovered = applyGatherClaim(older, find.id, find.sector, { common, takeTrace });
+        assert.ok(recovered.ok && recovered.replayed);
+        assert.deepEqual(recovered.character, older);
+        assert.deepEqual(recovered.rewards, result.rewards);
+        const incomplete = { ...original, redeemedGatherFinds: [{ id: find.id, sector: find.sector }] };
+        assert.equal(applyGatherClaim(incomplete, find.id, find.sector, { common, takeTrace }).ok, false);
         assert.equal(applyGatherClaim(original,find.id,33,{common,takeTrace}).ok,false);
         assert.equal(applyGatherClaim(original,find.id,find.sector,{common:'forged' as never,takeTrace}).ok,false);
         assert.equal(applyGatherClaim({...result.character,redeemedGatherFinds:[]},find.id,find.sector,{common,takeTrace}).ok,false,'expired receipt cannot recreate pending authority');

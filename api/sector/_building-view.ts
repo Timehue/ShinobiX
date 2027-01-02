@@ -10,7 +10,7 @@ import { isWorldNight } from '../../shared/world-phase.js';
 import type { BuildingDetailView, BuildingMaterialRow, BuildingService, BuildingServiceView, BuildingWorldView, SectorBuilding } from '../../shared/sector-building-types.js';
 import type { KvLike } from '../_storage.js';
 
-import { kitchenMealRecovery } from '../player/_cafeteria.js';
+import { kitchenMealRecovery, teaPaymentBlock } from '../player/_cafeteria.js';
 
 const buildingPurpose: Readonly<Record<string, string>> = {
     'flower-pickers-shelter': 'Find a harvesting patch',
@@ -56,7 +56,7 @@ export function buildingDetailView(building:SectorBuilding,character:Record<stri
         else if(service==='festival'&&standing.festivalDay===progress.day)reason='Your participation is recorded for today.';
         else if(service==='tea'&&(standing.teaUntil??0)>now)reason='The next kettle round is not ready yet.';
         else if(service==='tea' && recovery && !Object.values(recovery).some(Boolean))reason='Your HP, chakra, and stamina are full.';
-        else if(service==='tea')reason=buildingTeaClosure(building,now,territory??undefined);
+        else if(service==='tea')reason=buildingTeaClosure(building,now,territory??undefined) ?? teaPaymentBlock(character.ryo);
         // While restored, the keeper pays a quarter more for work begun here and the workshop charges a quarter less.
         const perk=buildingStandsRestored(building,shared)&&['courier','watch','intelligence','festival','survey','workshop'].includes(service)
             ?(service==='workshop'?' Restored: the keeper’s fee is a quarter lower.':' Restored: work begun here pays a quarter more.'):'';

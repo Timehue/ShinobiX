@@ -501,6 +501,40 @@ describe('player trade — exactly-once under a shared nonce', { concurrency: fa
         assert.equal((await kv.keys('audit:player-trade:*')).length, 1, 'one transfer, one audit row');
     });
 
+    it('a nonce that appears at the final claim prevents a second debit and retains its original terms', async () => {
+        const nonce = 'intent-claim-race';
+        const first = await send({ nonce });
+        assert.equal(first.statusCode, 200, JSON.stringify(first.body));
+        const nonceKey = `trade:nonce:${SENDER}:${nonce}`;
+        const originalGet = kv.get;
+        for (const amount of [5_000, 6_000]) {
+            let reads = 0;
+            // Miss the winner on both reads. The conditional write must still
+            // lose to the real receipt, then answer from the winner's terms.
+            kv.get = async <T>(key: string) => {
+                if (key === nonceKey && ++reads <= 2) return null;
+                return originalGet<T>(key);
+            };
+            try {
+                const replay = await send({ nonce, amount });
+                assert.ok(reads >= 3);
+                if (amount === 5_000) {
+                    assert.equal(replay.statusCode, 200);
+                    assert.deepEqual(replay.body, { ...first.body, duplicate: true });
+                } else {
+                    assert.equal(replay.statusCode, 409);
+                    assert.equal(replay.body?.nonceConflict, true);
+                }
+            } finally {
+                kv.get = originalGet;
+            }
+        }
+        assert.deepEqual(await balances(), { sender: 45_000, recipient: 4_500 });
+        assert.equal(await budgetCharged(), 5_000);
+        assert.equal(await burnsRecorded(), 1);
+        assert.equal((await kv.keys('audit:player-trade:*')).length, 1);
+    });
+
     it('F15: a request without a nonce is refused with a reload hint and moves nothing', async () => {
         const out = await send({});
         assert.equal(out.statusCode, 400, JSON.stringify(out.body));

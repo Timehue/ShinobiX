@@ -1,7 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { gameConfirm } from './GameAlert';
+import { capturePlayerSession } from '../authFetch';
+import { confirmedDeletionStatus, type DeletionStatus } from '../lib/account-deletion-client';
 
-type DeletionStatus = { name: string; requestedAt: number | null; availableAt: number | null; serverNow: number; ready: boolean };
+async function fetchDeletionStatus(playerName: string, owner: AbortSignal, action?: 'request' | 'cancel'): Promise<DeletionStatus> {
+    const signal = AbortSignal.any([owner, AbortSignal.timeout(15_000)]);
+    const response = await fetch('/api/player/account-deletion', action ? {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }), signal,
+    } : { signal });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !confirmedDeletionStatus(data, playerName, action)) {
+        throw new Error(typeof data?.error === 'string' && data.error || 'Could not verify the request. Check deletion status before trying again.');
+    }
+    return data;
+}
 
 export function AccountDeletionCard({ playerName, onDelete }: { playerName: string; onDelete: () => Promise<void> }) {
     const [status, setStatus] = useState<DeletionStatus | null>(null);
@@ -9,48 +21,59 @@ export function AccountDeletionCard({ playerName, onDelete }: { playerName: stri
     const [error, setError] = useState('');
     const [remaining, setRemaining] = useState(0);
     const pending = useRef(false);
-    const mounted = useRef(true);
+    const lifetime = useRef<AbortController | null>(null);
 
-    async function update(action?: 'request' | 'cancel', signal?: AbortSignal) {
-        const response = await fetch('/api/player/account-deletion', action ? {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }), signal,
-        } : { signal });
-        const data = await response.json();
-        if (!response.ok || !data.ok || data.name !== playerName.trim().toLowerCase()
-            || !Number.isFinite(data.serverNow)) throw new Error(data.error || 'Could not verify this account. Please retry.');
-        if (mounted.current && !signal?.aborted) { setRemaining(data.availableAt === null ? 0 : Math.max(0, data.availableAt - data.serverNow)); setStatus(data); setError(''); }
-    }
+    const showStatus = useCallback((data: DeletionStatus) => {
+        setRemaining(data.availableAt === null ? 0 : Math.max(0, data.availableAt - data.serverNow));
+        setStatus(data);
+        setError('');
+    }, []);
 
     useEffect(() => {
-        mounted.current = true;
         const controller = new AbortController();
-        void update(undefined, controller.signal).catch(() => {
-            if (!controller.signal.aborted) setError('Could not load deletion status. Please retry.');
+        const current = capturePlayerSession();
+        lifetime.current = controller;
+        void fetchDeletionStatus(playerName, controller.signal).then(data => {
+            if (!controller.signal.aborted && current()) showStatus(data);
+        }).catch(() => {
+            if (!controller.signal.aborted && current()) setError('Could not load deletion status. Please retry.');
         });
-        return () => { mounted.current = false; controller.abort(); };
-        // The owning Settings screen is keyed by the canonical account name.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [playerName]);
+        return () => controller.abort();
+    }, [playerName, showStatus]);
 
     useEffect(() => {
-        if (!status?.availableAt) return;
+        if (!status?.availableAt || status.ready) return;
+        const duration = status.availableAt - status.serverNow;
         const start = performance.now();
-        const tick = () => setRemaining(Math.max(0, status.availableAt! - status.serverNow - (performance.now() - start)));
-        const timer = window.setInterval(tick, 1000);
+        const timer = window.setInterval(() => {
+            const left = Math.max(0, duration - (performance.now() - start));
+            setRemaining(left);
+            if (!left) window.clearInterval(timer);
+        }, 1000);
         return () => window.clearInterval(timer);
     }, [status]);
 
     async function act(action: 'request' | 'cancel' | 'delete' | 'retry') {
-        if (pending.current) return;
+        const signal = lifetime.current?.signal;
+        if (pending.current || !signal || signal.aborted) return;
+        const current = capturePlayerSession();
         pending.current = true;
         setBusy(true);
         try {
-            if (action === 'request' && !await gameConfirm('Start the 24-hour waiting period? You can cancel it in Settings. After the wait, return here to confirm permanent deletion.', { title: 'Request account deletion', confirmLabel: 'Start 24-hour wait', danger: true })) return;
-            if (action === 'delete') { await onDelete(); if (mounted.current) await update(); }
-            else await update(action === 'retry' ? undefined : action);
+            if (action === 'request' && !await gameConfirm('Start the 24-hour waiting period? You can cancel it in Settings. After the wait, return here to confirm permanent deletion.', { title: 'Request account deletion', confirmLabel: 'Start 24-hour wait', danger: true, signal })) return;
+            if (signal.aborted || !current()) return;
+            if (action === 'delete') {
+                await onDelete();
+                if (signal.aborted || !current()) return;
+            }
+            const status = await fetchDeletionStatus(playerName, signal, action === 'request' || action === 'cancel' ? action : undefined);
+            if (!signal.aborted && current()) showStatus(status);
         } catch (err) {
-            if (mounted.current) setError(err instanceof Error ? err.message : 'Could not confirm the request. Please retry.');
-        } finally { pending.current = false; if (mounted.current) setBusy(false); }
+            if (!signal.aborted && current()) {
+                setStatus(null);
+                setError(err instanceof Error && err.name !== 'TimeoutError' ? err.message : 'Could not confirm the request. Please retry.');
+            }
+        } finally { pending.current = false; if (!signal.aborted) setBusy(false); }
     }
 
     const waiting = !!status?.availableAt && remaining > 0;

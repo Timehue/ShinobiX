@@ -58,12 +58,32 @@ test(`${village}: late story fights play out from a sealed, untouched snapshot`,
     });
 });
 
+// Both balance snapshots predate the corrected finale instructions. Pin the
+// displayed text independently and keep every other field from each snapshot.
+const finaleGuidance = new Map([
+    ['Stormveil Village', 'Voltaic Surge Focus raises damage and general stats. Use Clear while the boost is active.'],
+    ['Ashen Leaf Village', 'Ash Cloud Breaker raises damage and reflects attacks. Clear Reflect or let it expire before striking.'],
+    ['Frostfang Village', 'Thunderpulse Overdrive raises damage and general stats. Clear the boost or keep your distance.'],
+    ['Moonshadow Village', 'Drowning Reflection raises damage and drains HP and chakra. Use Cleanse before your turn ends to stop Drain.'],
+]);
+const recoveryGuidance = 'The setup costs 40 AP. Each of six signature attacks costs 60 AP and recovers separately after seven rounds. Watch for two Bloodline techniques too.';
+
+function expectedStoryProfile<T extends { level: number; tacticalTell?: string }>(recorded: T, village: string): T {
+    const profile = structuredClone(recorded);
+    if (profile.level === 100) {
+        const guidance = finaleGuidance.get(village);
+        assert.ok(guidance);
+        profile.tacticalTell = guidance + ' ' + recoveryGuidance;
+    }
+    return profile;
+}
+
 test('the escalation pass changes only three 85 signatures and final HP/stats, preserving Moonshadow85, 75 and every earlier encounter', () => {
     const baseline = JSON.parse(readFileSync(new URL('./test-fixtures/story-escalation-template-baseline.json', import.meta.url), 'utf8'));
     let unchanged = 0, tuned = 0;
     for (const entry of baseline.profiles) {
         const actual = JSON.parse(JSON.stringify(storyBossEnemyTemplate(entry)));
-        const expected = structuredClone(entry.profile);
+        const expected = expectedStoryProfile(entry.profile, entry.village);
         if (expected.level === 85 && entry.village !== 'Moonshadow Village') {
             assert.ok(actual.jutsu[0].effectPower > expected.jutsu[0].effectPower);
             expected.jutsu[0].effectPower = actual.jutsu[0].effectPower;
@@ -77,7 +97,7 @@ test('the escalation pass changes only three 85 signatures and final HP/stats, p
         } else unchanged++;
         assert.deepEqual(actual, expected, `${entry.village}/${expected.level}: preserve identity, kit, AP, costs, cadence, resources and all other tiers`);
         if (expected.level >= 85) assert.deepEqual(actual,
-            JSON.parse(JSON.stringify(escalationCandidate(entry.profile, entry.village, 'accepted'))),
+            JSON.parse(JSON.stringify(escalationCandidate(expectedStoryProfile(entry.profile, entry.village), entry.village, 'accepted'))),
             'the promoted profile matches the tested candidate exactly');
     }
     assert.equal(unchanged, 29);
@@ -114,7 +134,7 @@ test('the late-story pass preserves earlier profiles outside the subsequent leve
         // signature reduction. Its fresh baseline guards every later profile.
         if (entry.profile.level === 65 && entry.village === 'Moonshadow Village') continue;
         if (entry.profile.level <= 65) { assert.deepEqual(actual, entry.profile); unchanged++; }
-        else { assert.deepEqual(strip(actual), strip(entry.profile)); tuned++; }
+        else { assert.deepEqual(strip(actual), strip(expectedStoryProfile(entry.profile, entry.village))); tuned++; }
     }
     assert.equal(unchanged, 23);
     assert.equal(tuned, 12);

@@ -7,6 +7,7 @@ import { ShrineControlTimes } from './ShrineControlTimes';
 import { ShrineSchedule } from './ShrineSchedule';
 import { shrineRules } from '../../../../shared/village-war-campaign';
 import { campaignRequest, currentVillageCampaign, type CampaignBattle, type CampaignResponse } from '../../lib/village-war-campaign';
+import { capturePlayerSession } from '../../authFetch';
 import { visiblePoll } from '../../lib/poll';
 import { serverNow } from '../../lib/server-clock';
 import './village-campaign.css';
@@ -18,7 +19,10 @@ function useCampaignPanel(character: Character, initialWarId?: string) {
     const [mission, setMission] = useState<CampaignFieldMissionView | null>(null);
     const [defense, setDefense] = useState<CampaignResponse['defense']>(null);
     const [run, setRun] = useState<CampaignBattle | null>(null);
-    const [battle, setBattle] = useState<CampaignBattle | null>(null);
+    // A refresh may discover a different war before this fight finishes.
+    // Keep reports and replays bound to the original deployment.
+    const [battle, setOpened] = useState<{ warId: string; run: CampaignBattle } | null>(null);
+    const setBattle = useCallback((run: CampaignBattle | null) => setOpened(run ? { warId, run } : null), [warId]);
     const [error, setError] = useState('');
     const [connection, setConnection] = useState('');
     const [busy, setBusy] = useState(false);
@@ -43,20 +47,21 @@ function useCampaignPanel(character: Character, initialWarId?: string) {
     useEffect(() => visiblePoll(() => sending.current ? undefined : refresh(), 10_000, 0.1, { immediate: true }), [refresh]);
     const command = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
         if (sending.current) return;
+        const current = capturePlayerSession();
         sending.current = true;
         revision.current++;
         setBusy(true); setError('');
         try {
             const response = await campaignRequest(character.name, warId, action, extra);
-            if (response.runId) setBattle(response);
+            if (current() && response.runId) setBattle(response);
         } catch (reason) { setError(reason instanceof Error ? reason.message : 'War action failed.'); }
         finally {
             // A lost response can still mean a committed defense or battle.
-            await refresh();
+            if (current()) await refresh();
             sending.current = false;
             setBusy(false);
         }
-    }, [character.name, warId, refresh]);
+    }, [character.name, warId, refresh, setBattle]);
     return { warId, campaign, mission, defense, run, battle, setBattle, error, connection, busy, now, refresh, command };
 }
 
@@ -67,8 +72,8 @@ export function VillageCampaignPanel({ character, warId: initialWarId, sharedIma
 }) {
     const { warId, campaign, mission, defense, run, battle, setBattle, error, connection, busy, now, refresh, command }
         = useCampaignPanel(character, initialWarId);
-    if (battle) return <Suspense fallback={<p>Loading the battle…</p>}><Battle key={battle.runId} character={character}
-        warId={warId} run={battle} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter}
+    if (battle) return <Suspense fallback={<p>Loading the battle…</p>}><Battle key={battle.run.runId} character={character}
+        warId={battle.warId} run={battle.run} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter}
         onBack={() => { setBattle(null); void refresh(); }} /></Suspense>;
     if (!campaign) return defenseOnly && !connection ? null : <div className="summary-box"><p>{connection || error || (warId ? 'Loading village war objectives…' : 'No active village campaign. Field orders become available during a village war.')}</p>
         {onExit && <button type="button" onClick={onExit}>Leave stronghold</button>}</div>;

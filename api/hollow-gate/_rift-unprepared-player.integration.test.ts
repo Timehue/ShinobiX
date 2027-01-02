@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { hollowGateAffixFloorExtras } from '../../shared/hollow-gate-depth.js';
 import { riftQuestRyo, riftTargetSector } from '../sector/_rift-quest.js';
 import { hollowGateCombatReward } from './_combat-session.js';
 import { hollowGateRunEventCredit, rollEvent } from './event.js';
@@ -44,6 +45,7 @@ before(async () => {
     await load('choose', './choose-augment.js');
     await load('floorSeal', './floor-seal.js');
     await load('step', './step.js');
+    await load('resume', './resume.js');
     await load('cardStart', './card-start.js');
     await load('cardSettle', './card-settle.js');
     await load('combatStart', './combat-start.js');
@@ -74,7 +76,7 @@ const tileIndex = (x: number, y: number) => y * WIDTH + x;
 
 /** A legal single-floor rift board. The walk under test runs along row 1:
  * spawn (1,1) → (2,1) → Hound at (3,1) → (4,1) → (5,1) → boss at (6,1). */
-function riftBoard() {
+function riftBoard(extras: ReturnType<typeof hollowGateAffixFloorExtras>) {
     const tiles = Array.from({ length: WIDTH * HEIGHT }, () => ({ kind: 'empty', terrain: 'room_floor' }));
     const place = (x: number, y: number, kind: string) => { tiles[tileIndex(x, y)] = { kind, terrain: 'room_floor' }; };
     place(3, 1, 'battle');
@@ -82,7 +84,7 @@ function riftBoard() {
     place(1, 15, 'exit');
     let x = 2;
     for (const [kind, count] of [
-        ['battle', 4], ['elite', 1], ['chest', 3], ['shard_vein', 1], ['locked', 1], ['shrine', 1], ['story', 1], ['npc', 1],
+        ['battle', 4], ['elite', 1 + extras.elites], ['trap', extras.traps], ['chest', 3], ['shard_vein', 1], ['locked', 1], ['shrine', 1], ['story', 1], ['npc', 1],
     ] as const) {
         for (let placed = 0; placed < count; placed += 1) place(x++, 10, kind);
     }
@@ -165,12 +167,15 @@ test('an unprepared level-12 player descends the intro rift and resolves every e
     // so this walk's hand-drawn board is pinned in the run as already sealed.
     // floor-seal then reseals it as it would after a reload.
     const unsealed = await readRun(token);
+    // A new week can change the required elite count even on the first floor.
+    const extras = hollowGateAffixFloorExtras(unsealed.weeklyAffixId);
+    const tiles = riftBoard(extras);
     const pinned = validateHollowGateFloorManifest({ floor: 1, finalFloor: true, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1,
-        tiles: riftBoard(), riftDistortionId: unsealed.riftDistortionId });
+        tiles, extras, riftDistortionId: unsealed.riftDistortionId });
     if (!pinned.ok) throw new Error(pinned.reason);
     await kv.set(hollowGateRunKey(PLAYER, token), { ...unsealed, floorManifests: { '1': pinned.manifest }, position: pinned.manifest.spawn,
         visitedTiles: hollowGateMarkVisited(unsealed.visitedTiles, pinned.manifest, pinned.manifest.spawn) });
-    const sealed = await call('floorSeal', { token, floor: 1, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1, tiles: riftBoard() });
+    const sealed = await call('floorSeal', { token, floor: 1, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1, tiles });
     assert.equal(sealed.status, 200, JSON.stringify(sealed.body));
 
     // ── 1. The first threat ambush. Card ambushes open at level 20, so a
@@ -208,21 +213,33 @@ test('an unprepared level-12 player descends the intro rift and resolves every e
     const toHound = await step(token, [2, 1], [3, 1]);
     assert.equal(toHound.status, 200, 'the won ambush no longer seals movement');
     const houndNode = `floor:1:tile:${tileIndex(3, 1)}`;
-    // An outmatched novice flees first. That must not pin them to the tile.
+    // An outmatched novice tries to flee first. A legal retreat must not pin them to the tile.
     const firstTry = await call('combatStart', { token, floor: 1, kind: 'battle', nodeId: houndNode, mode: 'pve' });
     assert.equal(firstTry.status, 200, JSON.stringify(firstTry.body));
-    await finishFight(String(firstTry.body.runId), 'fled');
-    const fled = await call('combatSettle', { token, runId: firstTry.body.runId });
-    assert.equal(fled.status, 200, JSON.stringify(fled.body));
-    assert.equal(fled.body.escaped, true);
-    assert.equal((await readSave()).character.ryo, 250 + bossReward, 'fleeing pays nothing');
-    assert.equal((await step(token, [3, 1], [2, 1])).status, 200, 'a fled Hound no longer seals the tile');
-    assert.equal((await step(token, [2, 1], [3, 1])).status, 200);
-    const houndStart = await call('combatStart', { token, floor: 1, kind: 'battle', nodeId: houndNode, mode: 'pve' });
-    assert.equal(houndStart.status, 200, JSON.stringify(houndStart.body));
-    assert.equal(houndStart.body.combatMode, 'solo-pve');
-    await finishFight(String(houndStart.body.runId), 'win');
-    const houndSettled = await call('combatSettle', { token, runId: houndStart.body.runId });
+    assert.equal(firstTry.body.combatMode, 'solo-pve');
+    let houndRunId = String(firstTry.body.runId);
+    if (offered[0] === 'berserkers-gamble') {
+        const { readSoloPveSession } = await import('../solo-pve/_store.js');
+        const { applySoloPveAction } = await import('../solo-pve/_engine.js');
+        const fight = (await readSoloPveSession(houndRunId))!;
+        const refused = applySoloPveAction(fight, { type: 'flee' }, { escapeSucceeds: () => true });
+        assert.equal(refused.reason, 'retreat-sealed');
+        assert.equal(refused.session.status, 'active');
+    } else {
+        await finishFight(String(firstTry.body.runId), 'fled');
+        const fled = await call('combatSettle', { token, runId: firstTry.body.runId });
+        assert.equal(fled.status, 200, JSON.stringify(fled.body));
+        assert.equal(fled.body.escaped, true);
+        assert.equal((await readSave()).character.ryo, 250 + bossReward, 'fleeing pays nothing');
+        assert.equal((await step(token, [3, 1], [2, 1])).status, 200, 'a fled Hound no longer seals the tile');
+        assert.equal((await step(token, [2, 1], [3, 1])).status, 200);
+        const houndStart = await call('combatStart', { token, floor: 1, kind: 'battle', nodeId: houndNode, mode: 'pve' });
+        assert.equal(houndStart.status, 200, JSON.stringify(houndStart.body));
+        assert.equal(houndStart.body.combatMode, 'solo-pve');
+        houndRunId = String(houndStart.body.runId);
+    }
+    await finishFight(houndRunId, 'win');
+    const houndSettled = await call('combatSettle', { token, runId: houndRunId });
     assert.equal(houndSettled.status, 200, JSON.stringify(houndSettled.body));
     assert.equal(houndSettled.body.won, true);
     const houndReward = Math.floor(hollowGateCombatReward(1, 'battle', undefined, { ryoScale }).ryo * multiplier);
@@ -239,6 +256,31 @@ test('an unprepared level-12 player descends the intro rift and resolves every e
     assert.equal(secondBoss.status, 409, JSON.stringify(secondBoss.body));
     assert.match(String(secondBoss.body.error), /already resolved/);
     assert.equal((await readSave()).character.ryo, 250 + bossReward + houndReward, 'the boss pays once');
+
+    // The guardian fell to a threat ambush, not on its original tile.
+    // The tile must be traversable, even if this step fills the meter again.
+    await kv.set(hollowGateRunKey(PLAYER, token), { ...await readRun(token), threat: 96 });
+    const walkOff = await step(token, [6, 1], [5, 1]);
+    assert.equal(walkOff.status, 200, JSON.stringify(walkOff.body));
+    assert.equal(walkOff.body.ambush, null);
+    assert.equal(walkOff.body.threat, 0);
+
+    // An older run may already be holding the impossible rematch. Loading
+    // twice must retire it without replaying any combat or paying again.
+    const afterWalk = await readRun(token);
+    const rematch = { kind: 'boss', nodeId: 'floor:1:ambush:threat-v99' };
+    await kv.set(hollowGateRunKey(PLAYER, token), { ...afterWalk, threat: 100, pendingAmbush: rematch });
+    for (let reload = 0; reload < 2; reload++) {
+        const resumed = await call('resume', {});
+        assert.equal(resumed.status, 200, JSON.stringify(resumed.body));
+        assert.equal(resumed.body.live, true);
+        assert.equal((resumed.body.run as HollowGateRunToken).pendingAmbush, null);
+    }
+    const repaired = await readRun(token);
+    assert.equal(repaired.pendingAmbush, null);
+    assert.equal(repaired.threat, 0);
+    assert.deepEqual(repaired.resolvedEncounterIds, afterWalk.resolvedEncounterIds);
+    assert.equal((await readSave()).character.ryo, 250 + bossReward + houndReward);
 
     // ── 4. The run extracts, then the quest closes and pays the Veil. ──
     const early = await call('riftQuest', { action: 'complete', riftId: RIFT });

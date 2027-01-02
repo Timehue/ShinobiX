@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Screen } from "../types/core";
 import { visiblePoll } from "./poll";
+import { ARENA_TOURNAMENT_REQUEST, prepareArenaDistrictReturn } from "./arena-navigation";
 import { computeNotifications, type GameNotification } from "./notifications";
 
 const REFRESH_MS = 5000;
@@ -41,8 +42,15 @@ export function useNotifications(screen: Screen, clan: string, village: string, 
 export function activateGameNotification(
     note: GameNotification,
     navigate: (screen: Screen) => void,
+    account?: string,
 ): void {
     if (!note.screen) return;
+    if (note.targetView === "tournaments" && account) {
+        prepareArenaDistrictReturn(account, "tournaments");
+        // The two lobbies share one Arena instance. A click can change tabs
+        // without remounting that instance or re-reading its saved choice.
+        if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(ARENA_TOURNAMENT_REQUEST, { detail: account }));
+    }
     if (note.targetView === "reckoning") {
         // Same hand-off the World Crisis news report uses to open the Level 80 tab.
         try { sessionStorage.setItem("worldCrisis.focus", "80"); } catch { /* opens on Level 37 */ }

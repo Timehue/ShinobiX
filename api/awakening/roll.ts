@@ -30,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!rolled.alreadyApplied) {
                 spent = Math.max(0, Math.floor(Number(character.fateShards) || 0) - Math.floor(Number(rolled.character.fateShards) || 0));
             }
-            return { ok: true as const, character: rolled.character, value: { alreadyApplied: rolled.alreadyApplied } };
+            return { ok: true as const, character: rolled.character, write: !rolled.alreadyApplied, value: { alreadyApplied: rolled.alreadyApplied } };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         // Economy telemetry (I-19): paid rerolls only, after the commit. A replayed

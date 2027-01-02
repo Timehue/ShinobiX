@@ -229,12 +229,15 @@ function validRevision(value: unknown, accountName: string, now: number): value 
     if (!isRecord(value) || value.schemaVersion !== 1) return false;
     if (typeof value.id !== "string" || !value.id) return false;
     if (typeof value.accountName !== "string" || typeof value.accountKey !== "string") return false;
-    if (value.accountKey !== saveConflictAccountKey(accountName)) return false;
+    if (value.accountKey !== saveConflictAccountKey(accountName) || saveConflictAccountKey(value.accountName) !== value.accountKey) return false;
+    if (!isRecord(value.payload)) return false;
+    const character = value.payload.character;
+    if (isRecord(character) && character.name !== undefined &&
+        (typeof character.name !== "string" || saveConflictAccountKey(character.name) !== value.accountKey)) return false;
     if (typeof value.detectedAt !== "number" || !Number.isFinite(value.detectedAt)) return false;
     if (typeof value.expiresAt !== "number" || !Number.isFinite(value.expiresAt) || value.expiresAt <= now) return false;
-    if (value.expiresAt - value.detectedAt > SAVE_CONFLICT_DRAFT_TTL_MS) return false;
-    return isRecord(value.payload)
-        && Array.isArray(value.areas)
+    if (value.expiresAt <= value.detectedAt || value.expiresAt - value.detectedAt > SAVE_CONFLICT_DRAFT_TTL_MS) return false;
+    return Array.isArray(value.areas)
         && value.areas.every((area) => typeof area === "string");
 }
 
@@ -288,6 +291,7 @@ export function loadSaveConflictDraft(
     storage: SaveConflictStorage,
     accountName: string,
     now = Date.now(),
+    reportStorageFailure?: (error: unknown) => void,
 ): { draft: SaveConflictDraft | null; staleKeys: string[] } {
     const prefix = storagePrefixForAccount(accountName);
     const revisions: SaveConflictRevision[] = [];
@@ -298,10 +302,19 @@ export function loadSaveConflictDraft(
         if (key?.startsWith(prefix)) keys.push(key);
     }
     for (const key of keys) {
+        // Only retire a draft we could actually read. A temporary storage
+        // failure must leave it intact and let us recover the other revisions.
+        let raw: string | null;
         try {
-            const raw = storage.getItem(key);
-            const parsed = raw ? JSON.parse(raw) as unknown : null;
-            if (!validRevision(parsed, accountName, now)) {
+            raw = storage.getItem(key);
+        } catch (error) {
+            reportStorageFailure?.(error);
+            continue;
+        }
+        if (raw === null) continue;
+        try {
+            const parsed: unknown = JSON.parse(raw);
+            if (!validRevision(parsed, accountName, now) || saveConflictRevisionStorageKey(parsed) !== key) {
                 staleKeys.push(key);
                 continue;
             }
@@ -380,7 +393,7 @@ export function createSaveConflictDraftStore(params: {
         const inMemory = memory.get(accountKey) ?? null;
         let stored: SaveConflictDraft | null = null;
         try {
-            const loaded = loadSaveConflictDraft(params.storage, accountName);
+            const loaded = loadSaveConflictDraft(params.storage, accountName, Date.now(), params.reportStorageFailure);
             stored = loaded.draft;
             for (const staleKey of loaded.staleKeys) {
                 try { params.storage.removeItem(staleKey); } catch (error) { params.reportStorageFailure(error); }
@@ -443,7 +456,7 @@ export function createSaveConflictDraftStore(params: {
         );
         if (remaining) memory.set(revision.accountKey, remaining);
         else memory.delete(revision.accountKey);
-        params.onVisibleDraft(remaining);
+        if (params.activeAccountKey() === revision.accountKey) params.onVisibleDraft(remaining);
     };
     /**
      * Re-classify stored drafts against authority and surface what survives.
@@ -494,7 +507,7 @@ export function createSaveConflictDraftStore(params: {
         const accountKey = saveConflictAccountKey(accountName);
         try { clearSaveConflictStorage(params.storage, accountName); } catch (error) { params.reportStorageFailure(error); }
         memory.delete(accountKey);
-        params.onVisibleDraft(null);
+        if (params.activeAccountKey() === accountKey) params.onVisibleDraft(null);
     };
     return { capture, discard, rehydrate, clear, load };
 }

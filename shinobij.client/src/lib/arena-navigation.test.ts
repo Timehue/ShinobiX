@@ -41,6 +41,22 @@ describe('returning to the owning arena activity', () => {
         }
     });
 
+    it('records the spectator return before the lazy Arena screen can be interrupted', () => withStorage(() => {
+        for (const mode of [undefined, 'standard', 'ranked'] as const) {
+            rememberArenaTab('Player', 'district', 'petBattles');
+            rememberArenaTab('Other', 'district', 'clanWar');
+            sessionStorage.setItem('tournament-resume', 'old-event');
+            const context = { mode, spectatingFromScreen: 'arenaDistrict' as const };
+            assert.equal(preparePvpResultReturn('inventory', context, 0, ' Player '), null);
+            assert.equal(readArenaTab('player', 'district'), 'petBattles');
+            assert.equal(sessionStorage.getItem('tournament-resume'), 'old-event');
+            assert.equal(preparePvpResultReturn(pvpResultReturn(context, 0).returnTarget, context, 0, ' Player '), ' Player ');
+            assert.equal(readArenaTab('player', 'district'), 'spectate');
+            assert.equal(readArenaTab('other', 'district'), 'clanWar');
+            assert.equal(sessionStorage.getItem('tournament-resume'), null);
+        }
+    }));
+
     it('preserves spectator navigation and hospital routing', () => withStorage(() => {
         rememberArenaTab('Player', 'district', 'spectate');
         preparePvpResultReturn('arenaDistrict', { mode: 'ranked', spectatingFromScreen: 'arenaDistrict' }, 21, 'Player');

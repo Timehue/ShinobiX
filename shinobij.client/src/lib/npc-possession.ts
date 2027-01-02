@@ -15,28 +15,52 @@ export const STASH_KEY = "shinobix:npcPossession";
 type Stash = { npcName: string; npcSlug: string; expiresAt: number; returnName: string | null; returnToken: string | null };
 
 function read(): Stash | null {
-    try { return JSON.parse(localStorage.getItem(STASH_KEY) ?? "null"); } catch { return null; }
+    try {
+        const raw = localStorage.getItem(STASH_KEY);
+        if (!raw) return null;
+        const value = JSON.parse(raw) as Stash;
+        if (typeof value?.npcName === "string" && value.npcName && typeof value.npcSlug === "string" && value.npcSlug
+            && Number.isSafeInteger(value.expiresAt)
+            && (value.returnName === null || typeof value.returnName === "string")
+            && (value.returnToken === null || typeof value.returnToken === "string")) return value;
+    } catch { /* unavailable or incomplete */ }
+    try { localStorage.removeItem(STASH_KEY); } catch { /* storage disabled */ }
+    return null;
 }
 
 /** Ends the lease with the NPC's own token (allowed for its own control). */
 const release = (slug: string) => fetch("/api/admin/npc-possess", {
-    method: "POST", headers: { "Content-Type": "application/json", "x-player-token": getSocketAuth().token ?? "" },
+    method: "POST", signal: AbortSignal.timeout(12_000), headers: { "Content-Type": "application/json", "x-player-token": getSocketAuth().token ?? "" },
     body: JSON.stringify({ npc: slug, action: "release" }),
 }).catch(() => null);
 
 /** Called after the server minted the NPC token. Reloads into the NPC's save. */
-export async function beginNpcPossession(npc: { name: string; slug: string; token: string; expiresAt: number }): Promise<void> {
+export async function beginNpcPossession(npc: { name: string; slug: string; token: string; expiresAt: number }): Promise<boolean> {
+    if (!npc.name || !npc.token || !npc.slug || !Number.isSafeInteger(npc.expiresAt) || npc.expiresAt <= Date.now()) return false;
     // Switching from one NPC to another keeps the ADMIN's session as the return,
     // and lets the first NPC go (or it would sit out of the world for 2 h).
     // Only the name and token are kept: never the in-memory password.
-    const prior = read();
-    if (prior && prior.npcSlug !== npc.slug) await release(prior.npcSlug);
-    const { name, token } = prior ? { name: prior.returnName, token: prior.returnToken } : getSocketAuth();
+    const { name: current, token: activeToken } = getSocketAuth();
+    const saved = read();
+    const prior = saved && saved.npcName.toLowerCase() === current?.toLowerCase() ? saved : null;
+    if (prior && prior.npcSlug !== npc.slug) {
+        await release(prior.npcSlug);
+        const active = getSocketAuth();
+        if (active.name !== current || active.token !== activeToken || !sameLease(prior)) return false;
+    }
+    const name = prior ? prior.returnName : current;
+    const token = prior ? prior.returnToken : activeToken;
     const stash: Stash = { npcName: npc.name, npcSlug: npc.slug, expiresAt: npc.expiresAt, returnName: name, returnToken: token };
     try { localStorage.setItem(STASH_KEY, JSON.stringify(stash)); } catch { /* the bar just won't offer a return */ }
     setActivePlayer(npc.name);
     setActiveToken(npc.token);
     location.reload();
+    return true;
+}
+
+function sameLease(stash: Stash): boolean {
+    const current = read();
+    return current?.npcSlug === stash.npcSlug && current.expiresAt === stash.expiresAt;
 }
 
 /**
@@ -53,14 +77,25 @@ export function mountNpcPossessionBar(): void {
     const stash = read();
     if (!stash) return;
     if ((getSocketAuth().name ?? "").toLowerCase() !== stash.npcName.toLowerCase()) { localStorage.removeItem(STASH_KEY); return; }
-    const back = () => release(stash.npcSlug).then(() => {
+    let returning = false;
+    const back = async () => {
+        if (returning || !sameLease(stash)) return;
+        returning = true;
+        const { name, token } = getSocketAuth();
+        if (name?.toLowerCase() !== stash.npcName.toLowerCase()) return;
+        await release(stash.npcSlug);
+        // A different tab may have started a new lease. Logout or a player
+        // switch in this tab also cancels the return, even after the click.
+        if (!sameLease(stash)) return;
         localStorage.removeItem(STASH_KEY);
-        setActivePlayer(stash.returnName); // null signs out cleanly
+        const active = getSocketAuth();
+        if (active.name !== name || active.token !== token) return;
+        setActivePlayer(stash.returnName);
         if (stash.returnName) setActiveToken(stash.returnToken);
         location.reload();
-    });
+    };
     if (Date.now() >= stash.expiresAt) { void back(); return; }
-    setTimeout(() => void back(), stash.expiresAt - Date.now());
+    const timer = setTimeout(() => void back(), stash.expiresAt - Date.now());
     const bar = document.createElement("div");
     bar.setAttribute("role", "status");
     // A small pill over every screen (combat included), always below the re-auth prompt.
@@ -69,6 +104,10 @@ export function mountNpcPossessionBar(): void {
     const button = bar.appendChild(document.createElement("button"));
     button.type = "button";
     button.textContent = "Return to my account";
-    button.onclick = () => void back();
+    button.onclick = () => {
+        clearTimeout(timer);
+        button.disabled = true;
+        void back().finally(() => bar.remove());
+    };
     document.body.appendChild(bar);
 }

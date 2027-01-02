@@ -73,6 +73,14 @@ test('initial panel issuance preserves concurrent deferred XP receipts and exact
         receiptId: finalReceipt, deferXpAward: true, now });
     assert.equal(retry.replayed, true);
     assert.equal(retry.xpAwarded, completed.xpAwarded);
+
+    const atLimit = [receipt, ...Array.from({ length: 127 }, (_, i) => ({ ...receipt, id: `later-${i}` }))];
+    await kv.set(key, { ...state, eventReceipts: atLimit });
+    const oldest = await reportMissionEvent({ playerName, profession: 'healer', kind: receipt.kind,
+        receiptId: finalReceipt, deferXpAward: true, now });
+    assert.equal(oldest.replayed, true);
+    assert.equal(oldest.xpAwarded, completed.xpAwarded);
+    assert.deepEqual((await kv.get<typeof state>(key))?.eventReceipts, atLimit);
 });
 
 test('same-day eligibility repair cannot erase concurrent completion receipts', async () => {

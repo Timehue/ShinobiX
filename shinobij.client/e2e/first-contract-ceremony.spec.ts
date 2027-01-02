@@ -21,7 +21,10 @@ test('illustrated first-contract cards remain usable in the Academy return cerem
             elements: [],
         },
     });
-    await page.goto('/#/village', { waitUntil: 'networkidle' });
+    // The village polls while the ceremony is open. Check the dialog and
+    // decoded route art directly so those polls cannot hold up the assertions.
+    await page.goto('/#/village', { waitUntil: 'domcontentloaded' });
+    await page.bringToFront();
     const ceremony = page.getByRole('dialog', { name: 'Your next step is yours.' });
     await expect(ceremony).toBeVisible();
     await expect(ceremony.getByText('Your first element is free. Visit the Awakening Stone now, or start with Combat and come back later.')).toBeVisible();

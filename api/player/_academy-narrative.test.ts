@@ -124,3 +124,32 @@ describe("Academy narrative milestones", () => {
         }
     });
 });
+
+describe("older Academy routes", () => {
+    it("persists an explicit skip from either retired step instead of acknowledging an unchanged save", () => {
+        for (const onboardingStep of ["tour", "storyUnlocked"]) {
+            const result = applyAcademyNarrativeAction({ onboardingStep, hp: 17 }, {}, "skip");
+            assert.ok(result.ok && result.changed);
+            assert.equal(result.character.onboardingStep, "done");
+            assert.equal(result.character.hp, 17);
+            const retry = applyAcademyNarrativeAction(result.character, {}, "skip");
+            assert.ok(retry.ok && !retry.changed);
+        }
+    });
+
+    it("resumes the old field step at the saved sector and still checks the earned Trial before graduation", () => {
+        const field = { onboardingStep: "storyUnlocked", academyTrialClaimed: true };
+        const record = { currentSector: 8 };
+        assert.equal(applyAcademyNarrativeAction({ ...field, onboardingStep: "tour" }, record, "trace", 8).ok, false);
+        assert.equal(applyAcademyNarrativeAction(field, record, "trace", 7).ok, false);
+        const trace = applyAcademyNarrativeAction(field, record, "trace", 8);
+        assert.ok(trace.ok && trace.changed);
+        assert.equal(trace.character.onboardingStep, "sectorReturn");
+        const sealed = applyAcademyNarrativeAction({ ...field, academySectorVisited: true }, {}, "seal");
+        assert.ok(sealed.ok && sealed.changed);
+        assert.equal(applyAcademyNarrativeAction({ ...sealed.character, academyTrialClaimed: false }, {}, "complete").ok, false);
+        const graduated = applyAcademyNarrativeAction(sealed.character, {}, "complete");
+        assert.ok(graduated.ok && graduated.changed);
+        assert.equal(graduated.character.onboardingStep, "done");
+    });
+});

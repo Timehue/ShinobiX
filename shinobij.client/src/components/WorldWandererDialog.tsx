@@ -33,6 +33,7 @@ import { wandererForcesChoice, wandererKindLabel } from "../lib/road-cast";
 import { EncounterDifficultyBadge } from './EncounterDifficultyBadge';
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 
+import { banditAmbushReady } from '../../../shared/wanderer-roster';
 import { BANDIT_TOLL_RYO, offersBanditToll } from '../../../shared/road-toll';
 import { ordinaryWandererActions } from '../lib/ordinary-wanderer-actions';
 
@@ -155,6 +156,8 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
     const post = epicAtPost(w.id);
     const remembered = memoryLine(character, w);
     const toll = offersBanditToll(wandererDialog);
+    const gang = !msg && !nemesis && !wandererDialog.ambush && w.verb === "attack"
+        && w.archetype === "bandit" && banditAmbushReady(character.robberStreak);
 
     return (
         <div className="card world-wanderer-dialog" style={{ "--wanderer-tint": w.tellTint, maxWidth: 360, width: "88%", maxHeight: "88dvh", overflowY: "auto", textAlign: "center", padding: 16 } as CSSProperties} onClick={(event) => event.stopPropagation()}>
@@ -162,9 +165,12 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                 ? <RoadBeastPreview key={w.roadBeastArt.speciesId} speciesId={w.roadBeastArt.speciesId} name={w.name} portraitUrl={w.avatarImage} />
                 : <img className="world-wanderer-portrait" src={w.avatarImage || wandererAvatar(w.avatarKey)} alt={w.name} />}
             <h3 style={{ margin: "0 0 2px" }}>{w.name}</h3>
-            {wandererDialog.encounter && <EncounterDifficultyBadge encounter={wandererDialog.encounter} showTell />}
-            <p style={{ fontSize: ".75rem", color: mutedTextColor, margin: noteMargin }}>{nemesis ? <><GameArtIcon kind="attack" size={15} /> Your rival · Lv {Math.min(100, character.level + (character.wandererNemesis?.tier ?? 1))}</> : w.verb === "trackerTrail" ? "On the trail" : w.id === "epic-journal" ? "Epic quest" : post ? "Field contact" : `${wandererKindLabel(w)} · Lv ${w.level}`}</p>
+            {!gang && wandererDialog.encounter && <EncounterDifficultyBadge encounter={wandererDialog.encounter} showTell />}
+            <p style={{ fontSize: ".75rem", color: mutedTextColor, margin: noteMargin }}>{gang ? "Bandit ambush · 4 fights" : nemesis ? <><GameArtIcon kind="attack" size={15} /> Your rival · Lv {Math.min(100, character.level + (character.wandererNemesis?.tier ?? 1))}</> : w.verb === "trackerTrail" ? "On the trail" : w.id === "epic-journal" ? "Epic quest" : post ? "Field contact" : `${wandererKindLabel(w)} · Lv ${w.level}`}</p>
             <p style={{ fontStyle: "italic", margin: "0 0 14px" }}>{msg ?? w.greeting}</p>
+            {gang && <p style={{ fontSize: ".84rem", color: "var(--sj-gold-bright)", margin: "0 0 14px" }}>
+                If you fight, you face three Road Bandits in a row, then the Bandit Warlord.
+            </p>}
             {!msg && remembered && <p style={{ fontSize: ".72rem", color: "var(--green-300)", margin: "-8px 0 12px", fontStyle: "italic" }}>{remembered}</p>}
             {!msg && standingLine && <p style={{ fontStyle: "italic", fontSize: ".8rem", color: peace ? "var(--green-300)" : "var(--slate-300)", margin: "-6px 0 14px" }}>{standingLine}</p>}
             {!msg && wandererForcesChoice(w) ? (
@@ -216,7 +222,10 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                                 <p style={{ fontSize: ".82rem", margin: "0 0 2px", fontWeight: 700, color: "var(--sj-gold-bright)" }}><GameArtIcon kind="scroll" size={16} /> {entry.title}</p>
                                 <p style={{ fontSize: ".7rem", color: mutedTextColor, margin: "0 0 6px" }}>Stage {epic.stage + 1} of {entry.stages.length}</p>
                                 <p style={{ fontSize: ".8rem", margin: "0 0 8px" }}>{questbookStageText(stage, epic.choices)}</p>
-                                {stage.timer && epic.deadline ? <EpicBellCountdown deadline={epic.deadline} now={now} /> : null}
+                                {stage.timer && (epic.deadline
+                                    ? <EpicBellCountdown deadline={epic.deadline} now={now} busy={busy}
+                                        restart={done ? undefined : () => advanceEpic(false)} />
+                                    : !done && actionButton("Start timer", () => advanceEpic(false)))}
                                 {stage.choice ? (
                                     <>
                                         <p style={questHint}>{stage.choice.prompt}</p>

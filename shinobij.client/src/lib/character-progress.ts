@@ -9,7 +9,8 @@
  * Character type. Extracted from App.tsx (Region A, character cluster).
  */
 
-import { currentDateKey, currentMonthKey } from "./utils";
+import { currentDateKey } from "./utils";
+import { markHuntCompletedFields, markLifetimeMissionFields, markMissionCompletedFields } from "../../../shared/mission-counters";
 import { rankFromLevel, earnedForLevel, earnedStatPoints } from "./stats";
 import { DAILY_MISSION_LIMIT, DAILY_HUNT_LIMIT, MAX_LEVEL, EXAM_LEVEL_GATES } from "../constants/game";
 import type { Character } from "../types/character";
@@ -35,15 +36,13 @@ export function hasDailyMissionSlot(character: Character) {
     return dailyMissionsCompleted(character) < DAILY_MISSION_LIMIT;
 }
 
-export function markMissionCompleted(character: Character): Character {
-    return {
-        ...character,
-        clanMissionContrib: (character.clanMissionContrib ?? 0) + 1,
-        totalMissionsCompleted: (character.totalMissionsCompleted ?? 0) + 1,
-        dailyMissionsCompleted: dailyMissionsCompleted(character) + 1,
-        lastDailyReset: currentDateKey(),
-        clanContribMonth: currentMonthKey(),
-    };
+/** Used only when an older claim response omits the committed character. */
+export function markLifetimeMissionCompleted(character: Character): Character {
+    return { ...character, ...markLifetimeMissionFields(character, currentDateKey().slice(0, 7)) };
+}
+
+export function markMissionCompleted(character: Character, day = currentDateKey()): Character {
+    return { ...character, ...markMissionCompletedFields(character, day) };
 }
 
 // Hunter Guild contracts use a daily pool independent of missions — its own
@@ -65,14 +64,7 @@ export function hasDailyHuntSlot(character: Character) {
 }
 
 export function markHuntCompleted(character: Character): Character {
-    return {
-        ...character,
-        clanMissionContrib: (character.clanMissionContrib ?? 0) + 1,
-        totalMissionsCompleted: (character.totalMissionsCompleted ?? 0) + 1,
-        dailyHuntsCompleted: dailyHuntsCompleted(character) + 1,
-        lastHuntReset: currentDateKey(),
-        clanContribMonth: currentMonthKey(),
-    };
+    return { ...character, ...markHuntCompletedFields(character, currentDateKey()) };
 }
 
 function roleRankTitle(character: Character) {

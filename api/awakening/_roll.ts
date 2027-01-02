@@ -1,4 +1,4 @@
-import { AWAKENING_ELEMENTS, AWAKENING_REROLL_COST, awakeningBothRerollPairs, awakeningSingleRerollPool } from '../../shared/awakening-roll.js';
+import { AWAKENING_ELEMENTS, AWAKENING_REROLL_COST, awakeningBothRerollPairs, awakeningSingleRerollPool, ownedAwakeningElements } from '../../shared/awakening-roll.js';
 
 // The pools and prices live in shared/ so the screen publishes the same odds this rolls.
 export { AWAKENING_ELEMENTS };
@@ -6,11 +6,6 @@ export const AWAKENING_FREE_LV2_ID = 'awakening-free-lv2';
 export const AWAKENING_FREE_LV20_ID = 'awakening-free-lv20';
 export const AWAKENING_PAID_SINGLE_ID = 'paid-single';
 export const AWAKENING_PAID_BOTH_ID = 'paid-both';
-
-function currentElements(character: Record<string, unknown>): string[] {
-    const raw = [...(Array.isArray(character.elements) ? character.elements : []), character.element];
-    return [...new Set(raw.filter((v): v is string => typeof v === 'string' && AWAKENING_ELEMENTS.includes(v as typeof AWAKENING_ELEMENTS[number])))];
-}
 
 function pick(pool: readonly string[], randomIndex: (max: number) => number): string {
     return pool[Math.max(0, Math.min(pool.length - 1, Math.floor(randomIndex(pool.length))))] ?? AWAKENING_ELEMENTS[0];
@@ -26,11 +21,11 @@ export function rollAwakening(character: Record<string, unknown>, kindRaw: unkno
     const actionId = typeof actionIdRaw === 'string' ? actionIdRaw.trim().slice(0, 80) : '';
     if (!/^[a-zA-Z0-9_-]{8,80}$/.test(actionId)) return { ok: false as const, reason: 'invalid-action-id' as const };
     const receipts = Array.isArray(character.redeemedAwakeningActions)
-        ? (character.redeemedAwakeningActions as unknown[]).filter((id): id is string => typeof id === 'string').slice(-63) : [];
+        ? (character.redeemedAwakeningActions as unknown[]).filter((id): id is string => typeof id === 'string') : [];
     if (receipts.includes(actionId)) return { ok: true as const, alreadyApplied: true, character };
     const claimed = Array.isArray(character.claimedAwakenings)
         ? (character.claimedAwakenings as unknown[]).filter((id): id is string => typeof id === 'string') : [];
-    const owned = currentElements(character);
+    const owned = ownedAwakeningElements(character);
     let next: string[];
     let nextClaimed = claimed;
     let fateShards = Math.max(0, Math.floor(Number(character.fateShards) || 0));
@@ -81,5 +76,5 @@ export function rollAwakening(character: Record<string, unknown>, kindRaw: unkno
         }
         fateShards -= cost;
     } else return { ok: false as const, reason: 'invalid-awakening-kind' as const };
-    return { ok: true as const, alreadyApplied: false, character: { ...character, element: next[0], elements: next, fateShards, claimedAwakenings: nextClaimed, redeemedAwakeningActions: [...receipts, actionId] } };
+    return { ok: true as const, alreadyApplied: false, character: { ...character, element: next[0], elements: next, fateShards, claimedAwakenings: nextClaimed, redeemedAwakeningActions: [...receipts, actionId].slice(-64) } };
 }

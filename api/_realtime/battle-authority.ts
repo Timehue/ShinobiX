@@ -217,7 +217,7 @@ async function resolveUncached(
 
     const ai = evidence.aiFightPointer as { sessionId?: unknown } | null;
     const aiSessionId = ai && typeof ai === 'object' && typeof ai.sessionId === 'string' ? ai.sessionId : '';
-    if (aiSessionId && aiSessionId !== projection?.sessionId) {
+    if (aiSessionId && (projection?.kind !== 'solo-pve' || aiSessionId !== projection.sessionId)) {
         const verdict = await soloPveVerdict(store, aiSessionId, now);
         if (verdict === 'live') return { inBattle: true, source: 'solo-pve', ...(lapsed ? { lapsed } : {}) };
         if (verdict === 'lapsed' && !lapsed) lapsed = { kind: 'solo-pve', sessionId: aiSessionId };

@@ -1,6 +1,8 @@
 import { createHash, randomInt } from 'node:crypto';
 import { tournamentEntryReady, tournamentMinEntries, type Tournament, type TournamentMatch } from '../../shared/tournaments.js';
 
+export const TOURNAMENT_KEY = 'game:tournaments:current';
+
 export function shuffled<T>(values: readonly T[], pick = randomInt): T[] {
     const result = [...values];
     for (let i = result.length - 1; i > 0; i--) { const j = pick(i + 1); [result[i], result[j]] = [result[j]!, result[i]!]; }

@@ -378,6 +378,8 @@
 .showdown-hud[data-replay] .showdown-weather-heading { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
 .showdown-hud[data-replay] .showdown-topbar-right select { min-inline-size: 124px; padding-inline: 4px; }
 @media (max-width: 800px) {
+    .showdown-topbar-right { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+    .showdown-topbar-right .showdown-round { white-space: nowrap; }
     .pet-native-hud .showdown-hud[data-replay] .showdown-topbar-right {
         width: 100%;
         flex-wrap: wrap;

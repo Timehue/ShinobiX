@@ -24,6 +24,8 @@ export function applyDungeonWard(row: DungeonMapRow, floor: ElementalDungeonFloo
 
 /** Whether this run's ward was taken. Read when the boss fight starts. */
 export async function dungeonWardTaken(playerName: string, runToken: string): Promise<boolean> {
-    const row = await kv.get<DungeonMapRow>(dungeonMapKey(playerName)).catch(() => null);
+    // A missing map means no ward. A failed read must stop admission before
+    // the session permanently seals combat without an earned protection.
+    const row = await kv.get<DungeonMapRow>(dungeonMapKey(playerName));
     return row?.token === runToken && row.ward === true;
 }

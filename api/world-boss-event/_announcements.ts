@@ -1,5 +1,5 @@
 import { announce } from '../_announce.js';
-import type { WorldBossEventStatus } from '../../shared/world-boss-event.js';
+import { worldBossEventPosition, worldBossThreatenedVillage, type WorldBossEventStatus } from '../../shared/world-boss-event.js';
 import type { WorldBossEventRecord } from './_event.js';
 
 /** Publish important boss phase changes once to the announcement feed and village chats. */
@@ -7,7 +7,11 @@ export async function announceWorldBossEventTransition(
     event: WorldBossEventRecord,
     status: WorldBossEventStatus,
 ): Promise<void> {
-    const village = event.targetVillage || event.retreatPenaltyVillage || 'the borderlands';
+    const finalSector = status === 'final-stand' && !event.targetVillage
+        ? worldBossEventPosition(event, event.roamEndsAt)?.currentSector : undefined;
+    const target = event.retreatPenaltyVillage ?? event.targetVillage
+        ?? (finalSector == null ? undefined : worldBossThreatenedVillage(finalSector));
+    const village = target ?? 'the borderlands';
     let title: string;
     let message: string;
 
@@ -34,7 +38,7 @@ export async function announceWorldBossEventTransition(
         importance: 'high',
         title,
         message,
-        village: event.targetVillage,
+        village: target,
         meta: { eventId: event.eventId, bossId: event.bossId, status },
     }, { receiptId: `world-boss-event:${event.eventId}:${status}` });
 }

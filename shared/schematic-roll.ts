@@ -171,12 +171,16 @@ export function schematicEffects(tier: SchematicTier, kind: SchematicKind): stri
     return tier === 'mythic' ? [] : SCHEMATIC_ARMOR[tier].specials.map(entry => entry.kind);
 }
 
+function armorSpecialPool(table: SchematicArmorTable, effect?: string | null) {
+    return table.specials.filter(special => effect ? special.kind === effect : !special.inscribedOnly);
+}
+
 /** Slots an armor schematic of this tier can build; `effect` narrows it to that set's pieces. */
 export function schematicArmorSlots(tier: SchematicTier, effect?: string | null): SchematicArmorSlot[] {
     if (tier === 'mythic') return [];
     const table = SCHEMATIC_ARMOR[tier];
     if (!table.specials.length) return SCHEMATIC_ARMOR_SLOTS.filter(slot => table.looks[slot]);
-    const pool = table.specials.filter(special => effect ? special.kind === effect : !special.inscribedOnly);
+    const pool = armorSpecialPool(table, effect);
     return SCHEMATIC_ARMOR_SLOTS.filter(slot => pool.length > 0 && pool.every(special => special.looks[slot]));
 }
 
@@ -266,6 +270,16 @@ export function mintedArmorReduction(id: unknown, stored: unknown): number | nul
     return typeof stored === 'number' && Number.isFinite(stored) ? Math.max(min, Math.min(max, stored)) : min;
 }
 
+/** Flat Shield for a schematic weapon, using the same tier bounds on cards and in battle. */
+export function mintedWeaponShield(id: unknown, effect: unknown, stored: unknown): number | undefined {
+    if (effect !== 'Shield') return undefined;
+    const minted = parseMintedGearId(id);
+    const range = minted?.kind === 'weapon' ? SCHEMATIC_WEAPONS[minted.tier].shield : null;
+    const rolled = Number(stored);
+    if (!range || !(rolled > 0)) return undefined;
+    return Math.min(range.max, Math.max(range.min, Math.floor(rolled)));
+}
+
 /**
  * The highest effect value an item may store. Every effect is a percent (100)
  * except the Shield on a schematic-built weapon, which is a flat amount bounded
@@ -318,7 +332,7 @@ export function rollSchematicWeapon(tier: SchematicTier, random: SchematicRandom
 export function rollSchematicArmor(tier: SchematicTier, slot: SchematicArmorSlot, random: SchematicRandom, options: { effect?: string | null } = {}): SchematicArmorRoll | null {
     if (tier === 'mythic' || !schematicArmorSlots(tier, options.effect).includes(slot)) return null;
     const table = SCHEMATIC_ARMOR[tier];
-    const pool = table.specials.filter(special => options.effect ? special.kind === options.effect : !special.inscribedOnly);
+    const pool = armorSpecialPool(table, options.effect);
     const special = pool.length ? pick(pool, random) : null;
     const gloves = slot === 'hand';
     const defense = within(table.stats, random);
@@ -338,31 +352,52 @@ export type SchematicOddsLine = { group: 'effect' | 'number'; label: string; det
 const span = (range: Range, unit = '') => `${range.min}${unit} to ${range.max}${unit}`;
 const each = (count: number) => 100 / count;
 
-/** Every outcome of a basic schematic and its exact chance, for the shop card. */
-export function schematicOdds(tier: SchematicTier, kind: SchematicKind): SchematicOddsLine[] {
+export type SchematicSelection = {
+    effect?: string | null;
+    stat?: SchematicWeaponStat | null;
+    slot?: SchematicArmorSlot | null;
+};
+
+export const schematicStatLabel = (stat: SchematicWeaponStat) =>
+    stat[0].toUpperCase() + stat.slice(1).replace(/Offense$/, '');
+
+/** The shop lists the basic roll. The forge narrows the same odds to the player's choices. */
+export function schematicOdds(tier: SchematicTier, kind: SchematicKind, { effect, stat, slot }: SchematicSelection = {}): SchematicOddsLine[] {
     if (kind === 'weapon') {
         const table = SCHEMATIC_WEAPONS[tier];
+        const effects = effect ? table.effects.filter(entry => entry.effect === effect) : table.effects;
         return [
-            ...table.effects.map(entry => ({
+            ...effects.map(entry => ({
                 group: 'effect' as const,
                 label: entry.effect === 'Lifesteal' ? 'Life Steal' : entry.effect,
                 detail: entry.effect === 'Shield' && table.shield ? `${span(table.shield)} shield` : span(table.percent, '%'),
-                percent: each(table.effects.length),
+                percent: each(effects.length),
             })),
             { group: 'number', label: 'Offense', detail: span(table.offense), percent: each(schematicRangeSteps(table.offense)) },
-            { group: 'number', label: 'Stat', detail: 'Ninjutsu, Taijutsu, Bukijutsu or Genjutsu', percent: each(SCHEMATIC_WEAPON_STATS.length) },
+            { group: 'number', label: 'Stat', detail: stat ? schematicStatLabel(stat) : SCHEMATIC_WEAPON_STATS.map(schematicStatLabel).join(', '), percent: stat ? 100 : each(SCHEMATIC_WEAPON_STATS.length) },
             { group: 'number', label: 'Range', detail: SCHEMATIC_WEAPON_RANGES.join(', '), percent: each(SCHEMATIC_WEAPON_RANGES.length) },
         ];
     }
     if (tier === 'mythic') return [];
     const table = SCHEMATIC_ARMOR[tier];
-    const pool = table.specials.filter(special => !special.inscribedOnly);
-    return [
-        ...pool.map(special => ({ group: 'effect' as const, label: special.kind, detail: span(special.range, special.bonusKey === 'shield' ? '' : '%'), percent: each(pool.length) })),
-        { group: 'number', label: 'Protection', detail: `${table.protection.map(value => value + '%').join(', ')} (gloves have none)`, percent: each(table.protection.length) },
-        { group: 'number', label: 'All stats', detail: span(table.stats), percent: each(schematicRangeSteps(table.stats)) },
-        ...(table.gloveOffense ? [{ group: 'number' as const, label: 'Glove offense', detail: `${span(table.gloveOffense)}, in place of the offense above`, percent: each(schematicRangeSteps(table.gloveOffense)) }] : []),
-    ];
+    const pool = armorSpecialPool(table, effect);
+    const slots = schematicArmorSlots(tier, effect);
+    if (slot && !slots.includes(slot)) return [];
+    const rows: SchematicOddsLine[] = pool.map(special => ({
+        group: 'effect', label: special.kind, detail: span(special.range, special.bonusKey === 'shield' ? '' : '%'), percent: each(pool.length),
+    }));
+    const gloves = slot === 'hand';
+    const canChooseGloves = !slot && slots.includes('hand');
+    if (!gloves) {
+        const protection = table.protection.map(value => value + '%').join(', ');
+        rows.push({ group: 'number', label: 'Protection', detail: protection + (canChooseGloves ? ' (gloves have none)' : ''), percent: each(table.protection.length) });
+    }
+    rows.push({ group: 'number', label: gloves && table.gloveOffense ? 'All defense' : 'All stats', detail: span(table.stats), percent: each(schematicRangeSteps(table.stats)) });
+    if ((gloves || canChooseGloves) && table.gloveOffense) {
+        const detail = span(table.gloveOffense) + (canChooseGloves ? ', in place of the offense above' : '');
+        rows.push({ group: 'number', label: 'Glove offense', detail, percent: each(schematicRangeSteps(table.gloveOffense)) });
+    }
+    return rows;
 }
 
 // ── Drops ──────────────────────────────────────────────────────────────────

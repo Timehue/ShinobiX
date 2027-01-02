@@ -18,10 +18,10 @@ test("navigation reuses one exact in-flight receipt and releases it after applyi
         const first = sendQueuedWarfrontReceipt(saved);
         const remounted = sendQueuedWarfrontReceipt(saved);
         assert.equal(sent.length, 1);
-        finish(Response.json({ ok: true, character: { name: body.playerName } }));
-        assert.deepEqual(await first, { ok: true, character: { name: body.playerName } });
-        assert.deepEqual(await remounted, { ok: true, character: { name: body.playerName } });
-        assert.deepEqual(await sendQueuedWarfrontReceipt(saved), { ok: true, character: { name: body.playerName } });
+        finish(Response.json({ ok: true, character: { name: body.playerName, pets: [] }, _saveVersion: 12, outcome: "win" }));
+        assert.deepEqual(await first, { ok: true, character: { name: body.playerName, pets: [] }, _saveVersion: 12, outcome: "win" });
+        assert.deepEqual(await remounted, { ok: true, character: { name: body.playerName, pets: [] }, _saveVersion: 12, outcome: "win" });
+        assert.deepEqual(await sendQueuedWarfrontReceipt(saved), { ok: true, character: { name: body.playerName, pets: [] }, _saveVersion: 12, outcome: "win" });
         assert.equal(sent.length, 1);
         clearPendingWarfrontReceipt({ ...body, battleToken: "wrong" });
         assert.ok(readPendingWarfrontReceipt(body.playerName));
@@ -36,12 +36,12 @@ test("failed reports can be retried without changing the sealed command transcri
     const sent: string[] = [];
     globalThis.fetch = async (_url, init) => {
         sent.push(String(init?.body));
-        return sent.length === 1 ? Response.json({ error: "Try again" }, { status: 503 }) : Response.json({ ok: true, character: { name: body.playerName } });
+        return sent.length === 1 ? Response.json({ error: "Try again" }, { status: 503 }) : Response.json({ ok: true, character: { name: body.playerName, pets: [] }, _saveVersion: 12, outcome: "win" });
     };
     try {
         await assert.rejects(sendQueuedWarfrontReceipt(body), /Try again/);
         assert.ok(readPendingWarfrontReceipt(body.playerName));
-        assert.deepEqual(await sendQueuedWarfrontReceipt(readPendingWarfrontReceipt(body.playerName)!), { ok: true, character: { name: body.playerName } });
+        assert.deepEqual(await sendQueuedWarfrontReceipt(readPendingWarfrontReceipt(body.playerName)!), { ok: true, character: { name: body.playerName, pets: [] }, _saveVersion: 12, outcome: "win" });
         assert.deepEqual(sent, [JSON.stringify(body), JSON.stringify(body)]);
     } finally { clearPendingWarfrontReceipt(body); globalThis.fetch = original; }
 });
@@ -55,17 +55,37 @@ test("invalid successful responses are not cached as completed receipts", async 
         await assert.rejects(sendQueuedWarfrontReceipt(body), /recorded roster/);
         globalThis.fetch = async () => Response.json({ character: { name: "SomeoneElse" } });
         await assert.rejects(sendQueuedWarfrontReceipt(body), /recorded roster/);
-        globalThis.fetch = async () => Response.json({ character: { name: body.playerName } });
-        assert.deepEqual(await sendQueuedWarfrontReceipt(body), { character: { name: body.playerName } });
+        globalThis.fetch = async () => Response.json({ ok: true, character: { name: body.playerName, pets: [] }, _saveVersion: 12, outcome: "win" });
+        assert.deepEqual(await sendQueuedWarfrontReceipt(body), { ok: true, character: { name: body.playerName, pets: [] }, _saveVersion: 12, outcome: "win" });
     } finally { clearPendingWarfrontReceipt(body); globalThis.fetch = original; }
 });
 
 test("an expired seal resolves with the roster instead of looping on Try again", async () => {
     const original = globalThis.fetch;
     const body = { playerName: "ExpiredQA", battleToken: "expired-seal", reportKey: "26:tactical", warfrontPlan: {} };
-    const reply = { ok: true, reward: 0, reason: "invalid-or-spent-pet-battle-token", character: { name: body.playerName } };
+    const reply = { ok: true, reward: 0, reason: "invalid-or-spent-pet-battle-token", character: { name: body.playerName, pets: [] }, _saveVersion: 12 };
     try {
         globalThis.fetch = async () => Response.json(reply);
         assert.deepEqual(await sendQueuedWarfrontReceipt(body), reply);
     } finally { clearPendingWarfrontReceipt(body); globalThis.fetch = original; }
+});
+
+test("a malformed Warfront acknowledgement never poisons the retry cache", async () => {
+    const original = globalThis.fetch;
+    const body = { playerName: "Tundra", battleToken: "durable", reportKey: "21:tactical", warfrontPlan: {} };
+    const response = { ok: true, character: { name: "Tundra", pets: [] }, _saveVersion: 9, outcome: "win" };
+    const sent: string[] = [];
+    try {
+        globalThis.fetch = async (_path, init) => {
+            sent.push(String(init?.body));
+            return Response.json(sent.length === 1 ? { ...response, _saveVersion: undefined } : response);
+        };
+        await assert.rejects(sendQueuedWarfrontReceipt(body), /recorded roster/);
+        assert.deepEqual(await sendQueuedWarfrontReceipt(body), response);
+        assert.deepEqual(await sendQueuedWarfrontReceipt(body), response);
+        assert.deepEqual(sent, [JSON.stringify(body), JSON.stringify(body)]);
+    } finally {
+        clearPendingWarfrontReceipt(body);
+        globalThis.fetch = original;
+    }
 });

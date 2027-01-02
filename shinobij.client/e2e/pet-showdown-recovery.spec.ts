@@ -193,11 +193,15 @@ test('a lost paid Gauntlet entry reply recovers the same run even after its fee 
     await page.route('**/api/pet/warfront-start', route => route.fulfill({ status: 204 }));
     let available = false, acceptedId: string | null = null, acceptedVersion = 0;
     const requests: string[] = [];
-    const paid = { ...save.character, ryo: 0 };
+    const paid = { ...save.character, ryo: 0, petGauntletEntryDate: new Date().toISOString().slice(0, 10), petGauntletEntryCount: 2 };
     await page.route('**/api/pet/gauntlet', route => {
         const body = route.request().postDataJSON(); expect(body.action).toBe('start');
         expect(body.requestId).toMatch(/^[0-9a-f-]{36}$/i); requests.push(body.requestId);
+        if (acceptedId === null && body.maxChargeRyo === 0) {
+            return json(route, { code: 'GAUNTLET_ENTRY_PRICE', requiredRyo: 1500, availableRyo: 1500, rewardEligible: true }, 409);
+        }
         if (acceptedId === null) {
+            expect(body.maxChargeRyo).toBe(1500);
             acceptedId = body.requestId;
             acceptedVersion = runtime.currentVersion() + 1;
             runtime.commitServerCharacter(paid, acceptedVersion);
@@ -210,13 +214,69 @@ test('a lost paid Gauntlet entry reply recovers the same run even after its fee 
     await page.goto('/#/pets', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Pet Arena', exact: true }).click({ timeout: 45_000 });
     await page.getByRole('button', { name: /Pet Gauntlet/ }).click();
-    await expect(page.getByText('Practice run: entry not confirmed. This run has no rewards.', { exact: false })).toBeVisible({ timeout: 45_000 });
+    const confirm = page.getByRole('button', { name: 'Enter for 1,500 Ryo' });
+    await expect(confirm).toBeVisible({ timeout: 45_000 });
+    expect(acceptedId).toBeNull();
+    expect(runtime.serverSave().character?.ryo).toBe(1500);
+    await confirm.click();
+    await expect(page.getByText('Entry not confirmed. Practice run. No rewards or weekly score.', { exact: false })).toBeVisible({ timeout: 45_000 });
     available = true;
-    await page.getByRole('button', { name: 'Retry entry (up to 1,500 ryo)', exact: true }).click();
-    await expect(page.getByRole('button', { name: '↻ New run (1,500 ryo)', exact: true })).toBeVisible();
-    expect(requests.length).toBeGreaterThanOrEqual(2);
+    await page.getByRole('button', { name: 'Retry entry (up to 1,500 Ryo)', exact: true }).click();
+    await expect(page.getByRole('button', { name: '↻ New run (1,500 Ryo)', exact: true })).toBeVisible();
+    const attempts = requests.length;
+    expect(attempts).toBeGreaterThanOrEqual(2);
+    await page.getByRole('button', { name: '↻ New run (1,500 Ryo)', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Keep playing' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Keep playing' })).toBeHidden();
+    await expect(page.getByRole('button', { name: '↻ New run (1,500 Ryo)', exact: true })).toBeVisible();
+    expect(requests).toHaveLength(attempts);
     expect(new Set(requests).size).toBe(1);
     expect(await page.evaluate(() => localStorage.getItem('pet.gauntlet.entry.v1'))).toBeNull();
     expect(runtime.serverSave().character?.ryo).toBe(0);
     await page.screenshot({ path: info.outputPath('paid-entry-recovered-without-second-fee.png') });
+});
+
+test('a capped Gauntlet shows the price first and free practice protects the last recruit', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const save = uiAuditSave();
+    save.character = { ...save.character!, ryo: 200 };
+    const runtime = await installUiAuditRuntime(page, save);
+    await page.route('**/api/pet/warfront-start', route => route.fulfill({ status: 204 }));
+    const prices: number[] = [];
+    await page.route('**/api/pet/gauntlet', route => {
+        const body = route.request().postDataJSON();
+        expect(body.action).toBe('start');
+        prices.push(body.maxChargeRyo);
+        return json(route, { code: 'GAUNTLET_ENTRY_PRICE', requiredRyo: 1500, availableRyo: 200, rewardEligible: false }, 409);
+    });
+    await page.goto('/#/pets', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Pet Arena', exact: true }).click({ timeout: 45_000 });
+    await page.getByRole('button', { name: /Pet Gauntlet/ }).click();
+    await expect(page.getByRole('button', { name: 'Enter for 1,500 Ryo' })).toBeDisabled({ timeout: 45_000 });
+    await expect(page.getByText(/Daily Ryo limit reached/)).toBeVisible();
+    await expect(page.getByText(/1,300 more Ryo/)).toBeVisible();
+    await page.screenshot({ path: info.outputPath('gauntlet-entry-quote.png') });
+    const starts = prices.length;
+    expect(starts).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Practice for free' }).click();
+    await expect(page.getByText('Practice run. No rewards or weekly score.', { exact: false })).toBeVisible();
+    const reroll = page.getByRole('button', { name: /Reroll \(/ });
+    for (let i = 0; i < 7; i++) await reroll.click();
+    await expect(reroll).toBeDisabled();
+    await page.getByRole('button', { name: /Recruit .*3✦/ }).first().click();
+    const retry = page.getByRole('button', { name: /Retry entry/ });
+    const fight = page.getByRole('button', { name: /Fight round 1/ });
+    await expect(fight).toBeEnabled();
+    await retry.click();
+    await page.getByRole('button', { name: 'Keep playing' }).click();
+    await expect(fight).toBeEnabled();
+    await expect(reroll).toBeDisabled();
+    expect(prices).toEqual(Array(starts).fill(0));
+    expect(runtime.serverSave().character?.ryo).toBe(200);
+    await retry.click();
+    await page.getByRole('button', { name: 'Leave run', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Enter for 1,500 Ryo' })).toBeDisabled();
+    expect(prices).toEqual(Array(starts + 1).fill(0));
+    expect(runtime.serverSave().character?.ryo).toBe(200);
 });

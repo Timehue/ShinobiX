@@ -1,6 +1,6 @@
 import { GameLettering } from "../components/GameLettering";
 import { gainXp } from "../lib/character-level-projection";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../styles/hub-screens-skin.css";
 import type React from "react";
 import type { Screen } from "../types/core";
@@ -10,34 +10,32 @@ import type { CreatorMission, CreatorRaid } from "../types/missions";
 import type { Jutsu, SavedBloodline } from "../types/combat";
 import { CardVisual } from "../components/Marks";
 import { GameArtIcon } from "../components/GameArtIcon";
-import { gameConfirm } from "../components/GameAlert";
-import { gameToast } from "../components/GameToast";
 import { LogbookCareerRecord } from "../components/LogbookCareerRecord";
-import { DAILY_MISSION_LIMIT, FIELD_MISSION_STAT_POINTS } from "../constants/game";
+import { FIELD_MISSION_STAT_POINTS } from "../constants/game";
 import { missionStatPointText } from "../lib/progression-dials";
-import { builtinFetchMissions, fieldMissionNextAction, mergeBuiltinMissions, missionRaidProgressKey, missionRaidRequirement } from "../data/missions";
-import { rewardSummary, statPointNote } from "../lib/currency";
+import { fieldMissionNextAction, mergeBuiltinMissions, missionRaidProgressKey, missionRaidRequirement } from "../data/missions";
+import { rewardSummary } from "../lib/currency";
 import { boostAmount, getMissionRewardBonus } from "../lib/village-upgrades";
 import { clampNumber, currentDateKey } from "../lib/utils";
 import { getActiveAuraSphereBonuses } from "../lib/aura-sphere";
 import { hasDailyMissionSlot } from "../lib/character-progress";
 import { getAllJutsus, liveEquippedJutsuIds } from "../lib/jutsu-loadout";
 import { buildLogbookObjectives, currentLogbookObjective, objectiveComplete, type LogbookObjective, type ObjectiveRequirement } from "../lib/logbook-objectives";
-import { postClaimMission, applyServerMissionReward, claimReasonMessage, claimHttpFailureMessage } from "../lib/claim-mission";
+import { postClaimMission, recoverMissionClaim, applyServerMissionReward, claimReasonMessage, claimHttpFailureMessage } from "../lib/claim-mission";
 import { commitAuthoritativeMissionClaim } from "../lib/versioned-mission-claim";
 import {
     type CreatorEvent
 } from "../App";
-import { activeVillageWarsFor, loadVillageState, VILLAGE_WAR_DAILY_MISSIONS, VILLAGE_WAR_MISSION_DAMAGE, VILLAGE_WAR_RAIDS_PER_MISSION } from "../lib/world-state";
-import { applyVillageWarMissionDamage } from "../lib/village-war-mission-damage";
+import { loadVillageState, VILLAGE_WAR_DAILY_MISSIONS, VILLAGE_WAR_MISSION_DAMAGE, VILLAGE_WAR_RAIDS_PER_MISSION } from "../lib/world-state";
+import { applyVillageWarMissionDamage, missionWarsFor } from "../lib/village-war-mission-damage";
 import { requestAiFight } from "../lib/ai-fight-request";
 import { missionClaimActionScope } from "../lib/action-deadline-store";
 import { setSectorTravelIntent } from "../lib/sector-return";
 import { useActionDeadline } from "../lib/use-action-deadline";
-import { claimWarMissionServer } from "../lib/world-reward-api";
+import { claimWarMissionServer, hasPendingWarMission } from "../lib/world-reward-api";
 import { passRankExamServer } from "../lib/exam-api";
-import { postFieldTrail, type FieldTrailResult } from "../lib/field-trail-api";
-import { useFieldTrailRefreshVersion } from "../lib/use-field-trail-refresh";
+import { useMissionBoardActions } from "../lib/use-mission-board-signal";
+import { useFieldContracts } from "../lib/use-field-contracts";
 import { CAREER_MILESTONES } from "../../../shared/career-milestones";
 import { achievementBadgeSrc } from "../lib/achievement-badge";
 import { logbookPriority } from "../lib/logbook-priority";
@@ -94,40 +92,45 @@ export function Logbook({
     // Adopt the save version returned by the server-settled war-mission claim,
     // so the next autosave isn't rejected as stale.
 }) {
-    const onVersionedCharacterRef = useRef(onVersionedCharacter);
-    useLayoutEffect(() => { onVersionedCharacterRef.current = onVersionedCharacter; }, [onVersionedCharacter]);
     const [ceremony, setCeremony] = useState<{ title: string; prestige: boolean; examKey: string } | null>(null);
     const ceremonyReturnRef = useRef<HTMLElement | null>(null);
-    const [warMissionPending, setWarMissionPending] = useState(false);
+    const [warMissionPending, setWarMissionPending] = useState<number | null>(null);
+    const warFlight = useRef<object | null>(null);
+    useLayoutEffect(() => () => {
+        warFlight.current = null;
+        setWarMissionPending(null);
+    }, [character.name, character.village]);
     const claimCooldownMs = useActionDeadline(missionClaimActionScope(character.name));
-    const [fieldTrailPending, setFieldTrailPending] = useState<string | null>(null);
-    const fieldClaimInFlight = useRef(false);
-    const [claimingFieldMissionId, setClaimingFieldMissionId] = useState<string | null>(null);
+    const { runAction, runClaim, claimingKey } = useMissionBoardActions(character.name, claimCooldownMs);
     const missionRewardBonus = getMissionRewardBonus(character) + getActiveAuraSphereBonuses(character).missionRewardPercent;
     const defeatedAiIds = character.defeatedAiIds ?? [];
     const availableLogbookMissions = mergeBuiltinMissions(creatorMissions);
     const assignedMissions = acceptedMissionIds
         .map((id) => availableLogbookMissions.find((mission) => mission.id === id))
         .filter((mission): mission is CreatorMission => Boolean(mission));
-    const acceptedFieldMissionKey = acceptedMissionIds
-        .filter((id) => builtinFetchMissions.some((mission) => mission.id === id))
-        .sort()
-        .join("|");
-    const acceptedFieldMissionIds = acceptedFieldMissionKey ? acceptedFieldMissionKey.split("|") : [];
-    const fieldTrailRefreshVersion = useFieldTrailRefreshVersion(character.name, acceptedFieldMissionIds);
-    const acceptedFieldRunKey = acceptedFieldMissionIds
-        .map((id) => `${id}:${character.serverFieldMissionRuns?.[id]?.runId ?? ""}`)
-        .join("|");
-    const fieldTrailScope = `${character.name.trim().toLowerCase()}|${acceptedFieldMissionKey}|${acceptedFieldRunKey}`;
-    const fieldTrailScopeRef = useRef(fieldTrailScope);
-    useLayoutEffect(() => { fieldTrailScopeRef.current = fieldTrailScope; }, [fieldTrailScope]);
+    // Paid once the server applied it, even when this commit is refused as stale
+    // (see Missions.tsx), so every caller finishes its step after this.
+    function applySuccessfulMissionClaim(result: Extract<NonNullable<Awaited<ReturnType<typeof postClaimMission>>>, { applied: true }>): void {
+        if (commitAuthoritativeMissionClaim(result, onVersionedCharacter) !== null) return;
+        if (!onServerVersion(result._saveVersion)) return;
+        updateCharacter((prev) => (prev ? applyServerMissionReward(prev, result, gainXp) : prev));
+    }
+
+    const { acceptFetchMission, abandonFetchMission, claimFetchMission } = useFieldContracts({
+        character, acceptedMissionIds, missionProgress, setAcceptedMissionIds, setMissionProgress,
+        onVersionedCharacter, applySuccessfulMissionClaim, onReward: ({ title, reward }) => alert(`${title} complete. ${reward}.`),
+    });
     const dailyMissions = availableLogbookMissions.filter((mission) => mission.rank === "Daily");
     const logbookEvents = creatorEvents.filter((event) => (event.eventKind ?? "reward") !== "visualNovel");
     const logbookRaids = creatorRaids;
-    const activeVillageWar = activeVillageWarsFor(character.village)[0];
+    const missionDay = currentDateKey();
+    const eligibleWars = missionWarsFor(character.village);
+    const activeVillageWar = eligibleWars.find(war =>
+        Array.from({ length: VILLAGE_WAR_DAILY_MISSIONS }, (_, index) => index)
+            .some(index => hasPendingWarMission(character.name, index, missionDay, war))) ?? eligibleWars[0];
     const activeVillageWarEnemy = activeVillageWar?.villages.find(village => village !== character.village);
-    const todayWarProgress = character.villageWarMissionDate === currentDateKey() ? character.villageWarRaidProgress ?? 0 : 0;
-    const todayWarCompleted = character.villageWarMissionDate === currentDateKey() ? character.villageWarMissionsCompleted ?? 0 : 0;
+    const todayWarProgress = character.villageWarMissionDate === missionDay ? character.villageWarRaidProgress ?? 0 : 0;
+    const todayWarCompleted = character.villageWarMissionDate === missionDay ? character.villageWarMissionsCompleted ?? 0 : 0;
     const villageWarDailyMissions = Array.from({ length: VILLAGE_WAR_DAILY_MISSIONS }, (_, index) => ({
         index,
         title: `Village War Raid Mission ${index + 1}`,
@@ -197,102 +200,6 @@ export function Logbook({
         section?.focus({ preventScroll: true });
     }
 
-    // Paid once the server applied it, even when this commit is refused as stale
-    // (see Missions.tsx), so every caller finishes its step after this.
-    function applySuccessfulMissionClaim(result: Extract<NonNullable<Awaited<ReturnType<typeof postClaimMission>>>, { applied: true }>): void {
-        if (commitAuthoritativeMissionClaim(result, onVersionedCharacter) !== null) return;
-        if (!onServerVersion(result._saveVersion)) return;
-        updateCharacter((prev) => (prev ? applyServerMissionReward(prev, result, gainXp) : prev));
-    }
-
-    // Server-authoritative field claims. Unknown/creator-authored mission ids are
-    // rejected by the server instead of paid locally.
-    async function claimMission(mission: CreatorMission) {
-        if (fieldClaimInFlight.current) return;
-        fieldClaimInFlight.current = true;
-        setClaimingFieldMissionId(mission.id);
-        try {
-            await claimMissionOnce(mission);
-        } finally {
-            fieldClaimInFlight.current = false;
-            setClaimingFieldMissionId(null);
-        }
-    }
-
-    async function claimMissionOnce(mission: CreatorMission) {
-        if (claimCooldownMs > 0) return;
-        const progress = missionProgress[mission.id] ?? 0;
-        const raidReq = missionRaidRequirement(mission);
-        const raidProgress = missionProgress[missionRaidProgressKey(mission.id)] ?? 0;
-        if (progress < mission.exploreCount) return alert(`Explore Sector ${mission.targetSector} ${mission.exploreCount - progress} more time(s).`);
-        if (raidProgress < raidReq) return alert(`Raid one of the other three villages ${raidReq - raidProgress} more time(s).`);
-        if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
-        const result = await postClaimMission(character.name, "field", mission.id);
-        if (result === null) return alert("Could not reach the server. Try again.");
-        if (result.ok === false) return alert(claimHttpFailureMessage(result));
-        if (result.applied === true) {
-            applySuccessfulMissionClaim(result);
-            setAcceptedMissionIds((prev) => prev.filter((id) => id !== mission.id));
-            setMissionProgress((prev) => ({ ...prev, [mission.id]: 0, [missionRaidProgressKey(mission.id)]: 0 }));
-            alert(`${mission.name} complete. ${statPointNote(result.reward.statPoints)}${rewardSummary(result.reward.ryo, result.reward.stamina, result.reward.currency, character)}.${result.statBudget ? ` Stat points today: ${result.statBudget.spent} / ${result.statBudget.cap}.` : ""}`);
-            return;
-        }
-        if (result.applied === false) {
-            if (result.reason === "already-claimed-today"
-                || result.reason === "already-claimed"
-                || result.reason === "not-accepted") {
-                const state = await postFieldTrail({ playerName: character.name, missionId: mission.id, action: "state" });
-                if (!adoptFieldTrail(state)) {
-                    return alert("The reward status is still syncing with the Mission Hall. Try Claim again to reconcile it safely.");
-                }
-                return alert(claimReasonMessage(result.reason, result));
-            }
-            if (result.serverProgress) {
-                const { exploreCount, raidCount } = result.serverProgress;
-                setMissionProgress((prev) => ({
-                    ...prev,
-                    [mission.id]: Math.min(mission.exploreCount, Math.max(0, exploreCount)),
-                    [missionRaidProgressKey(mission.id)]: Math.min(raidReq, Math.max(0, raidCount)),
-                }));
-                return alert(`The Mission Hall corrected this contract to ${exploreCount}/${mission.exploreCount} sweeps${raidReq > 0 ? ` and ${raidCount}/${raidReq} village raids` : ""}. Explore Sector ${mission.targetSector} if needed${raidReq > 0 ? ", then raid one of the other three villages for any remaining raid count" : ""} before claiming again.`);
-            }
-            return alert(claimReasonMessage(result.reason, result));
-        }
-    }
-
-    const adoptFieldTrail = useCallback((result: FieldTrailResult): boolean => {
-        if (!result.character || !onVersionedCharacterRef.current(result.character, result._saveVersion)) return false;
-        if (result.acceptedMissionIds) setAcceptedMissionIds(result.acceptedMissionIds);
-        if (result.missionProgress) setMissionProgress(result.missionProgress);
-        return true;
-    }, [setAcceptedMissionIds, setMissionProgress]);
-
-    async function acceptMission(mission: CreatorMission) {
-        if (character.level < mission.levelReq) return alert(`Requires level ${mission.levelReq}.`);
-        if (!builtinFetchMissions.some((entry) => entry.id === mission.id)) {
-            return alert("This creator field mission is awaiting a published server contract. Nothing was accepted.");
-        }
-        if (acceptedMissionIds.includes(mission.id) || fieldTrailPending) return;
-        if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
-        setFieldTrailPending(mission.id);
-        try {
-            const result = await postFieldTrail({ playerName: character.name, missionId: mission.id, action: "accept" });
-            const adopted = adoptFieldTrail(result);
-            if (!result.ok) return alert(result.error === "mission_not_eligible"
-                ? claimReasonMessage(result.reason ?? "not-yet-unlocked", result as Parameters<typeof claimReasonMessage>[1])
-                : result.error ?? "The Mission Hall could not accept this contract.");
-            if (!adopted) return alert("The Mission Hall accepted this contract, but your updated progress could not be loaded. Reopen the board to load it.");
-            if (result.reason === "already-claimed-today") {
-                return alert("That contract was already claimed today. The Mission Hall refreshed your ledger instead of accepting it again.");
-            }
-            if (!result.state) return alert("The Mission Hall did not issue an active run. Reopen the board before attempting this contract.");
-            const raidReq = missionRaidRequirement(mission);
-            alert(`${mission.name} accepted. Explore Sector ${mission.targetSector} ${mission.exploreCount} times${raidReq > 0 ? ` and raid a guard at any of the other three villages ${raidReq} time(s)` : ""}, then claim the reward.`);
-        } finally {
-            setFieldTrailPending(null);
-        }
-    }
-
     function startRaid(raid: CreatorRaid) {
         if (character.level < raid.levelReq) return alert(`Requires level ${raid.levelReq}.`);
         if (!raid.targetSector || !raid.aiProfileId) return alert("This raid has not been published with a verified guard and sector.");
@@ -306,83 +213,39 @@ export function Logbook({
         setScreen("worldMap");
     }
 
-    // The player half of this mission is settled by /api/village/war-mission —
-    // every counter it awards is frozen by the save sanitizer, so the old inline
-    // claim burned the day's stamp and paid nothing. Commit the reward FIRST,
-    // then apply the war damage, so a claim the server refuses leaves the war
-    // untouched. The damage is announced only once the server has accepted it:
-    // the note says "HP -30" only on success and carries the server's refusal
-    // otherwise.
+    // Settle the player first, then spend the proof against the declaration
+    // shown when the player clicked. A stale save can still be a paid claim.
     async function claimWarMission(index: number) {
-        if (warMissionPending) return;
-        setWarMissionPending(true);
+        if (!activeVillageWar || warFlight.current) return;
+        const flight = {};
+        warFlight.current = flight;
+        setWarMissionPending(index);
         try {
-            const settled = await claimWarMissionServer(character.name, index);
+            const settled = await claimWarMissionServer(character.name, index, missionDay, activeVillageWar);
+            if (warFlight.current !== flight) return;
             if (!settled.character) {
-                return alert(settled.error === "not-enough-raids"
-                    ? "Raid the enemy village more times before claiming this mission."
-                    : settled.error === "out-of-order"
-                        ? "Claim earlier village war missions first."
-                        : settled.error === "no-village"
-                            ? "Your village is not in an active war."
-                            : "The mission could not be claimed right now. Try again in a moment.");
+                const reasons: Record<string, string> = {
+                    "not-enough-raids": "Raid the enemy village more times before claiming this mission.",
+                    "out-of-order": todayWarCompleted > index
+                        ? "The mission is complete. There is no remaining damage token for this claim."
+                        : "Check your latest missions and claim them in order.",
+                    "no-village": "Your character does not belong to a village.",
+                    "day-changed": "A new mission day has begun. Check today’s missions.",
+                    "war-unavailable": "This war is no longer available for mission damage.",
+                };
+                return alert(reasons[settled.error ?? ""] ?? "The mission could not be confirmed. Try again in a moment.");
             }
-            // The server paid this claim even if a newer save was adopted first and
-            // the commit is refused as stale. Its single-use token is the only way
-            // the mission's war damage lands, so spend it either way; the
-            // world-state write refuses a token minted for anyone else.
             onVersionedCharacter(settled.character, settled.saveVersion);
-            const war = await applyVillageWarMissionDamage(settled.character, settled.warMissionToken);
-            alert(war.note);
+            const war = await applyVillageWarMissionDamage(settled.character, settled.warMissionToken, activeVillageWar);
+            if (!war.retryable) settled.complete?.();
+            if (warFlight.current === flight) alert(war.note);
         } finally {
-            setWarMissionPending(false);
-        }
-    }
-
-    async function abandonMission(missionId: string) {
-        if (fieldTrailPending) return;
-        if (!builtinFetchMissions.some((entry) => entry.id === missionId)) {
-            return alert("This assignment is not on the mission board any more, so it can't be abandoned.");
-        }
-        // Same danger confirm as the Hunter Board: the server zeroes this run's explore and raid progress.
-        const missionName = availableLogbookMissions.find((mission) => mission.id === missionId)?.name;
-        if (!await gameConfirm(`Abandon ${missionName ? `"${missionName}"` : "this contract"}? You'll lose your progress on this contract.`, { title: "Abandon contract", confirmLabel: "Abandon", danger: true })) return;
-        setFieldTrailPending(missionId);
-        try {
-            const result = await postFieldTrail({ playerName: character.name, missionId, action: "abandon" });
-            const adopted = adoptFieldTrail(result);
-            if (!result.ok) alert(result.error ?? "The Mission Hall could not abandon this contract.");
-            else if (!adopted) alert("The Mission Hall is still syncing this contract. Reopen the board to recover it.");
-        } finally {
-            setFieldTrailPending(null);
-        }
-    }
-
-    // Same trap as Missions: adoptFieldTrail changes identity every App render,
-    // so it is read through a ref to keep this sync from re-running (and
-    // spending the field-trail rate limit) on every render.
-    const adoptFieldTrailRef = useRef(adoptFieldTrail);
-    useEffect(() => { adoptFieldTrailRef.current = adoptFieldTrail; }, [adoptFieldTrail]);
-    useEffect(() => {
-        const owner = character.name;
-        const ids = acceptedFieldMissionKey ? acceptedFieldMissionKey.split("|") : [];
-        if (ids.length === 0) return;
-        let cancelled = false;
-        const controller = new AbortController();
-        const requestScope = fieldTrailScope;
-        void (async () => {
-            for (const missionId of ids) {
-                if (cancelled || fieldTrailScopeRef.current !== requestScope) return;
-                let result: FieldTrailResult;
-                try { result = await postFieldTrail({ playerName: owner, missionId, action: "state" }, controller.signal); }
-                catch { if (controller.signal.aborted) return; else continue; }
-                if (cancelled || fieldTrailScopeRef.current !== requestScope) return;
-                if (!adoptFieldTrailRef.current(result)) continue;
-                if (result.migrated) gameToast("An older field contract was updated to the current rules.", { kind: "info" });
+            if (warFlight.current === flight) {
+                warFlight.current = null;
+                setWarMissionPending(null);
             }
-        })();
-        return () => { cancelled = true; controller.abort(); };
-    }, [acceptedFieldMissionKey, acceptedFieldRunKey, character.name, fieldTrailRefreshVersion, fieldTrailScope]);
+        }
+    }
 
     function startExamFight(aiId: string) {
         const ai = creatorAis.find((candidate) => candidate.id === aiId);
@@ -403,10 +266,12 @@ export function Logbook({
     // Missions.tsx: the client posts only the type/id, the server resolves the
     // sealed reward (XP + ryo + stamina + Fate Shards), enforces the one-time
     // latch, and returns the amounts we mirror locally.
-    async function claimAcademyReward() {
+    async function claimAcademyReward(signal: AbortSignal) {
         if (claimCooldownMs > 0) return;
         const result = await postClaimMission(character.name, "academy-checklist", "academy-checklist");
+        if (signal.aborted) return;
         if (result === null) return alert("Could not reach the server. Try again.");
+        recoverMissionClaim(result, onVersionedCharacter);
         if (result.ok === false) return alert(claimHttpFailureMessage(result));
         if (result.applied === false) return alert(claimReasonMessage(result.reason));
         applySuccessfulMissionClaim(result);
@@ -510,7 +375,7 @@ export function Logbook({
                         <div className="logbook-requirement-grid">{academyChecklist.requirements.map((requirement) => renderRequirement(requirement))}</div>
                         {academyComplete && (
                             <div className="menu">
-                                <button className="start-primary-btn academy-reward-btn" disabled={claimCooldownMs > 0} onClick={claimAcademyReward}>{claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim Academy reward"}</button>
+                                <button className="start-primary-btn academy-reward-btn" disabled={claimingKey !== null || claimCooldownMs > 0} onClick={() => { void runClaim("academy-checklist", claimAcademyReward); }}>{claimingKey === "academy-checklist" ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim Academy reward"}</button>
                             </div>
                         )}
                     </section>
@@ -579,10 +444,10 @@ export function Logbook({
                                 <p><strong>Next:</strong> {nextAction.instruction}</p>
                                 <div className="mission-progress"><span style={{ width: `${progressPercent}%` }}></span></div>
                                 <div className="menu">
-                                    {complete ? <button disabled={claimingFieldMissionId !== null || claimCooldownMs > 0} onClick={() => { void claimMission(mission); }}>{claimingFieldMissionId === mission.id ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim reward"}</button> : nextAction.objective === "explore" ? null : <button onClick={() => {
+                                    {complete ? <button disabled={claimingKey !== null || claimCooldownMs > 0} onClick={() => { void runClaim(mission.id, signal => claimFetchMission(mission, signal)); }}>{claimingKey === mission.id ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim reward"}</button> : nextAction.objective === "explore" ? null : <button onClick={() => {
                                         setScreen("worldMap");
                                     }}>{nextAction.label}</button>}
-                                    <button className="danger-button" disabled={fieldTrailPending !== null || claimingFieldMissionId !== null} onClick={() => { void abandonMission(mission.id); }}>Abandon</button>
+                                    <button className="danger-button" disabled={claimingKey !== null} onClick={() => { void runAction(`abandon:${mission.id}`, signal => abandonFetchMission(mission, signal)); }}>Abandon</button>
                                 </div>
                             </div>
                         );
@@ -607,10 +472,23 @@ export function Logbook({
                     <h3>Village War Missions</h3>
                     <section className="summary-box mission-board-section">
                         <h3>{character.village} vs {activeVillageWarEnemy}</h3>
-                        <p className="hint">War Ground: Sector {activeVillageWar.warGroundSector}. Each mission needs 3 successful enemy-village raids and claims for -30 enemy village HP.</p>
+                        <p className="hint">Each mission needs {VILLAGE_WAR_RAIDS_PER_MISSION} successful enemy village raids. Claim missions in order before the daily reset.</p>
                         <div className="location-grid">{villageWarDailyMissions.map((mission) => {
-                            const canClaim = !mission.complete && todayWarCompleted === mission.index && mission.progress >= VILLAGE_WAR_RAIDS_PER_MISSION;
-                            return <div key={mission.title} className="location-button mission-card"><span className="tile-icon">WAR</span><span>{mission.title}</span><small>Raid enemy village from Sector {activeVillageWar.warGroundSector}: {mission.progress}/{VILLAGE_WAR_RAIDS_PER_MISSION}</small><small>Reward: -{VILLAGE_WAR_MISSION_DAMAGE} enemy village HP</small><div className="mission-progress"><span style={{ width: `${(mission.progress / VILLAGE_WAR_RAIDS_PER_MISSION) * 100}%` }}></span></div><div className="menu">{mission.complete ? <button disabled>Complete today</button> : canClaim ? <button disabled={warMissionPending} onClick={() => { void claimWarMission(mission.index); }}>{warMissionPending ? "Claiming…" : "Claim war damage"}</button> : <button onClick={goToWarGround}>Go to War Ground</button>}</div></div>;
+                            const resume = mission.complete && hasPendingWarMission(character.name, mission.index, missionDay, activeVillageWar);
+                            const ready = todayWarCompleted === mission.index && mission.progress >= VILLAGE_WAR_RAIDS_PER_MISSION;
+                            return <div key={mission.title} className="location-button mission-card">
+                                <span className="tile-icon">WAR</span><span>{mission.title}</span>
+                                <small>Raid from Sector {activeVillageWar.warGroundSector} · {mission.progress}/{VILLAGE_WAR_RAIDS_PER_MISSION}</small>
+                                <small>Deal up to {VILLAGE_WAR_MISSION_DAMAGE} damage to {activeVillageWarEnemy}</small>
+                                <div className="mission-progress"><span style={{ width: `${(mission.progress / VILLAGE_WAR_RAIDS_PER_MISSION) * 100}%` }} /></div>
+                                <div className="menu">
+                                    {ready || resume ? <button disabled={warMissionPending !== null} onClick={() => { void claimWarMission(mission.index); }}>
+                                        {warMissionPending === mission.index ? "Claiming…" : resume ? "Finish claim" : "Claim war damage"}
+                                    </button> : mission.complete ? <button disabled>Complete today</button>
+                                        : mission.progress >= VILLAGE_WAR_RAIDS_PER_MISSION ? <button disabled>Claim Mission {todayWarCompleted + 1} first</button>
+                                            : <button onClick={goToWarGround}>Go to War Ground</button>}
+                                </div>
+                            </div>;
                         })}</div>
                     </section>
                 </>
@@ -638,7 +516,7 @@ export function Logbook({
                                 <div className="mission-progress"><span style={{ width: `${progressPercent}%` }}></span></div>
                                 {accepted && !complete && <p><strong>Next:</strong> {nextAction.instruction}</p>}
                                 <div className="menu">
-                                    {!accepted ? <button disabled={fieldTrailPending !== null || claimingFieldMissionId !== null || !hasDailyMissionSlot(character)} onClick={() => { void acceptMission(mission); }}>{hasDailyMissionSlot(character) ? "Accept" : "Daily limit reached"}</button> : complete ? <button disabled={claimingFieldMissionId !== null || claimCooldownMs > 0} onClick={() => { void claimMission(mission); }}>{claimingFieldMissionId === mission.id ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim reward"}</button> : null}
+                                    {!accepted ? <button disabled={claimingKey !== null || !hasDailyMissionSlot(character)} onClick={() => { void runAction(`accept:${mission.id}`, signal => acceptFetchMission(mission, signal)); }}>{hasDailyMissionSlot(character) ? "Accept" : "Daily limit reached"}</button> : complete ? <button disabled={claimingKey !== null || claimCooldownMs > 0} onClick={() => { void runClaim(mission.id, signal => claimFetchMission(mission, signal)); }}>{claimingKey === mission.id ? "Claiming…" : claimCooldownMs > 0 ? `Retry in ${Math.max(1, Math.ceil(claimCooldownMs / 1000))}s` : "Claim reward"}</button> : null}
                                 </div>
                             </div>
                         );

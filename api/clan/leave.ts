@@ -8,8 +8,7 @@ import { withKvLock } from '../_lock.js';
 import { clanSlugBare } from './_kick-core.js';
 import { applyClanSuccession, resolveEligibleClanSuccession } from './_succession.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
-import { equipmentWithoutClanScroll } from './_clan-scroll-uses.js';
-import { clanStandingReleasePatch } from './_member-release.js';
+import { releaseClanMembership } from './_release-membership.js';
 
 /*
  * /api/clan/leave — POST only
@@ -59,50 +58,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const result = await withKvLock(clanSaveKey, async () => {
             const clanRec = await kv.get<Record<string, unknown>>(clanSaveKey);
-            if (!clanRec) return { ok: false as const, status: 404, error: 'Clan not found.' };
+            // A dissolved clan can leave an orphaned pointer. Clear only that
+            // matching save under the lock. A read error must still abort.
+            if (clanRec === null) {
+                const left = await releaseClanMembership(playerName, clan, null, {});
+                if (!left.ok) return left;
+                return { ...left, succession: { kind: 'not-founder' as const }, members: [] };
+            }
 
             const succession = await resolveEligibleClanSuccession(clanRec, playerName);
             const next = applyClanSuccession(clanRec, playerName, succession);
-            // The leaver's own save version, so the client can adopt it. Without
-            // it their next autosave echoes a stale base version, takes the 409
-            // at api/save/[name].ts, and the conflict recovery discards local
-            // progress — a self-inflicted save conflict for pressing Leave.
-            let leaverSaveVersion = 0;
-            let leaverCharacter: Record<string, unknown> | null = null;
+            const left = await releaseClanMembership(playerName, clan, clanRec, next);
+            if (!left.ok) return left;
 
-            // The departing player's own save first, exactly as kick.ts argues:
-            // if the roster write below never lands, they are already out and the
-            // stale members[] entry self-cleans on the next clan write. The
-            // reverse order would let them re-add themselves on the next load.
-            // mutatePlayerSave takes that save's lock inside this one and keeps
-            // the idle recovery earned since their last save.
-            const left = await mutatePlayerSave<boolean>(playerName, ({ character }) => {
-                if (clanSlugBare(String(character.clan ?? '')) !== slug) {
-                    return { ok: true, value: false, character, write: false };
-                }
-                // Explicit JSON nulls: dropping the keys makes the save merger
-                // preserve — and therefore resurrect — the stored clan fields.
-                // The clan's scrolls stay with the clan, so the Scroll slot empties too.
-                const equipment = equipmentWithoutClanScroll(character);
-                return {
-                    ok: true,
-                    value: true,
-                    character: {
-                        ...character, clan: null, clanUpgradeLevels: null, clanDoctrine: null, clanBeastBoost: null, clanFounder: false, guardQueued: false,
-                        ...(equipment ? { equipment } : {}),
-                    },
-                };
-            });
-            if (left.ok && left.value) {
-                leaverSaveVersion = left._saveVersion;
-                leaverCharacter = left.character;
-            }
-
-            // Hand the successor their founder flag. Best-effort by design: the
-            // clan record's `founderName` below is the authority every gate reads
-            // (api/_clan-save-validate.ts), so a missed flag costs a cosmetic
-            // client hint and self-corrects on their next clan load — it can
-            // never leave the clan headless.
+            // The clan record decides succession. Update the display hint
+            // only after the clan and departing player have committed.
             if (succession.kind === 'succeeded') {
                 await mutatePlayerSave(succession.successorSlug, ({ character }) => (
                     clanSlugBare(String(character.clan ?? '')) === slug
@@ -111,16 +81,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 )).catch(() => undefined);
             }
 
-            await kv.set(clanSaveKey, {
-                ...clanRec,
-                // A leaver stops holding the clan blade and their Beast Host turns.
-                ...clanStandingReleasePatch(clanRec, playerName),
-                members: next.members,
-                roleOverrides: next.roleOverrides,
-                founderName: next.founderName,
-            });
-
-            return { ok: true as const, succession, members: next.members, leaverSaveVersion, leaverCharacter };
+            return { ...left, succession, members: next.members };
         }, { failClosed: true });
 
         if (!result.ok) return res.status(result.status).json({ error: result.error });
@@ -137,8 +98,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({
             ok: true,
             members: result.members,
-            character: result.leaverCharacter,
-            _saveVersion: result.leaverSaveVersion,
+            character: result.character,
+            _saveVersion: result._saveVersion,
             succession: result.succession.kind,
             newFounder: result.succession.kind === 'succeeded' ? result.succession.successorName : null,
         });

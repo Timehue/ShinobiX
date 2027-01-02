@@ -7,6 +7,7 @@ import { biomeForWorldSector, villageOutskirtsSectorNumber } from '../data/secto
 import { defaultVnPortrait } from './vn';
 import { STORYWIDE_ENVIRONMENTS, type StoryVillageKey } from './vn-storywide-direction';
 import { readStoryFieldContent } from './story-field-content-loader';
+import { hasPlayerSave } from './save-version';
 import { fieldArtwork } from './vn-field-artwork';
 
 export const FIELD_STORY_PREFIX = 'story-reckoning-field:';
@@ -132,7 +133,14 @@ export async function reportStoryFieldChoice(playerName: string, questId: string
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'field-act', playerName, questId, pointId, choiceId }),
         });
-        const body = await response.json() as StoryFieldResponse;
-        return response.ok ? body : { ...body, ok: false };
+        const body = await response.json() as StoryFieldResponse | null;
+        const unconfirmed = { ok: false, reason: 'unconfirmed' };
+        if (!response.ok || typeof body?.ok !== 'boolean') return unconfirmed;
+        if (!body.ok && body.character === undefined) return body;
+        if (!hasPlayerSave(body, playerName)) return unconfirmed;
+        if (!body.ok) return body;
+        const active = body.character.activeStoryReckoning;
+        const progress = active?.id === questId && parseStoryFieldProgress(questId, active.fieldWork);
+        return progress && progress.visits.some(v => v.pointId === pointId && v.choiceId === choiceId) ? body : unconfirmed;
     } catch { return { ok: false, reason: 'offline' }; }
 }

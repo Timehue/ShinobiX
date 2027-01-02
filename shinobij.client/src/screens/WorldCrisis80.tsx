@@ -1,5 +1,5 @@
 import { GameLettering } from "../components/GameLettering";
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { BattleHistoryEntry, Character, VersionedCharacterCommit } from "../types/character";
 import { visiblePoll } from "../lib/poll";
 import type { Pet } from "../types/pet";
@@ -7,15 +7,18 @@ import type { Screen } from "../types/core";
 import { BattleTowerFight } from "./BattleTowerFight";
 import { PetShowdownBattle } from "../components/LobbyShowdownBattle";
 import { activeCarriedPetIds } from "../lib/entitlements";
-import { activeClientBreedingParentIds } from "../lib/pet-breeding";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
 import { isPetAvailableForColosseum } from "../lib/pet";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { prepareShowdown, warmShowdownModels } from "../lib/showdown-entry";
-import { fetchShowdownState, forfeitShowdown, submitShowdownTurn, type ShowdownCommand, type ShowdownStateView } from "../lib/pet-showdown-api";
-import { fetchTowerState, type TowerHostLoadout, type TowerSession } from "../lib/towers-api";
-import { setTowerFightRunId } from "../lib/screen-guards";
+import { recoverShowdownSession, forfeitShowdown, submitShowdownTurn, type ShowdownCommand, type ShowdownStateView, type ShowdownTurnResponse } from "../lib/pet-showdown-api";
+import { fetchTowerState, TowerStateApiError, type TowerHostLoadout, type TowerSession } from "../lib/towers-api";
+import { setTowerFightRunId, towerFightRunKey } from "../lib/screen-guards";
 import {
+    confirmedPursuitTurn,
     fetchWorldCrisis80,
+    isPursuitPack,
+    isReckoningDefense,
     settleWorldCrisis80Combat,
     startWorldCrisis80Combat,
     startWorldCrisis80PetBattle,
@@ -55,7 +58,7 @@ const enemyRoleLabel = (role: "vanguard" | "skirmisher" | "controller") => role 
 function readCrumb(key: string): { id: string; petIds?: string[] } | null {
     try {
         const parsed = JSON.parse(localStorage.getItem(key) ?? "null") as { id?: unknown; petIds?: unknown } | null;
-        return parsed && typeof parsed.id === "string"
+        return parsed && typeof parsed.id === "string" && parsed.id.trim()
             ? { id: parsed.id, petIds: Array.isArray(parsed.petIds) ? parsed.petIds.map(String) : undefined }
             : null;
     } catch { return null; }
@@ -96,16 +99,29 @@ export function WorldCrisis80({
     const [towerRecovery, setTowerRecovery] = useState(() => readCrumb(towerCrumbKey(character.name))?.id ?? "");
     const [petSession, setPetSession] = useState<ShowdownStateView | null>(null);
     const [petTeamIds, setPetTeamIds] = useState<string[]>(() => readCrumb(petCrumbKey(character.name))?.petIds ?? []);
+    const [petRecovery, setPetRecovery] = useState(() => readCrumb(petCrumbKey(character.name)));
     const [selectedPets, setSelectedPets] = useState<string[]>([]);
     const [launching, setLaunching] = useState<"shinobi" | "companion" | "">("");
     const [error, setError] = useState("");
+    const [offline, setOffline] = useState(false);
+    const [forfeitStatus, setForfeitStatus] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
+    const mounted = useRef(false);
+    const command = useRef(false);
+    const boardRead = useRef(0);
+    const deploymentId = useRef("");
+    const owner = character.name;
+    useLayoutEffect(() => {
+        mounted.current = true;
+        boardRead.current++;
+        return () => { mounted.current = false; };
+    }, []);
 
-    // `fresh` on arrival and after the player's own fight or retry: the shared
-    // copy the poll reads can trail a just-settled defense by a few seconds.
     const refresh = useCallback(async (fresh = false) => {
+        const id = ++boardRead.current;
         const next = await fetchWorldCrisis80({ fresh });
-        if (next) { setCrisis(next); setError(""); }
-        else setError("The four witness relays could not be reached.");
+        if (!mounted.current || id !== boardRead.current) return;
+        setOffline(!next);
+        if (next) setCrisis(old => old && old.runId === next.runId && old.revision > next.revision ? old : next);
     }, []);
     useEffect(() => {
         const start = window.setTimeout(() => { void refresh(true); }, 0);
@@ -113,88 +129,165 @@ export function WorldCrisis80({
         return () => { window.clearTimeout(start); stop(); };
     }, [refresh]);
 
-    useEffect(() => {
-        let alive = true;
-        const tower = readCrumb(towerCrumbKey(character.name));
-        const pet = readCrumb(petCrumbKey(character.name));
-        void (async () => {
-            if (tower?.id) {
-                try {
-                    const session = await fetchTowerState(tower.id, character.name);
-                    if (alive && session.worldCrisis80) {
-                        setTowerRecovery(tower.id);
-                        setTowerFightRunId(tower.id);
-                        setTowerSession(session);
-                        return;
-                    }
-                } catch { writeCrumb(towerCrumbKey(character.name), null); setTowerRecovery(""); setTowerFightRunId(null); }
-            }
-            if (pet?.id) {
-                prepareShowdown();
-                const session = await fetchShowdownState(character.name, pet.id);
-                if (alive && session) {
-                    const teamIds = pet.petIds ?? [];
-                    const team = teamIds.map((id) => character.pets.find((candidate) => candidate.id === id)).filter(Boolean) as Pet[];
-                    if (!session.finished) await warmShowdownModels(session, team);
-                    if (!alive) return;
-                    setPetTeamIds(teamIds);
-                    setTowerFightRunId(`wcr80pet:${session.sessionId}`);
-                    setPetSession(session);
-                    return;
-                }
-                writeCrumb(petCrumbKey(character.name), null);
-            }
-        })();
-        return () => { alive = false; };
-    }, [character.name, character.pets]);
-
-    const breeding = useMemo(() => activeClientBreedingParentIds(character), [character]);
+    const breeding = useBreedingParentIds(character);
     const carried = useMemo(() => new Set(activeCarriedPetIds(character)), [character]);
     const availablePets = useMemo(() => character.pets.filter((pet) => carried.has(pet.id) && isPetAvailableForColosseum(pet, breeding)), [character.pets, carried, breeding]);
     const battlePets = useMemo(() => petTeamIds.map((id) => character.pets.find((pet) => pet.id === id)).filter(Boolean) as Pet[], [petTeamIds, character.pets]);
     const local = crisis?.villages[village];
     const active = crisis?.status === "active" && local?.attackersActive === true;
 
-    async function launchShinobi() {
-        if (!active || launching) return;
-        setLaunching("shinobi"); setError("");
-        try {
-            const started = await startWorldCrisis80Combat({ playerName: character.name, sourceId: encounter.sourceId, requestId: requestId(), hostLoadout });
-            writeCrumb(towerCrumbKey(character.name), { id: started.runId });
-            setTowerRecovery(started.runId);
-            setTowerFightRunId(started.runId);
-            setTowerSession(started.session);
-        } catch (reason) { setError(String((reason as Error)?.message || "The collection cell could not be sealed.")); }
-        finally { setLaunching(""); }
+    const readyTeam = selectedPets.filter(id => availablePets.some(pet => pet.id === id));
+
+    async function deploy(front: "shinobi" | "companion", request: () => Promise<void>) {
+        if (!mounted.current || command.current) return;
+        command.current = true;
+        setLaunching(front);
+        setError("");
+        try { await request(); }
+        catch (cause) {
+            if (mounted.current) setError(cause instanceof Error ? cause.message : "The deployment could not be confirmed. Please retry.");
+        } finally {
+            command.current = false;
+            if (mounted.current) setLaunching("");
+        }
     }
-    async function resumeShinobi() {
-        if (!towerRecovery || launching) return;
-        setLaunching("shinobi"); setError("");
-        try { setTowerSession(await fetchTowerState(towerRecovery, character.name)); setTowerFightRunId(towerRecovery); }
-        catch (reason) { setError(String((reason as Error)?.message || "That battlefield could not be recovered.")); }
-        finally { setLaunching(""); }
+    function showShinobi(session: TowerSession) {
+        if (!mounted.current) return;
+        setTowerRecovery(session.runId);
+        setTowerFightRunId(session.runId);
+        setTowerSession(session);
     }
-    async function launchCompanions() {
-        if (!active || selectedPets.length !== 3 || launching) return;
-        prepareShowdown();
-        setLaunching("companion"); setError("");
-        try {
-            const started = await startWorldCrisis80PetBattle({ playerName: character.name, sourceId: encounter.petSourceId, petIds: selectedPets });
-            const team = selectedPets.map((id) => character.pets.find((pet) => pet.id === id)).filter(Boolean) as Pet[];
-            await warmShowdownModels(started.state, team);
-            writeCrumb(petCrumbKey(character.name), { id: started.state.sessionId, petIds: selectedPets });
-            setPetTeamIds(selectedPets);
-            setTowerFightRunId(`wcr80pet:${started.state.sessionId}`);
-            setPetSession(started.state);
-        } catch (reason) { setError(String((reason as Error)?.message || "The pursuit pack could not be engaged.")); }
-        finally { setLaunching(""); }
+    function launchShinobi() {
+        if (!active || towerRecovery) return;
+        return deploy("shinobi", async () => {
+            deploymentId.current ||= requestId();
+            const started = await startWorldCrisis80Combat({
+                playerName: owner, sourceId: encounter.sourceId, requestId: deploymentId.current, hostLoadout,
+            });
+            deploymentId.current = "";
+            writeCrumb(towerCrumbKey(owner), { id: started.runId });
+            showShinobi(started.session);
+        });
+    }
+    function resumeShinobi() {
+        if (!towerRecovery) return;
+        return deploy("shinobi", async () => {
+            try {
+                const session = await fetchTowerState(towerRecovery, owner);
+                if (!isReckoningDefense(session, towerRecovery, owner)) throw new Error("That battlefield is not a ledger defense.");
+                showShinobi(session);
+            } catch (cause) {
+                // A 404 can also mean the arena is still being published.
+                if (mounted.current && cause instanceof TowerStateApiError && cause.status === 404 && cause.errorCode === "run-unavailable") {
+                    clearTowerResult();
+                }
+                throw cause;
+            }
+        });
+    }
+    async function showPack(state: ShowdownStateView) {
+        const ids = state.player.map(pet => pet.id);
+        const team = character.pets.filter(pet => ids.includes(pet.id));
+        if (!state.finished) await warmShowdownModels(state, team);
+        if (!mounted.current) return;
+        setPetTeamIds(ids);
+        setForfeitStatus({ pending: false, error: null });
+        if (!state.finished) setTowerFightRunId(`wcr80pet:${state.sessionId}`);
+        setPetSession(state);
+    }
+    function launchCompanions() {
+        if (!active || readyTeam.length !== 3 || petRecovery) return;
+        return deploy("companion", async () => {
+            prepareShowdown();
+            const started = await startWorldCrisis80PetBattle({ playerName: owner, sourceId: encounter.petSourceId, petIds: readyTeam });
+            const saved = { id: started.state.sessionId, petIds: readyTeam };
+            writeCrumb(petCrumbKey(owner), saved);
+            if (!mounted.current) return;
+            setPetRecovery(saved);
+            await showPack(started.state);
+        });
+    }
+    function applyTurn(result: ShowdownTurnResponse, team: string[]) {
+        if (!confirmedPursuitTurn(result, team)) return false;
+        if (result.character && onVersionedCharacter && !onVersionedCharacter(result.character as Character, result._saveVersion)) return false;
+        return true;
+    }
+    async function submitTurn(commands: ShowdownCommand[], expectedRound: number) {
+        if (!petSession || command.current) return null;
+        const result = await submitShowdownTurn(owner, petSession.sessionId, commands, expectedRound);
+        if (!mounted.current || (result && "state" in result && !applyTurn(result, petTeamIds))) return null;
+        return result;
     }
     function clearTowerResult() {
-        writeCrumb(towerCrumbKey(character.name), null); setTowerRecovery(""); setTowerSession(null); setTowerFightRunId(null); void refresh(true);
+        if (!mounted.current) return;
+        if (readCrumb(towerCrumbKey(owner))?.id === towerRecovery) writeCrumb(towerCrumbKey(owner), null);
+        if (towerFightRunKey() === towerRecovery) setTowerFightRunId(null);
+        setTowerRecovery("");
+        setTowerSession(null);
+        void refresh(true);
+    }
+    function recordPackResult(id: string) {
+        if (!mounted.current) return;
+        if (readCrumb(petCrumbKey(owner))?.id === id) writeCrumb(petCrumbKey(owner), null);
+        if (towerFightRunKey() === `wcr80pet:${id}`) setTowerFightRunId(null);
+        setPetRecovery(null);
+        void refresh(true);
     }
     function clearPetResult() {
-        writeCrumb(petCrumbKey(character.name), null); setPetSession(null); setPetTeamIds([]); setTowerFightRunId(null); void refresh(true);
+        if (!mounted.current) return;
+        const id = petSession?.sessionId ?? petRecovery?.id;
+        if (id) recordPackResult(id);
+        setPetSession(null);
+        setPetTeamIds([]);
     }
+    async function restorePack(id: string, ids: string[] | undefined, afterConcession = false) {
+        const restored = await recoverShowdownSession(owner, id, state => isPursuitPack(state, ids));
+        if (!mounted.current) return;
+        if ("error" in restored) throw new Error(restored.error);
+        if ("expired" in restored) {
+            clearPetResult();
+            setError("That pursuit pack battle has expired.");
+            return;
+        }
+        if (restored.settlement) {
+            if (!applyTurn(restored.settlement, ids ?? [])) throw new Error("The companion defense result could not be confirmed. Please retry.");
+            recordPackResult(id);
+        } else if (afterConcession) {
+            throw new Error("The concession could not be recorded. Retry or keep fighting.");
+        }
+        await showPack(restored.state);
+    }
+    function resumeCompanions() {
+        if (!petRecovery) return;
+        return deploy("companion", async () => {
+            prepareShowdown();
+            await restorePack(petRecovery.id, petRecovery.petIds);
+        });
+    }
+    async function concede() {
+        if (!petSession || command.current) return;
+        command.current = true;
+        setForfeitStatus({ pending: true, error: null });
+        try {
+            const confirmed = await forfeitShowdown(owner, petSession.sessionId);
+            if (!mounted.current) return;
+            if (confirmed) clearPetResult();
+            else await restorePack(petSession.sessionId, petTeamIds, true);
+        } catch (cause) {
+            if (mounted.current) setForfeitStatus({ pending: false, error: cause instanceof Error ? cause.message : "Please retry the concession." });
+        } finally { command.current = false; }
+    }
+
+    // A new save can replace character.pets during a turn. Recover on screen entry
+    // only, or that update could reopen the previous round over the current one.
+    const resumeOnEntry = useEffectEvent(() => {
+        if (towerRecovery) void resumeShinobi();
+        else if (petRecovery) void resumeCompanions();
+    });
+    useEffect(() => {
+        const timer = window.setTimeout(() => resumeOnEntry(), 0);
+        return () => window.clearTimeout(timer);
+    }, [owner]);
 
     if (towerSession) return (
         <BattleTowerFight
@@ -207,18 +300,24 @@ export function WorldCrisis80({
             onRecordBattle={onRecordBattle}
             settleFn={settleWorldCrisis80Combat}
             settleOnAnyDone
-            onLeaveActive={() => setTowerSession(null)}
+            onLeaveActive={() => {
+                if (towerFightRunKey() === towerSession.runId) setTowerFightRunId(null);
+                setTowerSession(null);
+            }}
             onExit={clearTowerResult}
         />
     );
     if (petSession) return (
         <PetShowdownBattle
+            key={petSession.sessionId + (petSession.finished ? "-result" : "")}
             initialState={petSession}
             playerPets={battlePets}
             sharedImages={sharedImages}
-            submitTurn={(commands: ShowdownCommand[], expectedRound: number) => submitShowdownTurn(character.name, petSession.sessionId, commands, expectedRound)}
-            onForfeit={async () => { await forfeitShowdown(character.name, petSession.sessionId).finally(clearPetResult); }}
-            onFinished={() => { writeCrumb(petCrumbKey(character.name), null); setTowerFightRunId(null); void refresh(true); }}
+            submitTurn={submitTurn}
+            onForfeit={concede}
+            forfeitStatus={forfeitStatus}
+            onFinished={() => recordPackResult(petSession.sessionId)}
+            hideRematch
             onExit={clearPetResult}
             onRematch={clearPetResult}
         />
@@ -242,7 +341,8 @@ export function WorldCrisis80({
                 <strong>{crisis ? `${crisis.globalProgressPercent}% CLAIMS BROKEN` : "CONNECTING"}</strong>
                 {crisis?.awakenedBy && <small>{crisis.awakenedBy} became the first level-{crisis.triggerLevel} witness</small>}
             </div>
-            {error && <div className="reckoning__error" role="alert">{error} <button type="button" onClick={() => void refresh(true)}>Retry signal</button></div>}
+            {offline && <div className="reckoning__error" role="alert">The four witness relays could not be reached. <button type="button" onClick={() => void refresh(true)}>Retry signal</button></div>}
+            {error && <div className="reckoning__error" role="alert">{error}</div>}
 
             <div className="reckoning__layout">
                 <div className="reckoning__outskirts" style={{ "--reckoning-art": `url(${reckoningOutskirtsArt})`, "--collection-art": `url(${collectionCellArt})` } as CSSProperties}>
@@ -255,20 +355,21 @@ export function WorldCrisis80({
 
                 <aside className="reckoning__operations">
                     <span className="reckoning__eyebrow">Choose your front</span>
-                    {towerRecovery && <button type="button" className="reckoning__resume" onClick={() => void resumeShinobi()}>Resume sealed ledger defense</button>}
+                    {towerRecovery && <button type="button" className="reckoning__resume" disabled={!!launching} onClick={() => void resumeShinobi()}>Resume sealed ledger defense</button>}
+                    {petRecovery && <button type="button" className="reckoning__resume" disabled={!!launching} onClick={() => void resumeCompanions()}>Resume companion defense</button>}
                     <article className="reckoning__operation reckoning__operation--shinobi">
                         <div className="reckoning__operation-media art-backdrop" style={artBackdropStyle(collectionCellArt)}><img className="reckoning__operation-art art-backdrop-feather" src={collectionCellArt} alt="" /></div>
                         <small>ELITE SHINOBI OPERATION · 1 VS 3</small><h2>Break the Collection Cell</h2><p>Face the vanguard, hunter, and assessor together on a contracting tactical field.</p>
                         <ul><li>Three simultaneous enemy turns</li><li>Separate roles and focus policies</li><li>1 verified win advances the ledger</li></ul>
-                        <button type="button" onClick={() => void launchShinobi()} disabled={!active || !!launching || !!towerRecovery}>{launching === "shinobi" ? "Sealing three combatants…" : resolved ? "Claims broken" : locked ? "Awaiting the first witness" : "Deploy against all three"}</button>
+                        <button type="button" onClick={() => void launchShinobi()} disabled={!active || !!launching || !!towerRecovery || !!petRecovery}>{launching === "shinobi" ? "Sealing three combatants…" : resolved ? "Claims broken" : locked ? "Awaiting the first witness" : "Deploy against all three"}</button>
                     </article>
                     <article className="reckoning__operation reckoning__operation--pets">
                         <div className="reckoning__operation-media art-backdrop" style={artBackdropStyle(pursuitPackArt)}><img className="reckoning__operation-art art-backdrop-feather" src={pursuitPackArt} alt="" /></div>
                         <small>COMPANION OPERATION · 3 VS 3</small><h2>Hunt the Pursuit Pack</h2><p>Field exactly three carried companions against {encounter.petPackName}. This is a separate front, not an easier copy.</p>
                         <div className="reckoning__pet-grid">
-                            {availablePets.map((pet) => { const picked = selectedPets.includes(pet.id); const art = petCardImage(pet, sharedImages); return <button key={pet.id} type="button" className={picked ? "is-picked" : ""} onClick={() => setSelectedPets((ids) => picked ? ids.filter((id) => id !== pet.id) : ids.length < 3 ? [...ids, pet.id] : ids)} aria-pressed={picked}>{art ? <img src={art} alt="" /> : <span aria-hidden="true">{pet.name.slice(0, 1)}</span>}<strong>{pet.name}</strong><small>Lv {pet.level}</small></button>; })}
+                            {availablePets.map((pet) => { const picked = readyTeam.includes(pet.id); const art = petCardImage(pet, sharedImages); return <button key={pet.id} type="button" className={picked ? "is-picked" : ""} disabled={!!launching || !!petRecovery} onClick={() => setSelectedPets(picked ? readyTeam.filter(id => id !== pet.id) : readyTeam.length < 3 ? [...readyTeam, pet.id] : readyTeam)} aria-pressed={picked}>{art ? <img src={art} alt="" /> : <span aria-hidden="true">{pet.name.slice(0, 1)}</span>}<strong>{pet.name}</strong><small>Lv {pet.level}</small></button>; })}
                         </div>
-                        <button type="button" onClick={() => void launchCompanions()} disabled={!active || selectedPets.length !== 3 || !!launching}>{launching === "companion" ? "Calling the pack…" : availablePets.length < 3 ? "Three ready companions required" : `Send companion team (${selectedPets.length}/3)`}</button>
+                        <button type="button" onClick={() => void launchCompanions()} disabled={!active || readyTeam.length !== 3 || !!launching || !!petRecovery || !!towerRecovery}>{launching === "companion" ? "Calling the pack…" : availablePets.length < 3 ? "Three ready companions required" : `Send companion team (${readyTeam.length}/3)`}</button>
                     </article>
                     <small className="reckoning__authority">Both fronts share one village target. Fights and contribution proofs are resolved by the server. A won deployment pays a small ryo purse by time in the fight; no ranked season is involved.</small>
                 </aside>

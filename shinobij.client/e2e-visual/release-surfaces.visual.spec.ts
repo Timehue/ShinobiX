@@ -8,6 +8,10 @@ function json(route: Route, body: unknown, status = 200) {
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
+async function pauseRegistration(page: Page) {
+    await page.route('**/api/player/capabilities', route => json(route, { ok: true, capabilities: Object.fromEntries(PUBLIC_CAPABILITY_IDS.map(id => [id, id === 'registrations' ? { state: 'temporarily-unavailable', reason: 'temporarily-disabled' } : { state: 'available', reason: 'available' }])) }));
+}
+
 async function installDeterministicRuntime(page: Page) {
     await page.addInitScript((fixedNow) => {
         const NativeDate = Date;
@@ -58,11 +62,24 @@ async function screenshot(page: Page, name: string) {
     });
 }
 
+async function landingImageSources(images: Locator) {
+    // Offscreen artwork gets its URL when it approaches the viewport.
+    // Reading the placeholder as a URL would request the HTML document.
+    for (const image of await images.all()) {
+        if (await image.getAttribute('src')) continue;
+        await image.scrollIntoViewIfNeeded();
+        await expect(image).toHaveAttribute('src', /\S/);
+    }
+    return images.evaluateAll(nodes => Promise.all(nodes.map(async node => {
+        const image = node as HTMLImageElement;
+        await image.decode();
+        return image.currentSrc || image.src;
+    })));
+}
+
 async function sectionScreenshot(page: Page, section: Locator, name: string) {
     await section.scrollIntoViewIfNeeded();
-    await section.locator('img').evaluateAll(async (images) => {
-        await Promise.all(images.map((image) => image instanceof HTMLImageElement ? image.decode().catch(() => undefined) : undefined));
-    });
+    await landingImageSources(section.locator('img'));
     await expect(section).toHaveScreenshot(name, {
         animations: 'disabled',
         caret: 'hide',
@@ -76,9 +93,8 @@ async function expectNoHorizontalOverflow(page: Page) {
 
 test.beforeEach(async ({ page }) => installDeterministicRuntime(page));
 
-test('landing hero is a still painting with no animated overlay or toggle', async ({ page }) => {
-    // The ink hero carries no ember, leaf, mist or aura layers; a saved pause
-    // preference from the removed control must not change anything.
+test('the landing hero uses the correct painting and respects reduced motion', async ({ page }) => {
+    // An old pause setting must not hide either painting or restore the retired controls.
     await page.addInitScript(() => sessionStorage.setItem('shinobij:landing-atmosphere-paused', '1'));
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.locator('.landing-atmosphere, .landing-ember, .landing-tail-aura')).toHaveCount(0);
@@ -86,7 +102,10 @@ test('landing hero is a still painting with no animated overlay or toggle', asyn
     expect(await page.locator('.landing-hero').evaluate(element => getComputedStyle(element).backgroundImage)).toContain('hero-ink.webp');
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(() => page.locator('.landing-hero').evaluate(element => getComputedStyle(element).backgroundImage)).toContain('hero-ink-mobile.webp');
+    await expect.poll(() => page.locator('.landing-hero').evaluate(element => {
+        const scene = getComputedStyle(element, '::before');
+        return scene.content !== 'none' && parseFloat(scene.height) > 0 ? scene.backgroundImage : '';
+    })).toContain('hero-ink-mobile.webp');
     await expectNoHorizontalOverflow(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.getByTestId('start-create')).toBeVisible();
@@ -149,10 +168,12 @@ test('landing hero - mobile', async ({ page }) => {
 });
 
 test('landing hero keeps both entry actions and signup note in narrow landscape', async ({ page }, testInfo) => {
+    await pauseRegistration(page);
     await page.goto('/', { waitUntil: 'networkidle' });
     for (const viewport of [
         { width: 480, height: 320 },
         { width: 540, height: 360 },
+        { width: 568, height: 320 },
     ]) {
         await page.setViewportSize(viewport);
         await expect(page.getByTestId('start-create')).toBeInViewport();
@@ -162,14 +183,31 @@ test('landing hero keeps both entry actions and signup note in narrow landscape'
         await expect(page.locator('.landing-menu-toggle')).toBeVisible();
         await expectNoHorizontalOverflow(page);
 
+        // Measure the entrance as well as the final frame. Sampling on load
+        // alone depends on how fast the preview and the browser started.
+        const arrival = await page.locator('.landing-hero .landing-cta-note').evaluate(note => {
+            const animations = note.getAnimations().filter(animation =>
+                animation instanceof CSSAnimation && animation.animationName === 'landing-hero-arrive');
+            for (const animation of animations) {
+                animation.pause();
+                animation.currentTime = 0;
+            }
+            const start = note.getBoundingClientRect().bottom;
+            for (const animation of animations) animation.finish();
+            return [start, note.getBoundingClientRect().bottom];
+        });
+        for (const bottom of arrival) expect(bottom, `notice during arrival at ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(viewport.height + 1);
+
         const geometry = await page.evaluate(() => {
-            const selectors = ['.landing-menu-toggle', '.landing-nav-play', '.landing-logo--hero', '.landing-hero-actions .landing-cta', '.landing-hero .landing-cta-note'];
+            const selectors = ['.landing-menu-toggle', '.landing-nav-play', '.landing-desktop-login', '.landing-logo--hero', '.landing-hero-actions .landing-cta', '.landing-hero .landing-cta-note', '.landing-tagline'];
             const elements = selectors.flatMap(selector => Array.from(document.querySelectorAll<HTMLElement>(selector)));
             return elements.map(element => {
                 const rect = element.getBoundingClientRect();
                 const style = getComputedStyle(element);
                 return {
                     selector: element.className,
+                    heroAction: element.matches('.landing-hero-actions .landing-cta'),
+                    fontSize: parseFloat(style.fontSize),
                     left: rect.left,
                     right: rect.right,
                     width: rect.width,
@@ -180,7 +218,7 @@ test('landing hero keeps both entry actions and signup note in narrow landscape'
                 };
             });
         });
-        expect(geometry.length).toBeGreaterThanOrEqual(6);
+        expect(geometry).toHaveLength(8);
         for (const element of geometry) {
             expect(element.left, `${element.selector} left edge at ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(-1);
             expect(element.right, `${element.selector} right edge at ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(viewport.width + 1);
@@ -191,7 +229,12 @@ test('landing hero keeps both entry actions and signup note in narrow landscape'
         expect(menuToggle.width).toBeGreaterThanOrEqual(44);
         expect(menuToggle.height).toBeGreaterThanOrEqual(44);
         expect(menuToggle.minHeight).toBeGreaterThanOrEqual(44);
-        for (const action of geometry.filter(element => element.selector.includes('landing-hero-actions'))) {
+        const actions = geometry.filter(element => element.heroAction);
+        expect(actions).toHaveLength(2);
+        for (const text of geometry.filter(element => !element.selector.includes('landing-logo') && !element.selector.includes('landing-menu-toggle'))) {
+            expect(text.fontSize, text.selector).toBeGreaterThanOrEqual(12);
+        }
+        for (const action of actions) {
             expect(action.height, `${action.selector} touch height at ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(44);
         }
         await settleVisualState(page);
@@ -211,26 +254,30 @@ test('landing wide monitors preserve the shinobi and fox artwork', async ({ page
         await page.setViewportSize(viewport);
         await expectNoHorizontalOverflow(page);
         const composition = await page.locator('.landing-hero').evaluate(async (hero) => {
-            const scene = getComputedStyle(hero, '::before');
+            const scene = getComputedStyle(hero);
             const image = new Image();
-            image.src = '/landing/hero-ink.webp?v=20261211-ink';
+            const painting = scene.backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+            if (!painting) throw new Error('Missing wide landing painting');
+            image.src = painting;
             await image.decode();
-            const width = parseFloat(scene.width), height = parseFloat(scene.height);
+            const width = hero.clientWidth, height = hero.clientHeight;
             const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
             const position = scene.backgroundPosition.split(',').at(-1)!.trim().split(/\s+/);
             const top = (height - image.naturalHeight * scale) * parseFloat(position[1]) / 100;
             const left = (width - image.naturalWidth * scale) * parseFloat(position[0]) / 100;
-            // Authored image bounds (1536x864) enclosing the runner's sword and hair, the sash and the fox.
+            // Runner, sash and fox in the 2172 × 724 panoramic painting.
             return {
-                sceneVisible: scene.content !== 'none',
-                headTop: top + 120 * scale,
-                tailBottom: top + 600 * scale,
-                subjectLeft: left + 1040 * scale,
-                subjectRight: left + 1510 * scale,
+                path: new URL(image.src).pathname,
+                sourceSize: [image.naturalWidth, image.naturalHeight],
+                headTop: top + 108 * scale,
+                tailBottom: top + 510 * scale,
+                subjectLeft: left + 1340 * scale,
+                subjectRight: left + 1734 * scale,
                 width, height,
             };
         });
-        expect(composition.sceneVisible).toBe(true);
+        expect(composition.path).toBe('/landing/hero-panorama-v1.webp');
+        expect(composition.sourceSize).toEqual([2172, 724]);
         expect(composition.headTop).toBeGreaterThan(12);
         expect(composition.tailBottom).toBeLessThan(composition.height - 12);
         expect(composition.subjectLeft).toBeGreaterThan(0);
@@ -243,7 +290,7 @@ test('landing wide monitors preserve the shinobi and fox artwork', async ({ page
 test('landing discovery and Discord links stay still on hover', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     await settleVisualState(page);
-    for (const control of [page.getByRole('button', { name: 'See the world' }), page.getByRole('link', { name: /Join the Discord/ })]) {
+    for (const control of [page.getByRole('button', { name: 'See gameplay', exact: true }), page.getByRole('link', { name: /Join the Discord/ })]) {
         await control.scrollIntoViewIfNeeded();
         await page.mouse.move(0, 0);
         const before = await control.boundingBox();
@@ -259,9 +306,7 @@ test('landing mobile gallery shows four playable modes and enlarges each capture
     await page.getByRole('tab', { name: 'On mobile', exact: true }).click();
     const gallery = page.locator('.landing-mobile-gallery');
     await expect(gallery.getByRole('button')).toHaveCount(4);
-    await gallery.locator('img').evaluateAll(async (images) => {
-        await Promise.all(images.map((image) => (image as HTMLImageElement).decode()));
-    });
+    expect(await landingImageSources(gallery.locator('img'))).toHaveLength(4);
     await expectNoHorizontalOverflow(page);
     await page.addStyleTag({ content: '.landing-topbar { visibility: hidden !important; }' });
     await sectionScreenshot(page, page.locator('.landing-gallery-panel'), 'landing-mobile-gallery.png');
@@ -342,9 +387,8 @@ test('landing entry points open the connected creator, account, guides, and lead
         ['[data-testid="start-create"]', 'Where your record begins', 'Back to landing'],
         ['.landing-begin button', 'Where your record begins', 'Back to landing'],
         ['.landing-footer-links button:nth-child(1)', 'Where your record begins', 'Back to landing'],
-        ['.landing-utility button', 'Enter the Village', 'Back'],
-        ['.landing-desktop-login', 'Enter the Village', 'Back'],
-        ['.landing-footer-links button:nth-child(4)', 'Enter the Village', 'Back'],
+        ['.landing-desktop-login', 'Enter the village', 'Back'],
+        ['.landing-footer-links button:nth-child(4)', 'Enter the village', 'Back'],
         ['.landing-topnav button:nth-child(3)', 'Game guides', 'Return'],
         ['.landing-story button', 'Game guides', 'Return'],
         ['#landing-companions button', 'Game guides', 'Return'],
@@ -360,7 +404,7 @@ test('landing entry points open the connected creator, account, guides, and lead
             await expect(page.getByTestId('start-create')).toBeVisible();
         });
     }
-    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await page.locator('.landing-topbar').getByRole('button', { name: 'Log in', exact: true }).click();
     await page.getByRole('button', { name: 'Use a name and password', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Show password', exact: true }).click();
@@ -394,7 +438,8 @@ test('landing navigation, gallery keyboard controls, and reduced motion work tog
     await page.goto('/', { waitUntil: 'networkidle' });
     await settleVisualState(page);
     for (const [selector, destination] of [
-        ['.landing-scroll-cue', '#landing-discover'],
+        ['.landing-topnav button:first-child', '#landing-discover'],
+        ['.landing-hero-actions .landing-cta--ghost', '#landing-gameplay'],
         ['.landing-feature-card:nth-child(1)', '#landing-story'],
         ['.landing-feature-card:nth-child(2)', '#landing-companions'],
         ['.landing-feature-card:nth-child(3)', '#landing-gameplay'],
@@ -424,7 +469,7 @@ test('landing navigation, gallery keyboard controls, and reduced motion work tog
     await expect(page.getByRole('tab', { name: 'On mobile', exact: true })).toBeFocused();
     await page.getByRole('tab', { name: 'On mobile', exact: true }).press('Home');
     await expect(page.getByRole('tab', { name: 'Jutsu combat', exact: true })).toBeFocused();
-    for (const selector of ['.landing-brand', '.landing-utility button', '.landing-gallery-tabs button:first-child', '.landing-gallery-image', '.landing-footer-links button:first-child']) {
+    for (const selector of ['.landing-brand', '.landing-desktop-login', '.landing-gallery-tabs button:first-child', '.landing-gallery-image', '.landing-footer-links button:first-child']) {
         const control = page.locator(selector);
         await control.scrollIntoViewIfNeeded();
         await page.mouse.move(0, 0);
@@ -439,7 +484,7 @@ test('landing navigation, gallery keyboard controls, and reduced motion work tog
     await expect(page.getByTestId('start-create')).toHaveCSS('transform', 'none');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Open navigation', exact: true }).press('Enter');
-    await expect(page.getByRole('button', { name: 'The world', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'The World', exact: true })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Open navigation', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
@@ -453,10 +498,10 @@ test('landing assets and social previews load without page errors', async ({ pag
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto('/', { waitUntil: 'networkidle' });
-    const assets = new Set(await page.locator('#landing-home img').evaluateAll(images => images.map(image => (image as HTMLImageElement).src)));
+    const assets = new Set(await landingImageSources(page.locator('#landing-home img')));
     for (const label of ['Card battles', 'Pet Arena', 'Story', 'On mobile']) {
         await page.getByRole('tab', { name: label, exact: true }).click();
-        for (const src of await page.locator('.landing-gallery-panel img').evaluateAll(images => images.map(image => (image as HTMLImageElement).src))) assets.add(src);
+        for (const src of await landingImageSources(page.locator('.landing-gallery-panel img'))) assets.add(src);
     }
     const backgroundAssets = await page.locator('#landing-home, #landing-home *').evaluateAll(elements => elements.flatMap(el => Array.from(getComputedStyle(el).backgroundImage.matchAll(/url\(["']?([^"')]+)["']?\)/g), match => match[1])));
     backgroundAssets.forEach(src => assets.add(src));
@@ -473,14 +518,14 @@ test('landing assets and social previews load without page errors', async ({ pag
 });
 
 test('landing play buttons respect an explicit registration pause', async ({ page }) => {
-    await page.route('**/api/player/capabilities', route => json(route, { ok: true, capabilities: Object.fromEntries(PUBLIC_CAPABILITY_IDS.map(id => [id, id === 'registrations' ? { state: 'temporarily-unavailable', reason: 'temporarily-disabled' } : { state: 'available', reason: 'available' }])) }));
+    await pauseRegistration(page);
     await page.goto('/', { waitUntil: 'networkidle' });
     for (const selector of ['.landing-nav-play', '[data-testid="start-create"]', '.landing-begin button', '.landing-footer-links button:first-child']) {
         await expect(page.locator(selector)).toBeDisabled();
     }
     await expect(page.locator('.landing-hero [role="status"]')).toContainText(/registration|creation|paused/i);
-    await page.getByRole('button', { name: 'Log in', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Enter the Village', exact: true })).toBeVisible();
+    await page.locator('.landing-topbar').getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Enter the village', exact: true })).toBeVisible();
 });
 
 test('character creator entry', async ({ page }) => {

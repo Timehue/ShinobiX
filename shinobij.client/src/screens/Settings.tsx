@@ -1,9 +1,8 @@
 import { GameLettering } from "../components/GameLettering";
 import { useEffect, useState } from 'react';
 import type { Character, VersionedCharacterCommit } from '../types/character';
-import { ChangePasswordCard } from '../components/ChangePasswordCard';
+import { PasswordSettings } from '../components/ChangePasswordCard';
 import { ChangeAccountNameCard } from '../components/ChangeAccountNameCard';
-import { RecoveryCodeCard } from '../components/RecoveryCodeCard';
 import { GoogleLinkCard } from '../components/GoogleLinkCard';
 import { SignOutOtherDevicesCard } from '../components/SignOutOtherDevicesCard';
 import { AccountDeletionCard } from '../components/AccountDeletionCard';
@@ -100,8 +99,7 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
             <h2 id="account-heading">Account &amp; sign-in</h2>
             <GoogleLinkCard playerName={character.name} />
             <ChangeAccountNameCard character={character} onVersionedCharacter={onVersionedCharacter} />
-            <ChangePasswordCard playerName={character.name} />
-            <RecoveryCodeCard playerName={character.name} />
+            <PasswordSettings playerName={character.name} />
             <SignOutOtherDevicesCard playerName={character.name} />
         </section>
         <AccountDeletionCard playerName={character.name} onDelete={onDelete} />

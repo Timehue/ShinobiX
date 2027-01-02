@@ -6,6 +6,7 @@ import { VILLAGE_OUTSKIRTS } from "../../../shared/sector-geo";
 import { villageForOutskirtsSector } from "../data/sectors";
 import { defaultVnPortrait } from "./vn";
 import type { StoryReckoning, StoryReckoningPage } from "../data/story-reckonings";
+import { hasPlayerSave } from "./save-version";
 import { STORY_TOOK_THE_SEAT } from "./story-field-content-contract";
 import { storyFieldAftermathEvent, storyFieldBackdrop, storyFieldPages, storyFieldReckoningRedeemed } from "./story-field-work";
 import { readStoryFieldContent } from "./story-field-content-loader";
@@ -174,14 +175,51 @@ type StoryReckoningResponse = {
     _saveVersion?: number;
 };
 
-async function postStoryReckoning(body: Record<string, unknown>): Promise<StoryReckoningResponse> {
+type StoryRequest = {
+    action: "accept" | "report" | "turn-in" | "abandon";
+    playerName: string;
+    questId: string;
+    stage?: "task" | "return";
+    baseline?: number;
+};
+
+type StoryReply = StoryReckoningResponse & (
+    | { ok: true; character: Character; _saveVersion: number }
+    | { ok: false }
+);
+
+function matchesStoryRequest(body: StoryRequest, reply: StoryReckoningResponse, saved: Character): boolean {
+    const active = saved.activeStoryReckoning;
+    switch (body.action) {
+        case "abandon": return active === null;
+        case "accept": return active?.id === body.questId && active.stage === "task";
+        case "report": return active?.id === body.questId && active.stage === "return";
+        case "turn-in":
+            // A replay can carry a different quest started after the original payment.
+            return active?.id !== body.questId && storyFieldReckoningRedeemed(saved, body.questId)
+                && [reply.ryo, reply.fateShards, reply.totalRyo, reply.totalFateShards]
+                    .every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0)
+                && reply.totalRyo === (saved.ryo ?? 0) && reply.totalFateShards === (saved.fateShards ?? 0)
+                && !!reply.completionTrait && !!saved.storyTraits?.includes(reply.completionTrait);
+    }
+}
+
+async function postStoryReckoning(body: StoryRequest): Promise<StoryReply> {
     try {
         const res = await fetch("/api/sector/story-reckoning", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
         });
-        return (await res.json()) as StoryReckoningResponse;
+        const reply = await res.json() as StoryReckoningResponse | null;
+        const unconfirmed = { ok: false, reason: "unconfirmed" } as const;
+        if (!res.ok || typeof reply?.ok !== "boolean") return unconfirmed;
+        if (!reply.ok) {
+            if (reply.character !== undefined && !hasPlayerSave(reply, body.playerName)) return unconfirmed;
+            return { ...reply, ok: false };
+        }
+        if (!hasPlayerSave(reply, body.playerName) || !matchesStoryRequest(body, reply, reply.character)) return unconfirmed;
+        return { ...reply, ok: true };
     } catch {
         return { ok: false, reason: "offline" };
     }
@@ -199,6 +237,6 @@ export function turnInStoryReckoning(playerName: string, questId: string) {
     return postStoryReckoning({ action: "turn-in", playerName, questId });
 }
 
-export function abandonStoryReckoning(playerName: string) {
-    return postStoryReckoning({ action: "abandon", playerName });
+export function abandonStoryReckoning(playerName: string, task: NonNullable<Character["activeStoryReckoning"]>) {
+    return postStoryReckoning({ action: "abandon", playerName, questId: task.id, stage: task.stage, baseline: task.baseline });
 }

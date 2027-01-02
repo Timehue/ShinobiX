@@ -9,8 +9,9 @@ import { mutatePlayerSave, type PlayerSaveMutationResult } from '../save/_mutate
 import { isPlayerSaveVersionConflict } from '../save/_projected-write.js';
 import { WANDERER_QUESTS, isWandererQuestId, wandererQuestRyo, wandererQuestComplete, parseWandererQuestSeal, wandererQuestRewardLevel, RESET_ON_ACCEPT_METRICS, SURVEY_RESET_FIELDS, validateWandererQuestPick, type WandererQuestSeal } from './_wanderer-quest.js';
 import { currentWandererCooldownUntil, naturalWandererOffers, parseNaturalWandererId, resolveNaturalWanderer, withWandererUseState } from './_wanderer-encounter.js';
-import { bumpLegacyStats, legacyEnabled } from '../_legacy-track.js';
-import { bumpEraDiscoveryContribution } from '../_era.js';
+import { legacyEnabled } from '../_legacy-track.js';
+import { legacyActivityCommit } from '../_legacy-activity-commit.js';
+import { eraDiscoveryOperations } from '../_era.js';
 import { sectorPresenceBlock } from '../_sector-presence-gate.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { MAX_WILD_SECTOR } from '../../shared/sector-geo.js';
@@ -33,6 +34,13 @@ import { ROAD_CLERK } from '../../shared/wanderer-quest-offer.js';
 const QUEST_TTL_SECONDS = 7 * 24 * 60 * 60;
 const questKeyFor = (player: string) => `wanderer-quest:${player}`;
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+function matchesErrand(expected: unknown, sealed: WandererQuestSeal): boolean {
+    if (expected === undefined) return true;
+    if (!expected || typeof expected !== 'object') return false;
+    const seen = expected as Record<string, unknown>;
+    return seen.id === sealed.id && seen.baseline === sealed.baseline;
+}
 
 /** A quest reply; `echo` acknowledges the save version, `withCharacter` hands back the character. */
 type Reply = { body: Record<string, unknown>; echo?: boolean; withCharacter?: boolean };
@@ -114,9 +122,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
                 const answer = (reply: Record<string, unknown>) => ({ ok: true as const, write: false, character: char, value: { body: reply } });
                 const now = Date.now();
-                const existing = parseWandererQuestSeal(rec.activeWandererQuestSeal)
+                const existing = rec.activeWandererQuestSeal === null ? null : parseWandererQuestSeal(rec.activeWandererQuestSeal)
                     ?? parseWandererQuestSeal(await kv.get(questKey));
-                if (existing) return answer({ ok: false, reason: 'busy' });
+                if (existing) {
+                    const activeWandererQuest = { id: existing.id, baseline: existing.baseline, target: WANDERER_QUESTS[existing.id].target };
+                    return { ok: true, write: false, character: { ...char, activeWandererQuest },
+                        value: { body: { ok: false, reason: 'busy' }, echo: true, withCharacter: true } };
+                }
                 if (naturalWanderer) {
                     const cooldownUntil = currentWandererCooldownUntil(char, wandererId, now);
                     if (cooldownUntil) return answer({ ok: false, reason: 'cooldown', cooldownUntil });
@@ -154,7 +166,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ok: true,
                     character: updated,
                     recordPatch: { activeWandererQuestSeal: sealed },
-                    value: { body: reply, echo: true },
+                    value: { body: reply, echo: true, withCharacter: true },
                     // The save-resident seal is authoritative. The TTL cache is
                     // populated only after that durable write, best-effort: written
                     // first, a failed save write left a phantom seal answering
@@ -188,15 +200,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 };
                 const now = Date.now();
                 const durable = parseWandererQuestSeal(rec.activeWandererQuestSeal);
-                const sealed = durable ?? parseWandererQuestSeal(await kv.get(questKey));
+                const sealed = rec.activeWandererQuestSeal === null ? null : durable ?? parseWandererQuestSeal(await kv.get(questKey));
                 if (!sealed) {
                     await kv.del(questKey).catch(() => undefined);
                     return closeOut({ ok: false, reason: 'none', activeWandererQuest: null });
                 }
+                if (!matchesErrand(body.expectedQuest, sealed)) {
+                    return answer({ ok: false, reason: 'changed' }, { echo: true, withCharacter: true });
+                }
                 const def = WANDERER_QUESTS[sealed.id];
                 const receiptId = `${sealed.id}:${sealed.baseline}:${Number(sealed.at ?? 0)}`;
                 completedReceiptId = receiptId;
-                const receipts = Array.isArray(char.redeemedWandererQuests) ? char.redeemedWandererQuests as Array<Record<string, unknown>> : [];
+                const receipts: Array<Record<string, unknown>> = Array.isArray(char.redeemedWandererQuests)
+                    ? char.redeemedWandererQuests.filter(entry => typeof entry?.id === 'string') : [];
                 const prior = receipts.find((entry) => entry.id === receiptId);
                 if (prior) {
                     await kv.del(questKey).catch(() => undefined);
@@ -226,48 +242,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     reply.cooldownUntil = used.cooldownUntil;
                     reply.moveToSector = used.moveToSector;
                 }
+                // An interruption cannot strand the discovery after the wallet
+                // and the source receipt have already closed the errand.
+                const activity = await legacyActivityCommit(playerName, char, { wandererQuests: 1 });
+                const discovery = activity.atomicProof
+                    ? await eraDiscoveryOperations(playerName, `wanderer-quest:${receiptId}`)
+                    : [];
                 return {
                     ok: true,
                     character: updated,
                     recordPatch: { activeWandererQuestSeal: null },
                     value: { body: reply, echo: true, withCharacter: true },
-                    afterCommit: () => kv.del(questKey).then(() => undefined, () => undefined),
+                    atomicProof: activity.atomicProof && { ...activity.atomicProof, additionalOps: discovery },
+                    afterCommit: async () => {
+                        await kv.del(questKey).catch(() => undefined);
+                        await activity.afterCommit?.();
+                    },
                 };
             });
             const out = replyFor(committed);
             const paid = out.body as { ok?: boolean; replayed?: boolean; ryo?: number; totalRyo?: number };
-            // Telemetry (I-19) for a fresh payout only, before the Legacy step:
-            // a Legacy 503 is retried as a replay, which must not log it twice.
+            // Record a fresh payout once, after the committed save.
             if (out.status === 200 && paid.ok === true && paid.replayed !== true && completedReceiptId) {
                 await recordEconomyTxn({ txnId: `wanderer-quest:${completedReceiptId}`, player: playerName, currency: 'ryo', delta: num(paid.ryo), source: 'wanderer.quest', balanceAfter: num(paid.totalRyo) });
             }
 
-            // Legacy tracking (ENABLE_LEGACY): AFTER the fail-closed save lock
-            // releases — bumpLegacyStats takes its own lock, and nesting it
-            // inside a currency critical section adds up to ~900ms of backoff
-            // to the lock hold (verification finding).
-            if (out.status === 200 && (out.body as { ok?: boolean })?.ok === true && completedReceiptId) {
-                const receiptId = `wanderer-quest:${completedReceiptId}`;
-                const delivered = await bumpLegacyStats(playerName, { wandererQuests: 1 }, {
-                    receiptId,
-                    characterForBootstrap: (out.body as { character?: Record<string, unknown> }).character ?? null,
-                });
-                if (!delivered || !(await bumpEraDiscoveryContribution(playerName, receiptId))) {
-                    return res.status(503).json({
-                        error: 'The quest reward is safe, but its Legacy record is still being sealed. Retry the same claim.',
-                        code: 'legacy-delivery-pending',
-                        retryable: true,
-                    });
-                }
-            }
             return res.status(out.status).json(out.body);
         }
 
         if (action === 'abandon') {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
-                await kv.del(questKey).catch(() => undefined);
+                const active = rec.activeWandererQuestSeal === null ? null : parseWandererQuestSeal(rec.activeWandererQuestSeal)
+                    ?? parseWandererQuestSeal(await kv.get(questKey));
+                if (active && !matchesErrand(body.expectedQuest, active)) {
+                    return { ok: true, write: false, character: char,
+                        value: { body: { ok: false, reason: 'changed' }, echo: true, withCharacter: true } };
+                }
                 const reply = { ok: true, activeWandererQuest: null };
-                if (!char.activeWandererQuest && rec.activeWandererQuestSeal == null) {
+                if (!active && !char.activeWandererQuest && rec.activeWandererQuestSeal == null) {
                     return { ok: true, write: false, character: char, value: { body: reply, echo: true, withCharacter: true } };
                 }
                 return {
@@ -275,6 +287,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     character: { ...char, activeWandererQuest: null },
                     recordPatch: { activeWandererQuestSeal: null },
                     value: { body: reply, echo: true, withCharacter: true },
+                    afterCommit: () => kv.del(questKey).then(() => undefined, () => undefined),
                 };
             });
             const out = replyFor(committed);

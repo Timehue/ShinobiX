@@ -88,9 +88,8 @@ export type VillageDonationPlan = { treasury: TreasuryCreditPlan };
 export const CLAN_PROJECT_SAGA:SaveDebitDefinition<Record<string,unknown>,ClanProjectPlan>={
     kind: 'clan-project-fund',
     load:key=>kv.get<Record<string,unknown>>(key),
-    save:async(key,next)=>{
-        const current=await kv.get<Record<string,unknown>>(key);
-        if(!current||!(await kv.compareSet(key,current,next)))throw new Error('The Hall project changed before credit.');
+    save:async(key,next,expected)=>{
+        if(!(await kv.compareSet(key,expected,next)))throw new Error('The Hall project changed before credit.');
     },applyCredit:applyClanProjectFunding,
     refund:(character,plan)=>({...character,itemStacks:[...(Array.isArray(character.itemStacks)?character.itemStacks:[]),{itemId:plan.itemId,count:plan.count}]}),
 };
@@ -108,12 +107,10 @@ export type ClanObjectiveDonationPlan = {
 export const CLAN_OBJECTIVE_DONATE_SAGA: SaveDebitDefinition<Record<string, unknown>, ClanObjectiveDonationPlan> = {
     kind: 'clan-objective-donate',
     load: key => kv.get<Record<string, unknown>>(key),
-    save: async (key, next) => {
-        const current = await kv.get<Record<string, unknown>>(key);
-        const written = current
-            ? await kv.compareSet(key, current, next, { ex: OBJECTIVE_POINTS_TTL_SEC })
-            : (await kv.set(key, next, { ex: OBJECTIVE_POINTS_TTL_SEC, nx: true })) === 'OK';
-        if (!written) throw new Error('The objective points changed before credit.');
+    save: async (key, next, expected) => {
+        if (!await kv.compareSet(key, expected, next, { ex: OBJECTIVE_POINTS_TTL_SEC })) {
+            throw new Error('The objective points changed before credit.');
+        }
     },
     applyCredit: (row, plan, now) => applyObjectiveDonation(row, plan, now) as unknown as Record<string, unknown>,
     refund: (character, plan) => ({ ...character, itemStacks: [...(Array.isArray(character.itemStacks) ? character.itemStacks : []), { itemId: plan.itemId, count: plan.count }] }),
@@ -243,9 +240,8 @@ export const KAGE_CHALLENGE_DECLARE_SAGA: SaveDebitDefinition<Record<string, unk
 export const COAST_LANDING_SAGA: SaveDebitDefinition<Record<string, unknown>, CoastLandingContribution> = {
     kind: 'coast-landing-contribute',
     load: (key) => kv.get<Record<string, unknown>>(key),
-    save: async (key, next) => {
-        const current = await kv.get<Record<string, unknown>>(key);
-        if (!current || !(await kv.compareSet(key, current, next))) throw new Error('The Landing changed before credit.');
+    save: async (key, next, expected) => {
+        if (!await kv.compareSet(key, expected, next)) throw new Error('The Landing changed before credit.');
     },
     applyCredit: (landing, plan) => applyCoastLandingContribution(landing as unknown as CoastLanding, plan) as unknown as Record<string, unknown>,
     // The Landing write failed outright, so nothing was received: the materials come back.
@@ -260,9 +256,8 @@ export const COAST_LANDING_SAGA: SaveDebitDefinition<Record<string, unknown>, Co
 export const COAST_REMATCH_SUPPLY_SAGA: SaveDebitDefinition<Record<string, unknown>, CoastRematchSupply> = {
     kind: 'coast-rematch-supply',
     load: (key) => kv.get<Record<string, unknown>>(key),
-    save: async (key, next) => {
-        const current = await kv.get<Record<string, unknown>>(key);
-        if (!current || !(await kv.compareSet(key, current, next, { ex: COAST_REMATCH_ROW_TTL_SEC }))) throw new Error('The rematch changed before credit.');
+    save: async (key, next, expected) => {
+        if (!await kv.compareSet(key, expected, next, { ex: COAST_REMATCH_ROW_TTL_SEC })) throw new Error('The rematch changed before credit.');
     },
     applyCredit: (shared, plan, now) => {
         const row = shared as unknown as CoastRematch;

@@ -7,6 +7,7 @@ import starterTwoPin from '../src/data/sector-models/starter-two.json';
 import {
     createFirstPactProgress,
     FIRST_PACT_UNBROKEN_ROUNDS,
+    FIRST_PACT_EXHIBITION_ROUNDS,
     type FirstPactProgress,
 } from "../../shared/first-pact-contract";
 import { journeyEncounter, newJourney, recordJourneyResult, JOURNEY_LOANS, JOURNEY_ROADS, JOURNEY_ROUNDS } from "../../shared/first-pact-journey";
@@ -164,6 +165,42 @@ for(const [id,pageIndex,art,portrait] of ferryPages){
         }
     });
 }
+
+test('a damaged crossing can retry and opens the latest road when entry has moved on',async({page})=>{
+    const save=uiAuditSave(),progress=createFirstPactProgress();
+    save.character={...save.character,level:50};
+    await installUiAuditRuntime(page,save);
+    await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
+    let reads=0,lookups=0,cleared=false;
+    await page.route('**/api/pet/showdown',route=>{
+        lookups++;
+        return json(route,{error:'Battle expired.'},404);
+    });
+    await page.route('**/api/first-pact/state',route=>{
+        const action=route.request().postDataJSON().action;
+        if(action==='journey-state'){
+            if(++reads===1)return json(route,{ok:true,progress:{journey:{}}});
+            if(!cleared)return json(route,{ok:true,progress,previousBattle:'expired-court'});
+        }
+        const journey=newJourney();
+        if(action==='journey-enter'){
+            journey.revision++;
+            journey.scene={id:'floodbell-entry',page:0};
+        }
+        return json(route,{ok:true,progress:{...progress,journey},journeyChoices:[]});
+    });
+    await page.goto("/",{waitUntil:'domcontentloaded'});
+    await expect(page.getByRole('status').filter({hasText:'crossing record was incomplete'})).toBeVisible();
+    const retry=page.getByRole('button',{name:'Retry crossing'});
+    await retry.click();
+    await expect(page.getByRole('status').filter({hasText:'previous battle is still being cleared'})).toBeVisible();
+    expect(reads).toBe(3);
+    expect(lookups).toBe(1);
+    cleared=true;
+    await retry.click();
+    await expect(page.getByRole('dialog',{name:'The bell stair visual novel scene'})).toBeVisible();
+    expect(reads).toBe(4);
+});
 
 test('the Floodbell stair stages each speaker as a character cutout',async({page},info)=>{
     const save=uiAuditSave(),progress=createFirstPactProgress();
@@ -1240,8 +1277,18 @@ for (const release of ['manual','automatic','reduced'] as const) {
             localStorage.setItem('lastScreen.v1','firstPact');
             new MutationObserver(()=>{
                 const entry=document.querySelector('.showdown-journey-entry');
-                if(entry)document.documentElement.dataset.firstEntrance=entry.textContent??'';
-            }).observe(document,{childList:true,subtree:true});
+                if(!entry)return;
+                const observed=document.documentElement.dataset;
+                observed.firstEntrance=entry.textContent??'';
+                // Capture the automatic transition in one browser turn. A slow
+                // test driver can otherwise observe the entrance and then read
+                // the HUD only after the real countdown has finished.
+                if(entry.matches('section[aria-label="Opponent entrance"]')&&entry.getClientRects().length){
+                    observed.visibleEntrance=entry.textContent??'';
+                    const hud=document.querySelector<HTMLElement>('.showdown-hud');
+                    if(hud?.getClientRects().length||document.querySelector('.journey-battle-tell'))observed.entranceOverlap='yes';
+                }
+            }).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-label']});
         });
         const choices=journeyLoanChoices(),party=choices.map(p=>p.key),progress=createFirstPactProgress();
         const encounter='floodbell-keeper',sessionId='entrance-order-preview';
@@ -1275,10 +1322,11 @@ for (const release of ['manual','automatic','reduced'] as const) {
         const entrance=page.getByRole('region',{name:'Opponent entrance'});
         const guard=page.getByRole('button',{name:/^Guard\b/}).first();
         if(motion==='no-preference'){
-            await expect(entrance).toContainText('Young Direwolf & Ember Ocelot',{timeout:45_000});
-            await expect(page.locator('.showdown-hud')).toBeHidden();
-            await expect(page.locator('.journey-battle-tell')).toHaveCount(0);
+            await expect(page.locator('html')).toHaveAttribute('data-visible-entrance',/Young Direwolf & Ember Ocelot/,{timeout:45_000});
             if(release==='manual'){
+                await expect(entrance).toContainText('Young Direwolf & Ember Ocelot');
+                await expect(page.locator('.showdown-hud')).toBeHidden();
+                await expect(page.locator('.journey-battle-tell')).toHaveCount(0);
                 const skip=entrance.getByRole('button',{name:'Give orders'});
                 if(info.project.use.isMobile)await skip.tap();
                 else await skip.press('Enter');
@@ -1288,6 +1336,7 @@ for (const release of ['manual','automatic','reduced'] as const) {
         }
         await expect(guard).toBeEnabled({timeout:45_000});
         await expect(page.locator('.journey-battle-tell')).toHaveText(state.journeyTell!);
+        expect(await page.locator('html').getAttribute('data-entrance-overlap')).toBeNull();
         if(motion==='reduce')expect(await page.locator('html').getAttribute('data-first-entrance')).toBeNull();
         if(release==='manual' && await page.locator('.showdown-scene-viewport canvas').count()){
             await expect.poll(()=>!!sealRequest).toBe(true);
@@ -1398,7 +1447,7 @@ test('the tournament rail reopens a previously won sitting after elimination', a
         expect(body.site).toBe('rail');
         const team=journeyTeam(journey,body.petIds,save.character);
         const session=createJourneyShowdown(JOURNEY_ROUNDS[0],team,save.character.name,'retryqa',103);
-        await json(r,{ok:true,state:showdownStateView(session)});
+        await json(r,{ok:true,state:{...showdownStateView(session),journeyEncounterId:session.journeyEncounterId}});
     });
     await formation.getByRole('button',{name:'Begin battle'}).click();
     await expect(page.getByLabel(/your team against Fen and the ferry crew/)).toBeVisible({timeout:45000});
@@ -1407,8 +1456,8 @@ test('the tournament rail reopens a previously won sitting after elimination', a
 for(const visitor of [
     {name:'Tide Otter',id:'rare-4',rare:true,legacy:true},
     {name:'Brook Newt',id:'standard-30',rare:false,legacy:false},
-])test('a '+(visitor.rare?'rare ':'')+visitor.name+' can be approached from the millrace bank after a reload', async({page},info)=>{
-    test.skip(!['chromium-desktop','chromium-mobile'].includes(info.project.name),'Field controls on keyboard and touch');
+])test('a '+(visitor.rare?'rare ':'')+visitor.name+' can be approached from the millrace bank after a reload', async({page,isMobile},info)=>{
+    test.skip(!['chromium-desktop','chromium-mobile','webkit-mobile'].includes(info.project.name),'Field controls on keyboard and touch');
     const save=uiAuditSave(), own=createOwnedPet('standard-0',{origin:'wild',instanceId:'bank-fox'});
     save.character={...save.character,level:50,pets:[own]};
     await installUiAuditRuntime(page,save);
@@ -1439,7 +1488,7 @@ for(const visitor of [
     const url=manifest['src/assets/first-pact/journey/'+wildSheetName(visitor.id)+'.webp'].file;
     await expect.poll(()=>page.evaluate(file=>performance.getEntriesByType('resource').some(e=>new URL(e.name).pathname.endsWith('/'+file)),url)).toBe(true);
     await page.screenshot({path:info.outputPath(visitor.id+'-at-the-bank.png')});
-    if(info.project.name==='chromium-mobile')await approach.tap();
+    if(isMobile)await approach.tap();
     else await page.keyboard.press('e');
     await expect(page.getByRole('region',{name:'Wild companion encounter'})).toContainText(visitor.name);
     expect(claimed).toBe(true);
@@ -2817,15 +2866,23 @@ test('a newly recruited Orchard Hawk can travel from the field or wait for the b
         const body=route.request().postDataJSON(),j=progress.journey!;
         if(body.action==='journey-ack-result'){
             expect(body.sessionId).toBe(sessionId);
-            const next=body.restingKey?chooseJourneyParty(j,j.party.map(k=>k===body.restingKey?hawk:k),journeyOptions(save.character,j)):j;
+            const order=body.addPartner===true?[...j.party,hawk]:body.restingKey?j.party.map(k=>k===body.restingKey?hawk:k):undefined;
+            const next=order?chooseJourneyParty(j,order,journeyOptions(save.character,j)):j;
             progress.journey={...next,lastResult:null,revision:j.revision+1};
         }
         return json(route,{ok:true,progress,journeyChoices:journeyOptions(save.character,progress.journey)});
     });
     await page.goto('/',{waitUntil:'domcontentloaded'});
     const result=page.getByRole('dialog',{name:'Battle result'});
+    await expect(result.getByRole('button',{name:/Add the Orchard Hawk/})).toHaveCount(0);
     await result.getByRole('button',{name:'Meet at the bowls later',exact:true}).click();
     expect(progress.journey.party).toEqual(party);
+    progress.journey={...victory,party:party.slice(0,2)};
+    await page.reload({waitUntil:'domcontentloaded'});
+    await result.getByRole('button',{name:'Add the Orchard Hawk to Reserve 1'}).click();
+    await expect(result).toHaveCount(0);
+    await expect(page.getByRole('status').filter({hasText:'Orchard Hawk joined you in Reserve 1.'})).toBeVisible();
+    expect(progress.journey.party).toEqual([party[0],party[1],hawk]);
     progress.journey=victory;
     await page.reload({waitUntil:'domcontentloaded'});
     await result.getByText('Travel with the Orchard Hawk',{exact:true}).click();
@@ -3059,7 +3116,7 @@ test('watching the roaming orchard hawk opens a single-companion bout from the t
         const team=journeyTeam(j,body.petIds,save.character);
         const session=createJourneyShowdown(journeyEncounter(body.encounterId)!,team,save.character.name,'orchardqa',103);
         expect(session.enemy[0].level).toBe(journeyEncounter(body.encounterId)!.level);
-        await json(r,{ok:true,state:showdownStateView(session)});
+        await json(r,{ok:true,state:{...showdownStateView(session),journeyEncounterId:session.journeyEncounterId}});
     });
     await page.getByRole('button',{name:'Begin bout'}).click();
     await expect(page.getByLabel(/your team against Orchard Hawk/)).toBeVisible({timeout:45000});
@@ -3130,7 +3187,7 @@ test('the two recruited Snow Rabbits take turns hosting a practice bout at home'
             const match=createJourneyShowdown(encounter,journeyTeam(j,body.petIds,save.character),save.character.name,'rabbitpractice',103);
             expect(match.player.map(p=>p.name)).toEqual([guestName]);
             expect(match.enemy.map(p=>[p.name,p.level])).toEqual([[habitat.partner,37]]);
-            await json(r,{ok:true,state:showdownStateView(match)});
+            await json(r,{ok:true,state:{...showdownStateView(match),journeyEncounterId:match.journeyEncounterId}});
         });
         await sheet.getByRole('button',{name:'Begin bout'}).click();
         await expect(page.getByLabel(new RegExp('your team against '+habitat.partner))).toBeVisible({timeout:45000});
@@ -3204,4 +3261,100 @@ test("a completed crossing repairs its authoritative grant on reload and applies
     await expect(training.getByRole('listitem').filter({hasText:'Bramble'})).toContainText('Bring this companion back from Sanctuary');
     await page.screenshot({path:testInfo.outputPath('homecoming-training.png')});
     expect(stateReads).toBe(2);
+});
+
+test('the registrar launches only the rental order confirmed for the active Exhibition', async ({ page }) => {
+    const save = uiAuditSave();
+    save.character = { ...save.character, level: 100 };
+    await installUiAuditRuntime(page, save);
+    await page.addInitScript(() => localStorage.setItem('lastScreen.v1', 'firstPact'));
+    const progress = createFirstPactProgress();
+    const home = newJourney();
+    progress.mainStep = 'complete';
+    progress.journey = { ...home, revision: 2, veteran: true, veteranEntryChosen: true, scene: null,
+        lobbyReturn: { position: home.position, scene: home.scene }, position: { area: 'tournament-lobby', x: 6, y: 4 } };
+    const team = Array.from({ length: 4 }, (_, i) => ({ id: 'rental-' + i, name: 'Companion ' + (i + 1) }));
+    const exhibition = { runId: 'stable-entry', status: 'active', round: 0, length: FIRST_PACT_EXHIBITION_ROUNDS.length,
+        pool: [], team, offered: null, nextRoundId: FIRST_PACT_EXHIBITION_ROUNDS[0].id };
+    const result = { ok: true, progress, exhibition, journeyChoices: journeyOptions(save.character, progress.journey) };
+    let refused = true;
+    const orders: Array<Record<string, unknown>> = [];
+    const starts: Array<Record<string, unknown>> = [];
+    await page.route('**/api/first-pact/state', route => {
+        const request = route.request().postDataJSON();
+        if (request.action === 'journey-interact' && refused) {
+            refused = false;
+            return json(route, { error: 'The registrar is unavailable.' }, 409);
+        }
+        if (request.action === 'exhibition-order') {
+            orders.push(request);
+            if (orders.length === 1) return json(route, { ...result, exhibition: { ...exhibition, team: [...team].reverse() } });
+            if (orders.length === 2) return json(route, { ...result, progress: { ...progress, journey: { ...progress.journey, revision: 1 } } });
+        }
+        return json(route, result);
+    });
+    await page.route('**/api/pet/showdown', route => {
+        const body = route.request().postDataJSON();
+        if (body.action === 'first-pact') starts.push(body);
+        return json(route, { error: 'No active match.' }, 409);
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const interact = page.getByRole('button', { name: /Interact E/ });
+    await interact.click();
+    await expect(page.locator('.journey-error').first()).toContainText('registrar is unavailable');
+    await expect(page.getByRole('heading', { name: 'Tournament registrar' })).toHaveCount(0);
+    await interact.click();
+    await page.getByRole('button', { name: 'Stable Exhibition' }).click();
+    const begin = page.getByRole('button', { name: 'Begin round' });
+    await begin.click();
+    await expect(page.locator('.journey-error').first()).toContainText('Check your rental order');
+    expect(starts).toHaveLength(0);
+    await expect(begin).toBeEnabled();
+    await begin.click();
+    await expect(page.locator('.journey-error').first()).toContainText('journey changed');
+    expect(starts).toHaveLength(0);
+    await begin.click();
+    await expect.poll(() => starts.length).toBe(1);
+    expect(orders).toHaveLength(3);
+    for (const order of orders) expect(order).toMatchObject({ runId: exhibition.runId, petIds: team.map(p => p.id) });
+    expect(starts[0]).toMatchObject({ runId: exhibition.runId, encounterId: exhibition.nextRoundId, rentalOrder: team.map(p => p.id) });
+});
+
+test('road challenges keep the current invitation through a failed reply and ignore damaged travelers', async ({ page }, info) => {
+    test.skip(!['chromium-desktop', 'chromium-mobile'].includes(info.project.name), 'Desktop and phone controls');
+    const save = uiAuditSave();
+    save.character = { ...save.character, level: 100 };
+    await installUiAuditRuntime(page, save);
+    await page.addInitScript(() => localStorage.setItem('lastScreen.v1', 'firstPact'));
+    const progress = createFirstPactProgress();
+    const choices = journeyLoanChoices();
+    const party = choices.map(row => row.key);
+    progress.journey = { ...newJourney(), scene: null, party, members: party.map(key => ({ key, level: 5 })),
+        position: { area: 'floodbell-road', x: 59, y: 32 } };
+    const offered = { from: 'maplecarrier', expires: Date.now() + 120_000 };
+    let declined = false;
+    const answers: Array<Record<string, unknown>> = [];
+    await page.route('**/api/first-pact/state', route => {
+        const body = route.request().postDataJSON();
+        if (body.action === 'journey-answer') {
+            answers.push(body);
+            if (answers.length === 1) return json(route, { error: 'The bridge did not answer.' }, 503);
+            declined = true;
+        }
+        if (body.action === 'journey-heartbeat') return json(route, { invitation: declined ? null : offered,
+            sparRoom: null, roster: { area: 'floodbell-road', travelers: [null] } });
+        return json(route, { ok: true, progress, journeyChoices: choices, ...(declined ? { invitation: null } : {}) });
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const challenge = page.getByRole('dialog', { name: 'Companion challenge' });
+    const decline = challenge.getByRole('button', { name: 'Decline' });
+    await expect(decline).toBeEnabled();
+    await decline.click();
+    await expect(challenge.getByRole('alert')).toContainText('The bridge did not answer');
+    await decline.click();
+    await expect(challenge).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Interact E/ })).toBeVisible();
+    expect(answers).toHaveLength(2);
+    for (const answer of answers) expect(answer).toMatchObject({ ...offered, accept: false });
 });

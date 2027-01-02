@@ -1519,8 +1519,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Must supply either valid player password or admin authority (token or
         // password).
         if (isFullAdmin(req)) {
+            // The registration repair is only for a stranded credential. Hold
+            // the save lock before the account lock, as in the deletion sweep.
+            const repair = (body as { onlyIfNoSave?: unknown }).onlyIfNoSave === true;
+            const saveKey = `save:${safeName(name)}`;
             try {
-                await withKvLock(key, async () => {
+                const clear = () => withKvLock(key, async () => {
+                    if (repair && await kv.get(saveKey) != null) return false;
                     const existing = await kv.get<AuthRecord>(key);
                     await rotatePlayerSessionEpoch(name);
                     await kv.del(key);
@@ -1530,7 +1535,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // And the recovery code, or it becomes a credential to
                     // whoever registers this name next.
                     await clearRecoveryCode(name);
+                    return true;
                 }, { failClosed: true });
+                const cleared = repair ? await withKvLock(saveKey, clear, { failClosed: true }) : await clear();
+                if (!cleared) return res.status(409).json({ ok: false, error: 'This player has a save. Use account recovery instead.' });
             } catch (err) {
                 console.error('[player-auth delete]', String(err));
                 return res.status(503).json({ ok: false, error: 'Storage unavailable. Try again.' });

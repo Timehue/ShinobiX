@@ -12,6 +12,9 @@ import { WORLD_RUN_MS, WORLD_RUN_REFILL_MS } from '../../shared/world-run.js';
 let clock = Date.now(), serial = 0;
 let kv: typeof import('../_storage.js').kv;
 let store: typeof import('../_realtime/online-store.js').onlineStore;
+let sockets: typeof import('../_realtime/socket.js');
+const clientRequire = createRequire(resolve(process.cwd(), 'shinobij.client/package.json'));
+const connect = clientRequire('socket.io-client').io;
 let service: typeof import('../_realtime/world-movement-service.js');
 let travel: typeof import('../_realtime/travel-lease.js');
 let handler: typeof import('./world-move.js').default;
@@ -30,14 +33,16 @@ before(async () => {
     ({ kv } = await import('../_storage.js'));
     ({ onlineStore: store } = await import('../_realtime/online-store.js'));
     service = await import('../_realtime/world-movement-service.js');
+    sockets = await import('../_realtime/socket.js');
     travel = await import('../_realtime/travel-lease.js');
     handler = (await import('./world-move.js')).default as unknown as typeof handler;
     ({ issuePlayerToken: tokenFor } = await import('../_auth.js'));
 });
 after(() => mock.restoreAll());
 
-test('nearby presentation is bounded by distance and count without changing sector membership', async () => {
+test('nearby presentation is bounded by distance and count without changing sector membership', t => {
     const names: string[] = [];
+    t.after(() => { for (const name of names) store.remove(name); });
     for (let i = 0; i < 1000; i++) {
         const name = `nearbyqa${i}`; names.push(name);
         store.upsert({ name, sector: i < 30 ? a.sector : 65, tile: 78, character: null,
@@ -50,7 +55,24 @@ test('nearby presentation is bounded by distance and count without changing sect
     assert.equal(store.get(viewer.name)?.sector, a.sector);
     assert(elapsed < 100, `1000-player bounded visibility took ${elapsed.toFixed(1)} ms`);
     console.log(`[continuous-world] nearby 1000 players: ${elapsed.toFixed(2)} ms, ${Buffer.byteLength(JSON.stringify(peers))} B for ${peers.length} peers`);
-    for (const name of names) store.remove(name);
+});
+
+test('later close peers displace only the last ties on the viewer’s map', t => {
+    const name = 'nearbyview';
+    t.after(() => { store.remove(name); });
+    store.upsert({ name, sector: a.sector, tile: 78, character: null, restoredWorldPosition: origin });
+    const viewer = store.get(name)!;
+    const tied = Array.from({ length: 30 }, (_, i) => ({ ...viewer, name: 'nearbytie' + i, displayName: 'NearbyTie' + i, worldPosition: destination }));
+    const closest = { ...viewer, name: 'nearestpeer', displayName: 'NearestPeer', worldPosition: origin, movementSeq: 81 };
+    t.mock.method(store, 'list', () => [
+        viewer,
+        { ...viewer, name: 'farcoast', sector: 101 },
+        { ...viewer, name: 'intransit', travelingUntil: clock + 1 },
+        ...tied, closest,
+    ]);
+    const peers = service.nearbyWorldPlayers(viewer);
+    assert.deepEqual(peers.map(p => p.name), [closest.displayName, ...tied.slice(0, 23).map(p => p.displayName)]);
+    assert.equal(peers[0]!.movementSequence, 81);
 });
 
 async function actor() {
@@ -173,14 +195,12 @@ test('HTTP and an actual authenticated socket share sequence and zone authority'
     t.after(() => { if (artBase === undefined) delete process.env.R2_PUBLIC_BASE; else process.env.R2_PUBLIC_BASE = artBase; });
     const { name, sequence } = await actor(), server = createServer();
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const sockets = await import('../_realtime/socket.js');
     t.after(async () => { await sockets.closeSocketServer(); if (server.listening) await new Promise<void>(resolve => server.close(() => resolve())); });
     sockets.attachSocketServer(server);
     for (let attempt = 0; !sockets.getIo() && attempt < 200; attempt++) await delay(5);
     assert(sockets.getIo());
     const address = server.address(); assert(address && typeof address !== 'string');
-    const require = createRequire(resolve(process.cwd(), 'shinobij.client/package.json'));
-    const client = require('socket.io-client').io(`http://127.0.0.1:${address.port}`, {
+    const client = connect(`http://127.0.0.1:${address.port}`, {
         transports: ['websocket'], reconnection: false, autoConnect: false,
         auth: { 'x-player-name': name, 'x-player-token': tokenFor(name) },
     });

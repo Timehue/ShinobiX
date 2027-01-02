@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, type APIRequestContext, type Page, type TestInfo, type Locator } from '@playwright/test';
 import { test, API_CONNECTION_RETRIES } from '../e2e-live/helpers/reconnecting-request';
 import { ADMIN } from '../e2e-live/helpers/expedition-player';
@@ -169,7 +170,7 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     expect(heartbeat.status(), await heartbeat.text()).toBe(200);
     // A closed optional card must not fetch its story or the tactical UI.
     // Resolve the actual hashed chunk rather than relying on source names in URL.
-    const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8')) as Record<string, { file: string }>;
+    const manifest = JSON.parse(readFileSync(resolve(process.env.STATIC_DIR ?? 'dist', '.vite/manifest.json'), 'utf8')) as Record<string, { file: string }>;
     const reader = '/' + manifest['src/features/compact/CompactCasebook.tsx'].file;
     const requests: string[] = [];
     page.on('request', request => {

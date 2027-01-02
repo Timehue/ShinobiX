@@ -185,3 +185,13 @@ test('the board tells players when each head comes down, and shows no date on on
     assert.equal(rows.find((r) => r.target === 'Fresh')?.expiresAt, now + BOUNTY_EXPIRY_MS, 'the same clock expiry uses');
     assert.equal(rows.find((r) => r.target === 'Old')?.expiresAt, undefined, 'an unattributed head never expires');
 });
+
+test('an expired contract rejects a fresh stake while the refund is outstanding', async () => {
+    const board = place({ bounties: [] }, 'kaze', 2_000, T0);
+    const stake = (now: number) => placeBounty({
+        board, targetName: 'Sleeper', targetExists: true, placerName: 'rival',
+        ownerId: ids.rival, placerRyo: 10_000, amount: 1_000,
+    }, now);
+    assert.ok(stake(T0 + BOUNTY_EXPIRY_MS - 1).ok);
+    assert.equal(stake(T0 + BOUNTY_EXPIRY_MS).ok, false);
+});

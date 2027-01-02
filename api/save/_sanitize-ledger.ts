@@ -6,6 +6,7 @@ import { parseMintedGearId, SCHEMATIC_LEVEL } from '../../shared/schematic-roll.
 import { meetsItemLevelReq } from '../../shared/item-level-gate.js';
 import { namedGearFitsEquipSlot } from '../../shared/named-gear-rules.js';
 import { isQuestOnlyItem } from '../../shared/quest-items.js';
+import { heldUnits as countOwnedItem, wholeStackCount } from '../../shared/stacked-materials.js';
 import {
     ALWAYS_SERVER_LEDGER_CHARACTER_FIELDS,
     SERVER_PAYOUT_CHARACTER_FIELDS,
@@ -84,23 +85,6 @@ const CLIENT_CONSUMABLE_VITAL_CREDITS: Readonly<Record<string, { vital: VitalKey
     'Soldier Pill': { vital: 'stamina', amount: 25 },
     'Chakra Pill': { vital: 'chakra', amount: 25 },
 };
-
-/** Count of `itemId` across both inventory stores (`inventory[]` strings and
- *  `itemStacks[{itemId,count}]`), tolerant of the raw client shape. */
-function countOwnedItem(character: Record<string, unknown>, itemId: string): number {
-    let n = 0;
-    if (Array.isArray(character.inventory)) {
-        for (const entry of character.inventory as unknown[]) if (entry === itemId) n += 1;
-    }
-    if (Array.isArray(character.itemStacks)) {
-        for (const stack of character.itemStacks as unknown[]) {
-            if (!stack || typeof stack !== 'object') continue;
-            const s = stack as Record<string, unknown>;
-            if (s.itemId === itemId) n += Math.max(0, Math.floor(Number(s.count) || 0));
-        }
-    }
-    return n;
-}
 
 // Baseline used to clamp a brand-new account's FIRST save. Without this, a
 // fresh registration could submit a character at level 100 / millions of ryo /
@@ -230,7 +214,7 @@ function enforceEquipmentOwnership(char: Record<string, unknown>, stored: Record
     if (Array.isArray(stored.itemStacks)) {
         for (const raw of stored.itemStacks as Array<Record<string, unknown>>) {
             const itemId = raw && typeof raw === 'object' && typeof raw.itemId === 'string' ? raw.itemId.trim() : '';
-            if (itemId) addOwnedCount(available, itemId, Math.max(0, Math.floor(Number(raw.count) || 0)));
+            if (itemId) addOwnedCount(available, itemId, wholeStackCount(raw.count));
         }
     }
     const storedEquipment = stored.equipment && typeof stored.equipment === 'object'
@@ -240,7 +224,8 @@ function enforceEquipmentOwnership(char: Record<string, unknown>, stored: Record
     const requestedEquipment = char.equipment && typeof char.equipment === 'object'
         ? char.equipment as Record<string, unknown>
         : {};
-    const equipLevel = Math.max(1, Math.floor(Number(stored.level) || 1));
+    const accepts = equipmentEligibility(stored);
+    const refused = new Set<string>();
     const equipment: Record<string, string> = {};
     const equippedIds = new Set<string>();
     const occupiedCanonicalSlots = new Set<string>();
@@ -248,45 +233,9 @@ function enforceEquipmentOwnership(char: Record<string, unknown>, stored: Record
         const canonicalSlot = canonicalEquipmentSlot(slot);
         if (equippedIds.has(id) || occupiedCanonicalSlots.has(canonicalSlot)) continue;
         if ((available.get(id) ?? 0) <= 0) continue;
-        // The aura slot belongs to the Aura Sphere ALONE — it is the one
-        // forever-improving keystone, and its perks key off being equipped. Seven
-        // keepsakes used to share this slot and silently evicted it; they now live
-        // on `relic`. Deliberately NOT grandfathered: a save still holding a
-        // keepsake here from before the relic slot existed gets it unequipped on
-        // the next write (the item stays in the backpack), which self-heals the
-        // slot instead of leaving the sphere permanently locked out.
-        if (canonicalSlot === 'aura' && id !== AURA_SPHERE_ITEM_ID) continue;
-        // Named gear has no built-in definition for the kind check below, so it is
-        // held to the gear slots by id. Not grandfathered: the client never puts a
-        // named piece anywhere else, and the piece stays in the backpack.
-        if (!namedGearFitsEquipSlot(slot, id)) continue;
-        // A quest item is never worn. Its own quest's fight is handed the tool
-        // by the server for that fight alone (shared/quest-items.ts), so an
-        // equipped one could only be a way to carry it into an ordinary fight
-        // or into PvP. Not grandfathered; the item stays in the backpack.
-        if (isQuestOnlyItem(id)) continue;
-        const grandfathered = String(storedEquipment[slot] ?? '') === id;
-        const builtin = ITEM_CATALOG[id];
-        if (!grandfathered && builtin && !slotAcceptsItemKind(slot, builtin.slot)) continue;
-        // Gear level ladder (shared/item-level-gate.ts). Applied ONLY to a NEWLY
-        // equipped piece: anything already in that slot is grandfathered, so a
-        // ladder change can never strip a player's gear mid-session — it just
-        // stops them equipping above their rank from here on.
-        //
-        // The level read is `stored.level`, not `char.level`: this runs before
-        // applyDerivedLevel recomputes the level from the stat ledger, so the
-        // incoming value is still client-supplied and untrusted. Stored is
-        // server-owned and rise-only, so the gate is at most one save stale —
-        // a player who just levelled equips on their next autosave. Using the
-        // real level (rather than the ledger) also keeps the exam holds
-        // meaningful: being frozen at 20 by the Genin exam should gate gear too.
-        if (!grandfathered) {
-            // A schematic-built piece is gated by the tier in its server-minted
-            // id, never by a levelReq the save could have rewritten.
-            const minted = parseMintedGearId(id);
-            const gated = builtin ?? (minted ? { levelReq: SCHEMATIC_LEVEL[minted.tier] }
-                : FORGED_ITEM_ID.test(id) ? { rarity: 'named' as const } : null);
-            if (gated && !meetsItemLevelReq(gated, equipLevel)) continue;
+        if (!accepts(slot, id)) {
+            if (!REFERENCE_EQUIPMENT_SLOTS.has(slot)) refused.add(id);
+            continue;
         }
         equipment[slot] = id;
         if (!REFERENCE_EQUIPMENT_SLOTS.has(slot)) available.set(id, available.get(id)! - 1);
@@ -298,11 +247,57 @@ function enforceEquipmentOwnership(char: Record<string, unknown>, stored: Record
         [...available].filter(([, count]) => count > 0).map(([itemId, count]) => ({ itemId, count })));
     char.inventory = backpack.inventory;
     char.itemStacks = backpack.itemStacks;
+    // The client may have removed a refused piece already. Count retained
+    // copies first so an item stays owned exactly once, even across a retry.
+    if (refused.size) {
+        for (const id of backpack.inventory) available.set(id, (available.get(id) ?? 0) - 1);
+        for (const { itemId, count } of backpack.itemStacks) available.set(itemId, (available.get(itemId) ?? 0) - count);
+        returnRefusedGear(refused, available, storedEquipment, backpack.inventory, backpack.itemStacks);
+    }
     const retained = new Set([...backpack.inventory, ...backpack.itemStacks.map(stack => stack.itemId)]);
     for (const [slot, id] of Object.entries(equipment)) {
         if (REFERENCE_EQUIPMENT_SLOTS.has(slot) && !retained.has(id)) delete equipment[slot];
     }
     char.equipment = equipment;
+}
+
+// A legacy keepsake could be shown in aura while already counted in the bag.
+// Clearing that obsolete placement must neither mint another copy nor drop its only one.
+function returnRefusedGear(refused: ReadonlySet<string>, remaining: ReadonlyMap<string, number>,
+    storedEquipment: Record<string, unknown>, inventory: string[], stacks: Array<{ itemId: string }>) {
+    if (!refused.size) return;
+    const oldAura = resolvedEquipmentEntries(storedEquipment).find(([slot]) => canonicalEquipmentSlot(slot) === 'aura')?.[1];
+    for (const id of refused) {
+        if ((remaining.get(id) ?? 0) <= 0) continue;
+        if (id === oldAura && id !== AURA_SPHERE_ITEM_ID && (inventory.includes(id) || stacks.some(s => s.itemId === id))) continue;
+        inventory.push(id);
+    }
+}
+
+/** Apply the same slot and level rules to both forms of a player save. */
+function equipmentEligibility(stored: Record<string, unknown>) {
+    const equipLevel = Math.max(1, Math.floor(Number(stored.level) || 1));
+    const prior = new Map(resolvedEquipmentEntries(stored.equipment)
+        .map(([slot, id]) => [canonicalEquipmentSlot(slot), id] as const));
+    return (slot: string, id: string) => {
+        const canonicalSlot = canonicalEquipmentSlot(slot);
+        // Only the Aura Sphere can occupy aura. Old keepsakes belong in relic.
+        if (canonicalSlot === 'aura' && id !== AURA_SPHERE_ITEM_ID) return false;
+        if (!namedGearFitsEquipSlot(slot, id) || isQuestOnlyItem(id)) return false;
+        // A level ladder change or the migration from weapon to hand cannot
+        // strip an existing placement. Moving it to a new slot is a new equip.
+        const grandfathered = prior.get(canonicalSlot) === id;
+        if (!grandfathered) {
+            const builtin = ITEM_CATALOG[id];
+            if (builtin && !slotAcceptsItemKind(slot, builtin.slot)) return false;
+            // Use the stored level and the server-minted schematic tier.
+            const minted = parseMintedGearId(id);
+            const gated = builtin ?? (minted ? { levelReq: SCHEMATIC_LEVEL[minted.tier] }
+                : FORGED_ITEM_ID.test(id) ? { rarity: 'named' as const } : null);
+            if (gated && !meetsItemLevelReq(gated, equipLevel)) return false;
+        }
+        return true;
+    };
 }
 
 function enforceRawSaveLedgerBoundary(
@@ -408,7 +403,7 @@ function enforceRawSaveLedgerBoundary(
     for (const id of Array.isArray(stored.inventory) ? stored.inventory : []) addOwnedCount(available, id);
     if (Array.isArray(stored.itemStacks)) {
         for (const raw of stored.itemStacks as Array<Record<string, unknown>>) {
-            if (raw && typeof raw === 'object') addOwnedCount(available, raw.itemId, Math.max(0, Math.floor(Number(raw.count) || 0)));
+            if (raw && typeof raw === 'object') addOwnedCount(available, raw.itemId, wholeStackCount(raw.count));
         }
     }
     const storedEquipment = stored.equipment && typeof stored.equipment === 'object'
@@ -434,14 +429,15 @@ function enforceRawSaveLedgerBoundary(
         ? requested.itemStacks as Array<Record<string, unknown>>
         : (Array.isArray(stored.itemStacks) ? stored.itemStacks as Array<Record<string, unknown>> : []);
     const stacks: Array<{ itemId: string; count: number }> = [];
-    const seenStackIds = new Set<string>();
+    // Older saves can split a balance across several rows. Merge the request
+    // before applying the remaining entitlement, after accounting for loose copies.
+    const requestedCounts = new Map<string, number>();
     for (const raw of proposedStacks) {
-        if (!raw || typeof raw !== 'object') continue;
-        const itemId = typeof raw.itemId === 'string' ? raw.itemId.trim() : '';
-        if (!itemId || seenStackIds.has(itemId)) continue;
-        const count = Math.min(Math.max(0, Math.floor(Number(raw.count) || 0)), remaining.get(itemId) ?? 0);
+        if (raw && typeof raw === 'object') addOwnedCount(requestedCounts, raw.itemId, wholeStackCount(raw.count));
+    }
+    for (const [itemId, requestedCount] of requestedCounts) {
+        const count = Math.min(requestedCount, remaining.get(itemId) ?? 0);
         if (count <= 0) continue;
-        seenStackIds.add(itemId);
         stacks.push({ itemId, count });
         remaining.set(itemId, (remaining.get(itemId) ?? 0) - count);
     }
@@ -457,6 +453,8 @@ function enforceRawSaveLedgerBoundary(
         else copyStoredField(char, stored, field);
     }
 
+    const accepts = equipmentEligibility(stored);
+    const refused = new Set<string>();
     const requestedEquipment = requested.equipment && typeof requested.equipment === 'object'
         ? requested.equipment as Record<string, unknown>
         : storedEquipment;
@@ -466,21 +464,8 @@ function enforceRawSaveLedgerBoundary(
     for (const [slot, id] of resolvedEquipmentEntries(requestedEquipment)) {
         const canonicalSlot = canonicalEquipmentSlot(slot);
         if (equippedIds.has(id) || occupiedCanonicalSlots.has(canonicalSlot)) continue;
-        if (!namedGearFitsEquipSlot(slot, id)) {
-            // A refused named piece goes back to the backpack. The client listed it as
-            // worn, not carried, so the inventory pass above never kept its unit.
-            const left = remaining.get(id) ?? 0;
-            if (!REFERENCE_EQUIPMENT_SLOTS.has(slot) && left > 0 && !retainedBackpackIds.has(id)) {
-                inventory.push(id);
-                retainedBackpackIds.add(id);
-                remaining.set(id, left - 1);
-            }
-            continue;
-        }
         if (isQuestOnlyItem(id)) {
-            // A quest item is never worn (see enforceEquipmentOwnership). Any
-            // unit the client listed as worn goes back to its stack, so a save
-            // that already wears one loses nothing when it is taken off.
+            // Return displaced quest tools to their counted stack.
             const left = remaining.get(id) ?? 0;
             if (left > 0) {
                 const stack = stacks.find(entry => entry.itemId === id);
@@ -489,6 +474,10 @@ function enforceRawSaveLedgerBoundary(
                 retainedBackpackIds.add(id);
                 remaining.set(id, 0);
             }
+            continue;
+        }
+        if (!accepts(slot, id)) {
+            if (!REFERENCE_EQUIPMENT_SLOTS.has(slot)) refused.add(id);
             continue;
         }
         if (REFERENCE_EQUIPMENT_SLOTS.has(slot)) {
@@ -502,6 +491,7 @@ function enforceRawSaveLedgerBoundary(
         equippedIds.add(id);
         occupiedCanonicalSlots.add(canonicalSlot);
     }
+    returnRefusedGear(refused, remaining, storedEquipment, inventory, stacks);
     keepStoredScroll(equipment, storedEquipment);
     char.equipment = equipment;
 }

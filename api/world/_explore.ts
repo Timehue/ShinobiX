@@ -4,7 +4,8 @@ import { isPlayableWildSector, sectorBiomeOf } from '../../shared/sector-geo.js'
 import { isExplorableSector, worldRewardTier } from '../../shared/world-maps.js';
 import { WILD_HIT_CEILING } from '../pet/_encounter.js';
 
-export const DAILY_SECTOR_EXPLORE_LIMIT = 100;
+import { DAILY_SECTOR_EXPLORE_LIMIT } from '../../shared/resource-gathering.js';
+export { DAILY_SECTOR_EXPLORE_LIMIT };
 
 /**
  * Authored chance an admitted tile turns up an Ancient Chest (of tiles that

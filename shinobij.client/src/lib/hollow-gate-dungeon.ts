@@ -1,10 +1,9 @@
 /**
  * Hollow Gate shrine — procedural dungeon generation.
  *
- * Parses the hand-designed ASCII room layouts and, as a fallback, generates
- * a BSP dungeon; computes per-floor visibility, rolls ancient-chest loot, and
- * picks encounter pets. Extracted verbatim from App.tsx with no behavior
- * change. The BSP + reachability primitives live in ./hollow-gate-bsp.
+ * Live floors use the shared seeded generator. Standalone authored floors
+ * and the unseeded fallback use the helpers below. The BSP and reachability
+ * primitives live in ./hollow-gate-bsp.
  *
  * HOLLOW_GATE_MAX_FLOOR is a live binding imported from ../constants/game
  * (runtime-tunable from the admin panel). Sourcing it there — not ../App — keeps
@@ -63,6 +62,42 @@ type ParsedHollowGateLayout = {
     exitIdx: number;
     targetIdx: number;
 };
+
+// Authored and fallback previews can each place one optional lock. Never
+// return an unchecked final placement when the relocation budget runs out.
+function keepObjectivesOpen(
+    map: Pick<ParsedHollowGateLayout, "width" | "height" | "spawnIdx" | "exitIdx" | "targetIdx">,
+    terrain: HollowGateTerrain[],
+    kinds: HollowGateTileKind[],
+    protectedRadius: Set<number>,
+) {
+    const original = kinds.indexOf("locked");
+    if (original < 0) return;
+    const { width, height, spawnIdx, exitIdx, targetIdx } = map;
+    const walls = new Set<number>();
+    const candidates: number[] = [];
+    for (let i = 0; i < terrain.length; i++) {
+        if (terrain[i] === "wall") walls.add(i);
+        if (terrain[i] === "room_floor" && kinds[i] === "empty" && !protectedRadius.has(i)) candidates.push(i);
+    }
+    const safe = (lock: number) => {
+        walls.add(lock);
+        const reachable = hollowGateReachableSet(width, height, spawnIdx, walls);
+        walls.delete(lock);
+        return reachable.has(exitIdx) && reachable.has(targetIdx);
+    };
+    if (safe(original)) return;
+    kinds[original] = "empty";
+    // Prefer a side cell. If every sampled location blocks a required
+    // path, this floor simply has no optional lock.
+    for (let tries = 0; candidates.length && tries < 12; tries++) {
+        const [next] = candidates.splice(Math.floor(Math.random() * candidates.length), 1);
+        if (safe(next)) {
+            kinds[next] = "locked";
+            return;
+        }
+    }
+}
 
 // Post-process pass run by both generators: enforce "no door leads to a wall".
 // A door is a transition between two walkable cells (room ↔ corridor or
@@ -176,9 +211,21 @@ export function parseHollowGateLayout(ascii: string): ParsedHollowGateLayout | n
                 case ".": terrain[i] = "room_floor"; break;
                 case ",": terrain[i] = "corridor_floor"; break;
                 case "+": terrain[i] = "door"; break;
-                case "P": terrain[i] = "room_floor"; spawnIdx = i; break;
-                case "X": terrain[i] = "room_floor"; exitIdx = i; break;
-                case "T": terrain[i] = "room_floor"; targetIdx = i; break;
+                case "P":
+                    if (spawnIdx >= 0) return null;
+                    terrain[i] = "room_floor";
+                    spawnIdx = i;
+                    break;
+                case "X":
+                    if (exitIdx >= 0) return null;
+                    terrain[i] = "room_floor";
+                    exitIdx = i;
+                    break;
+                case "T":
+                    if (targetIdx >= 0) return null;
+                    terrain[i] = "room_floor";
+                    targetIdx = i;
+                    break;
                 case "t": terrain[i] = "room_floor"; decorations[i] = 0; break;
                 case "b": terrain[i] = "room_floor"; decorations[i] = 1; break;
                 case "p": terrain[i] = "room_floor"; decorations[i] = 2; break;
@@ -235,7 +282,10 @@ export function buildRunFromParsedLayout(
     floor: number,
     isFinalFloor: boolean,
 ): HollowGateShrineRun {
-    const { width: w, height: h, terrain, roomIds, decorations, spawnIdx, exitIdx, targetIdx } = parsed;
+    const { width: w, height: h, decorations, spawnIdx, exitIdx, targetIdx } = parsed;
+    // Door repairs carve terrain and assign room IDs on this run only.
+    const terrain = parsed.terrain.slice();
+    const roomIds = parsed.roomIds.slice();
     const total = w * h;
 
     const kinds: HollowGateTileKind[] = new Array(total).fill("empty");
@@ -325,42 +375,8 @@ export function buildRunFromParsedLayout(
     // Rule: no door leads to a wall. Convert any dead-end door's wall-side
     // into a 1-tile alcove stamped with trap/battle/elite/chest.
     // (Layouts often have hand-placed doors; this fixes accidental dead-ends.)
-    // Mutates terrain / roomIds / kinds / reserved in place — that's why the
-    // arrays from the parser are reused downstream untouched by this call.
     fixDoorsLeadingToWalls(w, h, terrain, roomIds, kinds, reserved);
-
-    // BFS validate spawn → exit AND spawn → target with locked tiles blocking.
-    // Same logic as the BSP generator — relocate the offending locked tile if
-    // it sits on the only path.
-    function locateLockedTiles(): number[] {
-        const out: number[] = [];
-        for (let i = 0; i < kinds.length; i += 1) if (kinds[i] === "locked") out.push(i);
-        return out;
-    }
-    function freeRoomCells(): number[] {
-        const out: number[] = [];
-        for (let i = 0; i < kinds.length; i += 1) {
-            if (kinds[i] === "empty" && !reserved.has(i) && terrain[i] === "room_floor") out.push(i);
-        }
-        return out;
-    }
-    let attempts = 0;
-    while (attempts < 12) {
-        attempts += 1;
-        const locked = locateLockedTiles();
-        const wallBlockers = new Set<number>();
-        for (let i = 0; i < total; i += 1) if (terrain[i] === "wall") wallBlockers.add(i);
-        const blocked = new Set<number>([...locked, ...wallBlockers]);
-        const reachable = hollowGateReachableSet(w, h, spawnIdx, blocked);
-        if (reachable.has(exitIdx) && reachable.has(targetIdx)) break;
-        const free = freeRoomCells();
-        if (locked.length > 0 && free.length > 0) {
-            kinds[locked[0]] = "empty";
-            kinds[free[Math.floor(Math.random() * free.length)]] = "locked";
-            continue;
-        }
-        break;
-    }
+    keepObjectivesOpen(parsed, terrain, kinds, protectedRadius);
 
     // Respect layout-supplied decorations, then sprinkle a few more on empty
     // room cells that didn't get one explicitly. Same density as BSP path.
@@ -706,45 +722,9 @@ function generateHollowGateShrineRunBSP(floor = 1, isFinal?: boolean, dims?: { w
     // otherwise lead nowhere.
     fixDoorsLeadingToWalls(w, h, terrain, roomIds, kinds, reserved);
 
-    // ── 8. BFS path-validation: spawn → exit + spawn → target ─────────────
-    // Walls always block; locked tiles also block (player needs a Shrine Key).
-    // Doors are walkable (they're just decorative thresholds).
-    function locateLockedTiles() {
-        const out: number[] = [];
-        for (let i = 0; i < kinds.length; i += 1) if (kinds[i] === "locked") out.push(i);
-        return out;
-    }
-    function freeRoomCells(): number[] {
-        const out: number[] = [];
-        for (let i = 0; i < kinds.length; i += 1) {
-            if (kinds[i] === "empty" && !reserved.has(i) && terrain[i] === "room_floor") out.push(i);
-        }
-        return out;
-    }
-    let attempts = 0;
-    while (attempts < 12) {
-        attempts += 1;
-        const lockedIndices = locateLockedTiles();
-        const wallBlockers = new Set<number>();
-        for (let i = 0; i < total; i += 1) if (terrain[i] === "wall") wallBlockers.add(i);
-        const blocked = new Set<number>([...lockedIndices, ...wallBlockers]);
-        const reachable = hollowGateReachableSet(w, h, spawnIdx, blocked);
-        const exitOk = reachable.has(exitIdx);
-        const targetOk = reachable.has(targetIdx);
-        if (exitOk && targetOk) break;
-        // Relocate one offending locked tile if it's blocking the path.
-        const free = freeRoomCells();
-        if (lockedIndices.length > 0 && free.length > 0) {
-            const offending = lockedIndices[0];
-            kinds[offending] = "empty";
-            kinds[free[Math.floor(Math.random() * free.length)]] = "locked";
-            continue;
-        }
-        // If walls are blocking, the BSP is broken — bail and accept the run.
-        break;
-    }
+    keepObjectivesOpen({ width: w, height: h, spawnIdx, exitIdx, targetIdx }, terrain, kinds, protectedRadius);
 
-    // ── 8b. Sprinkle decorations on empty room cells ───────────────────
+    // ── 8. Sprinkle decorations on empty room cells ───────────────────
     // ~12% of empty room cells get a random decoration index (0-3). Purely
     // visual — no event, no block, just breaks up the floor monotony.
     const decorationOf: number[] = new Array(total).fill(-1);

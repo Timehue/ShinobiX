@@ -7,7 +7,7 @@ import { LockContendedError } from '../_lock.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { kv } from '../_storage.js';
 import {
-    cancelCoastContest, coastLandViews, grantCoastClaim, isContestableCoastSector, pauseCoastLand, readCoastClaim, readCoastContest,
+    CoastSelectionChanged, cancelCoastContest, coastLandViews, grantCoastClaim, isContestableCoastSector, pauseCoastLand, readCoastClaim, readCoastContest,
     readCoastLandPause, releaseCoastClaim, resumeCoastLand, setCoastClaimImmunity, settleCoastContest,
 } from './_land.js';
 import { restoreCoastLanding } from './_landing.js';
@@ -48,6 +48,10 @@ const landingSummary = (landing: CoastLanding) => ({
     ...(landing.status === 'destroyed' ? { destroyedAt: landing.destroyedAt ?? 0, destroyedReason: landing.destroyedReason ?? '' } : {}),
 });
 
+function numericField(value: unknown) {
+    return typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+}
+
 async function allLandings() {
     const rows = await Promise.all((await kv.keys('coast:landing:*')).map(key => kv.get<CoastLanding>(key)));
     return rows.filter((row): row is CoastLanding => !!row).map(landingSummary).sort((a, b) => a.sector - b.sector || a.clan.localeCompare(b.clan));
@@ -81,7 +85,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         }
         if (action === 'resume') {
             const before = await readCoastLandPause();
-            const outcome = await resumeCoastLand(now);
+            const outcome = await resumeCoastLand(now, body.expectedPauseAt);
             await recordAudit({ actor: 'admin', domain: 'sector', action: 'coast-land.resume', entityType: 'coast-land', entityId: 'all', before, after: outcome });
             return res.status(200).json({ ok: true, ...outcome });
         }
@@ -97,44 +101,45 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         }
 
         if (!SECTOR_ACTIONS.has(action)) return res.status(400).json({ error: 'Unknown action.' });
-        const sector = Math.floor(Number(body.sector));
-        if (!isContestableCoastSector(sector)) return res.status(400).json({ error: 'That ground cannot be held.' });
+        const sector = numericField(body.sector);
+        if (!Number.isInteger(sector) || !isContestableCoastSector(sector)) return res.status(400).json({ error: 'That ground cannot be held.' });
         const before = { claim: await readCoastClaim(sector), contest: await readCoastContest(sector) };
         const audit = (after: unknown, meta?: Record<string, unknown>) => recordAudit({
             actor: 'admin', domain: 'sector', action: `coast-land.${action}`, entityType: 'coast-sector', entityId: String(sector), before, after, ...(meta ? { meta } : {}),
         });
 
         if (action === 'force-settle') {
-            const result = await settleCoastContest(sector, now, { force: true });
+            const result = await settleCoastContest(sector, now, { force: true, expectedContestId: body.expectedContestId });
             await audit({ result });
             return res.status(200).json({ ok: true, result });
         }
         if (action === 'cancel-contest') {
-            const result = await cancelCoastContest(sector, now);
+            const result = await cancelCoastContest(sector, now, body.expectedContestId);
             if (!result) return res.status(404).json({ error: 'No contest is posted there.' });
             await audit({ result });
             return res.status(200).json({ ok: true, result });
         }
         if (action === 'release-claim') {
-            const released = await releaseCoastClaim(sector, 'admin-released');
+            const released = await releaseCoastClaim(sector, 'admin-released', { holder: body.expectedHolder });
             await audit({ released });
             return res.status(200).json({ ok: true, released });
         }
         if (action === 'grant-claim') {
             if (!clan) return res.status(400).json({ error: 'Name the clan.' });
-            const result = await grantCoastClaim({ sector, clanName: clan, now });
+            const result = await grantCoastClaim({ sector, clanName: clan, now, expectedHolder: body.expectedHolder });
             if (!result.ok) return res.status(result.status).json({ error: result.error });
             await audit({ claim: result.claim }, { clan });
             return res.status(200).json({ ok: true, claim: result.claim });
         }
         // set-immunity
-        const hours = Number(body.hours);
+        const hours = numericField(body.hours);
         if (!Number.isFinite(hours) || hours < 0 || hours > MAX_IMMUNITY_HOURS) return res.status(400).json({ error: `Give the protection in hours, 0 to ${MAX_IMMUNITY_HOURS}.` });
-        const claim = await setCoastClaimImmunity(sector, now + Math.round(hours * HOUR));
+        const claim = await setCoastClaimImmunity(sector, now + Math.round(hours * HOUR), body.expectedHolder);
         if (!claim) return res.status(404).json({ error: 'No clan holds that ground.' });
         await audit({ claim }, { hours });
         return res.status(200).json({ ok: true, claim });
     } catch (err) {
+        if (err instanceof CoastSelectionChanged) return res.status(409).json({ error: err.message });
         if (err instanceof LockContendedError) return res.status(503).json({ error: 'The coast is busy. Please retry.' });
         console.error('[coast/admin]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

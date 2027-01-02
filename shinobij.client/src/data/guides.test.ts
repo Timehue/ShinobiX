@@ -34,8 +34,7 @@ import { PET_TUTORIAL_LESSONS } from "../lib/pet-tutorial";
 import { GUIDE_CATEGORIES, GUIDES } from "./guides";
 import { BANDIT_TOLL_RYO } from "../../../shared/road-toll";
 import { CARD_CHRONICLE_POINTS_DEFAULTS } from "../../../shared/card-chronicle-points";
-import { DAILY_SECTOR_EXPLORE_LIMIT } from "../../../api/world/_explore";
-import { DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_SUCCESS_XP, RESOURCE_FAILURE_XP } from "../../../shared/resource-gathering";
+import { DAILY_SECTOR_EXPLORE_LIMIT, DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_SUCCESS_XP, RESOURCE_FAILURE_XP } from "../../../shared/resource-gathering";
 import { NPC_PEACE_MIN_LEAD } from "../../../shared/village-war-campaign";
 
 function textForGuide(id: string): string {
@@ -184,7 +183,8 @@ test("high-drift guide numbers stay aligned with current game constants", () => 
     }
 
     assert.match(world, new RegExp(`${MAX_WILD_SECTOR} ordinary sectors`, "i"));
-    assert.match(world, new RegExp(`${DAILY_SECTOR_EXPLORE_LIMIT} explores, ${DAILY_RESOURCE_ATTEMPT_LIMIT} Mining attempts, and ${DAILY_RESOURCE_ATTEMPT_LIMIT} Fishing attempts per UTC day`, "i"));
+    assert.match(world, new RegExp(`Each UTC day you get ${DAILY_SECTOR_EXPLORE_LIMIT} explores and ${DAILY_RESOURCE_ATTEMPT_LIMIT} attempts each at Mining, Fishing, Harvesting and Woodcutting`, "i"));
+    assert.match(world, /Explore, Fishing, Mining, Harvesting and Woodcutting draw from the sector's shared daily pool/i);
     assert.match(economy, new RegExp(`success awards ${RESOURCE_SUCCESS_XP} skill XP`, "i"));
     assert.match(economy, new RegExp(`completed failure awards ${RESOURCE_FAILURE_XP} XP`, "i"));
     assert.match(economy, new RegExp(`Mining, Fishing, Harvesting and Woodcutting each have a separate daily allowance of ${DAILY_RESOURCE_ATTEMPT_LIMIT} attempts`, "i"));
@@ -193,6 +193,7 @@ test("high-drift guide numbers stay aligned with current game constants", () => 
     assert.match(world, new RegExp(`Road bandits offer Fight or Pay ${BANDIT_TOLL_RYO} ryo`, "i"));
     assert.match(world, /Paying uses carried ryo and costs no HP/);
     assert.match(world, /Other hostile road encounters offer Fight or Flee/);
+    assert.match(textForGuide("clans-and-war"), /20 seconds to join.*[Ff]ight alone.*boss and guards keep their full strength/);
     assert.match(endgame, new RegExp(`${numberText(HOLLOW_GATE_DEPTH)}-floor`, "i"));
     assert.match(
         endgame,

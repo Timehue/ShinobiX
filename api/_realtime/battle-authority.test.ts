@@ -196,6 +196,17 @@ describe('battle authority — presence immunity is proven, never claimed', () =
         assert.deepEqual(verdict.lapsed, { kind: 'pvp', sessionId: 'duel-2' });
     });
 
+    it('a stale pointer from a different mode cannot hide a live AI battle with the same identifier', async () => {
+        await kv.set('solo-pve:cross-mode', soloSession('cross-mode'));
+        const verdict = await resolveBattleAuthority(SLUG, evidence({
+            battleState: projection('cross-mode', { kind: 'pvp', expiresAt: NOW - 1 }),
+            aiFightPointer: { playerName: SLUG, token: 't', sessionId: 'cross-mode' },
+        }), deps());
+        assert.equal(verdict.inBattle, true);
+        assert.equal(verdict.source, 'solo-pve');
+        assert.deepEqual(verdict.lapsed, { kind: 'pvp', sessionId: 'cross-mode' });
+    });
+
     it('the generic AI-fight pointer proves a live session that predates the projection', async () => {
         await kv.set('solo-pve:run-3', soloSession('run-3'));
         const verdict = await resolveBattleAuthority(SLUG, evidence({ aiFightPointer: { playerName: SLUG, token: 't', sessionId: 'run-3' } }), deps());

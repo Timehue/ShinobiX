@@ -10,6 +10,7 @@ test("weekly practice shows phase tells, supports a ready check and keeps solo a
     await page.route("**/api/weekly-boss", route => route.fulfill({ json: { boss } }));
     let created = false;
     let ready = false;
+    let stale = true;
     await page.route("**/api/weekly-boss-party", async route => {
         const request = route.request();
         if (request.method() === "POST") {
@@ -17,11 +18,17 @@ test("weekly practice shows phase tells, supports a ready check and keeps solo a
             expect(input.spawnId).toBe(spawnId);
             if (input.action === "create") created = true;
             if (input.action === "leave") created = false;
-            if (input.action === "ready") ready = true;
+            if (input.action === "ready") {
+                if (stale) {
+                    stale = false;
+                    return route.fulfill({ json: { me: "auditninja", spawnId: "old-spawn", party: null, invitations: [] } });
+                }
+                ready = true;
+            }
         }
-        await route.fulfill({ json: { me: "rose", spawnId, invitations: [], party: created ? {
-            id: "test-party", version: 3, host: "rose", invited: [], status: "forming",
-            members: [{ slug: "rose", displayName: "Rose", ready }, { slug: "leaf", displayName: "Leaf", ready: true }],
+        await route.fulfill({ json: { me: "auditninja", spawnId, invitations: [], party: created ? {
+            id: "test-party", version: 3, host: "auditninja", invited: [], status: "forming",
+            members: [{ slug: "auditninja", displayName: "AuditNinja", ready }, { slug: "leaf", displayName: "Leaf", ready: true }],
         } : null } });
     });
     await expectUiAuditBoot(page, runtime, "centralHub");
@@ -35,7 +42,11 @@ test("weekly practice shows phase tells, supports a ready check and keeps solo a
     await expect(panel.getByText("Practice squad · 2/3")).toBeVisible();
     const start = panel.getByRole("button", { name: "Start practice" });
     await expect(start).toBeDisabled();
-    await panel.getByRole("button", { name: "Ready up" }).click();
+    const confirm = panel.getByRole("button", { name: "Ready up" });
+    await confirm.click();
+    await expect(panel.getByRole("alert")).toContainText("weekly boss changed");
+    await expect(start).toBeDisabled();
+    await confirm.click();
     await expect(start).toBeEnabled();
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await panel.getByRole("button", { name: "Leave room" }).click();

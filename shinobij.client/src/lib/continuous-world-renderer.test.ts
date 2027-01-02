@@ -25,7 +25,7 @@ test('widening a desktop sector shows more terrain at the same player scale', ()
  * `blits` tiles copied to screen, `canvases` every offscreen canvas created. An image whose
  * src passes `arrived` is decoded at once; any other stays loading.
  */
-function harness(run: (fixture: Fixture) => void | Promise<void>, options: { chunks?: { sector: number; x: number; y: number }[]; roads?:ContinuousWorldSpace['roads']; size?:number; arrived?: (src: string) => boolean; beforeRaster?:(images:Fixture['images'])=>void;
+function harness(run: (fixture: Fixture) => void | Promise<void>, options: { chunks?: { sector: number; x: number; y: number }[]; roads?:ContinuousWorldSpace['roads']; size?:number; beforeCopy?: () => void; beforeTile?: () => void; arrived?: (src: string) => boolean; beforeRaster?:(images:Fixture['images'])=>void;
     navigation?: Parameters<typeof createContinuousWorldRenderer>[2] } = {}) {
     const originals = ['Image', 'Path2D', 'DOMMatrix', 'devicePixelRatio', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
     const images: Fixture['images'] = [], arrived = options.arrived ?? (() => false);
@@ -39,8 +39,8 @@ function harness(run: (fixture: Fixture) => void | Promise<void>, options: { chu
     const counts = { paints: 0, tilePaints: 0, blits: 0, canvases: 0,scuffs:0,boots:0,foregrounds:0,removedForegrounds:0 }, gradient = { addColorStop() {} }, drawn: string[] = [];
     const sampled: string[] = [], rockWalls: string[] = [], crossingDots: number[][] = [];
     const fake = (methods: Record<string, (...args: never[]) => unknown>) => new Proxy(methods, { get(target, key) { return target[key as string] ?? (() => {}); } });
-    const screen = fake({ clearRect() { counts.paints++; options.beforeRaster?.(images); }, drawImage() { counts.blits++; }, createRadialGradient() { return gradient; }, createPattern() { return { setTransform() {} }; } });
-    const tile = fake({ clearRect() { counts.tilePaints++; }, createRadialGradient() { return gradient; }, createLinearGradient() { return gradient; },quadraticCurveTo(){counts.scuffs++;},ellipse(){counts.boots++;},getImageData(){return {data:new Uint8ClampedArray(4)};},
+    const screen = fake({ clearRect() { counts.paints++; options.beforeRaster?.(images); }, drawImage() { options.beforeCopy?.(); counts.blits++; }, createRadialGradient() { return gradient; }, createPattern() { return { setTransform() {} }; } });
+    const tile = fake({ clearRect() { options.beforeTile?.(); counts.tilePaints++; }, createRadialGradient() { return gradient; }, createLinearGradient() { return gradient; },quadraticCurveTo(){counts.scuffs++;},ellipse(){counts.boots++;},getImageData(){return {data:new Uint8ClampedArray(4)};},
         getTransform() { return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; },
         arc(x:number, y:number, radius:number) { if (radius === .032) crossingDots.push([x,y]); },
         createImageData(w: number, h: number) { return { data: new Uint8ClampedArray(w * h * 4) }; },
@@ -663,4 +663,36 @@ test('crossing dots follow the navigation edge in each direction and reuse the c
         renderer.draw(point, 9);
         assert.equal(crossingDots.length, count);
     }, {navigation:{boundaries, terrain:{kind:()=>1}, walls:[]}});
+});
+
+test('an invalid first tile or screen copy is rebuilt before the map is cached', () => {
+    for (const failure of ['beforeCopy', 'beforeTile'] as const) {
+        let lost = false;
+        harness(({ renderer, counts }) => {
+            const here = { x: 6.5, y: 6.5 };
+            const view = settle(renderer, here);
+            assert.equal(lost, true);
+            assert.ok(counts.blits > 0 && counts.tilePaints > 0);
+            const copies = counts.blits;
+            assert.equal(renderer.draw(here, 9), view);
+            assert.equal(counts.blits, copies);
+            settle(renderer, { x: 7.5, y: 6.5 });
+            assert.ok(counts.blits > copies);
+        }, { [failure]: () => {
+            if (!lost) { lost = true; throw new DOMException('Canvas is not drawable', 'InvalidStateError'); }
+        } });
+    }
+});
+
+test('persistent invalid frames are bounded and other draw errors surface immediately', () => {
+    for (const [name, tries] of [['InvalidStateError', 2], ['IndexSizeError', 1]] as const) {
+        let attempts = 0;
+        harness(({ renderer }) => {
+            assert.throws(() => renderer.draw({ x: 6.5, y: 6.5 }, 9), { name });
+            assert.equal(attempts, tries);
+        }, { beforeCopy: () => {
+            attempts++;
+            throw new DOMException('Cannot copy', name);
+        } });
+    }
 });

@@ -284,9 +284,17 @@ test('the Tower opens the historical map, walks on input and restores the same t
         else await page.keyboard.press('Arrow'+direction[0].toUpperCase()+direction.slice(1));
         await accepted;
     }
-    for(const direction of ['right','right','down','down','down','down'])await step(direction);
-    await page.getByRole('button',{name:/Interact/}).click();
-    await page.getByRole('dialog',{name:'Talk'}).getByRole('button',{name:'Open the front door',exact:true}).click();
+    for(const direction of ['right','right','down','down','down'])await step(direction);
+    if(info.project.name==='chromium-mobile-live'){
+        // From the adjacent tile the prompt offers an explicit crossing.
+        await page.getByRole('button',{name:/Interact/}).click();
+        await page.getByRole('dialog',{name:'Talk'}).getByRole('button',{name:'Open the front door',exact:true}).click();
+    }else{
+        // Walking onto the threshold takes the traveler straight through.
+        await step('down');
+    }
+    await expect.poll(async()=>(await state()).position).toEqual({area:'home-bank',x:20,y:32});
+    expect((await state()).scene?.id).toBe('doorstep');
     await expect(skip).toBeVisible();await skip.click();await expect(skip).toBeHidden();
     await expect(page.getByRole('heading',{name:'Home Bank'})).toBeVisible();
     const harbor=await canvas.boundingBox();

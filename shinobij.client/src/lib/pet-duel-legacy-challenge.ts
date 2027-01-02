@@ -1,37 +1,29 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// pet-duel-legacy-challenge.ts — retire the pre-live-PvP pet challenge
-// (docs/pet-coliseum-player-control-plan.md §10).
-//
-// Player-controlled duels use Pet Arena invitations and private round orders.
-// Nothing in this build creates the old queued
-// `clanWarPet` challenge any more — but challenges are stored SERVER-side, so one
-// minted before the deploy (or by a client still on a cached bundle) is still
-// sitting in a player's list. Accepting it would start a precomputed PvP fight,
-// which is why these obsolete invites must be retired.
-//
-// Tactical Arena matches ride the same `clanWarPet` mode with `arenaMatch: true`.
-// They are a different game mode and pass straight through.
-// ─────────────────────────────────────────────────────────────────────────────
+import type { DuelChallenge } from "../types/duel-challenge";
+import { parseWarfrontChallengePlan, resolveChallengerTeam } from "./arena-challenge";
+import { playerSlug } from "./utils";
 
 export const STALE_PET_DUEL_MESSAGE =
     "This pet challenge has been retired. Open Live PvP in the Pet Arena, choose four companions and invite your opponent by name.";
 
-/** Legacy pet-duel challenge shape — structural, so this module never has to
- *  import the DuelChallenge type out of App.tsx and create a cycle. */
-export interface RetirableChallenge { id: string; arenaMatch?: boolean }
+type PetInvitation =
+    | { action: "ignore" }
+    | { action: "choose" }
+    | { action: "dismiss" | "wait"; message: string };
 
-/**
- * Drop a stale pet-duel challenge and tell the player why. Returns true when the
- * challenge was retired, so the caller can `return` on it in one line.
- */
-export function retireStalePetDuel<T extends RetirableChallenge>(
-    challenge: T,
-    all: readonly T[],
-    setAll: (next: T[]) => void,
-    notify: (message: string) => void = (m) => globalThis.alert?.(m),
-): boolean {
-    if (challenge.arenaMatch) return false;
-    setAll(all.filter((c) => c.id !== challenge.id));
-    notify(STALE_PET_DUEL_MESSAGE);
-    return true;
+/** Only an open Warfront invitation may launch the team picker.
+ * Player-controlled duels are handled inside Live PvP. */
+export function petInvitationEntry(challenge: DuelChallenge, player: string, available: number): PetInvitation {
+    const recipient = playerSlug(player);
+    if (!recipient || !challenge.id || challenge.accepted || challenge.declined
+        || typeof challenge.toName !== "string" || playerSlug(challenge.toName) !== recipient
+        || typeof challenge.fromName !== "string" || !playerSlug(challenge.fromName) || playerSlug(challenge.fromName) === recipient
+        || (challenge.mode !== "clanWarPet" && challenge.mode !== "rankedPet")) return { action: "ignore" };
+    if (challenge.arenaMatch !== true) return { action: "dismiss", message: STALE_PET_DUEL_MESSAGE };
+    if (challenge.mode !== "clanWarPet" || challenge.arenaSize !== 4 || !parseWarfrontChallengePlan(challenge.challengerWarfrontPlan)
+        || resolveChallengerTeam(challenge).length !== 4 || !Number.isSafeInteger(challenge.petBattleSeed)
+        || Number(challenge.petBattleSeed) <= 0 || Number(challenge.petBattleSeed) >= 2 ** 31) {
+        return { action: "dismiss", message: "This Warfront invitation is incomplete or out of date. Ask the challenger for a fresh 4v4 invitation." };
+    }
+    if (available < 4) return { action: "wait", message: `This 4v4 challenge needs 4 available pets. You currently have ${available}. Collect expedition results and wait for Hatchery parents to return.` };
+    return { action: "choose" };
 }

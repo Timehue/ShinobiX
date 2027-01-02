@@ -66,7 +66,7 @@ export function orderClue(order: FieldOrder) {
             return { options: loads.map(n => n + ' stone'), clue: 'Identify the loaded wagon by its total weight.',
                 evidence: 'Empty wagon · ' + tare + ' stone. Manifest · ' + crates + ' crates at ' + ((loads[original]! - tare) / crates) + ' stone each.' };
         }
-        case 3: return { options: seals, clue: 'The captain is the only officer absent from the barracks. Whose watch is out?',
+        case 3: return { options: seals, clue: 'Of the officers on duty, only the captain is outside the barracks. Whose watch is out?',
             evidence: 'On leave · ' + ring(2) + '. In quarters · ' + ring(1) + ' and ' + ring(3) + '.' };
         case 4: return { options: seals, clue: 'The courier was moved into the cell opposite ' + ring(2) + '. Free the courier.',
             evidence: 'Cells, clockwise · ' + wheel };

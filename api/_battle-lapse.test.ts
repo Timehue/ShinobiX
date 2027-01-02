@@ -55,6 +55,36 @@ after(async () => {
 });
 
 describe('lapse reconciliation — record-only kinds retire stale projections and nothing else', { concurrency: false }, () => {
+    it('an old duel does not clear another battle that uses the same identifier', async () => {
+        const key = battleStateKey(PLAYER);
+        const current = projection('hollow-gate', 'same-id');
+        await kv.set(key, current);
+        const result = await reconcileLapsedBattle({ kind: 'pvp', sessionId: 'same-id' }, PLAYER, NOW);
+        assert.deepEqual(result, { kind: 'pvp', sessionId: 'same-id', transitioned: false, settled: false });
+        assert.deepEqual(await kv.get(key), current);
+        assert.equal(onlineStore.get(PLAYER)?.inBattle, true);
+    });
+
+    it('a stale duel hint keeps an active duel and frees a player when the duel finally ends', async () => {
+        const id = 'duel-fresh';
+        const key = battleStateKey(PLAYER);
+        const session = {
+            battleId: id, status: 'active', lastMoveAt: Date.now(), createdAt: Date.now(),
+            rewardAuthority: 'world', p1: fighter(PLAYER, 72), p2: fighter('visitor', 28),
+        };
+        const hint = { kind: 'pvp' as const, sessionId: id };
+        const current = { ...hint, version: 1, startedAt: NOW - 100_000, expiresAt: NOW - 1 };
+        await kv.set(key, current);
+        await kv.set('pvp:' + id, session);
+        assert.deepEqual(await reconcileLapsedBattle(hint, PLAYER, NOW), { ...hint, transitioned: false, settled: false });
+        assert.deepEqual(await kv.get(key), current);
+        assert.equal(onlineStore.get(PLAYER)?.inBattle, true);
+        await kv.set('pvp:' + id, { ...session, status: 'done', winner: 'draw' });
+        assert.deepEqual(await reconcileLapsedBattle(hint, PLAYER, NOW), { ...hint, transitioned: false, settled: false });
+        assert.equal(await kv.get(key), null);
+        assert.equal(onlineStore.get(PLAYER)?.inBattle, undefined);
+    });
+
     it('keeps a Hollow Gate projection whose run key still exists, and retires one whose dive is over', async () => {
         await kv.set(battleStateKey(PLAYER), projection('hollow-gate', 'tok-1'));
         await kv.set(`hg-run:${PLAYER}:tok-1`, { mintedAt: NOW });

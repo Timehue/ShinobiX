@@ -67,6 +67,8 @@ test('the Spire Sovereign transforms: cut-scene first, then the new portrait, sp
     await expect(scene).toBeVisible({ timeout: 30_000 });
     await expect(scene.locator('.cvn-speaker')).toHaveText(form.cutscene.speaker);
     // The first line shows the Sovereign as it was; the new form is not drawn yet.
+    const banner = combat.locator('.tower-phase-banner');
+    await expect(banner).toHaveCount(0);
     const sceneBoss = scene.locator('figure img').last();
     await expect(sceneBoss).not.toHaveAttribute('src', new RegExp(form.portrait!));
     const token = combat.locator(`[id="tower-board-actor-${boss.id}"]`);
@@ -82,6 +84,10 @@ test('the Spire Sovereign transforms: cut-scene first, then the new portrait, sp
 
     const intro = page.getByRole('button', { name: 'Enter battle', exact: true });
     if (await intro.isVisible()) await intro.click();
+    await expect(banner).toContainText('50% gate');
+    await expect(banner).toContainText('damage is up');
+    await expect(banner).not.toContainText('weakest ally');
+    await expect(banner).toBeInViewport();
     await screenshot(page, info, 'transformed');
     const chip = combat.locator('.boss-form-chip:visible');
     await expect(chip).toHaveCount(1);
@@ -96,6 +102,7 @@ test('the Spire Sovereign transforms: cut-scene first, then the new portrait, sp
     // A refresh keeps the form and does not replay the scene.
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(chip).toContainText(form.formName, { timeout: 60_000 });
+    await expect(banner).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: `${form.formName} visual novel scene` })).toHaveCount(0);
     await expect(token.locator(`img[src*="${form.sprite}"]`).first()).toBeVisible();
     expect(errors).toEqual([]);

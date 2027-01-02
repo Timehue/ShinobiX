@@ -495,6 +495,10 @@ for (const [mode, game, screen] of [['pet', 'Pet battle', 'sectorPet'], ['card',
         await page.locator('.stronghold-war-banner').getByRole('button', { name: 'Attack garrison', exact: true }).click();
         const response = await launch;
         expect(response.status(), await response.text()).toBe(200);
+        if (mode === 'pet') {
+            expect(response.request().postDataJSON()).not.toHaveProperty('petId');
+            expect((await response.json()).session.p1.pet.id).toBe(attacker.petId);
+        }
         await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', screen);
         if (mode === 'card') {
             await expect(page.locator('main.chronicle-shell--duel-active')).toBeVisible({ timeout: 45_000 });

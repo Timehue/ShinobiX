@@ -46,6 +46,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             : callerContribution?.active ? 'Your event reward was already claimed.' : 'Contribution recorded. Make a meaningful combat or support action in a future team to qualify for the event reward.';
         const response: Record<string, unknown> = {
             settled: true,
+            runId,
             eventId,
             matchId,
             ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),

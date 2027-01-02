@@ -140,10 +140,10 @@ test('Three-quarter bridges keep both feet on the approach when returning throug
     }
 });
 
-test('Three-quarter short phones keep patrol timing, at-risk loot and all five controls in reach after rotation', async ({ page }, info) => {
-    test.setTimeout(120_000);
-    for (const [query, scene] of [['intake', 'prison'], ['depth=6', 'reliquary'], ['depth=11', 'ossuary'],
-        ['depth=16', 'abyss'], ['rift=gate-heir&depth=3', 'rift']] as const) {
+for (const [query, scene] of [['intake', 'prison'], ['depth=6', 'reliquary'], ['depth=11', 'ossuary'],
+    ['depth=16', 'abyss'], ['rift=gate-heir&depth=3', 'rift']] as const) {
+    test('Three-quarter short phones keep patrol timing, at-risk loot and all five controls in reach after rotation · ' + scene, async ({ page }, info) => {
+        test.setTimeout(120_000);
         await page.setViewportSize({ width: 390, height: 844 });
         const room = await visit(page, query + '&risk', scene);
         const watch = page.locator('.hg-watch details');
@@ -181,8 +181,8 @@ test('Three-quarter short phones keep patrol timing, at-risk loot and all five c
         await watch.locator('summary').click();
         await page.locator('.hg-sidepanel > summary').click();
         await expect(page.locator('.hg-expedition-journal')).toBeVisible();
-    }
-});
+    });
+}
 
 test('Three-quarter stronghold follows a step, preserves fog on overview and respects the Anbu window', async ({ page }, info) => {
     test.setTimeout(150_000);
@@ -1161,4 +1161,20 @@ test('Three-quarter missing animation sheets leave familiar artwork and live con
     }
     await vault.click();
     await expect(page.locator('body')).toHaveAttribute('data-challenge', 'true');
+});
+
+test('Three-quarter a rejected step stops the route and a second tap can walk normally', async ({ page }) => {
+    const room = await visit(page, 'intake&denyStep', 'prison');
+    const here = room.locator('.hg-cell[aria-current="location"]');
+    const start = await here.getAttribute('aria-colindex');
+    expect(start).not.toBeNull();
+    const end = room.getByRole('gridcell', { name: /floor, row 18, column 17,/ });
+    await end.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-denied-step', 'true');
+    await expect(room.locator('.hg-dest')).toHaveCount(0);
+    await expect(here).toHaveAttribute('aria-colindex', start!);
+    await end.press('Enter');
+    await expect(here).toHaveAttribute('aria-rowindex', '18');
+    await expect(here).toHaveAttribute('aria-colindex', '17');
+    await expect(room.locator('.hg-dest')).toHaveCount(0);
 });

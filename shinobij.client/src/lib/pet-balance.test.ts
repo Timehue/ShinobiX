@@ -10,6 +10,9 @@ import {
     applyAuthoredPetJutsus,
     capPetStats,
     gainPetXp,
+    collectPetTraining,
+    petTrainingGains,
+    petTrainingPreview,
     normalizePetGrowth,
     scaleWandererPetOpponent,
     PET_CORE_GROWTH_PER_LEVEL,
@@ -311,6 +314,42 @@ test("authored merge is idempotent", () => {
 const stdPet = (over: Partial<Pet> = {}): Pet => ({ ...byRarity("standard")[0], level: 1, xp: 0, maxLevel: 100, ...over });
 // XP needed to climb `n` levels from level 1 (petXpNeeded = max(100, level*100)).
 const xpForLevels = (n: number) => Array.from({ length: n }, (_, i) => Math.max(100, (i + 1) * 100)).reduce((a, b) => a + b, 0);
+
+test("the Pet Yard estimates upgraded sessions and rounds before applying morale", () => {
+    const pet = stdPet({ trait: "Lucky", happiness: 100 });
+    for (const [durationMs, xp] of [[900_000, 35], [3_600_000, 126], [14_400_000, 460], [28_800_000, 874]]) {
+        assert.ok(petTrainingPreview(pet, "bond", durationMs).startsWith(`+${xp} XP`));
+    }
+    assert.match(petTrainingPreview(pet, "bond", 900_000, 0, 1.1), /^\+39 XP/);
+    const loyal = { ...pet, trait: "Loyal" as const };
+    // Pet Den 50, Pet Yard 50 and three ranks of Mentor, as in the handler test.
+    const bonus = 15 + 12.5 + 18;
+    assert.match(petTrainingPreview(loyal, "bond", 14_400_000, bonus), /^\+1004 XP/);
+    assert.match(petTrainingPreview(loyal, "bond", 14_400_000, bonus, 0.95), /^\+954 XP/);
+    assert.match(petTrainingPreview({ ...pet, level: 100 }, "bond", 900_000), /^Maxed/);
+});
+
+test("a bond session keeps its sealed XP, settles missed days once and never collects early", t => {
+    const now = Date.UTC(2026, 11, 20, 12);
+    t.mock.timers.enable({ apis: ["Date"], now });
+    const day = Math.floor(now / 86_400_000);
+    const pet = stdPet({ level: 20, happiness: 95, happinessDay: day - 2, happinessPets: 2,
+        training: { type: "bond", endsAt: now + 1, durationMs: 900_000, sealedXp: 123 } });
+    assert.equal(collectPetTraining(pet), pet);
+    t.mock.timers.tick(1);
+    assert.equal(petTrainingGains(pet, 25, 1.1).xp, 123);
+    const result = collectPetTraining(pet, 1.1);
+    assert.equal(result.xp, 123);
+    assert.equal(result.training, undefined);
+    assert.equal(result.happiness, 80);
+    assert.equal(result.happinessDay, day);
+    assert.equal(result.happinessPets, 0);
+    assert.equal(collectPetTraining(result), result);
+    assert.equal(pet.happiness, 95);
+    const full = collectPetTraining({ ...pet, happinessDay: day, happiness: 99 });
+    assert.equal(full.happiness, 100);
+    assert.equal(full.happinessPets, 2);
+});
 
 test("capPetStats no longer ceilings HP/ATK/DEF/SPD but still caps jutsu power", () => {
     const huge = capPetStats(stdPet({

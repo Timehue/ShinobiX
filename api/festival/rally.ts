@@ -52,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return { ok: true, character: prepareChampionship(character, player, body.petId, now), value: { paid: 0 } };
             }
             if (body.action === 'begin') {
-                const next = beginChampionshipRace(character, body.runId, now);
+                const next = beginChampionshipRace(character, body.runId, now, body.raceIndex);
                 return { ok: true, character: next, value: { paid: 0 }, write: next !== character };
             }
             if (body.action === 'withdraw') {

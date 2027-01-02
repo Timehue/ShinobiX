@@ -1,5 +1,5 @@
 /*
- * Balance ratchet for the LIVE pet-arena role matrix (runPetArenaBattle), per
+ * Compatibility checks for the retired pet-arena role matrix (runPetArenaBattle), per
  * docs/balance-ci-gates-plan.md. Turns the print-only `pet-role-balance.ts`
  * harness into a hard CI assertion: if a commit makes a role dominate the field
  * or a matchup an auto-win, `npm test` fails — exactly how App.size.test.ts

@@ -8,7 +8,10 @@ import type { SavedBloodline, Jutsu, GameItem } from "../types/combat";
 import type { TileCard } from "../data/tile-cards";
 import { lazyWithRetry, retryDynamicImport } from "../lib/lazyWithRetry";
 import {
+    DeferredAmbushReward,
     recoverPendingWorldOutcome,
+    takeAmbushResult,
+    watchAmbushRecovery,
     resumeGenericAiFight,
     resumeWorldAiFight,
     startAiFight,
@@ -57,6 +60,7 @@ type ActiveFight = {
     originatingPlayerName: string;
     requestId: number;
     worldContext?: AiFightStart["worldContext"];
+    presentationAt?: number;
     notice?: string;
 };
 
@@ -290,6 +294,7 @@ export function AiFightHost({
         if (startingRef.current) return; // The accepted start releases or adopts this claim when it settles.
         startingRef.current = true;
         const requestId = ++startRequestIdRef.current;
+        const recoveredElsewhere = watchAmbushRecovery(originatingPlayerName);
         void resumeWorldAiFight(originatingPlayerName)
             .then(async (started) => {
                 if (!requestIsCurrent(originatingPlayerKey, requestId)) return;
@@ -342,10 +347,19 @@ export function AiFightHost({
                     return;
                 }
                 if ("pendingWorldOutcome" in started) {
+                    if (recoveredElsewhere(started.pendingWorldOutcome)) {
+                        setStartFailure(null);
+                        return;
+                    }
+                    const pending = rt.readPendingWorldFight();
                     const recovered = await recoverPendingWorldOutcome(originatingPlayerName, started.pendingWorldOutcome);
                     if (!requestIsCurrent(originatingPlayerKey, requestId)) return;
-                    rt.clearWandererFightPending(originatingPlayerName);
+                    const { sourceId, sector, chainId } = started.pendingWorldOutcome;
+                    if (pending) rt.clearWandererFightPending(originatingPlayerName, {
+                        kind: "wanderer-ambush", sourceId, sector, chainId, stage: 3, displayName: "",
+                    }, pending.at);
                     setStartFailure(null);
+                    if (!takeAmbushResult(recovered)) return;
                     latestOnSettled.current({
                         settled: true,
                         outcome: "win",
@@ -357,7 +371,9 @@ export function AiFightHost({
                         _saveVersion: recovered._saveVersion,
                         fetchMissionsCredited: [],
                     });
-                    window.setTimeout(() => alert("Your saved ambush reward has been recovered."), 40);
+                    window.setTimeout(() => {
+                        if (requestIsCurrent(originatingPlayerKey, requestId)) alert("Your saved ambush reward has been recovered.");
+                    }, 40);
                     return;
                 }
                 if (!started.worldContext) return;
@@ -365,7 +381,7 @@ export function AiFightHost({
                 const recoveredAvatar = rt.recoverWandererFightAvatar(originatingPlayerName, context);
                 const resumedRequest = requestForResumedWorldFight(started, recoveredAvatar);
                 if (!resumedRequest) return;
-                rt.ensureWandererFightPending(originatingPlayerName, context, resumedRequest.enemyAvatar);
+                const presentationAt = rt.ensureWandererFightPending(originatingPlayerName, context, resumedRequest.enemyAvatar);
                 setStartFailure(null);
                 activeRef.current = true;
                 setFight({
@@ -376,9 +392,10 @@ export function AiFightHost({
                     originatingPlayerName,
                     requestId,
                     worldContext: context,
+                    presentationAt,
                 });
             })
-            .catch(() => {
+            .catch((error) => {
                 // A transient resume/claim failure must not orphan the pointer
                 // until a full page reload. Retrying is idempotent at both APIs.
                 if (!requestIsCurrent(originatingPlayerKey, requestId)) return;
@@ -386,7 +403,7 @@ export function AiFightHost({
                 recoveryRetryTimerRef.current = window.setTimeout(() => {
                     recoveryRetryTimerRef.current = null;
                     setRecoveryAttempt((attempt) => attempt + 1);
-                }, 5_000);
+                }, error instanceof DeferredAmbushReward ? error.retryAfterMs : 5_000);
             })
             .finally(() => {
                 if (!requestIsCurrent(originatingPlayerKey, requestId)) return;
@@ -465,7 +482,9 @@ export function AiFightHost({
                     const sameRequestedEncounter = rt.sameAiFightIdentity(sealedRequest, request);
                     acknowledgeExploreFightStart(originatingPlayerName, started, sameRequestedEncounter ? request.worldExploreRequestId : undefined);
                     acknowledgeRaidFightStart(originatingPlayerName, started, sameRequestedEncounter ? request.raidToken : undefined);
-                    if (started.worldContext) rt.ensureWandererFightPending(originatingPlayerName, started.worldContext, sealedRequest.enemyAvatar);
+                    const presentationAt = started.worldContext
+                        ? rt.ensureWandererFightPending(originatingPlayerName, started.worldContext, sealedRequest.enemyAvatar)
+                        : undefined;
                     // Do not arm the one-fight gate until the response has a
                     // complete sealed identity. A malformed rolling-deploy
                     // response must leave Retry able to submit a fresh request.
@@ -477,7 +496,7 @@ export function AiFightHost({
                         session: started.session,
                         originatingPlayerName,
                         requestId,
-                        ...(started.worldContext ? { worldContext: started.worldContext } : {}),
+                        ...(started.worldContext ? { worldContext: started.worldContext, presentationAt } : {}),
                         ...(started.resumed ? { notice: rt.resumedEncounterNotice(sealedRequest, request) } : {}),
                     });
                 })
@@ -599,7 +618,15 @@ export function AiFightHost({
                 settledRef.current = true;
                 latestOnSettled.current(settled);
                 if (settled.worldContext && settled.outcome) {
-                    rt.stampWandererFightSettlement({ outcome: settled.outcome, terminalReason: settled.terminalReason, worldContext: settled.worldContext, character: settled.character, _saveVersion: settled._saveVersion });
+                    rt.stampWandererFightSettlement({
+                        playerName: originatingPlayerName,
+                        presentationAt: currentFight.presentationAt,
+                        outcome: settled.outcome,
+                        terminalReason: settled.terminalReason,
+                        worldContext: settled.worldContext,
+                        character: settled.character,
+                        _saveVersion: settled._saveVersion,
+                    });
                 }
                 currentFight.request.onResolved?.(settled);
             } else if (activePlayerKeyRef.current === originatingPlayerKey) {

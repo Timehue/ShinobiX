@@ -80,3 +80,54 @@ test('request fields cannot override a losing roll or the stored level gate', as
         assert.deepEqual((await character()).inventory, []);
     } finally { Math.random = random; }
 });
+
+test('two crates, one opening retried concurrently and again after a newer save consume one reward', async () => {
+    const crate = 'legendary-war-crate';
+    const requestId = 'retry-same-opening-01';
+    await kv.set('save:relic-winner', { _saveVersion: 1, character: {
+        ...await character(), inventory: [crate, crate],
+    } });
+    const [first, retry] = await Promise.all([open({ requestId }), open({ requestId })]);
+    assert.equal(first.status, 200);
+    assert.equal(retry.status, 200);
+    assert.equal(first.body._saveVersion, 2);
+    assert.equal(retry.body._saveVersion, 2);
+    assert.deepEqual(first.body.rewards, retry.body.rewards);
+    assert.deepEqual(first.body.character, retry.body.character);
+    const paid = await character();
+    assert.equal(paid.ryo, 600);
+    assert.equal((paid.inventory as string[]).filter(id => id === crate).length, 1);
+
+    await kv.set('save:relic-winner', { _saveVersion: 3, character: { ...paid, ryo: 525 } });
+    const later = await open({ requestId, ryo: 2000 });
+    assert.equal(later.status, 200);
+    assert.deepEqual(later.body.rewards, first.body.rewards);
+    assert.equal(later.body._saveVersion, 3);
+    assert.equal((later.body.character as { ryo: number }).ryo, 525);
+    assert.equal((await character()).ryo, 525);
+
+    const another = await open({ requestId: 'another-opening-02' });
+    assert.equal(another.status, 200);
+    assert.equal(another.body._saveVersion, 4);
+    assert.equal((await character()).ryo, 1025);
+    assert.ok(!((await character()).inventory as string[]).includes(crate));
+});
+
+test('an invalid supplied war crate ID cannot fall through to a legacy opening', async () => {
+    for (const requestId of [null, '', 'tiny', {}, 'x'.repeat(81)]) {
+        assert.equal((await open({ requestId })).status, 400);
+    }
+    assert.equal((await character()).ryo, 100);
+    assert.deepEqual((await character()).inventory, ['legendary-war-crate']);
+});
+
+test('an ID already spent on a different action cannot consume a war crate', async () => {
+    const requestId = 'opening-conflict-01';
+    const before = { ...await character(), serverSettlementReceipts: [
+        { requestId, fingerprint: 'other-action', value: {}, settledAt: 100 },
+    ] };
+    await kv.set('save:relic-winner', { _saveVersion: 1, character: before });
+    const reply = await open({ requestId });
+    assert.equal(reply.status, 409);
+    assert.deepEqual(await character(), before);
+});

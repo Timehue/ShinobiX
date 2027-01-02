@@ -1,9 +1,14 @@
+import { clearFreePlayTable, FREE_PLAY_TABLE_KEY, readFreePlayTable } from "../lib/free-play-table";
+import { hasPlayerSave } from "../lib/save-version";
 import { sharedAvatarFor } from "../lib/shared-avatar";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { clearSectorSelection, readSectorSelection } from "../lib/sector-selection";
 import { useClanWarBattleKey } from "../lib/use-clan-war-battle-key";
 import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
-import {clanWarReturnTarget,prepareClanWarReturn} from '../lib/clan-war-navigation';
+import {
+  CLAN_WAR_ROUTE, clanWarReturnTarget, clearClanWarRoute, prepareClanWarReturn, readClanWarRoute, readClanWarRouteText,
+} from '../lib/clan-war-navigation';
 import { getAllTileCards } from "../data/tile-cards";
 import {
   buildChronicleDeck,
@@ -15,6 +20,7 @@ import {
   acceptChronicleResponse,
   beginChronicleRequest,
   chronicleNextStateRefreshMs,
+  chronicleTableKind,
   createChronicleRequestOrder,
 } from "../lib/chronicle-pvp-refresh";
 import { chronicleDuelistAvatar } from "../lib/chronicle-duelist-art";
@@ -83,15 +89,15 @@ export interface CardClashDuelConfig {
 }
 
 const CLAN_WAR_DUEL_CONFIG: CardClashDuelConfig = {
-  stashKey: "clanWarChallenge.v1",
+  stashKey: CLAN_WAR_ROUTE,
   endpoint: "/api/clan/war/tilecards",
   title: "Clan War Chronicle Showdown",
   backScreen: "shinobiCouncil",
   backLabel: "Back to Council",
   emptyTitle: "No active clan-war showdown",
   emptyNote:
-    "The duel context was lost. Return to the Shinobi Council Hall.",
-  emptyBackLabel: "Back to Council Hall",
+    "Reopen your accepted challenge from Clan War.",
+  emptyBackLabel: "Return to Clan War",
   awaitingNote: "Waiting for the opposing clan's challenger to join.",
   forfeitConfirm:
     "Forfeit the showdown? Your clan takes the loss.",
@@ -101,14 +107,7 @@ const CLAN_WAR_DUEL_CONFIG: CardClashDuelConfig = {
       : "Clan-war damage was applied once by the server.",
 };
 
-export function CardClashDuelScreen({
-  character,
-  setScreen,
-  config,
-  sharedImages = {},
-  context,
-  onVersionedCharacter,
-}: {
+type DuelTableProps = {
   character: Character;
   setScreen: (screen: Screen) => void;
   config: CardClashDuelConfig;
@@ -116,7 +115,23 @@ export function CardClashDuelScreen({
   context?: Record<string, string>;
   /** Adopts the save the server hands back once a duel's Chronicle Points commit. */
   onVersionedCharacter?: (character: Character, saveVersion: number) => boolean;
-}) {
+};
+
+export function CardClashDuelScreen(props: DuelTableProps) {
+  // The host can stay mounted across players or tournament rounds. Each
+  // table owns its seat, in-flight commands and any open confirmation.
+  const key = JSON.stringify([props.character.name, props.config.endpoint, props.config.stashKey, props.context]);
+  return <DuelTable key={key} {...props} />;
+}
+
+function DuelTable({
+  character,
+  setScreen,
+  config,
+  sharedImages = {},
+  context,
+  onVersionedCharacter,
+}: DuelTableProps) {
   const [view, setView] = useState<ChronicleProjection | null>(null);
   const [waiting, setWaiting] = useState(true);
   const [error, setError] = useState("");
@@ -144,13 +159,25 @@ export function CardClashDuelScreen({
   const versionedRef = useRef(onVersionedCharacter);
   useEffect(() => { versionedRef.current = onVersionedCharacter; }, [onVersionedCharacter]);
   const pointsRetries = useRef(0);
-  const waitEnded = Boolean(!view && waitingInfo && config.waitingEnded?.(waitingInfo));
+  const { waitingEnded } = config;
+  const waitEnded = Boolean(!view && waitingInfo && waitingEnded?.(waitingInfo));
   const seatJoinInFlight = useRef(false);
   const joined = useRef(false);
+  const hasBoard = useRef(false);
   const [joinFailed, setJoinFailed] = useState(false);
   const actionInFlight = useRef(false);
   const requestOrder = useRef(createChronicleRequestOrder());
   const stateRequestController = useRef<AbortController | null>(null);
+  const seated = useRef(false);
+  const confirmation = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    seated.current = true;
+    return () => {
+      seated.current = false;
+      confirmation.current?.abort();
+      stateRequestController.current?.abort();
+    };
+  }, []);
   const cardsById = useMemo(
     () => displayCardsById(getAllTileCards([])),
     [],
@@ -163,20 +190,30 @@ export function CardClashDuelScreen({
       ),
     [character.cardClashDeck, character.tileCards],
   );
-  const stash = useMemo(() => {
-    if (context) return context;
+  const selected = useMemo(() => {
+    if (context) return { data: context, raw: null };
+    if (config.stashKey === FREE_PLAY_TABLE_KEY) return readFreePlayTable(character.name);
     try {
-      const raw = sessionStorage.getItem(config.stashKey);
-      return raw ? (JSON.parse(raw) as Record<string, string>) : null;
+      if (config.stashKey === CLAN_WAR_ROUTE) {
+        const raw = readClanWarRouteText();
+        const { warId, challengeId } = readClanWarRoute(raw);
+        return warId && challengeId ? { raw, data: { warId, challengeId } } : null;
+      }
+      const raw = config.stashKey === "sectorWarCard.v1"
+        ? readSectorSelection(config.stashKey) : sessionStorage.getItem(config.stashKey);
+      const data = raw ? JSON.parse(raw) : null;
+      return data && typeof data === "object" && !Array.isArray(data)
+        ? { raw, data: data as Record<string, string> } : null;
     } catch {
       return null;
     }
-  }, [config.stashKey, context]);
+  }, [config.stashKey, context, character.name]);
+  const stash = selected?.data;
 
   const post = useCallback(
     async (action: string, extra: Record<string, unknown> = {}) => {
-      if (!stash) return null;
-      if (action === "state" && actionInFlight.current) return null;
+      if (!seated.current || !stash) return null;
+      if (action === "state" && (actionInFlight.current || seatJoinInFlight.current)) return null;
       const requestId = beginChronicleRequest(requestOrder.current);
       let stateController: AbortController | null = null;
       if (action === "state") {
@@ -191,23 +228,36 @@ export function CardClashDuelScreen({
         const response = await fetch(config.endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, ...stash, ...extra }),
+          body: JSON.stringify({ ...stash, ...extra, action }),
           signal: stateController
             ? AbortSignal.any([stateController.signal, AbortSignal.timeout(12_000)])
             : AbortSignal.timeout(12_000),
         });
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok)
+        const body = await response.json().catch(() => null);
+        if (!seated.current || stateController?.signal.aborted) return null;
+        const table = chronicleTableKind(body?.session);
+        const closed = table === "ended" && waitingEnded?.(body.session);
+        if (!response.ok && !(response.status === 409 && closed))
           throw new Error(
-            body.error ?? `Showdown request failed (${response.status}).`,
+            typeof body?.error === "string" ? body.error : `Showdown request failed (${response.status}).`,
           );
-        if (!acceptChronicleResponse(requestOrder.current, requestId))
-          return body;
+        if ("matchId" in stash && body?.session?.matchId !== undefined && body.session.matchId !== stash.matchId)
+          throw new Error("The reply belongs to another showdown. Retry this table.");
+        if (!closed && (body?.ok === false || !table || table === "ended" || (table === "waiting" && hasBoard.current))) {
+          throw new Error("The showdown could not be confirmed. Retry this table.");
+        }
+        if (action === "forfeit" && !closed && body.session.status !== "complete")
+          throw new Error("The table is still live. Retry leaving to forfeit.");
+        if (!acceptChronicleResponse(requestOrder.current, requestId)) return null;
+        if (closed || body.session.status === "complete") confirmation.current?.abort();
         setError("");
-        if (body.session?.rulesVersion && body.session?.p1) {
+        if (table === "board") {
+          hasBoard.current = true;
+          setJoinFailed(false);
           setView(body.session as ChronicleProjection);
           setWaiting(false);
         } else {
+          if (closed) setView(null);
           setWaiting(true);
           if (config.waitingNote) setWaitingInfo((body.session ?? null) as CardDuelWaiting | null);
         }
@@ -217,11 +267,11 @@ export function CardClashDuelScreen({
         if (points) setChroniclePoints(points);
         // A finished duel's reply carries the duelist's save once, after their
         // Chronicle Points commit, so the new balance shows everywhere.
-        if (body.character && typeof body.character === "object" && Number.isSafeInteger(body._saveVersion))
-          versionedRef.current?.(body.character as Character, Number(body._saveVersion));
+        if (hasPlayerSave(body, character.name))
+          versionedRef.current?.(body.character as Character, body._saveVersion);
         return body;
       } catch (reason) {
-        if (stateController?.signal.aborted) return null;
+        if (!seated.current || stateController?.signal.aborted) return null;
         if (acceptChronicleResponse(requestOrder.current, requestId))
           setError(
             reason instanceof Error
@@ -234,20 +284,33 @@ export function CardClashDuelScreen({
           stateRequestController.current = null;
       }
     },
-    [config.endpoint, config.waitingNote, config.joinWhenSeatOpens, stash],
+    [config.endpoint, config.waitingNote, waitingEnded, config.joinWhenSeatOpens, stash, character.name],
   );
 
-  useEffect(
-    () => () => {
-      stateRequestController.current?.abort();
-    },
-    [],
-  );
+  async function confirmForfeit(message: string, unconfirmed = false) {
+    if (!seated.current || confirmation.current || actionInFlight.current) return false;
+    const prompt = new AbortController();
+    confirmation.current = prompt;
+    try {
+      const accepted = await gameConfirm(message, {
+        signal: prompt.signal,
+        danger: true,
+        ...(unconfirmed ? { title: "Forfeit unconfirmed", confirmLabel: "Leave anyway", cancelLabel: "Stay" } : {}),
+      });
+      return accepted && !prompt.signal.aborted && !actionInFlight.current;
+    } finally {
+      confirmation.current = null;
+    }
+  }
 
   useEffect(() => {
     if (!stash || joined.current) return;
     joined.current = true;
-    void post("join", { deck }).catch(() => setJoinFailed(true));
+    // A poll cannot confirm the submitted deck. Let the initial admission
+    // finish before a newer state request can supersede its reply.
+    seatJoinInFlight.current = true;
+    void post("join", { deck }).catch(() => setJoinFailed(true))
+      .finally(() => { seatJoinInFlight.current = false; });
   }, [deck, post, stash]);
 
   async function retryJoin() {
@@ -314,19 +377,27 @@ export function CardClashDuelScreen({
   }, [busy, pageVisible, pollNonce, post, stash, view, waiting, waitEnded, chroniclePoints]);
 
   useEffect(() => {
+    if (!selected?.raw) return;
+    if (config.stashKey === FREE_PLAY_TABLE_KEY) {
+      if (view?.status === "complete" || waitEnded) clearFreePlayTable(character.name, selected.raw);
+      return;
+    }
     if (view?.status !== "complete") return;
+    // Finishing a retained table must not clear the next match's bookmark.
+    if (config.stashKey === CLAN_WAR_ROUTE) return clearClanWarRoute(selected.raw);
+    if (config.stashKey === "sectorWarCard.v1") return clearSectorSelection(config.stashKey, selected.raw);
     try {
-      sessionStorage.removeItem(config.stashKey);
+      if (sessionStorage.getItem(config.stashKey) === selected.raw) sessionStorage.removeItem(config.stashKey);
     } catch {
       /* storage disabled */
     }
-  }, [config.stashKey, view?.status]);
+  }, [config.stashKey, selected, view?.status, character.name, waitEnded]);
 
   async function action(intent: ChronicleActionIntent) {
     if (actionInFlight.current) return;
     if (
       intent.action === "forfeit" &&
-      !(await gameConfirm(config.forfeitConfirm))
+      !(await confirmForfeit(config.forfeitConfirm))
     )
       return;
     actionInFlight.current = true;
@@ -348,26 +419,35 @@ export function CardClashDuelScreen({
   // too, the match expired two hours later with no result for either side —
   // a loss the leaver never took and a win the stayer never got.
   async function leaveTable() {
+    if (actionInFlight.current) return;
     if (view?.status === "active") {
       const consequence = config.forfeitConfirm.split("? ").slice(1).join("? ");
-      if (!(await gameConfirm(`Leave the table? Leaving a live match forfeits it. ${consequence}`.trim())))
+      if (!(await confirmForfeit(`Leave the table? Leaving a live match forfeits it. ${consequence}`.trim())))
         return;
+      if (actionInFlight.current) return;
       actionInFlight.current = true;
       setBusy(true);
+      let failed = false;
       try {
-        await post("forfeit");
+        if (!await post("forfeit")) return;
       } catch {
-        // The turn clock still finishes a match whose forfeit did not land.
+        failed = true;
       } finally {
         actionInFlight.current = false;
         setBusy(false);
       }
+      // A missing or expired table might never answer. Let the player
+      // choose to leave without reporting a result the server did not send.
+      if (failed && !await confirmForfeit(
+        "The server did not confirm your forfeit. The match may still be live and your turn clock may run out. Stay to retry or leave this screen anyway.",
+        true,
+      )) return;
     } else if (config.cancelOnLeave && !view && !waitEnded) {
       // Best-effort: an unanswered open duel goes void on its own clock, so
       // Back never waits on a slow server for it.
       void post("cancel").catch(() => undefined);
     }
-    setScreen(config.backScreen);
+    if (seated.current) setScreen(config.backScreen);
   }
 
   if (!stash)
@@ -476,12 +556,15 @@ export function ClanWarTileCardDuel({
   onVersionedCharacter?: (character: Character, saveVersion: number) => boolean;
 }) {
   const battleKey = useClanWarBattleKey();
+  // The finished table outlives its bookmark. Keep its origin until exit.
+  const origin = useMemo(() => battleKey ? readClanWarRoute() : {}, [battleKey]);
+  const back = clanWarReturnTarget(origin);
   return (
     <CardClashDuelScreen
       key={battleKey}
       character={character}
-      setScreen={screen=>setScreen(screen===clanWarReturnTarget()?prepareClanWarReturn():screen)}
-      config={{...CLAN_WAR_DUEL_CONFIG,backScreen:clanWarReturnTarget(),backLabel:'Return to Clan War',
+      setScreen={screen => setScreen(screen === back ? prepareClanWarReturn(origin) : screen)}
+      config={{...CLAN_WAR_DUEL_CONFIG,backScreen:back,backLabel:'Return to Clan War',
           doneNote:(_won,draw)=>draw?'The server recorded a draw.':'The server recorded this clan-war result.'}}
       sharedImages={sharedImages}
       onVersionedCharacter={onVersionedCharacter}

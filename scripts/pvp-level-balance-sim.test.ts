@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { bloodlinePoints, pointBudgetForRank } from '../api/_jutsu-points.js';
+import { applyJutsu } from '../api/pvp/move.js';
 import { LOADOUT_CAP_BASE, LOADOUT_CAP_SUB } from '../api/_entitlements.js';
 import { earnedForLevel, maxHpForLevel, STAT_KEYS } from '../api/_xp-engine.js';
 import { jutsuLevelCapForLevel, statCapForLevel } from '../api/combat-core/formulas.js';
@@ -19,6 +20,7 @@ import {
     makeBuild,
     makeCompetitiveTemplateRoster,
     makeLevelRoster,
+    recordTagResolution,
     runEntitlementComparison,
     runRankIsolationControl,
     scoredRate,
@@ -320,6 +322,47 @@ describe('level-aware PvP balance harness integrity', () => {
         assert.equal(reflectOpen.kind === 'jutsu' ? reflectOpen.jutsu.id : '', reflective.id);
         const reflectBlocked = select(support, [plainGuardHit, reflective], [active('Buff Prevent', 'negative')]);
         assert.equal(reflectBlocked.kind === 'jutsu' ? reflectBlocked.jutsu.id : '', plainGuardHit.id);
+    });
+
+    it('counts live damage modifiers and protective casts without crediting the attacks they block', () => {
+        const caster = makeBuild(50, 'Prevention', 'A Rank');
+        const target = makeBuild(50, 'Burst', 'B Rank');
+        const state = { tagAttempts: {}, tagApplied: {} as Record<string, number>, tagBlockedOrEmpty: {} as Record<string, number> };
+        const cast = (names: string[], protectedTarget = false) => {
+            const tags = names.map(name => ({ name, percent: 20 }));
+            const opponent = protectedTarget
+                ? { ...target.fighter, statuses: [active('Debuff Prevent', 'positive'), active('Stun Prevent', 'positive')] }
+                : target.fighter;
+            const jutsu = { ...caster.jutsu[0]!, effectPower: 0, tags };
+            const { lines } = applyJutsu(caster.fighter, opponent, jutsu as Parameters<typeof applyJutsu>[2]);
+            recordTagResolution(state, tags, lines);
+        };
+        const effects = ['Increase Damage Given', 'Decrease Damage Given', 'Increase Damage Taken', 'Decrease Damage Taken',
+            'Debuff Prevent', 'Stun Prevent', 'Barrier'];
+        for (const name of effects) cast([name]);
+        assert.deepEqual(state.tagApplied, Object.fromEntries(effects.map(name => [name, 1])));
+        cast(['Increase Damage Given', 'Increase Damage Given']);
+        assert.equal(state.tagApplied['Increase Damage Given'], 3);
+        cast(['Stun', 'Increase Damage Taken'], true);
+        assert.deepEqual(state.tagBlockedOrEmpty, { Stun: 1, 'Increase Damage Taken': 1 });
+        assert.equal(state.tagApplied['Increase Damage Taken'], 1);
+    });
+
+    it('keeps capped effects, empty steals, blocked copies and existing recoil out of successful casts', () => {
+        const state = { tagAttempts: {}, tagApplied: {}, tagBlockedOrEmpty: {} };
+        const cases = [
+            ['Heal', 'Heal: Sora restores 0 HP.'],
+            ['Siphon', 'Siphon: Sora heals 0 HP.'],
+            ['Shield', "Shield: Sora's shield is already at its cap."],
+            ['Push', 'Push: Sora is pushed 0 tile(s).'],
+            ['Barrier', 'Barrier: no room to place a wall.'],
+            ['Copy', "Copy: Sora's Buff Prevent blocks the copied buffs."],
+            ['Mirror', 'Mirror: Sora copies no debuffs onto Kai.'],
+            ['Recoil', 'Recoil: Sora takes 45 recoil damage from their own attack.'],
+        ] as const;
+        for (const [name, line] of cases) recordTagResolution(state, [{ name, percent: 20 }], [line]);
+        assert.deepEqual(state.tagApplied, {});
+        assert.deepEqual(state.tagBlockedOrEmpty, Object.fromEntries(cases.map(([name]) => [name, 1])));
     });
 
     it('conserves attempted tag telemetry into applied or blocked/no-target outcomes', () => {

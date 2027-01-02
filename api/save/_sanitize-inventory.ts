@@ -1,7 +1,7 @@
 import { INVENTORY_CAP as BASE_INVENTORY_CAP } from '../_inventory-capacity.js';
 import { preserveOwnedItems } from './_entitlement-guard.js';
 import { countEquippedItems } from '../_equipment-ownership.js';
-import { ITEM_STACK_KEY_CAP, ITEM_STACK_MAX, foldStackedMaterials } from '../../shared/stacked-materials.js';
+import { ITEM_STACK_KEY_CAP, ITEM_STACK_MAX, foldStackedMaterials, heldUnits, wholeStackCount } from '../../shared/stacked-materials.js';
 
 /**
  * Fold `inventory[]` copies of hunt materials and the Weekly Boss Core into
@@ -51,22 +51,17 @@ export function sanitizeInventory(char: Record<string, unknown>, exChar: Record<
             if (!s || typeof s !== 'object') continue;
             const itemId = String((s as Record<string, unknown>).itemId ?? '');
             if (!itemId) continue;
-            const n = Math.max(0, Math.floor(Number((s as Record<string, unknown>).count ?? 0)));
+            const n = wholeStackCount((s as Record<string, unknown>).count);
             if (n <= 0) continue;
             counts.set(itemId, Math.min(ITEM_STACK_MAX, (counts.get(itemId) ?? 0) + n));
         }
-        // Hollow Gate Keys are forged/crafted client-side (Key Forge 80 shards, or
-        // the Crafter recipe). Cap the per-save GAIN so a forged save can't mint a
-        // huge stack with no shard/material spend (a legit full run yields ~3). The
-        // 'hollow-gate-key' literal mirrors HOLLOW_GATE_KEY_ID in
-        // shinobij.client/src/constants/game.ts.
+        // Keep the legacy gain limit relative to every owned copy, including
+        // split rows and loose keys. The ownership check below still caps the
+        // incoming total at the saved entitlement.
         const HG_KEY_ID = 'hollow-gate-key';
         const HG_KEY_PER_SAVE_GAIN = 10;
         if (counts.has(HG_KEY_ID)) {
-            const exKeys = Array.isArray(exChar.itemStacks)
-                ? Math.max(0, Number((exChar.itemStacks as Array<Record<string, unknown>>)
-                    .find(s => s?.itemId === HG_KEY_ID)?.count ?? 0))
-                : 0;
+            const exKeys = heldUnits(exChar, HG_KEY_ID);
             counts.set(HG_KEY_ID, Math.min(counts.get(HG_KEY_ID)!, exKeys + HG_KEY_PER_SAVE_GAIN));
         }
         char.itemStacks = [...counts.entries()]

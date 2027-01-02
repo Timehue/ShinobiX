@@ -57,6 +57,11 @@ test('the staircase names what is safe, what is at risk and what the next floor 
     assert.match(stakes, /A boss guards Floor 10\./);
     assert.match(stakes, /First arrival pays 10 Fate Shards and 150 Hollow Shards/);
     assert.match(stakes, /Iron Hide/);
+    assert.doesNotMatch(stakes, /\bXP\b/);
+    const partial = hollowGateStairStakes({ ...character, ryo: 100, hollowShards: 10, auraDust: 13, auraStones: 4,
+        boneCharms: 5, honorSeals: 2, fateShards: 1 }, run, 10, 10);
+    for (const loss of ['7 Aura Dust', '2 Aura Stones', '3 Bone Charms', '1 Honor Seal', '1 Fate Shard']) assert.ok(partial.includes(loss), loss);
+    assert.doesNotMatch(partial, /none of this run/);
     const claimed = hollowGateStairStakes({ ...character, hollowGateDepthMilestones: [10] } as Character, run, 10, 10);
     assert.doesNotMatch(claimed, /First arrival/);
 });

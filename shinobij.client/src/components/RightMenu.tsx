@@ -86,6 +86,7 @@ export const RightMenu = memo(function RightMenu({
             className={`right-menu-panel ${menuOpen ? "open" : "closed"}`}
         >
             <NotificationBar
+                characterName={characterName}
                 navigate={guardedNavigate}
                 screen={screen}
                 clan={characterClan}

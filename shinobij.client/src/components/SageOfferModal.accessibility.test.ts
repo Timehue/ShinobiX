@@ -13,7 +13,10 @@ test("a legal single Sage offer is selected and uses separate native controls", 
     assert.match(source, /Accept this path/);
     assert.match(source, /mountedRef\.current = true;[\s\S]*?requestRef\.current \+= 1;[\s\S]*?window\.clearTimeout\(departureTimerRef\.current\)/);
     assert.match(source, /if \(!mountedRef\.current \|\| request !== requestRef\.current\) return;/);
-    assert.match(source, /scheduleDeparture\(\(\) => \{ \(onDismissed \?\? onDeclined\)\(\); onClose\(\); \}\)/);
+    assert.match(source, /function retire\([\s\S]*?setRetired\(true\)[\s\S]*?if \(mountedRef\.current\) \{ \(onDismissed \?\? onDeclined\)\(\); onClose\(\); \}/);
+    assert.match(source, /confirmation\.current\?\.abort\(\)/);
+    assert.match(source, /signal: confirmation\.current\.signal/);
+    assert.equal(source.match(/disabled=\{busy \|\| retired \|\| !actionsAllowed\}/g)?.length, 2);
     assert.doesNotMatch(source, /setTimeout\(\(\) => \{ \(onDismissed/);
     assert.match(source, /\{note && \([\s\S]*?<p role="alert" aria-live="assertive" aria-atomic="true"/);
 });

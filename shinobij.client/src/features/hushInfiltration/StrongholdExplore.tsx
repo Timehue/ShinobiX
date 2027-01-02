@@ -622,6 +622,11 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
             {intelOpen && <StrongholdDialog title="Dungeon intel" onClose={() => setIntelOpen(false)}><aside className="stronghold-sidebar">
             {state && !refreshing && siege?.attacker === character.village && <FieldOrders visit={state.visit} room={roomId}
                 busy={intelPending || threat >= 100 || !!state.patrol} act={input => void sendOrder(input)} />}
+            <div>
+                <h3>Patrols</h3>
+                <p>Each step adds {STRONGHOLD_THREAT_PER_STEP}% threat. At 100%, you fight with your current HP, chakra and stamina. A loss sends you back to the entrance and cancels any active field order.</p>
+                <p>Before you set out, recover your strength, check your armor and equip your best-trained techniques.</p>
+            </div>
             <div className="stronghold-intel"><h3><GameArtIcon kind="map" size={26} />Stronghold map</h3>
                     <svg className="stronghold-minimap" viewBox={`0 0 ${base.width} ${base.height}`} role="img" aria-label={`${discovered.size} of ${rooms.length} chambers discovered. Only explored ground is drawn. Your position is white${goalMarked ? `; the ${obsidian ? 'Blood Altar' : 'vault'} is gold` : ''}.`}>
                         {/* Explored-only: unexplored passages are never drawn, and the goal
@@ -642,7 +647,7 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
                         : <><p>A sealed patrol ledger rests here. Inspect it for route intel. Patrol pressure stays the same.</p>
                             <button disabled={intelPending || !!pending || threat >= 100 || !!state?.patrol} onClick={() => void claimIntel()}>{intelPending ? 'Reading…' : 'Inspect patrol ledger'}</button></>}
                 </div>}
-                <p className="stronghold-hint">Each step adds 4% threat. Defeat the patrol to keep exploring. {obsidian ? 'Rival shinobi gather at the Blood Altar somewhere below. PvP wins anywhere inside earn more than Death’s Gate’s rewards. Patrols do not earn this bonus. Normal reward limits apply.' : 'The Anbu guards the vault somewhere in these halls. Your map records only the ground you have explored.'}</p>
+                <p className="stronghold-hint">{obsidian ? 'Rival shinobi gather at the Blood Altar somewhere below. PvP wins anywhere inside earn more than Death’s Gate’s rewards. Patrols do not earn this bonus. Normal reward limits apply.' : 'The Anbu guards the vault somewhere in these halls. Your map records only the ground you have explored.'}</p>
                 <p className="stronghold-hint underground-field-note">Sector {sector} · Shared dungeon<br />Your sector, village allegiance and active war follow you inside. Rival battles use this sector’s combat rules. {obsidian ? 'Patrols keep their normal rewards.' : 'Patrols and the Anbu keep their own rewards and event credit.'}</p>
             </aside></StrongholdDialog>}
         </div>

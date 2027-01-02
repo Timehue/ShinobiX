@@ -50,7 +50,7 @@ export const CLAN_MISSION_REWARDS: Partial<Record<ClanMissionKey, ClanMissionRew
 };
 
 export function isClanMissionKey(v: unknown): v is ClanMissionKey {
-    return typeof v === 'string' && v in CLAN_MISSION_TARGETS;
+    return typeof v === 'string' && Object.hasOwn(CLAN_MISSION_TARGETS, v);
 }
 
 type ClanRec = Record<string, unknown>;

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { expiredInvitation } from '../pvp/_challenge-authorization.js';
 import { endJourneyForWorldAction } from '../first-pact/_journey-presence.js';
 import { isAccountOnlyPresence } from '../../shared/account-presence.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
@@ -459,7 +460,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ...(stored.worldPosition ? { worldPosition: stored.worldPosition, movementSequence: stored.movementSeq ?? 0 } : {}),
             traveling: (stored.travelingUntil ?? 0) > now,
             pendingAttacker,
-            pendingChallenges: pendingChallenges ?? [],
+            pendingChallenges: Array.isArray(pendingChallenges) ? pendingChallenges.filter(item => !expiredInvitation(item)) : [],
             pendingHeal: healSignal && !healAcknowledged
                 ? {
                     // The healer's slug is stored; the toast shows it capitalized.

@@ -248,7 +248,9 @@ equipTest('a signed-in player equips a completed monthly model from Profile', as
 });
 
 test('a returning player sees which monthly model request used their creation', async ({ page, context, request }, info) => {
-    test.skip(!process.env.SECTOR_MODEL_LIVE_RECEIPT || info.project.name !== 'chromium-desktop-live', 'Requires the isolated model account fixture.');
+    const outcomesOnly = process.env.SECTOR_MODEL_OUTCOME_QA === '1';
+    test.skip(!outcomesOnly && (!process.env.SECTOR_MODEL_LIVE_RECEIPT || info.project.name !== 'chromium-desktop-live'),
+        'Requires the isolated model account fixture.');
     const name = 'sectoroutcomeqa';
     const { headers } = await loginModelAccount(request, context, name, false, undefined, true);
     const library = '/api/avatar-model/models';

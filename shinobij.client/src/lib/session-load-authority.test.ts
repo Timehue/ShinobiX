@@ -106,7 +106,9 @@ describe("session-load response authority", () => {
             /const verdict = await verifyPlayerCredentials\(name, password, loginLoad\.isCurrent\);[\s\S]*?if \(!loginLoad\.isCurrent\(\) \|\| verdict\.status === "superseded"\) return;/,
             "the credential verdict must be discarded when a newer session load started",
         );
-        // Each of the three awaits that can outlive a newer login is guarded.
+        assert.match(login, /const loginLoad = beginSessionLoad[^;]+;\s*const currentAvailability = await settleAdmission[^;]+;\s*if \(!loginLoad\.isCurrent\(\)\) return;/);
+        assert.match(source, /continueRememberedPlayer\(name, enterWithToken, sessionLoadGenerationRef\)/);
+        // Each await that can outlive a newer login is guarded.
         // Asserted by shape rather than by counting, because the count moves
         // whenever an await is extracted — the guard is what must not move.
         assert.match(
@@ -145,7 +147,7 @@ describe("session-load response authority", () => {
 
     it("retires account creation before any post-await session mutation", () => {
         const create = source.slice(source.indexOf("async function createPlayerAccount"), source.indexOf("function applyServerSnapshot"));
-        assert.match(create, /const createLoad = beginSessionLoad\(sessionLoadGenerationRef, newCharacter\.name\)/);
+        assert.match(create, /const createLoad = beginSessionLoad\(sessionLoadGenerationRef, newCharacter\.name\);\s*const currentRegistration = await settleAdmission[^;]+;\s*if \(!createLoad\.isCurrent\(\)\) return;/);
         assert.ok((create.match(/if \(!createLoad\.isCurrent\(\)\) return;/g) ?? []).length >= 5);
         assert.ok(create.indexOf("if (!createLoad.isCurrent()) return;") < create.indexOf("setActivePlayer(newCharacter.name"));
         assert.match(create, /await pushSaveToServer[\s\S]*?if \(!createLoad\.isCurrent\(\)\) return;/);

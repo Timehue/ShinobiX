@@ -13,9 +13,12 @@
  * Extracted from App.tsx.
  */
 
+import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
+import { activeCarriedPets } from "./entitlements";
 import { serverNow } from "./server-clock";
 import {
+    applyPetHappinessGain,
     clampHappiness,
     petHappinessBudgetRemaining,
     settlePetHappinessState,
@@ -67,9 +70,18 @@ export function isPetOnExpedition(
     return Boolean(pet?.expedition && serverNow() < pet.expedition.endsAt);
 }
 
-// Returns a new pet with happiness bumped by `amount`, clamped to 100.
-export function increasePetHappiness(pet: Pet, amount = 10): Pet {
-    return { ...pet, happiness: Math.min(100, petHappiness(pet) + amount) };
+// Settle any missed days once before applying a training or item gain.
+export function increasePetHappiness(pet: Pet, amount = 10, now = serverNow()): Pet {
+    const { happiness, happinessDay, happinessPets } = applyPetHappinessGain(pet, amount, now);
+    return { ...pet, happiness, happinessDay, happinessPets };
+}
+
+export function activeBreedingParents(session: Character["petBreeding"], now = serverNow()) {
+    return session?.state === "breeding" && now < session.readyAt ? session.parentIds : undefined;
+}
+
+export function activeClientBreedingParentIds(character: Character, now = serverNow()): Set<string> {
+    return new Set(activeBreedingParents(character.petBreeding, now));
 }
 
 export type WarfrontPetBusyReason = "breeding" | "expedition";
@@ -91,6 +103,23 @@ export function colosseumPetBusyReason(
     if (breedingPetIds?.has(pet.id)) return "breeding";
     if (pet.expedition) return "expedition";
     return null;
+}
+
+export function colosseumBlocker(pet: Pet, breedingPetIds: ReadonlySet<string>, now = serverNow()): string | null {
+    switch (colosseumPetBusyReason(pet, breedingPetIds, now)) {
+        case "expedition":
+            return pet.expedition && now >= pet.expedition.endsAt ? "Expedition results unclaimed" : "On expedition";
+        case "breeding": return "Committed to the Shinobi Hatchery";
+        default: return null;
+    }
+}
+
+/** New shrine duels must use the active carried lead. A sealed team resumes independently. */
+export function hollowGateCompanion(character: Character, parents = activeClientBreedingParentIds(character)) {
+    const pet = activeCarriedPets<Pet>(character).find(p => p.id === character.activePetId);
+    if (!pet) return null;
+    const reason = colosseumBlocker(pet, parents) ?? (pet.unlockedForPve === true ? null : "Requires a PvE unlock");
+    return { pet, reason };
 }
 
 export function isPetAvailableForColosseum(

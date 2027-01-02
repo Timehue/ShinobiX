@@ -210,9 +210,9 @@ export function parseQuestbookSeal(raw: unknown): QuestbookSeal | null {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const value = raw as Record<string, unknown>;
     const id = typeof value.id === 'string' ? value.id : '';
-    const stage = Math.floor(Number(value.stage));
+    const stage = Number(value.stage);
     const baseline = Number(value.baseline);
-    if (!isQuestBookId(id) || !Number.isFinite(baseline) || !Number.isInteger(stage) || stage < 0) return null;
+    if (!isQuestBookId(id) || !Number.isFinite(baseline) || !Number.isInteger(stage) || stage < 0 || stage >= QUEST_BOOK[id].stages.length) return null;
     const seal: QuestbookSeal = { id, stage, baseline };
     const at = Number(value.at);
     if (Number.isSafeInteger(at) && at >= 0) seal.at = at;

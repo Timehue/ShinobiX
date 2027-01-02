@@ -4,16 +4,17 @@ import type { StoryContentVillage } from "./story-content-contract";
 type EpilogueResponse = { ok: boolean; status: number; json: () => Promise<unknown> };
 
 function validEpilogues(value: unknown): value is StoryEpilogueDef[] {
-    return Array.isArray(value) && value.every((entry: unknown) => {
+    return Array.isArray(value) && value.length > 0 && value.every((entry: unknown) => {
         const def = entry as Partial<StoryEpilogueDef> | null;
-        return !!def && typeof def === "object" && typeof def.lane === "string" && typeof def.title === "string"
+        return !!def && typeof def === "object" && typeof def.lane === "string" && !!def.lane.trim() && typeof def.title === "string"
             && (def.requireTrait === undefined || typeof def.requireTrait === "string")
             && (def.requireAnyTrait === undefined || (Array.isArray(def.requireAnyTrait) && def.requireAnyTrait.length > 0
                 && def.requireAnyTrait.every((trait: unknown) => typeof trait === "string" && trait.length > 0)))
             && Array.isArray(def.pages) && def.pages.length > 0 && def.pages.every((page: unknown) => {
                 const row = page as Partial<StoryEpilogueDef["pages"][number]> | null;
                 return !!row && typeof row.title === "string" && typeof row.scene === "string" && typeof row.speaker === "string"
-                    && Array.isArray(row.dialogue) && row.dialogue.every((line: unknown) => typeof line === "string");
+                    && Array.isArray(row.dialogue) && row.dialogue.length > 0
+                    && row.dialogue.every((line: unknown) => typeof line === "string" && !!line.trim());
             });
     });
 }

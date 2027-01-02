@@ -3,6 +3,7 @@
  * actual account. It is not a production build input. */
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense, useState } from "react";
+import { rememberPetLadderMode } from "./lib/pet-ladder-mode";
 import { PetLadder } from "./screens/PetLadder";
 const ArenaDistrictLobby = lazy(() => import("./features/arena/components/ArenaDistrictLobby").then((module) => ({ default: module.ArenaDistrictLobby })));
 import { rawPetPool } from "./data/pet-pool";
@@ -19,7 +20,7 @@ const pets = elements.map((element, index) => {
     return { ...template, id: `qa-${index}`, templateId: template.id, level: 30, xp: 0, maxLevel: 100, unlockedForPve: true } as Pet;
 });
 const character = { name: "Warfront QA", level: 30, pets } as Character;
-sessionStorage.setItem("petLadder.mode", "tactical");
+rememberPetLadderMode("tactical");
 const noop = () => undefined;
 function WarfrontLadderQa() {
     const [district, setDistrict] = useState(() => new URLSearchParams(window.location.search).get("district") === "1");
@@ -33,14 +34,14 @@ function WarfrontLadderQa() {
         </div>
         <output id="qa-pets" hidden>{JSON.stringify(pets)}</output>
         {district ? <Suspense fallback={<p>Loading district fixture…</p>}><ArenaDistrictLobby character={account} onVersionedCharacter={() => false} activeTab="petBattles" hasAvailablePet availablePetCount={4}
-            opponentClanData={null} clanWarOpponents={[]} incomingClanWarChallenges={[]} arenaTournament={null}
-            tournamentRemaining={0} matchRemaining={0} isAdminTournamentManager={false} tournamentFightActive={false} onTournamentFightStateChange={noop} playerRankedEnabled={false}
-            rankedQueueActive={false} rankedQueueSize={0} spectatorFights={[]} pendingSpectatorChallenges={[]}
-            onBack={noop} navigate={noop} onTabChange={noop} onChallengePlayer={noop} onAcceptDistrictChallenge={noop}
-            onDeclineChallenge={noop} onAdvanceTournamentPlayer={noop} onDeclareTournamentWinner={noop}
-            tournamentWinnerBusy={false} onClearTournament={noop} onStartTournament={noop} onJoinRankedQueue={noop}
+            incomingClanWarChallenges={[]}
+            tournamentFightActive={false} onTournamentFightStateChange={noop} playerRankedEnabled={false} rankedMutationsAvailable={false}
+            rankedQueueActive={false} rankedQueueSize={0} spectatorFights={[]} boardError="" openingFight="" pendingSpectatorChallenges={[]}
+            onBack={noop} navigate={noop} onTabChange={noop} onAcceptDistrictChallenge={noop}
+            onDeclineChallenge={noop}
+            onJoinRankedQueue={noop}
             onLeaveRankedQueue={noop} onRefreshFights={noop} onSpectateFight={noop} onViewPendingChallenge={noop}
-            onOpenPetLadder={(mode) => { sessionStorage.setItem("petLadder.mode", mode); setDistrict(false); }} /></Suspense>
+            onOpenPetLadder={(mode) => { rememberPetLadderMode(mode); setDistrict(false); }} /></Suspense>
             : <PetLadder character={account} setScreen={() => setDistrict(true)} sharedImages={{}} onVersionedCharacter={() => false} />}
     </main>
     );

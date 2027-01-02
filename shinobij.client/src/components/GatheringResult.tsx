@@ -1,5 +1,5 @@
 import { DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITY_INFO, RESOURCE_ITEMS, RESOURCE_GRADES, TIMBER_WOODS, RESOURCE_SKILL_XP, readResourceGathering, resourceItemArt, resourceSkillLevel, type ResourceReceipt } from '../../../shared/resource-gathering';
-import { gatheringToolRemaining } from '../../../shared/gathering-tools';
+import { gatheringTool, gatheringToolRemaining } from '../../../shared/gathering-tools';
 import { GATHER_NAMES } from '../../../shared/gathering-materials';
 import type { ResourceNode } from '../../../shared/resource-nodes';
 import type { Character } from '../types/character';
@@ -9,9 +9,9 @@ const EMPTY_TOOL = { mining: 'tool-basic-pickaxe', fishing: 'tool-basic-fishing-
 // Retry starts the next attempt at once, so it names the attempt it spends like the first-attempt buttons.
 const AGAIN = { mining: 'Mine again · 1 attempt', fishing: 'Fish again · 1 attempt', harvesting: 'Reap again · 1 attempt', woodcutting: 'Fell again · 1 attempt' } as const;
 
-export function GatheringResult({ character, receipt, relaxed = false, node, requiredSkill = 1, charges, today, busy, onBack, onAgain }: {
+export function GatheringResult({ character, receipt, relaxed = false, node, requiredSkill = 1, charges, today, busy, repeatBlocked, onBack, onAgain }: {
     character: Character; receipt: ResourceReceipt; relaxed?: boolean; node: ResourceNode | null | undefined; requiredSkill?: number;
-    charges: number; today: number; busy: boolean; onBack: () => void; onAgain: () => void;
+    charges?: number; today: number; busy: boolean; repeatBlocked?: string; onBack: () => void; onAgain: () => void;
 }) {
     const mining = receipt.activity === 'mining', harvesting = receipt.activity === 'harvesting', felling = receipt.activity === 'woodcutting';
     const wood = receipt.woodCuts;
@@ -27,9 +27,9 @@ export function GatheringResult({ character, receipt, relaxed = false, node, req
     const level = resourceSkillLevel(xp), beforeLevel = resourceSkillLevel(Math.max(0, xp - receipt.xp));
     const floor = RESOURCE_SKILL_XP[level - 1], next = RESOURCE_SKILL_XP[level];
     const toolId = character.equipment?.[info.slot];
-    const usableTool = Boolean(toolId && gatheringToolRemaining(character, toolId) !== 0);
+    const usableTool = Boolean(toolId && gatheringTool(toolId)?.slot === info.slot && gatheringToolRemaining(character, toolId) !== 0);
     const skilled = level >= requiredSkill;
-    const repeat = Boolean(node && charges > 0 && today < DAILY_RESOURCE_ATTEMPT_LIMIT && usableTool && skilled);
+    const repeat = Boolean(node && !repeatBlocked && (charges ?? 0) > 0 && today < DAILY_RESOURCE_ATTEMPT_LIMIT && usableTool && skilled);
     const caught = receipt.fishingCatch, cuts = receipt.harvestCuts;
     const title = item?.name ?? (caught?.tooStrong ? 'Outmatched by the fish.' : receipt.outcome === 'failed'
         ? mining ? 'The seam gave way.' : harvesting ? 'The harvest was spoiled.' : felling ? 'The log was wasted.' : 'This one got away.'
@@ -74,10 +74,10 @@ export function GatheringResult({ character, receipt, relaxed = false, node, req
             </div>
             {receipt.toolBroke && <p className="gather-report-tool" role="status">Your basic tool broke after its last use. Equip a replacement in Inventory.</p>}
             <div className="gather-report-supplies">
-                <span><span className="gather-report-pips" aria-hidden="true">{[0, 1, 2].map(i => <i key={i} className={i < charges ? 'available' : ''} />)}</span><strong>{charges}/3</strong> attempts left</span>
+                <span><span className="gather-report-pips" aria-hidden="true">{[0, 1, 2].map(i => <i key={i} className={i < (charges ?? 0) ? 'available' : ''} />)}</span><strong>{charges ?? '–'}/3</strong> attempts left</span>
                 <span><strong>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - today)}</strong> {activity.toLowerCase()} attempts left today</span>
             </div>
-            {!repeat && <p className="gather-report-return-note">{!usableTool ? 'Equip a tool to gather here again.' : charges === 0 ? 'This node replenishes in 10 minutes.' : !skilled ? `This node now requires skill ${requiredSkill}.` : 'Your daily gathering attempts reset at 00:00 UTC.'}</p>}
+            {!repeat && <p className="gather-report-return-note">{repeatBlocked ?? (!usableTool ? 'Equip a tool to gather here again.' : charges === 0 ? 'This node replenishes in 10 minutes.' : !skilled ? `This node now requires skill ${requiredSkill}.` : 'Your daily gathering attempts reset at 00:00 UTC.')}</p>}
         </div>
         <div className="gather-report-actions"><button type="button" className="gather-report-back" onClick={onBack}>Back to map</button>
             {repeat && <button type="button" className="gather-report-again" disabled={busy} onClick={onAgain}>{busy ? 'Starting…' : AGAIN[receipt.activity] ?? AGAIN.fishing}</button>}

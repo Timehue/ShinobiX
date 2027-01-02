@@ -1050,11 +1050,17 @@ async function doGarrisonStart(req: VercelRequest, res: VercelResponse, identity
     const sector = Math.floor(Number(body.sector) || 0);
     if (!sector) return res.status(400).json({ error: 'Missing sector.' });
 
-    const contest = await activeContestOnSector(sector);
+    const { resumeRunId } = body;
+    if (resumeRunId !== undefined && (typeof resumeRunId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(resumeRunId))) {
+        return res.status(400).json({ error: 'Invalid assault reference.' });
+    }
     const activeKey = garrisonActiveRunKey(playerName, sector);
     const started = await withKvLock(activeKey, async () => {
-        const existing = await existingGarrisonAssault(activeKey, playerName, identity, sector);
+        const existing = await existingGarrisonAssault(activeKey, playerName, identity, sector, resumeRunId);
         if (existing) return existing;
+        if (resumeRunId) return { status: 409, body: { error: 'This assault is no longer active. Check the War Map.' } };
+
+        const contest = await activeContestOnSector(sector);
 
         if (!contest) return { status: 409 as const, body: { error: 'No active sector war on that sector.' } };
         if (contest.winCondition !== 'combat') {
@@ -1177,12 +1183,35 @@ type GarrisonStartReply = { status: number; body: Record<string, unknown> };
  *
  * null means there is nothing to resume, and a new assault may be considered.
  */
-async function existingGarrisonAssault(activeKey: string, playerName: string, identity: Identity, sector: number): Promise<GarrisonStartReply | null> {
-    const activeRunId = await kv.get<string>(activeKey);
-    if (!activeRunId) return null;
+async function existingGarrisonAssault(
+    activeKey: string, playerName: string, identity: Identity, sector: number, resumeRunId?: string,
+): Promise<GarrisonStartReply | null> {
+    const current = await kv.get<string>(activeKey);
+    const runId = resumeRunId ?? current;
+    if (!runId) return null;
+    // Renewal must never overwrite a settlement recorded while the screen was reloading.
+    return withKvLock(garrisonRunKey(runId), () =>
+        resumeGarrisonLocked(activeKey, playerName, identity, sector, runId, current === runId, !!resumeRunId),
+    { failClosed: true, ttlSec: 30 });
+}
+
+async function resumeGarrisonLocked(
+    activeKey: string, playerName: string, identity: Identity, sector: number,
+    activeRunId: string, isCurrent: boolean, requested: boolean,
+): Promise<GarrisonStartReply | null> {
     const activeRun = await readGarrisonRun(activeRunId);
+    if (!activeRun || activeRun.runId !== activeRunId || activeRun.attackerName !== playerName || activeRun.sector !== sector) {
+        if (requested) return { status: 404, body: { error: 'This assault could not be found. Check the War Map.' } };
+        await kv.del(activeKey);
+        return null;
+    }
+    const identityOf = { runId: activeRunId, sector, contestId: activeRun.contestId, defenderVillage: activeRun.defenderVillage, hush: { name: activeRun.hushName } };
+    if (requested && activeRun.settlement) {
+        return { status: 200, body: { ok: true, settledPrevious: true, ...identityOf, result: activeRun.settlement.response } };
+    }
+    if (!isCurrent) return null;
     let activeSession = await readSoloPveSession(activeRunId);
-    if (!activeRun || activeRun.settlement || activeRun.sector !== sector || !garrisonSessionMatches(activeRun, activeSession)) {
+    if (activeRun.settlement || !garrisonSessionMatches(activeRun, activeSession)) {
         await kv.del(activeKey);
         return null;
     }
@@ -1190,9 +1219,8 @@ async function existingGarrisonAssault(activeKey: string, playerName: string, id
         const lapsed = await terminalizeLapsedSoloPveSession(activeRunId);
         if (lapsed.ok && lapsed.session) activeSession = lapsed.session;
     }
-    const identityOf = { runId: activeRunId, sector, contestId: activeRun.contestId, defenderVillage: activeRun.defenderVillage, hush: { name: activeRun.hushName } };
     if (activeSession.status === 'done') {
-        const settled = await settleGarrisonRun(activeRunId, { name: playerName, admin: identity.admin });
+        const settled = await settleGarrisonRunLocked(activeRunId, { name: playerName, admin: identity.admin });
         // Never trap the attacker behind a run that cannot settle: the pointer
         // goes either way, and the run itself stays for garrison-resolve.
         await kv.del(activeKey);
@@ -1214,11 +1242,7 @@ async function doGarrisonResolve(req: VercelRequest, res: VercelResponse, identi
     const runId = String(body.runId ?? '').trim();
     if (!runId) return res.status(400).json({ error: 'Missing runId.' });
 
-    return withKvLock(garrisonRunKey(runId), () => doGarrisonResolveLocked(res, identity, playerName, runId), { failClosed: true, ttlSec: 30 });
-}
-
-async function doGarrisonResolveLocked(res: VercelResponse, identity: Identity, playerName: string, runId: string) {
-    const reply = await settleGarrisonRunLocked(runId, { name: playerName, admin: identity.admin });
+    const reply = await settleGarrisonRun(runId, { name: playerName, admin: identity.admin });
     return res.status(reply.status).json(reply.body);
 }
 

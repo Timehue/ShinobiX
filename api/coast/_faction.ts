@@ -70,7 +70,10 @@ export async function clanInCoastContest(clan: unknown, now: number): Promise<bo
 }
 
 export type CoastPledgeRefusal = { ok: false; status: number; code: string; error: string };
-export type CoastPledgeResult = { ok: true; changed: boolean; pledge: CoastPledge } | CoastPledgeRefusal;
+export type CoastPledgeResult = {
+    ok: true; changed: boolean; pledge: CoastPledge; view: CoastFactionView;
+    character: Record<string, unknown>; _saveVersion: number;
+} | CoastPledgeRefusal;
 const refuse = (status: number, code: string, error: string): CoastPledgeRefusal => ({ ok: false, status, code, error });
 
 /** The pure rule: may this save pledge to `faction` at `now`? */
@@ -105,5 +108,8 @@ export async function pledgeCoastFaction(slug: string, faction: unknown, now = D
     });
     if (refusal) return refusal;
     if (!saved.ok) return refuse(saved.status, saved.code ?? 'pledge-failed', saved.error);
-    return { ok: true, ...saved.value };
+    return {
+        ok: true, ...saved.value, character: saved.character, _saveVersion: saved._saveVersion,
+        view: coastFactionView({ character: saved.character, questLines: saved.record.questLines }),
+    };
 }

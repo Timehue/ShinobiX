@@ -125,6 +125,11 @@ describe('bandit toll', () => {
         assert.equal((await flee(body)).body?.replay, true);
         assert.equal((await flee({ ...body, fleeId: 'toll_replay_002' })).body?.ok, false);
         assert.equal((await character(name)).ryo, 4500);
+        const saved = (await kv.get<Json>(`save:${name}`))!;
+        const older = { ...saved, banditTollReceipts: [null, ...(saved.banditTollReceipts as unknown[])] };
+        await kv.set(`save:${name}`, older);
+        assert.equal((await flee(body)).body?.replay, true);
+        assert.deepEqual(await kv.get(`save:${name}`), older);
     });
 
     it('refuses insufficient carried funds without taking HP, banked ryo, or a partial payment', async () => {
@@ -323,6 +328,91 @@ describe('road flee', () => {
         const retry = await flee({ playerName: name, fleeId: 'flee_landed_0001', kind: 'road' });
         assert.equal(retry.body?.replay, true);
         assert.equal((await character(name)).ryo, 4_500);
+    });
+
+    it('keeps the same exploration flee paid when its short receipt expires before the encounter record', async () => {
+        const name = `${PREFIX}late`;
+        const fleeId = 'flee_late_retry_01';
+        await seed(name);
+        const request = { playerName: name, fleeId, kind: 'explore', sector: 12, requestId: RECEIPT_ID };
+        const first = await flee(request);
+        assert.equal(first.body?.ok, true);
+        const paid = await kv.get(`save:${name}`);
+        const marker = await kv.get(exploreBattleMarkerKey(name, RECEIPT_ID));
+        await kv.del(roadFleeReceiptKey(name, fleeId));
+        const retry = await flee(request);
+        assert.equal(retry.body?.ok, true);
+        assert.equal(retry.body?.replay, true);
+        assert.deepEqual(retry.body?.totals, { hp: 450, ryo: 4_500 });
+        assert.deepEqual(await kv.get(`save:${name}`), paid);
+        assert.deepEqual(await kv.get(exploreBattleMarkerKey(name, RECEIPT_ID)), marker);
+        assert.equal((await flee({ ...request, fleeId: 'another_flee_001' })).body?.ok, false);
+    });
+
+    it('does not accept a road receipt as proof of fleeing a different exploration', async () => {
+        const name = `${PREFIX}unrelated`;
+        await seed(name);
+        const choice = { playerName: name, fleeId: 'flee_other_0001' };
+        assert.equal((await flee({ ...choice, kind: 'road' })).body?.ok, true);
+        const paid = await kv.get(`save:${name}`);
+        const wrong = await flee({ ...choice, kind: 'explore', sector: 12, requestId: RECEIPT_ID });
+        assert.equal(wrong.body?.ok, false);
+        assert.equal(await kv.get(exploreBattleMarkerKey(name, RECEIPT_ID)), null);
+        assert.deepEqual(await kv.get(`save:${name}`), paid);
+    });
+
+    it('cannot leave an unpaid escape marker if the server stops before the save transaction', async () => {
+        const name = `${PREFIX}stopped`;
+        const fleeId = 'flee_stop_00001';
+        const markerKey = exploreBattleMarkerKey(name, RECEIPT_ID);
+        const receiptKey = roadFleeReceiptKey(name, fleeId);
+        await seed(name);
+        const original = kv.compareSetMany!;
+        let inside = false;
+        let before: unknown[] = [];
+        kv.compareSetMany = async ops => {
+            if (ops.some(op => op.key === `save:${name}`)) {
+                inside = ops.some(op => op.key === markerKey) && ops.some(op => op.key === receiptKey);
+                before = await Promise.all([kv.get(markerKey), kv.get(receiptKey)]);
+                return false;
+            }
+            return original.call(kv, ops);
+        };
+        try {
+            const result = await flee({ playerName: name, fleeId, kind: 'explore', sector: 12, requestId: RECEIPT_ID });
+            assert.equal(result.statusCode, 503);
+        } finally {
+            kv.compareSetMany = original;
+        }
+        assert.deepEqual(before, [null, null]);
+        assert.equal(inside, true);
+        assert.equal(await kv.get(receiptKey), null);
+        assert.equal(await kv.get(markerKey), null);
+        assert.equal((await character(name)).ryo, 5_000);
+    });
+
+    it('keeps rollback and retry available on the single-write path', async () => {
+        const name = `${PREFIX}oldstore`;
+        await seed(name);
+        const original = process.env.DISABLE_CURRENCY_LEDGER_ATOMIC;
+        const compare = kv.compareSet;
+        const request = { playerName: name, fleeId: 'flee_legacy_001', kind: 'explore', sector: 12, requestId: RECEIPT_ID };
+        try {
+            process.env.DISABLE_CURRENCY_LEDGER_ATOMIC = '1';
+            kv.compareSet = async (key, expected, value, options) =>
+                key === `save:${name}` ? false : compare.call(kv, key, expected, value, options);
+            assert.equal((await flee(request)).statusCode, 503);
+            assert.equal(await kv.get(exploreBattleMarkerKey(name, RECEIPT_ID)), null);
+            assert.equal(await kv.get(roadFleeReceiptKey(name, request.fleeId)), null);
+            kv.compareSet = compare;
+            assert.equal((await flee(request)).body?.ok, true);
+            assert.equal((await flee(request)).body?.replay, true);
+            assert.equal((await character(name)).ryo, 4_500);
+        } finally {
+            kv.compareSet = compare;
+            if (original === undefined) delete process.env.DISABLE_CURRENCY_LEDGER_ATOMIC;
+            else process.env.DISABLE_CURRENCY_LEDGER_ATOMIC = original;
+        }
     });
 
     it('rejects a request without flee details', async () => {

@@ -4,9 +4,22 @@ import { RANKED_MIN_LEVEL } from '../../shared/ranked-eligibility.js';
 import {
     canPlayerClaimMission,
     canPlayerReceiveMission,
+    missionEligibilityFailureBody,
     normalizeMissionEligibility,
     validateCreatorMissionEligibility,
 } from './_eligibility.js';
+
+test('clan boss objectives require current membership both on assignment and collection', () => {
+    const mission = { name: 'Defeat the clan boss' };
+    for (const check of [canPlayerReceiveMission, canPlayerClaimMission]) {
+        for (const clan of [undefined, '', '   ', false]) {
+            assert.equal(check({ level: 100, clan }, mission, { systems: { clanBoss: true } }).reason, 'missing-clan');
+        }
+        const member = { level: 100, clan: 'Reed' };
+        assert.equal(check(member, mission, { systems: { clanBoss: false } }).reason, 'system-locked');
+        assert.equal(check(member, mission, { systems: { clanBoss: true } }).ok, true);
+    }
+});
 
 test('Hollow Gate Warden missions normalize to level 100 plus Hollow Gate access', () => {
     const eligibility = normalizeMissionEligibility({
@@ -97,4 +110,48 @@ test('creator mission validation blocks Warden publishing below level 100', () =
     assert.equal(result.reason, 'missing-hollow-gate-requirement');
     assert.equal(result.requiredLevel, 100);
     assert.equal(result.requiredSystem, 'hollowGate');
+});
+
+test('ranked mission drafts require queue access even at the ordinary duel floor', () => {
+    for (const name of ['Ranked duel', 'rankedWins']) {
+        const rejected = validateCreatorMissionEligibility({ name, levelReq: RANKED_MIN_LEVEL - 1 });
+        assert.equal(rejected.ok, false);
+        assert.equal(rejected.reason, 'missing-ranked-requirement');
+        assert.equal(rejected.requiredLevel, RANKED_MIN_LEVEL);
+        assert.equal(validateCreatorMissionEligibility({ name, levelReq: RANKED_MIN_LEVEL }).ok, true);
+    }
+    assert.equal(validateCreatorMissionEligibility({ name: 'Player duel', levelReq: 10 }).ok, true);
+});
+
+test('mission rank follows earned progression even when a story title is displayed', () => {
+    for (const [minRank, level] of [['Genin', 15], ['Chunin', 30], ['Jonin', 50], ['Special Jonin', 80]] as const) {
+        const mission = { eligibility: { minRank } };
+        for (const check of [canPlayerReceiveMission, canPlayerClaimMission]) {
+            const tooSoon = check({ level: level - 1, rankTitle: minRank }, mission);
+            assert.equal(tooSoon.reason, 'rank-too-low', minRank);
+            assert.equal(missionEligibilityFailureBody(tooSoon).requiredRank, minRank);
+            assert.ok(check({ level, rankTitle: 'Stormbreaker' }, mission).ok, minRank);
+            assert.ok(check({ level }, mission).ok, minRank);
+        }
+    }
+});
+
+test('invalid rank requirements cannot be published, offered or claimed', () => {
+    for (const minRank of ['Jonni', 'Former Kage', ' ', 5, null]) {
+        const mission = { levelReq: 1, eligibility: { minRank: minRank as string } };
+        assert.equal(validateCreatorMissionEligibility(mission).reason, 'invalid-rank-requirement');
+        for (const check of [canPlayerReceiveMission, canPlayerClaimMission]) {
+            assert.equal(check({ level: 100, rankTitle: 'Clan Leader' }, mission).ok, false);
+        }
+    }
+});
+
+test('title fragments do not grant a high office and the established office names still work', () => {
+    const kage = { eligibility: { minRank: ' Kage ' } };
+    const leader = { eligibility: { minRank: 'Clan Leader' } };
+    assert.equal(canPlayerReceiveMission({ level: 100, rankTitle: 'Friend of the Kage' }, kage).ok, false);
+    assert.ok(canPlayerClaimMission({ level: 100, rankTitle: 'Kage' }, kage).ok);
+    assert.ok(canPlayerReceiveMission({ level: 100, rankTitle: 'Clan Leader' }, leader).ok);
+    assert.equal(canPlayerReceiveMission({ level: 100, rankTitle: 'Kage' }, leader).ok, false);
+    assert.ok(canPlayerReceiveMission({ level: 1 }, { eligibility: { minRank: 'academy student' } }).ok);
 });

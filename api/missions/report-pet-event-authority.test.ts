@@ -370,3 +370,101 @@ test('new Tamer collections pay the fixed bonus on both the first and later expe
         assert.equal(result.body?.foundFate, cache?.fateShardReward, 'cached claims use the same sealed shard amount');
     }
 });
+
+test('collection belongs to the sealed pet and the first return decision even after replay', async () => {
+    const player = 'trailpaws', token = 'grovereturn0001';
+    const first = {
+        _saveVersion: 2,
+        character: {
+            name: player, level: 30, ryo: 25, pets: [{
+                id: 'clover', name: 'Clover', rarity: 'standard', level: 100, maxLevel: 100, xp: 0,
+                hp: 300, attack: 60, defense: 40, speed: 35, happiness: 50, jutsus: [], expedition: expedition(token, Date.now()),
+            }],
+        },
+    };
+    await kv.set(`save:${player}`, first);
+    const request = (petId: string, returnChoice: string) => post(player, {
+        event: 'expedition', expeditionToken: token, petId, returnChoice,
+    }, '127.0.0.101');
+    assert.equal((await request('quartz', 'secure')).statusCode, 409);
+    assert.deepEqual(await kv.get(`save:${player}`), first);
+    const paid = await request('clover', 'secure');
+    assert.equal(paid.statusCode, 200);
+    const replay = await request('clover', 'investigate');
+    assert.equal(replay.body?.replayed, true);
+    for (const response of [paid, replay]) {
+        assert.equal(response.body?.petId, 'clover');
+        assert.equal(response.body?.expeditionToken, token);
+        assert.equal(response.body?.returnChoice, 'secure');
+        assert.equal(response.body?.ryoEarned, paid.body?.ryoEarned);
+        assert.equal(response.body?._saveVersion, paid.body?._saveVersion);
+    }
+    assert.equal((await request('quartz', 'investigate')).statusCode, 409);
+});
+
+test('a missing expedition contribution recovers once for its original clan objective', async () => {
+    const store = await import('../clan/_objective-store.js');
+    const now = Date.now();
+    for (const [i, scenario] of ['current', 'other-run', 'new-member', 'no-date', 'no-membership', 'full-history'].entries()) {
+        const player = 'fern' + i, token = 'fernreceipt' + i, clan = 'Laurel' + i;
+        const trip = { id: token, petId: 'briar', expType: 'scout', settledAt: scenario === 'no-date' ? 0 : now - 6_000,
+            ryo: 54, returnChoice: 'secure', tamerXp: 0 };
+        const runId = 'laurel' + i;
+        const points = store.clanObjectivePointsKey(runId, player);
+        await kv.set(store.clanObjectiveKey(clan), {
+            runId, clan, objectiveId: 'festival', startedAt: scenario === 'other-run' ? now - 2_000 : now - 12_000,
+            memberCap: 40, status: 'filling', barSize: 100, countedMembers: 4,
+        });
+        await kv.set('save:clan-' + clan.toLowerCase(), {
+            name: clan, members: [{ name: player, joinedAt: now - 20_000 }],
+            memberJoinedAt: scenario === 'no-membership' ? {} : { [player]: scenario === 'new-member' ? now - 1_000 : now - 18_000 },
+        });
+        const save = { _saveVersion: 9, character: { name: player, clan, pets: [{ id: 'briar' }],
+            redeemedPetExpeditionTokens: [token], petExpeditionLog: [trip], ryo: 541 } };
+        await kv.set('save:' + player, save);
+        if (scenario === 'full-history') {
+            const full = store.newPointsRow(runId, clan, now);
+            full.seen = Array.from({ length: 200 }, (_, n) => 'past' + n);
+            await kv.set(points, full);
+        }
+        store.evictClanObjectiveCache(clan);
+        const call = () => post(player, { event: 'expedition', petId: 'briar', expeditionToken: token }, '127.0.0.102');
+        const retry = await call();
+        assert.equal(retry.body?.replayed, true, scenario);
+        assert.equal(Boolean(retry.body?.clanObjectiveCredit), scenario === 'current', scenario);
+        // A token cache entry may still exist after a crash. That path must
+        // return the same receipt and apply the very same eligibility check.
+        await kv.set(`pet-exp-token:${player}:${token}`, {
+            playerName: player, petId: 'briar', durationMinutes: 45, endsAt: now - 5_000, expType: 'scout',
+        });
+        const again = await call();
+        assert.equal(again.body?.replayed, true, scenario);
+        assert.equal(again.body?.clanObjectiveCredit, undefined);
+        assert.equal(again.body?.expeditionToken, token);
+        assert.equal(again.body?.returnChoice, 'secure');
+        assert.equal((await kv.get<{ bars: number[] }>(points))?.bars?.[2] ?? 0, scenario === 'current' ? 1 : 0, scenario);
+        assert.deepEqual(await kv.get('save:' + player), save);
+    }
+});
+
+test('a partial expedition cache entry cannot replace the route and payout recorded on the companion', async () => {
+    const player = 'expeditionmissingfields';
+    const token = 'SHORTRECORD';
+    const trip = expedition(token, Date.now());
+    await kv.set(`save:${player}`, { _saveVersion: 1, character: {
+        name: player, level: 30, ryo: 0,
+        pets: [{ id: 'pet-1', name: 'Kumo', level: 100, maxLevel: 100, happiness: 50, expedition: trip }],
+    } });
+    await kv.set(`pet-exp-token:${player}:${token}`, { playerName: player, petId: 'pet-1', endsAt: trip.endsAt });
+    const reply = await post(player, {
+        event: 'expedition', petId: 'pet-1', expeditionToken: token, returnChoice: 'secure',
+        petLevel: 1, durationMinutes: 1, expType: 'ruins',
+    }, '127.0.0.125');
+    assert.equal(reply.statusCode, 200, JSON.stringify(reply.body));
+    assert.equal(reply.body?.ryoEarned, 162);
+    assert.equal(reply.body?.happinessCost, 5);
+    assert.deepEqual(reply.body?.materialRewards, trip.serverSeal.materialRewards);
+    const replay = await post(player, { event: 'expedition', petId: 'pet-1', expeditionToken: token }, '127.0.0.126');
+    assert.equal(replay.body?.replayed, true);
+    assert.equal(replay.body?.ryoEarned, 162);
+});

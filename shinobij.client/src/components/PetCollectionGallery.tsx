@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { petDisplayName } from "../lib/pet";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
 import { clientPetBreedingBlocker } from "../lib/pet-breeding";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
 import { ultraPetTraits } from "../data/pet-config";
@@ -11,6 +12,8 @@ import type { PetOrigin, PetRarity } from "../types/pet";
 const RARITY_ORDER: Record<PetRarity, number> = { standard: 0, rare: 1, legendary: 2, mythic: 3 };
 
 export function PetCollectionGallery({ character, sharedImages }: { character: Character; sharedImages: Record<string, string> }) {
+    // Recheck the visible cards when their parents leave the Hatchery.
+    useBreedingParentIds(character);
     const [search, setSearch] = useState("");
     const [element, setElement] = useState("all");
     const [rarity, setRarity] = useState("all");

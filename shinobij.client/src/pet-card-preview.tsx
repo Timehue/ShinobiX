@@ -8,6 +8,7 @@ import { PetCardSwap3D } from './components/PetCardSwap3D';
 import { RendererRetirement } from './components/RendererRetirement';
 import { PetEvolutionStage3D } from './components/PetEvolutionStage3D';
 import { evolutionPhaseAt } from './lib/pet-evolution-cutscene';
+import { petCardImage } from './lib/pet-battle-anim';
 import { petCombatModel } from './lib/pet-3d-models';
 import { PET_VISUAL_QUALITY_PRESETS } from './lib/pet-visual-quality';
 import { rawPetPool } from './data/pet-pool';
@@ -97,7 +98,7 @@ function Preview() {
             <output data-testid="scene-exits">{sceneExits}</output><output data-testid="exit-error">{exitError}</output>
         </div>
         <div style={{ width: 'min(900px, 100vw)', height: 540 }}>
-            {closed ? <p role="status">Scene closed</p> : intro ? <IntroCompanion3D pet={pet} label={pet.name} fallbackSrc="/items/beast-seal-reinforced.webp" /> : evolution ? <PetEvolutionStage3D phase={evolutionPhaseAt(evoTime)} pet={STARTER_EVOLUTIONS.find(item => item.id === 'starter-fire-r')!} oldVisualId="starter-fire" element="Fire" reduced={reduced} /> :
+            {closed ? <p role="status">Scene closed</p> : intro ? <IntroCompanion3D pet={pet} label={pet.name} fallbackSrc={petCardImage(pet) || "/items/beast-seal-reinforced.webp"} /> : evolution ? <PetEvolutionStage3D phase={evolutionPhaseAt(evoTime)} pet={STARTER_EVOLUTIONS.find(item => item.id === 'starter-fire-r')!} oldVisualId="starter-fire" element="Fire" reduced={reduced} /> :
             <Canvas frameloop={demand ? 'demand' : 'always'} dpr={1} camera={{ position: [0, 3.2, 9], fov: 44 }} onCreated={({ camera }) => camera.lookAt(0, 2, 0)}>
                 <RendererRetirement /><ambientLight intensity={1.4} /><directionalLight position={[4, 6, 5]} intensity={2} />
                 <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[20, 20]} /><meshStandardMaterial color="#182c37" /></mesh>

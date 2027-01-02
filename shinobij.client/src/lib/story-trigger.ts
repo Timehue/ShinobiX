@@ -11,6 +11,7 @@
  */
 
 import type { Character } from "../types/character";
+import { reportChosenInterlude, type StoryReportResult } from "./story-report";
 import type { CreatorEvent, StoryStep } from "../types/vn";
 import { villageBiomeMap } from "../data/village-biomes";
 import type { StoryInterlude } from "../data/story-interludes";
@@ -175,44 +176,15 @@ export async function interludeChosenTrait(character: Character, interludeId: st
     return content ? interludeChosenTraitFromContent(character, content, interludeId) : null;
 }
 
-/**
- * Report a completed interlude's chosen trait to the server story record.
- * Fire-and-forget: the interlude pays no XP/ryo/items, so a lost report costs
- * flavor bookkeeping, never rewards. Skipped scenes (no choice made) report
- * nothing. authFetch's global interceptor attaches the auth headers.
- */
-export type StoryReportResult = { ok: boolean; trait?: string; reason?: string; recordedTrait?: string };
+export type { StoryReportResult } from "./story-report";
 
-export async function reportStoryInterlude(character: Character, interludeId: string, exactTrait?: string): Promise<StoryReportResult> {
+/** The saved level or chapter may still be catching up immediately after a win. */
+export async function reportStoryInterlude(
+    character: Character, interludeId: string, exactTrait?: string, owner?: AbortSignal,
+): Promise<StoryReportResult> {
     const trait = exactTrait ?? await interludeChosenTrait(character, interludeId);
     if (!trait) return { ok: false, reason: "missing-choice" };
-    const post = async (): Promise<string> => {
-        const res = await fetch("/api/story/interlude", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "complete", playerName: character.name, interludeId, trait }),
-        });
-        const body = (await res.json().catch(() => null)) as { ok?: boolean; reason?: string; trait?: string; recordedTrait?: string } | null;
-        if (res.ok && body?.ok === true) return `ok:${body.trait ?? trait}`;
-        return body?.ok === false && typeof body.reason === "string"
-            ? `${body.reason}:${body.recordedTrait ?? ""}`
-            : `http:${res.status}`;
-    };
-    try {
-        let reason = await post();
-        // The server validates against the SAVED character; right after a
-        // level-up or chapter win the autosave may still be in flight, so a
-        // level/progress rejection gets one delayed retry.
-        if (reason.startsWith("level:") || reason.startsWith("progress:")) {
-            await new Promise((resolve) => setTimeout(resolve, 6000));
-            reason = await post();
-        }
-        if (reason.startsWith("ok:")) return { ok: true, trait: reason.slice(3) };
-        const [code, recordedTrait] = reason.split(":", 2);
-        return { ok: false, reason: code, ...(recordedTrait ? { recordedTrait } : {}) };
-    } catch {
-        return { ok: false, reason: "network" };
-    }
+    return reportChosenInterlude(character.name, interludeId, trait, owner);
 }
 
 /** Exact current milestone for explicit Story Hall resume intent. Optional

@@ -8,7 +8,7 @@ import { storyFieldScenes } from '../data/story-field-scenes';
 import { storyReckoningById, storyReckonings } from '../data/story-reckonings';
 import { biomeForWorldSector } from '../data/sectors';
 import { storyReckoningPayoffEvent, visibleStoryReckonings } from './story-reckonings';
-import { storyFieldAftermathEvent, storyFieldHistories, storyFieldObjective, storyFieldPointEvent } from './story-field-work';
+import { reportStoryFieldChoice, storyFieldAftermathEvent, storyFieldHistories, storyFieldObjective, storyFieldPointEvent } from './story-field-work';
 import { STORY_FIELD_CONTENT_SCHEMA_VERSION } from './story-field-content-contract';
 import { seedStoryFieldContentForTests } from './story-field-content-loader';
 
@@ -117,4 +117,28 @@ test('the cart-first route keeps the owed bridge repair as a playable destinatio
     assert.equal(objective.sector, 10);
     assert.equal(objective.history.length, 3);
     assert.deepEqual(storyFieldTraits({ [questId]: progress }), []);
+});
+
+test('a saved field choice must match the player, point, response and route', async t => {
+    const quest = 'story-reckoning-mira-marker', name = 'StoneReader';
+    const pointId = 'sv-ridge-gate', choiceId = 'sv-take-high-line';
+    const fieldWork = { version: 1, visits: [{ pointId, choiceId }] };
+    const active = { id: quest, stage: 'task', fieldWork };
+    const character = { name, activeStoryReckoning: active };
+    const saved = { ok: true, _saveVersion: 8, character };
+    let reply: unknown = saved;
+    t.mock.method(globalThis, 'fetch', async () => Response.json(reply));
+    const run = () => reportStoryFieldChoice(name, quest, pointId, choiceId);
+    assert.equal((await run()).ok, true);
+    for (reply of [null, { ok: true }, { ...saved, _saveVersion: undefined },
+        { ...saved, character: { ...character, name: 'SomeoneElse' } },
+        { ...saved, character: { name, activeStoryReckoning: { ...active, id: 'other' } } },
+        { ...saved, character: { name, activeStoryReckoning: { ...active, fieldWork: { version: 1, visits: [] } } } },
+        { ...saved, character: { name, activeStoryReckoning: { ...active, fieldWork: { version: 1, visits: [{ pointId, choiceId: 'sv-follow-picker-road' }] } } } }]) {
+        const denied = await run();
+        assert.equal(denied.ok, false);
+        assert.equal(denied.character, undefined);
+    }
+    reply = { ...saved, ok: false, reason: 'choice-locked' };
+    assert.deepEqual(await run(), reply);
 });

@@ -38,6 +38,22 @@ export function legacyBattleId(entry: BattleHistoryEntry): string | null {
     return null;
 }
 
+// Local history predates durable records. A partial action should not take
+// down the accordion or hide the readable parts of the fight.
+function readableEntry(entry: BattleHistoryEntry): BattleHistoryEntry | null {
+    if (typeof entry?.id !== "string" || !entry.id || typeof entry.opponent !== "string"
+        || typeof entry.mode !== "string" || !Number.isFinite(entry.rounds)
+        || !["win", "loss", "draw", "flee"].includes(entry.outcome)) return null;
+    const actions = Array.isArray(entry.actions) ? entry.actions.filter(action =>
+        Number.isSafeInteger(action?.round) && typeof action.actor === "string"
+        && typeof action.headline === "string" && ["player", "enemy", "system"].includes(action.role)
+    ).map(action => ({
+        ...action,
+        effectLines: Array.isArray(action.effectLines) ? action.effectLines.filter(line => typeof line === "string") : [],
+    })) : [];
+    return { ...entry, actions, self: typeof entry.self === "string" ? entry.self : "" };
+}
+
 /**
  * Merge both sources into one newest-first list, deduped by battleId.
  * A legacy row without a battleId can never collide, so local PvE history is
@@ -56,13 +72,14 @@ export function mergeBattleHistory(
         rows.push({ kind: "server", battleId: s.battleId, ts: Number(s.endedAt) || 0, summary: s });
     }
 
-    for (const e of legacy) {
-        if (!e) continue;
-        const bid = legacyBattleId(e);
+    for (const e of Array.isArray(legacy) ? legacy : []) {
+        const entry = readableEntry(e);
+        if (!entry) continue;
+        const bid = legacyBattleId(entry);
         // Server row already covers this fight — skip the weaker client copy.
         if (bid && claimed.has(bid)) continue;
         if (bid) claimed.add(bid);
-        rows.push({ kind: "legacy", battleId: bid, ts: Number(e.ts) || 0, entry: e });
+        rows.push({ kind: "legacy", battleId: bid, ts: Number.isFinite(entry.ts) ? entry.ts : 0, entry });
     }
 
     return rows.sort((a, b) => b.ts - a.ts);

@@ -16,7 +16,8 @@ import { loneDisciplineBonusFromPotency, loneGeneralBonusFromPotency } from "./s
 import { isRecurringGroundZone, POISON_SPEND_FACTOR, scaleJutsuByLevel, scaleJutsuTagsForDisplay } from "./jutsu-scaling";
 import { interpolateJutsuPercentages } from "../../../shared/jutsu-description";
 import { JUTSU_MAX_LEVEL, PUSH_PULL_TILES, STUN_AP_PENALTY, COMBAT_RESOURCES_V2 } from "../constants/game";
-import { TEMPO_AP_SWING } from "./combat-action-display";
+import { battlePowerKind } from "./battle-jutsu-display";
+import { combatJutsuTarget, TEMPO_AP_SWING } from "./combat-action-display";
 import type { Jutsu, JutsuTag } from "../types/combat";
 import type { JutsuType } from "../types/core";
 
@@ -56,7 +57,12 @@ export function jutsuEffectInfo(jutsu: Jutsu, tag: JutsuTag, _lensDiscipline?: J
         return { summary: "Dash onto the hex you choose; that hex becomes the buff tile.", rule: "The selected tile must be open and in range. You land on it and gain its buff at once.", duration: "Instant", value: "Dash" };
     }
 
-    if (tag.name === "Damage") return { summary: `Deals damage at ${effectPower}% effect power.`, rule: "Uses the jutsu offense type against the target's matching defense, then applies weather, terrain, bloodline, armor, and status modifiers.", duration: "Instant", value: `${effectPower}% EP` };
+    if (tag.name === "Damage") {
+        const mode = battlePowerKind(jutsu);
+        if (mode === "pierce") return { summary: "The hit uses Pierce.", rule: "Pierce replaces the usual damage calculation.", duration: "Instant", value: "True damage" };
+        if (mode === "utility") return { summary: "No direct damage.", rule: "The effects below follow their own rules.", duration: "Instant", value: "Utility" };
+        return { summary: `Hits with ${effectPower} effect power.`, rule: "Uses the jutsu offense type against the target's matching defense, then applies weather, terrain, bloodline, armor, and status modifiers.", duration: "Instant", value: `${effectPower} EP` };
+    }
     if (tag.name === "Heal") return { summary: "Immediately restores up to 750 HP to the user, scaling with mastery.", rule: "Resolves on cast. A damaging jutsu keeps its hit and heals on top; a 40 AP utility still deals no direct damage. Existing Increase Heal can raise the result above 750. Buff Prevent does not block direct healing.", duration: "Instant", value: "Up to 750 HP" };
     if (tag.name === "Shield") return { summary: "Immediately adds up to 750 shield to the user, scaling with mastery.", rule: "Shield absorbs incoming damage before HP and lasts through this round and the next, unless broken first. Gaining more shield refreshes its duration. The total pool is capped at one max-HP bar or 5,000, whichever is lower. Pierce bypasses it without consuming it. Buff Prevent does not block direct shielding.", duration: "Instant · this round and next", value: "Up to 750" };
     if (tag.name === "Barrier") return { summary: "Places an impassable wall tile near the user, toward the enemy.", rule: "Blocks movement for both sides. In Solo/PvP it starts next round and lasts 2 complete rounds. In Towers it starts immediately and lasts through this round and the next.", duration: "2 rounds · next round in Solo/PvP; now in Towers", value: "Wall tile" };
@@ -98,7 +104,7 @@ export function jutsuEffectInfo(jutsu: Jutsu, tag: JutsuTag, _lensDiscipline?: J
             : { summary: `Poisons the target, dealing ${poisonPct}% of their max chakra as damage each round.`, rule: "Applies a 2-round negative status that deals damage based on the target's chakra pool.", duration: "2 rounds", value: `${poisonPct}% chakra` };
     }
     if (tag.name === "Drain") return { summary: "Removes 50–300 HP and up to that much chakra each round, scaling with mastery.", rule: "Starts next round and lasts 2 rounds. Ticks at the end of the target's turn in Solo/PvP, or at round end in Towers. Armor and damage reduction do not lower it. Cleanse removes Drain before it ticks. Does not drain stamina.", duration: nextRound(2), value: "50–300/round" };
-    if (tag.name === "Pierce") return { summary: "True damage up to 900, scaled by offense and mastery.", rule: "Ignores armor, shields, damage reduction, damage buffs, and damage debuffs. Pierce jutsus must be 60 AP, and you can equip at most one Pierce jutsu in a loadout. At max stats the cap of 900 is always reached.", duration: "Instant", value: "≤900" };
+    if (tag.name === "Pierce") return { summary: "Deals 100 to 900 true damage before encounter limits.", rule: "Uses rank-capped offense, base AP and mastery. Ignores armor, shields, temporary stat boosts and damage modifiers. Equip at most one Pierce jutsu.", duration: "Instant", value: "100–900" };
     if (tag.name === "Copy") return { summary: "Copies all of the enemy's currently active positive statuses except Absorb and Lifesteal.", rule: "Snapshots active enemy buffs when cast, then gives each eligible buff to the user for a fresh 2 rounds starting next combat round. Pending enemy buffs and a buff tile's buff are not included, and an active Buff Prevent on the user blocks Copy.", duration: "Starts next round · fresh 2 rounds", value: "Always" };
     if (tag.name === "Mirror") return { summary: "Copies all of the user's currently active negative statuses onto the enemy.", rule: "Snapshots every active debuff on the user when cast, including Wound, Ignition, Poison, and Drain, then gives each one to the enemy for a fresh 2 rounds starting next combat round. The originals stay on the user, pending debuffs and a ground field's debuff are not included, and an active Debuff Prevent on the enemy blocks Mirror.", duration: "Starts next round · fresh 2 rounds", value: "Always" };
     if (tagMatchesName(tag.name, "Lag")) return { summary: `Every action the target takes next round costs ${TEMPO_AP_SWING} more AP.`, rule: "Queues a 1-round negative status unless Debuff Prevent blocks it. The amount is flat and does not scale with mastery. It raises each action's AP cost, not the target's base AP pool, and a second Lag does not stack.", duration: nextRound(1), value: `+${TEMPO_AP_SWING} AP per action` };
@@ -200,9 +206,13 @@ export function jutsuTargetingLabel(jutsu: Jutsu): { short: string; detail: stri
             };
         case "SINGLE":
         default:
-            return jutsu.target === "SELF"
-                ? { short: "Self", detail: "Affects only the user." }
-                : { short: "Single Target", detail: "Affects a single target with no area splash." };
+            // Some pure buffs retain a neutral target field. Follow the cast
+            // decision used by the action bar, including Move on an open tile.
+            switch (combatJutsuTarget(jutsu)) {
+                case "EMPTY_GROUND": return { short: "Ground", detail: "Choose an open tile within range." };
+                case "SELF": return { short: "Self", detail: "Affects the user." };
+                default: return { short: "Single Target", detail: "Affects a single target with no area splash." };
+            }
     }
 }
 

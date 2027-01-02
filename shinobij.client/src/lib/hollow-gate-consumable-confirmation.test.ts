@@ -119,3 +119,41 @@ for (const changed of [false, true]) {
         assert.deepEqual(f.logs, changed ? [] : ["Try again."]);
     });
 }
+
+test("two quick shrine purchases cannot overlap while payment is unconfirmed", async () => {
+    const f = pending();
+    const buys = [f.start("skeleton-key"), f.start("skeleton-key"), f.start("sanctify")];
+    f.finish();
+    await Promise.all(buys);
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.requests[0].floor, 1);
+    assert.equal(f.commits.length, 1);
+    assert.equal(f.runs.length, 1);
+});
+
+test("lost and damaged receipts reuse one relic purchase until the paid floor is confirmed", async () => {
+    const board = run({ runToken: "relic-102" });
+    const order = { playerName: "diver", run: board };
+    const ids: string[] = [], runs: HollowGateShrineRun[] = [], commits: number[] = [];
+    const buy = () => activateHollowGateConsumable("skeleton-key", order, {
+        current: () => order, setRun: r => runs.push(r), pushLog: () => {},
+        onVersionedCharacter: (_c, version) => { commits.push(Number(version)); return true; },
+    });
+    const saved = { ok: true, action: "skeleton-key", character: { name: "diver", hollowGateRun: board, hollowShards: 85 },
+        _saveVersion: 4, runState: { keys: 2, torch: 4, threat: 30, wardSteps: 0, divinerUsed: false, secondWindArmed: false } };
+    for (const reply of [null, { ...saved, _saveVersion: undefined }, { ...saved, action: "sanctify" },
+        { ...saved, character: { ...saved.character, name: "other" } }, { ...saved, runState: { ...saved.runState, torch: -2 } },
+        { ...saved, requestId: "other-request" }, { ...saved, floor: 2 }, { ...saved, stepVersion: -1 },
+        { ...saved, character: { ...saved.character, hollowGateRun: run() } }, { ...saved, alreadyReported: true }, saved]) {
+        globalThis.fetch = async (_url, init) => {
+            ids.push(JSON.parse(String(init?.body)).requestId);
+            if (!reply) throw new Error("Lost reply");
+            return Response.json(reply);
+        };
+        await buy();
+    }
+    assert.equal(new Set(ids.slice(0, -1)).size, 1);
+    assert.notEqual(ids.at(-1), ids[0], "a new key after confirmation is a new order");
+    assert.deepEqual(commits, [4, 4]);
+    assert.deepEqual(runs.map(r => r.keys), [2, 2]);
+});

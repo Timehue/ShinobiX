@@ -3,7 +3,7 @@ import test from 'node:test';
 import { NPC_VILLAGE_ROSTER } from '../../../shared/npc-village-roster';
 import { approach, assignment, acknowledgement, atHandover, closestGreeter, exchange, pauseBeat, postWindow } from './post-actions';
 import { turnStep } from './npc-rest';
-import { castAt, lineTension, sweepAt } from './ground-work-tool';
+import { castAt, lineTension, paintFishingTackle, setWorkGrip, sweepAt, workGrip } from './ground-work-tool';
 import { blendPose, postPose } from './post-pose';
 import { receptionFor } from '../screens/world-map/coast-duty';
 import { patrolCircuit } from '../screens/world-map/coast-grid';
@@ -163,4 +163,50 @@ test('residents keep their personality while a Coast chief wearing that outfit k
     const chief = { id: 'Kanetsu', job: 'resident', leader: true, group: 'sovereigns' };
     assert.deepEqual(assignment(chief, true, false), ['inspect', 'cuff']);
     assert.deepEqual(assignment({ ...chief, group: 'nameless' }, true, false), ['ledger', 'bow']);
+});
+
+test('still fishing follows a fitted grip and a new water tile without reanimating the line', () => {
+    let writes = 0;
+    const part = () => {
+        const values = new Map<string, string>();
+        return {
+            setAttribute(key: string, value: string) { values.set(key, value); writes++; },
+            getAttribute(key: string) { return values.get(key); },
+        };
+    };
+    const edge = part(), rod = part(), cord = part(), ripple = part();
+    const float = { ...part(), firstElementChild: ripple };
+    const svg = { children: [edge, rod, cord, float], style: {} } as unknown as SVGSVGElement;
+    const host = {
+        classList: { contains: (name: string) => name === 'has-sector-model' },
+        style: { getPropertyValue: () => '0.5' },
+    } as unknown as HTMLElement;
+    const site = { startsAt: 500, until: 8000, bank: 53, water: 54, rod: '', cord: '' };
+    const draw = (now: number, width = 600, x = 550, atBank = true) =>
+        paintFishingTackle(svg, site, atBank, x, 450, now, true, workGrip(host, width, 1));
+    draw(499);
+    assert.equal(svg.style.visibility, 'hidden');
+    draw(500);
+    assert.equal(svg.style.visibility, 'visible');
+    assert.match(rod.getAttribute('d')!, /^M563 418 /);
+    const initial = writes;
+    draw(1100);
+    assert.equal(writes, initial, 'no idle animation or needless SVG work');
+    setWorkGrip(host, { x: 16, y: -21, height: 100 });
+    draw(1200);
+    assert.match(rod.getAttribute('d')!, /^M566 429 /);
+    draw(1500, 300);
+    assert.match(rod.getAttribute('d')!, /^M582 408 /);
+    site.water = 52;
+    draw(1700, 300, 548);
+    assert.match(rod.getAttribute('d')!, /^M580 408 /);
+    assert.equal(edge.getAttribute('d'), rod.getAttribute('d'));
+    assert.equal(float.getAttribute('transform'), 'translate(450 450)');
+    assert.match(cord.getAttribute('d')!, / 450 450$/);
+    draw(1800, 300, 548, false);
+    assert.equal(svg.style.visibility, 'hidden');
+    draw(1900, 300, 548);
+    assert.equal(svg.style.visibility, 'visible');
+    draw(site.until);
+    assert.equal(svg.style.visibility, 'hidden');
 });

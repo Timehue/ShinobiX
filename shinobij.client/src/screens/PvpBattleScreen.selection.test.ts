@@ -18,10 +18,13 @@ describe("PvP armed-jutsu response ownership", () => {
         assert.match(source, /setPendingJutsuId\(current => current === jutsuId \? "" : current\)/);
         assert.match(source, /setPendingJutsuDirect\(current => current\?\.id === jutsuId \? null : current\)/);
         assert.match(source, /if \(pvpAction === "jutsu" && pvpJutsuId\) clearSubmittedPvpJutsu\(pvpJutsuId\)/);
-        assert.match(source, /submitInFlightRef\.current = true/);
-        // The finally block was reflowed onto separate lines; the ordering it
-        // pins (clear the timeout, then release the in-flight latch) is unchanged.
-        assert.match(source, /finally \{\s*clearTimeout\(moveTimeout\);\s*submitInFlightRef\.current = false;/);
+        const submit = source.slice(source.indexOf("async function submitAction"), source.indexOf("function armBasicAction"));
+        assert.match(submit, /if \(!currentSession \|\| submitInFlightRef\.current[\s\S]*?submitInFlightRef\.current = moveAbort;[\s\S]*?await fetch\("\/api\/pvp\/move"/);
+        assert.match(submit, /expectedRevision: currentSession\.stateRevision/);
+        assert.match(submit, /signal: moveAbort\.signal/);
+        assert.match(submit, /finally \{\s*clearTimeout\(moveTimeout\);\s*if \(submitInFlightRef\.current === moveAbort\) \{\s*submitInFlightRef\.current = null;/);
+        assert.match(source, /submitInFlightRef\.current\?\.abort\(\);\s*submitInFlightRef\.current = null;/);
+        assert.match(submit, /if \(decision === "stale" \|\| decision === "foreign"\) return;[\s\S]*?clearSubmittedPvpJutsu\(pvpJutsuId\)/);
     });
 
     it("keeps canonical Barrier tiles out of move and ground-jutsu affordances", () => {
@@ -90,8 +93,11 @@ describe("PvP paid-action affordance parity", () => {
         assert.doesNotMatch(source, /const newAp = role === "p1" \? data\.ap\.p1 : data\.ap\.p2/);
 
         const submitAction = source.slice(source.indexOf("async function submitAction"));
-        const appliedStart = submitAction.indexOf("setSession(data)");
-        const appliedResponse = submitAction.slice(appliedStart, submitAction.indexOf("} else {", appliedStart));
+        const appliedStart = submitAction.indexOf('setMoveFeedback("");');
+        const end = submitAction.indexOf("// Server rejected the move", appliedStart);
+        assert.ok(appliedStart > 0 && end > appliedStart);
+        const appliedResponse = submitAction.slice(appliedStart, end);
+        assert.match(appliedResponse, /setSession\(current => acceptRevision\(current, data\)\)/);
         assert.doesNotMatch(appliedResponse, /setTimeout\(\(\) => submitAction\("wait"\)/,
             "a response must not auto-wait using pre-response Lag, cooldown, or resource closures");
     });

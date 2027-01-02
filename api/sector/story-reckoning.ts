@@ -50,7 +50,7 @@ function replyFor(committed: PlayerSaveMutationResult<Reply>): { status: number;
         body: {
             ...body,
             ...(withCharacter ? { character: committed.character } : {}),
-            ...(echo ? { _saveVersion: committed._saveVersion } : {}),
+            ...(echo || withCharacter ? { _saveVersion: committed._saveVersion } : {}),
         },
     };
 }
@@ -58,6 +58,25 @@ function replyFor(committed: PlayerSaveMutationResult<Reply>): { status: number;
 /** Answer without writing the save. */
 function unwritten(char: Record<string, unknown>, body: Record<string, unknown>, opts: Omit<Reply, 'body'> = {}): PlayerSaveMutation<Reply> {
     return { ok: true, write: false, character: char, value: { body, ...opts } };
+}
+
+/** A lost accept or report should restore the saved objective, with no new item or route. */
+function replayObjective(char: Record<string, unknown>, def: StoryReckoningDef, seal: StoryReckoningSeal, durable: boolean): PlayerSaveMutation<Reply> {
+    const activeStoryReckoning = mirrorFor(def, seal.stage, seal.baseline, seal.fieldWork);
+    const mirror = char.activeStoryReckoning as Record<string, unknown> | null | undefined;
+    const body = { ok: true, replayed: true, activeStoryReckoning, ...(seal.stage === 'return' ? { dropItemId: def.dropItemId } : {}) };
+    if (durable && mirror?.id === def.id && mirror.stage === seal.stage
+        && mirror.metric === def.metric && mirror.baseline === seal.baseline
+        && mirror.target === def.target && mirror.dropItemId === def.dropItemId
+        && JSON.stringify(mirror.fieldWork) === JSON.stringify(seal.fieldWork)) {
+        return unwritten(char, body, { echo: true, withCharacter: true });
+    }
+    return {
+        ok: true,
+        character: { ...char, activeStoryReckoning },
+        recordPatch: { activeStoryReckoningSeal: seal },
+        value: { body, echo: true, withCharacter: true },
+    };
 }
 
 /** No seal in either store but a mirror for this quest: clear the stranded mirror and seal. */
@@ -105,27 +124,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // It remains safe after the player moves and refreshes the client
                 // mirror without minting a second quest or changing the route.
                 if (existing?.id === def.id && existing.stage === 'task') {
-                    const activeStoryReckoning = mirrorFor(def, 'task', existing.baseline, existing.fieldWork);
-                    const mirror = char.activeStoryReckoning as Record<string, unknown> | null | undefined;
-                    const needsRepair = !durable
-                        || mirror?.id !== activeStoryReckoning.id
-                        || mirror.stage !== activeStoryReckoning.stage
-                        || mirror.metric !== activeStoryReckoning.metric
-                        || num(mirror.baseline) !== activeStoryReckoning.baseline
-                        || num(mirror.target) !== activeStoryReckoning.target
-                        || mirror.dropItemId !== activeStoryReckoning.dropItemId
-                        || JSON.stringify(mirror.fieldWork) !== JSON.stringify(activeStoryReckoning.fieldWork);
-                    const reply = { ok: true, replayed: true, activeStoryReckoning };
-                    if (!needsRepair) return unwritten(char, reply, { echo: true, withCharacter: true });
-                    // The seal and mirror replace their stored values whole
-                    // (REPLACE_SUBTREE_KEYS), so the repair carries no fields of
-                    // whatever the save held before.
-                    return {
-                        ok: true,
-                        character: { ...char, activeStoryReckoning },
-                        recordPatch: { activeStoryReckoningSeal: existing },
-                        value: { body: reply, echo: true, withCharacter: true },
-                    };
+                    return replayObjective(char, def, existing, !!durable);
                 }
                 if (!storyReckoningEligible(char, def)) return unwritten(char, { ok: false, reason: 'ineligible' });
                 if (char.activeQuestbook || char.activeRiftQuest || existing) return unwritten(char, { ok: false, reason: 'busy' });
@@ -152,8 +151,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         if (action === 'field-act' && def) {
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
-                const sealed = parseStoryReckoningSeal(rec.activeStoryReckoningSeal)
-                    ?? parseStoryReckoningSeal(await kv.get(tokenKey));
+                const durable = parseStoryReckoningSeal(rec.activeStoryReckoningSeal);
+                const sealed = durable ?? parseStoryReckoningSeal(await kv.get(tokenKey));
                 if (!sealed || sealed.id !== def.id || !sealed.fieldWork) {
                     return unwritten(char, { ok: false, reason: 'none' }, { echo: true, withCharacter: true });
                 }
@@ -164,7 +163,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const result = advanceStoryField(def.id, sealed.fieldWork, pointId, choiceId, onlineStore.get(playerName) ?? null, Date.now());
                 if (!result.ok) return unwritten(char, { ...result }, { echo: true, withCharacter: true });
                 if (result.replayed) {
-                    return unwritten(char, { ok: true, replayed: true, activeStoryReckoning: char.activeStoryReckoning }, { echo: true, withCharacter: true });
+                    return replayObjective(char, def, sealed, !!durable);
                 }
                 const complete = storyFieldPointId(def.id, result.progress) === null;
                 const nextSeal: StoryReckoningSeal = { ...sealed, stage: complete ? 'return' : 'task', fieldWork: result.progress };
@@ -195,7 +194,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
 
                 if (sealed.stage === 'return') {
-                    return unwritten(char, { ok: true, dropItemId: def.dropItemId, activeStoryReckoning: mirrorFor(def, 'return', num(sealed.baseline), sealed.fieldWork) }, { echo: true, withCharacter: true });
+                    return replayObjective(char, def, sealed, !!durable);
                 }
                 const current = num(char[def.metric]);
                 const exactCombatProof = def.metric !== 'totalAiKills' || worldContextWinProofCount(char, {
@@ -340,13 +339,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         if (action === 'abandon') {
-            const committed = await mutatePlayerSave<Reply>(playerName, async ({ character: char }) => {
-                await kv.del(tokenKey).catch(() => undefined);
+            const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
+                const sealed = parseStoryReckoningSeal(rec.activeStoryReckoningSeal)
+                    ?? parseStoryReckoningSeal(await kv.get(tokenKey));
+                const current = sealed ?? (char.activeStoryReckoning as Record<string, unknown> | null | undefined);
+                // Older clients sent only the player name. For a scoped request
+                // compare what was shown when the player confirmed cancellation.
+                if (current && (
+                    (body.questId !== undefined && current.id !== body.questId)
+                    || (body.stage !== undefined && current.stage !== body.stage)
+                    || (body.baseline !== undefined && current.baseline !== body.baseline)
+                )) {
+                    return unwritten(char, { ok: false, reason: 'changed' }, { echo: true, withCharacter: true });
+                }
+                const bodyCleared = { ok: true, activeStoryReckoning: null };
+                if (!current && !rec.activeStoryReckoningSeal && char.activeStoryReckoning === null) {
+                    return unwritten(char, bodyCleared, { echo: true, withCharacter: true });
+                }
                 return {
                     ok: true,
                     character: { ...char, activeStoryReckoning: null },
                     recordPatch: { activeStoryReckoningSeal: null },
-                    value: { body: { ok: true, activeStoryReckoning: null }, echo: true, withCharacter: true },
+                    value: { body: bodyCleared, echo: true, withCharacter: true },
+                    afterCommit: () => kv.del(tokenKey).then(() => undefined, () => undefined),
                 };
             });
             // Abandoning with no save at all has nothing to clear.

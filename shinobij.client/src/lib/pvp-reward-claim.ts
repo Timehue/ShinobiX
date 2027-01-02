@@ -88,8 +88,12 @@ export async function readPvpOwnerSaveForContinuation(
         throw new Error(body.error || "Your save could not be loaded to finish this battle. Retry in a moment.");
     }
     requireContinuationCurrent(continuation);
-    if (playerSlug(body.character.name) !== playerSlug(playerName)) {
+    if (typeof body.character.name !== "string" || !playerSlug(body.character.name)
+        || playerSlug(body.character.name) !== playerSlug(playerName)) {
         throw new Error("The battle result came back with a different account's save. Press Retry.");
+    }
+    if (!isWholeAmount(body._saveVersion) || body._saveVersion === 0) {
+        throw new Error("The battle result is missing a valid save version. Press Retry.");
     }
     return { character: body.character, version: body._saveVersion };
 }
@@ -137,6 +141,7 @@ async function sendClaimRequest(
 ): Promise<ClaimResponse> {
     const signal = init.signal ?? undefined;
     for (let attempt = 0; ; attempt += 1) {
+        signal?.throwIfAborted();
         const lastAttempt = attempt >= retryDelaysMs.length;
         try {
             const response = await fetchClaim("/api/pvp/claim-rewards", init);
@@ -188,14 +193,15 @@ function completionMarker(
         if (!raw) return null;
         const marker = JSON.parse(raw) as Partial<PvpRewardCompletionMarker>;
         const matches = marker.version === 1
-            && (marker.state === "pending" || marker.state === "completed")
             && marker.playerName === completionPlayer(request.playerName)
             && marker.battleId === request.battleId
             && marker.outcome === request.outcome
-            && Number.isFinite(marker.startedAt)
-            && (marker.completedAt === null || Number.isFinite(marker.completedAt))
-            && now - Number(marker.startedAt) >= 0
-            && now - Number(marker.startedAt) <= PVP_REWARD_COMPLETION_MAX_AGE_MS;
+            && isWholeAmount(marker.startedAt)
+            && marker.startedAt <= now
+            && now - marker.startedAt <= PVP_REWARD_COMPLETION_MAX_AGE_MS
+            && ((marker.state === "pending" && marker.completedAt === null)
+                || (marker.state === "completed" && isWholeAmount(marker.completedAt)
+                    && marker.completedAt >= marker.startedAt && marker.completedAt <= now));
         if (matches) return marker as PvpRewardCompletionMarker;
         storage.removeItem(key);
     } catch { /* advisory browser durability only */ }
@@ -264,19 +270,17 @@ export function completePvpRewardCompletion(
 function cleanRating(raw: unknown): PvpRewardRating | undefined {
     if (!raw || typeof raw !== "object") return undefined;
     const value = raw as Record<string, unknown>;
-    if (typeof value.field !== "string"
-        || !Number.isFinite(Number(value.value))
-        || !Number.isFinite(Number(value.delta))) return undefined;
+    if (typeof value.field !== "string" || !value.field.trim()
+        || !Number.isFinite(value.value) || !Number.isFinite(value.delta)) return undefined;
     return { field: value.field, value: Number(value.value), delta: Number(value.delta) };
 }
 
 function cleanClanWarScrollDrop(raw: unknown): ClanWarScrollDrop | undefined {
     if (!raw || typeof raw !== "object") return undefined;
     const value = raw as Record<string, unknown>;
-    const awarded = Number(value.awarded);
-    const chancePercent = Number(value.chancePercent);
+    const { awarded, chancePercent } = value;
     if ((awarded !== 0 && awarded !== 1)
-        || !Number.isFinite(chancePercent)
+        || typeof chancePercent !== "number" || !Number.isFinite(chancePercent)
         || chancePercent <= 0
         || chancePercent > 100) return undefined;
     return { awarded, chancePercent: Math.round(chancePercent) };
@@ -304,17 +308,18 @@ function cleanWarGroundReward(raw: unknown): PvpWarGroundReward | undefined {
     return { fresh: value.fresh, bountyCredited: value.bountyCredited, raidProgress, ryoAwarded, fateShardsAwarded };
 }
 
+function isWholeAmount(value: unknown): value is number {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 function cleanBaseReward(raw: unknown): PvpWinBaseSummary["reward"] {
     if (!raw || typeof raw !== "object") return undefined;
     const value = raw as Record<string, unknown>;
-    const ryo = Number(value.ryo);
-    const combatGrowth = Number(value.combatGrowth);
-    const auraDust = Number(value.auraDust);
-    if (![ryo, combatGrowth, auraDust].every((amount) => Number.isSafeInteger(amount) && amount >= 0)) return undefined;
-    const jutsuXp = Number(value.jutsuXp);
+    const { ryo, combatGrowth, auraDust, jutsuXp } = value;
+    if (!isWholeAmount(ryo) || !isWholeAmount(combatGrowth) || !isWholeAmount(auraDust)) return undefined;
     // How the server credited the fight (pair weight, short fight, age, level gap).
     const credit = value.credit && typeof value.credit === "object" ? value.credit as PvpRewardCredit : undefined;
-    return { ryo, combatGrowth, auraDust, ...(Number.isSafeInteger(jutsuXp) && jutsuXp >= 0 ? { jutsuXp } : {}), ...(credit ? { credit } : {}) };
+    return { ryo, combatGrowth, auraDust, ...(isWholeAmount(jutsuXp) ? { jutsuXp } : {}), ...(credit ? { credit } : {}) };
 }
 
 /** Player-facing copy for the exact authoritative terminal settlement. */
@@ -408,18 +413,16 @@ function cleanRaidProgression(raw: unknown): PvpRaidProgression | undefined {
             && typeof mission === "object"
             && typeof (mission as Record<string, unknown>).id === "string"
             && typeof (mission as Record<string, unknown>).name === "string"
-            && Number.isFinite(Number((mission as Record<string, unknown>).xpReward)))
-            .map((mission) => ({ ...mission, xpReward: Number(mission.xpReward) }))
+            && isWholeAmount((mission as Record<string, unknown>).xpReward))
         : [];
-    const sectorValue = Number(value.sector);
     return {
         fetchMissionsCredited,
         missionsCompleted,
-        xpAwarded: Math.max(0, Number(value.xpAwarded) || 0),
-        bonusRyo: Math.max(0, Number(value.bonusRyo) || 0),
-        bonusSeals: Math.max(0, Number(value.bonusSeals) || 0),
-        territoryDamage: Math.max(0, Number(value.territoryDamage) || 0),
-        sector: Number.isSafeInteger(sectorValue) ? Math.floor(sectorValue) : null,
+        xpAwarded: isWholeAmount(value.xpAwarded) ? value.xpAwarded : 0,
+        bonusRyo: isWholeAmount(value.bonusRyo) ? value.bonusRyo : 0,
+        bonusSeals: isWholeAmount(value.bonusSeals) ? value.bonusSeals : 0,
+        territoryDamage: isWholeAmount(value.territoryDamage) ? value.territoryDamage : 0,
+        sector: isWholeAmount(value.sector) ? value.sector : null,
         replayed: value.replayed === true,
     };
 }
@@ -442,6 +445,7 @@ export async function postPvpRewardClaim(
             ...(options.signal ? { signal: options.signal } : {}),
         }, options.transientRetryDelaysMs ?? PVP_CLAIM_TRANSIENT_RETRY_DELAYS_MS);
         const body = await response.json().catch(() => null);
+        options.signal?.throwIfAborted();
         const payload = body && typeof body === "object" ? body as Record<string, unknown> : null;
         if (!response.ok || payload?.ok !== true) {
             const serverError = typeof payload?.error === "string" ? payload.error.trim() : "";
@@ -451,15 +455,22 @@ export async function postPvpRewardClaim(
             };
         }
         const rating = cleanRating(payload.rating);
-        const basePayload = payload.base && typeof payload.base === "object"
-            ? payload.base as Record<string, unknown>
-            : undefined;
-        const base = basePayload as PvpWinBaseSummary | undefined;
-        if (base) base.reward = cleanBaseReward(basePayload?.reward);
-        const character = payload.character && typeof payload.character === "object"
-            ? payload.character as Character
-            : undefined;
-        const saveVersion = Number(payload._saveVersion);
+        const raw = payload.base && typeof payload.base === "object" && !Array.isArray(payload.base)
+            ? payload.base as PvpWinBaseSummary : undefined;
+        const reward = payload.rewardAuthorized === false ? undefined : cleanBaseReward(raw?.reward);
+        const hasTotals = raw && isWholeAmount(raw.ryo) && isWholeAmount(raw.xp)
+            && isWholeAmount(raw.level) && raw.level > 0;
+        const base = raw && (hasTotals || reward) ? { ...raw, reward } : undefined;
+        const character = payload.character as Character | undefined;
+        const saveVersion = payload._saveVersion;
+        if (character != null && (typeof character.name !== "string" || !playerSlug(character.name)
+            || playerSlug(character.name) !== playerSlug(request.playerName) || !isWholeAmount(saveVersion) || saveVersion === 0)) {
+            return { status: "retry", message: "Your battle result is safe. Retry to load the correct save." };
+        }
+        // Only older replies without a decision can rely on a settlement as proof.
+        const legacyProof = !!rating || !!base;
+        const rewardAuthorized = payload.rewardAuthorized === true
+            || (payload.rewardAuthorized === undefined && legacyProof);
         const raidProgression = cleanRaidProgression(payload.raidProgression);
         const clanWarScrollDrop = cleanClanWarScrollDrop(payload.clanWarScrollDrop);
         const warPoints = cleanWarPoints(payload.warPoints);
@@ -476,16 +487,15 @@ export async function postPvpRewardClaim(
             status: "confirmed",
             alreadyClaimed: payload.alreadyClaimed === true,
             completionPending: payload.completionPending,
-            // Older servers did not return the explicit bit; a signed base/rating
-            // settlement is itself authoritative during a rolling deployment.
-            rewardAuthorized: payload.rewardAuthorized === true || !!rating || !!base,
-            progressionAuthorized: payload.progressionAuthorized === true || !!rating || !!base,
+            rewardAuthorized,
+            progressionAuthorized: rewardAuthorized && (payload.progressionAuthorized === true
+                || (payload.progressionAuthorized === undefined && legacyProof)),
             ...(rating ? { rating } : {}),
             ...(rankedPurse ? { rankedPurse } : {}),
             ...(statBudget ? { statBudget } : {}),
             ...(base ? { base } : {}),
             ...(character ? { character } : {}),
-            ...(Number.isFinite(saveVersion) ? { _saveVersion: saveVersion } : {}),
+            ...(isWholeAmount(saveVersion) ? { _saveVersion: saveVersion } : {}),
             ...(raidProgression ? { raidProgression } : {}),
             ...(warPoints ? { warPoints } : {}),
             ...(warGroundReward ? { warGroundReward } : {}),
@@ -514,6 +524,7 @@ export async function postPvpRewardCompletionAck(
             ...(options.signal ? { signal: options.signal } : {}),
         }, options.transientRetryDelaysMs ?? PVP_CLAIM_TRANSIENT_RETRY_DELAYS_MS);
         const body = await response.json().catch(() => null);
+        options.signal?.throwIfAborted();
         const payload = body && typeof body === "object" ? body as Record<string, unknown> : null;
         if (!response.ok || payload?.ok !== true || payload.completionPending !== false) {
             const serverError = typeof payload?.error === "string" ? payload.error.trim() : "";

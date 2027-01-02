@@ -18,7 +18,9 @@ for (const duplicate of [false, true]) {
         let opens = 0;
         await page.route('**/api/inventory/open-war-crate', async route => {
             opens++;
-            expect(route.request().postDataJSON()).toEqual({ playerName: 'AuditNinja' });
+            expect(route.request().postDataJSON()).toEqual({
+                playerName: 'AuditNinja', requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+            });
             const next = { ...character, inventory: duplicate ? [] : [id], ryo: 1500, fateShards: duplicate ? 20 : 5, boneCharms: 1,
                 itemStacks: [{ itemId: 'warforged-relic', count: 1 }] };
             const version = runtime.currentVersion() + 1;

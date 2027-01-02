@@ -99,7 +99,8 @@ test('handler and client preserve the locked authoritative boundary', () => {
     assert.match(handler, /await mutatePlayerSave\(playerName/);
     assert.match(handler, /enforceRateLimitKv[\s\S]+strict: true/);
     assert.match(client, /fetch\('\/api\/profile\/settle'/);
-    assert.match(screen, /return onVersionedCharacter\(result\.character, result\._saveVersion\) !== false/,
+    assert.match(client, /data\.action !== action\.type \|\| !hasPlayerSave\(data, playerName\)/);
+    assert.match(screen, /if \(!onVersionedCharacter\(result\.character, result\._saveVersion\)\) \{\s*alert\(AMBIGUOUS_ACTION_MESSAGE\);\s*return false;\s*\}/,
         'paid profile actions must report success only after accepting the committed save/version');
     assert.doesNotMatch(screen, /stats: baseStats\(\)/);
 });

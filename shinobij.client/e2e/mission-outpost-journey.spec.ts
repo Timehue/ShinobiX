@@ -22,7 +22,7 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
             const character = { ...save.character, onboardingStep: 'sectorReturn' };
             const version = runtime.currentVersion() + 1;
             runtime.commitServerCharacter(character, version);
-            return route.fulfill({ json: { character, _saveVersion: version } });
+            return route.fulfill({ json: { ok: true, action: body.action, replayed: false, character, _saveVersion: version } });
         });
         await expectUiAuditBoot(page, runtime, 'missions');
         await page.getByRole('button', { name: 'Open Logbook' }).click();
@@ -63,7 +63,7 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
                 body: request.postDataJSON() as Record<string, unknown>,
                 headers: await request.allHeaders(),
             });
-            await route.fulfill({ json: { arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 } });
+            await route.fulfill({ json: { ok: true, destinationSector: request.postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 } });
         });
         await page.route('**/api/missions/field-trail', route => route.fulfill({ json: {
             ok: true,
@@ -83,3 +83,38 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
         await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
     });
 }
+
+test('Academy Logbook retries an unconfirmed milestone in place without losing the Trial', async ({ page }) => {
+    const base = uiAuditSave();
+    const save = { ...base, currentSector: 0, character: {
+        ...base.character, level: 6, onboardingStep: 'logbook', academyTrialClaimed: true, academySectorVisited: false,
+    } };
+    const runtime = await installUiAuditRuntime(page, save);
+    let calls = 0;
+    await page.route('**/api/player/academy-narrative', route => {
+        const { action } = route.request().postDataJSON();
+        expect(action).toBe('logbook');
+        const version = runtime.currentVersion() + 1;
+        const character = { ...save.character, onboardingStep: 'sectorReturn' };
+        if (++calls === 1) {
+            return route.fulfill({ json: { ok: true, action: 'skip', replayed: false, character, _saveVersion: version } });
+        }
+        runtime.commitServerCharacter(character, version);
+        return route.fulfill({ json: { ok: true, action, replayed: false, character, _saveVersion: version } });
+    });
+    await expectUiAuditBoot(page, runtime, 'missions');
+    await page.getByRole('button', { name: 'Open Logbook' }).click();
+    const coach = page.locator('.onboarding-coach-banner');
+    const retry = coach.getByRole('button', { name: 'Retry Logbook save', exact: true });
+    await expect(retry).toBeEnabled();
+    await expect(coach.getByRole('button', { name: 'Open World Map' })).toHaveCount(0);
+    await coach.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(page.getByText(/give up the Academy Trial/)).toHaveCount(0);
+    await expect(page.getByText(/graduation boost to level 10/)).toBeVisible();
+    await page.getByRole('button', { name: 'Keep going' }).click();
+    expect(calls).toBe(1);
+    await retry.click();
+    await expect(coach.getByRole('button', { name: 'Open World Map' })).toBeVisible();
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'logbook');
+    expect(calls).toBe(2);
+});

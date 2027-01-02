@@ -15,6 +15,7 @@ import {
 } from './_mission-progress-receipt.js';
 import { huntMissionById } from './_mission-catalog.js';
 import {
+    REPEATABLE_HUNT_RUN_PREFIX,
     clampHuntQuality,
     deterministicHuntAmbush,
     huntRequiredTracks,
@@ -116,7 +117,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     }
                     const recovered: HuntTrailState = {
                         missionId,
-                        runId: randomUUID().replace(/-/g, ''),
+                        runId: REPEATABLE_HUNT_RUN_PREFIX + randomUUID().replace(/-/g, ''),
                         progress: 0,
                         quality: 0,
                         acceptedAt: Date.now(),
@@ -156,7 +157,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 const state: HuntTrailState = {
                     missionId,
-                    runId: randomUUID().replace(/-/g, ''),
+                    runId: REPEATABLE_HUNT_RUN_PREFIX + randomUUID().replace(/-/g, ''),
                     progress: 0,
                     quality: 0,
                     acceptedAt: Date.now(),

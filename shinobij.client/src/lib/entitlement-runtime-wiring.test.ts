@@ -16,16 +16,25 @@ const petLadder = source("../screens/PetLadder.tsx");
 test("outgoing and public Arena pet challenges consume entitlement-projected pets", () => {
     assert.match(arena, /const combatEligiblePets = activeCarriedPets<Pet>\(character\)/);
 
-    // Upper bound stays `startTournament`: this Arena extracted `declineChallenge`
-    // out to the App along with challenge acceptance, so main's needle for it would
-    // silently return -1 and slice nearly the whole file.
-    const challenge = arena.slice(arena.indexOf("async function challengePlayer"), arena.indexOf("function startTournament"));
-    // The in-fight summon pick moved to the server-driven hosts with the rest of
-    // the reducer; what Arena still picks a pet FOR is the outgoing challenge.
-    assert.match(challenge, /combatEligiblePets\.find\(\(?pet\)? => pet\.id === character\.activePetId/);
-    assert.match(challenge, /availablePetBattleCount\(combatEligiblePets\)/);
-    assert.match(challenge, /publicEligiblePets\(knownPetTarget\)/);
-    assert.doesNotMatch(challenge, /knownPetTarget\.character\.pets/);
+    const challenge = arena.slice(arena.indexOf("async function challengePlayer"), arena.indexOf("function sendLobbyChallenge"));
+    assert.match(challenge, /sendDuel\(\{ fromName: character\.name, toName, mode: "standard" \}\)/);
+    assert.match(challenge, /challenger: \{ \.\.\.character, pets: combatEligiblePets \}/);
+
+    // The lobby hands off only the opponent. The player confirms a legal
+    // four-companion squad in the picker even for a named invitation.
+    const roster = source("./pet-ranked-roster.ts");
+    const picker = source("../components/PetTacticsArena.tsx");
+    const lobby = source("../features/arena/components/BattleArenaLobby.tsx");
+    assert.match(arena, /arenaCarriedRoster\(character, breedingParents\)\.filter\(entry => !entry\.unavailable\)\.length/);
+    assert.match(arena, /onInvitePetSpar=\{\(name\) => openPetSpar\(character\.name, name, setScreen\)\}/);
+    assert.equal(lobby.match(/disabled=\{availablePetCount < 4 \|\| challengeBusy\}/g)?.length, 2);
+    assert.doesNotMatch(lobby, /player\.character\.pets/);
+    assert.match(roster, /return activeCarriedPets\(character\)\.map[\s\S]*pet\.expedition[\s\S]*breeding\.has\(pet\.id\)/);
+    assert.match(petArena, /<PetTacticsArena\b[^>]*inviteTarget=\{inviteTarget\}/);
+    assert.match(picker, /const roster = arenaCarriedRoster\(character, breeding\)/);
+    assert.match(picker, /const squad = picked\.filter\(id => roster\.some\(entry => entry\.pet\.id === id && !entry\.unavailable\)\)/);
+    assert.match(picker, /const squadReady = squad\.length === 4/);
+    assert.match(picker, /canSend=\{squadReady\}\s*send=\{name => void run\('create', \{ petIds: squad, target: name \}\)/);
 
     assert.match(petArena, /const combatEligiblePets = activeCarriedPets<Pet>\(character\)/);
     assert.match(petArena, /publicEligiblePets\(targetRecord\)/);
@@ -43,11 +52,12 @@ test("shared pet combat entry points consume the active carried projection", () 
     assert.match(coop, /activeCarriedPets\(character\)\.filter/);
     assert.match(clanWar, /pets=\{activeCarriedPets\(character\)\}/);
     assert.match(sectorWar, /pets=\{activeCarriedPets\(character\)\}/);
-    assert.match(petLadder, /const available = activeCarriedPets<Pet>\(character\)\.filter/);
+    assert.match(petLadder, /const carried = activeCarriedPets<Pet>\(character\);\s*const available = carried\.filter\(\(pet\) => isPetAvailableForWarfront\(pet, breedingPetIds\)\)/);
 });
 
 test("global pet challenge acceptance never selects from raw ownership", () => {
-    const accept = app.slice(app.indexOf("async function acceptPetChallengeGlobal"), app.indexOf("async function acceptChallengeGlobal"));
+    const accept = app.slice(app.indexOf("function acceptPetChallengeGlobal"), app.indexOf("// Fetch full server player list"));
     assert.match(accept, /const myEligiblePets = activeCarriedPets<Pet>\(character\)/);
+    assert.match(accept, /availableWarfrontPetCount\(myEligiblePets, activeClientBreedingParentIds\(character\)\)/);
     assert.doesNotMatch(accept, /character\.pets\.(?:find|filter)/);
 });

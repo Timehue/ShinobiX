@@ -206,3 +206,34 @@ test('Eda admits tea only while the native ledge serves, but honors or refunds a
     const cancelled=reduceBuildingAction(accepted.character,{action:'cancel',buildingId:building.id,orderId:'accepted-cup',requestId:'festival-refund-after-close'},null,{now:closedAt,orderId:'refunded-cup',displayName:'LateVisitor',territory:clear});
     assert.ok(cancelled.ok);assert.equal(cancelled.character.ryo,1000);
 });
+
+test('every open tea counter quotes the same 30 ryo requirement as the order and cancellation', () => {
+    const counters = SECTOR_BUILDINGS.filter(b => b.services.includes('tea'));
+    assert.ok(counters.length >= 5);
+    const now = festivalStallPlan(Date.UTC(2026, 9, 23) + 6 * WORLD_HOUR_MS).openAt + 1000;
+    const ctx = { now, displayName: 'Guest', orderId: 'tea-reservation', territory: { ownerClan: 'LocalHost', weather: 'clear' } };
+    for (const building of counters) {
+        for (const ryo of [0, 29, 30]) {
+            const visitor = { ryo, hp: 80, maxHp: 100, stamina: 40, maxStamina: 80, chakra: 20, maxChakra: 80 };
+            const tea = buildingDetailView(building, visitor, null, now, ctx.territory).services.find(s => s.service === 'tea')!;
+            const order: BuildingAction = { action: 'tea', buildingId: building.id, requestId: 'guest-orders-tea' };
+            const admission = reduceBuildingAction(visitor, order, null, ctx);
+            assert.equal(tea.available, admission.ok, building.id);
+            assert.equal(admission.ok, ryo === 30, building.id);
+            if (!admission.ok) {
+                assert.equal(tea.reason, admission.error);
+                assert.match(admission.error, /30 ryo/);
+                assert.equal(visitor.ryo, ryo);
+                continue;
+            }
+            assert.equal(admission.character.ryo, 0);
+            const replay = reduceBuildingAction(admission.character, order, null, ctx);
+            assert.ok(replay.ok && replay.replayed);
+            assert.equal(replay.character.ryo, 0);
+            const cancel: BuildingAction = { action: 'cancel', buildingId: building.id, orderId: ctx.orderId, requestId: 'guest-cancels-tea' };
+            const refunded = reduceBuildingAction(replay.character, cancel, null, ctx);
+            assert.ok(refunded.ok);
+            assert.equal(refunded.character.ryo, 30);
+        }
+    }
+});

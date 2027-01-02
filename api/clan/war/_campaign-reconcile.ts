@@ -8,7 +8,7 @@ import { isPvpSessionLapsed } from '../../pvp/_lapse-rules.js';
 import type { PvpSession } from '../../pvp/session.js';
 import { towerPvpState } from '../../towers/_pvp-lifecycle.js';
 import { pruneClanWarQueue,cancelClanWarMatch, type ClanWarCampaignMatch } from '../../../shared/clan-war-campaign.js';
-import { applyFinalResult, finalizeClanWarEnd, clanWarCooldownKey, CLAN_WAR_REMATCH_COOLDOWN_SEC, type ClanWar } from './_storage.js';
+import { applyFinalResult, finalizeClanWarEnd, withChallengeLists, clanWarCooldownKey, CLAN_WAR_REMATCH_COOLDOWN_SEC, type ClanWar } from './_storage.js';
 import { settlePvpClanWarContinuation } from './_pvp-settlement.js';
 import { readClanWar2v2Match } from './_mpvp.js';
 import { settleClanWar2v2Match } from './_mpvp-settlement.js';
@@ -32,14 +32,17 @@ export async function abandonCampaignBattle(warId: string, matchId: string, reas
     await withKvLock(key,async()=>{
         const current = await kv.get<ClanWar>(key), match = current?.campaign?.matches[matchId];
         if (!current?.campaign || !match || match.status !== 'active') return;
-        const challenge = current.pendingChallenges.find(entry=>entry.id===matchId);
+        const { pendingChallenges, completedChallenges } = withChallengeLists(current);
+        const challenge = pendingChallenges.find(entry=>entry.id===matchId);
         const canceled=serviceFailure?cancelClanWarMatch(current.campaign,matchId,now,reason):null;
         if(canceled&&!canceled.ok)throw new Error(canceled.error);
         const next: ClanWar = { ...current, campaign: canceled?.ok?canceled.campaign:{ ...current.campaign, matches: { ...current.campaign.matches,
             [matchId]: { ...match,status:'cancelled',completedAt:now,cancellation:reason } } },
-            pendingChallenges:current.pendingChallenges.filter(entry=>entry.id!==matchId),
-            completedChallenges:challenge ? [{...challenge,status:'cancelled' as const,completedAt:now},...current.completedChallenges].slice(0,200) : current.completedChallenges,
-            updatedAt:now };
+            pendingChallenges: pendingChallenges.filter(entry => entry.id !== matchId),
+            completedChallenges: challenge
+                ? [{ ...challenge, status: 'cancelled' as const, completedAt: now }, ...completedChallenges].slice(0, 200)
+                : completedChallenges,
+            updatedAt: Math.max(Number(current.updatedAt) || 0, now) };
         await writeWar(key,current,next);
     },{failClosed:true});
 }
@@ -48,7 +51,7 @@ async function reconcilePet(warId: string, match: ClanWarCampaignMatch, now: num
     if (session?.status === 'done' && session.winner && session.warId === warId && session.challengeId === match.id) {
         const key = `clan-war:${warId}`;
         await withKvLock(key,async()=>{
-            const current = await kv.get<ClanWar>(key), challenge = current?.pendingChallenges.find(entry=>entry.id===match.id);
+            const current = await kv.get<ClanWar>(key), challenge = current?.pendingChallenges?.find(entry=>entry.id===match.id);
             if (!current || !challenge || current.endedAt) return;
             if (session.from[0]?.name !== challenge.fromPlayer || session.to[0]?.name !== challenge.acceptedPlayer) throw new Error('Pet battle binding conflicts.');
             const result = applyFinalResult(current,challenge,session.winner!,session.updatedAt);
@@ -57,7 +60,7 @@ async function reconcilePet(warId: string, match: ClanWarCampaignMatch, now: num
     } else if (now >= (match.startedAt ?? now) + 5*60_000) await abandonCampaignBattle(warId,match.id,'pet-submission-expired',now);
 }
 async function reconcileActive(war: ClanWar, match: ClanWarCampaignMatch, now: number): Promise<void> {
-    const challenge = war.pendingChallenges.find(entry=>entry.id===match.id);
+    const challenge = war.pendingChallenges?.find(entry=>entry.id===match.id);
     if (!challenge) throw new Error('An active campaign match lost its battle capability.');
     if (match.mode === 'pvp1v1') {
         let session = challenge.battleId ? await kv.get<PvpSession>(`pvp:${challenge.battleId}`) : null;

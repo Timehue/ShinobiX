@@ -18,7 +18,7 @@ import {
 import { applySynergiesToSquad } from '../../shinobij.client/src/lib/pet-synergies.js';
 import { runPetGridBattle, BOARD_COLS } from '../../shinobij.client/src/lib/pet-board-sim.js';
 import type { Pet } from '../../shinobij.client/src/types/pet.js';
-import { replayGauntlet, type GauntletAction } from './gauntlet-sim.js';
+import { replayGauntlet, replayGauntletRun, type GauntletAction } from './gauntlet-sim.js';
 
 /*
  * The reward-integrity property: the server RE-SIMULATES the run from the sealed
@@ -164,4 +164,21 @@ test('premium currency cannot be minted without a re-simulated round-9 clear', (
 test('replay is robust to a malformed / non-array transcript', () => {
     assert.deepEqual(replayGauntlet(1, null), { roundsCleared: 0, heartsLeft: 3, boughtFateShard: false, boughtBoneCharm: false, status: 'drafting' });
     assert.equal(replayGauntlet(1, [{ k: 'bogus' } as unknown as GauntletAction, { k: 'buy', i: 999 }]).roundsCleared, 0);
+});
+test('replay fields each draft pick once and preserves the order of distinct entries', () => {
+    const buys = [{ k: 'buy', i: 0 }, { k: 'buy', i: 0 }];
+    const run = replayGauntletRun(7, buys);
+    const [a, b] = run.roster;
+    const field = replayGauntletRun(7, [...buys, { k: 'field', ids: [b.id, b.id, 'departed', a.id, a.id] }]);
+    assert.deepEqual(field.fieldIds, [b.id, a.id]);
+});
+
+test('incomplete purchases leave the replayed shop, wallet and roster unchanged', () => {
+    const start = replayGauntletRun(7, []);
+    for (const move of [
+        { k: 'buy', i: 0.1 }, { k: 'buy', i: null }, { k: 'buy', i: '0' },
+        { k: 'item', id: 'unknown' }, { k: 'item', id: 'valueOf' }, { k: 'field' },
+    ]) {
+        assert.deepEqual(replayGauntletRun(7, [move]), start);
+    }
 });

@@ -203,7 +203,7 @@ test("global maintenance pauses player restore and polling while preserving oper
         "exact legal paths must render before the capability provider and maintenance boundary mount");
     assert.match(blocker, /Keep this screen open; you can resume when maintenance ends/);
     assert.match(app, /screen === "start" && \(!restoringSession \|\| gameplayViewAvailability === "unavailable"\)/);
-    assert.match(authFetch, /export function installAuthFetch\(\): void \{\s*if \(installed \|\| typeof window === 'undefined' \|\| !window\.fetch\) return;[\s\S]*clearRecoveryAdminSession\(\);\s*installed = true;/,
+    assert.match(authFetch, /export function installAuthFetch\(renew: \(token: string\) => void = setActiveToken\): void \{\s*if \(installed \|\| typeof window === 'undefined' \|\| !window\.fetch\) return;[\s\S]*clearRecoveryAdminSession\(\);\s*installed = true;/,
         "the interceptor must consume recovery-owned credentials synchronously on boot before it can attach them");
     assert.match(boundary, /if \(!setRecoveryAdminSession\(token, password\)\) \{[\s\S]*return;\s*\}\s*recoveryAdminSessionRef\.current = true;[\s\S]*setOperatorView\("diagnostics"\)/,
         "operator diagnostics open only after server-backed AdminLogin succeeds");

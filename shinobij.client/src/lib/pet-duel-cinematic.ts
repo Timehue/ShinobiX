@@ -49,7 +49,7 @@ import {
     applyPetPvpGear, petConsumableCharges, petGearStartShield, petGearExecuteMult,
     petGearLastStandMult, petGearDotOnHit, petGearLifestealHeal,
     PET_CONSUMABLE_LIFELINE_THRESHOLD_PCT,
-} from "../data/pet-config";
+} from "../data/pet-battle-gear";
 import {
     DUEL_TPS, ARENA_X, ARENA_Y, elementMult, terrainPetMult, KIND_ACCURACY,
     type DuelResult, type DuelSnapshot, type DuelActorSnap, type DuelProjSnap, type DuelObjectiveSnap,
@@ -570,28 +570,64 @@ const bfsHeapLess = (a: number, b: number, tc: number, tr: number, mirrored: boo
     const ap = bfsPriority(a, tc, tr), bp = bfsPriority(b, tc, tr);
     return ap < bp || (ap === bp && bfsCanonicalId(a, mirrored) < bfsCanonicalId(b, mirrored));
 };
-function legacyBfsNextStep(fc: number, fr: number, tc: number, tr: number): [number, number] | null {
-    const came = new Map<number, number>();
-    const start = tr * GCOLS + tc;
-    came.set(start, -1);
-    const queue = [start]; let head = 0;
-    while (head < queue.length) {
-        const cur = queue[head++];
-        const cc = cur % GCOLS, cr = (cur - cc) / GCOLS;
-        if (cc === fc && cr === fr) {
-            const next = came.get(cur);
-            return next === undefined || next < 0 ? null : [next % GCOLS, (next - (next % GCOLS)) / GCOLS];
-        }
+// In a duel the destination can stay fixed for dozens of steps. The reverse
+// breadth-first tree gives the same first hop for every origin. Keep its exact
+// neighbor order, including blocked goals and the rule against cutting corners.
+// Cache only geometry. An interactive duel may resume after a different match.
+const duelRoutes = new Map<number, Int32Array>();
+let duelWallKey: string | undefined;
+const duelExits = new Int32Array(BFS_CELL_COUNT * BFS_DIRS.length);
+function prepareDuelRoutes() {
+    const key = SIM_WALLS.map(w => `${w.x},${w.y},${w.r}`).join("|");
+    if (key === duelWallKey) return;
+    duelWallKey = key;
+    duelRoutes.clear();
+    duelExits.fill(-1);
+    for (let cell = 0; cell < BFS_CELL_COUNT; cell++) {
+        const c = cell % GCOLS, r = (cell - c) / GCOLS;
+        let at = cell * BFS_DIRS.length;
         for (const [dc, dr] of BFS_DIRS) {
-            const nc = cc + dc, nr = cr + dr;
+            const nc = c + dc, nr = r + dr;
             if (!cellWalkable(nc, nr)) continue;
-            if (dc !== 0 && dr !== 0 && (!cellWalkable(cc + dc, cr) || !cellWalkable(cc, cr + dr))) continue;
-            const ni = nr * GCOLS + nc;
-            if (!came.has(ni)) { came.set(ni, cur); queue.push(ni); }
+            if (dc && dr && (!cellWalkable(nc, r) || !cellWalkable(c, nr))) continue;
+            duelExits[at++] = nr * GCOLS + nc;
         }
     }
-    return null;
 }
+function legacyBfsNextStep(fc: number, fr: number, tc: number, tr: number): [number, number] | null {
+    if (fc === tc && fr === tr) return null;
+    prepareDuelRoutes();
+    const start = tr * GCOLS + tc;
+    let came = duelRoutes.get(start);
+    if (!came) {
+        // Recycle the oldest tree when a moving target visits many cells.
+        if (duelRoutes.size >= 16) {
+            const oldest = duelRoutes.keys().next().value as number;
+            came = duelRoutes.get(oldest);
+            duelRoutes.delete(oldest);
+        }
+        came ??= new Int32Array(BFS_CELL_COUNT);
+        came.fill(-1);
+        came[start] = start;
+        BFS_QUEUE[0] = start;
+        let tail = 1;
+        for (let head = 0; head < tail; head++) {
+            const cur = BFS_QUEUE[head];
+            const begin = cur * BFS_DIRS.length;
+            for (let i = begin; i < begin + BFS_DIRS.length; i++) {
+                const neighbor = duelExits[i];
+                if (neighbor < 0) break;
+                if (came[neighbor] !== -1) continue;
+                came[neighbor] = cur;
+                BFS_QUEUE[tail++] = neighbor;
+            }
+        }
+        duelRoutes.set(start, came);
+    }
+    const next = came[fr * GCOLS + fc];
+    return next === undefined || next < 0 ? null : [next % GCOLS, Math.floor(next / GCOLS)];
+}
+
 function bfsNextStep(fc: number, fr: number, tc: number, tr: number, team?: Fighter["team"]): [number, number] | null {
     if (fc === tc && fr === tr) return null;
     // Ranked duels and the live Coliseum retain their byte-identical route
@@ -5001,7 +5037,9 @@ function kageFormationSim(
     const winner: DuelResult["winner"] = blueAlive.length !== redAlive.length
         ? (blueAlive.length > redAlive.length ? "player" : "enemy")
         : Math.abs(blueScore - redScore) > 1e-6 ? (blueScore > redScore ? "player" : "enemy") : null;
-    return { result: winner === "player" ? "win" : winner === "enemy" ? "loss" : "draw", winner, ticks: tick, snapshots, events };
+    // Breaking on a knockout leaves tick at the last zero-based frame index.
+    // Timing and replay consumers need the frame count for both ways a clash ends.
+    return { result: winner === "player" ? "win" : winner === "enemy" ? "loss" : "draw", winner, ticks: snapshots.length, snapshots, events };
 }
 
 export function runPetSquadDuelCinematic(

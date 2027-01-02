@@ -10,7 +10,7 @@ test("Free-Play queue exposes cancellation and releases its lease on navigation"
   assert.match(source, /<button onClick=\{\(\) => void cancel\(\)\}[\s\S]*?Cancel search[\s\S]*?<\/button>/);
   assert.match(source, /window\.addEventListener\("pagehide", leaveOwnedQueue\)/);
   assert.match(source, /return \(\) => \{[\s\S]*?void leaveLease\(lease\);[\s\S]*?\};/);
-  assert.match(source, /requestFreePlayQueue\(lease\.authority\.accountKey, "leave", \{ keepalive: true \}\)/);
+  assert.match(source, /if \(!lease\.owned \|\| lease\.matched\) return true;\s*try \{\s*await requestFreePlayQueue\(lease\.authority\.accountKey, "leave", \{ keepalive: true, searchOnly: true \}\);\s*lease\.owned = false;/);
   assert.match(source, /<FreePlayQueue key=\{normalizeFreePlayQueueAccount\(character\.name\)\}/);
 });
 

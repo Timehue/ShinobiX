@@ -1,55 +1,54 @@
-/*
- * Send a STANDARD spar challenge to another player from outside the Arena lobby
- * (e.g. a profile "Challenge to Duel" button). This is the standard-mode subset
- * of Arena's challengePlayer — no pet / ranked / clan-war / token logic — kept
- * here so the profile button doesn't depend on the Arena component. The server
- * (api/player/challenge) does ALL gating (auth, sender identity, the
- * travel/battle/academy block) and returns a specific error string to surface.
- *
- * The challenge is server-stored and pushed to the recipient via their realtime
- * subscription; the accept notice routes BOTH players into the battle, so the
- * sender doesn't need to thread this into App's local duelChallenges state.
- */
-import type { Character } from "../types/character";
-import type { Jutsu, SavedBloodline } from "../types/combat";
-import { getBloodlineMultiplier } from "./combat-math";
-import { makeId } from "./utils";
-// Both from their real homes rather than round-tripping through "../App":
-// reaching back into App pulls its .webp and component CSS into every consumer
-// of this file, which is what made them unloadable under node:test.
-import { getPvpJutsuLoadout } from "./jutsu-loadout";
 import type { DuelChallenge } from "../types/duel-challenge";
+import { serverNow } from "./server-clock";
+import { makeId } from "./utils";
 
-export async function sendStandardDuel(opts: {
-    character: Character;
-    opponentName: string;
-    savedBloodlines: SavedBloodline[];
-    creatorJutsus: Jutsu[];
-}): Promise<{ ok: boolean; error?: string }> {
-    const { character, opponentName, savedBloodlines, creatorJutsus } = opts;
-    const challenge: DuelChallenge = {
-        id: makeId(),
-        fromName: character.name,
-        toName: opponentName,
-        challenger: character,
-        challengerJutsus: getPvpJutsuLoadout(savedBloodlines, creatorJutsus, character),
-        challengerBloodlineMult: getBloodlineMultiplier(character, savedBloodlines),
-        createdAt: Date.now(),
-        mode: "standard",
-        clanWarPoints: 0,
-    };
-    try {
-        const res = await fetch("/api/player/challenge", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ targetName: opponentName, challenge }),
-        });
-        if (!res.ok) {
-            const data = (await res.json().catch(() => ({}))) as { error?: string };
-            return { ok: false, error: data?.error ?? `${opponentName} is not reachable live right now.` };
+type Selection = Pick<DuelChallenge,
+    "fromName" | "toName" | "mode" | "challengerPetId" | "challengerPetIds" | "petParty" |
+    "petRankedToken" | "petBattleSeed" | "rankedMatchId" | "rankedSeasonId" | "rankedSeasonEpoch"
+>;
+
+/** A fresh sender belongs to one profile or lobby. Retry an uncertain send
+ * with the same invitation, including the original pet seed. The server
+ * looks up the roster, loadout and clan points from the saved players. */
+export function createDuelSender() {
+    let pending: { key: string; id: string; petBattleSeed?: number } | null = null;
+    return async (selection: Selection, timeout = 15_000) => {
+        const {
+            fromName, toName, mode = "standard", challengerPetId, challengerPetIds,
+            petParty, petRankedToken, rankedMatchId, rankedSeasonId, rankedSeasonEpoch,
+        } = selection;
+        const details = {
+            fromName, toName, mode, challengerPetId, challengerPetIds,
+            petParty, petRankedToken, rankedMatchId, rankedSeasonId, rankedSeasonEpoch,
+        };
+        const key = JSON.stringify(details);
+        if (pending?.key !== key) pending = { key, id: makeId(), petBattleSeed: selection.petBattleSeed };
+        const order = pending;
+        const challenge = { ...details, id: order.id, petBattleSeed: order.petBattleSeed };
+        try {
+            const response = await fetch("/api/player/challenge", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ targetName: toName, challenge }),
+                signal: AbortSignal.timeout?.(timeout),
+            });
+            const data = await response.json().catch(() => null);
+            if (response.ok && data?.ok === true && !data.error && data.challengeId === order.id) {
+                if (pending === order) pending = null;
+                const createdAt = Number.isFinite(data.createdAt) && data.createdAt > 0 ? Number(data.createdAt) : serverNow();
+                return { outcome: "sent" as const, challenge, createdAt };
+            }
+            if (response.status >= 400 && response.status < 500 && response.status !== 408
+                && typeof data?.error === "string" && data.error.trim()) {
+                if (pending === order) pending = null;
+                return { outcome: "rejected" as const, challenge, error: String(data.error) };
+            }
+        } catch {
+            // Delivery may have reached the other player before the reply was lost.
         }
-        return { ok: true };
-    } catch {
-        return { ok: false, error: `${opponentName} is not reachable live right now.` };
-    }
+        return {
+            outcome: "unknown" as const, challenge,
+            error: "The challenge may still arrive. Retry here to check the same invitation.",
+        };
+    };
 }

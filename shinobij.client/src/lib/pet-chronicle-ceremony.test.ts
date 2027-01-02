@@ -89,3 +89,28 @@ test("Living Witness completion copy distinguishes a pressed card from a pre-Hal
     assert.match(petChronicleProgressCopy(base).status, /Card Hall pressing awaits/);
     assert.match(petChronicleProgressCopy({ ...base, cardPressed: true }).status, /Chronicle card pressed/);
 });
+
+test("a mixed ceremony reports each witness's own win count and only the confirmed cards", () => {
+    const receipt = petChronicleCeremonyFromSettlement({
+        chronicleCards: ["pet-witness-fire"],
+        witnessedPets: [
+            { petId: "one", petName: "Sumi", wins: 10, cardId: "pet-witness-fire" },
+            { petId: "two", petName: "Rain", wins: 23, cardId: "pet-witness-water" },
+        ],
+    });
+    assert.ok(receipt);
+    const copy = petChronicleCeremonyCopy(receipt);
+    assert.match(copy.witnessLine, /Sumi.*10.*Rain.*23/);
+    assert.match(copy.recordLine, /Emberbound Witness is now in your Card Hall collection/);
+    assert.doesNotMatch(copy.recordLine, /are now in your Card Hall collection/);
+    assert.match(copy.announcement, /Sumi.*10.*Rain.*23/);
+});
+
+test("a saved duplicate card message cannot credit the companion that completed only its own win record", () => {
+    const receipt = petChronicleProgressFromSettlement({
+        livingWitnessProgress: [{ sourceReceipt: "same-element", petId: "second", petName: "Rain",
+            cardId: "pet-witness-water", wins: 10, threshold: 10, deedRecorded: false, cardPressed: true }],
+    });
+    assert.ok(receipt);
+    assert.equal(petChronicleProgressCopy(receipt.entries[0]!).status, "Living Witness record complete");
+});

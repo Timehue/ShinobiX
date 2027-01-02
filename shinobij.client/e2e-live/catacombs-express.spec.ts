@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
-import { test } from './helpers/reconnecting-request';
+import { API_CONNECTION_RETRIES, test } from './helpers/reconnecting-request';
 import { uniqueNameStamp } from './helpers/player-names';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
@@ -456,4 +456,49 @@ test('two clanmates form a party, enter the Catacombs, walk a tile and leave unp
         expect((await saved.json()).character.hollowShards, `${member.name} was paid nothing`).toBe(SHARDS);
     }
     expect(pageErrors, 'no uncaught page errors').toEqual([]);
+});
+
+test('a paid Shard shop order survives a damaged confirmation and reload without a second charge', async ({ page, request }, info) => {
+    const tag = uniqueNameStamp(stamp => [`shop${stamp}`], { head: info.project.name.includes('mobile') ? 'm' : 'd' });
+    const buyer = await seedMember(request, `shop${tag}`);
+    await installSession(page, buyer);
+    await page.addLocatorHandler(page.getByRole('dialog', { name: /visual novel scene/i }), async scene => {
+        await scene.getByRole('button', { name: 'Skip', exact: true }).click();
+    });
+    const ids: string[] = [];
+    await page.route(url => url.pathname === '/api/catacombs/shop', async route => {
+        if (route.request().method() !== 'POST') return route.continue();
+        ids.push(route.request().postDataJSON().requestId);
+        if (ids.length > 1) return route.continue();
+        const paid = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });
+        expect(paid.status(), await paid.text()).toBe(200);
+        expect(await paid.json()).toMatchObject({ bought: 1, remaining: 9, shards: SHARDS - 20, replayed: false });
+        // Drop the receipt only after the real debit, stock change and grant.
+        await route.fulfill({ status: 200, json: { ok: true } });
+    });
+    await page.goto('/#/catacombs', { waitUntil: 'domcontentloaded' });
+    const toggle = page.getByTestId('catacombs-shop-toggle');
+    const shop = page.getByTestId('catacombs-shop');
+    const shelf = shop.getByTestId('catacombs-shelf-shuriken');
+    const pay = async (retry: boolean) => {
+        await toggle.click({ timeout: 45_000 });
+        await shelf.getByRole('button', { name: retry ? 'Resume order' : 'Buy', exact: true }).click();
+        await shelf.getByRole('button', { name: retry ? 'Retry order' : 'Pay 20 shards' }).click();
+    };
+    await pay(false);
+    await expect(shop.getByRole('status')).toContainText('incomplete');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await pay(true);
+    await expect(shop.getByRole('status')).toContainText('Earlier purchase confirmed.');
+    await expect(shop.getByTestId('catacombs-shards')).toHaveText(String(SHARDS - 20));
+    await expect(shelf).toContainText('9 of 10 left this week');
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+    const saved = await request.get(`/api/save/${buyer.name}`, { headers: buyer.headers });
+    expect(saved.status()).toBe(200);
+    const { character } = await saved.json();
+    expect(character.hollowShards).toBe(SHARDS - 20);
+    expect(character.itemStacks.filter((row: { itemId: string }) => row.itemId === 'thrown-shuriken'))
+        .toEqual([expect.objectContaining({ count: 5 })]);
 });

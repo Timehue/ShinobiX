@@ -14,6 +14,7 @@
  * this file only renders and calls. Feature-gated by sectorTraces.v1 (default ON).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { BeginWalletReceipt } from "../types/character";
 import { createPortal } from "react-dom";
 import { nearestWalkableTile } from "../../../shared/sector-walk-mask";
 import { useSectorObstacles } from "../lib/sector-obstacles";
@@ -27,6 +28,7 @@ import {
     offerAtShrine,
     sparkTrailSign,
     type SectorTracesView,
+    type TraceChange,
     type TrailSignView,
 } from "../lib/sector-traces";
 
@@ -177,7 +179,7 @@ export function SectorTracesCard({ traces, onOpenSigns, onOpenShrine }: {
 
 export type TracesModalState = { view: "signs" | "shrine"; focusSignId?: string };
 
-export function SectorTracesModal({ state, traces, playerName, playerRyo, sectorIsCurrent, playerTile, onClose, onTraces, onRyo }: {
+export function SectorTracesModal({ state, traces, playerName, playerRyo, sectorIsCurrent, playerTile, onClose, onTraces, beginWalletReceipt }: {
     state: TracesModalState;
     traces: SectorTracesView;
     playerName: string;
@@ -185,8 +187,8 @@ export function SectorTracesModal({ state, traces, playerName, playerRyo, sector
     sectorIsCurrent: boolean;
     playerTile: number;
     onClose: () => void;
-    onTraces: (next: SectorTracesView) => void;
-    onRyo: (ryo: number) => void;
+    onTraces: (change: TraceChange) => void;
+    beginWalletReceipt: BeginWalletReceipt;
 }) {
     const [draft, setDraft] = useState("");
     const [busy, setBusy] = useState(false);
@@ -231,7 +233,7 @@ export function SectorTracesModal({ state, traces, playerName, playerRyo, sector
         if (result.ok === true) {
             setDraft("");
             setNote("Your sign is planted on the trail.");
-            onTraces({ ...traces, signs: result.signs });
+            onTraces({ signs: result.signs, playerName });
         } else {
             setNote(result.message);
         }
@@ -243,11 +245,7 @@ export function SectorTracesModal({ state, traces, playerName, playerRyo, sector
         const result = await sparkTrailSign(playerName, traces.sector, sign.id);
         setBusy(false);
         if (result.ok) {
-            onTraces({
-                ...traces,
-                mySparked: [...traces.mySparked, sign.id],
-                signs: traces.signs.map((s) => (s.id === sign.id ? { ...s, sparks: result.sparks ?? s.sparks + 1 } : s)),
-            });
+            onTraces({ sparkId: sign.id, sparks: result.sparks ?? sign.sparks + 1 });
         }
     }
 
@@ -258,11 +256,12 @@ export function SectorTracesModal({ state, traces, playerName, playerRyo, sector
         // finishes it without charging again, so do not refuse it here.
         if (amount > playerRyo && !hasPendingShrineOffering(playerName, shrine.id, amount)) { setNote("Not enough ryo on hand."); return; }
         setBusy(true); setNote(null);
+        const commitWallet = beginWalletReceipt(playerName);
         const result = await offerAtShrine(playerName, shrine.id, amount);
         setBusy(false);
         if (result.ok === true) {
-            onRyo(result.ryo);
-            onTraces({ ...traces, shrine: result.shrine });
+            commitWallet({ ryo: result.ryo }, result._saveVersion);
+            onTraces({ shrine: result.shrine });
             setNote(`${def?.blessing ?? "The shrine accepts your offering."}`);
         } else {
             setNote(result.message);
@@ -334,11 +333,15 @@ export function SectorTracesModal({ state, traces, playerName, playerRyo, sector
                             )}
                         </div>
                         <div className="sector-traces-offer">
-                            {OFFER_PRESETS.map((amount) => (
-                                <button type="button" key={amount} className="sector-action-btn" disabled={busy || !sectorIsCurrent || amount > playerRyo} onClick={() => offer(amount)}>
-                                    Offer {amount.toLocaleString()}
-                                </button>
-                            ))}
+                            {OFFER_PRESETS.map(amount => {
+                                const pending = hasPendingShrineOffering(playerName, shrine.id, amount);
+                                return (
+                                    <button type="button" key={amount} className="sector-action-btn"
+                                        disabled={busy || !sectorIsCurrent || (!pending && amount > playerRyo)} onClick={() => offer(amount)}>
+                                        {pending ? "Retry" : "Offer"} {amount.toLocaleString()}
+                                    </button>
+                                );
+                            })}
                             <div className="sector-traces-custom">
                                 <input
                                     type="number" min={SHRINE_MIN_OFFERING} max={Math.max(SHRINE_MIN_OFFERING, Math.min(SHRINE_MAX_OFFERING, playerRyo))} placeholder="custom"

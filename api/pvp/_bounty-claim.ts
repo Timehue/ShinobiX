@@ -77,7 +77,7 @@ function num(value: unknown): number {
 }
 
 export type BountyPayResult =
-    | { status: 'paid'; ryo: number; saveVersion: number; creditedNow: boolean }
+    | { status: 'paid'; ryo: number; saveVersion: number; creditedNow: boolean; character: Record<string, unknown> }
     | { status: 'missing-save' }
     | { status: 'unprovable'; reason: string };
 
@@ -125,7 +125,7 @@ export async function payPendingBountyClaim(pending: PendingBountyClaim): Promis
     });
     if (!out.ok) return out.status === 404 ? { status: 'missing-save' } : { status: 'unprovable', reason: out.error };
     if ('unprovable' in out.value) return { status: 'unprovable', reason: out.value.unprovable };
-    return { status: 'paid', ryo: out.value.ryo, saveVersion: out._saveVersion, creditedNow: out.value.creditedNow };
+    return { status: 'paid', ryo: out.value.ryo, saveVersion: out._saveVersion, creditedNow: out.value.creditedNow, character: out.character };
 }
 
 export type DuelBountyRecord = {

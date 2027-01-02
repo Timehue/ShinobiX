@@ -27,6 +27,7 @@ const VILLAGE = 'Frostfang Village';
 let tokens: Record<string, string>;
 let sockets: typeof import('./socket.js');
 let notify: typeof import('./notify.js');
+let io: (address: string, options: Json) => Client;
 
 before(async () => {
     process.env.NODE_ENV = 'test';
@@ -45,6 +46,10 @@ before(async () => {
     // rather than first-time TypeScript module loading under parallel workers.
     sockets = await import('./socket.js');
     notify = await import('./notify.js');
+    // The adapter loads Socket.IO lazily. Resolve both packages as fixtures so
+    // the same connection and acknowledgement budgets apply to the first room.
+    await import('socket.io');
+    io = createRequire(resolve('shinobij.client/package.json'))('socket.io-client').io;
 });
 
 test('tavern and clan rooms admit only the readers their GETs admit', { timeout: 30_000 }, async (t) => {
@@ -56,7 +61,6 @@ test('tavern and clan rooms admit only the readers their GETs admit', { timeout:
     assert.ok(sockets.getIo());
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
-    const { io } = createRequire(resolve('shinobij.client/package.json'))('socket.io-client');
 
     const clients: Client[] = [];
     t.after(async () => {
@@ -68,7 +72,7 @@ test('tavern and clan rooms admit only the readers their GETs admit', { timeout:
     const hints: Record<string, Json[]> = { [MEMBER]: [], [RIVAL]: [], [GUEST]: [] };
     const connect = async (name: string): Promise<Client> => {
         const client = io(`http://127.0.0.1:${address.port}`, { transports: ['websocket'], reconnection: false, autoConnect: false,
-            auth: { 'x-player-name': name, 'x-player-token': tokens[name] } }) as Client;
+            auth: { 'x-player-name': name, 'x-player-token': tokens[name] } });
         clients.push(client);
         client.on(CHAT_PUSH_EVENT, (payload) => hints[name].push(payload));
         await new Promise<void>((done, fail) => { client.once('connect', () => done()); client.once('connect_error', fail); client.connect(); });
@@ -118,9 +122,8 @@ test('a subscribe loop is throttled per socket', { timeout: 30_000 }, async (t) 
     for (let attempt = 0; !sockets.getIo() && attempt < 200; attempt++) await delay(5);
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
-    const { io } = createRequire(resolve('shinobij.client/package.json'))('socket.io-client');
     const client = io(`http://127.0.0.1:${address.port}`, { transports: ['websocket'], reconnection: false, autoConnect: false,
-        auth: { 'x-player-name': MEMBER, 'x-player-token': tokens[MEMBER] } }) as Client;
+        auth: { 'x-player-name': MEMBER, 'x-player-token': tokens[MEMBER] } });
     t.after(async () => {
         if (!client.connected) { client.close(); return; }
         await new Promise<void>((done) => { client.once('disconnect', () => done()); client.close(); });

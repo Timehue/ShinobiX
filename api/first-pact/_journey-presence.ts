@@ -19,6 +19,11 @@ function currentVisit(name:string,now:number){
     }
     return visit;
 }
+/** A saved step or formation change invalidates the frozen teams in a
+ * pending challenge. A missing visit alone says nothing about its revision. */
+export function passedRoadInvitation(names: readonly string[], revisions: readonly number[]) {
+    return names.some((name, i) => (visits.get(safeName(name))?.revision ?? -1) > revisions[i]!);
+}
 export function journeyOccupied(j:JourneyProgress):boolean{
     if(j.scene||j.fight||j.drill||j.spar)return true;
     const {area,x,y}=j.position,map=journeyArea(area);

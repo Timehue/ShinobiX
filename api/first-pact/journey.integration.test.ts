@@ -282,6 +282,36 @@ test('a healer can exchange a full owned party member for an earned field partne
     assert.equal(restored.members.find(m=>m.key===recruit)?.level,1);
 });
 
+test('healer training applies only committed points to the chosen companion across reconnect and party changes',async()=>{
+    const {canonicalPetTemplate}=await import('../pet/_owned-pet.js');
+    const name='shrinepractice', pets=JOURNEY_LOANS.slice(0,2).map((species,i)=>({
+        ...canonicalPetTemplate(species),id:'trainee'+i,templateId:species,
+    }));
+    const character={name,level:50,pets}, party=pets.map(p=>'owned:'+p.id);
+    const area=journeyArea('embervault-rest')!, bowls=area.sites.find(s=>s.id==='bowls')!;
+    const j={...newJourney(),scene:null,scenes:['doorstep'],party,members:party.map(key=>({key,level:12})),
+        position:{area:area.id,x:bowls.tile[0],y:bowls.tile[1]}};
+    await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:j});
+    const train=(key:string,revision:number,power:number)=>world.actJourney(name,character,{
+        action:'journey-growth',site:bowls.id,revision,key,allocation:{power,guard:0,agility:0,vitality:0},
+    });
+    const before=journeyTeam(j,party,character);
+    await assert.rejects(train(party[0],0,34),/whole number|not enough/i);
+    await assert.rejects(train(party[0],0,2.5),/whole number/i);
+    const committed=(await train(party[0],0,33)).journey!;
+    await assert.rejects(train(party[0],0,33),/journey was updated/i);
+    await assert.rejects(train(party[0],committed.revision,32),/committed/i);
+    const choose=(keys:string[],revision:number)=>world.actJourney(name,character,{action:'journey-party',party:keys,site:bowls.id,revision});
+    const benched=(await choose([party[1]],committed.revision)).journey!;
+    await assert.rejects(train(party[0],benched.revision,33),/in your party/i);
+    await choose(party,benched.revision);
+    const reloaded=(await world.recoverJourney(name)).journey!;
+    assert.equal(reloaded.members.find(m=>m.key===party[0])?.allocation?.power,33);
+    const after=journeyTeam(reloaded,party,character);
+    assert(Number(after[0].attack)>Number(before[0].attack));
+    assert.equal(after[1].attack,before[1].attack);
+});
+
 test('a habitat bout seals one chosen companion, then opens one native partner at a refuge', async () => {
     const {chooseShowdownAiCommands}=await import('../_pet-showdown/ai.js');
     const {sealShowdownPet}=await import('../_pet-showdown/engine.js');
@@ -327,6 +357,31 @@ test('a habitat bout seals one chosen companion, then opens one native partner a
         const branch=name+'along',walk=journeyWalker(branch,won);
         await kv.set('first-pact:'+branch,{...createFirstPactProgress(),journey:won});
         const invitation={sessionId:match.sessionId,restingKey:party[0]};
+        const addPartner={sessionId:match.sessionId,addPartner:true};
+        await assert.rejects(walk.act('ack-result',addPartner),/one to four/);
+        // Include owned companions sitting out this bout. They keep their level
+        // even when a field partner takes the next open traveling place.
+        const {canonicalPetTemplate}=await import('../pet/_owned-pet.js');
+        const pets=JOURNEY_LOANS.map((species,i)=>({...canonicalPetTemplate(species),id:'field'+i,templateId:species}));
+        const members=pets.map((p,i)=>({key:'owned:'+p.id,level:50+i}));
+        for(const size of [1,2,3]){
+            const openName=branch+size;
+            const small={...won,party:members.slice(0,size).map(m=>m.key),members};
+            const owner={name:openName,level:50,pets};
+            const open=journeyWalker(openName,small,owner);
+            await kv.set('first-pact:'+openName,{...createFirstPactProgress(),journey:small});
+            await assert.rejects(open.act('ack-result',{...addPartner,sessionId:'another bout'}),/first bout/);
+            await assert.rejects(open.act('ack-result',{...addPartner,restingKey:small.party[0]}),/one place/);
+            await assert.rejects(open.act('ack-result',{...addPartner,addPartner:'true'}),/one place/);
+            const joined=await open.act('ack-result',addPartner);
+            assert.deepEqual(joined.party,[...small.party,localKey]);
+            assert.deepEqual(joined.members.filter(m=>m.key!==localKey),members);
+            assert.equal(joined.members.find(m=>m.key===localKey)?.level,1);
+            assert.equal(joined.lastResult,null);
+            assert.equal(joined.revision,small.revision+1);
+            assert.deepEqual((await world.actJourney(openName,owner,{action:'journey-state'})).journey,joined);
+            await assert.rejects(open.act('ack-result',addPartner),/first bout/);
+        }
         await assert.rejects(walk.act('ack-result',{...invitation,restingKey:'other companion'}),/traveling companion/);
         await assert.rejects(walk.act('ack-result',{...invitation,sessionId:'another bout'}),/first bout/);
         const traveling=await walk.act('ack-result',invitation);
@@ -382,6 +437,7 @@ test('a habitat bout seals one chosen companion, then opens one native partner a
         assert.deepEqual(homeResult.lastResult?.levels,[]);
         assert.ok(homeResult.lastResult?.habitatRematch);
         await assert.rejects(journeyWalker(name,homeResult).act('ack-result',{sessionId:homePractice.sessionId,restingKey:party[2]}),/first bout/);
+        await assert.rejects(journeyWalker(name,homeResult).act('ack-result',{sessionId:homePractice.sessionId,addPartner:true}),/first bout/);
         assert.deepEqual((await battle.settleJourneyFight(name,homePractice)).journey,homeResult);
     }
 });
@@ -1169,7 +1225,13 @@ test('Kes offers an optional shinobi drill, summons on her turn, and a refreshed
     await assert.rejects(world.actJourney(name,character,{action:'journey-refuge',revision:enrolled.journey!.revision}),/current battle/);
     const ended=await executeSoloPveAction({...command,expectedVersion:fought.body.session.version,moveToken:'drill-abandon-2',action:{type:'abandon'}});
     assert.equal(ended.status,200,ended.body.error??"field drill result");
+    const {recordTerminalDrill}=await import('./_journey-drill.js');
+    await recordTerminalDrill(ended.body.session!);
+    const stored=await kv.get<FirstPactProgress>('first-pact:'+name);
+    assert.equal(stored?.journey?.drillResult?.sessionId,id);
+    await recordTerminalDrill(ended.body.session!);
     const recovered=(await world.recoverJourney(name)).journey!;
+    assert.equal(recovered.revision,stored?.journey?.revision);
     assert.equal(recovered.drill,undefined);
     assert.equal(recovered.drillResult?.sessionId,id);
     assert.deepEqual(recovered.position,recovered.refuge);
@@ -1555,4 +1617,37 @@ test('a road spar seals two loan squads into a real two-seat room and moves only
     assert.equal(ack.journey?.sparResult,undefined);
     assert.equal((await world.recoverJourney(ids[1])).journey?.sparResult,undefined);
     assert.deepEqual((await world.recoverJourney(ids[0])).journey?.sparResult,settled.sparResult);
+});
+
+test('a road answer applies only to the displayed invitation and movement clears a stale challenge',async()=>{
+    const {inviteOnRoad,answerRoadInvite,roadInvitation}=await import('./_journey-spar.js');
+    const [host,guest]=['tidecarrier','maplecarrier'];
+    const party=JOURNEY_LOANS.map(id=>'loan:'+id);
+    const j={...newJourney(),scene:null,party,members:party.map(key=>({key,level:1})),
+        position:{area:'floodbell-road',x:59,y:32}};
+    for(const name of [host,guest]){
+        await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:j});
+        await kv.set('save:'+name,{character:{name,level:50,pets:[]},_saveVersion:1});
+        presence.visitJourney(name,'road',j);
+    }
+    try{
+        await inviteOnRoad(host,guest);
+        const offered=await roadInvitation(guest);
+        assert.ok(offered);
+        for(const accept of [false,true]){
+            await assert.rejects(answerRoadInvite(guest,host,accept,offered.expires-1000),/invitation has changed/i);
+            assert.deepEqual(await roadInvitation(guest),offered);
+        }
+        const moved={...j,revision:j.revision+1,position:{...j.position,x:58}};
+        await kv.set('first-pact:'+host,{...createFirstPactProgress(),journey:moved});
+        presence.visitJourney(host,'road',moved);
+        assert.equal(await roadInvitation(guest),null);
+        await inviteOnRoad(host,guest);
+        const replacement=await roadInvitation(guest);
+        assert.ok(replacement);
+        await answerRoadInvite(guest,host,false,replacement.expires);
+        assert.equal(await roadInvitation(guest),null);
+    }finally{
+        for(const name of [host,guest])presence.leaveJourney(name,'road');
+    }
 });

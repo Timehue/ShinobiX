@@ -187,6 +187,7 @@ function baseCharacter() {
             source: "admin",
         },
         petBreeding: null as SessionFixture | null,
+        petBreedingReceipts: [] as string[],
         petBreedingHatchReceipts: [] as Array<{ sessionId: string; petId: string; destination: 'sanctuary'; revealPending: boolean }>,
         activePetId: undefined as string | undefined,
         activePetId2v2: undefined as string | undefined,
@@ -356,6 +357,7 @@ async function installPetHomeApi(page: Page) {
             _saveVersion: state.saveVersion,
         });
         if (path === "/api/pet/breeding/start") {
+            state.character.petBreedingReceipts.push("start:" + request.postDataJSON().requestId);
             state.character.petBreeding = session("egg");
             return json(route, { ok: true, eggProduced: true, character: state.character, session: state.character.petBreeding, serverTime: Date.now(), _saveVersion: ++state.saveVersion, replayed: false });
         }
@@ -1119,18 +1121,35 @@ test("refined companion and Sunscar pages", async ({ page }, testInfo) => {
                 listingId: listing.id, observedAt: Date.now(), status: "ready", listing,
             } });
         }
+        let listing: (typeof listings)[number] & { buyer?: string } | undefined;
         if (body.action === "buy") {
-            const listing = listings.find(row => row.id === body.listingId)!;
+            listing = listings.find(row => row.id === body.listingId)!;
+            expect(listing.state).toBe("active");
+            expect(body).toMatchObject({ expectedPrice: listing.price, expectedCurrency: listing.currency });
             if (listing.currency === "fateShards") state.character.fateShards -= listing.price;
             else state.character.ryo -= listing.price;
             listing.state = "sold";
+            listing.buyer = "pethomevisualqa";
+            inventory[0].quantity += listing.quantity;
             activity.push(listing);
         }
         if (body.action === "list") {
-            activity.push({ ...listings[2], id: "my-listing", seller: "pethomevisualqa", sellerName: "PetHomeVisualQA", price: Number(body.price), currency: body.currency, state: "active" });
+            expect(body).toMatchObject({ assetId: inventory[0].id, kind: inventory[0].kind, price: 200 });
+            expect(body.quantity).toBeGreaterThan(0);
+            expect(body.quantity).toBeLessThanOrEqual(inventory[0].quantity);
+            inventory[0].quantity -= body.quantity;
+            listing = { ...listings[2], id: "my-listing", seller: "pethomevisualqa", sellerName: "PetHomeVisualQA",
+                buyer: undefined, quantity: body.quantity, price: body.price, currency: body.currency, state: "active" };
+            activity.push(listing);
         }
-        if (body.action === "cancel") activity.find(row => row.id === body.listingId)!.state = "cancelled";
-        return json(route, { ok: true, character: state.character, _saveVersion: ++state.saveVersion, listings: listings.filter(row => row.state === "active"), activity, inventory, creatorItems: [], recoveryErrors: [] });
+        if (body.action === "cancel") {
+            listing = activity.find(row => row.id === body.listingId)!;
+            expect(listing).toMatchObject({ seller: "pethomevisualqa", state: "active" });
+            listing.state = "cancelled";
+            inventory[0].quantity += listing.quantity;
+        }
+        return json(route, { ok: true, listing, character: state.character, _saveVersion: ++state.saveVersion,
+            listings: listings.filter(row => row.state === "active"), activity, inventory, creatorItems: [], recoveryErrors: [] });
     });
     async function fit(name: string, selector: string) {
         await page.locator(selector).scrollIntoViewIfNeeded();
@@ -1224,6 +1243,8 @@ test("refined companion and Sunscar pages", async ({ page }, testInfo) => {
     await page.getByText("Torn Hide", { exact: true }).click();
     await page.getByRole("button", { name: "Cancel listing & return goods", exact: true }).click();
     await expect(page.locator(".sx-success")).toContainText("Listing cancelled");
+    expect(inventory[0].quantity).toBe(34);
+    expect(activity.map(listing => listing.state)).toEqual(["sold", "cancelled"]);
     await page.getByRole("button", { name: "Sunscar Festival", exact: false }).click();
     await expect(page.locator(".sunscar-hub-refined")).toBeVisible();
     expect(withoutAbortedFetches(errors)).toEqual([]);
@@ -1275,7 +1296,7 @@ test("refined integration companion actions and recovery", async ({ page }, test
             current.nickname = body.nickname;
             state.character.fateShards -= 10;
         } else if (body.action === 'equip') current.loadout = { ...(current.loadout as object), [body.slot]: body.itemId };
-        return json(route, { ok: true, pet: current, character: state.character, settledTraining: body.action === 'complete-training' ? 'bond' : null, _saveVersion: ++state.saveVersion });
+        return json(route, { ok: true, action: body.action, requestId: body.requestId, replayed: false, pet: current, character: state.character, settledTraining: body.action === 'complete-training' ? 'bond' : null, _saveVersion: ++state.saveVersion });
     });
     await gotoSettled(page, '/#/pets');
     await page.getByRole('button', { name: 'Select Sumi', exact: true }).click();
@@ -1335,6 +1356,8 @@ test("refined integration companion actions and recovery", async ({ page }, test
         delete overflow.expedition;
         overflow.xp = Number(overflow.xp) + 40;
         return json(route, { ok: true, character: state.character, _saveVersion: ++state.saveVersion, petXpEarned: 40,
+            petId: overflow.id, expeditionToken: 'qa-return', returnChoice: 'secure', returnOutcome: 'secured',
+            expeditionXp: 0, ryoEarned: 36, foundBone: 0, foundAura: 0, happinessCost: 0, missionsCompleted: [],
             materialRewards: mixedHaul, foundFate: 3,
             story: 'Returned safely from Cactus Flats.' });
     });
@@ -1364,8 +1387,15 @@ test("refined integration festival navigation, crate, and market retry", async (
     test.skip(!['desktop', 'phone', 'chromium-desktop', 'chromium-mobile'].includes(testInfo.project.name), 'Interaction coverage uses desktop and touch.');
     const state = await installPetHomeApi(page);
     state.character.ryo = 1_000_000;
-    await page.route('**/api/festival/rally?*', route => json(route, { ok: true, progress: { reputation: 0, best: {}, history: [] }, daily: { day: new Date().toISOString().slice(0, 10), seed: 1, tracks: ['grand-circuit'], rivals: [] }, serverNow: Date.now() }));
-    await page.route('**/api/festival/caravan?*', route => json(route, { ok: true, progress: { reputation: 0, deliveries: 0, chains: {}, history: [] }, daily: { seed: 1, weather: 'clear', contracts: [{ id: 'market-goods', title: 'The morning market', employer: 'Miraa', cargo: 'Market goods', description: 'Carry supplies through the dunes.', destination: 'Cactus Flats', difficulty: 1, reputationRequired: 0, payoutFactor: 1, nodes: 8, supplies: 18, objective: { kind: 'cargo', target: 70, label: 'Deliver at least 70% cargo' } }] }, serverNow: Date.now(), character: state.character, _saveVersion: ++state.saveVersion }));
+    await page.route('**/api/festival/rally?*', route => {
+        const serverNow = Date.now();
+        return json(route, {
+            ok: true, serverNow, progress: { reputation: 0, championships: 0, wins: 0, lastEntryDay: null, current: null, best: {} },
+            daily: { day: new Date(serverNow).toISOString().slice(0, 10), seed: 1,
+                tracks: ['grand-circuit', 'scorpions-spine', 'burning-dunes'], rivals: ['sahir', 'nima', 'rokan'] },
+        });
+    });
+    await page.route('**/api/festival/caravan?*', route => json(route, { ok: true, progress: { reputation: 0, deliveries: 0, lastEntryDay: null, current: null, chains: {}, discoveries: [], history: [] }, daily: { seed: 1, weather: 'clear', contracts: [{ id: 'market-goods', title: 'The morning market', employer: 'Miraa', cargo: 'Market goods', description: 'Carry supplies through the dunes.', destination: 'Cactus Flats', difficulty: 1, reputationRequired: 0, payoutFactor: 1, nodes: 8, supplies: 18, objective: { kind: 'cargo', target: 70, label: 'Deliver at least 70% cargo' } }] }, serverNow: Date.now(), character: state.character, _saveVersion: ++state.saveVersion }));
     let pulls = 0;
     await page.route('**/api/festival/black-market', async route => {
         ++pulls;
@@ -1386,15 +1416,19 @@ test("refined integration festival navigation, crate, and market retry", async (
             return json(route, { ok: true, readiness: { listingId: lot.id, observedAt: Date.now(), status: blocked ? 'blocked' : 'ready', listing: lot,
                 ...(blocked ? { reasonCode: 'insufficient-funds', message: 'You need more ryo for this listing.' } : {}) } });
         }
+        let listing;
         if (body.action === 'buy') {
             purchases.push(body);
             const lot = lots.find(lot => lot.id === body.listingId)!;
             if (purchases.length === 1) return json(route, { error: 'Trade confirmation interrupted.', pending: true }, 503);
+            expect(lot.state).toBe('active');
+            expect(body).toMatchObject({ expectedPrice: lot.price, expectedCurrency: lot.currency });
             state.character.ryo -= lot.price;
             lot.state = 'sold';
-            trades.push(lot);
+            listing = { ...lot, buyer: 'pethomevisualqa' };
+            trades.push(listing);
         }
-        return json(route, { ok: true, character: state.character, _saveVersion: ++state.saveVersion, listings: lots.filter(lot => lot.state === 'active'), activity: trades, inventory: [], creatorItems: [], recoveryErrors: [] });
+        return json(route, { ok: true, character: state.character, _saveVersion: ++state.saveVersion, listing, listings: lots.filter(lot => lot.state === 'active'), activity: trades, inventory: [], creatorItems: [], recoveryErrors: [] });
     });
     await gotoSettled(page, '/#/sunscarFestival');
     for (const [selector, title, back] of [
@@ -1402,6 +1436,14 @@ test("refined integration festival navigation, crate, and market retry", async (
         ['.sunscar-attraction-caravan button', 'Caravan Run', '.caravan-mode .sunscar-back'],
     ]) {
         await page.locator(selector).click();
+        // Check focus after the real destination can be used. The initial heading
+        // can briefly take focus before an invalid response opens an error.
+        if (title === 'Pet Rally') {
+            await expect(page.getByRole('button', { name: 'Prepare Grand Prix', exact: true })).toBeEnabled();
+            await expect(page.locator('.rally-daily-courses li')).toHaveCount(3);
+        } else {
+            await expect(page.getByRole('button', { name: /The morning market/ })).toBeEnabled();
+        }
         await expect(page.getByRole('heading', { name: title, exact: true })).toBeFocused();
         await expect.poll(() => page.getByRole('heading', { name: title, exact: true }).evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(360);
         await page.locator(back).click();
@@ -1510,4 +1552,272 @@ test("Warfront failed settlement allows Leave and recovers the exact report afte
     const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     expect(storage).not.toContain("qa-warfront-exact-seal");
     expect(errors).toEqual([]);
+});
+
+test("a lost hatchery result survives reload and spends each parent use only once", async ({ page }) => {
+    const state = await installPetHomeApi(page);
+    const requests: Array<{ requestId: string; expectedUses: number[] }> = [];
+    let releaseReplay!: () => void;
+    const replay = new Promise<void>(resolve => { releaseReplay = resolve; });
+    const parents = state.character.pets.filter(pet => pet.id === "qa-fire-1" || pet.id === "qa-fire-2");
+    const uses = () => parents.map(pet => pet.breedingUsesRemaining);
+    const before = uses();
+    await page.route("**/api/pet/breeding/start", async route => {
+        const request = route.request().postDataJSON();
+        requests.push(request);
+        if (requests.length === 1) return json(route, { ok: true });
+        if (requests.length === 2) await replay;
+        const replayed = request.requestId === requests[0].requestId;
+        if (!replayed) {
+            for (const pet of parents) pet.breedingUsesRemaining--;
+            state.character.petBreedingReceipts.push("start:" + request.requestId);
+            state.character.petBreeding = session("egg");
+            state.saveVersion++;
+        }
+        return json(route, { ok: true, eggProduced: !replayed, character: state.character, session: state.character.petBreeding,
+            serverTime: Date.now(), _saveVersion: state.saveVersion, replayed });
+    });
+    const chooseParents = async () => {
+        await page.getByRole("button", { name: "Shinobi Hatchery" }).click();
+        await page.getByLabel("First parent").selectOption("qa-fire-1");
+        await page.getByLabel("Second parent").selectOption("qa-fire-2");
+    };
+    const confirm = async () => {
+        await page.getByRole("button", { name: "Pair companions" }).click();
+        await page.getByRole("button", { name: "Commit parents" }).click();
+    };
+    await openHome(page);
+    await chooseParents();
+    await confirm();
+    await expect(page.getByRole("dialog").getByRole("alert")).toContainText("could not be confirmed");
+    expect(requests[0].expectedUses).toEqual(before);
+    // On reload the save already records a failed pairing, but its reply was lost.
+    for (const pet of parents) pet.breedingUsesRemaining--;
+    state.character.petBreedingReceipts.push("start:" + requests[0].requestId);
+    state.saveVersion++;
+    await reloadHome(page);
+    await chooseParents();
+    try {
+        await confirm();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("button", { name: "Close", exact: true }).click({ timeout: 6_000 });
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Pair companions" })).toBeDisabled();
+    } finally {
+        releaseReplay();
+    }
+    await expect(page.locator(".breeding-barn")).toContainText("previous pairing did not produce an egg");
+    expect(requests[1].requestId).toBe(requests[0].requestId);
+    expect(requests[1].expectedUses).toEqual(before.map(count => count - 1));
+    expect(uses()).toEqual(before.map(count => count - 1));
+    await confirm();
+    await expect(page.getByRole("button", { name: "View egg in Sanctuary" })).toBeVisible();
+    expect(requests).toHaveLength(3);
+    expect(requests[2].requestId).not.toBe(requests[0].requestId);
+    expect(uses()).toEqual(before.map(count => count - 2));
+});
+
+test("changing a parent clears the Trait Cord before a new pairing", async ({ page }) => {
+    const state = await installPetHomeApi(page);
+    Object.assign(state.character, { coastGoods: { "trait-cord": 1 } });
+    state.character.pets.push(pet("qa-new-parent", "rare-26", "Cinder", "Fire", "rare", 5, { trait: "Lucky" }));
+    let attempts = 0;
+    await page.route("**/api/pet/breeding/start", route => { attempts++; return json(route, {}, 409); });
+    await openHome(page);
+    await page.getByRole("button", { name: "Shinobi Hatchery" }).click();
+    const first = page.getByLabel("First parent");
+    await first.selectOption("qa-fire-1");
+    await page.getByLabel("Second parent").selectOption("qa-fire-2");
+    const cord = page.getByRole("combobox", { name: /Trait Cord/ });
+    await cord.selectOption("parent1");
+    const review = page.getByRole("button", { name: "Pair companions" });
+    const dialog = page.getByRole("dialog");
+    await review.click();
+    await expect(dialog).toContainText("A Trait Cord carries Swift");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await first.selectOption("qa-new-parent");
+    await expect(cord).toHaveValue("");
+    await review.click();
+    await expect(dialog).toContainText("Cinder");
+    await expect(dialog).not.toContainText("A Trait Cord carries");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await cord.selectOption("parent1");
+    await review.click();
+    await expect(dialog).toContainText("A Trait Cord carries Lucky");
+    expect(attempts).toBe(0);
+});
+
+test("expedition launch survives reload and a recovered haul keeps its original choice", async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    test.skip(!['chromium-desktop', 'chromium-mobile', 'firefox-desktop', 'webkit-desktop'].includes(testInfo.project.name),
+        'Check expedition recovery in every engine and on touch.');
+    const state = await installPetHomeApi(page);
+    const pet = state.character.pets[0];
+    pet.level = 80;
+    pet.maxLevel = 100;
+    const launches: string[] = [];
+    const choices: string[] = [];
+    const durationMinutes = 45;
+    const durationMs = durationMinutes * 60_000;
+    const endsAt = Date.now() - 30_000;
+    await page.route('**/api/missions/expedition-start', async route => {
+        const body = route.request().postDataJSON();
+        expect(body).toMatchObject({ petId: pet.id, expType: 'scout', risk: 'safe', provision: 'none' });
+        launches.push(body.launchId);
+        const token = body.launchId.replaceAll('-', '');
+        // The first answer was cut short. The next load still has the previous save.
+        if (launches.length === 1) return json(route, { ok: true, token });
+        if (launches.length > 2) return json(route, { error: 'Start desk unavailable.' }, 503);
+        pet.expedition = { type: 'scout', token, startedAt: endsAt - durationMs, endsAt, durationMs,
+            risk: 'safe', provision: 'none', choiceVersion: 1, place: 'Cactus Flats' };
+        return json(route, { ok: true, replayed: true, durationMinutes, token, endsAt,
+            character: state.character, _saveVersion: ++state.saveVersion });
+    });
+    await page.route('**/api/missions/report-pet-event', async route => {
+        const body = route.request().postDataJSON();
+        choices.push(body.returnChoice);
+        const expeditionToken = launches[0].replaceAll('-', '');
+        expect(body).toMatchObject({ event: 'expedition', petId: pet.id, expeditionToken });
+        const fields = {
+            ok: true, petId: pet.id, expeditionToken, returnChoice: 'investigate', returnOutcome: 'discovery',
+            expeditionXp: 0, petXpEarned: 120, ryoEarned: 36, happinessCost: 0, foundBone: 0, foundAura: 0, foundFate: 0,
+            materialRewards: [{ itemId: 'hunt-wolf-fang', count: 1 }], missionsCompleted: [],
+            story: 'A cache was waiting behind the old marker.', outcomeLabel: 'Final lead uncovered',
+        };
+        if (choices.length === 1) {
+            const wrong = structuredClone(state.character);
+            delete wrong.pets[0].expedition;
+            return json(route, { ...fields, expeditionToken: 'other-trip', character: wrong, _saveVersion: ++state.saveVersion });
+        }
+        delete pet.expedition;
+        pet.xp = Number(pet.xp) + 120;
+        return json(route, { ...fields, replayed: true, character: state.character, _saveVersion: ++state.saveVersion });
+    });
+    const board = page.getByRole('navigation', { name: 'Pet Yard activities' }).getByRole('button', { name: 'Expeditions', exact: true });
+    const launch = page.getByRole('button', { name: 'Launch expedition', exact: true });
+    const notice = page.locator('#pet-expedition-claim-error');
+    await gotoSettled(page, '/#/pets');
+    await board.click();
+    await launch.click();
+    await expect(notice).toContainText('Departure unconfirmed');
+    await expect(launch).toBeEnabled();
+    expect(launches[0]).toMatch(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+    await reloadSettled(page);
+    await board.click();
+    await launch.click();
+    await page.getByRole('button', { name: 'Investigate final lead', exact: true }).click();
+    expect(launches).toEqual([launches[0], launches[0]]);
+    await expect(notice).toContainText('did not match this journey');
+    await expect(page.locator('#pet-expedition-result-story')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Secure haul', exact: true }).click();
+    const receipt = page.getByRole('dialog');
+    await expect(receipt).toContainText('Previously collected.');
+    await expect(receipt).toContainText('Final lead uncovered');
+    await expect(receipt).toContainText('A cache was waiting behind the old marker.');
+    expect(choices).toEqual(['investigate', 'secure']);
+    await receipt.getByRole('button', { name: 'Continue', exact: true }).click();
+    await launch.click();
+    await expect(notice).toContainText('Start desk unavailable.');
+    expect(launches).toHaveLength(3);
+    expect(launches[2]).not.toBe(launches[0]);
+});
+
+test('the yard confirms the worn piece before replacing summon gear or releasing a companion', async ({ page }) => {
+    test.setTimeout(120_000);
+    const state = await installPetHomeApi(page);
+    const pet = state.character.pets[0];
+    const pve = 'pve-hunters-bond-harness', next = 'pve-frenzy-claw';
+    pet.loadout = { pve, pveDurability: 3, consumable: 'consum-phantom-charm' };
+    Object.assign(state.character, { inventory: [next] });
+    const orders: Array<Record<string, unknown>> = [];
+    await page.route('**/api/pet/progress', async route => {
+        const body = route.request().postDataJSON();
+        orders.push(body);
+        if (orders.length === 1) return json(route, { error: 'Equipment changed. Check this companion.' }, 409);
+        pet.loadout = { pve: next, pveDurability: 20, consumable: 'consum-phantom-charm' };
+        state.character.inventory = [];
+        return json(route, { ok: true, action: 'equip', character: state.character, pet, _saveVersion: ++state.saveVersion });
+    });
+    await gotoSettled(page, '/#/pets');
+    await page.getByRole('button', { name: 'Select Sumi', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Pet Yard activities' }).getByRole('button', { name: 'Equipment', exact: true }).click();
+    const slot = page.locator('#pet-pve-gear');
+    const dialog = page.getByRole('alertdialog');
+    await slot.selectOption(next);
+    await expect(dialog).toContainText('3 remaining summons');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect(orders).toHaveLength(0);
+    await expect(slot).toHaveValue(pve);
+    await slot.selectOption(next);
+    await dialog.getByRole('button', { name: 'Replace' }).click();
+    await expect(dialog).toContainText('Equipment changed');
+    await page.locator('.game-alert-ok').click();
+    await expect(slot).toHaveValue(pve);
+    await slot.selectOption(next);
+    await dialog.getByRole('button', { name: 'Replace' }).click();
+    await expect(slot.locator('option:checked')).toContainText('20/20');
+    expect(orders).toHaveLength(2);
+    for (const order of orders) expect(order).toMatchObject({ action: 'equip', slot: 'pve', petId: pet.id, previous: pve, remaining: 3, itemId: next });
+    await page.locator('.pet-yard-manage summary').click();
+    await page.getByRole('button', { name: 'Release companion' }).click();
+    await expect(dialog).toContainText('20 summons left');
+    await expect(dialog).toContainText('Phantom Charm will return to your bag');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect(orders).toHaveLength(2);
+});
+
+test('Sanctuary recovers its list and confirms only the selected arrival', async ({ page }) => {
+    test.setTimeout(120_000);
+    const state = await installPetHomeApi(page);
+    const resident = state.sanctuaryItems[0];
+    resident.pet.loadout = { pve: 'pve-frenzy-claw', pveDurability: 1, consumable: 'consum-phantom-charm' };
+    await openHome(page);
+    let failRead = true;
+    await page.route('**/api/pet/sanctuary/list?*', async route => {
+        if (!failRead) return route.fallback();
+        failRead = false;
+        return json(route, { ok: true, total: 2, items: [resident, resident] });
+    });
+    const orders: Array<Record<string, unknown>> = [];
+    await page.route('**/api/pet/sanctuary/transfer', async route => {
+        orders.push(route.request().postDataJSON());
+        if (orders.length === 1) return json(route, {
+            ok: true, action: 'release', replayed: false, pet: state.sanctuaryItems[1].pet,
+            character: state.character, _saveVersion: state.saveVersion + 1,
+        });
+        state.sanctuaryItems.shift();
+        Object.assign(state.character, { inventory: ['consum-phantom-charm'] });
+        return json(route, { ok: true, action: 'release', replayed: false, pet: resident.pet,
+            character: state.character, _saveVersion: ++state.saveVersion });
+    });
+    await page.getByRole('button', { name: 'Sanctuary', exact: true }).click();
+    const refresh = page.getByRole('button', { name: 'Refresh Sanctuary' });
+    await expect(refresh).toBeVisible();
+    await expect(page.getByText('Every habitat is ready')).toHaveCount(0);
+    await refresh.click();
+    const cards = page.locator('.pet-sanctuary-card');
+    await expect(cards).toHaveCount(2);
+    const release = cards.first().getByRole('button', { name: 'Release' });
+    const dialog = page.getByRole('alertdialog');
+    await release.click();
+    await expect(dialog).toContainText('1 summon left');
+    await expect(dialog).toContainText('Phantom Charm');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect(orders).toHaveLength(0);
+    await release.click();
+    await dialog.getByRole('button', { name: 'Release', exact: true }).click();
+    await expect(refresh).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    await expect(release).toBeDisabled();
+    await refresh.click();
+    await expect(release).toBeEnabled();
+    await release.click();
+    await dialog.getByRole('button', { name: 'Release', exact: true }).click();
+    await expect(page.locator('.pet-sanctuary-message')).toContainText('released');
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('Tideback Otter');
+    expect(orders).toHaveLength(2);
+    for (const order of orders) expect(order).toMatchObject({ action: 'release', petId: resident.pet.id, storedAt: resident.storedAt });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });

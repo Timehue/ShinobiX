@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { kv as realKv } from '../_storage.js';
 import { storedValueEquals } from '../_stored-value.js';
 import { withKvLock as realWithKvLock } from '../_lock.js';
+import { isIncapacitated } from '../_elapsed-state.js';
 import { safeName } from '../_utils.js';
 import { augmentSaveWithForgedDefs } from '../_forged-item-registry.js';
 import { loadAdminCombatContent } from '../_admin-content.js';
@@ -109,6 +110,9 @@ export async function loadTowerPvpFighter(
     const save = await augmentSaveWithForgedDefs(await realKv.get<Record<string, unknown>>(`save:${slug}`));
     const character = save?.character as Record<string, unknown> | undefined;
     if (!save || !character) return null;
+    // Ranked projection replaces HP. Check the original save first, including
+    // players who entered the queue before they were admitted to hospital.
+    if (options.rankedFormat && isIncapacitated(character)) return null;
     const admin = await loadAdminCombatContent();
     const sealCharacter = options.rankedFormat
         ? projectRankedFormatCharacter(character, resolveRankedFormatWeaponId(character.rankedFormatWeaponId))
@@ -225,9 +229,19 @@ async function writePlayerPointer(
     slug: string,
     pointer: TowerPvpPlayerPointer,
     deps: ResolvedDeps,
-): Promise<void> {
-    await requiredSet(deps.kv, towerPvpPlayerKey(slug), pointer,
-        pointer.state === 'match' ? TOWER_PVP_TERMINAL_TTL : TOWER_PVP_QUEUE_TTL);
+): Promise<boolean> {
+    const key = towerPvpPlayerKey(slug);
+    // Serialize publication and repair with clearPointerIf. A slow poll can
+    // finish reading a ready match after that player has left and requeued.
+    return deps.lock(key, async () => {
+        if (pointer.state === 'match') {
+            const lease = await towerBattleLeaseForMember(slug, deps);
+            if (lease?.meta.mode !== 'mpvp' || lease.battleId !== pointer.matchId) return false;
+        }
+        await requiredSet(deps.kv, key, pointer,
+            pointer.state === 'match' ? TOWER_PVP_TERMINAL_TTL : TOWER_PVP_QUEUE_TTL);
+        return true;
+    }, { failClosed: true });
 }
 
 async function clearPointerIf(
@@ -270,7 +284,13 @@ async function matchOneCohort(
     let published = false;
     try {
         const loaded = await Promise.all(slugs.map(slug => deps.loadFighter(slug)));
-        const unavailable = slugs.filter((_slug, index) => !loaded[index]);
+        // A queued player can be admitted while waiting. Check the fresh seals
+        // before the match replaces their saved HP with full combat pools.
+        const checkedAt = deps.now();
+        const unavailable = slugs.filter((_slug, index) => {
+            const fighter = loaded[index];
+            return !fighter || isIncapacitated(fighter.character, checkedAt);
+        });
         if (unavailable.length) {
             await deps.release(id, slugs);
             const missing = new Set(unavailable);
@@ -295,7 +315,10 @@ async function matchOneCohort(
         }));
         await publishNewTowerPvpMatch(match, deps);
         published = true;
-        await Promise.all(slugs.map(slug => writePlayerPointer(slug, { state: 'match', matchId: id }, deps)));
+        // The match and all four leases are durable. A missing pointer can be
+        // repaired from the lease. Finish retiring the cohort even if one
+        // pointer write fails, or those players could be matched a second time.
+        await Promise.allSettled(slugs.map(slug => writePlayerPointer(slug, { state: 'match', matchId: id }, deps)));
         publishTowerPvpKick(match, 'matched');
         return {
             queue: queue.filter(entry => !slugs.includes(entry.slug)),
@@ -332,9 +355,10 @@ export async function joinTowerPvpQueue(input: {
             const lease = await towerBattleLeaseForMember(slug, { kv: deps.kv, lock: deps.lock, now: deps.now });
             if (lease?.meta.mode === 'mpvp') {
                 const match = await deps.kv.get<StoredTowerPvpMatch>(towerPvpMatchKey(lease.battleId));
-                const receipt = match?.recentCommands.find(command => command.requestId === input.requestId);
-                if (match && towerPvpMember(match, slug)
-                    && receipt?.playerSlug === slug && receipt.fingerprint === 'queue:join') {
+                // Queue requests originate independently before players share a match.
+                if (match && towerPvpMember(match, slug) && towerPvpBindingOf(match).kind === 'public-queue'
+                    && match.recentCommands.some(command => command.playerSlug === slug
+                        && command.requestId === input.requestId && command.fingerprint === 'queue:join')) {
                     replayed = true;
                     await writePlayerPointer(slug, { state: 'match', matchId: match.matchId }, deps);
                     return;
@@ -375,6 +399,17 @@ export async function joinTowerPvpQueue(input: {
     return { replayed, presence };
 }
 
+async function queuedPresence(slug: string, deps: ResolvedDeps) {
+    const queue = await readQueue(deps.kv, deps.now());
+    const index = queue.findIndex(entry => entry.slug === slug);
+    if (index < 0) return null;
+    const entry = queue[index]!;
+    return {
+        state: 'queued', match: null, queuePosition: index + 1,
+        queuedAt: entry.joinedAt, queueRequestId: entry.requestId,
+    } as const;
+}
+
 async function presenceFromPointer(
     slug: string,
     pointer: TowerPvpPlayerPointer | null,
@@ -391,10 +426,14 @@ async function presenceFromPointer(
         await clearPointerIf(slug, current => current?.state === 'match' && current.matchId === pointer.matchId, deps);
     }
     if (pointer?.state === 'queued') {
-        const queue = await readQueue(deps.kv, deps.now());
-        const index = queue.findIndex(entry => entry.slug === slug);
-        if (index >= 0) return { state: 'queued', match: null, queuePosition: index + 1, queuedAt: queue[index]!.joinedAt };
-        await clearPointerIf(slug, current => current?.state === 'queued', deps);
+        const queued = await queuedPresence(slug, deps);
+        if (queued) return queued;
+        // A join writes its pointer before it publishes the queue. A poll in
+        // between those writes must not retire a seat that is still opening.
+        if (deps.now() - pointer.joinedAt >= TOWER_PVP_QUEUE_TTL * 1_000) {
+            await clearPointerIf(slug, current =>
+                current?.state === 'queued' && current.joinedAt === pointer.joinedAt, deps);
+        }
     }
     return null;
 }
@@ -414,9 +453,16 @@ export async function towerPvpPresence(
     const lease = await towerBattleLeaseForMember(slug, { kv: deps.kv, lock: deps.lock, now: deps.now });
     if (lease?.meta.mode === 'mpvp') {
         const match = await deps.kv.get<StoredTowerPvpMatch>(towerPvpMatchKey(lease.battleId));
-        if (match && towerPvpMember(match, slug)) {
-            await writePlayerPointer(slug, { state: 'match', matchId: match.matchId }, deps);
-            return { state: 'matched', match, queuePosition: null };
+        if (match) {
+            // A legacy lease may say public even when the durable battle belongs to a private lobby.
+            if (!towerPvpMember(match, slug) || towerPvpBindingOf(match).kind !== 'public-queue') {
+                return { state: 'idle', match: null, queuePosition: null };
+            }
+            if (await writePlayerPointer(slug, { state: 'match', matchId: match.matchId }, deps)) {
+                return { state: 'matched', match, queuePosition: null };
+            }
+            const latest = await deps.kv.get<TowerPvpPlayerPointer>(towerPvpPlayerKey(slug));
+            return await presenceFromPointer(slug, latest, deps) ?? { state: 'idle', match: null, queuePosition: null };
         }
         // A definitely absent match after publication grace is a crash-partial
         // claim, not an eternal "already matched" state. Exact-run recovery can
@@ -426,6 +472,12 @@ export async function towerPvpPresence(
             lock: deps.lock,
             now: deps.now,
         });
+    }
+    // A missing pointer alone does not imply the public queue lost its seat.
+    // Never replace a live battle with an old queue entry.
+    if (!pointer && !lease) {
+        const queued = await queuedPresence(slug, deps);
+        if (queued) return queued;
     }
     return { state: 'idle', match: null, queuePosition: null };
 }
@@ -486,7 +538,6 @@ export async function setTowerPvpReady(input: {
 }, dependencies: TowerPvpStoreDeps = {}): Promise<TowerPvpMutationResult> {
     const deps = depsOf(dependencies);
     const fingerprint = commandFingerprint('ready', input.ready);
-    let releaseMembers: string[] = [];
     const result = await withTowerPvpMatchMutation(input.matchId, async match => {
         if (!match) return { ok: false, status: 404, code: 'match-not-found', error: 'Tower MPvP match not found.' } as const;
         if (!towerPvpMember(match, input.slug)) return { ok: false, status: 403, code: 'not-a-member', error: 'Not a member of this match.' } as const;
@@ -501,7 +552,6 @@ export async function setTowerPvpReady(input: {
             match.cancellationReason = 'ready-timeout';
             match.combat.status = 'done';
             match.combat.winner = 'draw';
-            releaseMembers = members(match);
             recordCommand(match, input.slug, input.requestId, fingerprint);
             bumpTowerPvpVersion(match, deps.now());
             await writeTowerPvpMatch(match, deps);
@@ -517,13 +567,16 @@ export async function setTowerPvpReady(input: {
         await writeTowerPvpMatch(match, deps);
         return { ok: true, replayed: false, match } as const;
     }, deps);
-    if (releaseMembers.length) await deps.release(input.matchId, releaseMembers).catch(() => undefined);
-    if (result.match) publishTowerPvpKick(result.match, result.match.status === 'cancelled' ? 'closed' : 'ready');
+    if (result.match && (result.ok || result.code === 'ready-timeout') && isTerminalMatch(result.match)) {
+        await releaseTerminalTowerPvpLeases(result.match, deps).catch(() => undefined);
+    }
+    if (result.match) publishTowerPvpKick(result.match, isTerminalMatch(result.match) ? 'closed' : 'ready');
     return result;
 }
 
 export async function leaveTowerPvp(input: {
     slug: string;
+    queueRequestId?: string;
     matchId?: string;
     requestId: string;
     expectedVersion?: number;
@@ -532,15 +585,18 @@ export async function leaveTowerPvp(input: {
 }, dependencies: TowerPvpStoreDeps = {}): Promise<TowerPvpMutationResult> {
     const deps = depsOf(dependencies);
     if (!input.matchId) {
-        await deps.lock(TOWER_PVP_QUEUE_LOCK, async () => {
+        return deps.lock(TOWER_PVP_QUEUE_LOCK, async () => {
             const queue = await readQueue(deps.kv, deps.now());
-            await writeQueue(deps.kv, queue.filter(entry => entry.slug !== input.slug));
+            const current = queue.find(entry => entry.slug === input.slug);
+            if (current && input.queueRequestId !== undefined && current.requestId !== input.queueRequestId) {
+                return { ok: false, status: 409, code: 'queue-changed', error: 'You joined again. Your new queue position is unchanged.' } as const;
+            }
+            if (current) await writeQueue(deps.kv, queue.filter(entry => entry.slug !== input.slug));
             await clearPointerIf(input.slug, pointer => pointer?.state === 'queued', deps);
+            return { ok: true, replayed: !current } as const;
         }, { failClosed: true });
-        return { ok: true, replayed: false };
     }
     const fingerprint = commandFingerprint('leave', input.matchId);
-    let releaseMembers: string[] = [];
     const result = await withTowerPvpMatchMutation(input.matchId, async match => {
         if (!match) return { ok: false, status: 404, code: 'match-not-found', error: 'Tower MPvP match not found.' } as const;
         if (!towerPvpMember(match, input.slug)) return { ok: false, status: 403, code: 'not-a-member', error: 'Not a member of this match.' } as const;
@@ -568,14 +624,15 @@ export async function leaveTowerPvp(input: {
         } else {
             forfeitTowerPvpActor(match, input.slug, deps.now());
         }
-        releaseMembers = isTerminalMatch(match) ? members(match) : [];
         await writeTowerPvpMatch(match, deps);
         return { ok: true, replayed: false, match } as const;
     }, deps);
     if (result.ok && result.match && (result.match.status === 'done' || result.match.status === 'cancelled')) {
+        // Retire the lease first so a concurrent reconnect cannot restore
+        // the pointer between clearing it and releasing the seat.
+        await releaseTerminalTowerPvpLeases(result.match, deps).catch(() => undefined);
         await clearPointerIf(input.slug, pointer => pointer?.state === 'match' && pointer.matchId === input.matchId, deps).catch(() => undefined);
     }
-    if (releaseMembers.length) await deps.release(input.matchId, releaseMembers).catch(() => undefined);
     if (result.match) publishTowerPvpKick(result.match, isTerminalMatch(result.match) ? 'closed' : 'action');
     return result;
 }
@@ -620,8 +677,10 @@ export async function refreshTowerPvpLeases(
 ): Promise<TowerBattleLeaseClaim> {
     if (match.status !== 'ready' && match.status !== 'active') return { ok: true, members: members(match), replayed: true };
     const deps = depsOf(dependencies);
-    if (match.binding?.kind === 'tournament' && !dependencies.claim) {
-        return claimTowerBattleLeases({ runId: match.matchId, members: members(match), mode: 'tournament' }, { kv: deps.kv, lock: deps.lock, now: deps.now });
+    const kind = towerPvpBindingOf(match).kind;
+    if (kind !== 'public-queue' && !dependencies.claim) {
+        const mode = kind === 'clan-war' ? 'clan-war-mpvp' : kind;
+        return claimTowerBattleLeases({ runId: match.matchId, members: members(match), mode }, { kv: deps.kv, lock: deps.lock, now: deps.now });
     }
     return deps.claim(match.matchId, members(match));
 }

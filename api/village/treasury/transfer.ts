@@ -163,7 +163,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!ALLOWED_CURRENCIES.has(currency as TransferCurrency)) {
                 return res.status(400).json({ error: `Unsupported currency: ${currency}` });
             }
-            if (amount < 1) {
+            if (!Number.isSafeInteger(amount) || amount < 1) {
                 return res.status(400).json({ error: 'amount must be ≥ 1.' });
             }
             const cap = MAX_GIFT_PER_CALL[currency as TransferCurrency];
@@ -346,10 +346,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // this one is on it. The charge still comes only once the transfer has
         // ACTUALLY moved something. A replay returns the stored result without
         // touching either row, so charging it would bill the Kage's 24h budget
-        // for a gift that sent nothing — and with no requestId from the client
-        // the idempotency key is a content fingerprint, so a repeat gift of the
-        // same amount to the same villager inside the 90-day journal TTL lands
-        // here.
+        // for a gift that sent nothing. Older clients rely on the content fingerprint.
         const transfer = outbound
             ? await withOutboundBudgetGate(outbound.sender, outbound.currency, async () => {
                 const settled = await settle();
@@ -381,6 +378,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const toCaller = !isAdmin && identity.name === recipientName;
         const reply = await crossKeyTransferReply(transfer.result, toCaller, recipientSaveKey);
+        if (requestId === body.requestId) Object.assign(reply, { requestId, recipientName, replayed: transfer.replayed });
         return res.status(200).json(toCaller && forged ? { ...reply, item: forged } : reply);
     } catch (err) {
         if (err instanceof SettlementValidationError) {

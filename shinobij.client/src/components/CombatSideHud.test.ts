@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { partitionCombatDisplayStatuses } from "../lib/combat-action-display.js";
-import { CombatEffectsPanel, MobileEffectsStrip } from "./CombatSideHud.js";
+import { CombatEffectsPanel, MobileEffectsStrip, PendingEffectsStrip } from "./CombatSideHud.js";
 
 const source = readFileSync(new URL("./CombatSideHud.tsx", import.meta.url), "utf8");
 const missionSource = readFileSync(new URL("../screens/MissionArenaFight.tsx", import.meta.url), "utf8");
@@ -34,8 +34,13 @@ describe("CombatSideHud deferred status display", () => {
         assert.match(source, /partitionCombatDisplayStatuses\(statuses, currentRound\)/);
         assert.match(source, /<MobileEffectsStrip statuses=\{displayedStatuses\.active\} \/>/);
         assert.match(source, /<PendingEffectsStrip statuses=\{displayedStatuses\.pending\} \/>/);
-        assert.match(source, /aria-label="Effects activating next round"/);
-        assert.match(source, />Next round</);
+        const pending = partitionCombatDisplayStatuses(statuses, 2).pending;
+        const html = renderToStaticMarkup(createElement(PendingEffectsStrip, { statuses: pending }));
+        assert.match(html, /aria-label="Effects activating next round"/);
+        assert.match(html.replace(/<[^>]+>/g, ""), /^Next round/);
+        assert.match(html, /Increase Damage Given activates next round/);
+        assert.doesNotMatch(html, /×2/);
+        assert.equal(renderToStaticMarkup(createElement(PendingEffectsStrip, { statuses: [] })), "");
         assert.match(source, /statuses=\{displayedStatuses\.active\.filter/);
     });
 

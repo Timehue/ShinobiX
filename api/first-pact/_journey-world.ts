@@ -216,14 +216,19 @@ export async function actJourney(playerName: string, character: Record<string,un
         if(isIncapacitated(character))throw new JourneyError('Recover at the hospital before returning to your refuge.');
         let next=j;
         if(action==='journey-ack-result'){
-            if(body.restingKey!==undefined){
+            if(body.restingKey!==undefined||body.addPartner!==undefined){
                 const recruit=waitingFieldRecruit(j);
                 if(!recruit||j.lastResult?.sessionId!==body.sessionId){
                     throw new JourneyError('Choose a new field partner at the end of its first bout.');
                 }
-                if(typeof body.restingKey!=='string'||!j.party.includes(body.restingKey)||j.party.includes(recruit))
+                const append=body.addPartner===true;
+                if(body.addPartner!==undefined&&(!append||body.restingKey!==undefined))
+                    throw new JourneyError('Choose one place for your new partner.');
+                if(j.party.includes(recruit)||(!append&&(typeof body.restingKey!=='string'||!j.party.includes(body.restingKey))))
                     throw new JourneyError('Choose which traveling companion will rest at the bowls.');
-                const party=j.party.map(key=>key===body.restingKey?recruit:key);
+                // Derive the new member and order here. The usual selection rules
+                // enforce capacity and recheck the existing companions.
+                const party=append?[...j.party,recruit]:j.party.map(key=>key===body.restingKey?recruit:key);
                 next={...await choosePlayerJourneyParty(playerName,j,party,character),lastResult:null};
             }else if(j.sparResult && j.sparResult.room===body.sessionId)next={...j,sparResult:undefined};
             else if(j.drillResult && j.drillResult.sessionId===body.sessionId)next={...j,drillResult:undefined};

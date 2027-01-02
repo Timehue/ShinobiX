@@ -190,3 +190,119 @@ test('with no whistle held, blowing is refused and leaves no trail', async () =>
     assert.equal(ok(await act({ action: 'whistle' }, hunter)).whistle.trail, null);
     assert.equal(await kv.get(`coast-whistle:${hunter}`), null);
 });
+
+function requireTransactions(store: typeof kv): asserts store is typeof kv & Required<Pick<typeof kv, 'compareSetMany'>> {
+    assert.equal(typeof store.compareSetMany, 'function', 'the interruption fixture needs atomic multi-key writes');
+}
+
+test('a lost whistle transaction commits neither side or both, and an order cannot switch regions', async (t) => {
+    await seed(hunter, { whistles: 2 });
+    const { coastWhistleKey } = await import('./_whistle.js');
+    const key = coastWhistleKey(hunter);
+    const order = { action: 'blow-whistle', region: 1, requestId: 'order-at-sea' };
+    requireTransactions(kv);
+    const cas = kv.compareSetMany.bind(kv);
+    let fault: 'before' | 'after' | null = 'before';
+    t.mock.method(kv, 'compareSetMany', async (ops: Parameters<typeof cas>[0]) => {
+        if (!fault || !ops.some(op => op.key === key)) return cas(ops);
+        assert.ok(ops.some(op => op.key === `save:${hunter}`));
+        if (fault === 'after') await cas(ops);
+        fault = null;
+        throw new Error('Test interruption of the whistle transaction');
+    });
+    assert.ok((await act(order, hunter)).status >= 400);
+    assert.equal(fault, null);
+    assert.equal(await held(hunter), 2);
+    assert.equal(await kv.get(key), null);
+
+    // A lost acknowledgement after commit can be confirmed by reading the
+    // exact character back. That read must agree with the visible trail.
+    fault = 'after';
+    const confirmed = ok(await act(order, hunter));
+    assert.equal(fault, null);
+    assert.equal(confirmed.replayed, false);
+    assert.equal(confirmed.character.coastGoods['tracked-whistle'], 1);
+    const marked = ok(await act({ action: 'whistle' }, hunter)).whistle;
+    assert.deepEqual(confirmed.whistle.trail, marked.trail);
+    assert.equal(marked.whistles, 1);
+    assert.equal(marked.trail.region, 1);
+    assert.ok(marked.serverNow < marked.trail.expiresAt);
+    const again = ok(await act(order, hunter));
+    assert.equal(again.replayed, true);
+    assert.deepEqual(again.whistle.trail, marked.trail);
+    assert.equal(again.character.coastGoods['tracked-whistle'], 1);
+    assert.equal(again._saveVersion, 2);
+    assert.equal((await act({ ...order, region: 2 }, hunter)).body?.errorCode, 'order-mismatch');
+    assert.equal(await held(hunter), 1);
+});
+
+test('an old interrupted trail recovers only with the exact surviving receipt and keeps its deadline', async () => {
+    await seed(hunter, { whistles: 2 });
+    const { coastWhistleKey, coastWhistleView, loadCoastWhistleTrail } = await import('./_whistle.js');
+    const key = coastWhistleKey(hunter);
+    const order = { action: 'blow-whistle', region: 1, requestId: 'order-recover' };
+    const paid = ok(await act(order, hunter)).whistle.trail;
+    const trail = await loadCoastWhistleTrail(hunter);
+    assert.ok(trail);
+    const unpaid = { ...trail, paid: false };
+    for (const other of [
+        { ...unpaid, order: 'order-not-mine' },
+        { ...unpaid, sector: unpaid.sector === 101 ? 102 : 101 },
+        { ...unpaid, species: 'unrecognized' },
+    ]) {
+        await kv.set(key, other);
+        assert.equal((await coastWhistleView(hunter)).trail, null);
+        assert.deepEqual(await kv.get(key), other);
+    }
+    await kv.set(key, unpaid);
+    assert.equal((await coastWhistleView(hunter, trail.expiresAt)).trail, null);
+    assert.deepEqual(await kv.get(key), unpaid);
+    const restored = ok(await act({ action: 'whistle' }, hunter)).whistle.trail;
+    assert.deepEqual(restored, paid);
+    assert.deepEqual(await kv.get(key), trail);
+    assert.equal((await act({ ...order, requestId: 'second-order' }, hunter)).body?.errorCode, 'trail-open');
+    assert.equal(await held(hunter), 1);
+});
+
+test('an interrupted den keeps the paid trail or the same pet, token and discovery proof', async (t) => {
+    await seed(hunter, { whistles: 1 });
+    const { coastWhistleKey } = await import('./_whistle.js');
+    const { petEncounterActiveKey, petEncounterRequestKey } = await import('../pet/_encounter-pointer.js');
+    const { onlineStore } = await import('../_realtime/online-store.js');
+    const trail = ok(await act({ action: 'blow-whistle', region: 1 }, hunter)).whistle.trail;
+    const key = coastWhistleKey(hunter);
+    const follow = () => send(encounterStart, { sector: trail.sector, requestId: trail.requestId, coastWhistleId: trail.id }, hunter);
+    onlineStore.upsert({ name: hunter, sector: trail.sector, character: null });
+    t.after(() => onlineStore.remove(hunter));
+    const activeKey = petEncounterActiveKey(hunter);
+    const requestKey = petEncounterRequestKey(hunter, trail.requestId);
+    requireTransactions(kv);
+    const cas = kv.compareSetMany.bind(kv);
+    let after = false;
+    t.mock.method(kv, 'compareSetMany', async (ops: Parameters<typeof cas>[0]) => {
+        if (!ops.some(op => op.key === key)) return cas(ops);
+        assert.ok(ops.some(op => op.key === activeKey));
+        assert.ok(ops.some(op => op.key === requestKey));
+        if (!after) return false;
+        await cas(ops);
+        throw new Error('Test interruption after den commit');
+    });
+    assert.ok((await follow()).status >= 400);
+    assert.equal(await kv.get(activeKey), null);
+    assert.equal(await kv.get(requestKey), null);
+    assert.deepEqual(ok(await act({ action: 'whistle' }, hunter)).whistle.trail, trail);
+    after = true;
+    assert.ok((await follow()).status >= 400);
+    const first = await kv.get<{ token: string; pet: unknown }>(activeKey);
+    assert.ok(first?.token);
+    assert.ok(await kv.get(requestKey));
+    assert.equal(ok(await act({ action: 'whistle' }, hunter)).whistle.trail.found, true);
+    // A prior server might have retained only the active pointer.
+    await kv.del(requestKey);
+    const replayed = ok(await follow());
+    assert.equal(replayed.token, first.token);
+    assert.deepEqual(replayed.pet, first.pet);
+    assert.equal((await kv.get<{ coastWhistleId: string }>(requestKey))?.coastWhistleId, trail.id);
+    assert.equal((await send(wildBinding, { action: 'start', token: replayed.token }, hunter)).status, 200);
+    assert.equal(await held(hunter), 0);
+});

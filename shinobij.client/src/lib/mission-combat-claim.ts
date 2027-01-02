@@ -96,6 +96,7 @@ export async function queueCombatMissionClaim(
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ playerName, missionId, runId }),
+                signal: AbortSignal.timeout(20_000),
             });
             if (res.ok) {
                 const data = await res.json().catch(() => null) as {

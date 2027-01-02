@@ -3,6 +3,8 @@ import { commitPvpSessionMutation } from './_session-mutation.js';
 import { replayCommittedPvpTerminalEffects } from './_committed-terminal-effects.js';
 import { isPvpSessionLapsed, pvpSessionLapsesAt } from './_lapse-rules.js';
 import type { PvpSession } from './session.js';
+import { closeLapsedJoinWindow } from './_turn-deadline.js';
+import { pvpJoinWindowLapsed } from '../../shared/pvp-cancellation.js';
 
 export { isPvpSessionLapsed, pvpSessionLapsesAt, pvpSessionMayLapse, PVP_LAPSED_RETENTION_SECONDS } from './_lapse-rules.js';
 
@@ -40,6 +42,12 @@ export type LapsedPvpResult =
 
 export function lapsedPvpSession(session: PvpSession): PvpSession {
     const lapsedAt = pvpSessionLapsesAt(session);
+    // A full session timeout can be the first read since the invitation.
+    // Apply the same call-off as a poll after the no-show deadline. Neither
+    // player fought, so the initial combat snapshot must not change a save.
+    if (pvpJoinWindowLapsed(session, lapsedAt)) {
+        return { ...closeLapsedJoinWindow(session, lapsedAt), lapsedAt };
+    }
     return {
         ...session,
         status: 'done',

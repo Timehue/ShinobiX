@@ -6,17 +6,15 @@
  *                      limit all come from shared/catacombs-shop-catalog.ts.
  *   "Period limits"    how many of a shelf a player has bought this week or this
  *                      month is a row in the store, not a field on the save.
- *   "One save write"   the debit, the reward and the receipt are one
- *                      `mutatePlayerSave`, so a purchase is whole or absent.
+ *   "One transaction" the debit, reward, receipt and period count commit
+ *                     together through `mutatePlayerSave`.
  *
  * A purchase carries the browser's `requestId`. Sending the same one again
  * returns what the first one granted: nothing is charged, nothing is rolled
  * again, and the limit does not move.
  *
- * The count row is written after the save commits, while both locks are still
- * held. If that one write is lost the purchase stands and the player is one
- * under their count for the period; the other order could charge a limit slot
- * for a purchase that never happened.
+ * A retry can also repair an older missing count from the matching receipts.
+ * The count survives when those receipts roll out of the player's history.
  */
 import { createHash, randomInt } from 'node:crypto';
 import { clanPointMonthKey, clanPointWeekKey } from '../_clan-points.js';
@@ -24,7 +22,7 @@ import { recordEconomyTxn } from '../_economy.js';
 import { recordForgedItem } from '../_forged-item-registry.js';
 import { inventoryGrowthBlock } from '../_inventory-capacity.js';
 import { safeLogValue } from '../_safe-log.js';
-import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlement-receipts.js';
+import { appendSettlementReceipt, inspectSettlementReceipt, readSettlementReceipts, type ServerSettlementReceipt } from '../_settlement-receipts.js';
 import { sanitizeUserText } from '../_text-moderation.js';
 import { getActiveSilence } from '../admin/moderation.js';
 import { applyCardPackOpen, cardPackCost, type CardDuplicateConversion, type CardDuplicateRefund } from '../card-clash/_pack.js';
@@ -57,7 +55,10 @@ export function catacombsShopPeriodKey(kind: CatacombsShopItem['limit']['kind'],
 type Counts = Record<string, number>;
 
 async function readCounts(kv: ReturnType<typeof catacombsDepsOf>['kv'], key: string): Promise<Counts> {
-    const raw = await kv.get<unknown>(key);
+    return countsFrom(await kv.get<unknown>(key));
+}
+
+function countsFrom(raw: unknown): Counts {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     return Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([id, count]) => [id, whole(count)]));
 }
@@ -69,6 +70,19 @@ export type CatacombsShopReveal =
     /** `item` is the forged piece's definition, or null when a replay can no longer find it on the save. */
     | { kind: 'namedRoll'; gear: 'weapon' | 'armor'; itemId: string; item: Record<string, unknown> | null };
 
+// A committed receipt is evidence even if the separate count write failed.
+// Historic purchases can outlive the receipt list, so never reduce a stored count.
+function shelfCount(stored: Counts, item: CatacombsShopItem, at: number, receipts: ServerSettlementReceipt[]) {
+    const kind = item.limit.kind, period = catacombsShopPeriodKey(kind, at);
+    const ids = new Set<string>();
+    for (const row of receipts) {
+        if (row.fingerprint === `catacombs-shop:${item.id}` && row.value.itemId === item.id
+            && row.requestId.startsWith('catacombs-shop-') && catacombsShopPeriodKey(kind, row.settledAt) === period)
+            ids.add(row.requestId);
+    }
+    return Math.max(stored[item.id] ?? 0, ids.size);
+}
+
 export type CatacombsShopShelf = CatacombsShopItem & { bought: number; remaining: number };
 
 /** The shelves with the caller's counts for this week and month, or null when they have no save. */
@@ -77,6 +91,7 @@ export async function listCatacombsShop(slug: string, deps: CatacombsDeps = {}):
     const save = await kv.get<{ character?: Record<string, unknown> }>(`save:${slug}`);
     if (!save?.character) return null;
     const at = now();
+    const receipts = readSettlementReceipts(save.character) ?? [];
     const [week, month] = await Promise.all([
         readCounts(kv, catacombsShopCountKey(slug, catacombsShopPeriodKey('weekly', at))),
         readCounts(kv, catacombsShopCountKey(slug, catacombsShopPeriodKey('monthly', at))),
@@ -84,7 +99,7 @@ export async function listCatacombsShop(slug: string, deps: CatacombsDeps = {}):
     return {
         shards: whole(save.character.hollowShards),
         items: CATACOMBS_SHOP_ITEMS.map((item) => {
-            const bought = (item.limit.kind === 'weekly' ? week : month)[item.id] ?? 0;
+            const bought = shelfCount(item.limit.kind === 'weekly' ? week : month, item, at, receipts);
             return { ...item, bought, remaining: Math.max(0, item.limit.count - bought) };
         }),
     };
@@ -240,8 +255,12 @@ export async function buyCatacombsShopItem(order: CatacombsShopOrder, deps: Cata
     // The count is shared state the save lock does not cover, so the shop's own lock is held
     // around the read, the purchase and the count write. A busy lock refuses; it never runs unlocked.
     return lock(catacombsShopLockKey(slug), async () => {
-        const counts = await readCounts(kv, countKey);
-        const bought = counts[item.id] ?? 0;
+        const expected = await kv.get<unknown>(countKey);
+        const counts = countsFrom(expected);
+        const stock = (quantity: number) => ({
+            key: countKey, expected: expected ?? null, value: { ...counts, [item.id]: quantity }, ex: COUNT_TTL_SEC,
+        });
+        let bought = counts[item.id] ?? 0;
         // mutatePlayerSave's refusal carries no code, so the callback leaves its own here.
         const out: { refused: CatacombsShopRefusal | null } = { refused: null };
         const stop = (why: CatacombsShopRefusal): PlayerSaveMutation<never> => { out.refused = why; return { ok: false, status: why.status, error: why.error }; };
@@ -250,6 +269,12 @@ export async function buyCatacombsShopItem(order: CatacombsShopOrder, deps: Cata
         const saved = await mutatePlayerSave<Bought>(slug, async ({ character, record }) => {
             // The replay is answered first: the purchase that filled the limit must still be able to read its own answer.
             const seen = inspectSettlementReceipt(character, receiptId, fingerprint);
+            bought = shelfCount(counts, item, at, seen.receipts);
+            // A replay or a sold-out shelf has no save write to attach a repair
+            // to. Only replace the exact row read for this attempt.
+            if (bought > (counts[item.id] ?? 0) && (seen.status === 'replay' || bought >= item.limit.count)) {
+                await kv.compareSetMany?.([{ op: 'cas', ...stock(bought) }]);
+            }
             if (seen.status === 'replay') {
                 const reveal = storedReveal(seen.receipt.value, item, record.creatorItems);
                 if (!reveal) return stop(refusal(409, 'receipt-invalid', 'That purchase could not be read back.'));
@@ -294,11 +319,7 @@ export async function buyCatacombsShopItem(order: CatacombsShopOrder, deps: Cata
                 character: appendSettlementReceipt(granted.character, seen.receipts, { requestId: receiptId, fingerprint, value: { itemId: item.id, reveal: kept }, settledAt: at }),
                 ...(granted.recordPatch ? { recordPatch: granted.recordPatch } : {}),
                 value: { reveal: granted.reveal, replayed: false, ...(granted.refund ? { refund: granted.refund } : {}) },
-                // The purchase is committed: count it, still under both locks. A lost count is logged, never thrown.
-                afterCommit: async () => {
-                    const written = await kv.set(countKey, { ...counts, [item.id]: bought + 1 }, { ex: COUNT_TTL_SEC }).catch(() => null);
-                    if (written === null) console.error('[catacombs/shop] purchase count not written', safeLogValue(`${slug}:${item.id}`));
-                },
+                atomicProof: stock(bought + 1),
             };
         });
         if (!saved.ok) return out.refused ?? refusal(saved.status, saved.code ?? 'save-failed', saved.error);

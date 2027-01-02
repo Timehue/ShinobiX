@@ -16,7 +16,7 @@
  */
 export { soloPveArenaTransport, soloPveSessionForArena } from "./solo-pve-arena-adapter";
 export { settleAiFight, shouldSettleOnClose } from "./ai-fight-settle";
-export { clearWandererFightPending, ensureWandererFightPending, recoverWandererFightAvatar, stampWandererFightSettlement } from "./wanderer-fight";
+export { clearWandererFightPending, ensureWandererFightPending, readPendingWorldFight, recoverWandererFightAvatar, stampWandererFightSettlement } from "./wanderer-fight";
 export { completeAiRaidLaunch } from "./ai-raid-api";
 export { requestForResumedGenericFight, rememberCircuitCombatSession, forgetCircuitCombatSession } from "./ai-fight-navigation";
 export { adoptRequestedFightPresentation, sameAiFightIdentity, resumedEncounterNotice } from "./ai-fight-identity";

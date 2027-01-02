@@ -38,7 +38,7 @@ export function WorldBossQueueHost({
 }) {
     const hostLoadout = useMemo(() => buildHostLoadout(character, savedBloodlines, creatorItems), [character, savedBloodlines, creatorItems]);
     return <Suspense fallback={null}>
-        <WorldBossQueueDialog
+        <WorldBossQueueDialog key={character.name}
             knownBoss={boss}
             character={character}
             currentSector={currentSector}

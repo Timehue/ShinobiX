@@ -45,22 +45,47 @@ export interface SectorRosterView {
     contest: SectorWarContestView | null;
 }
 
-/** The one poll the World Map already runs per selected sector. It now answers
- *  both halves of "what is happening in this sector": the hostile merc bands and
- *  the active contest. Never throws — an empty roster is the safe render. */
-export async function fetchSectorRoster(playerName: string, village: string, sector: number): Promise<SectorRosterView> {
-    const r = await fetch("/api/sector/merc-roam", {
+function named(value: unknown): value is string {
+    return typeof value === "string" && !!value.trim();
+}
+
+const mercContext = (value: unknown) => value === "village" || value === "sector";
+
+function validMerc(m: RoamingMercView): boolean {
+    return named(m?.id) && /^merc-[a-z0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*-\d+$/.test(m.id)
+        && named(m.tierId) && named(m.village) && Number.isSafeInteger(m.level) && m.level > 0 && mercContext(m.context);
+}
+
+function validContest(c: SectorWarContestView | null, sector: number): boolean {
+    return !!c && c.sector === sector && named(c.id) && Number.isFinite(c.endsAt)
+        && ["combat", "card", "pet"].includes(c.winCondition)
+        && named(c.attackerVillage) && named(c.defenderVillage) && c.attackerVillage !== c.defenderVillage
+        && (c.garrisonReady === undefined || typeof c.garrisonReady === "boolean");
+}
+
+function mercRequest(body: object) {
+    return fetch("/api/sector/merc-roam", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "roster", playerName, village, sector }),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
     });
-    if (!r.ok) return { mercs: [], contest: null };
-    const data = (await r.json().catch(() => ({}))) as { mercs?: RoamingMercView[]; contest?: SectorWarContestView | null };
-    return {
-        mercs: Array.isArray(data.mercs) ? data.mercs : [],
-        contest: data.contest && typeof data.contest === "object" ? data.contest : null,
-    };
 }
+
+/** A bad row should hide only that fighter, never the whole sector or its contest. */
+export async function fetchSectorRoster(playerName: string, village: string, sector: number): Promise<SectorRosterView> {
+    try {
+        const r = await mercRequest({ action: "roster", playerName, village, sector });
+        const data = r.ok ? await r.json() as SectorRosterView & { ok?: boolean } : null;
+        if (data && data.ok !== false) return {
+            mercs: Array.isArray(data.mercs) ? data.mercs.filter(validMerc) : [],
+            contest: validContest(data.contest, sector) ? data.contest : null,
+        };
+    } catch { /* A later poll can recover the sector. */ }
+    return { mercs: [], contest: null };
+}
+
+const UNCONFIRMED = "The clash with the mercenary could not be confirmed. Check the patrol again in a moment.";
 
 /** What the player reads after a roaming-merc clash. A sector band belongs to
  *  the village DEFENDING that sector, so the reader is an attacker there: a
@@ -75,19 +100,48 @@ export function mercEngageMessage(r: MercEngageResult): string {
             ? "The mercenary overwhelmed you. Your village pays for it."
             : "The mercenary overwhelmed you. The defenders gain ground in this sector.";
     }
-    return "You traded blows; the mercenary broke off.";
+    return r.winner === "stall" ? "You traded blows; the mercenary broke off." : UNCONFIRMED;
 }
 
 /** Resolve an encounter with a roaming merc SERVER-SIDE. Never throws on a normal
  *  rejection (cooldown / no-longer-there) — those come back as { error } so the UI
  *  can show them plainly. */
 export async function engageMerc(playerName: string, village: string, sector: number, mercId: string): Promise<MercEngageResult> {
-    const r = await fetch("/api/sector/merc-roam", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "engage", playerName, village, sector, mercId }),
-    });
-    return (await r.json().catch(() => ({ error: "The clash with the mercenary could not be settled. Try again in a moment." }))) as MercEngageResult;
+    try {
+        const r = await mercRequest({ action: "engage", playerName, village, sector, mercId });
+        const data = await r.json() as MercEngageResult;
+        if (named(data?.error)) return { error: data.error };
+        if (r.ok && data?.ok === true && mercContext(data.context)
+            && (data.winner === "player" || data.winner === "merc" || data.winner === "stall")) return data;
+    } catch { /* The fight may have settled. Refresh without replaying the attack. */ }
+    return { error: UNCONFIRMED };
+}
+
+/** A visit owns its polls and at most one attack. A response from before the
+ * attack or from a previous visit must never put the old patrol back on the map. */
+export function createSectorPatrol(player: string, village: string, sector: number, show: (roster: SectorRosterView) => void) {
+    let active = true, version = 0;
+    let fighting: string | null = null;
+    async function refresh() {
+        if (!active || fighting !== null) return;
+        const read = ++version;
+        const roster = await fetchSectorRoster(player, village, sector);
+        if (active && read === version) show(roster);
+    }
+    return {
+        refresh,
+        get pendingId() { return active ? fighting : null; },
+        engage(id: string) {
+            if (!active || fighting !== null) return;
+            fighting = id;
+            ++version;
+            return engageMerc(player, village, sector, id).finally(() => {
+                fighting = null;
+                void refresh();
+            });
+        },
+        close() { active = false; },
+    };
 }
 
 // ── deterministic NPC synthesis ───────────────────────────────────────────────

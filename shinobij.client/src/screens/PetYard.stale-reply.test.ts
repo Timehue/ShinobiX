@@ -35,9 +35,8 @@ test("a settled companion action finishes when its reply is refused as stale", (
     // The shared helper hands its reply back, so every caller (rename, feed,
     // train, equip, release) finishes its own step.
     const progressBody = handler(petYard, "runPetProgress");
-    assert.match(progressBody, /onVersionedCharacter\(data\.character as Character, data\._saveVersion\);/);
-    assert.match(progressBody, /return data as/);
-    assert.ok(progressBody.indexOf('onVersionedCharacter(data.character as Character, data._saveVersion)') < progressBody.indexOf('return data as'), 'the settled reply is adopted before returning, with care presentation allowed between them');
+    assert.match(progressBody, /const data = await requestPetProgress\(character\.name, selectedPet\.id, action, extra, checkId\);[\s\S]*?onVersionedCharacter\(data\.character, data\._saveVersion\);[\s\S]*?return data;/,
+        'the validated reply is adopted before returning, with care presentation allowed between them');
     assert.match(incubator, /\(authority\?\.commit \?\? latest\.current\.onVersionedCharacter\)\(result\.character, result\._saveVersion\);[\s\S]*setReadyPet\(\{ pet: result\.pet/);
     assert.match(handler(incubator, 'acknowledge'), /setAcknowledged[\s\S]*setReadyPet\(null\)/);
 });

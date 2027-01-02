@@ -16,7 +16,8 @@ export function sanitizeBlockList(value: unknown): string[] {
 export function updateBlockList(current: unknown, target: string, blocked: boolean): string[] {
     const normalized = safeName(target);
     const list = sanitizeBlockList(current).filter((entry) => entry !== normalized);
-    if (blocked && normalized) return [normalized, ...list].slice(0, MAX_BLOCKED_PLAYERS);
+    // A new block must never silently unblock someone else.
+    if (blocked && normalized && list.length < MAX_BLOCKED_PLAYERS) return [normalized, ...list];
     return list;
 }
 

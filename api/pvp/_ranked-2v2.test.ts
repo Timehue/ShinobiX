@@ -76,6 +76,129 @@ describe('ranked 2v2 pairing', { concurrency: false }, () => {
         assert.equal((await mod.inviteRanked2v2Partner({ actor: B1, target: A2 })).ok, false, 'cannot poach');
     });
 
+    it('reserves the same invitee only once across simultaneous invitations', async () => {
+        const attempts = await Promise.all([A1, B1].map(actor => mod.inviteRanked2v2Partner({ actor, target: A2 })));
+        assert.equal(attempts.filter(attempt => attempt.ok).length, 1);
+        const partner = (await mod.duoForPlayer(A2))!;
+        for (const actor of [A1, B1]) {
+            const duo = await mod.duoForPlayer(actor);
+            if (partner.members.some(m => m.slug === actor)) assert.equal(duo?.id, partner.id);
+            else assert.equal(duo, null);
+        }
+    });
+
+    it('unqueue leaves both partners able to queue again without another invitation', async () => {
+        await mod.inviteRanked2v2Partner({ actor: A1, target: A2 });
+        await mod.acceptRanked2v2Invite(A2);
+        await mod.queueRanked2v2(A1);
+        for (const actor of [A2, A1]) assert.ok((await mod.unqueueRanked2v2(actor)).ok);
+        for (const actor of [A1, A2]) {
+            const view = await mod.ranked2v2Status(actor);
+            assert.equal(view.queue.state, 'idle');
+            assert.equal(view.duo?.status, 'ready');
+        }
+        assert.ok((await mod.queueRanked2v2(A2)).ok);
+        assert.equal((await mod.ranked2v2Status(A1)).queue.state, 'queued');
+    });
+
+    it('does not queue a disbanded duo if the partner leaves during admission', async t => {
+        await mod.inviteRanked2v2Partner({ actor: A1, target: A2 });
+        await mod.acceptRanked2v2Invite(A2);
+        const get = kv.get.bind(kv);
+        let left = false;
+        t.mock.method(kv, 'get', async (key: string) => {
+            if (!left && key === 'save:' + A2) {
+                left = true;
+                assert.ok((await mod.leaveRanked2v2Duo(A2)).ok);
+            }
+            return get(key);
+        });
+        const result = await mod.queueRanked2v2(A1);
+        assert.ok(left);
+        assert.equal(result.ok, false);
+        assert.equal(await kv.get(mod.RANKED_2V2_QUEUE_KEY), null);
+    });
+
+    it('does not use an old waiting row when a duo has expired or a partner has moved on', async () => {
+        for (const missing of ['record', 'partner']) {
+            await seed();
+            await mod.inviteRanked2v2Partner({ actor: A1, target: A2 });
+            const accepted = await mod.acceptRanked2v2Invite(A2);
+            assert.ok(accepted.ok);
+            assert.ok((await mod.queueRanked2v2(A1)).ok);
+            if (missing === 'record') await kv.del(mod.duoKey(accepted.value.id));
+            else await kv.set(mod.duoPlayerKey(A2), ID_B);
+            await mod.inviteRanked2v2Partner({ actor: B1, target: B2 });
+            await mod.acceptRanked2v2Invite(B2);
+            const next = await mod.queueRanked2v2(B1);
+            assert.ok(next.ok && next.value.state === 'queued', missing);
+            assert.equal(next.value.waiting, 1);
+            for (const slug of ALL) {
+                assert.equal(await kv.get(mod.duoMatchKey(slug)), null);
+                assert.equal(await kv.get('battle-lock:' + slug), null);
+            }
+        }
+    });
+
+    it('does not strand the inviter when the partner index write fails', async t => {
+        const set = kv.set.bind(kv);
+        const outage = t.mock.method(kv, 'set', async (...args: Parameters<Kv['set']>) => {
+            if (args[0] === mod.duoPlayerKey(A2)) throw new Error('invite index interrupted');
+            return set(...args);
+        });
+        await assert.rejects(mod.inviteRanked2v2Partner({ actor: A1, target: A2 }), /invite index interrupted/);
+        outage.mock.restore();
+        for (const slug of [A1, A2]) assert.equal(await kv.get(mod.duoPlayerKey(slug)), null);
+        assert.ok((await mod.inviteRanked2v2Partner({ actor: A1, target: A2 })).ok);
+    });
+
+    it('publishes no battle when a player index fails and allows a clean retry', async t => {
+        for (const [actor, target] of [[A1, A2], [B1, B2]] as const) {
+            await mod.inviteRanked2v2Partner({ actor, target });
+            await mod.acceptRanked2v2Invite(target);
+        }
+        await mod.queueRanked2v2(A1);
+        const set = kv.set.bind(kv);
+        const outage = t.mock.method(kv, 'set', async (...args: Parameters<Kv['set']>) => {
+            if (args[0] === mod.duoMatchKey(A1)) throw new Error('match index interrupted');
+            return set(...args);
+        });
+        await assert.rejects(mod.queueRanked2v2(B1), /match index interrupted/);
+        outage.mock.restore();
+        assert.deepEqual(await kv.keys('tower-pvp:match:*'), []);
+        for (const slug of ALL) {
+            assert.equal(await kv.get(mod.duoMatchKey(slug)), null);
+            assert.equal(await kv.get('battle-lock:' + slug), null);
+            assert.equal((await mod.duoForPlayer(slug))?.status, 'ready');
+        }
+        const redo = await mod.queueRanked2v2(B1);
+        assert.ok(redo.ok && redo.value.state === 'matched');
+        for (const slug of ALL) assert.equal((await mod.ranked2v2Status(slug)).match?.matchId, redo.value.matchId);
+    });
+
+    it('keeps all four seats if a team status write is interrupted after publication', async t => {
+        for (const [actor, target] of [[A1, A2], [B1, B2]] as const) {
+            await mod.inviteRanked2v2Partner({ actor, target });
+            await mod.acceptRanked2v2Invite(target);
+        }
+        await mod.queueRanked2v2(A1);
+        const key = mod.duoKey((await mod.duoForPlayer(A1))!.id);
+        const set = kv.set.bind(kv);
+        const outage = t.mock.method(kv, 'set', async (...args: Parameters<Kv['set']>) => {
+            if (args[0] === key) throw new Error('team status interrupted');
+            return set(...args);
+        });
+        const started = await mod.queueRanked2v2(B1);
+        outage.mock.restore();
+        assert.ok(started.ok && started.value.state === 'matched');
+        assert.equal(await kv.get(mod.RANKED_2V2_QUEUE_KEY), null);
+        for (const slug of ALL) {
+            const lease = await kv.get<{ battleId: string }>('battle-lock:' + slug);
+            assert.equal(lease?.battleId, started.value.matchId);
+            assert.equal((await mod.ranked2v2Status(slug)).match?.matchId, started.value.matchId);
+        }
+    });
+
     it('requires both partners to be above level 10', async () => {
         await seed(10);
         const low = await mod.inviteRanked2v2Partner({ actor: A1, target: A2 });
@@ -95,6 +218,35 @@ describe('ranked 2v2 pairing', { concurrency: false }, () => {
         const queued = await mod.queueRanked2v2(A1);
         assert.equal(queued.ok, false);
         if (!queued.ok) assert.equal(queued.code, 'ranked-level-locked');
+    });
+
+    it('preserves the waiting duo if an incoming partner is injured as the queue is read', async t => {
+        for (const [actor, target] of [[A1, A2], [B1, B2]] as const) {
+            await mod.inviteRanked2v2Partner({ actor, target });
+            await mod.acceptRanked2v2Invite(target);
+        }
+        assert.ok((await mod.queueRanked2v2(A1)).ok);
+        const waiting = await kv.get(mod.RANKED_2V2_QUEUE_KEY);
+        const get = kv.get.bind(kv);
+        const before = await kv.get<{ character: Record<string, unknown> }>(`save:${B2}`);
+        assert.ok(before);
+        let injured = false;
+        t.mock.method(kv, 'get', async (key: string) => {
+            if (!injured && key === mod.RANKED_2V2_QUEUE_KEY) {
+                injured = true;
+                await kv.set(`save:${B2}`, { ...before, character: { ...before.character, hp: 0 } });
+            }
+            return get(key);
+        });
+        const result = await mod.queueRanked2v2(B1);
+        assert.ok(injured);
+        assert.ok(!result.ok && result.code === 'member-unavailable');
+        assert.deepEqual(await kv.get(mod.RANKED_2V2_QUEUE_KEY), waiting);
+        assert.deepEqual(await kv.keys('tower-pvp:match:*'), []);
+        assert.equal((await mod.ranked2v2Status(B2)).queue.state, 'idle');
+        await kv.set(`save:${B2}`, before);
+        const recovered = await mod.queueRanked2v2(B2);
+        assert.ok(recovered.ok && recovered.value.state === 'matched');
     });
 
     it('lets either partner leave, freeing both to pair again', async () => {

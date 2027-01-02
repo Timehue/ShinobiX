@@ -27,7 +27,16 @@ export function indexBorderSheets(bands?: WorldBorderBands) {
         }
     }
     function* inBounds(left: number, top: number, right: number, bottom: number) {
+        if (!(left < right && top < bottom) || ![left, top, right, bottom].every(Number.isFinite)) return;
         for (const [size, grid] of grids) {
+            // A zoomed-out camera can span far more empty cells than painted sheets.
+            if (Math.ceil((right - left) / size) * Math.ceil((bottom - top) / size) > grid.size * 8 ||
+                [left, top, right, bottom].some(n => Math.abs(n) > Number.MAX_SAFE_INTEGER - size)) {
+                yield* [...grid.values()].filter(tile =>
+                    tile.x < right && tile.x + size > left && tile.y < bottom && tile.y + size > top
+                ).sort((a, b) => a.y - b.y || a.x - b.x);
+                continue;
+            }
             for (let y = Math.floor(top / size) * size; y < bottom; y += size) {
                 for (let x = Math.floor(left / size) * size; x < right; x += size) {
                     const tile = grid.get(`${x},${y}`);

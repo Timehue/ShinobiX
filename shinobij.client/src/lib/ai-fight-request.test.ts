@@ -95,7 +95,9 @@ test("AiFightHost invalidates old-account starts, settlements, and local side ef
     const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
     assert.match(host, /const aiFightPlayerKey = \(name: string\): string => playerSlug\(name\)/,
         "punctuated display names must use the same account key as the server");
-    assert.match(app, /playerSlug\(characterRef\.current\?\.name \?\? ""\) !== playerSlug\(playerName\)/,
+    const field = readFileSync(new URL("./field-exploration.ts", import.meta.url), "utf8");
+    assert.match(app, /createFieldExploreRecorder\(/);
+    assert.match(field, /const expectedOwnerKey = playerSlug\(playerName\);[\s\S]*?await response\.json\([\s\S]*?playerSlug\(characterRef\.current\?\.name \?\? ""\) !== expectedOwnerKey/,
         "field-explore ACKs must be fenced to the canonical account key");
     assert.match(host, /originatingPlayerName:\s*string/);
     assert.match(host, /const requestIsCurrent = useCallback\([\s\S]{0,120}aiFightRecoveryIsCurrent\(\s*mountedRef\.current, playerKey, requestId, activePlayerKeyRef\.current, startRequestIdRef\.current/,
@@ -156,7 +158,13 @@ test("World launch presentation is not retired before the sealed start ACK", () 
 
 test("outer-village guard raids bind the exact outskirts sector", () => {
     const worldMap = readFileSync(new URL("../screens/WorldMap.tsx", import.meta.url), "utf8");
-    assert.match(worldMap, /launchAiGuardRaid\(pickGuardAi\(guard\.level, guard\.defenseBonusPercent \?\? 0\), guard\.level, raidSector\)/);
+    assert.match(worldMap, /const raidSector = villageOutskirtsSector\(loc\.name\);[\s\S]*?runWhenSectorConfirmed\(raidSector, \(\) => \{\s*void challengeVillageGuard\(loc\.name, raidSector, biome, weather, \{ visit, guard \}\)/);
+    const challenge = worldMap.slice(worldMap.indexOf("async function challengeVillageGuard("), worldMap.indexOf("function handleSelectedSectorControlledRaid("));
+    assert.match(challenge, /startPvpRaid\(post\.guard, sector, biome, weather,/);
+    assert.match(challenge, /const level = guard\?\.level \?\? character\.level;\s*await launchAiGuardRaid\(pickGuardAi\(level, guard\?\.defenseBonusPercent\), level, sector,/);
+    const raid = worldMap.slice(worldMap.indexOf("async function launchAiGuardRaid("), worldMap.indexOf("function startWandererAttack("));
+    assert.match(raid, /mintAiRaidToken\(\{ playerName: character\.name, opponentId: aiId, sector,/);
+    assert.match(raid, /if \(raidProof\.sector !== sector\) \{[\s\S]*?return;\s*\}\s*if \(!requestAiFight\(\{[\s\S]*?sector: raidProof\.sector,\s*raidToken: raidProof\.token,/);
     assert.doesNotMatch(worldMap, /setCurrentSector\(raidSector\);[\s\S]{0,120}launchAiGuardRaid\([^\n]+currentSector\)/,
         "React's stale currentSector render cannot bind a different raid token/territory target");
 });
@@ -278,7 +286,10 @@ test("rolling upgrades retire every pre-cutover local Arena story breadcrumb", (
 
 test("field-explore proof discovers cross-device active runs from server state", () => {
     const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-    const record = app.slice(app.indexOf("async function recordMissionExplore"), app.indexOf("const appliedRaidReportUiRef"));
+    assert.match(app, /const recordMissionExplore = createFieldExploreRecorder\(\{/);
+    assert.match(app, /recordMissionExplore=\{recordMissionExplore\}/);
+    const source = readFileSync(new URL("./field-exploration.ts", import.meta.url), "utf8");
+    const record = source.slice(source.indexOf("async function recordMissionExplore"));
     const coldLoad = record.indexOf("await loadMissionCatalog().catch(() => null)");
     const postLoadFence = record.indexOf('playerSlug(characterRef.current?.name ?? "") !== expectedOwnerKey', coldLoad);
     const candidateScan = record.indexOf("const candidates = builtinFetchMissions.filter", coldLoad);
@@ -327,11 +338,19 @@ test("later-stage quest bosses let the server derive its sealed stage", () => {
 test("World settlement callbacks are sealed, account-fenced, latest-rendered, and private-mode safe", () => {
     const worldMap = readFileSync(new URL("../screens/WorldMap.tsx", import.meta.url), "utf8");
     assert.match(worldMap, /useLayoutEffect\(\(\) => \{ worldFightResolverRef\.current = resolveWandererFight; \}\)/);
-    assert.match(worldMap, /settlement\.character\?\.name \?\? stored\?\.playerName/);
-    assert.match(worldMap, /WORLD_FIGHT_KIND_BY_MODE\[stored\.mode\] === context\.kind/);
-    assert.match(worldMap, /wandererFightPresentationFromContext\(settledName, context\)/,
-        "sealed context must drive callbacks when localStorage is unavailable");
-    assert.match(worldMap, /window\.setTimeout\(\(\) => worldFightResolverRef\.current\(p, settlement\), 0\)/);
+    assert.match(worldMap, /settledWandererPresentation\(character\.name, settlement, stored\)/);
+    assert.match(worldMap, /if \(!matchesWandererFightPending\(p, character\.name, settlement\.worldContext\)\) return/,
+        "check the owner again after a deferred callback sees a new character");
+    assert.match(worldMap, /stored === p && !worldFightNeedsDurableFollowUp\(settlement\)/);
+    assert.match(host, /stampWandererFightSettlement\(\{\s*playerName: originatingPlayerName,\s*presentationAt: currentFight\.presentationAt/);
+    const deferred = worldMap.match(/followUp = window\.setTimeout\(\(\) => \{([^{}]+)\}, 0\);/)?.[1];
+    assert.ok(deferred, "world fight presentation must run in a deferred callback");
+    assert.deepEqual(deferred.trim().split(/\r?\n/).map(line => line.trim()), [
+        "if (stored === p && !worldFightNeedsDurableFollowUp(settlement)) clearPendingWorldFollowUp(context, p);",
+        'if (p.mode === "ambush" && recoveredElsewhere(context)) return;',
+        "worldFightResolverRef.current(p, settlement);",
+    ], "a recovered ambush must not present the same encounter again");
+    assert.match(worldMap, /window\.clearTimeout\(followUp\);\s*window\.removeEventListener\(WANDERER_FIGHT_SETTLED_EVENT/);
 });
 
 test("hunt acceptance, abandonment and turn-in remain server-authoritative", () => {
@@ -428,7 +447,8 @@ test("explore and raid starts carry their exact server proofs", () => {
 test("raid mission UI mirrors the server's exact credited mission ids", () => {
     const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
     const settle = readFileSync(new URL("./ai-fight-settle.ts", import.meta.url), "utf8");
-    const recordProgress = app.slice(app.indexOf("async function recordBuiltInMissionProgress"), app.indexOf("async function recordMissionExplore"));
+    const recorder = readFileSync(new URL("./field-exploration.ts", import.meta.url), "utf8");
+    const recordProgress = recorder.slice(recorder.indexOf("async function recordBuiltInMissionProgress"), recorder.indexOf("async function recordMissionExplore"));
     const mirror = app.slice(app.indexOf("async function mirrorExactRaidMissionCredits"), app.indexOf("async function applyRaidReportDrain"));
     assert.match(settle, /reported\.fetchMissionsCredited/);
     assert.match(settle, /onMissionRaidComplete\?\.\(sector, fetchMissionsCredited\)/);
@@ -456,16 +476,14 @@ test("raid mission UI mirrors the server's exact credited mission ids", () => {
     // The raid projection dropped its catalog load, so two remain. Both are
     // asserted here — recordBuiltInMissionProgress above, recordMissionExplore
     // next — which is what lets this count stay a real completeness ratchet.
-    const recordExplore = app.slice(
-        app.indexOf("async function recordMissionExplore"),
-        app.indexOf("async function mirrorExactRaidMissionCredits"),
-    );
+    const recordExplore = recorder.slice(recorder.indexOf("async function recordMissionExplore"));
     assert.match(recordExplore, /const missionCatalog = await loadMissionCatalog\(\)\.catch\(\(\) => null\);\s*if \(!missionCatalog \|\| playerSlug\(characterRef\.current\?\.name \?\? ""\) !== expectedOwnerKey\) return false;/,
         "explore progress must re-fence the account after the lazy catalog resolves");
-    const catalogLoads = [...app.matchAll(/await loadMissionCatalog\(\)/g)];
-    assert.equal(catalogLoads.length, 2, "every App mission-catalog await must remain covered by this fence audit");
+    const catalogLoads = [...recorder.matchAll(/await loadMissionCatalog\(\)/g)];
+    assert.doesNotMatch(app, /await loadMissionCatalog\(\)/);
+    assert.equal(catalogLoads.length, 2, "every mission-catalog await must remain covered by this fence audit");
     for (const load of catalogLoads) {
-        assert.match(app.slice(load.index, load.index + 360), /playerSlug\(characterRef\.current\?\.name \?\? ""\) !== expectedOwnerKey/,
+        assert.match(recorder.slice(load.index, load.index + 360), /playerSlug\(characterRef\.current\?\.name \?\? ""\) !== expectedOwnerKey/,
             "every mission-catalog continuation must re-fence its originating account");
     }
     // recordMissionRaid gained a continuation parameter, so its signature no

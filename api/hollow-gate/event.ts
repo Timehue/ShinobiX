@@ -1,3 +1,4 @@
+import { grantCountedLoot } from '../../shared/stacked-materials.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
@@ -153,8 +154,7 @@ function addCredit(character: Record<string, unknown>, credit: HollowGateRewardC
         next[key] = whole(next[key]) + whole(value);
     }
     for (const [itemId, value] of Object.entries(credit.items ?? {})) {
-        const count = itemStackCount(next.itemStacks, itemId) + whole(value);
-        next.itemStacks = setCountedItem(next.itemStacks, itemId, count);
+        next = grantCountedLoot(next, itemId, whole(value));
     }
     return next;
 }
@@ -427,7 +427,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 _saveVersion: saved.saveVersion,
             } };
         }, { failClosed: true, ttlSec: 15 });
-        return res.status(result.status).json(result.body);
+        // Bind new and recovered replies to the same accepted tile action.
+        return res.status(result.status).json(result.status === 200
+            ? { ...result.body, action, runToken: token, nodeId: body.nodeId }
+            : result.body);
     } catch (error) {
         console.error('[hollow-gate/event]', error);
         return res.status(500).json({ error: 'The Hollow Gate event could not be sealed.' });

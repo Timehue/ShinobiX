@@ -1,3 +1,4 @@
+import { capturePlayerSession } from '../authFetch';
 import { abortableDelay } from './pvp-session-runtime';
 
 /** One mounted fight owns its retries. A completed attempt releases its deadline;
@@ -8,6 +9,10 @@ export async function retryArenaSettlement<T>(
     signal: AbortSignal,
     { timeoutMs = 12_000, backoffMs = 600 } = {},
 ): Promise<T> {
+    const current = capturePlayerSession();
+    const checkPlayer = () => {
+        if (!current()) throw new Error('The player changed. Reopen the battle.');
+    };
     for (let attempt = 0; ; attempt++) {
         signal.throwIfAborted();
         try {
@@ -15,7 +20,7 @@ export async function retryArenaSettlement<T>(
             let timeout: ReturnType<typeof setTimeout> | undefined;
             let onAbort: () => void = () => {};
             try {
-                return await new Promise<T>((resolve, reject) => {
+                const result = await new Promise<T>((resolve, reject) => {
                     onAbort = () => { controller.abort(signal.reason); reject(signal.reason); };
                     signal.addEventListener('abort', onAbort, { once: true });
                     timeout = setTimeout(() => {
@@ -26,15 +31,19 @@ export async function retryArenaSettlement<T>(
                     // first mount before it dispatches a duplicate mutation.
                     void Promise.resolve().then(() => {
                         controller.signal.throwIfAborted();
+                        checkPlayer();
                         return settle(controller.signal);
                     }).then(resolve, reject);
                 });
+                checkPlayer();
+                return result;
             } finally {
                 clearTimeout(timeout);
                 signal.removeEventListener('abort', onAbort);
             }
         } catch (error) {
             signal.throwIfAborted();
+            checkPlayer();
             if (attempt === 3) throw error;
             await abortableDelay(backoffMs * 2 ** attempt, signal);
         }

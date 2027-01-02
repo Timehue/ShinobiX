@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { JOURNEY_ROADS, keeperMemory, type JourneyChoice, type JourneyCompanionRecord, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
 import { journeyArea } from '../../../../shared/first-pact-journey-world';
+import { hasJourneyCompanions } from '../../lib/first-pact-api';
 import { petGrowthPointsEarned } from '../../lib/pet-balance';
 
 function roadMemories(j:JourneyProgress,key:string) {
@@ -28,14 +29,26 @@ type Props={
     children?:ReactNode;
     busy:boolean; swap:(first:string,second:string)=>Promise<boolean>;
 };
-export function JourneyCompanions({journey,choices,portrait,load,busy,swap,children}:Props) {
+export function JourneyCompanions(props:Props) {
+    if(!props.journey.party.length)return <p>Visit the bowls to choose companions for the road.</p>;
+    // Keep the traveler selected when swapping places. A changed roster needs
+    // its own records, selection and pending swap confirmation.
+    return <CompanionProfiles key={JSON.stringify([...props.journey.party].sort())} {...props}/>;
+}
+
+function CompanionProfiles({journey,choices,portrait,load,busy,swap,children}:Props) {
     const [key,select]=useState(journey.party[0]);
     const [records,setRecords]=useState<JourneyCompanionRecord[]>();
     const [error,setError]=useState(''),[attempt,retry]=useState(0);
     const [changing,setChanging]=useState(false),[receipt,setReceipt]=useState('');
     useEffect(()=>{
         let current=true;
-        load().then(rows=>{if(current)setRecords(rows);}).catch(()=>{
+        load().then(rows=>{
+            if(!current)return;
+            if(!hasJourneyCompanions(rows))throw new Error('Incomplete companion records.');
+            setRecords(rows);
+            setError('');
+        }).catch(()=>{
             if(current)setError('Couldn’t load your companions’ battle records.');
         });
         return ()=>{current=false;};

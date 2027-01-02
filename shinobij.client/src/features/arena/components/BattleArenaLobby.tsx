@@ -1,18 +1,22 @@
+import { Suspense } from "react";
+import { SparRequests } from "./SparRequests";
+import { lazyWithRetry } from "../../../lib/lazyWithRetry";
 import { GameLettering } from "../../../components/GameLettering";
 import { GiBoxingGlove, GiColiseum, GiCrossedSwords, GiPawPrint, GiRollingDices, GiTwoCoins } from "../../../components/icons/LightweightGameIcons";
 import { BackToVillageButton } from "../../../components/BackToVillageButton";
 import { GrowthRewardGuide } from "../../../components/GrowthRewardGuide";
 import { BountyBoardPanel } from "../../../components/BountyBoardPanel";
-import { TeamArenaSection } from "../../../components/TeamArenaSection";
 import { MAX_LEVEL } from "../../../constants/game";
 import type { DuelChallenge } from "../../../App";
-import type { Character, PlayerRecord } from "../../../types/character";
+import type { BeginWalletReceipt, Character, PlayerRecord, VersionedCharacterCommit } from "../../../types/character";
 import type { BattleArenaLobbyTab } from "../types";
+const TeamArenaSection = lazyWithRetry(() => import("../../../components/TeamArenaSection").then(m => ({ default: m.TeamArenaSection })));
 const ARENA_ICON = { verticalAlign: "-0.12em", marginRight: "0.3rem" } as const;
 
 type BattleArenaLobbyProps = {
     character: Character;
-    updateCharacter: (character: Character) => void;
+    onVersionedCharacter: VersionedCharacterCommit;
+    beginWalletReceipt: BeginWalletReceipt;
     playerRoster: PlayerRecord[];
     activeTab: BattleArenaLobbyTab;
     aiLevel: number;
@@ -27,7 +31,7 @@ type BattleArenaLobbyProps = {
     onBeginAiBattle: () => void;
     onSparSearchChange: (search: string) => void;
     onSendDirectSpar: (name: string) => void;
-    onChallengePlayer: (player: PlayerRecord, mode?: DuelChallenge["mode"], clanWarPoints?: number, teamBattle?: boolean) => void;
+    onInvitePetSpar: (name: string) => void;
     challengeBusy?: boolean; // a challenge is being sent; the challenge buttons wait
     onAcceptChallenge: (challenge: DuelChallenge) => void;
     onDeclineChallenge: (challenge: DuelChallenge) => void;
@@ -39,7 +43,8 @@ type BattleArenaLobbyProps = {
 
 export function BattleArenaLobby({
     character,
-    updateCharacter,
+    onVersionedCharacter,
+    beginWalletReceipt,
     playerRoster,
     activeTab,
     aiLevel,
@@ -54,7 +59,7 @@ export function BattleArenaLobby({
     onBeginAiBattle,
     onSparSearchChange,
     onSendDirectSpar,
-    onChallengePlayer, challengeBusy = false,
+    onInvitePetSpar, challengeBusy = false,
     onAcceptChallenge,
     onDeclineChallenge,
     onAcceptPetChallenge,
@@ -76,7 +81,10 @@ export function BattleArenaLobby({
             </div>
 
             {activeTab === "teamArena" && (
-                <TeamArenaSection character={character} sharedImages={sharedImages} />
+                <Suspense fallback={<p role="status">Loading Team Arena…</p>}>
+                    <TeamArenaSection key={character.name} character={character} sharedImages={sharedImages}
+                        onVersionedCharacter={onVersionedCharacter} />
+                </Suspense>
             )}
 
             {activeTab === "spar" && (
@@ -97,32 +105,30 @@ export function BattleArenaLobby({
 
                     <section className="summary-box">
                         <h3><GiBoxingGlove style={ARENA_ICON} />Challenge a Player</h3>
-                        <p className="hint">Search a player, then send a casual combat spar or a 1v1 pet battle. They get a pop-up to Accept or Decline.</p>
-                        <label>Search Player Name</label>
-                        <input value={sparSearch} onChange={(event) => onSparSearchChange(event.target.value)} placeholder="Type a player name to challenge..." />
+                        <p className="hint">Send a casual spar or pick four companions for a live pet spar. Confirm your squad in Pet Arena to send the invitation.</p>
+                        {availablePetCount < 4 && <p className="hint">Pet spar · {availablePetCount}/4 carried companions ready. Collect expedition results and wait for Hatchery parents to return.</p>}
+                        <label htmlFor="arena-spar-search">Search Player Name</label>
+                        <input id="arena-spar-search" value={sparSearch} onChange={(event) => onSparSearchChange(event.target.value)} placeholder="Type a player name to challenge..." />
                         {sparSearch.trim() && (
                             <div className="jutsu-list">
-                                {sparOpponents.length === 0 ? (
+                                {sparSearch.trim().toLowerCase() === character.name.trim().toLowerCase() ? (
+                                    <p className="hint">Choose another player to spar.</p>
+                                ) : sparOpponents.length === 0 ? (
                                     <>
-                                        <p className="hint">No roster match. Send a spar challenge directly.</p>
+                                        <p className="hint">No roster match. Use the full player name.</p>
                                         <button disabled={challengeBusy} onClick={() => onSendDirectSpar(sparSearch.trim())}>Send spar challenge to "{sparSearch.trim()}"</button>
+                                        <button disabled={availablePetCount < 4 || challengeBusy} onClick={() => onInvitePetSpar(sparSearch.trim())}>Invite to pet spar</button>
                                     </>
                                 ) : sparOpponents.map((player) => (
                                     <div className="summary-box" key={`spar-${player.name}`}>
                                         <strong>{player.name}</strong>
                                         <p>Level {player.level} | {player.village} | {player.character.equippedDiscipline ?? player.specialty}</p>
                                         <div className="menu">
-                                            <button disabled={challengeBusy} onClick={() => onChallengePlayer(player)}><GiBoxingGlove aria-hidden="true" /> Spar challenge</button>
+                                            <button disabled={challengeBusy} onClick={() => onSendDirectSpar(player.name)}><GiBoxingGlove aria-hidden="true" /> Spar challenge</button>
                                             <button
-                                                disabled={availablePetCount < 1 || challengeBusy}
-                                                title={availablePetCount < 1 ? "You need one available pet" : undefined}
-                                                onClick={() => onChallengePlayer(player, "clanWarPet", 0)}
-                                            ><GiPawPrint aria-hidden="true" /> Pet battle (1v1)</button>
-                                            <button
-                                                disabled={availablePetCount < 2 || challengeBusy}
-                                                title={availablePetCount < 2 ? "Raise a second pet (not on an expedition) to unlock 2v2" : undefined}
-                                                onClick={() => onChallengePlayer(player, "clanWarPet", 0, true)}
-                                            ><GiPawPrint aria-hidden="true" /> Pet battle (2v2)</button>
+                                                disabled={availablePetCount < 4 || challengeBusy}
+                                                onClick={() => onInvitePetSpar(player.name)}
+                                            ><GiPawPrint aria-hidden="true" /> Invite to pet spar</button>
                                         </div>
                                     </div>
                                 ))}
@@ -132,36 +138,20 @@ export function BattleArenaLobby({
 
                     <section className="summary-box">
                         <h3>Incoming Spar Requests</h3>
-                        {incomingSpars.length === 0 ? <p className="hint">No incoming spar requests.</p> : incomingSpars.map((challenge) => (
-                            <div className="summary-box" key={challenge.id}>
-                                <strong>{challenge.fromName}</strong>
-                                <p>Casual spar request to {challenge.toName}</p>
-                                <div className="menu">
-                                    <button onClick={() => onAcceptChallenge(challenge)}>Accept spar</button>
-                                    <button className="danger-button" onClick={() => onDeclineChallenge(challenge)}>Decline</button>
-                                </div>
-                            </div>
-                        ))}
+                        {incomingSpars.length === 0 && <p className="hint">No incoming spar requests.</p>}
+                        <SparRequests requests={incomingSpars} onAccept={onAcceptChallenge} onDecline={onDeclineChallenge} />
                     </section>
 
                     <section className="summary-box">
                         <h3><GiPawPrint style={ARENA_ICON} />Pet Spar</h3>
-                        <p className="hint">Head to the Casual Pet Colosseum for a friendly pet duel against AI or a challenged player. Your ladder rating is not affected.</p>
+                        <p className="hint">Practice against AI with one companion, or bring four for a live spar with a player. Your ladder rating stays the same.</p>
                         <button
                             disabled={availablePetCount < 1}
-                            title={availablePetCount < 1 ? "You need one pet that is not on an expedition" : undefined}
+                            title={availablePetCount < 1 ? "You need one available carried companion" : undefined}
                             onClick={onOpenPetArena}
                         ><GiColiseum style={ARENA_ICON} />Open Casual Pet Colosseum</button>
-                        {availablePetCount < 1 && <p className="hint" style={{ color: "var(--gold-2)" }}>Locked: you need one available pet. Pets currently on expeditions cannot battle.</p>}
-                        {incomingPetSpars.map((challenge) => (
-                            <div className="summary-box" key={challenge.id}>
-                                <strong>{challenge.fromName}</strong> wants a pet battle!
-                                <div className="menu">
-                                    <button onClick={() => onAcceptPetChallenge?.(challenge)}><GiColiseum style={ARENA_ICON} />Accept pet battle</button>
-                                    <button className="danger-button" onClick={() => onDeclineChallenge(challenge)}>Decline</button>
-                                </div>
-                            </div>
-                        ))}
+                        {availablePetCount < 1 && <p className="hint" style={{ color: "var(--gold-2)" }}>Bring an available companion from the Pet Yard.</p>}
+                        <SparRequests pet requests={incomingPetSpars} onAccept={onAcceptPetChallenge} onDecline={onDeclineChallenge} />
                     </section>
 
                     <section className="summary-box">
@@ -173,7 +163,7 @@ export function BattleArenaLobby({
             )}
 
             {activeTab === "bounty" && (
-                <BountyBoardPanel character={character} updateCharacter={updateCharacter} playerRoster={playerRoster} />
+                <BountyBoardPanel key={character.name} character={character} beginWalletReceipt={beginWalletReceipt} playerRoster={playerRoster} />
             )}
         </div>
     );

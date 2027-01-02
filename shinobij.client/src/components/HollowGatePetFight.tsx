@@ -72,7 +72,7 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
     character: Character;
     fight: HollowGatePetFightRef;
     sharedImages: Record<string, string>;
-    onSettled: (result: HollowGateCombatSettleResult) => void;
+    onSettled: (result: HollowGateCombatSettleResult) => void | Promise<void>;
     /** The duel could not open at all — nothing was decided, nothing settled. */
     onUnavailable: (reason: string) => void;
 }) {
@@ -83,16 +83,21 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
     const [message, setMessage] = useState("");
     /** A decided duel with no session left to show: only its receipt remains. */
     const [decidedReceipt, setDecidedReceipt] = useState("");
-    const startedRef = useRef(false);
+    const openingRef = useRef<Promise<HollowGatePetDuelStart> | null>(null);
+    const conceding = useRef(false);
+    const decided = useRef(false);
     const settleInFlight = useRef(false);
-    const settledResult = useRef<HollowGateCombatSettleResult | null>(null);
+    const settled = useRef(false);
+    const mounted = useRef(false);
 
     useEffect(() => {
-        if (startedRef.current) return;
-        startedRef.current = true;
+        // Strict Mode can detach this listener and immediately subscribe
+        // again. Share the pending request and let the active listener use it.
+        mounted.current = true;
+        const opening = openingRef.current ??= openDuel(character.name, fight);
         let cancelled = false;
         void (async () => {
-            const started = await openDuel(character.name, fight);
+            const started = await opening;
             if (cancelled) return;
             if ("error" in started) {
                 onUnavailable(started.error);
@@ -115,7 +120,7 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
             setPhase(started.state.finished ? "settling" : "fighting");
             if (started.state.finished) void settleSession(started.state.sessionId);
         })();
-        return () => { cancelled = true; };
+        return () => { mounted.current = false; cancelled = true; };
         // Mount-only: this is a one-shot kickoff, not a subscription.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -137,8 +142,8 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
      *  the session id explicitly because the resume path settles a session it
      *  has only just read, before it is in state. */
     async function settleSession(id: string) {
-        if (settleInFlight.current || !id) return;
-        if (settledResult.current) { onSettled(settledResult.current); return; }
+        if (!mounted.current || settled.current || settleInFlight.current || !id) return;
+        decided.current = true;
         settleInFlight.current = true;
         setPhase("settling");
         setMessage("");
@@ -149,13 +154,16 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
                 runId: fight.runId,
                 petReceipt: id,
             });
-            settledResult.current = result;
+            if (!mounted.current) return;
+            // Recall can finish asynchronously. Leave the receipt retryable
+            // until the parent accepts the save, even if the models have left.
+            await onSettled(result);
+            settled.current = true;
             setPhase("settled");
-            onSettled(result);
         } catch (error) {
             setPhase("error");
             setMessage(error instanceof Error
-                ? `The Hollow Gate pet battle could not start: ${error.message}`
+                ? `The Gate could not record the duel: ${error.message}`
                 : "The Gate did not answer.");
         } finally {
             settleInFlight.current = false;
@@ -167,11 +175,21 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
      *  receipt that does not exist yet. Conceding an already-finished session
      *  re-seals its real result, so this is safe to call from Exit too. */
     async function concede() {
-        if (!sessionId) return;
-        if (settledResult.current) { onSettled(settledResult.current); return; }
+        if (!sessionId || conceding.current || settleInFlight.current) return;
+        if (decided.current) return settleSession(sessionId);
+        conceding.current = true;
+        setMessage("");
         setPhase("settling");
-        await forfeitShowdown(character.name, sessionId);
-        await settleSession(sessionId);
+        try {
+            if (!await forfeitShowdown(character.name, sessionId)) {
+                setPhase("error");
+                setMessage("The Gate could not confirm your concession. Try again.");
+                return;
+            }
+            await settleSession(sessionId);
+        } finally {
+            conceding.current = false;
+        }
     }
 
     if (!state) {
@@ -202,16 +220,10 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
                 // finishing turn would, so conceding lands here and settles like
                 // any other defeat.
                 onForfeit={concede}
+                forfeitStatus={{ pending: phase === "settling", error: phase === "error" ? message : null }}
                 onFinished={() => { void settleSession(sessionId); }}
-                // Exit is the retry, and it concedes rather than settling
-                // blind: a duel the player leaves mid-fight has no receipt yet,
-                // so settling it would fail forever. Conceding a session that
-                // already finished only re-seals its result, so this is the safe
-                // call in both cases.
-                onExit={() => {
-                    if (settledResult.current) { onSettled(settledResult.current); return; }
-                    return concede();
-                }}
+                // Once the result is known, a retry only needs its receipt.
+                onExit={concede}
                 // A sealed encounter is fought once.
                 hideRematch
                 onRematch={() => undefined}
@@ -220,7 +232,7 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
                 <div className="hollow-gate-settle-banner" role="status">
                     {phase === "settling"
                         ? "Sealing the result with the Gate…"
-                        : `${message} Press Exit to try again. Your run is still intact.`}
+                        : `${message} Your run is still intact.`}
                 </div>,
                 document.body,
             )}

@@ -14,7 +14,7 @@ import { primeTowerSignature, resolveTowerSignature, recordTowerKnockouts, cance
 import { primeCatacombsSignature, resolveCatacombsSignature } from './_catacombs-signature.js';
 import { advanceTowerBossForms, towerBossFormAttackMult, towerBossFormRoundEnd, towerBossFormRoundStart, towerBossFormTakenMult } from './_boss-forms.js';
 import { prepareWorldBossEffectOrigins, stampWorldBossEffectOrigins, stampWorldBossZoneStatuses, worldBossActorOwner, worldBossEffectOwner, snapshotWorldBossContribution, recordWorldBossContribution, recordWorldBossSupplementalDamage, recordWorldBossPoisonDamage, recordWorldBossStatusDamage } from '../world-boss-event/_contribution.js';
-import { TOWER_DISRUPT_AP, towerSignaturePattern } from '../../shared/tower-progression.js';
+import { SPIRE_MUTUAL_DEFEAT, TOWER_DISRUPT_AP, towerSignaturePattern } from '../../shared/tower-progression.js';
 /*
  * Battle Towers — N-actor combat ENGINE (Phase 1, P1.A2).
  *
@@ -33,7 +33,7 @@ import { TOWER_DISRUPT_AP, towerSignaturePattern } from '../../shared/tower-prog
  * work; all rules here are Tower-session policy and leave shared PvP behavior untouched.
  */
 import { filledDiskTiles } from '../combat-core/aoe.js';
-import { groundFieldOpeningHit, isOccupantGroundJutsu } from '../combat-core/resolve-jutsu-action.js';
+import { elementalSealBlocks, groundFieldOpeningHit, isOccupantGroundJutsu } from '../combat-core/resolve-jutsu-action.js';
 import type { CombatTag } from '../combat-core/types.js';
 import { hexDistance } from '../combat-core/grid.js';
 import { aiGapCloserLandingTile, aiApproachLandingTile, aiRangedAttackReach, isDamagingAiGapCloser, isDistantAiGapCloser, prefersAiGapClosingMovement, aiJustFlickered, isAiFlicker } from '../combat-core/ai-mobility.js';
@@ -2269,11 +2269,8 @@ function spendActionAp(session: TowerSession, actor: TowerActor, baseCost: numbe
     session.activeAp = Math.max(0, session.activeAp - towerAdjustedApCost(session, actor, baseCost));
 }
 
-const BASIC_JUTSU_ELEMENTS = new Set(['Earth', 'Wind', 'Water', 'Lightning', 'Fire']);
 export function isElementallySealed(session: TowerSession, actor: TowerActor, jutsu: JutsuLike): boolean {
-    return BASIC_JUTSU_ELEMENTS.has(String(jutsu.element ?? ''))
-        && activeCombatStatuses(actor.statuses, session.round)
-            .some(status => canonicalTagName(status.name) === 'Elemental Seal');
+    return elementalSealBlocks(String(jutsu.element ?? ''), actor.statuses, session.round);
 }
 
 /** Keep a human turn open while an available command can still be used. */
@@ -2707,7 +2704,45 @@ function squadFightersAlive(session: TowerSession): boolean {
     return session.actors.some(a => a.side === 'squad' && a.hp > 0 && !isCompanionActor(a));
 }
 
-function pushOutcomeLog(session: TowerSession, floor: TowerFloor, line: string): void {
+type BattleEnd = 'won' | 'defeated' | 'limit' | 'stalled';
+
+// Embedded encounters share turn resolution. Only a tower run has numbered
+// floors. Team fights also share a log between viewers on opposite sides.
+function encounterEndLine(session: TowerSession, floor: TowerFloor, end: BattleEnd): string {
+    const pick = (won: string, defeated: string, limit: string, stalled: string): string =>
+        ({ won, defeated, limit, stalled })[end];
+    switch (session.towerId) {
+        case 'narrative-group':
+            return pick('Every opponent is defeated. Encounter won!', 'You were defeated. The encounter ended without a win.',
+                'Round limit reached. The encounter ended without a win.', 'The encounter could not be completed.');
+        case 'story-twin-trial':
+            return pick('Both twins are defeated. Trial won!', 'You were defeated. The trial is still open.',
+                'Round limit reached. The trial ended without a win.', 'The trial could not be completed.');
+        case 'hunt':
+            return pick('Hunt encounter cleared!', 'You were defeated. The hunt encounter ended.',
+                'Round limit reached. The hunt encounter ended without a win.', 'The hunt encounter could not be completed.');
+        case 'sunscar-caravan-ambush':
+            return pick('The road is open.', 'You were defeated. The escort has ended.',
+                'Round limit reached. The escort has ended.', 'The escort could not be completed.');
+        case 'merc-skirmish':
+            return pick('Skirmish won!', 'The skirmish has ended.',
+                'Round limit reached. The skirmish ended in a draw.', 'The skirmish ended in a draw.');
+        case TOWER_PVP_TOWER_ID:
+            return end === 'limit' ? 'Round limit reached. Remaining health decides the match.' : 'Team combat ended.';
+    }
+    if (session.worldBossEvent) {
+        return pick('Boss health depleted. Confirm the shared world boss result.',
+            'Team wiped. The world boss raid ended. Your contribution can still be banked.',
+            'Round limit reached. The world boss raid ended. Bank your team contribution.', 'The world boss raid could not be completed.');
+    }
+    if (end === 'defeated' && session.towerId === 'endless-spire' && bossDead(session)) return SPIRE_MUTUAL_DEFEAT;
+    return pick(`Floor ${floor.id} cleared!`, 'Squad wiped — floor failed.', 'Round limit reached — floor failed.',
+        session.towerId === 'clan-boss' || session.runId.startsWith('cboss-')
+            ? 'Floor resolution stalled — floor failed.' : 'The floor could not be completed. This attempt ends in defeat.');
+}
+
+function pushOutcomeLog(session: TowerSession, floor: TowerFloor, end: BattleEnd): void {
+    const line = encounterEndLine(session, floor, end);
     const clan = session.towerId === 'clan-boss'
         || (session.runId.startsWith('cboss-') && CLAN_BOSS_FLOORS.some(entry => entry.id === floor.id));
     session.log.push(clan ? clanBossOutcomeLog(line, floor.id) : line);
@@ -2727,7 +2762,7 @@ export function checkTowerWinner(session: TowerSession, floor: TowerFloor): void
     if (!squadFightersAlive(session)) {
         session.status = 'done'; session.winner = 'enemy';
         session.objectiveState.failed = true;
-        pushOutcomeLog(session, floor, session.towerId === 'narrative-group' ? 'You were defeated. The encounter ended without a win.' : session.towerId === 'story-twin-trial' ? 'You were defeated. The trial is still open.' : session.worldBossEvent ? 'Team wiped. The world boss raid ended. Your contribution can still be banked.' : 'Squad wiped — floor failed.');
+        pushOutcomeLog(session, floor, 'defeated');
         return;
     }
     if (objectiveFailed(session, floor)) {
@@ -2739,11 +2774,7 @@ export function checkTowerWinner(session: TowerSession, floor: TowerFloor): void
     if (squadWinsByObjective(session, floor)) {
         session.status = 'done'; session.winner = 'squad';
         session.objectiveState.completed = true;
-        pushOutcomeLog(session, floor, session.towerId === 'narrative-group' ? 'Every opponent is defeated. Encounter won!'
-            : session.towerId === 'story-twin-trial' ? 'Both twins are defeated. Trial won!'
-            : session.towerId === 'hunt' ? 'Hunt encounter cleared!'
-            : session.towerId === 'sunscar-caravan-ambush' ? 'The road is open.'
-                : session.worldBossEvent ? 'Boss health depleted. Confirm the shared world boss result.' : `Floor ${floor.id} cleared!`);
+        pushOutcomeLog(session, floor, 'won');
     }
 }
 
@@ -3669,7 +3700,7 @@ export function endTurn(session: TowerSession, floor: TowerFloor): void {
         session.status = 'done';
         session.winner = 'enemy';
         session.objectiveState.failed = true;
-        pushOutcomeLog(session, floor, session.towerId === 'narrative-group' ? 'Round limit reached. The encounter ended without a win.' : session.towerId === 'story-twin-trial' ? 'Round limit reached. The trial ended without a win.' : session.worldBossEvent ? 'Round limit reached. The world boss raid ended. Bank your team contribution.' : 'Round limit reached — floor failed.');
+        pushOutcomeLog(session, floor, 'limit');
         return;
     }
     session.round += 1;
@@ -4439,7 +4470,7 @@ function forceTimeoutResolve(session: TowerSession, floor: TowerFloor): void {
         session.status = 'done';
         session.winner = 'enemy';
         session.objectiveState.failed = true;
-        pushOutcomeLog(session, floor, session.towerId === 'clan-boss' || session.runId.startsWith('cboss-') ? 'Floor resolution stalled \u2014 floor failed.' : 'The floor could not be completed. This attempt ends in defeat.');
+        pushOutcomeLog(session, floor, 'stalled');
     }
 }
 

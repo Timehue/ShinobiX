@@ -1301,14 +1301,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Each side's receipt rides in its own save write, so a side
                 // that already settled is left as it is.
                 const settleDrawSide = (slug: string, char: Record<string, unknown>): PlayerSavesSide => {
-                    const receipts = readRankedPetSaveReceipts(char)
-                        .slice(-(RANKED_SAVE_RECEIPT_CAP - 1));
+                    const receipts = readRankedPetSaveReceipts(char);
                     if (receipts.some((entry) => rankedPetSaveReceiptToken(entry) === matchToken)) return { write: false, character: char };
                     return {
                         character: {
                             ...char,
                             redeemedPetRankedMatchTokens: [
-                                ...receipts,
+                                ...receipts.slice(-(RANKED_SAVE_RECEIPT_CAP - 1)),
                                 makeRankedPetSaveReceipt(matchToken, tok, null, slug),
                             ],
                         },
@@ -1355,8 +1354,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 char: Record<string, unknown>,
             ) => {
                 const r = creditRankedOutcome(char, { role, winnerRating, loserRating, kind: 'pet' });
-                const receipts = readRankedPetSaveReceipts(char)
-                    .slice(-(RANKED_SAVE_RECEIPT_CAP - 1));
+                const receipts = readRankedPetSaveReceipts(char);
                 if (receipts.some((entry) => rankedPetSaveReceiptToken(entry) === matchToken)) {
                     const currentRating = Number(char.petRankedRating);
                     const replayReceipt = role === 'winner'
@@ -1380,7 +1378,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ...char,
                     ...r.patch,
                     redeemedPetRankedMatchTokens: [
-                        ...receipts,
+                        ...receipts.slice(-(RANKED_SAVE_RECEIPT_CAP - 1)),
                         makeRankedPetSaveReceipt(matchToken, tok, winnerName, slug),
                     ],
                 };
@@ -1492,7 +1490,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             let receiptChar: Record<string, unknown> = char;
             if (casualBattleTokenKey) {
                 const receipts = Array.isArray(char.redeemedPetBattleTokens)
-                    ? (char.redeemedPetBattleTokens as unknown[]).filter((entry): entry is string => typeof entry === 'string').slice(-(RECEIPT_HISTORY - 1))
+                    ? (char.redeemedPetBattleTokens as unknown[]).filter((entry): entry is string => typeof entry === 'string')
                     : [];
                 // Two records of the same fact, because neither is sufficient
                 // alone. The in-save array is exact — it lands in the same write
@@ -1512,7 +1510,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         value: {
                             ok: true,
                             reward: 0,
-                            reason: 'invalid-or-spent-pet-battle-token',
+                            // The save or paid marker proves this exact result already committed.
+                            replayed: true,
+                            reason: 'already-recorded',
                             totalPetWins: Number(char.totalPetWins ?? 0),
                             dailyPetWins: Number(char.dailyPetWins ?? 0),
                             balances: { ryo: Number(char.ryo ?? 0) },
@@ -1525,7 +1525,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         write: false,
                     };
                 }
-                receiptChar = { ...char, redeemedPetBattleTokens: [...receipts, casualBattleReceipt] };
+                receiptChar = { ...char, redeemedPetBattleTokens: [...receipts, casualBattleReceipt].slice(-RECEIPT_HISTORY) };
             }
             const spentChar = spendSealedCasualConsumables(receiptChar, casualPetIds, casualPvePlayerPets);
 

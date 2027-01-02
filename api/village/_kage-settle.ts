@@ -329,7 +329,7 @@ function exactReceipt(
 function receiptForOutcome(
     state: KageStateLike,
     outcome: KageDuelOutcome,
-    challengeId: string,
+    challengeId: string | undefined,
 ): KagePvpDuelSettlementReceipt | null {
     const ledger = parseReceiptLedger(state.pvpDuelSettlementReceipts);
     if (!Object.prototype.hasOwnProperty.call(ledger, outcome.battleId)) return null;
@@ -337,7 +337,8 @@ function receiptForOutcome(
     const valid = receipt
         && receipt.version === 1
         && receipt.battleId === outcome.battleId
-        && receipt.challengeId === challengeId
+        && typeof receipt.challengeId === 'string' && receipt.challengeId.trim().length > 0
+        && (challengeId === undefined || receipt.challengeId === challengeId)
         && (receipt.outcome === 'transferred' || receipt.outcome === 'defended')
         && receipt.winnerName === outcome.winnerName
         && receipt.loserName === outcome.loserName
@@ -399,11 +400,22 @@ async function settleFromOutcome(
     const result = await withKvLock<SettleResult>(key, async () => {
         const raw = await kv.get<KageStateLike>(key);
         const state = raw ?? { kageSystemUnlocked: false };
-        const challengeId = opts.expectChallengeId ?? outcome.challengeId ?? state.challenge?.challengeId ?? '';
-        if (!challengeId) return { ok: false, status: 409, error: 'The official challenge proof is missing.' };
+        const expected = opts.expectChallengeId ?? outcome.challengeId;
+        // A completed duel clears the active challenge. A manual retry must
+        // use its own receipt, even if the next challenge is already open.
+        const replay = receiptForOutcome(state, outcome, expected);
+        if (replay) {
+            const caller = opts.callerName;
+            if (caller && !opts.isAdmin
+                && ![outcome.p1Name, outcome.p2Name].some(name => safeName(name) === safeName(caller))) {
+                return { ok: false, status: 403, error: 'Only a participant can settle this challenge.' };
+            }
+            settledReceipt = replay;
+            return resultFromReceipt(village, replay);
+        }
 
-        const replay = receiptForOutcome(state, outcome, challengeId);
-        if (replay) { settledReceipt = replay; return resultFromReceipt(village, replay); }
+        const challengeId = expected ?? state.challenge?.challengeId ?? '';
+        if (!challengeId) return { ok: false, status: 409, error: 'The official challenge proof is missing.' };
 
         const winnerNorm = safeName(outcome.winnerName);
         const loserNorm = safeName(outcome.loserName);
@@ -520,7 +532,7 @@ export async function settleKageDuel(
     opts: { callerName?: string; isAdmin?: boolean; expectChallengeId?: string } = {},
 ): Promise<SettleResult> {
     const session = await kv.get<PvpSession>(`pvp:${battleId}`);
-    if (!session) return { ok: false, status: 404, error: 'Battle session not found or expired.' };
+    if (!session || session.battleId !== battleId) return { ok: false, status: 404, error: 'Battle session not found or expired.' };
     return settleKageDuelFromSession(village, session, now, opts);
 }
 

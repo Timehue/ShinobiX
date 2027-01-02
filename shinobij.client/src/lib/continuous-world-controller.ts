@@ -80,12 +80,12 @@ export async function mountContinuousWorld(host: Host) {
         }
         preview = requestAnimationFrame(previewFrame);
     };
-    if (expected) previewFrame();
     let initial!: WorldMovementReply, initialPosition!: NonNullable<ReturnType<typeof world.model.read>>;
     // A server without the `adopt` action refuses it as a move, with its cursor attached:
     // read that cursor and adopt it the old way (a second request) below.
     let legacyAdoption: boolean;
     try {
+        if (expected) previewFrame();
         initial = await asked;
         host.signal.throwIfAborted();
         if (staleReply(initial, world.space.layoutVersion)) throw new Error(STALE_WORLD_STATUS);
@@ -233,7 +233,19 @@ export async function mountContinuousWorld(host: Host) {
             if (disposed || host.signal.aborted) return false;
             startupThrottled = reply.reason === 'throttled';
             if (reply.reason === 'coast-locked') coastRefusal = reply.error ?? 'That trail is closed.';
-            if (accept(reply)) { if (reply.ok) pace.accepted(update, performance.now() / 1000); if (requestedSector === sentSector) requestedSector = sector; sentCursor = reply.ok ? signature : ''; host.onStatus(coastRefusal || (reply.ok || resumable(reply) ? '' : 'Movement paused. Choose a new destination.')); return true; }
+            if (accept(reply)) {
+                if (reply.ok) pace.accepted(update, performance.now() / 1000);
+                if (requestedSector === sentSector) requestedSector = sector;
+                const stopped = !reply.ok && !resumable(reply);
+                if (stopped) {
+                    // The server just confirmed the restored position. Stay idle until
+                    // fresh input, and give that walk its own transient retry.
+                    sentCursor = JSON.stringify(walker.cursor(world.space.layoutVersion));
+                    refusedInRow = 0;
+                } else sentCursor = reply.ok ? signature : '';
+                host.onStatus(coastRefusal || (stopped ? 'Movement paused. Choose a new destination.' : ''));
+                return true;
+            }
             if (!stale) pace.dropped(update);
             return false;
         } catch { if (!disposed) { pace.dropped(update); walker.stop(); held = null; host.onStatus('Connection interrupted. Movement paused.'); } }
@@ -306,7 +318,7 @@ export async function mountContinuousWorld(host: Host) {
         const target = event.target as HTMLElement, key = event.key.toLowerCase();
         if (host.blocked() || target.closest('input,textarea,select,[contenteditable],[data-sector-hud],[role=dialog]')) return;
         if (key.startsWith('arrow') && target.closest('button,a,[role=button],[tabindex]:not(canvas):not([tabindex="-1"])')) return;
-        if (key === 'e' || key === 'escape') { arrival = undefined; heldKeys.length = 0; held = null; brake = null; pendingDestination = null; walker.stop(); return; }
+        if (key === 'escape' || (key === 'e' && !event.metaKey && !event.ctrlKey && !event.altKey)) { stopTravel(); return; }
         const direction = directions[key]; if (!direction) return;
         // Cmd+D, Ctrl+Arrow and the like are shortcuts, not steps. macOS also sends
         // no keyup for a key let go while Cmd is down, so it would stay "held".
@@ -343,7 +355,19 @@ export async function mountContinuousWorld(host: Host) {
     let hold: { timer: ReturnType<typeof setTimeout>; x: number; y: number; active: boolean } | null = null, holdAimAt = 0;
     const setZoom = (next: number) => { zoomWanted = clampWorldZoom(next, viewWidth, viewHeight); };
     const fingerSpread = () => { const [a, b] = [...touches.values()]; return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)); };
-    const blur = () => { heldKeys.length = 0; held = null; brake = null; pendingDestination = null; walker.stop(); endHold(false); };
+    // Discard the press as well as the current route. A captured pointer can
+    // still lift on the canvas after Escape, a lost window focus or a modal.
+    function resetGesture() {
+        endHold(false);
+        touches.clear(); pinch = null; pinchSpent = false;
+        drag = null; aimed = pressing = null; pressedUntil = 0;
+    }
+    function stopTravel() {
+        resetGesture();
+        arrival = undefined; heldKeys.length = 0; held = null; brake = null;
+        pendingDestination = null; walker.stop();
+    }
+    const onVisibility = () => { if (document.hidden) stopTravel(); };
     function endHold(release: boolean) {
         if (!hold) return;
         clearTimeout(hold.timer);
@@ -371,17 +395,21 @@ export async function mountContinuousWorld(host: Host) {
         // Only the click of that same tap: a long press sends none, and the next one may be on the HUD.
         const target = event.target === host.canvas && performance.now() < pressedUntil ? pressing : null;
         pressing = null;
-        if (!target && performance.now() >= swallowClicksUntil) return;
+        if (!target && (!onWorld(event.target) || performance.now() >= swallowClicksUntil)) return;
         event.preventDefault(); event.stopPropagation();
         // Pressed here rather than on the lift, or this same click would land on what it opened.
         if (target?.isConnected) target.click();
     };
     const pointerdown = (event: PointerEvent) => {
-        if (!onWorld(event.target)) return;
+        if (event.button !== 0 || !onWorld(event.target) || host.blocked()) return;
         // A new gesture's first finger starts clean. A finger whose landmark was re-rendered
         // mid-press loses its capture and can lift outside the map, so its pointerup never
         // reaches here; left in `touches`, it would turn the next tap into a pinch.
-        if (event.isPrimary) { touches.clear(); pinch = null; pinchSpent = false; }
+        if (event.isPrimary) {
+            if (drag?.moved || hold?.active) releaseHeld();
+            resetGesture();
+            swallowClicksUntil = 0;
+        }
         pressedUntil = performance.now() + 1000;
         aimed = pressing = null;
         touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -472,7 +500,9 @@ export async function mountContinuousWorld(host: Host) {
         if (!liftFinger(event.pointerId) && drag?.moved) releaseHeld();
         drag = null;
     };
-    window.addEventListener('keydown', keydown, true); window.addEventListener('keyup', keyup); window.addEventListener('blur', blur);
+    window.addEventListener('keydown', keydown, true); window.addEventListener('keyup', keyup); window.addEventListener('blur', stopTravel);
+    document.addEventListener('visibilitychange', onVisibility);
+    surface.addEventListener('lostpointercapture', pointercancel, true);
     // Captured on the map, so a finger that lands on a landmark still counts toward a pinch.
     surface.addEventListener('pointerdown', pointerdown, true); surface.addEventListener('pointermove', pointermove, true);
     surface.addEventListener('pointerup', pointerup, true); surface.addEventListener('pointercancel', pointercancel, true);
@@ -487,6 +517,7 @@ export async function mountContinuousWorld(host: Host) {
             if (staleReply(reply, world.space.layoutVersion)) { stale = true; resumed = false; host.onStatus(STALE_WORLD_STATUS); }
             else if (reply.ok && cursor && !disposed) {
                 if (reply.run) host.onRunWindow?.(reply.run);
+                setLocalWorldPosition(reply.worldPosition);
                 walker.restore(cursor); confirmed = cursor; sequence = reply.sequence ?? 0; sector = reply.sector!; tile = reply.tile!; resumed = false;
                 requestedSector = sector; pace.reset(); sentCursor = ''; host.onAuthority(sector, tile); host.onStatus('');
                 const destination = pendingDestination; pendingDestination = null;
@@ -509,7 +540,10 @@ export async function mountContinuousWorld(host: Host) {
         // A fullscreen interior covers the world: draw and send nothing, but keep
         // the renderer and its decoded maps, so leaving costs one position read
         // (the forced resync below), not a reconnect and a rebuilt renderer.
-        if (host.paused?.()) { last = 0; resumed = true; frame = requestAnimationFrame(tick); return; }
+        if (host.paused?.()) {
+            if (!resumed) stopTravel();
+            last = 0; resumed = true; frame = requestAnimationFrame(tick); return;
+        }
         const gait = host.gait?.();
         // Exclude tab and interior pauses explicitly. Repeated foreground
         // frames over a second need lighter effects most of all.
@@ -534,7 +568,10 @@ export async function mountContinuousWorld(host: Host) {
         const due = now - lastSend > interval;
         const blocked = stale || document.hidden || requestedSector !== sector
             || ((held !== null || walker.moving || due) && host.blocked());
-        if (blocked) { held = null; brake = null; walker.stop(); }
+        if (blocked) {
+            if (touches.size) resetGesture();
+            heldKeys.length = 0; held = null; brake = null; walker.stop();
+        }
         walker.pause(blocked || resyncing);
         // The fitted sheets are authored at 1080 pixels for a 12-tile sector.
         // Express their ground speed in walker seconds before applying the network allowance.
@@ -630,7 +667,9 @@ export async function mountContinuousWorld(host: Host) {
         disposed = true; walker.stop(); cancelAnimationFrame(frame); unbind(); renderer.dispose(); viewResize?.disconnect();
         document.removeEventListener('visibilitychange', resetFrameSample);
         scene?.classList.remove('world-light-effects');
-        window.removeEventListener('keydown', keydown, true); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur);
+        window.removeEventListener('keydown', keydown, true); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', stopTravel);
+        document.removeEventListener('visibilitychange', onVisibility);
+        surface.removeEventListener('lostpointercapture', pointercancel, true);
         surface.removeEventListener('pointerdown', pointerdown, true); surface.removeEventListener('pointermove', pointermove, true);
         surface.removeEventListener('pointerup', pointerup, true); surface.removeEventListener('pointercancel', pointercancel, true);
         surface.removeEventListener('click', click, true); surface.removeEventListener('wheel', wheel, true); endHold(false);    } };

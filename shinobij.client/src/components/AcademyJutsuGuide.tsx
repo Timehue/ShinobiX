@@ -1,9 +1,8 @@
 import { useLayoutEffect, useState } from "react";
 import type { Jutsu } from "../types/combat";
 import { JUTSU_MAX_LEVEL } from "../constants/game";
-import { scaleJutsuByLevel } from "../lib/jutsu-scaling";
-import { isZeroDamageFortyApJutsu } from "../lib/combat-math";
-import { pvpAffectsOpponent, tagMatchesName } from "../lib/tags";
+import { battlePower } from "../lib/battle-jutsu-display";
+import { tagMatchesName } from "../lib/tags";
 import { CombatDetailPortal } from "./CombatDetailPortal";
 import { JutsuEffectCards } from "./JutsuEffectCards";
 import "../styles/academy-jutsu-guide.css";
@@ -17,9 +16,10 @@ const OFFENSE_SCALING: Record<string, string> = {
 };
 
 /** A reading step only: closing this guide never submits a combat action. */
-export function AcademyJutsuGuide({ jutsu, masteryLevel, apCost, currentAp, targetHint, targetReady, onClose, onSkip }: {
+export function AcademyJutsuGuide({ jutsu, masteryLevel, trainedLevel = masteryLevel, apCost, currentAp, targetHint, targetReady, onClose, onSkip }: {
     jutsu: Jutsu;
     masteryLevel: number;
+    trainedLevel?: number;
     apCost: number;
     currentAp: number;
     targetHint: string;
@@ -28,12 +28,9 @@ export function AcademyJutsuGuide({ jutsu, masteryLevel, apCost, currentAp, targ
     onSkip: () => void;
 }) {
     const [step, setStep] = useState(0);
-    // Mirrors the action planner's pureMove distinction; movement attacks can
-    // also carry damage/effects and must not be presented as harmless Flicker.
-    const pureMove = jutsu.tags.length > 0 && jutsu.tags.every((tag) => tagMatchesName(tag.name, "Move"));
-    const utility = isZeroDamageFortyApJutsu(jutsu) || !pvpAffectsOpponent(jutsu) || pureMove;
-    const power = utility ? 0 : scaleJutsuByLevel(jutsu, masteryLevel).scaledEffectPower;
-    const maxPower = utility ? 0 : scaleJutsuByLevel(jutsu, JUTSU_MAX_LEVEL).scaledEffectPower;
+    const { kind, power, label } = battlePower(jutsu, masteryLevel);
+    const maxPower = battlePower(jutsu, JUTSU_MAX_LEVEL).power;
+    const enoughAp = currentAp >= apCost;
     const additionalEffects = { ...jutsu, tags: jutsu.tags.filter((tag) => !tagMatchesName(tag.name, "Damage")) };
     const titles = ["Read its power", "See what makes it stronger", "Check the cost, then aim"];
     useLayoutEffect(() => {
@@ -53,35 +50,45 @@ export function AcademyJutsuGuide({ jutsu, masteryLevel, apCost, currentAp, targ
                 ))}
             </ol>
             <div className="academy-guide-metrics">
-                <div className={step === 0 ? "is-spotlight" : ""}><small>Effect power</small><strong>{utility ? "Utility" : `${power} EP`}</strong></div>
+                <div className={step === 0 ? "is-spotlight" : ""}><small>Effect power</small><strong>{label}</strong></div>
                 <div className={step === 1 ? "is-spotlight" : ""}><small>Jutsu mastery</small><strong>{masteryLevel} / {JUTSU_MAX_LEVEL}</strong></div>
                 <div className={step === 2 ? "is-spotlight" : ""}><small>Action points</small><strong>{apCost} AP</strong></div>
             </div>
             <section className="academy-guide-lesson" aria-live="polite" aria-atomic="true">
                 <h3>{titles[step]}</h3>
                 {step === 0 && <>
-                    <p>{utility
-                        ? "This is a utility technique: it deals no direct damage. Read its effects to see how it helps you or disrupts the enemy."
-                        : "Effect power is the starting strength of the hit, not the HP it will remove. Defense, shields, terrain, and other effects change the final result."}</p>
+                    <p>{kind === "utility"
+                        ? "This technique deals no direct damage. Read its effects to see how it helps you or disrupts the enemy."
+                        : kind === "pierce"
+                            ? "Pierce deals true damage. The hit bypasses defense, armor and shields."
+                            : "Effect power sets the starting strength of a hit. Defense, shields, terrain and other effects can change how much HP the target loses."}</p>
                     {additionalEffects.tags.length > 0 && <JutsuEffectCards jutsu={additionalEffects} scaledEffectPower={power} masteryLevel={masteryLevel} />}
                 </>}
                 {step === 1 && <>
-                    {utility ? <p>Train this jutsu to improve its mastery. Some effects grow with mastery; movement and fixed effects keep their own rules. It remains a utility technique.</p> : <>
+                    {kind === "utility" ? <p>Some effects grow with mastery. Movement and fixed effects follow their own rules.</p> : <>
                         <p className="academy-guide-formula">{OFFENSE_SCALING[jutsu.type] ?? OFFENSE_SCALING.Ninjutsu}</p>
-                        <p>These stats are compared with the target’s matching defense. Training this jutsu also raises its effect power.</p>
-                        <p className="academy-guide-formula">{power} EP now → {maxPower} EP at mastery {JUTSU_MAX_LEVEL}</p>
+                        {kind === "pierce"
+                            ? <p>Pierce uses your rank-capped offense, the technique’s base AP cost and your mastery. The hit ranges from 100 to 900 damage before encounter limits. Temporary stat boosts do not increase it.</p>
+                            : <>
+                                <p>Your offense is compared with the target’s matching defense. Mastery also raises this technique’s effect power.</p>
+                                <p className="academy-guide-formula">{power} EP now → {maxPower} EP at mastery {JUTSU_MAX_LEVEL}</p>
+                            </>}
                     </>}
-                    <p>Character level and jutsu mastery are different. The mastery shown here belongs to this technique.</p>
+                    <p>{trainedLevel > masteryLevel
+                        ? `You trained this technique to ${trainedLevel}. Your current rank limits it to mastery ${masteryLevel} in this fight.`
+                        : "Character level and jutsu mastery are different. The mastery shown here belongs to this technique."}</p>
                 </>}
                 {step === 2 && <>
-                    <p className="academy-guide-formula">{currentAp} AP available − {apCost} AP = {Math.max(0, currentAp - apCost)} AP left</p>
+                    <p className="academy-guide-formula">{enoughAp
+                        ? `${currentAp} AP available − ${apCost} AP = ${currentAp - apCost} AP left`
+                        : `You need ${apCost - currentAp} more AP to cast this technique.`}</p>
                     <dl className="academy-guide-costs">
                         <div><dt>Chakra</dt><dd>{jutsu.chakraCost ?? 0} CP</dd></div>
                         <div><dt>Stamina</dt><dd>{jutsu.staminaCost ?? 0} SP</dd></div>
                         <div><dt>Range</dt><dd>{jutsu.range ?? 0} tiles</dd></div>
                         <div><dt>Cooldown</dt><dd>{jutsu.cooldown ?? 0} rounds</dd></div>
                     </dl>
-                    <p>{targetHint}</p>
+                    {enoughAp && <p>{targetHint}</p>}
                     <p>Selecting the card spent nothing. Choosing a valid target casts it. Afterwards, check the battle log for damage and effects. Wait ends your turn and refills AP for your next turn.</p>
                 </>}
             </section>
@@ -90,7 +97,7 @@ export function AcademyJutsuGuide({ jutsu, masteryLevel, apCost, currentAp, targ
                 <div>
                     {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>Back</button>}
                     <button type="button" className="academy-guide-next" onClick={() => step < 2 ? setStep(step + 1) : onClose()}>
-                        {step < 2 ? "Next" : targetReady ? "Choose target" : "Return to battle"}
+                        {step < 2 ? "Next" : enoughAp && targetReady ? "Choose target" : "Return to battle"}
                     </button>
                 </div>
             </footer>

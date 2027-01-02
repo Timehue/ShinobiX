@@ -17,10 +17,10 @@ let migration: number;
 const player = 'nicknameowner';
 const key = `save:${player}`;
 
-async function post(nickname: string) {
+async function post(nickname: string, requestId?: string, lookup = false) {
     const out = { status: 200, body: {} as Json };
     const res = { setHeader() { return res; }, status(code: number) { out.status = code; return res; }, json(value: Json) { out.body = value; return res; }, end() { return res; } };
-    await handler({ method: 'POST', body: { playerName: player, petId: 'pet-1', action: 'nickname', nickname }, query: {}, headers: { 'x-player-token': issuePlayerToken(player) } } as never, res as never);
+    await handler({ method: 'POST', body: { playerName: player, petId: 'pet-1', action: lookup ? 'check-receipt' : 'nickname', forAction: lookup ? 'nickname' : undefined, nickname, requestId }, query: {}, headers: { 'x-player-token': issuePlayerToken(player) } } as never, res as never);
     return out;
 }
 async function pet() { return ((await kv.get<Json>(key))!.character as { pets: Json[]; fateShards: number }); }
@@ -63,4 +63,28 @@ test('a silenced player cannot author a nickname', async () => {
     const out = await post('Ember');
     assert.equal(out.status, 403);
     assert.equal((await pet()).pets[0].nickname, undefined);
+});
+
+test('renaming twice after a lost receipt charges once and never overwrites a later name', async () => {
+    const firstId = 'pet-rename-request-001';
+    const first = await post('Ember', firstId);
+    assert.equal(first.status, 200);
+    assert.equal(first.body.requestId, firstId);
+    const retry = await post('Ember', firstId);
+    assert.equal(retry.status, 200);
+    assert.equal(retry.body.replayed, true);
+    assert.equal(retry.body._saveVersion, first.body._saveVersion);
+    assert.equal((await pet()).fateShards, 90);
+    assert.equal((await post('Fern', firstId)).status, 409);
+    assert.equal((await post('Ember', 'pet-rename-request-002')).status, 409);
+    assert.equal((await post('Fern', 'pet-rename-request-003')).status, 200);
+    assert.equal((await post('Ember', firstId)).body.replayed, true);
+    assert.equal((await post('Ember', firstId, true)).body.replayed, true);
+    assert.equal((await post('Willow', 'unknown-rename-receipt', true)).status, 409);
+    assert.equal((await pet()).pets[0].nickname, 'Fern');
+    assert.equal((await pet()).fateShards, 80);
+});
+test('a malformed nickname receipt cannot charge the owner', async () => {
+    assert.equal((await post('Ember', 'no')).status, 400);
+    assert.equal((await pet()).fateShards, 100);
 });

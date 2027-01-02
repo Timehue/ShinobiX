@@ -172,6 +172,7 @@ export const BattleActionTimeline = memo(function BattleActionTimeline({
                             type="button"
                             className={`bt-filter${actorFilter === f ? " bt-filter-on" : ""}`}
                             aria-pressed={actorFilter === f}
+                            disabled={f !== "all" && !myRole}
                             onClick={() => onActorFilter(f)}
                         >
                             {f === "all" ? "All" : f === "self" ? "You" : "Opponent"}

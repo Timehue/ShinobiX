@@ -1,3 +1,4 @@
+import { requestWorldTravel, type TravelOrder, type TravelReply } from "./player-travel";
 import type { CoastFloor } from "../../../shared/coast-world-rules";
 /*
  * Quest lines (api/quests/lines.ts) and the coast's map (api/coast/world.ts).
@@ -6,7 +7,8 @@ import type { CoastFloor } from "../../../shared/coast-world-rules";
  * server what the player's quests are and what the coast looks like, names a
  * quest and an action, and draws the answer. Every outcome is the server's.
  */
-import type { Character } from "../types/character";
+import type { Character, VersionedCharacterCommit } from "../types/character";
+import { confirmedEconomySave, economyIntentSettled, pendingEconomyIntent, readPendingEconomyIntent } from "./economy-request-intent";
 
 export type QuestPlace = { sector: number; sectorName: string; name?: string };
 export type QuestItemCount = { itemId: string; name: string; count: number; have: number };
@@ -15,6 +17,7 @@ type QuestHold = { name: string; tool: string; toolItemId: string; have: number 
 export type QuestFight = { name: string; model: string; /** The foe's painted face, by name (lib/coast-quest-scene castPortrait). */ face: string; sector: number; level: number; hold?: QuestHold; thenHolds?: QuestHold[]; resupply?: { boss: string; item: string } };
 export type QuestStage = {
     index: number;
+    at?: number;
     kind: "speak" | "reach" | "enter" | "gather" | "make" | "deliver" | "drop" | "boss" | "choice";
     text: string;
     place?: QuestPlace;
@@ -64,6 +67,7 @@ export type QuestLinesList = {
         places?: { sector: number; site?: string; questIds?: string[] }[];
         /** The sector where the player's clan has rematch depots standing (api/coast/_rematch.ts). */
         rematchSector?: number;
+        rematchSectors?: number[];
     };
 };
 export type QuestActionReply = {
@@ -83,7 +87,15 @@ async function post(playerName: string, body: Record<string, unknown>): Promise<
             signal: AbortSignal.timeout(12_000),
         });
         const data = await response.json().catch(() => null) as QuestActionReply | null;
-        if (!response.ok || !data) return { ok: false, reason: data?.reason, error: data?.error || "The quest record could not be reached. Try again." };
+        if (!response.ok || typeof data?.ok !== "boolean" || (data.error !== undefined && typeof data.error !== "string")) {
+            return { ok: false, reason: data?.reason, error: typeof data?.error === "string" ? data.error : "The quest record could not be reached. Try again." };
+        }
+        // A repeat claim acknowledges the finished quest without paying again.
+        const claim = body.action === "claim" && data.ok;
+        if ((claim && data.id !== body.questId)
+            || ((data.character !== undefined || (claim && data.replayed !== true)) && !confirmedEconomySave(data, playerName))) {
+            return { ok: false, error: "Your quest update could not be confirmed. Check the journal again." };
+        }
         return data;
     } catch {
         return { ok: false, error: "The quest record could not be reached. Try again." };
@@ -92,7 +104,21 @@ async function post(playerName: string, body: Record<string, unknown>): Promise<
 
 export async function loadQuestLines(playerName: string): Promise<QuestLinesList | null> {
     const data = await post(playerName, { action: "list" });
-    return data.ok && Array.isArray(data.lines) ? data as unknown as QuestLinesList : null;
+    if (!data.ok) return null;
+    const list = data as unknown as QuestLinesList;
+    const rows = (value: unknown) => Array.isArray(value)
+        && value.every(row => row && typeof row === "object" && !Array.isArray(row));
+    const { coast } = list;
+    if (!Number.isFinite(coast?.level) || !rows(list.lines) || !rows(list.sites)
+        || [coast.places, coast.figures, coast.docks, coast.leaders, coast.people].some(a => a != null && !rows(a))
+        || coast.places?.some(p => p.questIds != null && !Array.isArray(p.questIds))
+        || list.lines.some(line => !line.id || typeof line.title !== "string"
+            || (line.talk != null && !readableTalk(line.talk))
+            || (line.stage && (!Number.isSafeInteger(line.stage.index) || line.stage.index < 0
+                || (line.stage.at !== undefined && !Number.isSafeInteger(line.stage.at))
+                || (line.stage.clues != null && !rows(line.stage.clues))))
+            || (line.stage?.choice && !rows(line.stage.choice.options)))) return null;
+    return list;
 }
 
 /** `recall` reads a finished quest's whole story back (`talk`, `backdrop`) and changes nothing. */
@@ -102,12 +128,51 @@ export function roomDutyRequest(player: string, questId: string, command: import
     return post(player, { action: 'room-duty', questId, command, ...data });
 }
 
-export function doCoastWork(player: string, questId: string, step: number, choice: string) {
-    return post(player, { action: "work", questId, step, choice });
+export async function doCoastWork(player: string, questId: string, step: number, choice: string, total = Number.MAX_SAFE_INTEGER): Promise<QuestActionReply> {
+    const reply = await post(player, { action: "work", questId, step, choice });
+    if (!reply.ok) return reply;
+    // An already recorded step can return the current count without a write.
+    const next = reply.coastWork?.[questId];
+    if (next === undefined || !Number.isSafeInteger(next) || next <= step || next > total
+        || (reply.character ? next !== step + 1 : reply._saveVersion !== undefined)) {
+        return { ok: false, error: "Could not confirm that step. Reopen the job to check your progress." };
+    }
+    return reply;
 }
 
-export function questLineAction(playerName: string, action: QuestAction, questId: string, extra: { optionKey?: string; stageKey?: string; clueKey?: string; faction?: string } = {}) {
-    return post(playerName, { action, questId, ...extra });
+type QuestActionDetails = {
+    optionKey?: string; stageKey?: string; clueKey?: string; faction?: string;
+    expectedStage?: number; expectedAt?: number; expectedInputs?: number[];
+};
+
+/** Inspect the confirmation for the button that sent the request. Wrong
+ * answers can carry a saved setback, which the caller must still apply. */
+export async function questLineAction(playerName: string, action: QuestAction, questId: string, extra: QuestActionDetails = {}): Promise<QuestActionReply> {
+    const reply = await post(playerName, { action, questId, ...extra });
+    if (!reply.ok || action === "claim") return reply;
+    const retry = { ok: false, error: "Quest update unconfirmed. Check the journal before continuing." };
+    if (reply.id !== questId) return retry;
+    if (action === "recall") return readableTalk(reply.talk) ? reply : retry;
+    if (action === "abandon") return reply.character || extra.expectedStage === undefined ? reply : retry;
+    if (action === "accept") return reply.character && reply.stage === 0 ? reply : retry;
+    const { stage, advanced } = reply;
+    if (typeof stage !== "number" || !Number.isSafeInteger(stage) || stage < 0) return retry;
+    if (action === "examine") {
+        if (reply.clue !== extra.clueKey || !readableTalk(reply.talk) || typeof advanced !== "boolean"
+            || (reply.again === true && advanced)) return retry;
+    } else if (action === "make" && extra.stageKey) {
+        if (advanced !== false || !reply.madeAgain) return retry;
+    } else if (advanced !== true) {
+        // An older client may ask to advance a quest already at its reward.
+        return action === "advance" && extra.expectedStage === undefined && reply.readyToClaim === true ? reply : retry;
+    }
+    if (!reply.character && !(action === "examine" && reply.again === true)) return retry;
+    if (extra.expectedStage !== undefined && stage !== extra.expectedStage + (advanced ? 1 : 0)) return retry;
+    return reply;
+}
+
+function readableTalk(talk: unknown): boolean {
+    return Array.isArray(talk) && talk.every(line => typeof line?.speaker === "string" && typeof line.text === "string");
 }
 
 /** A sentence for a refused quest action. The server words every refusal it knows (api/quests/_refusals.ts). */
@@ -129,37 +194,83 @@ export type CoastSite = {
     boat?: boolean;
 };
 
-export type CoastTravelReply = { ok: boolean; travelMs?: number; arrivalTile?: number; error?: string };
-/** Ask the server to move the player: by the boat, across the atlas, or along a trail. */
-export async function coastTravel(body: { destinationSector: number; mode?: "edge"; originSector?: number; originTile?: number; exitId?: string }): Promise<CoastTravelReply> {
+export type CoastTravelReply = TravelReply;
+
+export async function coastTravel(body: TravelOrder): Promise<CoastTravelReply> {
     try {
-        const response = await fetch("/api/player/travel", {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
-        });
-        const data = await response.json().catch(() => null) as { arrivalAt?: number; travelMs?: number; arrivalTile?: number; error?: string } | null;
-        if (!response.ok || !data?.arrivalAt) return { ok: false, error: data?.error || "The way is shut for now. Try again." };
-        return { ok: true, travelMs: data.travelMs, arrivalTile: data.arrivalTile };
+        return await requestWorldTravel(body);
     } catch {
         return { ok: false, error: "The travel server could not be reached. Try again." };
     }
 }
 
 export type GatherReply = {
-    ok: boolean; error?: string; character?: Character; _saveVersion?: number;
-    receipt?: { outcome: "success" | "failed" | "cancelled" | "expired"; itemId?: string; count?: number; toolBroke?: boolean };
+    ok: boolean; error?: string; retry?: boolean; character?: Character; _saveVersion?: number;
+    receipt?: { id: string; outcome: "success" | "failed" | "cancelled" | "expired"; itemId?: string; count?: number; toolBroke?: boolean };
 };
 /** One step of a gathering attempt at a quest site (api/world/resource.ts). */
-export async function questSiteGather(body: { action: "start" | "resolve"; requestId: string; nodeId?: string; mode?: "relaxed" }): Promise<GatherReply> {
+export async function questSiteGather(body: { action: "start" | "resolve"; requestId: string; nodeId?: string; mode?: "relaxed" }, playerName?: string): Promise<GatherReply> {
+    const interrupted = { ok: false, retry: true, error: "Work unconfirmed. Retry here to check the same attempt." };
     try {
         const response = await fetch("/api/world/resource", {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
         });
         const data = await response.json().catch(() => null) as GatherReply | null;
-        if (!response.ok || !data) return { ok: false, error: data?.error || "The site could not be worked just now. Try again." };
-        return { ...data, ok: true };
+        if (!response.ok) return { ok: false, retry: !economyIntentSettled(response.status, data),
+            error: typeof data?.error === "string" ? data.error : interrupted.error };
+        if (data?.ok !== true || !confirmedEconomySave(data, playerName ?? data.character?.name ?? "")) return interrupted;
+        const active = data.character?.resourceGathering?.active, receipt = data.receipt;
+        if (receipt) {
+            if (receipt.id !== body.requestId || !["success", "failed", "cancelled", "expired"].includes(receipt.outcome)
+                || (receipt.outcome === "success" && (typeof receipt.itemId !== "string" || !receipt.itemId || !Number.isSafeInteger(receipt.count) || (receipt.count ?? 0) < 1))) return interrupted;
+        } else if (body.action !== "start" || !active || active.id !== body.requestId || active.nodeId !== body.nodeId
+            || active.mode !== "relaxed") return interrupted;
+        return data;
     } catch {
-        return { ok: false, error: "The site could not be worked just now. Try again." };
+        return interrupted;
     }
+}
+
+export function resumableQuestGather(character: Character, nodeId: string): string | undefined {
+    const active = character.resourceGathering?.active;
+    return active?.nodeId === nodeId && active.mode === "relaxed" ? active.id : undefined;
+}
+
+/** A paid attempt may have used the last charge. Finish it before asking for a new one. */
+export async function finishQuestGather(character: Character, nodeId: string, commit: VersionedCharacterCommit,
+    wait: (ms: number) => Promise<void>, isCurrent = () => true): Promise<GatherReply> {
+    const interrupted = { ok: false, retry: true, error: "Return to this site to resume gathering." };
+    if (!isCurrent()) return interrupted;
+    const saved = resumableQuestGather(character, nodeId);
+    // Use the same admission key as the resource panel, including on a reload after a lost reply.
+    const parts = ["start", character.name, nodeId, "relaxed", undefined, undefined];
+    const intent = (saved ? readPendingEconomyIntent : pendingEconomyIntent)("resource-gathering", parts);
+    const requestId = saved ?? intent!.requestId;
+    if (intent?.requestId === requestId) {
+        const start = () => questSiteGather({ action: "start", nodeId, mode: "relaxed", requestId }, character.name);
+        let result = await start();
+        if (result.retry && isCurrent()) {
+            await wait(900);
+            if (!isCurrent()) return interrupted;
+            result = await start();
+        }
+        if (!isCurrent()) return interrupted;
+        if (!result.retry) intent.complete();
+        if (result.character) commit(result.character, result._saveVersion);
+        if (!result.ok || result.receipt) return result;
+    }
+    await wait(3_200);
+    if (!isCurrent()) return interrupted;
+    const resolve = () => questSiteGather({ action: "resolve", requestId }, character.name);
+    let done = await resolve();
+    if (done.retry && isCurrent()) {
+        await wait(900);
+        if (!isCurrent()) return interrupted;
+        done = await resolve();
+    }
+    if (!isCurrent()) return interrupted;
+    if (done.character) commit(done.character, done._saveVersion);
+    return done;
 }
 export type CoastSector = {
     actorMask?: readonly string[];

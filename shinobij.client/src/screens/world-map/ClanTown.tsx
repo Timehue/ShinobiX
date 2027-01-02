@@ -4,7 +4,8 @@ import type { Screen } from "../../types/core";
 import { ClanImageMark } from "../../components/Marks";
 import { DayNightSky } from "../../components/DayNightSky";
 import { SceneAmbience } from "../../components/SceneAmbience";
-import { fetchClanData } from "../../lib/clan-api";
+import { clanSlug, fetchClanData } from "../../lib/clan-api";
+import { capturePlayerSession } from "../../authFetch";
 import { coastCrestArt } from "../../lib/coast-faction-art";
 import { COAST_FACTION_NAMES, type CoastFaction } from "../../../../shared/coast-factions";
 import { FACILITY_PRESENTATION, type FacilityId } from "../../lib/facility-presentation";
@@ -22,6 +23,19 @@ const positions = [
     [[17,50],[84,63],[53,45],[33,63],[68,51]],
     [[47,38],[73,57],[22,43],[15,65],[75,35],[52,68],[33,63],[88,70]],
 ];
+
+// Entry and each facility visit use a fresh status. A town can close or
+// change hands between those reads, even in the same sector.
+function visitingTown(state: Status, clan: Character["clan"], sector: number): state is Status & { landing: Town } {
+    const town = state.landing;
+    return state.inTown === true && !!clan && typeof state.clan === "string" && !!state.clan.trim()
+        && clanSlug(state.clan) === clanSlug(clan)
+        && town?.sector === sector && town.status === "active"
+        && Number.isInteger(town.tier) && town.tier > 0 && typeof town.name === "string" && !!town.name.trim()
+        && Array.isArray(town.town) && town.town.some(id => typeof id === "string" && Object.hasOwn(FACILITY_PRESENTATION, id))
+        && (town.works == null || (Array.isArray(town.works) && town.works.every(work =>
+            work && typeof work.id === "string" && typeof work.name === "string" && typeof work.built === "boolean")));
+}
 
 export default function ClanTown({ character, sector, leave, open }: Props) {
     const [town, setTown] = useState<Town | null>(null);
@@ -42,26 +56,29 @@ export default function ClanTown({ character, sector, leave, open }: Props) {
     useEffect(() => {
         if (room) return;
         let active = true;
+        const current = capturePlayerSession();
+        const visiting = () => active && current();
         async function arrive() {
             try {
                 const entered = await changeTownPresence("town-enter");
-                if (!active) return;
+                if (!visiting()) return;
                 const state = await coastPost<Status>("landing", { action: "status" });
-                if (!active) return;
-                if (!state.inTown || entered.sector !== sector || state.landing?.sector !== sector || !state.landing.town.length) {
+                if (!visiting()) return;
+                if (entered.sector !== sector || !visitingTown(state, character.clan, sector)) {
                     setError("Your visit has ended. Return to the sector to enter again.");
                     return;
                 }
                 setClan(state.clan);
                 setTown(state.landing);
                 const record = await fetchClanData(state.clan);
-                if (active) setImage(record?.image ?? "");
+                if (!visiting()) return;
+                setImage(record?.image ?? "");
                 // The banner the clan flies is server-owned; the faction record reads it for this player's clan.
                 const faction = await fetch("/api/coast/faction", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerName: character.name, action: "state" }), signal: AbortSignal.timeout(12_000) })
                     .then(response => response.json()).catch(() => null) as { banner?: { banner?: unknown } } | null;
                 const flown = faction?.banner?.banner;
-                if (active) setFaction(typeof flown === "string" && Object.hasOwn(COAST_FACTION_NAMES, flown) ? flown as CoastFaction : null);
-            } catch (cause) { if (active) setError(coastMessage(cause)); }
+                if (visiting()) setFaction(typeof flown === "string" && Object.hasOwn(COAST_FACTION_NAMES, flown) ? flown as CoastFaction : null);
+            } catch (cause) { if (visiting()) setError(coastMessage(cause)); }
         }
         void arrive();
         return () => { active = false; };
@@ -69,25 +86,28 @@ export default function ClanTown({ character, sector, leave, open }: Props) {
 
     async function choose(id?: FacilityId | "interior") {
         if (gate.current) return;
+        const current = capturePlayerSession();
+        const visiting = () => mounted.current && current();
         gate.current = true;
         setBusy(true);
+        setError("");
         try {
             if (!id) {
                 await changeTownPresence("town-leave");
-                if (mounted.current) leave();
+                if (visiting()) leave();
             } else {
                 const state = await coastPost<Status>("landing", { action: "status" });
-                if (!mounted.current) return;
-                const landing = state.landing;
-                if (state.inTown && landing?.sector === sector && landing.town.length) {
+                if (!visiting()) return;
+                if (visitingTown(state, character.clan, sector)) {
+                    const landing = state.landing;
                     if (id === "interior") { setTown(landing); setRoom(true); return; }
                     if (landing.town.includes(id)) { open(FACILITY_PRESENTATION[id].screen); return; }
                 }
                 setTown(null);
                 setError("This facility is closed. Return to the sector to enter again.");
             }
-        } catch (cause) { if (mounted.current) setError(coastMessage(cause)); }
-        finally { gate.current = false; if (mounted.current) setBusy(false); }
+        } catch (cause) { if (visiting()) setError(coastMessage(cause)); }
+        finally { gate.current = false; if (visiting()) setBusy(false); }
     }
 
     if (room && town) return <section className="card clan-town"><CoastLandingPlans player={character} tier={town.tier} avatar={character.avatarImage} leave={() => { setTown(null); setError(""); setRoom(false); }} /></section>;
@@ -101,7 +121,7 @@ export default function ClanTown({ character, sector, leave, open }: Props) {
                         {faction && <img src={coastCrestArt(faction)} alt="" width={34} height={34} style={{ display: "block", width: "clamp(20px,3vw,34px)", height: "auto", marginTop: 3 }} />}</span>
                 </div>
                 <nav className="clan-town-tiles" aria-label="Town facilities">{town.town.map((id, index) => {
-                    if (!Object.hasOwn(FACILITY_PRESENTATION, id)) return null;
+                    if (typeof id !== "string" || !Object.hasOwn(FACILITY_PRESENTATION, id)) return null;
                     return <VillageFacilityTile key={id} id={id} village={character.village} position={positions[town.tier - 1]?.[index]}
                         disabled={busy} enter={() => void choose(id)} />;
                 })}</nav>

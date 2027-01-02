@@ -157,8 +157,8 @@ for (const currency of ['ryo', 'fateShards']) for (const strict of ['0', '1']) i
     assert.equal(acquired.character.ryo, currency === 'ryo' ? 9200 : 10000);
     assert.equal((await stored('tradeseller')).character.ryo, currency === 'ryo' ? 10760 : 10000);
     const equip = { ...acquired.character, inventory: acquired.character.inventory.filter((id: string) => id !== namedId && id !== armorId), equipment: { hand: namedId, body: armorId }, activePetId: pet.id };
-    // A client that has not hydrated creatorItems yet must retain server definitions.
-    const saved = await autosave('tradebuyer', acquired, equip, []);
+    // A fresh version can arrive before the updated cards and item definitions.
+    const saved = await autosave('tradebuyer', acquired, { ...equip, tileCards: staleBuyer.character.tileCards }, []);
     assert.equal(saved.status, 200, JSON.stringify(saved.body));
     const loaded = await call(save as typeof exchange, 'tradebuyer', {}, { method: 'GET', query: { name: 'tradebuyer' } });
     assert.equal(loaded.status, 200, JSON.stringify(loaded.body));
@@ -176,14 +176,16 @@ for (const currency of ['ryo', 'fateShards']) for (const strict of ['0', '1']) i
     assert.equal(reloaded.character.activePetId, pet.id);
     const received = reloaded.character.pets.find((p: Obj) => p.id === pet.id);
     for (const key of ['id', 'templateId', 'origin', 'generation', 'parentInstanceIds', 'hatchedAt', 'breedingSessionId', 'paletteVariantId', 'growthAllocation', 'breedingUsesRemaining', 'nickname']) assert.deepEqual(received[key], pet[key as keyof typeof pet], key);
-    assert.ok(reloaded.character.tileCards.includes(card));
+    assert.deepEqual(reloaded.character.tileCards, [card]);
     assert.equal(reloaded.character.itemStacks.find((s: Obj) => s.itemId === 'hunt-torn-hide').count, 15);
     for (const resource of ['fateShards', 'boneCharms', 'auraStones']) assert.equal(reloaded.character[resource], currency === 'fateShards' && resource === 'fateShards' ? 9205 : 15, resource);
     // Honor and Mythic Seals cannot be listed (as /api/player/trade refuses them), so they never moved.
     for (const resource of ['honorSeals', 'mythicSeals']) assert.equal(reloaded.character[resource], 10, resource);
     const sellerAfter = await stored('tradeseller');
     if (currency === 'fateShards') assert.equal(sellerAfter.character.fateShards, 10755);
-    assert.equal((await autosave('tradeseller', sellerAfter)).status, 200);
+    const sellerDraft = { ...sellerAfter.character, tileCards: staleSeller.character.tileCards };
+    assert.equal((await autosave('tradeseller', sellerAfter, sellerDraft)).status, 200);
+    assert.deepEqual((await stored('tradeseller')).character.tileCards, []);
     assert.ok(!(await stored('tradeseller')).character.inventory.includes(namedId));
     assert.equal((await stored('tradeseller')).character.pets.length, 0);
 });

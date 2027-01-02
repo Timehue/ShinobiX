@@ -136,6 +136,128 @@ async function addExploreReceipt(playerName: string, id: string, at: number) {
 }
 
 describe('authoritative field mission lifecycle', () => {
+    for (const kind of ['explore', 'raid']) {
+        it(`a delayed ${kind} from a closed contract cannot replace the new run’s progress`, async t => {
+            t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+            const { creditFieldExploreProgress } = await import('./_field-explore-progress.js');
+            const { creditFieldRaidProgress } = await import('./_field-raid-progress.js');
+            const playerName = 'fieldtraillate' + kind;
+            const saveKey = `save:${playerName}`;
+            const key = `missions:progress:${playerName}:${MISSION_ID}`;
+            const trail = (action: string) => post(trailHandler, playerName, { missionId: MISSION_ID, action });
+            const explore = (requestId: string, proofAt: number) =>
+                creditFieldExploreProgress({ playerName, sector: 18, requestId, proofAt });
+            await seedPlayer(playerName);
+            const old = stateFrom(await trail('accept'));
+            const snapshot = await kv.get<Record<string, unknown>>(saveKey);
+            await trail('abandon');
+            t.mock.timers.tick(1);
+            const active = stateFrom(await trail('accept'));
+            assert.notEqual(active.runId, old.runId);
+            const first = await explore('firstwalkforthenewrun', active.acceptedAt);
+            assert.deepEqual(first, [{ missionId: MISSION_ID, runId: active.runId, exploreCount: 1, replayed: false }]);
+            const before = await kv.get(key);
+
+            // Both producers can load the old save before waiting for the progress lock.
+            const get = kv.get.bind(kv);
+            let pending = kind === 'explore';
+            t.mock.method(kv, 'get', async (name: string) => {
+                if (pending && name === saveKey) {
+                    pending = false;
+                    return snapshot;
+                }
+                return get(name);
+            });
+            const late = kind === 'explore'
+                ? await explore('previouswalkintheoldrun', old.acceptedAt)
+                : await creditFieldRaidProgress({
+                    playerName, save: snapshot, proofId: 'previousoutpost', proofAt: old.acceptedAt, raidSector: 13,
+                    missionId: MISSION_ID, missionRunId: old.runId,
+                });
+            assert.deepEqual(await kv.get(key), before);
+            assert.deepEqual(late, []);
+            const replay = await explore('firstwalkforthenewrun', active.acceptedAt);
+            assert.deepEqual(replay, [{ ...first[0], replayed: true }]);
+            const newSave = await kv.get<Record<string, unknown>>(saveKey);
+            const raid = { playerName, save: newSave, proofId: 'freshoutpost', proofAt: active.acceptedAt, raidSector: 13 };
+            assert.deepEqual(await creditFieldRaidProgress(raid), [MISSION_ID]);
+            assert.deepEqual(await creditFieldRaidProgress(raid), [MISSION_ID]);
+            const result = await trail('state');
+            assert.deepEqual(result.body?.missionProgress, { [MISSION_ID]: 1, [`${MISSION_ID}:raids`]: 1 });
+        });
+    }
+
+    it('counts a repeated acceptance once and leaves a hunt in the same save alone', async () => {
+        const { creditFieldExploreProgress } = await import('./_field-explore-progress.js');
+        const playerName = 'fieldtrailrepeated';
+        const hunt = 'hunt-wild-boar';
+        const saveKey = `save:${playerName}`;
+        await seedPlayer(playerName);
+        const run = stateFrom(await post(trailHandler, playerName, { missionId: MISSION_ID, action: 'accept' }));
+        const save = await kv.get<Record<string, unknown>>(saveKey);
+        const character = save?.character as Record<string, unknown>;
+        await kv.set(saveKey, {
+            ...save, acceptedMissionIds: [MISSION_ID, MISSION_ID, hunt],
+            character: { ...character, serverFieldMissionRuns: {
+                [MISSION_ID]: run, [hunt]: { ...run, missionId: hunt },
+            } },
+        });
+        const proof = { playerName, requestId: 'fieldtrailduplicate', proofAt: run.acceptedAt };
+        assert.deepEqual(await creditFieldExploreProgress({ ...proof, sector: 18 }), [
+            { missionId: MISSION_ID, runId: run.runId, exploreCount: 1, replayed: false },
+        ]);
+        const huntKey = `missions:progress:${playerName}:${hunt}`;
+        const previous = { missionId: hunt, missionType: 'hunt', playerName, huntKill: true };
+        await kv.set(huntKey, previous);
+        assert.deepEqual(await creditFieldExploreProgress({ ...proof, sector: 25, requestId: 'wildboartrailrecord' }), []);
+        assert.deepEqual(await kv.get(huntKey), previous);
+    });
+
+    it('reconciles only progress supported by evidence from this exact accepted run', async (t) => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+        const player = 'fieldtrailrepair';
+        await seedPlayer(player);
+        const request = { missionId: MISSION_ID, action: 'accept' };
+        const old = stateFrom(await post(trailHandler, player, request));
+        await post(trailHandler, player, { ...request, action: 'abandon' });
+        const current = stateFrom(await post(trailHandler, player, request));
+        assert.notEqual(current.runId, old.runId);
+        const progressKey = `missions:progress:${player}:${MISSION_ID}`;
+        const progress = {
+            missionId: MISSION_ID, playerName: player, missionType: 'field', runId: current.runId,
+            exploreCount: 3, raidCount: 1, huntKill: false, updatedAt: Date.now(),
+            evidenceIds: ['fieldreceiptproof01', 'fieldreceiptproof02', 'fieldreceiptproof03', 'fieldreceiptproof04'],
+        };
+        const saveKey = `save:${player}`;
+        const saved = await kv.get<Record<string, unknown>>(saveKey);
+        await kv.set(saveKey, { ...saved, missionProgress: { [MISSION_ID]: 3, [`${MISSION_ID}:raids`]: 1, other: 5 } });
+        for (const stale of [
+            { runId: old.runId }, { playerName: 'differentplayer' }, { missionId: 'other' },
+            { missionType: 'hunt' }, { evidenceIds: ['fieldreceiptproof01'] }, { exploreCount: 'broken' },
+        ]) {
+            // Each independent recovery happens outside the previous claim window.
+            t.mock.timers.tick(11_000);
+            await kv.set(progressKey, { ...progress, ...stale });
+            const denial = await post(claimHandler, player, { missionId: MISSION_ID, missionType: 'field' });
+            assert.equal(denial.statusCode, 200, JSON.stringify(denial.body));
+            assert.equal(denial.body?.applied, false, JSON.stringify(stale));
+            assert.deepEqual(denial.body?.serverProgress, { exploreCount: 0, raidCount: 0 }, JSON.stringify(stale));
+            const response = await post(trailHandler, player, { ...request, action: 'state' });
+            assert.deepEqual(response.body?.missionProgress, { [MISSION_ID]: 0, [`${MISSION_ID}:raids`]: 0, other: 5 });
+        }
+        // An old receipt cannot stop the player doing the real work again.
+        const proof = 'recoveredexplore01';
+        await addExploreReceipt(player, proof, current.acceptedAt + 1);
+        const recorded = await post(progressHandler, player, {
+            missionId: MISSION_ID, kind: 'field-explore', runId: current.runId, worldExploreRequestId: proof,
+        });
+        assert.equal(recorded.body?.recorded, true);
+        const renewed = await post(trailHandler, player, { ...request, action: 'state' });
+        assert.deepEqual(renewed.body?.missionProgress, { [MISSION_ID]: 1, [`${MISSION_ID}:raids`]: 0, other: 5 });
+        const partial = await post(claimHandler, player, { missionId: MISSION_ID, missionType: 'field' });
+        assert.deepEqual(partial.body?.serverProgress, { exploreCount: 1, raidCount: 0 });
+    });
+
     it('keeps state-read throttling from blocking a contract abandonment', async () => {
         const player = 'fieldtrailratelimit';
         await seedPlayer(player);
@@ -265,6 +387,9 @@ describe('authoritative field mission lifecycle', () => {
             });
             assert.equal(recorded.statusCode, 200);
             assert.equal(recorded.body?.recorded, true);
+            assert.equal(recorded.body?.missionId, MISSION_ID);
+            assert.equal(recorded.body?.runId, run.runId);
+            assert.equal(recorded.body?.worldExploreRequestId, proofIds[index]);
             assert.equal((recorded.body?.progress as Record<string, unknown>).exploreCount, index + 1);
         }
         const replay = await post(progressHandler, player, {
@@ -412,11 +537,63 @@ describe('authoritative field mission lifecycle', () => {
         assert.match(String(staleClaim.body?.reason), /already-claimed|not-accepted/);
     });
 
+    async function finishTrailObjectives(player: string) {
+        const { __resetRateLimitsForTest } = await import('../_ratelimit.js');
+        const run = stateFrom(await post(trailHandler, player, { missionId: MISSION_ID, action: 'accept' }));
+        for (const [index, id] of [`${player}ex01`, `${player}ex02`, `${player}ex03`].entries()) {
+            await addExploreReceipt(player, id, run.acceptedAt + index + 1);
+            const recorded = await post(progressHandler, player, {
+                missionId: MISSION_ID, kind: 'field-explore', runId: run.runId, worldExploreRequestId: id,
+            });
+            assert.equal(recorded.body?.recorded, true, JSON.stringify(recorded.body));
+        }
+        onlineStore.upsert({ name: player, sector: 13, character: { name: player, hp: 100, maxHp: 100 } });
+        __resetRateLimitsForTest();
+        const launched = await post(raidStartHandler, player, { requestId: `${player}raidstart01`, sector: 13 });
+        assert.equal(launched.statusCode, 200, JSON.stringify(launched.body));
+        await settleRaidProgression({ playerName: player, proofId: `sealed-${player}-raid`, proofAt: run.acceptedAt + 10, sector: 13 });
+        return run;
+    }
+
+    it('uses one settlement day for a field claim that reaches the save after midnight', async t => {
+        const { alreadyHoldsKvLock } = await import('../_kv-lock-context.js');
+        t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 10, 30, 23, 59, 59) });
+        const player = 'fieldtraildawn';
+        await seedPlayer(player, {
+            level: 1, lastDailyReset: '2026-11-30', dailyMissionsCompleted: 19, dailyPetWins: 100,
+            dailyFateSpins: 3, dailyHollowGateRuns: 2, clanContribMonth: '2026-11',
+            clanMissionContrib: 31, clanBattleContrib: 2, clanEventContrib: 4, totalMissionsCompleted: 48,
+        });
+        const run = await finishTrailObjectives(player);
+        const read = kv.get.bind(kv);
+        let crossed = false;
+        t.mock.method(kv, 'get', async (key: string) => {
+            if (!crossed && key === `save:${player}` && alreadyHoldsKvLock(key)) {
+                t.mock.timers.tick(1_001);
+                crossed = true;
+            }
+            return read(key);
+        });
+        const claim = await post(claimHandler, player, { missionType: 'field', missionId: MISSION_ID });
+        assert.equal(crossed, true);
+        assert.equal(claim.body?.applied, true, JSON.stringify(claim.body));
+        const final = claim.body?.character as Record<string, unknown>;
+        assert.deepEqual(claim.body?.statBudget, { day: '2026-12-01', spent: 3, cap: 120 });
+        assert.equal(final.lastDailyReset, '2026-12-01');
+        assert.deepEqual([final.dailyMissionsCompleted, final.dailyPetWins, final.dailyFateSpins, final.dailyHollowGateRuns], [1, 0, 0, 0]);
+        assert.deepEqual([final.clanContribMonth, final.clanMissionContrib, final.clanBattleContrib, final.clanEventContrib], ['2026-12', 1, 0, 0]);
+        assert.equal(final.totalMissionsCompleted, 49);
+        assert.ok((final.claimedServerMissions as string[]).includes(`2026-12-01:field:${MISSION_ID}:${run.runId}`));
+        const retry = await post(claimHandler, player, { missionType: 'field', missionId: MISSION_ID });
+        assert.equal(retry.body?.applied, false);
+        const saved = (await kv.get<Record<string, unknown>>(`save:${player}`))?.character as Record<string, unknown>;
+        assert.deepEqual([saved.ryo, saved.unspentStats, saved.dailyMissionsCompleted], [final.ryo, final.unspentStats, 1]);
+    });
+
     it('pays field stat points from the one shared daily budget, never past it, with no first-N rule', async (t) => {
         // The budget row is combat-stat-count:<player>:<UTC day>, so hold one day.
         t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 10, 2, 12, 0, 0) });
         const today = new Date().toISOString().slice(0, 10);
-        const { __resetRateLimitsForTest } = await import('../_ratelimit.js');
         const { reserveDailyStatPoints } = await import('../_daily-stat-budget.js');
         // Five of today's field receipts already on the save: the retired rule
         // paid a sixth claim nothing; the shared budget pays it while it lasts.
@@ -430,19 +607,7 @@ describe('authoritative field mission lifecycle', () => {
                     requested: Math.min(3, budgetSpent - 3 * i),
                 });
             }
-            const run = stateFrom(await post(trailHandler, player, { missionId: MISSION_ID, action: 'accept' }));
-            for (const [index, id] of [`${player}ex01`, `${player}ex02`, `${player}ex03`].entries()) {
-                await addExploreReceipt(player, id, run.acceptedAt + index + 1);
-                const recorded = await post(progressHandler, player, {
-                    missionId: MISSION_ID, kind: 'field-explore', runId: run.runId, worldExploreRequestId: id,
-                });
-                assert.equal(recorded.body?.recorded, true, JSON.stringify(recorded.body));
-            }
-            onlineStore.upsert({ name: player, sector: 13, character: { name: player, hp: 100, maxHp: 100 } });
-            __resetRateLimitsForTest();
-            const launched = await post(raidStartHandler, player, { requestId: `${player}raidstart01`, sector: 13 });
-            assert.equal(launched.statusCode, 200, JSON.stringify(launched.body));
-            await settleRaidProgression({ playerName: player, proofId: `sealed-${player}-raid`, proofAt: run.acceptedAt + 10, sector: 13 });
+            await finishTrailObjectives(player);
             const claim = await post(claimHandler, player, { missionType: 'field', missionId: MISSION_ID });
             assert.equal(claim.statusCode, 200, JSON.stringify(claim.body));
             assert.equal(claim.body?.applied, true, JSON.stringify(claim.body));

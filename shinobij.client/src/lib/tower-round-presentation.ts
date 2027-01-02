@@ -1,4 +1,5 @@
 import { COMBAT_MAX_ROUNDS } from "../../../shared/combat-limits";
+import { SPIRE_MUTUAL_DEFEAT } from "../../../shared/tower-progression";
 import type { TowerSession } from "./towers-api";
 
 type TowerRoundPresentation = {
@@ -57,3 +58,28 @@ export function towerRoundPresentation(session: TowerSession): TowerRoundPresent
     };
 }
 
+
+/** A visit before the exit opens is not a clear. The recorded visit can
+ * outlast the fighter's position, so only the settled winner confirms it. */
+export function towerExitProgress(session: TowerSession): string {
+    if (session.status === 'done') return session.winner === 'squad' ? 'Goal reached' : 'Exit not reached';
+    const opens = session.map.goalOpensRound ?? 0;
+    const holding = session.actors.some(actor => actor.side === 'squad' && actor.hp > 0 && session.map.objectiveTiles.includes(actor.pos));
+    if (session.round < opens) return holding ? `Hold the exit until round ${opens}` : `The exit opens on round ${opens}`;
+    return holding ? 'Hold the exit' : 'Reach the goal tile';
+}
+
+/** A surviving summon cannot keep the party in battle. Count the same fighters as the server. */
+export function towerSquadReport(session: TowerSession) {
+    const squad = session.actors.filter(actor => actor.side === 'squad' && actor.character?.companion !== true);
+    const standing = squad.filter(actor => actor.hp > 0).length;
+    const totalHp = squad.reduce((sum, actor) => sum + Math.max(0, actor.hp), 0);
+    const maxHp = squad.reduce((sum, actor) => sum + Math.max(1, actor.maxHp), 0);
+    const mutualDefeat = session.towerId === 'endless-spire' && session.status === 'done'
+        && session.winner === 'enemy' && !standing && session.phaseState.bossId
+        && session.actors.some(actor => actor.id === session.phaseState.bossId && actor.hp <= 0);
+    return {
+        size: squad.length, standing, healthPercent: maxHp > 0 ? Math.round((totalHp / maxHp) * 100) : 0,
+        explanation: mutualDefeat ? SPIRE_MUTUAL_DEFEAT : null,
+    };
+}

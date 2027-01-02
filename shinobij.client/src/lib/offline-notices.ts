@@ -16,7 +16,7 @@
 // lib/village-stores rather than re-implemented.
 
 import { relativeAgo } from './village-stores';
-import { takeUnseenNotices, withholdNoticeAck } from './notice-ack';
+import { noticeSessionSignal, takeUnseenNotices, withholdNoticeAck } from './notice-ack';
 import { displayPlayerName } from '../../../shared/player-name';
 
 export type OfflineNoticeKind = 'sleeper-kill' | 'merc-raid' | 'duel-no-show' | 'bounty-placed' | 'bounty-claimed' | 'bounty-refunded' | 'kage-seat-lost' | 'kage-challenge-refunded' | 'village-unfed' | 'village-war-card-defense' | 'village-war-pet-defense' | 'world-model-removed';
@@ -210,7 +210,7 @@ export function offlineNoticeDigestText(digest: OfflineNoticeDigest): string {
     return [`${digest.title} — ${digest.subtitle}`, '', ...offlineNoticeDigestLines(digest)].join('\n');
 }
 
-type OfflineNoticeDigestHost = { showOfflineNoticeDigest: (digest: OfflineNoticeDigest) => void };
+type OfflineNoticeDigestHost = { showOfflineNoticeDigest: (digest: OfflineNoticeDigest, signal?: AbortSignal) => void };
 
 /**
  * Mount the themed digest modal from its lazy chunk. If that chunk fails to
@@ -227,9 +227,11 @@ export function presentOfflineNoticeDigest(
     loadHost: () => Promise<OfflineNoticeDigestHost> = () => import('../components/OfflineNoticeDigestHost'),
     fallback: (message: string) => void = (message) => alert(message),
 ): Promise<void> {
+    const session = noticeSessionSignal();
+    const current = () => !session?.aborted && session === noticeSessionSignal();
     return loadHost().then(
-        (host) => host.showOfflineNoticeDigest(digest),
-        () => fallback(offlineNoticeDigestText(digest)),
+        (host) => { if (current()) host.showOfflineNoticeDigest(digest, session); },
+        () => { if (current()) fallback(offlineNoticeDigestText(digest)); },
     );
 }
 

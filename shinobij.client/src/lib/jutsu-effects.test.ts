@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import { describeJutsuEffects, jutsuDetailDescription, jutsuDisplayAtLevel, jutsuEffectInfo, jutsuTargetingLabel } from "./jutsu-effects";
-import { allTags } from "./tags";
+import { allTags, pvpAffectsOpponent } from "./tags";
 import { starterJutsus, starterSavedBloodlines } from "../data/jutsu";
 import type { Jutsu, JutsuTag } from "../types/combat";
 import type { JutsuType } from "../types/core";
@@ -340,5 +340,24 @@ describe("buff tile targeting label", () => {
         assert.match(jutsuTargetingLabel(dash).detail, /dashes onto/);
         const field = jutsu({ ap: 40, target: "EMPTY_GROUND", method: "INSTANT_EFFECT", tags: [{ name: "Poison", percent: 10 }] });
         assert.equal(jutsuTargetingLabel(field).short, "AOE Ground");
+    });
+});
+
+describe("single technique card targets", () => {
+    it("identifies self-casts even for a neutral target field and keeps offensive pairs armed", () => {
+        for (const entry of starterJutsus) {
+            if (entry.method !== "SINGLE" || entry.target === "EMPTY_GROUND") continue;
+            const self = entry.target === "SELF" || !pvpAffectsOpponent(entry);
+            assert.equal(jutsuTargetingLabel(entry).short, self ? "Self" : "Single Target", entry.id);
+        }
+        assert.equal(jutsuTargetingLabel(jutsu({ effectPower: 0, tags: [{ name: "Increase Generals", percent: 20 }] })).short, "Self");
+        assert.equal(jutsuTargetingLabel(jutsu({ effectPower: 0, tags: [{ name: "Shield", percent: 0 }, { name: "Poison", percent: 5 }] })).short, "Single Target");
+    });
+
+    it("shows the open tile destination for Flicker", () => {
+        const flicker = starterJutsus.find(entry => entry.id === "starter-universal-flicker")!;
+        const label = jutsuTargetingLabel(flicker);
+        assert.equal(label.short, "Ground");
+        assert.match(label.detail, /open tile/i);
     });
 });

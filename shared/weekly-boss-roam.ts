@@ -109,12 +109,16 @@ export function weeklyBossRoamState(
     now: number,
     hopIntervalMs: number = WEEKLY_BOSS_HOP_INTERVAL_MS,
 ): WeeklyBossRoamState | null {
-    if (!boss || !boss.weekKey || !Number.isFinite(boss.startedAt)) return null;
-    const interval = hopIntervalMs > 0 ? hopIntervalMs : WEEKLY_BOSS_HOP_INTERVAL_MS;
-    const elapsed = now - boss.startedAt;
-    const started = elapsed >= 0;
-    const expired = typeof boss.expiresAt === "number" && now >= boss.expiresAt;
-    const hop = started ? Math.floor(elapsed / interval) : 0;
+    if (!boss || !boss.weekKey || !Number.isFinite(boss.startedAt) || !Number.isFinite(now)) return null;
+    const expiresAt = boss.expiresAt ?? boss.startedAt + 72 * 60 * 60 * 1000;
+    if (!Number.isFinite(expiresAt)) return null;
+    const interval = Number.isFinite(hopIntervalMs) && hopIntervalMs >= 1 ? hopIntervalMs : WEEKLY_BOSS_HOP_INTERVAL_MS;
+    const started = now >= boss.startedAt;
+    const expired = now >= expiresAt;
+    // The last occupied sector belongs to the instant before despawn. Never
+    // trace a route for the weeks that may pass before another boss appears.
+    const elapsed = Math.max(0, Math.min(now, expiresAt - 1) - boss.startedAt);
+    const hop = Math.floor(elapsed / interval);
     const seed = fnv1a("wbroam:" + boss.weekKey);
     const path = roamPath(seed, hop + 1); // +1 so path[hop+1] (nextSector) exists
     const trailStart = Math.max(0, hop - WEEKLY_BOSS_TRAIL_LEN);
@@ -128,7 +132,7 @@ export function weeklyBossRoamState(
         // shouldn't render as both "here" and "recently visited".
         trail: path.slice(trailStart, hop).filter((s) => s !== currentSector),
         hopIndex: hop,
-        nextHopInMs: started ? interval - (elapsed % interval) : 0,
+        nextHopInMs: started && !expired ? interval - (elapsed % interval) : 0,
         hopIntervalMs: interval,
     };
 }

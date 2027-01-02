@@ -243,6 +243,39 @@ test('the odds shown add up and match the tables', () => {
     }
 });
 
+test('the preview honors every Inscribed guarantee and every Stat Seal without changing the other rolls', () => {
+    for (const { tier, kind, effect } of allSchematicItems()) {
+        if (!effect) continue;
+        const lines = schematicOdds(tier, kind, { effect });
+        const effects = lines.filter(row => row.group === 'effect');
+        assert.equal(effects.length, 1);
+        assert.equal(effects[0].label, effect === 'Lifesteal' ? 'Life Steal' : effect);
+        assert.equal(effects[0].percent, 100);
+        if (kind === 'weapon') for (const stat of SCHEMATIC_WEAPON_STATS) {
+            const fixed = schematicOdds(tier, kind, { effect, stat });
+            const chosen = fixed.find(row => row.label === 'Stat')!;
+            assert.equal(chosen.percent, 100);
+            assert.equal(chosen.detail.toLowerCase() + 'Offense', stat);
+            assert.deepEqual(fixed.filter(row => row.label !== 'Stat'), lines.filter(row => row.label !== 'Stat'));
+        }
+    }
+});
+
+test('armor previews show protection and glove rolls only on the pieces that receive them', () => {
+    for (const tier of ARMOR_TIERS) {
+        for (const slot of schematicArmorSlots(tier)) {
+            const lines = schematicOdds(tier, 'armor', { slot });
+            const roll = rollSchematicArmor(tier, slot, lowest)!;
+            assert.equal(lines.some(row => row.label === 'Protection'), roll.protection != null);
+            assert.equal(lines.some(row => row.label === 'Glove offense'), roll.offense !== roll.defense);
+            assert.equal(lines.some(row => row.label === 'All defense'), slot === 'hand');
+        }
+    }
+    const pve = { effect: 'PvE Damage' };
+    assert.equal(schematicOdds('legendary', 'armor', pve).some(row => /glove/i.test(row.label + row.detail)), false);
+    assert.deepEqual(schematicOdds('legendary', 'armor', { ...pve, slot: 'hand' }), []);
+});
+
 test('drop tiers follow character level, capped by the content', () => {
     assert.equal(schematicTierForLevel(29), null);
     assert.equal(schematicTierForLevel(30), 'rare');

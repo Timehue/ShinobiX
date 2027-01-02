@@ -12,20 +12,22 @@
  */
 import type { SoloPveSession } from './solo-pve-api';
 import type { Character } from '../types/character';
+import { playerSlug } from './utils';
+import { hasPlayerSave } from './save-version';
+import { timedJsonPostInit } from './json-post-init';
+import { readSectorSelection, writeSectorSelection } from './sector-selection';
 
 const ROUTE = '/api/village/sector-war';
+const UNCONFIRMED = 'Your garrison assault could not be confirmed. Retry or check the War Map.';
+const validRun = (id: unknown): id is string => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 
 async function post<T>(body: Record<string, unknown>): Promise<T> {
-    const res = await fetch(ROUTE, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-    });
+    const res = await fetch(ROUTE, timedJsonPostInit(body));
     if (!res.ok) {
         const err = await res.json().catch(() => ({})) as { error?: string };
-        throw new Error(err.error || 'Your garrison assault could not be confirmed. Reopen the War Map to check its status.');
+        throw new Error(typeof err?.error === 'string' && err.error ? err.error : UNCONFIRMED);
     }
-    return res.json() as Promise<T>;
+    return res.json().catch(() => { throw new Error(UNCONFIRMED); }) as Promise<T>;
 }
 
 export type GarrisonStartResponse =
@@ -62,8 +64,24 @@ export type GarrisonStartResponse =
  *  the normal /api/solo-pve/action loop, never client-reported. An assault the
  *  player already has on the sector comes back instead: still live, it resumes;
  *  finished but unreported, it is settled and its result returned. */
-export function startGarrisonAssault(playerName: string, sector: number): Promise<GarrisonStartResponse> {
-    return post({ action: 'garrison-start', playerName, sector });
+export async function startGarrisonAssault(playerName: string, sector: number, resumeRunId?: string): Promise<GarrisonStartResponse> {
+    const r = await post<GarrisonStartResponse>({ action: 'garrison-start', playerName, sector, resumeRunId });
+    if (r?.ok !== true || r.sector !== sector || !validRun(r.runId) || (resumeRunId && r.runId !== resumeRunId)
+        || typeof r.hush?.name !== 'string' || !r.hush.name.trim() || typeof r.contestId !== 'string' || !r.contestId
+        || typeof r.defenderVillage !== 'string' || !r.defenderVillage) throw new Error(UNCONFIRMED);
+    if (r.settledPrevious === true) {
+        confirmReport(r.result, playerName);
+    } else {
+        const s = r.session;
+        const encounter = s?.encounter;
+        if (typeof r.replayed !== 'boolean' || (resumeRunId && !r.replayed)
+            || s?.runtime !== 'solo-pve' || s.status !== 'active' || s.ownerSlug !== playerSlug(playerName)
+            || s.sessionId !== r.runId || !s.player || !s.enemy || encounter?.kind !== 'sector-war-garrison'
+            || encounter.bindingId !== r.runId || encounter.id !== String(sector)
+            || encounter.metadata?.sector !== sector || encounter.metadata.contestId !== r.contestId
+            || encounter.metadata.defenderVillage !== r.defenderVillage) throw new Error(UNCONFIRMED);
+    }
+    return r;
 }
 
 /** `lapsed`: the assault sat idle past GARRISON_IDLE_LAPSE_MINUTES and the
@@ -86,8 +104,19 @@ export type GarrisonResolveResponse =
  *  sector-war contest a live-defender fight would — half weight, capped. The
  *  server usually settled it already, the moment the fight ended; this then
  *  replays that cached result. */
-export function resolveGarrisonAssault(runId: string, playerName: string): Promise<GarrisonResolveResponse> {
-    return post({ action: 'garrison-resolve', runId, playerName });
+export async function resolveGarrisonAssault(runId: string, playerName: string): Promise<GarrisonResolveResponse> {
+    const report = await post<GarrisonResolveResponse>({ action: 'garrison-resolve', runId, playerName });
+    confirmReport(report, playerName);
+    return report;
+}
+
+function confirmReport(r: GarrisonResolveResponse, name: string) {
+    const score = (n: number) => Number.isSafeInteger(n) && n >= 0;
+    if (r?.ok !== true || !hasPlayerSave(r, name) || !score(r.attackerPoints) || !score(r.defenderPoints)
+        || (r.lapsed !== undefined && typeof r.lapsed !== 'boolean')) throw new Error(UNCONFIRMED);
+    if (r.outcome === 'stall' || r.outcome === 'superseded') return;
+    if ((r.outcome !== 'attacker' && r.outcome !== 'garrison') || r.attackerWon !== (r.outcome === 'attacker')
+        || !score(r.points) || !Number.isFinite(r.endsAt)) throw new Error(UNCONFIRMED);
 }
 
 // ─── the assault screen's hand-off and wording ───────────────────────────────
@@ -105,20 +134,24 @@ export const GARRISON_STASH_KEY = 'sectorWarGarrison.v1';
 export type GarrisonStash = { sector: number; runId?: string; hushName?: string; done?: boolean };
 type StashStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-function sessionStore(): StashStore | null {
-    try { return typeof sessionStorage === 'undefined' ? null : sessionStorage; } catch { return null; }
-}
+const tabStore: StashStore = {
+    getItem: readSectorSelection,
+    setItem: writeSectorSelection,
+    removeItem: key => writeSectorSelection(key, null),
+};
 
-export function readGarrisonStash(store: StashStore | null = sessionStore()): GarrisonStash | null {
+export function readGarrisonStash(store: StashStore | null = tabStore): GarrisonStash | null {
     try {
         const raw = store?.getItem(GARRISON_STASH_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw) as Record<string, unknown>;
-        const sector = Number(parsed.sector);
-        if (!Number.isFinite(sector)) return null;
+        const { sector, runId, done } = parsed;
+        if (typeof sector !== 'number' || !Number.isSafeInteger(sector) || sector < 1
+            || (runId !== undefined && !validRun(runId)) || (done !== undefined && typeof done !== 'boolean')
+            || (done && !runId)) return null;
         return {
-            sector: Math.floor(sector),
-            ...(typeof parsed.runId === 'string' && parsed.runId ? { runId: parsed.runId } : {}),
+            sector,
+            ...(runId ? { runId } : {}),
             ...(typeof parsed.hushName === 'string' ? { hushName: parsed.hushName } : {}),
             ...(parsed.done === true ? { done: true } : {}),
         };
@@ -127,18 +160,18 @@ export function readGarrisonStash(store: StashStore | null = sessionStore()): Ga
     }
 }
 
-export function writeGarrisonStash(stash: GarrisonStash, store: StashStore | null = sessionStore()): void {
+export function writeGarrisonStash(stash: GarrisonStash, store: StashStore | null = tabStore): void {
     try { store?.setItem(GARRISON_STASH_KEY, JSON.stringify(stash)); } catch { /* storage disabled */ }
 }
 
-export function clearGarrisonStash(store: StashStore | null = sessionStore()): void {
+export function clearGarrisonStash(store: StashStore | null = tabStore): void {
     try { store?.removeItem(GARRISON_STASH_KEY); } catch { /* storage disabled */ }
 }
 
 export type GarrisonMountPlan =
     | { kind: 'lost' }
     | { kind: 'show-result'; runId: string; hushName: string }
-    | { kind: 'start'; sector: number };
+    | { kind: 'start'; sector: number; resumeRunId?: string };
 
 /**
  * What a (re)mounted assault screen does with its hand-off.
@@ -150,9 +183,9 @@ export type GarrisonMountPlan =
  * Anything else calls garrison-start, which itself resumes a live run.
  */
 export function garrisonMountPlan(stash: GarrisonStash | null): GarrisonMountPlan {
-    if (!stash) return { kind: 'lost' };
+    if (!stash || (stash.done && !stash.runId)) return { kind: 'lost' };
     if (stash.done && stash.runId) return { kind: 'show-result', runId: stash.runId, hushName: stash.hushName ?? '' };
-    return { kind: 'start', sector: stash.sector };
+    return { kind: 'start', sector: stash.sector, ...(stash.runId ? { resumeRunId: stash.runId } : {}) };
 }
 
 /** The result screen's words. Every branch says what actually happened to the

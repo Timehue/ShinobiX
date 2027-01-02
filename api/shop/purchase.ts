@@ -31,7 +31,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const receipts = Array.isArray(character.redeemedShopPurchases)
                 ? (character.redeemedShopPurchases as Array<Record<string, unknown>>).filter((entry) => entry && typeof entry.id === 'string') : [];
             const prior = receipts.find((entry) => entry.id === requestId);
-            if (prior) return { ok: true as const, character, value: { purchase: prior.purchase, replayed: true } };
+            if (prior) return { ok: true as const, write: false, character, value: { purchase: prior.purchase, replayed: true } };
             // Replay lookup precedes line validation, as it always has: an
             // existing identity retrieves its receipt without a second debit.
             const request = shopPurchaseRequestContract.safeParse(body);

@@ -13,6 +13,7 @@ export type TowerTacticsState = {
     telegraph?: { kind: 'charge' | 'marked-strike'; origin: number; targetId: string };
 };
 export const TOWER_DISRUPT_AP = 40;
+export const SPIRE_MUTUAL_DEFEAT = 'The boss and squad fell together. At least one fighter must survive to clear the floor.';
 export const TOWER_SIGNATURES = {
     charge: { name: 'Ruin Charge', counter: 'Leave the marked lane. Bait the charge into a stone pillar to stagger the boss.' },
     'marked-strike': { name: 'Death Mark', counter: 'The marked ground is locked in. Move out before round end; a missed strike exposes the boss.' },

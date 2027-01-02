@@ -116,7 +116,7 @@ test('a contributor who beats the target cannot reclaim their own stake (I-14)',
         p1: { name: 'Bounty Placer', character: { name: 'Bounty Placer' } },
         p2: { name: 'Bounty Target', character: { name: 'Bounty Target' } },
         status: 'done', winner: 'p1', rewardAuthority: 'world', joined: { p1: true, p2: true },
-        baseRewards: true, log: [], createdAt: now - 5_000, endedAt: now - 1_000,
+        baseRewards: true, log: [], createdAt: now - 5_000, endedAt: now,
     });
     const self = await call(PLACER, { action: 'claim', battleId: selfBattle });
     assert.equal(self.statusCode, 200, JSON.stringify(self.body));
@@ -151,7 +151,7 @@ async function seedHunterWin(battleId: string): Promise<void> {
         baseRewards: true,
         log: [],
         createdAt: now - 5_000,
-        endedAt: now - 1_000,
+        endedAt: now,
     });
 }
 
@@ -400,4 +400,132 @@ test('a shared-connection bounty is preserved but does not fail battle completio
     const board = await kv.get<{ bounties: Array<{ target: string; amount: number }> }>('pvp:bounties');
     assert.equal(board?.bounties[0]?.amount, 2_000, 'the bounty remains for another player');
     assert.equal((await feedOf('bounty_claimed')).length, 0, 'a voided payout emits no herald');
+});
+
+async function expiredContract() {
+    const { creditBountyPlacement, BOUNTY_EXPIRY_MS } = await import('./_bounty.js');
+    const deadline = Date.now() - 60_000;
+    const board = creditBountyPlacement({ bounties: [] }, {
+        placer: PLACER, ownerId: '11111111-1111-4111-8111-111111111111', amount: 2_000, target: 'Bounty Target',
+    }, deadline - BOUNTY_EXPIRY_MS)!;
+    await kv.set('pvp:bounties', board);
+    return { board, deadline, hunterId: contractHunterIdFor('Bounty Target', board.bounties[0]) };
+}
+
+test('a contract waiting for the refund sweep no longer sends a hunter', async () => {
+    const { hunterId } = await expiredContract();
+    const result = await call(TARGET, { action: 'ai-hunter-start', hunterId });
+    assert.deepEqual(result.body, { ok: false, reason: 'no-bounty' });
+});
+
+test('a hunter fight cannot open at the exact expiry of its contract', async () => {
+    const { hunterId, deadline } = await expiredContract();
+    const { buildWorldAiFightSpec } = await import('../missions/_world-ai-fight.js');
+    const start = (now: number) => buildWorldAiFightSpec({
+        playerName: TARGET, now, request: { kind: 'bounty-hunter', sourceId: hunterId, sector: 25 },
+        save: { currentSector: 25, character: { name: 'Bounty Target', level: 20 } },
+    });
+    assert.equal((await start(deadline - 1)).context.sourceId, hunterId);
+    await assert.rejects(start(deadline), /world-bounty-missing/);
+});
+
+for (const mode of ['duel', 'camp'] as const) {
+    test(`a ${mode} win cannot take a pool due back to its contributors before the next board read`, async () => {
+        const { board } = await expiredContract();
+        if (mode === 'duel') {
+            const battleId = 'pvp-late-contract-claim-123456';
+            await seedHunterWin(battleId);
+            const reply = await call(HUNTER, { action: 'claim', battleId });
+            assert.equal(reply.statusCode, 200);
+            assert.equal(reply.body?.amount, 0);
+        } else {
+            const { settleBountyForSessionlessKill } = await import('./_bounty-settle.js');
+            const result = await settleBountyForSessionlessKill({
+                attackerSlug: HUNTER, victimSlug: TARGET, victimName: 'Bounty Target', rewardEligible: true,
+            });
+            assert.equal(result.amount, 0);
+        }
+        assert.deepEqual(await kv.get('pvp:bounties'), board);
+        assert.equal((await kv.get<{ character: { ryo: number } }>(`save:${HUNTER}`))?.character.ryo, 100);
+    });
+}
+
+test('a recent win cannot collect a bounty that was first posted after the duel', async () => {
+    const battleId = 'pvp-recent-contract-claim-123456';
+    await seedHunterWin(battleId);
+    const session = await kv.get<Record<string, unknown>>(`pvp:${battleId}`);
+    await kv.set(`pvp:${battleId}`, { ...session, createdAt: Date.now() - 30_000, endedAt: Date.now() - 20_000 });
+    const placed = await call(PLACER, { action: 'place', target: 'Bounty Target', amount: 2_000 });
+    assert.equal(placed.statusCode, 200);
+    const board = await kv.get('pvp:bounties');
+    const claim = await call(HUNTER, { action: 'claim', battleId });
+    assert.equal(claim.statusCode, 200);
+    assert.equal(claim.body?.amount, 0);
+    assert.deepEqual(await kv.get('pvp:bounties'), board);
+});
+
+test('the board and new stake receipts hide heads whose refund is still pending', async t => {
+    const { board } = await expiredContract();
+    const { EXPIRY_REFUNDS_KEY } = await import('./_bounty-expiry.js');
+    const write = kv.hset.bind(kv);
+    let blocked = 0;
+    t.mock.method(kv, 'hset', async (...args: Parameters<typeof kv.hset>) => {
+        if (args[0] === EXPIRY_REFUNDS_KEY) {
+            blocked++;
+            throw new Error('refund journal unavailable');
+        }
+        return write(...args);
+    });
+    const listed = await call(HUNTER, {}, 'GET');
+    assert.equal(listed.statusCode, 200);
+    assert.deepEqual(listed.body?.bounties, []);
+    assert.deepEqual(await kv.get('pvp:bounties'), board);
+    const rejected = await call(PLACER, { action: 'place', target: 'Bounty Target', amount: 2_000 });
+    assert.equal(rejected.statusCode, 400);
+    assert.equal((await kv.get<{ character: { ryo: number } }>(`save:${PLACER}`))?.character.ryo, 50_000);
+
+    const placed = await call(PLACER, { action: 'place', target: 'Bounty Hunter', amount: 2_000 });
+    assert.equal(placed.statusCode, 200);
+    assert.ok(blocked > 0);
+    assert.deepEqual((placed.body?.bounties as { target: string }[]).map(head => head.target), ['Bounty Hunter']);
+});
+
+test('a pre-deadline reservation remains payable once after the contract expires', async () => {
+    const { board, deadline } = await expiredContract();
+    const { reserveBountyClaim } = await import('./_bounty.js');
+    const { duelBountyClaimId } = await import('./_bounty-claim.js');
+    const battleId = 'pvp-on-time-reservation-123456';
+    const at = deadline - 1;
+    await seedHunterWin(battleId);
+    const session = await kv.get<Record<string, unknown>>(`pvp:${battleId}`);
+    await kv.set(`pvp:${battleId}`, { ...session, createdAt: at - 10_000, endedAt: at });
+    const reserved = reserveBountyClaim(board, 'Bounty Target', { id: duelBountyClaimId(battleId), winner: HUNTER, at, battleId });
+    assert.equal(reserved.ok, true);
+    await kv.set('pvp:bounties', reserved.board);
+    for (let i = 0; i < 2; i++) {
+        const reply = await call(HUNTER, { action: 'claim', battleId });
+        assert.equal(reply.statusCode, 200);
+        assert.equal(reply.body?.amount, 2_000);
+        assert.equal((await kv.get<{ character: { ryo: number } }>(`save:${HUNTER}`))?.character.ryo, 2_100);
+    }
+});
+
+test('a recent duel cannot take a pool increased after the win', async () => {
+    const battleId = 'pvp-recent-top-up-claim-123456';
+    const at = Date.now() - 20_000;
+    const { creditBountyPlacement } = await import('./_bounty.js');
+    const before = creditBountyPlacement({ bounties: [] }, {
+        placer: PLACER, amount: 2_000, target: 'Bounty Target',
+    }, at - 15_000)!;
+    await kv.set('pvp:bounties', before);
+    await seedHunterWin(battleId);
+    const session = await kv.get<Record<string, unknown>>(`pvp:${battleId}`);
+    await kv.set(`pvp:${battleId}`, { ...session, createdAt: at - 10_000, endedAt: at });
+    const topUp = await call(PLACER, { action: 'place', target: 'Bounty Target', amount: 3_000 });
+    assert.equal(topUp.statusCode, 200);
+    const claim = await call(HUNTER, { action: 'claim', battleId });
+    assert.equal(claim.statusCode, 200);
+    assert.equal(claim.body?.amount, 0);
+    assert.equal((await kv.get<{ bounties: { amount: number }[] }>('pvp:bounties'))?.bounties[0]?.amount, 5_000);
+    assert.equal((await kv.get<{ character: { ryo: number } }>(`save:${HUNTER}`))?.character.ryo, 100);
 });

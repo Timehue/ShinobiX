@@ -125,7 +125,7 @@ async function seedWin(battleId: string, winnerDisplay: string): Promise<void> {
         baseRewards: true,
         log: [],
         createdAt: now - 5_000,
-        endedAt: now - 1_000,
+        endedAt: now,
     });
 }
 
@@ -144,10 +144,40 @@ describe('bounty placement is retry-safe (#179)', () => {
         const retry = await postBounty(2_000, 'bounty-place-retry-0001');
         assert.equal(retry.statusCode, 200, JSON.stringify(retry.body));
         assert.equal(retry.body?.replayed, true);
+        for (const receipt of [first, retry]) {
+            assert.equal(receipt.body?.requestId, 'bounty-place-retry-0001');
+            assert.equal(receipt.body?.playerName, PLACER);
+            assert.equal(receipt.body?.stake, 2_000);
+        }
         assert.equal(await ryo(PLACER), 47_700, 'one charge (stake + the 15% posting fee)');
         assert.equal(await pool(), 2_000, 'one escrow');
         const posts = ((await kv.get<Array<{ type: string }>>('game:announcements')) ?? []).filter((a) => a.type === 'bounty_placed');
         assert.equal(posts.length, 1, 'the herald posts the placement once');
+    });
+
+    test('a truncated successful response retries the same placement through the client', async t => {
+        const { placeBounty, hasPendingBountyPlacement } = await import('../../shinobij.client/src/lib/pvp-bounty.js');
+        const calls: string[] = [];
+        t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+            const body = JSON.parse(String(init.body));
+            calls.push(body.requestId);
+            const out = await callAs(PLACER, body.playerName, body);
+            assert.equal(out.statusCode, 200, JSON.stringify(out.body));
+            return calls.length === 1 ? new Response('{') : Response.json(out.body);
+        });
+        const args = ['Retry Placer', 'Retry Target', 2000] as const;
+        assert.equal((await placeBounty(...args)).ok, false);
+        assert.equal(await ryo(PLACER), 47_700);
+        assert.equal(hasPendingBountyPlacement(...args), true);
+        const confirmed = await placeBounty(...args);
+        assert.ok(confirmed.ok);
+        assert.equal(calls.length, 2);
+        assert.equal(calls[1], calls[0]);
+        assert.equal(hasPendingBountyPlacement(...args), false);
+        assert.equal(confirmed.balances.ryo, 47_700);
+        assert.equal(confirmed._saveVersion, (await kv.get<{ _saveVersion: number }>(`save:${PLACER}`))?._saveVersion);
+        assert.equal(await pool(), 2_000);
+        assert.equal(await ryo(PLACER), 47_700);
     });
 
     test('concurrent duplicates escrow once', async () => {

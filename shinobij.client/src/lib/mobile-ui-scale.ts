@@ -132,7 +132,7 @@ const HISTORY_RESTORE_WINDOW_MS = 2_000;
 /**
  * Chrome restores a page's saved zoom from history just after `load` (seen as
  * a 0.85 -> 1.0 jump at readyState "complete" on reload). At 1.0 the 458px
- * phone layout overflows the screen and taps land on the wrong control. A
+ * phone layout overflows the screen and taps land on the wrong control.
  * Changing maximum-scale alone does not make Chrome recompute its restored
  * zoom. Briefly change initial-scale too, then restore the base after a paint.
  * Release the temporary cap after another paint so pinch-zoom keeps working.
@@ -188,7 +188,21 @@ export function installMobileUiScale(): void {
     // settles on the same content instead of looping.
     window.addEventListener("resize", apply, { passive: true });
     if (document.readyState === "complete") guardHistoryZoomRestore();
-    else window.addEventListener("load", guardHistoryZoomRestore, { once: true });
+    else {
+        // Menus can already accept taps while art holds the load event open.
+        // Correct Chrome's restored 1.0 zoom during this gap, leaving other
+        // zoom levels and full-scale combat screens alone.
+        const viewport = window.visualViewport;
+        const restoreEarly = () => {
+            if (viewport && Math.abs(viewport.scale - 1) < 0.02) snapToBaseScale();
+        };
+        viewport?.addEventListener("resize", restoreEarly);
+        restoreEarly();
+        window.addEventListener("load", () => {
+            viewport?.removeEventListener("resize", restoreEarly);
+            guardHistoryZoomRestore();
+        }, { once: true });
+    }
     window.addEventListener("pageshow", (event) => { if (event.persisted) guardHistoryZoomRestore(); });
     try { window.matchMedia("(pointer: coarse)").addEventListener("change", apply); } catch { /* old Safari */ }
 }

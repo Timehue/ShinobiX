@@ -11,12 +11,18 @@ import {
     clearPartyMemberIndices,
     listRegisteredPartyIds,
     loadParty,
+    PARTY_ID,
+    pagePartyIds,
     partyKey,
     registerPartyRecord,
     saveParty,
 } from '../clan-boss/_party.js';
 
+import { CLAN_BOSS_PARTY_STALE_MS } from '../../shared/clan-boss-operation.js';
+
 const RECOVERY_REASONS = new Set(['session-missing', 'stuck-starting', 'operator-request']);
+
+const LEGACY_CURSOR = 'legacy:';
 
 function ageBucket(ms: number): string {
     if (ms < 60_000) return 'under-1m';
@@ -27,24 +33,19 @@ function ageBucket(ms: number): string {
 
 async function operationSnapshot(input: { cursor?: string | null; limit?: number } = {}) {
     const now = Date.now();
-    let registry = await listRegisteredPartyIds({ cursor: input.cursor, limit: input.limit ?? 100 });
+    const limit = Math.max(1, Math.min(500, Math.floor(Number(input.limit) || 100)));
+    const cursor = input.cursor ?? null;
+    const continuingLegacy = cursor && cursor.startsWith(LEGACY_CURSOR);
+    let registry = continuingLegacy ? null : await listRegisteredPartyIds({ cursor, limit });
     let legacyFallback = false;
-    if (registry.total === 0) {
-        // Rolling-deploy bridge for parties minted before the registry existed.
-        // Register the bounded legacy page as it is observed; subsequent pages
-        // and requests use the durable cursor contract below.
+    if (!registry || registry.total === 0) {
+        // Register only the observed page. Its writes make the index nonempty,
+        // so keep reading the original source until this traversal finishes.
         const keys = await kv.keys('clan-boss:party:cbp-*');
-        const ids = keys.map((key) => key.slice('clan-boss:party:'.length)).sort();
-        const limit = Math.max(1, Math.min(500, Math.floor(Number(input.limit) || 100)));
-        const start = input.cursor ? ids.findIndex((id) => id > input.cursor!) : 0;
-        const offset = start < 0 ? ids.length : start;
-        const pageIds = ids.slice(offset, offset + limit);
-        registry = {
-            ids: pageIds,
-            total: ids.length,
-            cursor: input.cursor ?? null,
-            nextCursor: offset + pageIds.length < ids.length ? pageIds.at(-1) ?? null : null,
-        };
+        const ids = keys.map((key) => key.slice(partyKey('').length)).filter((id) => PARTY_ID.test(id));
+        const after = continuingLegacy ? cursor.slice(LEGACY_CURSOR.length) : cursor;
+        const page = pagePartyIds(ids, after, limit);
+        registry = { ...page, cursor, nextCursor: page.nextCursor ? LEGACY_CURSOR + page.nextCursor : null };
         legacyFallback = true;
     }
     const parties = (await Promise.all(registry.ids.map((id) => loadParty(id))))
@@ -63,7 +64,7 @@ async function operationSnapshot(input: { cursor?: string | null; limit?: number
             ageBucket: ageBucket(now - party.updatedAt),
             hasRunId: !!party.runId,
             missingSession: party.status === 'active' && !!party.runId && !session,
-            staleMembers: party.members.filter((member) => now - member.lastSeenAt > 45_000).length,
+            staleMembers: party.members.filter((member) => now - member.lastSeenAt > CLAN_BOSS_PARTY_STALE_MS).length,
         };
     }));
     const byStatus: Record<string, number> = {};
@@ -83,7 +84,7 @@ async function operationSnapshot(input: { cursor?: string | null; limit?: number
         page: {
             cursor: registry.cursor,
             nextCursor: registry.nextCursor,
-            limit: Math.max(1, Math.min(500, Math.floor(Number(input.limit) || 100))),
+            limit,
             returned: rows.length,
             registryTotal: registry.total,
             legacyFallback,
@@ -109,10 +110,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({ ok: true, objective: state });
         }
         if (req.method === 'GET') {
-            const cursor = typeof req.query.cursor === 'string' && /^cbp-[a-f0-9]{32}$/i.test(req.query.cursor)
-                ? req.query.cursor
-                : null;
-            const limit = Math.max(1, Math.min(500, Math.floor(Number(req.query.limit) || 100)));
+            const raw = typeof req.query.cursor === 'string' ? req.query.cursor : '';
+            const cursor = PARTY_ID.test(raw.startsWith(LEGACY_CURSOR) ? raw.slice(LEGACY_CURSOR.length) : raw) ? raw : null;
+            const limit = Number(req.query.limit);
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ ok: true, ...(await operationSnapshot({ cursor, limit })) });
         }
@@ -128,7 +128,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             if (!(await kv.get(clanRecordKey(clan)))) return res.status(404).json({ error: 'Clan not found.' });
             const { resetClanObjectiveRun } = await import('../clan/_objective-finale.js');
-            const reset = await resetClanObjectiveRun(clan);
+            const reset = await resetClanObjectiveRun(clan, Date.now(), {
+                expectedRunId: body.expectedRunId, expectedStatus: body.expectedStatus, expectedFight: body.expectedFight,
+            });
             await recordAudit({
                 domain: 'combat', actor: 'admin', action: 'clan-objective.reset',
                 entityType: 'clan', entityId: clanBareSlug(clan), before: reset.before, after: reset.after, reason,

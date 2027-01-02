@@ -1,3 +1,4 @@
+import { rankFromLevel } from '../_xp-engine.js';
 import { RANKED_MIN_LEVEL } from '../../shared/ranked-eligibility.js';
 import { PET_EXPEDITION_ROUTES, type PetExpeditionType } from '../../shared/pet-expedition-contract.js';
 
@@ -171,17 +172,14 @@ function professionRank(character: Record<string, unknown> | null | undefined): 
     return Number.isFinite(n) && n > 0 ? n : 1;
 }
 
-function rankIndex(rank: string): number {
-    const normalized = rank.trim().toLowerCase();
-    const direct = RANK_ORDER.indexOf(normalized as (typeof RANK_ORDER)[number]);
-    if (direct >= 0) return direct;
-    if (normalized.includes('academy')) return 0;
-    if (normalized.includes('genin')) return 1;
-    if (normalized.includes('chunin')) return 2;
-    if (normalized.includes('jonin')) return 3;
-    if (normalized.includes('kage')) return 5;
-    if (normalized.includes('clan leader')) return 6;
-    return -1;
+function rankIndex(rank: unknown): number {
+    const label = cleanString(rank).toLowerCase();
+    // Older saves also used these titles. A title that merely mentions
+    // an office or a training rank does not confer that rank.
+    const normalized = label === 'academy' ? 'academy student'
+        : label === 'elite jonin' ? 'jonin'
+        : label === 'legendary kage' ? 'kage' : label;
+    return RANK_ORDER.indexOf(normalized as (typeof RANK_ORDER)[number]);
 }
 
 function hasPet(character: Record<string, unknown> | null | undefined): boolean {
@@ -254,11 +252,14 @@ export function canPlayerReceiveMission(
     if (eligibility.maxLevel !== undefined && level > eligibility.maxLevel) {
         return { ok: false, reason: 'level-too-high', playerLevel: level, requiredLevel: eligibility.maxLevel };
     }
-    if (eligibility.minRank) {
-        const have = rankIndex(cleanString(char.rankTitle));
+    if (eligibility.minRank !== undefined) {
         const need = rankIndex(eligibility.minRank);
-        if (need >= 0 && have < need) {
-            return { ok: false, reason: 'rank-too-low', playerLevel: level, requiredRank: eligibility.minRank };
+        if (need < 0) return { ok: false, reason: 'not-yet-unlocked', playerLevel: level };
+        // The story finale can replace the displayed title. Ordinary ranks
+        // still follow progression, while office requirements refer to titles.
+        const have = rankIndex(need <= RANK_ORDER.indexOf('special jonin') ? rankFromLevel(level) : char.rankTitle);
+        if (have < need) {
+            return { ok: false, reason: 'rank-too-low', playerLevel: level, requiredRank: cleanString(eligibility.minRank) };
         }
     }
     if (eligibility.requiredProfession && char.profession !== eligibility.requiredProfession) {
@@ -319,6 +320,7 @@ export function missionEligibilityFailureBody(result: MissionEligibilityResult) 
         error: 'mission_not_eligible',
         reason: result.reason ?? 'not-yet-unlocked',
         requiredLevel: result.requiredLevel,
+        requiredRank: result.requiredRank,
         playerLevel: result.playerLevel,
         requiredSystem: result.requiredSystem,
         requiredProfession: result.requiredProfession,
@@ -338,6 +340,9 @@ export function validateCreatorMissionEligibility(mission: MissionLike): Creator
     const eligibility = normalizeMissionEligibility(mission);
     const declaredLevel = cleanLevel(mission.levelReq) ?? cleanLevel(mission.min);
     const text = missionSearchText(mission);
+    if (eligibility.minRank !== undefined && rankIndex(eligibility.minRank) < 0) {
+        return { ok: false, reason: 'invalid-rank-requirement', eligibility };
+    }
     if (declaredLevel === undefined) {
         return { ok: false, reason: 'missing-level-requirement', eligibility };
     }
@@ -357,8 +362,8 @@ export function validateCreatorMissionEligibility(mission: MissionLike): Creator
         }
     }
     if (/\branked\b|rankedwins/.test(text)) {
-        if (declaredLevel < COMPETITIVE_PVP_LEVEL || !eligibility.requiresRankedUnlocked) {
-            return { ok: false, reason: 'missing-ranked-requirement', eligibility, requiredLevel: COMPETITIVE_PVP_LEVEL, requiredSystem: 'ranked' };
+        if (declaredLevel < RANKED_MIN_LEVEL || !eligibility.requiresRankedUnlocked) {
+            return { ok: false, reason: 'missing-ranked-requirement', eligibility, requiredLevel: RANKED_MIN_LEVEL, requiredSystem: 'ranked' };
         }
     }
     return { ok: true, eligibility };

@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import type { Character } from "../types/character.js";
 import type { Biome } from "../types/core.js";
 import { storyReckoningById, storyReckonings } from "../data/story-reckonings.js";
-import { storyReckoningEligible, visibleStoryReckonings, storyReckoningIntroEvent, storyReckoningPayoffEvent, storyReckoningForEventId, storySceneTraits, synthStoryReckoningWanderer } from "./story-reckonings.js";
+import { acceptStoryReckoning, reportStoryReckoning, turnInStoryReckoning, abandonStoryReckoning, storyReckoningEligible, visibleStoryReckonings, storyReckoningIntroEvent, storyReckoningPayoffEvent, storyReckoningForEventId, storySceneTraits, synthStoryReckoningWanderer } from "./story-reckonings.js";
+import { storyReckoningActionFailure, storyReckoningRecovered } from "./story-reckoning-feedback.js";
+import { eventItems } from "../data/event-items.js";
 import { defaultVnPortrait } from "./vn.js";
 import { storyFieldScenes } from "../data/story-field-scenes.js";
 import { STORY_FIELD_CONTENT_SCHEMA_VERSION, STORY_TOOK_THE_SEAT } from "./story-field-content-contract.js";
@@ -157,4 +159,80 @@ test("reckoning speakers do not introduce themselves with third-person staging",
             assert.ok(!page.dialogue[0]?.startsWith(`${surname} `), `${quest.id}/${page.title} stages ${surname} under their own portrait`);
         }
     }
+});
+
+test("reckoning actions require the player's versioned save and the requested stage", async t => {
+    const id = "story-reckoning-mira-marker", name = "SkyReader";
+    const active = { id, stage: "task" as const, baseline: 10, metric: "totalTilesExplored" as const, target: 12, dropItemId: "event-kesa-marker" };
+    const accepted = { ok: true, _saveVersion: 9, character: { name, activeStoryReckoning: active } };
+    let result: unknown = accepted, status = 200, sent: unknown;
+    t.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit) => {
+        sent = JSON.parse(String(options.body));
+        return Response.json(result, { status });
+    });
+    assert.equal((await acceptStoryReckoning(name, id)).ok, true);
+    for (result of [null, { ok: true }, { ...accepted, _saveVersion: undefined },
+        { ...accepted, character: { ...accepted.character, name: "OtherReader" } },
+        { ...accepted, character: { name, activeStoryReckoning: { ...active, id: "another-quest" } } },
+        { ...accepted, ok: false, character: { name: "OtherReader" } }]) {
+        const refused = await acceptStoryReckoning(name, id);
+        assert.equal(refused.ok, false);
+        assert.equal(refused.character, undefined);
+    }
+    result = accepted;
+    status = 503;
+    assert.equal((await acceptStoryReckoning(name, id)).ok, false);
+    status = 200;
+    assert.equal((await reportStoryReckoning(name, id)).ok, false);
+    assert.equal((await abandonStoryReckoning(name, active)).ok, false);
+    assert.deepEqual(sent, { action: "abandon", playerName: name, questId: id, stage: "task", baseline: 10 });
+    result = { ...accepted, character: { name, activeStoryReckoning: { ...active, stage: "return" } } };
+    assert.equal((await reportStoryReckoning(name, id)).ok, true);
+    const completed = { ...accepted, character: { name, activeStoryReckoning: null, ryo: 580, fateShards: 1, storyTraits: ["finished"], redeemedStoryReckonings: [{ questId: id }] } };
+    result = completed;
+    assert.equal((await abandonStoryReckoning(name, active)).ok, true);
+    assert.equal((await turnInStoryReckoning(name, id)).ok, false);
+    const paid = { ...completed, ryo: 480, totalRyo: 580, fateShards: 1, totalFateShards: 1, completionTrait: "finished" };
+    result = { ...paid, character: { ...completed.character, redeemedStoryReckonings: [{ questId: "unrelated" }] } };
+    assert.equal((await turnInStoryReckoning(name, id)).ok, false);
+    result = { ...paid, totalRyo: 581 };
+    assert.equal((await turnInStoryReckoning(name, id)).ok, false);
+    result = paid;
+    assert.equal((await turnInStoryReckoning(name, id)).ok, true);
+    result = { ...paid, character: { ...completed.character, activeStoryReckoning: active } };
+    assert.equal((await turnInStoryReckoning(name, id)).ok, false);
+    result = { ...paid, character: { ...completed.character, activeStoryReckoning: { ...active, id: "another-quest" } } };
+    assert.equal((await turnInStoryReckoning(name, id)).ok, true);
+});
+
+test("reckoning instructions identify the proof in the inventory and the correct outskirts", () => {
+    for (const arc of storyReckonings) {
+        const item = eventItems.find(entry => entry.id === arc.task.dropItemId);
+        assert.ok(item, arc.id);
+        const missing = storyReckoningActionFailure("no-item", arc, "turn-in");
+        assert.ok(missing.includes(item.name), missing);
+        assert.ok(missing.includes(arc.npcName));
+        assert.ok(!missing.includes(arc.task.targetName), missing);
+        for (const recovery of [false, true]) {
+            const message = storyReckoningRecovered(arc, recovery);
+            assert.ok(message.includes(item.name) && message.includes(arc.npcName), message);
+            assert.equal(message.includes(arc.village), !arc.crossVillage, message);
+            assert.ok(!message.includes(arc.task.targetName), message);
+        }
+        for (const reason of ["presence", "offline", "wrong-place", "traveling", "in-battle", "none"]) {
+            const message = storyReckoningActionFailure(reason, arc, "turn-in");
+            assert.ok(message.includes(arc.npcName), message);
+            assert.equal(message.includes(arc.village), !arc.crossVillage, message);
+            assert.match(message, /outskirts/i);
+        }
+    }
+});
+test("a reckoning refusal explains which action can be retried", () => {
+    const arc = storyReckonings[0]!;
+    assert.match(storyReckoningActionFailure("busy", arc, "accept"), /quest, rift or reckoning/);
+    assert.match(storyReckoningActionFailure("ineligible", arc, "accept"), /available/);
+    assert.match(storyReckoningActionFailure("incomplete", arc, "turn-in"), /field route or battle/);
+    assert.match(storyReckoningActionFailure("daily-cap", arc, "turn-in"), /midnight UTC/);
+    assert.match(storyReckoningActionFailure(undefined, arc, "accept"), /sealed/);
+    assert.match(storyReckoningActionFailure("unconfirmed", arc, "turn-in"), /turned in/);
 });

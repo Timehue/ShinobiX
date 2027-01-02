@@ -644,6 +644,8 @@ test("a cancel that loses the race to a live match changes nothing", async () =>
 test("a tournament round keeps its round-long wait", async () => {
   store.clear();
   installWaitingTable({ ageMs: 10 * 60_000, p1Deck: true, tournament: true });
+  store.set("game:tournaments:current", { id: "e1", mode: "card", status: "live", round: 1,
+    matches: [{ id: "b1", round: 1, status: "active", cardMatchId: MATCH_ID, endsAt: Date.now() + 60_000 }] });
   const poll = await call({ action: "state", matchId: MATCH_ID, playerName: "alpha" });
   assert.equal((poll.body as { session: { status: string } }).session.status, "awaiting-opponent");
   assert.equal((await call({ action: "cancel", matchId: MATCH_ID, playerName: "alpha" })).statusCode, 200);
@@ -654,4 +656,31 @@ test("Free-Play winner tracking has no external marker-before-write seam", () =>
   const source = readFileSync(resolve("api/card-clash/match.ts"), "utf8");
   assert.match(source, /persistTerminalAndRepair/);
   assert.doesNotMatch(source, /legacy:cc-tracked/);
+});
+
+test("rejoining an active duel leaves the sealed decks and the player's newer selection intact", async () => {
+  store.clear();
+  const opening = CHRONICLE_AI_DECKS.hard, newer = CHRONICLE_AI_DECKS.medium;
+  installPlayer("alpha", opening);
+  installPlayer("bravo", newer);
+  store.set(PAIR_KEY, { matchId: MATCH_ID, p1Name: "alpha", p2Name: "bravo", createdAt: Date.now() });
+  for (const playerName of ["alpha", "bravo"]) {
+    const result = await call({ action: "join", matchId: MATCH_ID, playerName });
+    assert.equal(result.statusCode, 200);
+  }
+  const saved = {
+    _saveVersion: 32,
+    character: { name: "alpha", tileCards: [...opening, ...newer], cardClashDeck: [...newer] },
+  };
+  store.set("save:alpha", clone(saved));
+  const initial = clone(store.get(SESSION_KEY));
+  for (const [action, deck] of [["join", opening], ["submit-deck", newer]] as const) {
+    const reply = await call({ action, matchId: MATCH_ID, playerName: "alpha", deck });
+    assert.equal(reply.statusCode, 200);
+    const session = (reply.body as { session: { viewerSide: string; p2: { hand?: string[] } } }).session;
+    assert.equal(session.viewerSide, "p1");
+    assert.equal(session.p2.hand, undefined);
+    assert.deepEqual(store.get("save:alpha"), saved);
+    assert.deepEqual(store.get(SESSION_KEY), initial);
+  }
 });

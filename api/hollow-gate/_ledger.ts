@@ -34,7 +34,7 @@ export function normalizeHollowGateLedger(run: Pick<HollowGateRunToken, 'rewardL
         currencies: { ...(stored?.currencies ?? run.serverCreditedCurrencies ?? {}) },
         items: { ...(stored?.items ?? {}) },
         sourceIds: Array.isArray(stored?.sourceIds)
-            ? stored.sourceIds.filter((id): id is string => typeof id === 'string').slice(-511)
+            ? stored.sourceIds.filter((id): id is string => typeof id === 'string').slice(-512)
             : [],
     };
 }

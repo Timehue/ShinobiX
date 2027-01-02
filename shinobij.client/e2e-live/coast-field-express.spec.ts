@@ -114,9 +114,10 @@ test('two players choose a route by signal and rejoin the very same fight from t
     try {
         const friends = await Promise.all([enter(leader, 'starter-one'), enter(guest, 'starter-two')]);
         await button(leader, 'Form a party').click();
-        const code = leader.locator('.coast-room-duty .hint strong').first();
-        await expect(code).toHaveText(/^[A-Z0-9]{8}$/);
-        await guest.locator('#coast-exp-join').fill(await code.innerText());
+        await leader.getByLabel('Invite a player').fill(friends[1]!.name);
+        await button(leader, 'Invite').click();
+        await expect(leader.locator('.coast-record-list li').nth(1)).toContainText(friends[1]!.name + ': invited');
+        await expect(guest.locator('.coast-room-duty')).toContainText(friends[0]!.name + ' invites you');
         await button(guest, 'Join').click();
         await button(guest, 'Ready').click();
         await expect(button(guest, 'Not ready')).toBeVisible();

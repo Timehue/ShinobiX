@@ -7,7 +7,7 @@
  * device a fresh token, so the player pressing the button stays signed in.
  */
 import { useState } from "react";
-import { setActiveToken } from "../authFetch";
+import { postAccountSetting } from "../lib/settings-account-request";
 
 export function SignOutOtherDevicesCard({ playerName }: { playerName: string }) {
     const [busy, setBusy] = useState(false);
@@ -18,16 +18,10 @@ export function SignOutOtherDevicesCard({ playerName }: { playerName: string }) 
         setBusy(true);
         setMsg(null);
         try {
-            const r = await fetch("/api/player-auth", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "logout-others", name: playerName }),
-            });
-            const data = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; token?: string };
-            if (r.ok && data.ok) {
-                if (data.token) setActiveToken(data.token);
+            const data = await postAccountSetting({ action: "logout-others", name: playerName });
+            if (data.ok) {
                 setMsg({ kind: "ok", text: "Every other device has been signed out." });
-            } else if (r.status === 429) {
+            } else if (data.status === 429) {
                 setMsg({ kind: "err", text: "Too many attempts. Wait a few minutes and try again." });
             } else {
                 setMsg({ kind: "err", text: data.error || "Could not sign out other devices." });

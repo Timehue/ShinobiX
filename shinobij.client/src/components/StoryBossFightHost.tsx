@@ -2,7 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Character } from "../types/character";
 import type { SavedBloodline, Jutsu, GameItem } from "../types/combat";
 import { lazyWithRetry, retryDynamicImport } from "../lib/lazyWithRetry";
-import type { StoryBossSettleResult } from "../lib/story-combat-api";
+import type { AdoptStorySettlement, StoryBossSettleResult } from "../lib/story-combat-api";
 import { onStoryBossFightRequest } from "../lib/story-fight-theme";
 import type { ActiveStoryFight } from "./StoryBossFightView";
 
@@ -61,7 +61,7 @@ export function StoryBossFightHost({
     savedBloodlines?: SavedBloodline[];
     creatorJutsus?: Jutsu[];
     creatorItems?: GameItem[];
-    onSettled: (result: StoryBossSettleResult) => void;
+    onSettled: AdoptStorySettlement;
     /**
      * Fires when a sealed fight opens and again when it closes.
      *

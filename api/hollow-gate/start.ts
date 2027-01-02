@@ -1,3 +1,4 @@
+import { foldItemCopies, spendStoredItems } from '../../shared/stacked-materials.js';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
@@ -174,19 +175,8 @@ async function readPublishedEventGate(requestedId: string): Promise<PublishedEve
 }
 
 export function consumeHollowGateKey(character: Record<string, unknown>): Record<string, unknown> | null {
-    const itemId = 'hollow-gate-key';
-    const stacks = Array.isArray(character.itemStacks) ? character.itemStacks as Array<Record<string, unknown>> : [];
-    let removed = false;
-    const nextStacks = stacks.map((stack) => {
-        if (removed || String(stack?.itemId ?? '') !== itemId || Number(stack?.count) <= 0) return stack;
-        removed = true;
-        return { ...stack, count: Math.max(0, Math.floor(Number(stack.count) || 0) - 1) };
-    }).filter((stack) => Number(stack?.count) > 0);
-    if (removed) return { ...character, itemStacks: nextStacks };
-    const inventory = Array.isArray(character.inventory) ? character.inventory as string[] : [];
-    const index = inventory.indexOf(itemId);
-    if (index < 0) return null;
-    return { ...character, inventory: inventory.filter((_, i) => i !== index) };
+    const removed = spendStoredItems(character, 'hollow-gate-key');
+    return removed ? { ...character, ...removed } : null;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -211,7 +201,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const preflightRecord = requestedVariantId.startsWith('rift-')
             ? await kv.get<Record<string, unknown>>(`save:${playerName}`)
             : null;
-        const sealedRift = requestedVariantId.startsWith('rift-')
+        const sealedRift = requestedVariantId.startsWith('rift-') && preflightRecord?.activeRiftQuestSeal !== null
             ? parseRiftQuestSeal(preflightRecord?.activeRiftQuestSeal)
                 ?? parseRiftQuestSeal(await kv.get(`rift-quest:${playerName}`))
             : null;
@@ -227,7 +217,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const mutation = await mutatePlayerSave(playerName, async ({ character, record }) => {
             let currentRiftSeal: RiftQuestSeal | null = null;
             if (requestedVariantId.startsWith('rift-')) {
-                currentRiftSeal = parseRiftQuestSeal(record.activeRiftQuestSeal)
+                currentRiftSeal = record.activeRiftQuestSeal === null ? null : parseRiftQuestSeal(record.activeRiftQuestSeal)
                     ?? parseRiftQuestSeal(await kv.get(`rift-quest:${playerName}`));
                 if (!riftDef || currentRiftSeal?.id !== requestedVariantId || currentRiftSeal.at !== sealedRift?.at) {
                     return { ok: false as const, status: 409, error: 'rift-quest-seal-mismatch' };
@@ -329,7 +319,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ? character.hollowGateAttunement as Record<string, unknown>
                 : {};
             const cap = DEFAULT_DAILY_RUN_CAP + Math.max(0, Math.min(1, Math.floor(Number(attunement['extra-dive']) || 0)));
-            const countKey = `hg-runs:${playerName}:${utcDateKey()}`;
+            // Keep the reservation and the save on one UTC day even if the
+            // write completes after midnight.
+            const entryDay = utcDateKey();
+            const countKey = `hg-runs:${playerName}:${entryDay}`;
             const ord = await withKvLock<number | null>(countKey, async () => {
                 const priorRuns = Math.max(0, Math.floor(Number(await kv.get<number>(countKey)) || 0));
                 if (!identity.admin && priorRuns >= cap) return null;
@@ -363,8 +356,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const entry = {} as Partial<Record<HgCurrencyKey, number>>;
             for (const k of HG_CLAWBACK_KEYS) entry[k] = Math.max(0, Math.floor(Number(character[k]) || 0));
             const offers = rollAugmentOffers(3);
+            // Seal the same count the browser will see after restoring loose loot.
+            const packed = foldItemCopies(afterKey, new Set(HOLLOW_GATE_LEDGER_ITEM_IDS));
             const entryItems = Object.fromEntries(
-                HOLLOW_GATE_LEDGER_ITEM_IDS.map((itemId) => [itemId, itemStackCount(character.itemStacks, itemId)]),
+                HOLLOW_GATE_LEDGER_ITEM_IDS.map((itemId) => [itemId, itemStackCount(packed.itemStacks, itemId)]),
             );
             const rewardLedger: HollowGateRewardLedger = { currencies: {}, items: {}, sourceIds: [] };
             const startKeys = Math.max(0, Math.min(2, Math.floor(Number(attunement['seasoned-delver']) || 0)));
@@ -377,7 +372,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 floorWidth: eventDef?.width ?? 31,
                 floorHeight: eventDef?.height ?? 21,
                 entryCurrencies: entry,
-                entryFragments: itemStackCount(character.itemStacks, HG_HIGH_VALUE_ITEM_ID),
+                entryFragments: itemStackCount(packed.itemStacks, HG_HIGH_VALUE_ITEM_ID),
                 entryItems,
                 rewardLedger,
                 keys: startKeys,
@@ -426,12 +421,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return {
                 ok: true as const,
                 character: {
-                    ...afterKey,
+                    ...packed,
                     // A first dive of the UTC day rolls the day for every counter
                     // keyed to lastDailyReset, not only this one (api/_daily-reset-stamp.ts).
-                    ...advanceLastDailyReset(afterKey, utcDateKey()),
+                    ...advanceLastDailyReset(afterKey, entryDay),
                     dailyHollowGateRuns: ord,
-                    lastDailyReset: utcDateKey(),
                     lastHollowGateStart: { requestId, token, at: Date.now() },
                     hollowGatePendingOperation: null,
                     // Persist enough private projection for an immediate reload

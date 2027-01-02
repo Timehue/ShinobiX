@@ -18,13 +18,17 @@ const ROLL_SPEND: Record<'weapon' | 'armor', Record<string, number>> = {
 
 type WeaponTag = { name: string; percent: number };
 
-async function setup(page: Page, options: { shards?: number; fail?: boolean; weaponTags?: WeaponTag[] } = {}) {
+async function setup(page: Page, options: { shards?: number; fail?: boolean; weaponTags?: WeaponTag[]; departure?: 'logout' | 'navigate' } = {}) {
     const requests: Record<string, unknown>[] = [];
     await page.route('**/api/**', async route => {
         if (new URL(route.request().url()).pathname === '/api/craft/named') {
             const body = route.request().postDataJSON();
             requests.push(body);
             if (options.fail) return route.fulfill({ status: 503, json: { error: 'The forge is unreachable.' } });
+            if (options.departure) {
+                await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')));
+                await expect(page.getByTestId('left-hub')).toBeVisible();
+            }
             // Hold long enough to inspect the rolling state, including keyboard dismissal.
             await new Promise(resolve => setTimeout(resolve, 450));
             const roll: NamedRoll = body.kind === 'weapon'
@@ -47,7 +51,8 @@ async function setup(page: Page, options: { shards?: number; fail?: boolean; wea
         }
         return route.fulfill({ json: { ok: true, bloodlines: [], images: {}, wars: [] } });
     });
-    await page.goto(`/e2e/fixtures/named-forge.html?shards=${options.shards ?? 200}`);
+    const departure = options.departure ? `&depart=${options.departure}` : '';
+    await page.goto(`/e2e/fixtures/named-forge.html?shards=${options.shards ?? 200}${departure}`);
     await expect(page.getByRole('dialog', { name: 'Crafter', exact: true })).toBeVisible();
     return requests;
 }
@@ -232,5 +237,23 @@ for (const [kind, tab, slot] of [['Weapon', 'Weapons', 'hand'], ['Armor', 'Armor
         expect(requests[0]).not.toHaveProperty('roll');
         await expect(page.locator('.nw-result')).toContainText('kept in your inventory');
         await expect(page.getByRole('button', { name: `Roll named ${kind.toLowerCase()}`, exact: true })).toBeDisabled();
+    });
+}
+
+for (const departure of ['logout', 'navigate'] as const) {
+    test(`a delayed weapon roll stays with its original session after ${departure}`, async ({ page }) => {
+        const orders = await setup(page, { departure });
+        await page.locator('.cf-tabs').getByRole('button', { name: 'Weapons', exact: true }).click();
+        await page.getByRole('button', { name: 'Roll named weapon', exact: true }).click();
+        await expect(page.getByTestId('left-hub')).toBeVisible();
+        // The API helper retires the pending id only after it has validated the receipt.
+        await expect.poll(() => page.evaluate(() =>
+            Object.keys(sessionStorage).some(key => key.includes('economy-intent:named-roll:')))).toBe(false);
+        const state = JSON.parse((await page.getByTestId('forge-state').textContent())!);
+        expect(orders).toHaveLength(1);
+        expect(state.character.fateShards).toBe(departure === 'logout' ? 200 : 0);
+        expect(state.saveVersion).toBe(departure === 'logout' ? 1 : 2);
+        expect(state.creatorItems).toHaveLength(departure === 'logout' ? 0 : 1);
+        if (departure === 'navigate') expect(state.character.inventory).toContain(state.creatorItems[0].id);
     });
 }

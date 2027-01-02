@@ -482,6 +482,9 @@ describe('progressive PvE tactical regressions', () => {
         assert.ok(hit, 'uses the real shield-damaging attack');
         assert.equal(hit.after.enemy.hp, hit.before.enemy.hp, 'post-shield damage is zero, so Siphon cannot heal');
         assert.equal(hit.after.player.hp, hit.before.player.hp);
+        const absorbed = hit.before.player.shield - hit.after.player.shield;
+        assert.ok(absorbed > 0);
+        assert.equal(turn.legacyTotals?.damageBlocked, absorbed, 'only the committed hit earns credit');
     });
 
     it('bounds highest-tier work deterministically even with a large legal kit', () => {
@@ -489,11 +492,12 @@ describe('progressive PvE tactical regressions', () => {
         const source = scenario({ level: 100, kit, distance: 3 });
         source.activeSide = 'enemy';
         const policy = enemyTurnPolicy(100);
+        const saved = structuredClone(source);
         const a = planStandardPveEnemyActionForTest(source, policy);
         const b = planStandardPveEnemyActionForTest(source, policy);
         assert.deepEqual(a, b);
         assert.ok(a.simulations <= policy.maxSimulations && a.simulations > 0);
-        assert.equal(source.events.length, 0, 'all previews are isolated');
+        assert.deepEqual(source, saved, 'previewing a full turn leaves the entire live session unchanged');
     });
 
     it('pairs a sealed catalog hand weapon with a 60-AP technique using shared cooldowns', () => {
@@ -510,6 +514,12 @@ describe('progressive PvE tactical regressions', () => {
         assert.ok(actions.some(event => event.action === 'weapon' && event.actionId === weapon.id));
         assert.ok(actions.some(event => event.actionId === 'heavy'));
         assert.equal(sum(actions.map(event => event.combat.actorSpend.ap)), 100);
+        assert.deepEqual(first.events.map(event => event.seq), first.events.map((_, i) => source.eventSeq + i + 1));
+        assert.equal(first.eventSeq, first.events.at(-1)?.seq);
+        for (const event of actions.filter(e => e.action === 'weapon' || e.action === 'jutsu')) {
+            assert.ok(event.log.length > 0);
+            assert.ok(event.after.player.hp < event.before.player.hp);
+        }
         assert.ok(first.player.hp < 8_000, 'real technique and weapon damage both reach HP');
         assert.equal(first.cooldowns.enemy[`weapon:${weapon.id}`], Number(weapon.weaponCooldown) - 1);
         const second = enemyTurn(first);
@@ -593,6 +603,46 @@ describe('progressive PvE tactical regressions', () => {
         legacy.enemy.character.equipment = { hand: weapon.id };
         legacy.enemy.character.pveWeaponPolicy = CATALOG_CHALLENGE_WEAPON_POLICY;
         assert.ok(enemyEvents(enemyTurn(legacy)).every(event => event.action !== 'weapon'));
+    });
+
+    it('keeps the first equally close legal hit when evaluating ground tiles', () => {
+        const kit = Array.from({ length: 5 }, (_, i) => jutsu(`ring-${i}`, 20, {
+            effectPower: 9, range: 6, target: 'EMPTY_GROUND', method: 'AOE_CIRCLE',
+        })).concat(FLICKER);
+        for (const blockedTiles of [[], [49]]) {
+            const source = scenario({ level: 100, kit, distance: 3, blockedTiles });
+            source.activeSide = 'enemy';
+            const snapshot = structuredClone(source);
+            const neighbors = hexNeighbors(source.player.pos)
+                .filter(tile => !blockedTiles.includes(tile) && tile !== source.enemy.pos && hexDistance(tile, source.enemy.pos) <= 6);
+            const decision = planStandardPveEnemyActionForTest(source, enemyTurnPolicy(100));
+            assert.deepEqual(decision.action, { type: 'jutsu', jutsuId: 'ring-0', tile: Math.min(...neighbors) });
+            assert.deepEqual(source, snapshot);
+        }
+    });
+
+    it('plans independent branches without spending inventory, shared cooldowns or damage budgets on the live fight', () => {
+        const kit = [jutsu('jab', 20), FLICKER, jutsu('seal', 40, { target: 'EMPTY_GROUND', method: 'AOE_CIRCLE' })];
+        const source = scenario({ level: 100, kit, distance: 2, enemy: { hp: 345 } });
+        source.activeSide = 'enemy';
+        source.difficultyGuard = { enemyLevel: 100, playerHpTurnStart: source.player.hp, dealtThisTurn: 0 };
+        source.enemy.statuses.push({ name: 'Increase Damage Given', kind: 'positive', percent: 10, rounds: 2 });
+        const pill = { id: 'item-attack-pill', name: 'Attack Pill', slot: 'item', apCost: 25 };
+        Object.assign(source.enemy.character, {
+            pvpPeerAi: true, equipment: { item1: pill.id }, inventory: [pill.id], pvpItems: [pill],
+        });
+        const before = structuredClone(source);
+        function freeze(value: unknown): void {
+            if (!value || typeof value !== 'object' || Object.isFrozen(value)) return;
+            Object.freeze(value);
+            for (const child of Object.values(value)) freeze(child);
+        }
+        freeze(source);
+        const policy = enemyTurnPolicy(100);
+        const planned = planStandardPveEnemyActionForTest(source, policy);
+        assert.ok(planned.simulations > 4);
+        assert.deepEqual(planStandardPveEnemyActionForTest(source, policy), planned);
+        assert.deepEqual(source, before);
     });
 
     it('keeps worst-case decision latency bounded with a full history attached', (t) => {

@@ -46,3 +46,21 @@ test("epilogue loader rejects malformed optional gates and empty scenes", async 
         await assert.rejects(loader.load("Stormveil Village"), /validation/);
     }
 });
+
+test("empty endings and empty dialogue cannot poison the content cache", async () => {
+    for (const broken of [
+        [],
+        [{ ...epilogue[0], lane: " " }],
+        [{ ...epilogue[0], pages: [{ ...epilogue[0].pages[0], dialogue: [] }] }],
+        [{ ...epilogue[0], pages: [{ ...epilogue[0].pages[0], dialogue: ["   "] }] }],
+    ]) {
+        let reads = 0;
+        const loader = createStoryEpilogueLoader({
+            urlFor: () => "/epilogue.json", attempts: 1, retryDelayMs: 0,
+            fetchContent: async () => ({ ok: true, status: 200, json: async () => ++reads === 1 ? broken : epilogue }),
+        });
+        await assert.rejects(loader.load("Stormveil Village"), /validation/);
+        assert.deepEqual(await loader.load("Stormveil Village"), epilogue);
+        assert.equal(reads, 2);
+    }
+});

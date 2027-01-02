@@ -216,3 +216,87 @@ test('the recovery actions remain reachable in short landscape', async ({ page }
     await expect(dialog.getByRole('button', { name: 'Log out anyway' })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: testInfo.outputPath('logout-save-landscape.png') });
 });
+
+test('an invitation arriving during logout stays out of the next session', async ({ page }) => {
+    test.setTimeout(90_000);
+    const runtime = await installUiAuditRuntime(page, completedContractSave());
+    await expectUiAuditBoot(page, runtime, 'village');
+
+    // Wait for a normal poll before signing out. Hold the final save until
+    // the retiring account sees the invitation in the still-mounted shell.
+    let pollReady!: () => void, sendPoll!: () => void, releaseSave!: () => void;
+    const polling = new Promise<void>(resolve => { pollReady = resolve; });
+    const deliver = new Promise<void>(resolve => { sendPoll = resolve; });
+    const saved = new Promise<void>(resolve => { releaseSave = resolve; });
+    let source = 'OldRival';
+    await page.route('**/api/player/heartbeat', async route => {
+        const fromName = source;
+        pollReady();
+        await deliver;
+        await route.fulfill({ json: {
+            sector: 0, tile: 78, sectorMates: [], pendingChallenges: [{
+                id: 'spar-' + fromName, fromName, toName: 'AuditNinja', mode: 'standard', createdAt: Date.now(),
+                challenger: { name: fromName, level: 2, village: 'Stormveil Village' },
+            }],
+        } });
+    });
+    const incoming = page.getByRole('alertdialog', { name: 'Incoming challenge' });
+    try {
+        await polling;
+        await page.route('**/api/save/auditninja', async route => {
+            if (route.request().method() === 'POST') { sendPoll(); await saved; }
+            await route.fallback();
+        });
+        await logout(page);
+        await expect(incoming).toContainText('OldRival');
+    } finally {
+        sendPoll();
+        releaseSave();
+    }
+    await expect(page.getByTestId('start-create')).toBeVisible();
+    source = 'NewRival';
+    await openLandingLogin(page);
+    await page.getByRole('button', { name: 'Use a name and password' }).click();
+    await page.getByLabel('Name').fill('AuditNinja');
+    await page.getByPlaceholder('Enter your password').fill('fixture-password');
+    await page.getByRole('button', { name: 'Enter village' }).click();
+    await expect(incoming).toContainText('NewRival');
+    await expect(incoming).not.toContainText('OldRival');
+});
+
+test('Later defers an official duel and an unconfirmed spar decline can be tried again', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, completedContractSave());
+    const calls: string[] = [];
+    let declines = 0;
+    const challenge = (id: string, fromName: string) => ({
+        id, fromName, toName: 'AuditNinja', mode: 'standard', createdAt: Date.now(),
+        challenger: { name: fromName, level: 20, village: 'Stormveil Village' },
+    });
+    await page.route('**/api/player/heartbeat', route => route.fulfill({ json: {
+        sector: 0, tile: 78, sectorMates: [], pendingChallenges: [
+            { ...challenge('seat-1', 'SeatKeeper'), kageChallengeId: 'duel-1', kageVillage: 'Stormveil Village' },
+            challenge('spar-2', 'Reed'),
+        ],
+    } }));
+    await page.route('**/api/player/challenge', route => {
+        const request = route.request(), body = request.postDataJSON();
+        calls.push(request.method() + ' ' + (body.challengeId ?? body.challenge?.id));
+        if (request.method() === 'DELETE') return route.fulfill({ json: { ok: true } });
+        if (++declines === 1) return route.fulfill({ status: 503, json: { error: 'Offline' } });
+        return route.fulfill({ json: { ok: true } });
+    });
+    await expectUiAuditBoot(page, runtime, 'village');
+    const inbox = page.getByRole('alertdialog', { name: 'Incoming challenge' });
+    await expect(inbox).toContainText('SeatKeeper');
+    await inbox.getByRole('button', { name: 'Later' }).click();
+    await expect(inbox).toContainText('Reed');
+    await expect.poll(() => calls).toEqual(['DELETE seat-1']);
+    const decline = inbox.getByRole('button', { name: 'Decline' });
+    await decline.click();
+    const paused = page.getByRole('alertdialog', { name: 'Decline unconfirmed' });
+    await paused.getByRole('button', { name: 'Keep invitation' }).click();
+    await expect(inbox).toContainText('Reed');
+    await decline.click();
+    await expect(inbox).toHaveCount(0);
+    expect(calls).toEqual(['DELETE seat-1', 'POST spar-2', 'POST spar-2']);
+});

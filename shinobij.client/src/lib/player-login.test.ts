@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FORGOT_PASSWORD_HINT, saveLoadFailure, verifyPlayerCredentials } from "./player-login";
+import { FORGOT_PASSWORD_HINT, releaseIncompleteRegistration, saveLoadFailure, verifyPlayerCredentials } from "./player-login";
 
 // A save pull can fail three ways and they need three different answers. The
 // bug this pins: 401 (the session token expired) was falling into the same
@@ -50,4 +50,49 @@ test("maintenance is named after one retry instead of blaming the connection", a
     const { verdict, calls } = await verifyAgainst(503, { ok: false, code: "maintenance_mode", error });
     assert.equal(calls, 2);
     assert.deepEqual(verdict, { status: "rejected", message: error });
+});
+
+test("malformed successful replies never become credentials or wrong-password advice", async () => {
+    for (const body of [null, {}, { ok: "yes" }, { ok: true, name: [] }, { ok: true, token: " " },
+        { ok: true, token: {} }, { ok: true, name: "" }, { ok: true, error: "refused" }]) {
+        const { verdict } = await verifyAgainst(200, body);
+        assert.equal(verdict.status, "rejected");
+        if (verdict.status === "rejected") assert.notEqual(verdict.message, FORGOT_PASSWORD_HINT);
+    }
+    const renamed = await verifyAgainst(200, { ok: true, token: "token", name: "oldname" });
+    assert.deepEqual(renamed.verdict, { status: "ok", name: "oldname", token: "token" });
+    const local = await verifyAgainst(200, { ok: true, name: "kaze" });
+    assert.equal(local.verdict.status, "ok");
+});
+
+test("only a confirmed release makes an incomplete registration reusable", async t => {
+    let response: Response | null = null;
+    t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+        assert.equal(url, "/api/player-auth");
+        assert.ok(init.signal instanceof AbortSignal);
+        assert.deepEqual(JSON.parse(String(init.body)), { action: "delete", name: "rain" });
+        if (!response) throw new Error("offline");
+        return response;
+    });
+    for (response of [null, Response.json({ ok: true }, { status: 409 }), Response.json({}),
+        Response.json({ ok: false }), new Response("unavailable"), Response.json({ ok: true, error: "busy" })]) {
+        assert.equal(await releaseIncompleteRegistration("Rain"), false);
+    }
+    response = Response.json({ ok: true });
+    assert.equal(await releaseIncompleteRegistration("Rain"), true);
+});
+
+
+test("password sign-in accepts a verified reply with no issued session token", async () => {
+    for (const body of [{ ok: true }, { ok: true, token: null }]) {
+        const { verdict } = await verifyAgainst(200, body);
+        assert.deepEqual(verdict, { status: "ok", token: undefined });
+    }
+    const passwordless = await verifyAgainst(200, { ok: false, passwordless: true, google: true });
+    assert.equal(passwordless.verdict.status, "passwordless");
+    const badPassword = await verifyAgainst(200, { ok: false, token: null });
+    assert.deepEqual(badPassword.verdict, { status: "rejected", message: FORGOT_PASSWORD_HINT });
+    const limited = await verifyAgainst(429, { ok: false });
+    assert.equal(limited.verdict.status, "rejected");
+    if (limited.verdict.status === "rejected") assert.notEqual(limited.verdict.message, FORGOT_PASSWORD_HINT);
 });

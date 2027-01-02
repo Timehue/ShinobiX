@@ -373,6 +373,40 @@ export function createSoloPveSession(params: CreateSoloPveSessionParams): SoloPv
     return session;
 }
 
+/** Publish one action or a fatal duel charge with the same retry and settlement evidence. */
+export function recordSoloPveStep(
+    before: Pick<SoloPveSession, 'version' | 'recentMoveTokens'>,
+    after: SoloPveSession,
+    moveToken: string,
+    actionAt: number,
+): SoloPveSession {
+    const version = before.version + 1;
+    const terminalEvidence = after.status === 'done' && after.winner && after.outcome
+        ? {
+            finishedAt: actionAt,
+            finalMoveToken: moveToken,
+            finalVersion: version,
+            finalEventSeq: after.eventSeq,
+            winner: after.winner,
+            outcome: after.outcome,
+            ...(after.terminalReason ? { reason: after.terminalReason } : {}),
+            itemsUsed: { ...after.itemsUsed },
+            ...(after.companionUsage ? { companionUsage: { ...after.companionUsage } } : {}),
+            settlementState: after.settlementState,
+        }
+        : after.terminalEvidence;
+    return {
+        ...after,
+        version,
+        recentMoveTokens: [...before.recentMoveTokens, moveToken].slice(-SOLO_PVE_MOVE_TOKEN_HISTORY),
+        lastActionAt: actionAt,
+        expiresAt: actionAt + (after.status === 'done'
+            ? SOLO_PVE_TERMINAL_TTL_SECONDS
+            : soloPveActiveTtlSeconds(after)) * 1000,
+        ...(terminalEvidence ? { terminalEvidence } : {}),
+    };
+}
+
 /** Wire projection only: never alter a stored predecessor used by compare-set. */
 export function soloPveSessionForResponse(session: SoloPveSession): SoloPveSession {
     const limit = session.status === 'active' ? hollowGateShinobiRoundLimit(session) : undefined;

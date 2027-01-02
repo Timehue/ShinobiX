@@ -558,7 +558,7 @@ test('status interactions: fire thaws, frost smothers', () => {
     assert.deepEqual(victim.statuses.map((s) => s.kind), ['freeze'], 'freeze smothered the burn');
 });
 
-test('the turn-cap judge decides a standing fight on the reference model ladder', () => {
+test('the turn-cap judge compares survivors first', () => {
     const session = makeSession(
         [makePet('a', { hp: 4000 }), makePet('a2', { hp: 4000 })],
         [makePet('b', { hp: 4000 }), makePet('b2', { hp: 4000 })],
@@ -576,6 +576,33 @@ test('the turn-cap judge decides a standing fight on the reference model ladder'
     const end = events.find((e): e is Extract<ShowdownEvent, { t: 'end' }> => e.t === 'end');
     assert.equal(end?.byJudge, true);
     assert.equal(end?.judgeReason, 'pets');
+});
+
+test('judges compare HP and stamina percentages before drawing lots, independent of Speed', () => {
+    const judge = (seed: number, by: 'hp' | 'stamina' | 'tie') => {
+        const session = makeSession([makePet('a')], [makePet('b')], seed);
+        session.round = SHOWDOWN_TURN_CAP - 1;
+        const player = session.player[0], enemy = session.enemy[0];
+        Object.assign(player, { hp: 960, maxHp: 1200, stamina: 70, maxStamina: 100, speed: 1 });
+        Object.assign(enemy, { hp: by === 'hp' ? 1400 : 960, maxHp: by === 'hp' ? 2800 : 1200,
+            stamina: by === 'stamina' ? 120 : 70, maxStamina: by === 'stamina' ? 400 : 100, speed: 300 });
+        const events = resolveShowdownRound(session, [{ kind: 'guard', petId: 'a' }], [{ kind: 'guard', petId: 'b' }]);
+        const end = events.find((e): e is Extract<ShowdownEvent, { t: 'end' }> => e.t === 'end');
+        assert.ok(end?.byJudge);
+        assert.equal(end.judgeReason, by === 'tie' ? 'speed' : by);
+        if (by === 'hp') assert.ok(player.hp < enemy.hp && player.hp / player.maxHp > enemy.hp / enemy.maxHp);
+        if (by === 'stamina') assert.ok(player.stamina < enemy.stamina && player.stamina / player.maxStamina > enemy.stamina / enemy.maxStamina);
+        return end.outcome;
+    };
+    assert.equal(judge(33, 'hp'), 'win');
+    assert.equal(judge(33, 'stamina'), 'win');
+    const draws = new Set<string>();
+    for (let seed = 1; seed < 32; seed++) {
+        const first = judge(seed, 'tie');
+        assert.equal(judge(seed, 'tie'), first, 'a replay keeps the result');
+        draws.add(first);
+    }
+    assert.deepEqual([...draws].sort(), ['loss', 'win']);
 });
 
 test('the state view carries NO turn-order projection (owner ruling)', () => {

@@ -86,6 +86,8 @@ test("a contradictory report remains explicit while the next independent report 
     const first = { kind: "interlude" as const, eventId: "story-interlude-stormveil-village-20", trait: "sv20-asked-the-price" };
     const second = { kind: "road" as const, eventId: "story-road-34", trait: "rd34-listened" };
     const queued = queueStoryReport(queueStoryReport(character(), first), second);
+    assert.equal(nextPendingStoryReport(queued, row => row.eventId !== first.eventId)?.eventId, second.eventId);
+    assert.equal(nextPendingStoryReport(queued)?.eventId, first.eventId);
     const conflicted = recordStoryReportConflict(queued, queued.pendingStoryReports![0], "sv20-refused-the-price");
     assert.deepEqual(conflicted.pendingStoryReports?.[0], { version: 1, ...first, status: "conflict", recordedTrait: "sv20-refused-the-price" });
     assert.equal(nextPendingStoryReport(conflicted)?.eventId, second.eventId);

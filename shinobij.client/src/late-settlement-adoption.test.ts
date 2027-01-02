@@ -29,7 +29,7 @@ describe("late settlement replies are still adopted", () => {
     assert.match(block, /return request;\s*\},\s*\[[^\]]*\]\);\s*$/, "the scan must end at the settlement callback");
 
     it("clan boss and mission settlements adopt the character before checking the screen is mounted", () => {
-        const awaited = block.indexOf("await withTowerRequestDeadline(() => settleFn(runId, me))");
+        const awaited = block.indexOf("await withTowerRequestDeadline(() => settleFn(runId, me, initialSession.worldBossEvent))");
         const adopt = block.indexOf("onVersionedCharacter?.(mutation.character, mutation._saveVersion)", awaited);
         const mounted = block.indexOf("!mountedRef.current", awaited);
         assert.ok(awaited >= 0 && adopt > awaited && mounted > awaited, "the settleFn branch is no longer where this guard expects");

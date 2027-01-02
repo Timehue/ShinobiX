@@ -293,3 +293,12 @@ describe('the shop discount is the one capped rule', () => {
         }
     });
 });
+
+it('a damaged row never supplies an extra shuriken on purchase', () => {
+    const itemId = 'thrown-shuriken';
+    const input = { level: 100, ryo: 100_000, inventory: [], itemStacks: [{ itemId, count: true }, { itemId, count: 49 }] };
+    const result = purchaseCatalogItem(input, itemId, 3);
+    assert.ok(result.ok);
+    assert.equal(result.item.qty, 1);
+    assert.deepEqual(result.character.itemStacks, [{ itemId, count: 1 }, { itemId, count: 49 }]);
+});

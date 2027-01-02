@@ -1,3 +1,7 @@
+import { isCardMatchId } from "../../../shared/chronicle-match-id";
+
+export { isCardMatchId };
+
 export type FreePlayQueueAction = "join" | "leave" | "poll";
 
 export type FreePlayQueueAuthority = Readonly<{
@@ -55,17 +59,18 @@ export class FreePlayQueueError extends Error {
 export async function requestFreePlayQueue(
   name: string,
   action: FreePlayQueueAction,
-  options: { keepalive?: boolean; signal?: AbortSignal } = {},
+  options: { keepalive?: boolean; signal?: AbortSignal; searchOnly?: boolean } = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<FreePlayQueueResponse> {
   let response: Response;
   try {
+    const deadline = AbortSignal.timeout(20_000);
     response = await fetchImpl("/api/card-clash/queue", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, action }),
+      body: JSON.stringify({ name, action, ...(action === "leave" && options.searchOnly ? { searchOnly: true } : {}) }),
       keepalive: options.keepalive,
-      signal: options.signal,
+      signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline,
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
@@ -73,13 +78,20 @@ export async function requestFreePlayQueue(
   }
 
   const body = await response.json().catch(() => ({})) as FreePlayQueueResponse;
-  if (!response.ok) {
+  if (!response.ok || body?.error) {
     throw new FreePlayQueueError(
-      typeof body.error === "string" && body.error.trim()
+      typeof body?.error === "string" && body.error.trim()
         ? body.error
         : "The showdown queue could not complete that request.",
       response.status,
     );
+  }
+  const paired = body?.match != null;
+  if (typeof body?.inQueue !== "boolean"
+    || (paired && (!isCardMatchId(body.match?.matchId) || body.inQueue))
+    || (action === "leave" && (body.inQueue || paired))
+    || (action === "join" && !body.inQueue && !paired)) {
+    throw new FreePlayQueueError("The Hall did not confirm your queue request. Try again.");
   }
   return body;
 }

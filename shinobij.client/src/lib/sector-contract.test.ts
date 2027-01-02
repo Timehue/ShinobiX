@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { contractSectorsForDay, utcDayOf } from "../../../shared/sector-contracts";
 import {
-    __resetSectorContractFeatureState, fetchSectorContract, localSectorContract, sectorHasContract,
+    __resetSectorContractFeatureState, claimSectorContract, fetchSectorContract, localSectorContract, sectorHasContract,
 } from "./sector-contract";
 
 const POSTED = contractSectorsForDay(utcDayOf(Date.now()))[0];
@@ -85,10 +85,114 @@ test("a half-formed contract is refused instead of reaching the card", async () 
 
 test("a well-formed contract survives the boundary intact", async () => {
     __resetSectorContractFeatureState();
-    const contract = { sector: 5, target: 10, ryo: 260, day: "2026-08-26", nightOnly: true };
+    const contract = { sector: POSTED, target: 10, ryo: 260, day: utcDayOf(Date.now()), nightOnly: true };
     await withFetch(200, { ok: true, contract, progress: 10, claimable: true }, async () => {
         const status = await fetchSectorContract("Kaze", POSTED);
         assert.deepEqual(status?.contract, contract);
         assert.equal(status?.claimable, true);
     });
+});
+
+test("a sector claim only adopts an intact server balance and revision", async () => {
+    const paid = { ok: true, ryo: 260, totalRyo: 340, _saveVersion: 4 };
+    for (const extra of [
+        { ok: 1 }, { _saveVersion: undefined }, { _saveVersion: 0 }, { _saveVersion: 1.5 },
+        { totalRyo: 13 }, { totalRyo: -5 }, { totalRyo: Number.MAX_SAFE_INTEGER + 1 },
+        { ryo: -260 }, { ryo: 0 }, { ryo: 0.5 }, { contract: { sector: POSTED + 1 } },
+    ]) {
+        await withFetch(200, { ...paid, ...extra }, async () => {
+            assert.equal((await claimSectorContract("Kaze", POSTED)).ok, false, JSON.stringify(extra));
+        });
+    }
+    await withFetch(503, paid, async () => assert.equal((await claimSectorContract("Kaze", POSTED)).ok, false));
+    await withFetch(200, paid, async () => assert.deepEqual(await claimSectorContract("Kaze", POSTED), {
+        ok: true, ryo: 260, totalRyo: 340, saveVersion: 4,
+    }));
+});
+
+test("contract refusals are safe messages even for unknown reason codes", async () => {
+    for (const reason of ["no-contract", "already-claimed", "incomplete", "constructor", "__proto__"]) {
+        await withFetch(200, { ok: false, reason, error: { detail: "not a message" } }, async () => {
+            const result = await claimSectorContract("Kaze", POSTED);
+            assert.equal(result.ok, false);
+            if (!result.ok) assert.equal(typeof result.message, "string");
+        });
+    }
+});
+
+test("a status for a different sector or a refused request cannot offer a claim", async () => {
+    const contract = { sector: POSTED, target: 8, ryo: 300, day: utcDayOf(Date.now()), nightOnly: false };
+    const ready = { ok: true, contract, claimable: true, progress: 8 };
+    for (const reply of [
+        { ...ready, contract: { ...contract, sector: POSTED + 1 } }, { ...ready, ok: false },
+        { ...ready, claimed: true }, { ...ready, progress: 1 }, { ...ready, progress: "Infinity" },
+    ]) {
+        await withFetch(200, reply, async () => {
+            const status = await fetchSectorContract("Kaze", POSTED);
+            assert.equal(status?.claimable, false);
+            assert.equal(Number.isFinite(status?.progress), true);
+        });
+    }
+});
+
+test("confirmed replays carry the current wallet, even after some of the reward was spent", async () => {
+    const contract = { sector: POSTED, target: 8, ryo: 300, day: utcDayOf(Date.now()), nightOnly: false };
+    const paid = { ok: false, reason: "already-claimed", claimed: true, claimable: false, contract, totalRyo: 12, _saveVersion: 15 };
+    await withFetch(200, paid, async () => {
+        const reply = await claimSectorContract("Kaze", POSTED);
+        assert.equal(reply.ok, false);
+        if (!reply.ok) assert.deepEqual(reply.paid, { totalRyo: 12, saveVersion: 15 });
+    });
+    for (const change of [{ contract: null }, { claimed: false }, { reason: "incomplete" },
+        { claimable: true }, { totalRyo: -1 }, { _saveVersion: null }, { contract: { ...contract, sector: POSTED + 1 } }]) {
+        await withFetch(200, { ...paid, ...change }, async () => {
+            const reply = await claimSectorContract("Kaze", POSTED);
+            assert.equal(reply.ok, false);
+            if (!reply.ok) assert.equal(reply.paid, undefined);
+        });
+    }
+});
+
+test("an unavailable reacting board retries once after a delay, including a cached prior-day reply", async t => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    const original = globalThis.fetch;
+    try {
+        for (const status of [500, 200]) {
+            __resetSectorContractFeatureState();
+            let reads = 0;
+            const stamp = Date.now();
+            const day = utcDayOf(stamp);
+            const candidate = Array.from({ length: 40 }, (_, i) => i + 1).find(n => !contractSectorsForDay(day).includes(n))!;
+            globalThis.fetch = async () => {
+                reads++;
+                return reads === 1 ? Response.json({ ok: true, day: "2001-01-01", reactive: [] }, { status })
+                    : Response.json({ ok: true, day, reactive: [{ sector: candidate, reason: "war" }] });
+            };
+            localSectorContract(candidate, stamp);
+            await new Promise(resolve => setImmediate(resolve));
+            for (let i = 0; i < 75; i++) localSectorContract(candidate, stamp);
+            assert.equal(reads, 1);
+            t.mock.timers.tick(30_000);
+            localSectorContract(candidate, stamp);
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(reads, 2);
+            assert.equal(localSectorContract(candidate, stamp)?.reason, "war");
+        }
+    } finally {
+        globalThis.fetch = original;
+        __resetSectorContractFeatureState();
+    }
+});
+
+test("the public board's feature-off response quiets every marker", async () => {
+    __resetSectorContractFeatureState();
+    try {
+        await withFetch(404, {}, async () => {
+            localSectorContract(POSTED);
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(sectorHasContract(POSTED), false);
+        });
+    } finally {
+        __resetSectorContractFeatureState();
+    }
 });

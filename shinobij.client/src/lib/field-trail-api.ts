@@ -1,5 +1,6 @@
 import type { Character } from "../types/character";
 import { playerSlug } from "./utils";
+import { hasPlayerSave } from "./save-version";
 
 export type FieldMissionRun = { missionId: string; runId: string; acceptedAt: number };
 export type FieldTrailResult = {
@@ -59,6 +60,7 @@ export async function postFieldTrail(params: {
     missionId: string;
     action: "accept" | "state" | "abandon";
 }, signal?: AbortSignal): Promise<FieldTrailResult> {
+    if (signal?.aborted) throw new DOMException("Field mission read cancelled.", "AbortError");
     if (params.action === "state") {
         const key = fieldTrailReadKey(params.playerName, params.missionId);
         let pending = stateReadsInFlight.get(key);
@@ -103,19 +105,40 @@ function joinStateRead(key: string, pending: PendingStateRead, signal?: AbortSig
     });
 }
 
+/** A ledger projects all the player's contracts at once, even on a conflict. */
+function validLedger(result: FieldTrailResult, playerName: string, missionId: string): boolean {
+    if (!hasPlayerSave(result, playerName)) return false;
+    const { acceptedMissionIds: ids, missionProgress: progress, state } = result;
+    if (!Array.isArray(ids) || !ids.every(id => typeof id === "string" && id.trim())
+        || new Set(ids).size !== ids.length
+        || !progress || typeof progress !== "object" || Array.isArray(progress)
+        || !Object.values(progress).every(value => Number.isSafeInteger(value) && value >= 0)) return false;
+    if (state === null) return !ids.includes(missionId);
+    if (!state || state.missionId !== missionId || !ids.includes(missionId)
+        || typeof state.runId !== "string" || !state.runId.trim()
+        || !Number.isSafeInteger(state.acceptedAt) || state.acceptedAt <= 0) return false;
+    const run = result.character.serverFieldMissionRuns?.[missionId];
+    return !run || run.runId === state.runId;
+}
+
 async function performFieldTrailRequest(params: {
     playerName: string;
     missionId: string;
     action: "accept" | "state" | "abandon";
 }, signal?: AbortSignal): Promise<FieldTrailResult> {
     try {
+        const deadline = AbortSignal.timeout(20_000);
         const response = await fetch("/api/missions/field-trail", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(params),
-            signal,
+            signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
         });
         const data = await response.json().catch(() => null) as FieldTrailResult | null;
+        if (data && (data.ok === true || data.character !== undefined)
+            && (!validLedger(data, params.playerName, params.missionId) || (params.action === "abandon" && data.state))) {
+            return { ok: false, error: "The Mission Hall could not confirm this contract. Reopen the board to refresh it." };
+        }
         if (!response.ok || data?.ok !== true) {
             return {
                 ...(data ?? {}),

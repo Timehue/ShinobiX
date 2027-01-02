@@ -203,6 +203,20 @@ describe('jutsu ryo training handler lifecycle', () => {
         assert.equal(replay.statusCode, 200, `expected replay 200, got ${replay.statusCode} ${JSON.stringify(replay.body)}`);
         assert.equal(masteryLevel(replay.body?.character, JUTSU_ID), 9);
         assert.equal(replay.body?.replayed, true);
+        assert.equal(replay.body?._saveVersion, first.body?._saveVersion);
+    });
+
+    it('recognizes a retained completion even when a different lesson is active', async () => {
+        const record = (await kv.get<{ character: Record<string, unknown>; activeJutsuTraining: unknown }>(SAVE_KEY))!;
+        const receipts = Array.from({ length: 128 }, (_, i) => ({ requestId: `completed-lesson-${i}`, action: 'complete' }));
+        const saved = { ...record, character: { ...record.character, redeemedJutsuTrainingActions: receipts } };
+        await kv.set(SAVE_KEY, saved);
+        const out = await mutate({ action: 'complete', requestId: receipts[0].requestId, serverToken: 'earlier-training-token' });
+        assert.equal(out.statusCode, 200);
+        assert.equal(out.body?.replayed, true);
+        assert.equal(out.body?._saveVersion, 1);
+        assert.deepEqual(out.body?.activeJutsuTraining, saved.activeJutsuTraining);
+        assert.deepEqual(await kv.get(SAVE_KEY), saved);
     });
 
     it('reports save-lock contention as retryable instead of a generic 500', async () => {
@@ -220,4 +234,118 @@ describe('jutsu ryo training handler lifecycle', () => {
             await kv.del(lockKey);
         }
     });
+
+    it('a stale free unlock or lesson quote cannot turn into a paid level', async () => {
+        const initial = (await kv.get<Record<string, unknown>>(SAVE_KEY))!;
+        await kv.set(SAVE_KEY, { ...initial, activeJutsuTraining: null,
+            character: { ...(initial.character as object), jutsuMastery: [], element: 'Earth', elements: ['Earth'] } });
+        const start = { action: 'start', jutsuId: JUTSU_ID, expectedFromLevel: 0, requestId: 'grass-unlock-0001' };
+        const first = await mutate(start);
+        assert.equal(first.statusCode, 200);
+        assert.equal(first.body?.cost, 0);
+        const retry = await mutate(start);
+        assert.equal(retry.body?.replayed, true);
+        const held = await kv.get(SAVE_KEY);
+        const stale = await mutate({ ...start, requestId: 'grass-unlock-0002' });
+        assert.equal(stale.statusCode, 409);
+        assert.equal(stale.body?.error, 'lesson-changed');
+        assert.deepEqual(await kv.get(SAVE_KEY), held);
+        const paid = await mutate({ ...start, expectedFromLevel: 1, requestId: 'grass-unlock-0003' });
+        assert.equal(paid.body?.cost, 3_000);
+        assert.equal((paid.body?.character as { ryo: number }).ryo, 47_000);
+    });
+
+    it('a cancellation or quote from another tab cannot affect a replacement queue', async () => {
+        const queue = { action: 'queue', jutsuId: JUTSU_ID, serverToken: ACTIVE_TOKEN, expectedFromLevel: 9 };
+        const initial = await kv.get(SAVE_KEY);
+        const wrong = await mutate({ ...queue, expectedFromLevel: 8, requestId: 'fern-queue-wrong' });
+        assert.equal(wrong.statusCode, 409);
+        assert.deepEqual(await kv.get(SAVE_KEY), initial);
+        const first = await mutate({ ...queue, requestId: 'fern-queue-first' });
+        assert.equal(first.statusCode, 200);
+        const token = (first.body?.activeJutsuTraining as { next: { serverToken: string } }).next.serverToken;
+        const cancel = { action: 'cancel-queue', serverToken: ACTIVE_TOKEN, queuedToken: token };
+        assert.equal((await mutate({ ...cancel, requestId: 'fern-cancel-first' })).statusCode, 200);
+        const next = await mutate({ ...queue, requestId: 'fern-queue-again' });
+        assert.equal(next.statusCode, 200);
+        const state = await kv.get(SAVE_KEY);
+        for (const [index, input] of [cancel, { action: 'cancel', serverToken: ACTIVE_TOKEN, queuedToken: '' },
+            { action: 'finish', serverToken: ACTIVE_TOKEN, queuedToken: '' }].entries()) {
+            const stale = await mutate({ ...input, requestId: 'fern-stale-cancel-' + index });
+            assert.equal(stale.statusCode, 409);
+            assert.equal(stale.body?.error, 'lesson-changed');
+            assert.deepEqual(await kv.get(SAVE_KEY), state);
+        }
+        const replacement = (next.body?.activeJutsuTraining as { next: { serverToken: string } }).next.serverToken;
+        assert.notEqual(replacement, token);
+        const removed = await mutate({ ...cancel, queuedToken: replacement, requestId: 'fern-cancel-current' });
+        assert.equal(removed.statusCode, 200);
+        assert.equal((removed.body?.character as { ryo: number }).ryo, 50_000);
+    });
+});
+
+describe("Jutsu queue reservation time", () => {
+    it("does not credit a newly purchased lesson with time before it was reserved", async t => {
+        const now = Date.now();
+        t.mock.timers.enable({ apis: ["Date"], now });
+        const saved = await mutate({ action: "queue", serverToken: ACTIVE_TOKEN, jutsuId: JUTSU_ID, expectedFromLevel: 9, requestId: "late-queue-order" });
+        assert.equal(saved.statusCode, 200);
+        const held = saved.body?.activeJutsuTraining as { next: { serverToken: string; durationMs: number } };
+        const promoted = await mutate({ action: "advance", serverToken: ACTIVE_TOKEN, requestId: "late-queue-promote" });
+        assert.equal(promoted.statusCode, 200);
+        assert.equal(masteryLevel(promoted.body?.character, JUTSU_ID), 9);
+        const active = promoted.body?.activeJutsuTraining as { serverToken: string; startedAt: number; endsAt: number };
+        assert.equal(active.serverToken, held.next.serverToken);
+        assert.equal(active.startedAt, now);
+        assert.equal(active.endsAt, now + held.next.durationMs);
+        t.mock.timers.tick(held.next.durationMs);
+        const completed = await mutate({ action: "advance", serverToken: active.serverToken, requestId: "late-queue-complete" });
+        assert.equal(completed.statusCode, 200);
+        assert.equal(completed.body?.activeJutsuTraining, null);
+        assert.equal(masteryLevel(completed.body?.character, JUTSU_ID), 10);
+    });
+
+    it("keeps offline progress on a prepaid reservation and settles both levels exactly once", async t => {
+        const now = Date.now();
+        t.mock.timers.enable({ apis: ["Date"], now });
+        const save = (await kv.get<Record<string, unknown>>(SAVE_KEY))!;
+        await kv.set(SAVE_KEY, { ...save, activeJutsuTraining: { ...(save.activeJutsuTraining as object), startedAt: now, endsAt: now + 60000 } });
+        const saved = await mutate({ action: "queue", serverToken: ACTIVE_TOKEN, jutsuId: JUTSU_ID, expectedFromLevel: 9, requestId: "early-queue-order" });
+        assert.equal(saved.statusCode, 200);
+        const held = saved.body?.activeJutsuTraining as { endsAt: number; next: { durationMs: number } };
+        assert.equal(held.endsAt, now + 60000);
+        t.mock.timers.tick(60000 + held.next.durationMs);
+        const claim = { action: "advance", serverToken: ACTIVE_TOKEN, requestId: "early-queue-promote" };
+        const result = await mutate(claim);
+        assert.equal(result.statusCode, 200);
+        assert.equal(result.body?.activeJutsuTraining, null);
+        assert.equal(masteryLevel(result.body?.character, JUTSU_ID), 10);
+        const beforeRetry = await kv.get(SAVE_KEY);
+        assert.equal((await mutate(claim)).body?.replayed, true);
+        assert.deepEqual(await kv.get(SAVE_KEY), beforeRetry);
+    });
+
+    for (const payWith of ["ryo", "honorSeals"]) {
+        it(`a prepaid 30 to 31 lesson refunds the exact ${payWith} price, leaving the running lesson intact`, async () => {
+            const save = (await kv.get<Record<string, unknown>>(SAVE_KEY))!;
+            const character = { ...(save.character as object), level: 100, ryo: 100000, honorSeals: 200,
+                jutsuMastery: [{ jutsuId: JUTSU_ID, level: 29, xp: 0 }] };
+            const active = { ...(save.activeJutsuTraining as object), fromLevel: 29, toLevel: 30, endsAt: Date.now() + 1800000 };
+            await kv.set(SAVE_KEY, { ...save, character, activeJutsuTraining: active });
+            const order = { action: "queue", serverToken: ACTIVE_TOKEN, jutsuId: JUTSU_ID, expectedFromLevel: 30, payWith, requestId: "queue-premium-lesson" };
+            const saved = await mutate(order);
+            assert.equal(saved.statusCode, 200, JSON.stringify(saved.body));
+            const { next } = saved.body?.activeJutsuTraining as { next: { serverToken: string; ryoCost: number; sealCost?: number; currency: string } };
+            assert.equal(next.currency, payWith);
+            const paid = saved.body?.character as typeof character;
+            assert.equal(paid.ryo, payWith === "ryo" ? 55000 : 100000);
+            assert.equal(paid.honorSeals, payWith === "ryo" ? 200 : 200 - next.sealCost!);
+            const refund = await mutate({ action: "cancel-queue", serverToken: ACTIVE_TOKEN, queuedToken: next.serverToken, requestId: "cancel-premium-lesson" });
+            assert.equal(refund.statusCode, 200);
+            const restored = refund.body?.character as typeof character;
+            assert.equal(restored.ryo, 100000);
+            assert.equal(restored.honorSeals, 200);
+            assert.equal((refund.body?.activeJutsuTraining as { serverToken: string }).serverToken, ACTIVE_TOKEN);
+        });
+    }
 });

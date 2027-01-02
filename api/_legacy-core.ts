@@ -15,6 +15,7 @@
  * could make it runtime-tunable; it is deliberately not wired yet.
  */
 import type { LegacyCategory, LegacyDef, LegacyStatKey } from './_legacy-defs.js';
+import { LEGACY_GATHERING_SKILLS } from '../shared/legacy-discovery.js';
 import { individualTrialObjectives } from './_legacy-trial-paths.js';
 
 export type TrialKind = 'awaken' | 'bind' | 'prove' | 'mythic';
@@ -23,7 +24,7 @@ export type TrialKind = 'awaken' | 'bind' | 'prove' | 'mythic';
 export type TrialObjective = { stat: LegacyStatKey; delta: number };
 
 export type LegacyTrial = {
-    /** Server-issued attempt identity. Completion clients echo this so a stale
+    /** Server-issued attempt identity. Rerolls and completions echo it so a stale
      * tab can never settle a newer trial, and a lost response can replay the
      * exact committed receipt after the active trial has been removed. */
     id?: string;
@@ -123,12 +124,14 @@ export function legacyTrialActivities(def: LegacyDef): string[] {
                 families.add(PVP_TRIAL_STATS.has(stat) ? 'player battles'
                     : stat === 'towerClears' || stat === 'towerCleanClears' || stat === 'towerParClears' || stat === 'towerMechanicClears' ? 'Battle Towers'
                     : stat === 'riftQuests' ? 'Rift quests'
-                    : stat === 'gatheringClaims' ? 'gathering, Fishing and Mining'
+                    : stat === 'gatheringClaims' ? `gathering (${LEGACY_GATHERING_SKILLS})`
                     : stat === 'craftsCompleted' ? 'item forging'
                     : stat === 'professionActions' ? 'profession work'
                     : stat === 'clanBossOperations' ? 'Clan Boss operations'
                     : stat === 'dungeonClears' || stat === 'hollowGateClears' ? 'dungeons'
-                    : stat === 'cardClashWins' ? 'Card Clash'
+                    : stat === 'cardClashWins' ? 'Chronicle Showdown'
+                    : stat === 'petDuelWins' ? 'pet battles'
+                    : stat === 'huntCompletions' ? 'Hunter Guild hunts'
                     : stat === 'petExpeditions' ? 'pet expeditions'
                     : stat === 'villageDonations' ? 'village donations'
                     : stat === 'warContribution' || stat === 'raidsCompleted' ? 'village raids and wars'
@@ -147,6 +150,12 @@ export function nextTrialKind(stage: number): TrialKind | null {
     if (stage === 3) return 'prove';
     if (stage === 4) return 'mythic';
     return null;   // stage 5 is the summit
+}
+
+/** A stage can commit before the old proof is cleaned up. Keep that proof for
+ * replay, without letting it reset progress or hide a new trial. */
+export function currentLegacyTrial(trial: LegacyTrial | null, legacy: CharacterLegacy | null): trial is LegacyTrial {
+    return !!legacy && !!trial && trial.legacyId === legacy.legacyId && trial.kind === nextTrialKind(legacy.stage);
 }
 
 // ── Trial narrative (depth-audit finding: the offer had a full VN, the trials

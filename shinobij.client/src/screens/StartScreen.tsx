@@ -77,12 +77,13 @@ function BrandLockup({ variant = "nav" }: { variant?: BrandLockupVariant }) {
 // StartScreen is now a thin router: the cinematic landing is the default view,
 // with the Hall of Legends and Guides library reachable from the top nav /
 // footer (each renders full-screen with its own Back button).
-export function StartScreen({ onCreate, onLogin, onAdmin, onContinueAs, initialName = "", notice = "", googleSignup = null }: {
+export function StartScreen({ onCreate, onLogin, onAdmin, onContinueAs, onCancelLogin, initialName = "", notice = "", googleSignup = null }: {
     onCreate: (character: Character, credential: SignupCredential) => void | Promise<void>;
     onLogin: (name: string, password: string) => void | Promise<void>;
     onAdmin: (prefilledPassword?: string) => void;
     /** Resume a shinobi this browser still holds a token for. */
     onContinueAs: (name: string) => void | Promise<void>;
+    onCancelLogin: () => void;
     /** Set when a Google sign-in resolved to somebody with no shinobi yet. */
     googleSignup?: { suggestedName: string; signupTicket: string; nonce: string } | null;
     // Pre-filled login name + notice, set by App when a session restore failed
@@ -200,7 +201,7 @@ export function StartScreen({ onCreate, onLogin, onAdmin, onContinueAs, initialN
         return (
             <div className="start-screen landing-subscreen landing-login-screen">
                 <div className="landing-login-frame">
-                    <button type="button" className="start-back-button landing-login-back" onClick={() => setView("main")}>Back</button>
+                    <button type="button" className="start-back-button landing-login-back" onClick={() => { onCancelLogin(); setView("main"); }}>Back</button>
                     <div className="landing-login-shell">
                         {/* "Your story is still moving" is a lie told to someone
                             who has never played, and this screen is reachable

@@ -27,7 +27,7 @@ export function PetChronicleProgress({ receipt }: { receipt: PetChronicleProgres
                     <li key={`${entry.sourceReceipt}:${entry.petId}`}>
                         <div className="pet-chronicle-progress__row">
                             <strong>{copy.label}</strong>
-                            <span data-complete={entry.cardPressed || entry.deedRecorded}>{copy.status}</span>
+                            <span data-complete={entry.wins >= entry.threshold}>{copy.status}</span>
                         </div>
                         <progress
                             aria-label={`${entry.petName} Living Witness progress: ${Math.min(entry.wins, entry.threshold)} of ${entry.threshold}`}

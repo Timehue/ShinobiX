@@ -589,6 +589,31 @@ describe('kv.compareSetMany on a real Postgres', () => {
         await admin.end();
     });
 
+    pgTest('projected saves compare each requested version even when keys repeat', async () => {
+        const key = 'pgit:projection:save';
+        await seed(key, { character: { name: 'Kiri', ryo: 45 } });
+        const read = (keys: string[], versions: (string | null)[]) =>
+            storage._pgKvForTest.mgetProjectedIfChanged!(keys, versions, { name: ['character', 'name'] });
+        const [initial] = await read([key], [null]);
+        assert.ok(initial);
+        assert.deepEqual(initial.value, { name: 'Kiri' });
+        const unchanged = { version: initial.version };
+        assert.deepEqual(await read([key, 'pgit:projection:missing', key], [initial.version, null, null]),
+            [unchanged, null, initial]);
+        assert.deepEqual(await read([key, key], ['old', initial.version]), [initial, unchanged]);
+        assert.deepEqual(await read([], []), []);
+    });
+
+    pgTest('image manifest keys omit tombstones without hiding fields from normal hash reads', async () => {
+        const key = 'pgit:manifest:fields';
+        await seed(key, { active: 'image', retired: '', broken: null, object: { path: 'a' } });
+        const store = storage._pgKvForTest;
+        assert.deepEqual(await store.hkeys!(key, { nonEmptyStrings: true }), ['active']);
+        assert.deepEqual((await store.hkeys!(key)).sort(), ['active', 'broken', 'object', 'retired']);
+        await seed('pgit:manifest:array', ['image']);
+        assert.deepEqual(await store.hkeys!('pgit:manifest:array', { nonEmptyStrings: true }), []);
+    });
+
     pgTest('commits every operation together, in one transaction', async () => {
         await seed('pgit:all:save', { _saveVersion: 4, character: { ryo: 100 } });
         await seed('pgit:all:ledger', { v: 2, balances: { ryo: 100 } });

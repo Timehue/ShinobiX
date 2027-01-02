@@ -30,7 +30,7 @@ export function rankUpHunter(character: Record<string, unknown>, actionIdRaw: un
     const actionId = typeof actionIdRaw === 'string' ? actionIdRaw.trim().slice(0, 80) : '';
     if (!/^[a-zA-Z0-9_-]{8,80}$/.test(actionId)) return { ok: false as const, reason: 'invalid-action-id' as const };
     const receipts = Array.isArray(character.redeemedHunterRanks)
-        ? (character.redeemedHunterRanks as unknown[]).filter((id): id is string => typeof id === 'string').slice(-31)
+        ? (character.redeemedHunterRanks as unknown[]).filter((id): id is string => typeof id === 'string')
         : [];
     if (receipts.includes(actionId)) return { ok: true as const, alreadyApplied: true, character };
     const rank = Math.max(0, Math.floor(Number(character.hunterRank) || 0));
@@ -41,6 +41,6 @@ export function rankUpHunter(character: Record<string, unknown>, actionIdRaw: un
     return {
         ok: true as const,
         alreadyApplied: false,
-        character: { ...character, ...removed, hunterRank: rank + 1, redeemedHunterRanks: [...receipts, actionId] },
+        character: { ...character, ...removed, hunterRank: rank + 1, redeemedHunterRanks: [...receipts, actionId].slice(-32) },
     };
 }

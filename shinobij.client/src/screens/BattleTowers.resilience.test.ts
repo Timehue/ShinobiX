@@ -51,7 +51,8 @@ test("Tower settlement is explicit, retryable, and blocks accidental receipt los
     assert.match(fight.slice(sharedStart, resultEnd), /\{completionActions\(isClanBoss \? 'Return to Clan Boss'/);
     assert.match(fight, /already-first-cleared/);
     assert.match(fight, /Weekly floor reward already banked/);
-    assert.match(fight, /Your completed run is still saved/);
+    assert.match(fight, /Battle complete · Result unconfirmed/);
+    assert.doesNotMatch(fight, /Your result is not saved yet|Your completed run is still saved/);
 });
 
 test("Tower fight breadcrumbs synchronously refresh App's ref-backed navigation guard", () => {
@@ -121,10 +122,13 @@ test("active co-op reconciliation is push-led, bounded, and revision-safe", () =
     assert.match(fight, /controller\.abort\(\); stopPush\(\); stopFallback\(\)/);
     // Revision-safe adoption: older versions are refused, and an equal version
     // replaces the session only when its content actually differs.
-    assert.match(fight, /function adoptTowerSession\(current: TowerSession, next: TowerSession\): TowerSession \{[\s\S]{0,260}?if \(nextVersion < currentVersion\) return current;[\s\S]{0,160}?sameJsonValue\(next, current\)\) return current;/);
-    assert.match(fight, /setSession\(current => adoptTowerSession\(current, next\)\)/);
+    assert.match(fight, /function adoptTowerSession\(current: TowerSession, next: TowerSession, playerName: string\): TowerSession \{[\s\S]{0,260}?if \(nextVersion < currentVersion\) return current;[\s\S]{0,160}?sameJsonValue\(next, current\)\) return current;/);
+    assert.equal(fight.match(/setSession\(current => adoptTowerSession\(current, next, me\)\)/g)?.length, 3);
+    assert.match(fight, /if \(!matchesEncounter\(current, next, playerName\)\) return current;/);
+    assert.match(fight, /isTowerBoard\(next, current\.runId, playerName\) && next\.floor === current\.floor && next\.towerId === current\.towerId/);
     assert.doesNotMatch(fight, /session\.status !== "active" \|\| myTurn/, "own-turn polling must remain live for authoritative AFK auto-pass");
-    assert.match(api, /if \(errorBody\.session\)[\s\S]*?applied: false/, "action conflicts must preserve an authoritative response session");
+    assert.match(fight, /if \(current\.status === "done" && next\.status !== "done"\) return current;/, "a delayed refresh cannot reopen a finished fight");
+    assert.match(api, /res\.status !== 401 && res\.status !== 403 && isTowerBoard\(session, runId, playerName\)[\s\S]{0,550}?if \(!res\.ok\) return \{\s*applied: false,[\s\S]{0,180}?session,/, "action conflicts must preserve only an authorized session for this fight");
     assert.doesNotMatch(fight, /setInterval\([\s\S]{0,300}?2500/);
     assert.match(fight, /join route is[\s\S]{0,100}?read-only/);
 });
@@ -197,7 +201,7 @@ test("Tower AI teammates use one authenticated novice-recruit Ready Room path", 
     assert.match(readyRoom, /memberRequirements/);
     assert.match(readyRoom, /clear through Story Floor/);
     assert.match(api, /requiredLevel\?: number/);
-    assert.match(api, /retryLostTowerResponseOnce/);
+    assert.match(api, /replayTowerTransportOnce/);
     assert.match(readyRoom, /onPartyChange\(room\.party\)/);
     assert.match(readyRoom, /storyFloor == null \|\| !storyFloorActionable/);
     assert.match(lobby, /storyFloor=\{selected\}/);

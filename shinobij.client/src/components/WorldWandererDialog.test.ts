@@ -149,3 +149,29 @@ test('only the appointed giver offers the epic and a regular sage still handles 
         assert.equal(sage.buttons[0].disabled,busy);
     }
 });
+
+test('an older timed stage without a deadline can start its clock before filling the counter', () => {
+    const w = { id: 'epic-journal', name: 'Journal', verb: 'quest', archetype: 'sage', greeting: 'Hello', level: 30 };
+    const activeQuestbook = { id: 'qb-bell', stage: 2, baseline: 10, choices: { curse: 'raw' } };
+    const { buttons, calls } = renderedDialog('quest', false, { activeQuestbook, totalTilesExplored: 11 }, { w });
+    assert.deepEqual(buttons.map(b => b.label), ['Start timer', 'Abandon', 'Leave']);
+    buttons[0].click();
+    assert.deepEqual(calls[0], ['advanceEpic', false]);
+});
+
+
+test('the bandit warns about all four fights even when the player can pass in peace', () => {
+    const w = { id: 'w-12-3-1', name: 'Road Bandit', verb: 'attack', archetype: 'bandit', greeting: 'Stop.', level: 30 };
+    for (const peace of [false, true]) {
+        const preview = renderedDialog('attack', false, { robberStreak: 5, ryo: 500 }, { w, peace });
+        assert.match(preview.text, /three Road Bandits.*Bandit Warlord/);
+        assert.deepEqual(preview.buttons.map(b => b.label), peace ? ['Pass in peace', 'Fight anyway'] : ['Fight', 'Pay 500 ryo']);
+        preview.buttons[peace ? 1 : 0].click();
+        assert.deepEqual(preview.calls[0], ['startWandererAttack', w, false]);
+    }
+    for (const extra of [{ w, nemesis: true }, { w, ambush: { requestId: 'trail', sector: 12 } },
+        { w: { ...w, archetype: 'nightblade' } }, { w, msg: 'You paid the toll.' }]) {
+        assert.doesNotMatch(renderedDialog('attack', false, { robberStreak: 6 }, extra).text, /Bandit Warlord/);
+    }
+    assert.doesNotMatch(renderedDialog('attack', false, { robberStreak: 4 }, { w }).text, /Bandit Warlord/);
+});

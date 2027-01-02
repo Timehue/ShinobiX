@@ -48,3 +48,58 @@ describe("session-expired re-authentication", () => {
         assert.deepEqual(ok, { status: "ok", token: "t" });
     });
 });
+
+describe("interrupted re-entry", () => {
+    it("ignores an unexpected guest and an invalid verification response", async () => {
+        const verify = async () => reply(200, { ok: "yes", token: {} });
+        const wrong = await reauthenticate("Rill", "", verify, async () => ({ name: "Brook", token: "test-only" }));
+        assert.equal(wrong.status, "refused");
+        assert.equal((await reauthenticate("Rill", "", verify, async () => null)).status, "refused");
+        assert.equal((await reauthenticate("Rill", "", async () => reply(200, { ok: true, token: [] }), async () => null)).status, "refused");
+        assert.equal((await reauthenticate("Rill", "", async () => reply(200, { ok: true }), async () => null)).status, "ok");
+    });
+
+    it("puts a deadline on guest resume as well as the password request", async () => {
+        rememberGuestSession({ name: "Brook", resume: "practice-only-brook-resume" });
+        const original = globalThis.fetch;
+        let bounded = false;
+        globalThis.fetch = async (_, init) => {
+            bounded = init?.signal instanceof AbortSignal;
+            return reply(200, { ok: true, name: "Brook", token: "test-only" });
+        };
+        try {
+            const result = await reauthenticate("brook", "", async () => reply(401, {}), resumeGuestFor);
+            assert.equal(result.status, "ok");
+            assert.equal(bounded, true);
+        } finally { globalThis.fetch = original; }
+    });
+});
+
+it("stops before verifying or applying a login after the player leaves", async () => {
+    let active = true;
+    let calls = 0;
+    const verify = async () => { calls++; active = false; return reply(200, { ok: true, token: "test-only" }); };
+    const first = await reauthenticate("Brook", "", verify, async () => { active = false; return null; }, () => active);
+    assert.equal(first.status, "refused");
+    assert.equal(calls, 0);
+    active = true;
+    const second = await reauthenticate("Brook", "", verify, async () => null, () => active);
+    assert.equal(second.status, "refused");
+    assert.equal(calls, 1);
+});
+
+it("uses a renamed account for password verification and its stable character for guest resume", async () => {
+    let lookup = "";
+    const resume = async (name: string) => { lookup = name; return null; };
+    const result = await reauthenticate("NewPublicName", "sample", async (_, init) => {
+        assert.equal(JSON.parse(String(init.body)).name, "newpublicname");
+        return reply(200, { ok: true, name: "brook", token: "test-only" });
+    }, resume, () => true, "Brook");
+    assert.equal(lookup, "Brook");
+    assert.equal(result.status, "ok");
+    const mismatch = await reauthenticate("NewPublicName", "sample",
+        async () => reply(200, { ok: true, name: "Rill", token: "test-only" }), resume, () => true, "Brook");
+    assert.equal(mismatch.status, "refused");
+    const wrong = await reauthenticate("Brook", "sample", async () => reply(200, { ok: false }), resume);
+    assert.deepEqual(wrong, { status: "refused", message: "Incorrect password. Try again." });
+});

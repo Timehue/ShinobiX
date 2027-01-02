@@ -1,3 +1,5 @@
+import { motionAllowed, restartChronicleClass } from "./chronicle-clash";
+
 /** Milliseconds from launch until the blow reaches the defending duelist. */
 export const CHRONICLE_DIRECT_STRIKE_IMPACT_MS = 300;
 
@@ -9,20 +11,6 @@ export function primeChronicleDirectStrike(): void {
   if (primed || typeof Image === "undefined") return;
   primed = true;
   for (const src of PLATES) new Image().src = src;
-}
-
-// One pending removal per element and class, so a second strike that lands
-// while the first still plays (AI steps replay back to back) gets its full run.
-const removals = new WeakMap<Element, Map<string, number>>();
-function restartClass(el: Element | null | undefined, cls: string, durationMs: number): void {
-  if (!el) return;
-  const pending = removals.get(el) ?? new Map<string, number>();
-  removals.set(el, pending);
-  window.clearTimeout(pending.get(cls));
-  el.classList.remove(cls);
-  void (el as HTMLElement).offsetWidth;
-  el.classList.add(cls);
-  pending.set(cls, window.setTimeout(() => el.classList.remove(cls), durationMs));
 }
 
 /**
@@ -40,10 +28,10 @@ function restartClass(el: Element | null | undefined, cls: string, durationMs: n
 export function playChronicleDirectStrike(
   from: HTMLElement | null | undefined,
   combatant: Element | null | undefined,
+  signal?: AbortSignal,
 ): number {
   const table = from?.closest<HTMLElement>(".chronicle-table");
-  if (!from || !combatant || !table || typeof window.matchMedia !== "function") return 0;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("lite-fx")) return 0;
+  if (!from?.isConnected || !combatant?.isConnected || !table?.isConnected || signal?.aborted || document.hidden || !motionAllowed()) return 0;
   const bounds = table.getBoundingClientRect();
   const start = from.getBoundingClientRect();
   // Phones hide the player's own portrait; the blow then lands on the name
@@ -78,11 +66,23 @@ export function playChronicleDirectStrike(
   table.appendChild(strike);
   from.style.setProperty("--lunge-x", `${Math.round((dx / distance) * 34)}px`);
   from.style.setProperty("--lunge-y", `${Math.round((dy / distance) * 34)}px`);
-  restartClass(from, "fx-direct-lunge", 480);
-  window.setTimeout(() => {
-    restartClass(combatant, "fx-direct-hit", 620);
-    restartClass(table.querySelector(".chronicle-playmat"), "impact", 450);
+  const stopLunge = restartChronicleClass(from, "fx-direct-lunge", 480);
+  let stopHit: (() => void) | undefined, stopShake: (() => void) | undefined;
+  const remove = () => {
+    window.clearTimeout(impact);
+    window.clearTimeout(expiryTimer);
+    signal?.removeEventListener("abort", remove);
+    stopLunge?.();
+    stopHit?.();
+    stopShake?.();
+    strike.remove();
+  };
+  const impact = window.setTimeout(() => {
+    if (!from.isConnected || !table.isConnected || !combatant.isConnected || document.hidden || !motionAllowed()) return remove();
+    stopHit = restartChronicleClass(combatant, "fx-direct-hit", 620);
+    stopShake = restartChronicleClass(table.querySelector(".chronicle-playmat"), "impact", 450);
   }, CHRONICLE_DIRECT_STRIKE_IMPACT_MS);
-  window.setTimeout(() => strike.remove(), 950);
+  const expiryTimer = window.setTimeout(remove, 950);
+  signal?.addEventListener("abort", remove, { once: true });
   return CHRONICLE_DIRECT_STRIKE_IMPACT_MS;
 }

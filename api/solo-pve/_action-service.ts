@@ -3,9 +3,7 @@ import type { LockOptions } from '../_lock.js';
 import { withKvLock } from '../_lock.js';
 import { applySoloPveAction, type SoloPveEngineOptions } from './_engine.js';
 import {
-    SOLO_PVE_MOVE_TOKEN_HISTORY,
-    SOLO_PVE_SESSION_TTL_SECONDS,
-    SOLO_PVE_TERMINAL_TTL_SECONDS,
+    recordSoloPveStep,
     soloPveActiveTtlSeconds,
     soloPveSessionForResponse,
     type SoloPveAction,
@@ -130,12 +128,14 @@ export async function executeSoloPveAction(
             if (holdBroke) {
                 // The break itself is state: keep it even when the action is refused.
                 const keptAt = now();
-                const kept: SoloPveSession = {
-                    ...session,
-                    version: session.version + 1,
-                    lastActionAt: keptAt,
-                    expiresAt: keptAt + activeTtlSeconds(session) * 1000,
-                };
+                const kept: SoloPveSession = session.status === 'done'
+                    ? recordSoloPveStep(session, session, command.moveToken, keptAt)
+                    : {
+                        ...session,
+                        version: session.version + 1,
+                        lastActionAt: keptAt,
+                        expiresAt: keptAt + activeTtlSeconds(session) * 1000,
+                    };
                 await write(kept);
                 return { status: 200, body: { applied: false, reason: resolved.reason, event: resolved.event, session: kept } };
             }
@@ -146,32 +146,7 @@ export async function executeSoloPveAction(
         if (fighting.expedition) recordPartyDamage(fighting, resolved.session);
         await settleRaisedBossHolds(resolved.session, holdProofs);
 
-        const actionAt = now();
-        const nextVersion = session.version + 1;
-        const terminalEvidence = resolved.session.status === 'done' && resolved.session.winner && resolved.session.outcome
-            ? {
-                finishedAt: actionAt,
-                finalMoveToken: command.moveToken,
-                finalVersion: nextVersion,
-                finalEventSeq: resolved.session.eventSeq,
-                winner: resolved.session.winner,
-                outcome: resolved.session.outcome,
-                ...(resolved.session.terminalReason ? { reason: resolved.session.terminalReason } : {}),
-                itemsUsed: { ...resolved.session.itemsUsed },
-                ...(resolved.session.companionUsage ? { companionUsage: { ...resolved.session.companionUsage } } : {}),
-                settlementState: resolved.session.settlementState,
-            }
-            : resolved.session.terminalEvidence;
-        const next: SoloPveSession = {
-            ...resolved.session,
-            version: nextVersion,
-            recentMoveTokens: [...session.recentMoveTokens, command.moveToken].slice(-SOLO_PVE_MOVE_TOKEN_HISTORY),
-            lastActionAt: actionAt,
-            expiresAt: actionAt + (resolved.session.status === 'done'
-                ? SOLO_PVE_TERMINAL_TTL_SECONDS
-                : activeTtlSeconds(resolved.session)) * 1000,
-            ...(terminalEvidence ? { terminalEvidence } : {}),
-        };
+        const next = recordSoloPveStep(session, resolved.session, command.moveToken, now());
         let published: SoloPveSession[] | null;
         if (predecessor) published = await commitPartyMove(predecessor, next);
         else {

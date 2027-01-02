@@ -1,3 +1,4 @@
+import { withSaveWriteOutage } from '../../scripts/test-fixtures/save-outage.js';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
@@ -97,4 +98,44 @@ test('a lost deployment pays no purse', async () => {
     assert.equal(lost.status, 200, JSON.stringify(lost.body));
     assert.equal(lost.body.purse, undefined);
     assert.equal(await ryo(), 1_900);
+});
+
+test('a busy purse leaves the won deployment pending for a safe retry', async () => {
+    const runId = `wcr80-${'c'.repeat(32)}`;
+    const before = await ryo();
+    await deployment(runId, 'squad', 6);
+    const { readSession } = await import('../towers/_tower-store.js');
+    const deferred = await withSaveWriteOutage(kv, PLAYER, () => settle(runId));
+    assert.equal(deferred.status, 503);
+    assert.equal((await readSession(runId))?.rewardSettlementState, 'pending');
+    assert.equal(await ryo(), before);
+    assert.equal((await settle(runId)).status, 200);
+    const paid = await ryo();
+    assert.equal(paid, before + 900);
+    assert.equal((await readSession(runId))?.rewardSettlementState, 'settled');
+    assert.equal((await settle(runId)).status, 200);
+    assert.equal(await ryo(), paid);
+});
+
+test('a delayed win pays once but cannot advance a new crisis', async () => {
+    const { applyWorldCrisis80AdminAction, readWorldCrisis80Projection } = await import('./_state.js');
+    const now = Date.now();
+    const runId = `wcr80-${'e'.repeat(32)}`;
+    const balance = await ryo();
+    const first = await applyWorldCrisis80AdminAction({ action: 'awaken-now', now: now - 10 * MINUTE });
+    await deployment(runId, 'squad', 4);
+    await applyWorldCrisis80AdminAction({ action: 'resolve', now: now - 2 * MINUTE });
+    await applyWorldCrisis80AdminAction({ action: 'arm', now: now - MINUTE });
+    const second = await applyWorldCrisis80AdminAction({ action: 'awaken-now', now });
+    assert.notEqual(second.runId, first.runId);
+    const paid = await settle(runId);
+    assert.equal(paid.status, 200, JSON.stringify(paid.body));
+    assert.equal((paid.body.purse as Json).ryo, 600);
+    const again = await settle(runId);
+    assert.equal(again.status, 200);
+    assert.equal(await ryo(), balance + 600);
+    const current = await readWorldCrisis80Projection();
+    assert.equal(current.runId, second.runId);
+    assert.equal(current.totalDefenses, 0);
+    assert.equal(current.topDefenders.length, 0);
 });

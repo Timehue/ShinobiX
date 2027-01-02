@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import { packStaticCatalogLiteral, staticCatalogValue } from './pack-static-catalog.mjs';
+import { paintedDistrictData } from './painted-district-data.mjs';
 import { progressionCatalogDelivery } from './progression-catalog-delivery.mjs';
 
 async function moduleFrom(source) {
@@ -11,17 +12,28 @@ async function moduleFrom(source) {
     return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 
+async function deliveredCatalog(source, file, name) {
+    const { code } = progressionCatalogDelivery().transform(source, file);
+    const parsed = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+    const declaration = parsed.statements.flatMap(statement =>
+        ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : []
+    ).find(binding => binding.name.getText(parsed) === name);
+    const delivered = await moduleFrom(PACKED_DATA_IMPORT + '\nexport const catalog = ' + declaration.initializer.getText(parsed));
+    return delivered.catalog;
+}
+
+test('packed pet lessons retain all pages, requirements and tips', async () => {
+    const source = readFileSync(new URL('../src/lib/pet-tutorial.ts', import.meta.url), 'utf8');
+    const delivered = await deliveredCatalog(source, '/src/lib/pet-tutorial.ts', 'PET_TUTORIAL_LESSONS');
+    assert.deepEqual(delivered, staticCatalogValue(source, 'PET_TUTORIAL_LESSONS'));
+});
+
 test('roads retain the ordered encounter weights, NPC names, colors and dialogue after packing', async () => {
     const source = readFileSync(new URL('../../shared/wanderer-roster.ts', import.meta.url), 'utf8');
     const original = staticCatalogValue(source, 'WANDERER_ARCHETYPES');
-    const { code } = progressionCatalogDelivery().transform(source, '/shared/wanderer-roster.ts');
-    const parsed = ts.createSourceFile('roster.ts', code, ts.ScriptTarget.Latest, true);
-    const declaration = parsed.statements.flatMap(statement =>
-        ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : []
-    ).find(binding => binding.name.getText(parsed) === 'WANDERER_ARCHETYPES');
-    const delivered = await moduleFrom(PACKED_DATA_IMPORT + '\nexport const roster = ' + declaration.initializer.getText(parsed));
-    assert.deepEqual(Object.keys(delivered.roster), Object.keys(original));
-    assert.deepEqual(delivered.roster, original);
+    const delivered = await deliveredCatalog(source, '/shared/wanderer-roster.ts', 'WANDERER_ARCHETYPES');
+    assert.deepEqual(Object.keys(delivered), Object.keys(original));
+    assert.deepEqual(delivered, original);
 });
 
 test('packed progression retains every species, unlock boundary, mastery and authored override', async () => {
@@ -199,4 +211,22 @@ test('pet identities and legacy technique rows pack exactly with safe scalar con
     }
     const source = 'const fixed = "S Rank"; const alias = fixed; export const data = [{rank:alias, cooldown:0, signature:false}];';
     assert.deepEqual((await moduleFrom(packStaticCatalogLiteral(source, 'data'))).data, (await moduleFrom(source)).data);
+});
+
+test('each lazy table has just one packing step in the production transform order', () => {
+    const config = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
+    const tables = staticCatalogValue(config, 'STATIC_LITERAL_TABLES');
+    // The production lookup uses find(). A second entry for a file is unreachable.
+    assert.equal(new Set(tables.map(([file]) => file)).size, tables.length, 'group all tables from a file in one entry');
+    for (const [file, names] of tables) assert.equal(new Set(names).size, names.length, file);
+    const districts = paintedDistrictData();
+    const delivery = progressionCatalogDelivery();
+    for (const [file, names] of tables) {
+        const base = file.startsWith('/shared/') ? '../..' : '..';
+        const source = readFileSync(new URL(base + file, import.meta.url), 'utf8');
+        assert.equal(districts.transform(source, file), undefined, `${file} is already delivered as a painted district`);
+        if (!delivery.transform(source, file)) continue;
+        const packed = names.reduce((code, name) => packStaticCatalogLiteral(code, name), source);
+        assert.doesNotThrow(() => delivery.transform(packed, file), file);
+    }
 });

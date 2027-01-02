@@ -4,6 +4,22 @@ import { WEAPON_FLAT_TAG_AMOUNTS, namedRollTagValue, weaponDistinctTagCount, wea
 import { effectiveTagPercent, WEAPON_POISON_TAG_CAP } from "./tags.js";
 
 describe("weapon effect cards show what the swing really does", () => {
+    it("holds schematic Shields to the same flat amount as combat", () => {
+        for (const [piece, roll, amount] of [
+            ["legendary-weapon", 40, 250],
+            ["legendary-weapon", 311.9, 311],
+            ["legendary-weapon", 500, 350],
+            ["mythic-weapon", 300, 350],
+            ["mythic-weapon", 900, 400],
+            ["mythic-weapon", 0, 225],
+            ["rare-weapon", 320, 225],
+            ["legendary-armor", 320, 225],
+        ] as const) {
+            const item = { id: `forged-${piece}-${"a".repeat(32)}`, weaponEffect: "Shield", weaponEffectValue: roll };
+            assert.equal(weaponEffectDisplayValue("Shield", roll, item), `${amount} shield`, `${piece} with ${roll}`);
+        }
+    });
+
     it("shows flat Heal/Shield/Drain amounts instead of the stored number", () => {
         // Built-in weapons swing at mastery 0: 30% of a jutsu's 750, and Drain's 50 floor.
         assert.deepEqual(WEAPON_FLAT_TAG_AMOUNTS, { Heal: 225, Shield: 225, Drain: 50 });

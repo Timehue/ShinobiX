@@ -219,6 +219,31 @@ test('a forfeit needs someone still there to win it, so a duel both fighters lef
     }
 });
 
+test('a full session timeout still calls off a duel nobody began without charging either player', async () => {
+    const { SESSION_TTL } = await import('../combat-core/constants.js');
+    const session = await seed('left-before-start');
+    const players = [session.p1.name, session.p2.name];
+    const before = await kv.mget(...players.map(name => 'save:' + name));
+    const old = await aged(session, SESSION_TTL * 1000 + 1);
+    const response = await call(getSession, session.p1.name, {}, { id: old.battleId });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await kv.mget(...players.map(name => 'save:' + name)), before, 'neither body nor version changed');
+    assert.equal(isCancelledUnstartedPvpDuel(response.body), true);
+    assert.equal(response.body.terminalReason, 'cancelled-unjoined');
+    assert.equal(response.body.winner, 'draw');
+    for (const name of players) {
+        assert.equal(await kv.get('pvp:pending-session:' + name), null);
+        assert.equal(await kv.get('receipt:history:' + name), null);
+        assert.equal(await kv.get('offline-notices:' + name), null);
+        assert.equal(online.get(name)?.pendingAttacker, null);
+        assert.equal(online.moveToTile(name, 65)?.tile, 65);
+    }
+    const retry = await call(getSession, session.p2.name, {}, { id: old.battleId });
+    assert.equal(retry.body.terminalReason, 'cancelled-unjoined');
+    assert.equal(retry.body.log.length, response.body.log.length);
+    assert.deepEqual(await kv.mget(...players.map(name => 'save:' + name)), before);
+});
+
 test('a fighter inside the join window keeps their seat', async () => {
     const session = await seed('join-in-time');
     await aged(session, PVP_JOIN_WINDOW_MS - 10_000);

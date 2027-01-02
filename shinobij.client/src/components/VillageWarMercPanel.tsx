@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Character } from "../types/character";
 import { visiblePoll } from "../lib/poll";
 import { useSharedNow } from "../lib/use-shared-now";
@@ -6,7 +6,7 @@ import {
     deployMerc,
     hireMerc,
     listMercs,
-    newMercRequestId,
+    WarMapRequestError,
     type MercContextView,
     type MercLeaseView,
     type MercListView,
@@ -15,6 +15,7 @@ import {
 import { busyLabel, treasuryAffordability, wrAffordability } from "../lib/village-war-map-ui";
 import {
     MERC_RULES_LINES,
+    confirmClosedHires,
     groupMercBands,
     mercAllowanceLine,
     mercBandLine,
@@ -26,6 +27,7 @@ import {
     mercTreasuryRuleLine,
     withMercRetry,
 } from "../lib/village-war-merc-panel";
+import { economyIntentSettled, pendingEconomyIntent, readPendingEconomyIntent } from "../lib/economy-request-intent";
 import { mercPortrait } from "../lib/merc-ai";
 import { artBackdropStyle } from "../lib/card-art-backdrop";
 import "../styles/art-backdrop.css";
@@ -43,7 +45,13 @@ import { GameArtIcon } from "./GameArtIcon";
 
 const LIST_POLL_MS = 30_000;
 
-export function VillageWarMercPanel({ character, onChanged }: { character: Character; onChanged?: () => unknown }) {
+type Props = { character: Character; onChanged?: () => unknown };
+
+export function VillageWarMercPanel(props: Props) {
+    return <VillageHires key={JSON.stringify([props.character.name, props.character.village])} {...props} />;
+}
+
+function VillageHires({ character, onChanged }: Props) {
     const village = (character.village ?? "").trim();
     const [data, setData] = useState<MercListView | null>(null);
     const [busy, setBusy] = useState("");
@@ -51,23 +59,40 @@ export function VillageWarMercPanel({ character, onChanged }: { character: Chara
     const [targets, setTargets] = useState<Record<string, string>>({});
     const now = useSharedNow();
 
+    const latest = useRef(0);
+    const mounted = useRef(false);
+    const [confirmed, setConfirmed] = useState(false);
     const load = useCallback(async () => {
+        const sequence = ++latest.current;
         try {
-            setData(await listMercs(character.name, village));
+            const result = await listMercs(character.name, village);
+            if (!mounted.current || sequence !== latest.current) return;
+            if (confirmClosedHires(result.closedHires, character.name, village)) {
+                setConfirmed(true);
+                setError("");
+            }
+            setData(result);
         } catch { /* mercs are best-effort (feature off / not a war village / not a member) */ }
     }, [character.name, village]);
 
-    useEffect(() => visiblePoll(load, LIST_POLL_MS, 0.1, { immediate: true }), [load]);
+    useEffect(() => {
+        mounted.current = true;
+        const stop = visiblePoll(load, LIST_POLL_MS, 0.1, { immediate: true });
+        return () => { mounted.current = false; stop(); };
+    }, [load]);
 
     const act = useCallback(async (label: string, fn: () => Promise<void>) => {
+        setConfirmed(false);
         setBusy(label);
         setError("");
         try {
             await fn();
-            await load();
-            await onChanged?.();
+            if (mounted.current) await load();
+            if (mounted.current) await onChanged?.();
         } catch (e) {
+            if (!mounted.current) return;
             setError(String((e as Error).message || e));
+            await load();
         } finally {
             setBusy("");
         }
@@ -80,21 +105,39 @@ export function VillageWarMercPanel({ character, onChanged }: { character: Chara
     // Only the seated Kage spends the treasury (an older server sends no flag: let it answer).
     const canSpendTreasury = data.viewer?.canSpendTreasury !== false;
     const pool = data.warResources ?? 0;
-    const groups = groupMercBands(data.leases ?? [], contexts);
+    const groups = groupMercBands(data.leases ?? [], contexts, now);
     const treasuryRule = mercTreasuryRuleLine(data.ryoPerWr);
 
+    // The same band can be requested from Town Hall or the War Map. Its
+    // receipt must remain reachable after reload, even on the last hire.
+    const orderKey = (c: MercContextView, t: WrMercTierView) => [character.name.trim().toLowerCase(), village, c.key, t.id];
     const hire = (c: MercContextView, t: WrMercTierView) => act(`hire-${c.key}-${t.id}`, async () => {
-        // One id per click, reused by every retry of THIS click: a lost response
-        // replays the first hire instead of paying for a second.
-        const requestId = newMercRequestId();
+        const key = orderKey(c, t);
+        const intent = readPendingEconomyIntent("merc-hire", key) ?? (c.endsAt > Date.now() ? pendingEconomyIntent("merc-hire", key) : null);
+        if (!intent) return;
         const context = c.kind === "sector" && c.contestId ? { kind: "sector" as const, contestId: c.contestId } : { kind: "village" as const };
-        const r = await withMercRetry(() => hireMerc(character.name, village, t.id, context, requestId));
-        gameToast(mercHiredToast(mercTierName(t.id), mercContextTitle(c), r));
+        const quote = { key: c.key, cost: mercTierCost(t), treasuryRyo: mercTierTreasuryRyo(t, data.ryoPerWr) };
+        try {
+            const r = await withMercRetry(() => {
+                if (!mounted.current) throw new Error("Hire interrupted");
+                return hireMerc(character.name, village, t.id, context, intent.requestId, quote);
+            });
+            intent.complete();
+            if (mounted.current) gameToast(mercHiredToast(mercTierName(t.id), mercContextTitle(c), r));
+        } catch (error) {
+            if (error instanceof WarMapRequestError && economyIntentSettled(error.status, error.data)) {
+                intent.complete();
+                throw error;
+            }
+            throw new Error("Hire unconfirmed. Check your bands or retry the same hire to avoid a second charge.", { cause: error });
+        }
     });
 
     const deploy = (band: MercLeaseView) => act(`deploy-${band.id}`, async () => {
+        if (band.expiresAt <= Date.now()) return;
         const target = (targets[band.id ?? ""] ?? "").trim();
         const r = await deployMerc(character.name, village, band.id ?? "", target);
+        if (!mounted.current) return;
         const outcome = r.winner === "merc" ? "the band won" : r.winner === "player" ? `${target} cut the mercenary down` : "neither side fell";
         gameToast(`Sector ${band.sector ?? "?"}: ${outcome}. War score ${r.attackerPoints ?? "?"} : ${r.defenderPoints ?? "?"}, ${r.mercsRemaining ?? 0} merc(s) left.`);
     });
@@ -102,6 +145,7 @@ export function VillageWarMercPanel({ character, onChanged }: { character: Chara
     return (
         <div className="card vwm-mercs">
             <h3>Mercenaries</h3>
+            {confirmed && <p role="status">The war ended. Your previous mercenary hire was confirmed.</p>}
             {MERC_RULES_LINES.map((line) => <p key={line} className="hint">{line}</p>)}
             {treasuryRule && (
                 <p className="hint">
@@ -126,6 +170,7 @@ export function VillageWarMercPanel({ character, onChanged }: { character: Chara
                         {(c.tiers ?? tiers).map((t) => {
                             const id = `hire-${c.key}-${t.id}`;
                             const portrait = mercPortrait(t.id);
+                            const retry = !!readPendingEconomyIntent("merc-hire", orderKey(c, t));
                             const afford = wrAffordability(mercTierCost(t), pool, { verb: "Hire" });
                             // The treasury share sits beside the WR check (2026-10 rebalance).
                             const tierRyo = mercTierTreasuryRyo(t, data.ryoPerWr);
@@ -137,14 +182,14 @@ export function VillageWarMercPanel({ character, onChanged }: { character: Chara
                                     {portrait && <span className="vwm-merc-portrait-frame art-backdrop" style={artBackdropStyle(portrait)}><img className="vwm-merc-portrait" src={portrait} alt={t.id} /></span>}
                                     <div className="vwm-merc-name">{mercTierName(t.id)} · L{t.level}</div>
                                     <button
-                                        disabled={!canHire || outOfHires || !!busy || !afford.affordable || !treasury.affordable || kageOnly}
-                                        title={!canHire ? "Only the seated Kage or a current Elder can hire mercenaries" : kageOnly ? "Only the seated Kage can spend the treasury" : undefined}
+                                        disabled={!!busy || (!retry && (c.endsAt <= now || !canHire || outOfHires || !afford.affordable || !treasury.affordable || kageOnly))}
+                                        title={retry ? "Check or retry this hire with its original order number" : !canHire ? "Only the seated Kage or a current Elder can hire mercenaries" : kageOnly ? "Only the seated Kage can spend the treasury" : undefined}
                                         onClick={() => void hire(c, t)}
                                     >
-                                        {outOfHires ? "No hires left" : !treasury.affordable && afford.affordable ? treasury.label : busyLabel(busy, id, "Hiring…", afford.label)}
+                                        {busyLabel(busy, id, "Hiring…", retry ? `Retry hire · ${mercTierCost(t).toLocaleString()} WR` : c.endsAt <= now ? "War ended" : outOfHires ? "No hires left" : !treasury.affordable && afford.affordable ? treasury.label : afford.label)}
                                     </button>
                                     {tierRyo > 0 ? <div className="vwm-merc-band">+ {tierRyo.toLocaleString()} treasury ryo{kageOnly ? " · Kage only" : ""}</div> : null}
-                                    {t.band ? <div className="vwm-merc-band">{t.band} mercs · 2-day contract</div> : null}
+                                    {t.band ? <div className="vwm-merc-band">{t.band} mercs · up to 2 days</div> : null}
                                 </div>
                             );
                         })}

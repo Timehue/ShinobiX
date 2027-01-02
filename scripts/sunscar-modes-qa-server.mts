@@ -69,6 +69,33 @@ app.post('/__qa/encounter', async (req, res) => {
 app.post('/__qa/combat-fixture', async (req, res) => {
     const save = await kv.get<any>('save:' + name);
     const id = save?.character.sunscarCaravan?.current?.combat?.sessionId;
+    if (id?.startsWith('caravan-tower:')) {
+        const { readSession, writeSession } = await import('../api/towers/_tower-store.js');
+        const { towerNeighbors } = await import('../api/towers/_engine.js');
+        const battle = await readSession(id);
+        const escort = battle?.actors.find(a => a.ownerSlug === name && a.hp > 0);
+        const enemies = battle?.actors.filter(a => a.side === 'enemy' && a.hp > 0) ?? [];
+        const [raider, ...rest] = enemies;
+        if (!battle?.caravanAmbush || battle.status !== 'active' || !escort || !raider) {
+            res.status(409).json({ error: 'Open an ambush first.' }); return;
+        }
+        const { width, height, blockedTiles, hazardTiles } = battle.map;
+        const reserved = new Set([...blockedTiles, ...hazardTiles, ...rest.map(a => a.pos)]);
+        const beside = towerNeighbors(escort.pos, width, height).find(tile => !reserved.has(tile));
+        if (beside === undefined) { res.status(409).json({ error: 'No open tile beside the escort.' }); return; }
+        raider.pos = beside;
+        if (req.body.scenario === 'victory') {
+            for (const enemy of rest) enemy.hp = 0;
+            raider.hp = 1;
+            raider.shield = 0;
+        } else if (req.body.scenario === 'defeat') {
+            escort.hp = 1;
+            escort.shield = 0;
+        } else { res.status(400).json({ error: 'Choose a fixture.' }); return; }
+        await writeSession(battle);
+        res.json({ ok: true });
+        return;
+    }
     const { readSoloPveSession, writeSoloPveSession } = await import('../api/solo-pve/_store.js');
     const session = id ? await readSoloPveSession(id) : null;
     if (!session || session.outcome) { res.status(409).json({ error: 'Open a battle first.' }); return; }
@@ -83,6 +110,7 @@ for (const [path, source] of [
     ['/festival/rally', '../api/festival/rally.js'], ['/festival/caravan', '../api/festival/caravan.js'], ['/festival/exchange', '../api/festival/exchange.js'],
     ['/festival/black-market', '../api/festival/black-market.js'],
     ['/pet/encounter-start', '../api/pet/encounter-start.js'], ['/pet/befriend', '../api/pet/befriend.js'], ['/pet/encounter-decline', '../api/pet/encounter-decline.js'],
+    ['/towers/state', '../api/towers/state.js'], ['/towers/action', '../api/towers/action.js'],
     ['/solo-pve/state', '../api/solo-pve/state.js'], ['/solo-pve/action', '../api/solo-pve/action.js'], ['/pve/fight-outcome', '../api/pve/fight-outcome.js'],
 ] as const) {
     const module = await import(source), handler = typeof module.default === 'function' ? module.default : module.default.default;

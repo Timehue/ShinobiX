@@ -10,13 +10,21 @@ import { displayPlayerName } from "../../../shared/player-name";
 import { useEffect, useRef, useState } from "react";
 import { CLAN_CHAT_SEND_FAILED, sendClanChat } from "../lib/clan-chat-api";
 import { CLAN_CHAT_KEEP, useClanChatFeed } from "../lib/use-clan-chat-feed";
+import { TavernReadNotice } from '../components/TavernReadNotice';
 import { ReportControl } from "../components/ReportControl";
 import { GuestSocialLock } from "../components/GuestSocialLock";
 import { useSocialLock } from "../lib/account-status";
 
-export function ClanChat({ playerName, clan }: { playerName: string; clan: string }) {
-    const { messages, merge } = useClanChatFeed(playerName, clan);
+type Props = { playerName: string; clan: string };
+
+export function ClanChat(props: Props) {
+    return <ClanConversation key={JSON.stringify([props.playerName, props.clan])} {...props} />;
+}
+
+function ClanConversation({ playerName, clan }: Props) {
+    const { messages, merge, loading, failed, retry } = useClanChatFeed(playerName, clan);
     const [text, setText] = useState("");
+    const edits = useRef(0);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     // Reading the clan's chat stays open; only posting is gated.
@@ -28,12 +36,13 @@ export function ClanChat({ playerName, clan }: { playerName: string; clan: strin
 
     async function send() {
         const t = text.trim();
-        if (!t || busy) return;
+        if (!t || busy || sendLocked || lockLoading) return;
+        const sent = edits.current;
         setBusy(true); setError("");
         const res = await sendClanChat(playerName, clan, t);
         setBusy(false);
         if (!res.ok) { setError(res.error ?? CLAN_CHAT_SEND_FAILED); return; }
-        setText("");
+        if (sent === edits.current) setText("");
         if (res.messages) merge(res.messages);
     }
 
@@ -41,8 +50,10 @@ export function ClanChat({ playerName, clan }: { playerName: string; clan: strin
         <div className="summary-box clan-chat">
             <h3 style={{ marginTop: 0 }}>Clan Chat</h3>
             <p className="hint" style={{ marginTop: 0 }}>Talk with your clanmates. The last {CLAN_CHAT_KEEP} messages are kept.</p>
-            <div className="clan-chat-log" ref={logRef}>
-                {messages.length === 0
+            {failed && <TavernReadNotice cached={!!messages.length} onRetry={retry} />}
+            <div className="clan-chat-log" role="log" aria-label="Clan messages" ref={logRef}>
+                {loading && <p className="hint">Loading messages…</p>}
+                {!failed && !loading && messages.length === 0
                     ? <p className="hint">No messages yet. Say hello to your clan.</p>
                     : messages.map(m => (
                         <div key={m.id} className={`clan-chat-msg${m.name === playerName ? " self" : ""}`}>
@@ -54,7 +65,7 @@ export function ClanChat({ playerName, clan }: { playerName: string; clan: strin
                         </div>
                     ))}
             </div>
-            {error && <p className="clan-chat-error">{error}</p>}
+            {error && <p className="clan-chat-error" role="alert">{error}</p>}
             {sendLocked ? (
                 <GuestSocialLock compact what="Guest characters can follow their clan's chat but cannot post to it." />
             ) : (
@@ -65,8 +76,8 @@ export function ClanChat({ playerName, clan }: { playerName: string; clan: strin
                         placeholder="Message your clan…"
                         aria-label="Clan chat message"
                         disabled={lockLoading}
-                        onChange={e => setText(e.target.value)}
-                        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void send(); } }}
+                        onChange={e => { edits.current++; setText(e.target.value); setError(""); }}
+                        onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
                     />
                     <button onClick={() => void send()} disabled={busy || lockLoading || !text.trim()}>{busy ? "Sending…" : "Send"}</button>
                 </div>

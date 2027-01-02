@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { cors, safeName } from '../_utils.js';
@@ -15,10 +16,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const identity = await authedPlayerOrAdmin(req, playerName); if (!identity) return res.status(401).json({ error: 'Authentication required.' });
         if (!identity.admin && identity.name !== playerName) return res.status(403).json({ error: 'Not your achievements.' });
         if (!identity.admin && !(await enforceRateLimitKv(req, res, 'achievement-sync', 20, 60_000, identity.name))) return;
-        const result = await mutatePlayerSave(playerName, ({ character }) => {
+        const result = await mutatePlayerSave(playerName, ({ character, record }) => {
             const settled = applyAchievementSync(character);
             return {
                 ok: true as const, character: settled.character, value: { newlyUnlocked: settled.newlyUnlocked, newlyRewarded: settled.newlyRewarded, reward: settled.reward },
+                // Two tabs can ask about the same milestone. Preserve actual
+                // title and ledger repairs without bumping a settled save again.
+                write: !isDeepStrictEqual(settled.character, record.character),
                 // Ryo and Fate Shards from newly rewarded achievements (a sync with nothing new moves nothing).
                 afterCommit: (committed) => {
                     void recordEconomySaveDeltas({ txnBase: `achievement.reward:${playerName}:v${committed._saveVersion}`, player: playerName, source: 'achievement.reward', before: character, after: committed.character });

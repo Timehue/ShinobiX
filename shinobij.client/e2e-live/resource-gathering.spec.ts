@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 import { API_CONNECTION_RETRIES, test } from './helpers/reconnecting-request';
 import { uiAuditSave } from '../e2e/helpers/ui-audit-runtime';
 import { uniquePlayerName } from './helpers/player-names';
@@ -316,21 +316,15 @@ test('shop tools equip, survive reload, spend durability, and connect to refinin
     expect(errors).toEqual([]);
 });
 
-// The server serializes a player's writes, but their replies can arrive in any
-// order. Here the boot achievement sync is settled AFTER the purchase and its
-// reply lands first: the page holds a newer version whose character is the old
-// local one plus the stored wallet, so it has no pickaxe, and the purchase reply
-// reads as stale. That left the popup open with Buy live, and the next autosave
-// stored the pickaxe-less inventory: the player paid and lost the tool.
-test('a tool purchase overtaken by a later save keeps the tool and closes its popup', async ({ page, request, context }) => {
+async function shopAccount(page: Page, request: APIRequestContext, context: BrowserContext, ryo: number) {
     page.setDefaultTimeout(20_000);
     const name = uniquePlayerName(stamp => `overtake${stamp}`);
     const registered = await request.post('/api/player-auth', { data: { action: 'register', name, password: 'GatheringJourney!1234' } });
     expect(registered.status(), await registered.text()).toBe(200);
     const token = String((await registered.json()).token), headers = { 'x-player-name': name, 'x-player-token': token };
     const save = uiAuditSave(); save.currentSector = 2; save.currentTile = 74; save.worldGeoV = 2; save.currentBiome = 'central';
-    save.character = { ...save.character, name, level: 85, ryo: 100_000, elderFocus: undefined, villageUpgrades: {}, clanUpgradeLevels: {},
-        clanDoctrine: undefined, equippedJutsuIds: [], jutsuMastery: [], equipment: {}, inventory: [], tileCards: [], gatheringToolUses: {},
+    save.character = { ...save.character, name, level: 85, ryo, elderFocus: undefined, villageUpgrades: {}, clanUpgradeLevels: {},
+        clanDoctrine: undefined, equippedJutsuIds: [], jutsuMastery: [], equipment: {}, inventory: [], itemStacks: [], tileCards: [], gatheringToolUses: {},
         wandererCooldowns: quietRoadCooldowns(Array.from({ length: 65 }, (_, i) => i + 1)) };
     expect('unlockedAchievements' in save.character, 'a first achievement sync runs at boot').toBe(false);
     expect((await request.post(`/api/save/${name}?signal=1`, { headers: { 'x-admin-password': 'live-express-e2e-admin' }, data: save })).status()).toBe(200);
@@ -347,6 +341,17 @@ test('a tool purchase overtaken by a later save keeps the tool and closes its po
     }, { name, token, canonical, patch: LATEST_PATCH_NOTE?.version ?? '' });
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
     const readSave = async () => (await (await request.get(`/api/save/${name}`, { headers })).json()).character;
+    return { readSave, errors };
+}
+
+// The server serializes a player's writes, but their replies can arrive in any
+// order. Here the boot achievement sync is settled AFTER the purchase and its
+// reply lands first: the page holds a newer version whose character is the old
+// local one plus the stored wallet, so it has no pickaxe, and the purchase reply
+// reads as stale. That left the popup open with Buy live, and the next autosave
+// stored the pickaxe-less inventory: the player paid and lost the tool.
+test('a tool purchase overtaken by a later save keeps the tool and closes its popup', async ({ page, request, context }) => {
+    const { readSave, errors } = await shopAccount(page, request, context, 100_000);
     // Hold the boot sync until the purchase is stored, then deliver its newer
     // reply before the purchase reply. Both writes are real; only delivery order is set.
     let releaseSync!: () => void; const purchaseStored = new Promise<void>(resolve => { releaseSync = resolve; });
@@ -383,5 +388,55 @@ test('a tool purchase overtaken by a later save keeps the tool and closes its po
     const stored = await readSave();
     expect(stored.ryo).toBe(100_000 - 11_250);
     expect(stored.inventory).toContain('tool-basic-pickaxe');
+    expect(errors).toEqual([]);
+});
+
+test('a shop order paid before a lost reply recovers the same quantity after reloading with an empty wallet', async ({ page, request, context }) => {
+    const { readSave, errors } = await shopAccount(page, request, context, 3_600);
+    const orders: { requestId: string; qty: number }[] = [];
+    const receipts: { replayed: boolean; purchase: { qty: number; totalCost: number } }[] = [];
+    let release!: () => void;
+    const holdReplay = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/shop/purchase', async route => {
+        orders.push(route.request().postDataJSON());
+        const response = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });
+        expect(response.status()).toBe(200);
+        receipts.push(await response.json());
+        if (orders.length === 1) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,' });
+        await holdReplay;
+        await route.fulfill({ response });
+    });
+    const open = async () => {
+        await page.goto('/?shop-attempt=' + orders.length + '#/shop', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+        await expect(page.locator('.app-shell[data-screen="shop"]')).toBeVisible({ timeout: 60_000 });
+        await page.getByRole('button', { name: /Worn Beast Seal/ }).click();
+        return page.getByRole('dialog', { name: 'Worn Beast Seal item details' });
+    };
+    const first = await open();
+    await first.getByRole('spinbutton').fill('3');
+    await first.getByRole('button', { name: 'Buy 3 for 3,600 ryo', exact: true }).click();
+    await expect(page.getByText(/That action may not have gone through/)).toBeVisible();
+    expect((await readSave()).ryo).toBe(0);
+    const retry = await open();
+    const recover = retry.getByRole('button', { name: 'Retry 3 for 3,600 ryo', exact: true });
+    await expect(recover).toBeEnabled();
+    await expect(retry.getByRole('spinbutton')).toHaveCount(0);
+    try {
+        await recover.click();
+        await expect(retry.getByRole('button', { name: 'Checking order for 3…', exact: true })).toBeDisabled();
+        await expect(retry.getByRole('button', { name: 'Need more ryo' })).toHaveCount(0);
+        await expect(retry.getByRole('spinbutton')).toHaveCount(0);
+    } finally { release(); }
+    await expect(retry.getByRole('button', { name: 'Need more ryo' })).toBeDisabled();
+    await expect(retry).toContainText('In bag: 3 / 99');
+    expect(orders).toHaveLength(2);
+    expect(orders[0]).toMatchObject({ itemId: 'beast-seal-worn', qty: 3 });
+    expect(orders[1]).toEqual(orders[0]);
+    expect(receipts.map(r => r.replayed)).toEqual([false, true]);
+    expect(receipts[1].purchase).toEqual(receipts[0].purchase);
+    const stored = await readSave();
+    expect(stored.ryo).toBe(0);
+    expect(stored.itemStacks.filter((s: { itemId: string }) => s.itemId === 'beast-seal-worn'))
+        .toEqual([expect.objectContaining({ count: 3 })]);
     expect(errors).toEqual([]);
 });

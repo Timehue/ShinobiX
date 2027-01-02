@@ -247,7 +247,9 @@ test(`a new player completes the full persisted Academy first session against bu
     const hardReload = async () => {
         navigationInProgress = true;
         try {
-            await page.reload({ waitUntil: 'networkidle' });
+            // The village polls while open. Each caller checks the restored screen
+            // and its persisted milestone, even when those requests never go idle.
+            await page.reload({ waitUntil: 'domcontentloaded' });
         } finally {
             navigationInProgress = false;
         }
@@ -697,6 +699,7 @@ test(`a new player completes the full persisted Academy first session against bu
     await waitForPersisted(page, playerName, (save) => save.character?.firstContract?.route === 'combat', 'the first guided contract choice must persist');
     await hardReload();
     await reachAfterStory('.fc-ribbon');
+    await expect(page.getByRole('status', { name: 'Player status' })).toContainText(playerName, { ignoreCase: true });
     await expect(page.locator('.fc-ribbon')).toContainText('Prove your technique');
     await page.locator('.fc-ribbon').getByRole('button', { name: 'View assignment' }).click();
     await expect(page.getByRole('dialog', { name: 'First Contract field journal' })).toContainText('E-Rank Drill');
@@ -734,6 +737,7 @@ test(`a new player completes the full persisted Academy first session against bu
         const replay = await browserApi(page, '/api/training/complete', { playerName, token: trainingToken });
         expect(replay.status).toBe(200);
         await hardReload();
+        await expect(page.getByRole('heading', { name: 'Training Grounds' })).toBeVisible();
         finalSave = await waitForPersisted(page, playerName, (save) => !save.activeTraining, 'the training retry must not recreate a lease');
         expect(finalSave.character?.stats).toEqual(settledStats);
         trainingEvidence = { waitingMs: Date.now() - waitStartedAt, applied: Number(grant.applied ?? 0), overflow: Number(grant.overflow ?? 0), replayStatus: replay.status };

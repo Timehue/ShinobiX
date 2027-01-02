@@ -2,10 +2,11 @@ import { GameLettering } from "../components/GameLettering";
 import { COMBAT_MAX_ROUNDS } from "../../../shared/combat-limits";
 import { TOWER_SIGNATURES, towerSignatureForMechanic } from '../../../shared/tower-progression';
 import { TowerRecordsPanel } from "../components/TowerRecordsPanel";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { visiblePoll } from "../lib/poll";
 import { GameArtIcon, type GameArtIconKind } from "../components/GameArtIcon";
-import type { Character } from "../types/character";
+import type { Character, VersionedCharacterCommit } from "../types/character";
+import { confirmTowerEntry, isTowerBoard } from "../lib/tower-board";
 import { fetchTowerFloors, startTowerRun, fetchMyRunStatus, fetchSpireLeaderboard, towerPlayerSlug, SPIRE_MAX_TIER, TOWER_ROUTE_CHOICES, type TowerFloorMeta, type TowerSession, type TowerHostLoadout, type TowerPartyView, type SpireLeaderboardRow, type SpireWeeklyAffix, type TowerRouteChoiceId } from "../lib/towers-api";
 import {
     allSpireFloors, spireFloorMeta, keystonesUpTo, SPIRE_KEYSTONE_COLOR,
@@ -203,14 +204,14 @@ function StoryFloorCard({
 
 export function BattleTowersLobby({
     character,
-    updateCharacter,
+    onVersionedCharacter,
     hostLoadout,
     onEnter,
     onBack,
     onOpenEndless,
 }: {
     character: Character;
-    updateCharacter: (c: Character) => void;
+    onVersionedCharacter: VersionedCharacterCommit;
     hostLoadout?: TowerHostLoadout;
     onEnter: (runId: string, session: TowerSession) => void;
     onBack: () => void;
@@ -221,6 +222,12 @@ export function BattleTowersLobby({
     const [selected, setSelected] = useState<number | null>(null);
     const [loading, setLoading] = useState(() => !readScreenCache(FLOOR_CACHE_KEY, isTowerFloorList));
     const [starting, setStarting] = useState(false);
+    const soloRequest = useRef(false);
+    const mounted = useRef(false);
+    useEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
     const [error, setError] = useState<string | null>(null);
     const [floorError, setFloorError] = useState<string | null>(null);
     const [floorReloadKey, setFloorReloadKey] = useState(0);
@@ -261,7 +268,8 @@ export function BattleTowersLobby({
         admin: isAdmin,
     });
     const readyRoomActive = activeReadyRoom != null && activeReadyRoom.status !== "closed";
-    const soloStartBlocked = readyRoomActive;
+    const savedRun = !!pendingRun || runRecoveryPending;
+    const soloStartBlocked = readyRoomActive || savedRun;
 
     useEffect(() => {
         let alive = true;
@@ -307,22 +315,25 @@ export function BattleTowersLobby({
     // Backward-compatible active-run fallback. Ready-room members normally enter from
     // the room's own fast poll, but the durable run invite can still recover that handoff.
     useEffect(() => {
+        if (starting) return;
         let alive = true;
         // Ignore clan-boss assault runs (`cboss-` prefix) — those settle via the Clan
         // Boss flow, not the tower settle, so they must only be joined from the Clan
         // Boss tab. Joining one here would pay the wrong (tower) settle.
         const check = () => fetchMyRunStatus(me).then(status => {
-            if (!alive) return;
-            const isTowerRun = Boolean(status?.runId && !/^(cboss|catab)-/.test(status.runId)); // Catacombs boss fights (`catab-`) likewise belong to their own screen.
-            setPendingRun(isTowerRun && status?.runId && status.session ? { runId: status.runId, session: status.session } : null);
-            setRunRecoveryPending(Boolean(isTowerRun && !status?.session && status?.recoveryPending));
+            if (!alive || soloRequest.current) return;
+            const id = status?.runId;
+            const towerRun = typeof id === "string" && !!id && !/^(cboss|catab)-/.test(id);
+            const ready = towerRun && isTowerBoard(status?.session, id, me);
+            setPendingRun(ready && status?.session ? { runId: id, session: status.session } : null);
+            setRunRecoveryPending(!!(towerRun && !ready && !status?.leaseReleased));
         }).catch(() => {});
         const stop = visiblePoll(check, 4000, 0.1, { immediate: true });
         return () => { alive = false; stop(); };
-    }, [me]);
+    }, [me, starting]);
 
     async function enterSoloFloor() {
-        if (selected == null || starting) return;
+        if (selected == null || soloRequest.current || savedRun) return;
         if (soloStartBlocked) {
             setError("Leave your Ready Room or Team Arena match before starting a solo Tower run.");
             return;
@@ -342,15 +353,21 @@ export function BattleTowersLobby({
             setError(`Entry costs ${requiredEntryFee.toLocaleString()} ryo after your ${BATTLE_FREE_FLOORS} free floors today, and you don't have enough ryo.`);
             return;
         }
+        soloRequest.current = true;
         setStarting(true);
         setError(null);
         try {
-            const { runId, session, character: authoritativeCharacter } = await startTowerRun(me, selected, hostLoadout, routeChoice);
-            if (authoritativeCharacter) updateCharacter(authoritativeCharacter);
-            onEnter(runId, session);
+            const entry = await startTowerRun(me, selected, hostLoadout, routeChoice);
+            if (mounted.current && entry?.runId) setRunRecoveryPending(true);
+            // The debit may be older than the latest save even when the run is valid.
+            confirmTowerEntry(entry, me, (authoritativeCharacter, version) => onVersionedCharacter(authoritativeCharacter, version), selected);
+            if (mounted.current) onEnter(entry.runId, entry.session);
         } catch (e) {
+            if (!mounted.current) return;
             setError(String((e as Error)?.message ?? e));
             setStarting(false);
+        } finally {
+            soloRequest.current = false;
         }
     }
 
@@ -396,20 +413,20 @@ export function BattleTowersLobby({
 
             {/* Durable active-run fallback if the ready-room launch response was missed. */}
             {pendingRun && (
-                <button type="button" onClick={() => onEnter(pendingRun.runId, pendingRun.session)}
+                <button type="button" disabled={starting} onClick={() => onEnter(pendingRun.runId, pendingRun.session)}
                     style={{
                         display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%",
                         padding: "0.85rem", marginBottom: 14, borderRadius: 12, fontWeight: 800, fontSize: "0.98rem",
                         cursor: "pointer", color: "var(--sj-gold-bright)", background: "var(--sj-surface-high)",
                         border: "1px solid var(--blue-400)", boxShadow: "0 0 18px rgba(96,165,250,0.45)",
                     }}>
-                    You've been called to a squad run: Floor {pendingRun.session.floor} · Join now
+                    Saved run · Floor {pendingRun.session.floor} · Join now
                 </button>
             )}
             {runRecoveryPending && !pendingRun && (
                 <div className="tower-run-publication" role="status" aria-live="polite">
-                    <strong>Your squad run is being recovered</strong>
-                    <span>The server is republishing the battlefield. This page will reconnect automatically.</span>
+                    <strong>Your run is being recovered</strong>
+                    <span>The battlefield is still being confirmed. Stay here to check for a saved run.</span>
                 </div>
             )}
 
@@ -480,7 +497,8 @@ export function BattleTowersLobby({
                 spireTier={spireTier}
                 towersUnlocked={towerLevelEligible}
                 hostLoadout={hostLoadout}
-                updateCharacter={updateCharacter}
+                onVersionedCharacter={onVersionedCharacter}
+                externalBattleActive={starting || savedRun}
                 onPartyChange={setActiveReadyRoom}
                 onEnter={onEnter}
             />
@@ -646,7 +664,7 @@ export function BattleTowersLobby({
                     onClick={enterSoloFloor}
                     disabled={selected == null || starting || loading || !selectedFloorActionable || soloStartBlocked}
                 >
-                    {starting ? "Entering solo run…" : soloStartBlocked ? "Finish current Tower activity to start solo" : selFloor ? !selectedFloorActionable ? <><GameArtIcon kind="key" size={17} /> Floor {selFloor.id} locked</> : <>▶ Enter Floor {selFloor.id} solo{selectedEntryFee > 0 ? ` · ${selectedEntryFee.toLocaleString()} ryo` : selectedFloorCleared ? " · free cleared replay" : ""}</> : "Select a floor"}
+                    {starting ? "Entering solo run…" : savedRun ? "Resume your saved run first" : soloStartBlocked ? "Finish current Tower activity to start solo" : selFloor ? !selectedFloorActionable ? <><GameArtIcon kind="key" size={17} /> Floor {selFloor.id} locked</> : <>▶ Enter Floor {selFloor.id} solo{selectedEntryFee > 0 ? ` · ${selectedEntryFee.toLocaleString()} ryo` : selectedFloorCleared ? " · free cleared replay" : ""}</> : "Select a floor"}
                 </button>
                 <button className="back-btn tower-lobby-back" onClick={onBack} disabled={starting}
                     title={activeReadyRoom ? "Your Ready Room remains open until you leave it or it expires." : undefined}>

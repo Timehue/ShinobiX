@@ -13,7 +13,11 @@ export function useSectorGarrisonAttack(name: string, village: string, back: 'wo
     const owner = useRef<symbol | null>(null);
     useLayoutEffect(() => {
         owner.current = Symbol();
-        return () => { owner.current = null; pending.current = false; };
+        return () => {
+            owner.current = null;
+            pending.current = false;
+            setBusy(false);
+        };
     }, [name, village]);
 
     async function attack(contest: SectorWarContestView, stillHere = () => true) {
@@ -29,8 +33,9 @@ export function useSectorGarrisonAttack(name: string, village: string, back: 'wo
         setBusy(true);
         try {
             if (entry.winCondition === 'pet') {
-                // The server chooses the active pet from the current save and seals the team.
-                await garrisonSectorPet(name, entry.id, '');
+                // No choice was made here. Omit the lead so the server seals the
+                // current eligible team. An explicit empty ID is an invalid pick.
+                await garrisonSectorPet(name, entry.id);
             }
             if (scope !== owner.current || !stillHere()) return;
             const screen = beginSectorContest(sectorContestEntryFor(entry, entry.sector, village, now), back, { garrison: true });

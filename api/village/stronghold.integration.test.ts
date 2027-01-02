@@ -371,12 +371,14 @@ for (const outcome of ['loss', 'fled'] as const) test(`patrol ${outcome} settles
     await solo.writeSoloPveSession(session);
     const report = await action(name, 'stronghold-patrol-report', { sector, runId: session.sessionId });
     assert.equal(report.status, 200, JSON.stringify(report.body));
+    assert.equal(report.body.runId, session.sessionId);
     assert.equal(report.body.won, false);
     assert.equal(visitOf(report).tile, STRONGHOLD_SPAWN);
     assert.equal(visitOf(report).threat, 0);
     assert.equal(location.strongholdLocation(name, sector), undefined);
     assert.equal((await action(name, 'stronghold-state', { sector })).status, 409);
     const replay = await action(name, 'stronghold-patrol-report', { sector, runId: session.sessionId });
+    assert.equal(replay.body.runId, session.sessionId);
     assert.equal(replay.body._saveVersion, report.body._saveVersion);
     assert.equal(location.strongholdLocation(name, sector), undefined);
 });
@@ -407,10 +409,12 @@ test('25 steps seal one patrol; retries resume it, victory settles once and resu
     await solo.writeSoloPveSession(session);
     const result = await action(name, 'stronghold-patrol-report', { sector, runId });
     assert.equal(result.status, 200, JSON.stringify(result.body));
+    assert.equal(result.body.runId, runId);
     assert.equal(result.body.won, true); assert.equal(visitOf(result).threat, 0);
     assert.equal(visitOf(result).tile, visit.tile); assert.equal(visitOf(result).patrolId, undefined);
     assert.equal((result.body.character as { hp: number }).hp, 8000);
     const replay = await action(name, 'stronghold-patrol-report', { sector, runId });
+    assert.equal(replay.body.runId, runId);
     assert.equal(replay.body._saveVersion, result.body._saveVersion);
 });
 

@@ -58,6 +58,29 @@ describe('battle lapse sweep', () => {
         assert.equal(result.truncated, true);
     });
 
+    it('reaches later fights even when earlier expired hints keep returning or failing', async () => {
+        const kv = _makeMemoryKv();
+        for (const player of ['a', 'b', 'c', 'd', 'e']) {
+            await kv.set(battleStateKey(player), projection('pvp', 'duel-' + player, NOW - 1));
+        }
+        const visited: string[] = [];
+        for (let tick = 0; tick < 3; tick++) {
+            const result = await runBattleLapseSweep({
+                kv, now: () => NOW + tick, budget: 2,
+                reconcile: async (lapsed, name) => {
+                    visited.push(name);
+                    if (name === 'b') throw new Error('temporarily unavailable');
+                    return { ...lapsed, transitioned: false, settled: false };
+                },
+            });
+            assert.equal(result.lapsed, 2);
+            assert.equal(result.truncated, true);
+            // The prior row may be gone or no longer returned in the same order.
+            if (tick === 0) await kv.del(battleStateKey('b'));
+        }
+        assert.deepEqual(visited, ['a', 'b', 'c', 'd', 'e', 'a']);
+    });
+
     it('a reconciler failure is reported, never thrown, and never stops the pass', async () => {
         const kv = _makeMemoryKv();
         await kv.set(battleStateKey('a'), projection('solo-pve', 'run-a', NOW - 1));

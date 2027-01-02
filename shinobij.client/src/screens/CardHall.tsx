@@ -1,3 +1,4 @@
+import { rememberFreePlayTable } from "../lib/free-play-table";
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { Collection, DeckBuilder } from "../components/ChronicleCardLibrary";
 import { ChroniclePackGallery } from "../components/ChroniclePackGallery";
@@ -40,6 +41,7 @@ import { CardClashTutorial } from "../components/CardClashTutorial";
 import { KeeperPath } from "../components/KeeperPath";
 import { KeeperPathEntrance } from "../components/KeeperPathEntrance";
 import { HallLadder } from "../components/HallLadder";
+import { CARD_DUEL_PARTICIPATION as duelRules } from "../../../shared/card-chronicle-points";
 import { hallLadderBout, hallLadderOf, hallLadderPortraitFor } from "../../../shared/hall-ladder-contract";
 import {
   advanceFreePlayQueueAuthority,
@@ -73,9 +75,15 @@ const sleep = (ms: number) =>
 // Per-tab pointer at the live AI duel so a refresh can offer "Resume" —
 // the server keeps the session in KV and answers action:"state".
 const CHRONICLE_AI_RESUME_KEY = "chronicleAiMatch.v1";
-function readResumableMatch(): string | null {
+function hallMatchKey(player: string) {
+  return `${CHRONICLE_AI_RESUME_KEY}:${player.trim().toLowerCase()}`;
+}
+
+function readResumableMatch(player: string): string | null {
   try {
-    return window.sessionStorage.getItem(CHRONICLE_AI_RESUME_KEY);
+    // Earlier builds kept a single unscoped match for this tab.
+    return window.sessionStorage.getItem(hallMatchKey(player))
+      ?? window.sessionStorage.getItem(CHRONICLE_AI_RESUME_KEY);
   } catch {
     return null;
   }
@@ -120,7 +128,7 @@ export function CardHall(props: CardHallProps) {
   }, [lock.locked, autoStart, onAutoStartConsumed]);
   // The card game keeps its tuned full-size layout; phones only shrink menus.
   useFullScaleViewport();
-  if (!lock.locked) return <CardHallInner {...props} />;
+  if (!lock.locked) return <CardHallInner key={props.character.name.trim().toLowerCase()} {...props} />;
   return (
     <section className="chronicle-invitation" aria-labelledby="card-hall-title">
       <img className="chronicle-invitation-art" src={chronicleScribeArt} alt="" width={184} height={184} />
@@ -179,9 +187,8 @@ function CardHallInner({
     () => buildChronicleDeck(savedDeck, character.tileCards ?? []),
     [savedDeck, character.tileCards],
   );
-  const [deck, setDeck] = useState<string[]>(() =>
-    savedValid ? [...savedDeck] : migratedDeck,
-  );
+  const [draft, setDeck] = useState<string[] | null>(null);
+  const deck = draft ?? (savedValid ? savedDeck : migratedDeck);
   const initialTab = useActivitySection<Tab>("cardHall.initialTab", ["packs", "deck", "play"], autoStart ? "play" : "collection");
   const [tab, setTab] = useState<Tab>(initialTab);
   useActivitySectionRequests<Tab>("cardHall.initialTab", ["packs", "deck", "play"], setTab);
@@ -213,10 +220,10 @@ function CardHallInner({
   const [progressionReceipt, setProgressionReceipt] = useState<string[]>([]);
   const [progressionSyncError, setProgressionSyncError] = useState("");
   const [resumableMatchId, setResumableMatchId] = useState<string | null>(
-    readResumableMatch,
+    () => readResumableMatch(character.name),
   );
   const autoStarted = useRef(false);
-  const progressionSyncedForRef = useRef("");
+  const progressionSync = useRef<ReturnType<typeof syncChronicleProgression> | null>(null);
   const activeProgressionPlayerRef = useRef(character.name.trim().toLowerCase());
   const progressionVersionHandlerRef = useRef(onServerVersion);
   const progressionVersionedCharacterHandlerRef = useRef(onVersionedCharacter);
@@ -225,10 +232,24 @@ function CardHallInner({
   const collectionTabRef = useRef<HTMLButtonElement>(null);
   const replayToken = useRef(0);
   const cardHallMountedRef = useRef(false);
+  // Serialize confirmations and requests immediately, before busy renders.
+  // Unmounting cancels open prompts and invalidates navigation callbacks.
+  const command = useRef<AbortController | null>(null);
+  function beginCommand() {
+    if (!cardHallMountedRef.current || command.current) return false;
+    command.current = new AbortController();
+    setBusy(true);
+    return true;
+  }
+  function finishCommand() {
+    command.current = null;
+    if (cardHallMountedRef.current) setBusy(false);
+  }
   useLayoutEffect(() => {
     cardHallMountedRef.current = true;
     return () => {
       cardHallMountedRef.current = false;
+      command.current?.abort();
     };
   }, []);
   useEffect(() => {
@@ -250,10 +271,10 @@ function CardHallInner({
   useEffect(() => {
     const playerName = character.name;
     const syncKey = playerName.trim().toLowerCase();
-    if (!syncKey || progressionSyncedForRef.current === syncKey) return;
-    progressionSyncedForRef.current = syncKey;
+    if (!syncKey) return;
     let alive = true;
-    void syncChronicleProgression(playerName)
+    // Reattach to the same request when React restarts the mount effect.
+    void (progressionSync.current ??= syncChronicleProgression(playerName))
       .then((result) => {
         // A Card Hall unmount, account switch, or superseding character render
         // invalidates this response before it can advance the account-scoped
@@ -275,18 +296,24 @@ function CardHallInner({
     return () => { alive = false; };
   }, [character.name]);
 
+  // A late grant or refresh failure belongs in the Hall. Keep it pending while
+  // the player uses the full-screen board or travels the Keeper's Path.
+  const showHallNotices = !duel && !(tab === "play" && pathOpen);
   useEffect(() => {
-    if (!progressionReceipt.length) return;
+    if (!showHallNotices || !progressionReceipt.length) return;
     const frame = window.requestAnimationFrame(() => progressionReceiptRef.current?.focus());
     return () => window.cancelAnimationFrame(frame);
-  }, [progressionReceipt.length]);
+  }, [progressionReceipt.length, showHallNotices]);
 
   function syncResumableMatch(nextMatchId: string | null) {
     setResumableMatchId(nextMatchId);
     try {
-      if (nextMatchId)
-        window.sessionStorage.setItem(CHRONICLE_AI_RESUME_KEY, nextMatchId);
-      else window.sessionStorage.removeItem(CHRONICLE_AI_RESUME_KEY);
+      const key = hallMatchKey(character.name);
+      if (nextMatchId) window.sessionStorage.setItem(key, nextMatchId);
+      else window.sessionStorage.removeItem(key);
+      if (resumableMatchId && window.sessionStorage.getItem(CHRONICLE_AI_RESUME_KEY) === resumableMatchId) {
+        window.sessionStorage.removeItem(CHRONICLE_AI_RESUME_KEY);
+      }
     } catch {
       /* private mode — resume just won't survive a refresh */
     }
@@ -339,18 +366,12 @@ function CardHallInner({
 
   /** Reload an interrupted duel from the server (action:"state"). */
   async function resumeShowdown() {
-    if (!resumableMatchId || busy) return;
+    if (!resumableMatchId || !beginCommand()) return;
     const originatingPlayerName = character.name;
-    setBusy(true);
     setError("");
     setReward(undefined);
-    // busy belongs to this mounted component, not to one account: an in-place
-    // account switch must still release "Preparing showdown…". The authority
-    // check already discards the stale response's data.
     try {
-      const result = await chronicleAiAction(resumableMatchId, {
-        action: "state",
-      });
+      const result = await chronicleAiAction(resumableMatchId, { action: "state" }, originatingPlayerName);
       if (chronicleResponseAuthority({
         mounted: cardHallMountedRef.current,
         activePlayerName: activeProgressionPlayerRef.current,
@@ -359,8 +380,8 @@ function CardHallInner({
         carriesAuthoritativeSnapshot: false,
       }) === "discard") return;
       if (!result.ok || !result.session) {
-        syncResumableMatch(null);
-        setError(result.error ?? "That showdown has expired.");
+        if (result.matchUnavailable) syncResumableMatch(null);
+        setError(result.error ?? "The showdown could not be resumed. Try again.");
         return;
       }
       setMatchId(resumableMatchId);
@@ -371,7 +392,7 @@ function CardHallInner({
     } catch {
       if (cardHallMountedRef.current) setError("The showdown could not be resumed. Try again.");
     } finally {
-      if (cardHallMountedRef.current) setBusy(false);
+      finishCommand();
     }
   }
   const deckDirty = JSON.stringify(deck) !== JSON.stringify(savedDeck);
@@ -384,10 +405,10 @@ function CardHallInner({
     deckIds = savedValid ? savedDeck : migratedDeck,
     difficulty = aiDifficulty,
     bout?: number,
+    replaceMatchId: string | null = null,
   ) {
-    if (busy) return;
+    if (!beginCommand()) return;
     const originatingPlayerName = character.name;
-    setBusy(true);
     setError("");
     setReward(undefined);
     try {
@@ -400,6 +421,8 @@ function CardHallInner({
         undefined,
         false,
         bout,
+        undefined,
+        replaceMatchId,
       );
       if (chronicleResponseAuthority({
         mounted: cardHallMountedRef.current,
@@ -409,6 +432,7 @@ function CardHallInner({
         carriesAuthoritativeSnapshot: false,
       }) === "discard") return;
       if (!result.ok || !result.matchId || !result.session) {
+        if (result.interruptedMatchId) syncResumableMatch(result.interruptedMatchId);
         setError(result.error ?? "Could not start the showdown.");
         return;
       }
@@ -419,14 +443,24 @@ function CardHallInner({
     } catch {
       if (cardHallMountedRef.current) setError("Could not start the showdown.");
     } finally {
-      if (cardHallMountedRef.current) setBusy(false);
+      finishCommand();
     }
   }
 
   useEffect(() => {
     if (!autoStart || autoStarted.current) return;
     autoStarted.current = true;
-    void begin(migratedDeck).finally(() => onAutoStartConsumed?.());
+    // Let the current mount finish before dealing. The same mount can
+    // receive the invitation twice in development or disappear on sign-out.
+    queueMicrotask(() => {
+      if (!cardHallMountedRef.current) return;
+      // A map invitation must never silently accept a forfeit.
+      if (resumableMatchId) {
+        onAutoStartConsumed?.();
+        return;
+      }
+      void begin().finally(() => { if (cardHallMountedRef.current) onAutoStartConsumed?.(); });
+    });
     // one-shot wanderer entry
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart]);
@@ -434,8 +468,17 @@ function CardHallInner({
   // Starting over abandons an interrupted showdown, and the server forfeits it
   // (api/card-clash/ai-start.ts). Say so before it costs the player a loss.
   async function startFreshShowdown(bout?: number) {
-    if (resumableMatchId && !(await gameConfirm("Start a new showdown? Your interrupted showdown will be forfeited and count as a loss."))) return;
-    await begin(undefined, undefined, bout);
+    if (!cardHallMountedRef.current || command.current) return;
+    if (resumableMatchId) {
+      command.current = new AbortController();
+      const { signal } = command.current;
+      try {
+        if (!(await gameConfirm("Start a new showdown? Your interrupted showdown will be forfeited and count as a loss.", { signal, danger: true })) || signal.aborted) return;
+      } finally {
+        command.current = null;
+      }
+    }
+    if (cardHallMountedRef.current) await begin(undefined, undefined, bout, resumableMatchId);
   }
 
   // A live AI showdown is a fight like any other: the menus lock
@@ -473,12 +516,11 @@ function CardHallInner({
   }, [liveShowdown]);
 
   async function act(intent: Parameters<typeof chronicleAiAction>[1]) {
-    if (!matchId || busy) return;
+    if (!matchId || !beginCommand()) return;
     const originatingPlayerName = character.name;
-    setBusy(true);
     setError("");
     try {
-      const result = await chronicleAiAction(matchId, intent);
+      const result = await chronicleAiAction(matchId, intent, originatingPlayerName);
       if (chronicleResponseAuthority({
         mounted: cardHallMountedRef.current,
         activePlayerName: activeProgressionPlayerRef.current,
@@ -494,7 +536,7 @@ function CardHallInner({
     } catch {
       if (cardHallMountedRef.current) setError("That action could not be resolved. Try again.");
     } finally {
-      if (cardHallMountedRef.current) setBusy(false);
+      finishCommand();
     }
   }
 
@@ -518,39 +560,45 @@ function CardHallInner({
     setReward(undefined);
   }
 
-  /**
-   * Leave the board. A LIVE showdown is forfeited first: a loss on the record,
-   * never a reward (owner rule 2026-09-24: leaving a game mode counts as a
-   * loss). It used to pause the match, so walking out of a losing showdown was
-   * free. If the forfeit cannot reach the server, the next showdown this player
-   * starts forfeits it there (api/card-clash/ai-start.ts), so nothing is left
-   * without a result. A finished duel just closes. Resolves false when the
-   * player chose to stay.
-   */
+  // Owner rule: a deliberate exit forfeits the live showdown. If the server
+  // cannot confirm it, let the player stay to retry or explicitly leave. The
+  // next start must resolve any unfinished table before dealing another.
   async function leaveShowdown(): Promise<boolean> {
+    if (!cardHallMountedRef.current || command.current) return false;
     if (!liveShowdown || !matchId) {
       if (duel) leaveActiveBoard();
       return true;
     }
-    if (!(await gameConfirm("Leave the showdown? Leaving forfeits it and counts as a loss."))) return false;
-    const originatingPlayerName = character.name;
-    setBusy(true);
+    command.current = new AbortController();
+    const { signal } = command.current;
     try {
-      // Straight to the server: act() drops an intent while a Keeper replay holds busy.
-      const result = await chronicleAiAction(matchId, { action: "forfeit" });
-      // Adopt the settled record and save version, as any finished duel does.
-      if (result.ok && result.session) await presentSession(result, originatingPlayerName);
+      if (!(await gameConfirm("Leave the showdown? Leaving forfeits it and counts as a loss.", { signal, danger: true })) || signal.aborted) return false;
+      setBusy(true);
+      setError("");
+      const result = await chronicleAiAction(matchId, { action: "forfeit" }, character.name);
+      if (signal.aborted) return false;
+      if (result.ok && result.session?.status === "complete") {
+        await presentSession(result, character.name);
+      } else if (!result.matchUnavailable) {
+        setError(result.error || "The server did not confirm the forfeit. Retry leaving the table.");
+        if (!(await gameConfirm("The server did not confirm your forfeit. Stay to retry, or leave knowing the match may still be live and starting over counts as a loss.", {
+          signal, danger: true, title: "Forfeit unconfirmed", confirmLabel: "Leave anyway", cancelLabel: "Stay",
+        }))) return false;
+      }
+      if (signal.aborted) return false;
+      // Leaving locally is allowed after the warning. Keep a way back to
+      // the table until the server confirms that it is over.
+      if (result.matchUnavailable || (result.ok && result.session?.status === "complete")) syncResumableMatch(null);
+      setScreenFightActive("shinobiTiles", false);
+      leaveActiveBoard();
+      setError("");
+      return true;
     } catch {
-      /* the next Card Hall start resolves it */
+      if (!signal.aborted) setError("The showdown could not be closed. Retry leaving the table.");
+      return false;
     } finally {
-      if (cardHallMountedRef.current) setBusy(false);
+      finishCommand();
     }
-    // A showdown that was left is not resumable, and the menus open again now,
-    // before the caller navigates.
-    syncResumableMatch(null);
-    setScreenFightActive("shinobiTiles", false);
-    leaveActiveBoard();
-    return true;
   }
 
   return (
@@ -558,7 +606,7 @@ function CardHallInner({
       className={`chronicle-shell ${duel && !resolutionReady ? "chronicle-shell--duel-active" : ""}${keeperDuel && tab === "play" && pathOpen && !duel ? " chronicle-shell--hosting-duel" : ""}`}
     >
       <header className="chronicle-header">
-        <button onClick={() => void leaveShowdown().then((left) => { if (left) onBack(); })}>Back</button>
+        <button disabled={busy} onClick={() => void leaveShowdown().then((left) => { if (left) onBack(); })}>Back</button>
         <h1>
           Shinobi Chronicle Showdown
           <small>
@@ -581,7 +629,7 @@ function CardHallInner({
         The scribes will tell you straight: our archives kept burning. So we
         print the history on cards now. Try burning ten thousand pockets.
       </p>
-      {progressionReceipt.length ? (
+      {showHallNotices && progressionReceipt.length ? (
         <section
           ref={progressionReceiptRef}
           className="chronicle-panel chronicle-scribe-note"
@@ -609,6 +657,7 @@ function CardHallInner({
           <button
             type="button"
             onClick={() => {
+              setTab("collection");
               setProgressionReceipt([]);
               window.requestAnimationFrame(() => collectionTabRef.current?.focus());
             }}
@@ -617,7 +666,7 @@ function CardHallInner({
           </button>
         </section>
       ) : null}
-      {progressionSyncError ? <div className="chronicle-error" role="alert">{progressionSyncError} Reopen the Card Hall to retry.</div> : null}
+      {showHallNotices && progressionSyncError ? <div className="chronicle-error" role="alert">{progressionSyncError} Reopen the Card Hall to retry.</div> : null}
       <nav className="chronicle-tabs" aria-label="Card Hall sections">
         {(
           [
@@ -662,10 +711,11 @@ function CardHallInner({
           setDeck={setDeck}
           validation={deckCheck}
           dirty={deckDirty}
-          onSave={() =>
-            updateCharacter({ ...character, cardClashDeck: [...deck] })
-          }
-          onMigrate={() => setDeck([...migratedDeck])}
+          onSave={() => {
+            updateCharacter({ ...character, cardClashDeck: [...deck] });
+            setDeck(null);
+          }}
+          onMigrate={() => setDeck(null)}
         />
       ) : null}
       {tab === "play" && pathOpen && !duel ? (
@@ -675,6 +725,11 @@ function CardHallInner({
             if (onServerVersion?.(version) === false) return false;
             updateCharacter(next);
             return true;
+          }}
+          onInterruptedHall={id => {
+            syncResumableMatch(id);
+            setError("Finish your interrupted Card Hall showdown before facing the Keeper.");
+            setPathOpen(false);
           }}
           onClose={() => setPathOpen(false)} onDuelChange={setKeeperDuel} />
       ) : tab === "play" ? (
@@ -746,6 +801,7 @@ function CardHallInner({
               aiActing={aiActing}
               error={error}
               onExit={() => void leaveShowdown()}
+              exitDisabled={busy}
               exitLabel="Return to Hall"
               eventLabel={rememberedCircuitTrial(character.name) === 'cards' ? 'CIRCUIT' : undefined}
               onAction={(intent) => void act(intent)}
@@ -789,7 +845,7 @@ function CardHallInner({
                   <option value="hard">Hard</option>
                 </select>
               </label>
-              {error ? <div className="chronicle-error">{error}</div> : null}
+              {error ? <div className="chronicle-error" role="alert">{error}</div> : null}
               {resumableMatchId ? (
                 <p>
                   <button
@@ -812,7 +868,11 @@ function CardHallInner({
         )
       ) : null}
       {tab === "pvp" ? (
-        <FreePlayQueue key={normalizeFreePlayQueueAccount(character.name)} character={character} onStart={onStartFreePlay} />
+        <FreePlayQueue key={normalizeFreePlayQueueAccount(character.name)} character={character}
+          onStart={onStartFreePlay && (matchId => {
+            rememberFreePlayTable(character.name, matchId);
+            onStartFreePlay(matchId);
+          })} />
       ) : null}
       {tab === "rules" ? <Rules /> : null}
       {showTutorial ? <CardClashTutorial onClose={closeTutorial} /> : null}
@@ -852,21 +912,25 @@ function FreePlayQueue({
   const [challengeError, setChallengeError] = useState("");
   const [incomingChallenges, setIncomingChallenges] = useState<CardSparChallenge[]>([]);
   const [outgoingChallenge, setOutgoingChallenge] = useState<{ id: string; toName: string } | null>(null);
-  const challengePollBusy = useRef(false);
+  const [refreshError, setRefreshError] = useState("");
+  const checkDuel = useRef(true);
+  const [resumeId, setResumeId] = useState("");
   // App passes a fresh inline onStart every render. Read it through a ref so
   // the queue poll and the challenge inbox (via enterSparMatch) are not torn
   // down and re-requested on every App render.
   const onStartRef = useRef(onStart);
   useEffect(() => { onStartRef.current = onStart; }, [onStart]);
 
-  const leaseIsCurrent = useCallback((lease: FreePlayQueueLease): boolean => mountedRef.current
-    && leaseRef.current === lease
-    && freePlayQueueAuthorityIsCurrent(activeAuthority, lease.authority), [activeAuthority]);
+  const leaseIsCurrent = useCallback((lease: FreePlayQueueLease): boolean => {
+    return mountedRef.current && leaseRef.current === lease
+      && freePlayQueueAuthorityIsCurrent(activeAuthority, lease.authority);
+  }, [activeAuthority]);
   const leaveLease = useCallback(async (lease: FreePlayQueueLease): Promise<boolean> => {
     if (!lease.owned || lease.matched) return true;
     try {
-      await requestFreePlayQueue(lease.authority.accountKey, "leave", { keepalive: true });
+      await requestFreePlayQueue(lease.authority.accountKey, "leave", { keepalive: true, searchOnly: true });
       lease.owned = false;
+      checkDuel.current = true;
       return true;
     } catch {
       return false;
@@ -930,7 +994,7 @@ function FreePlayQueue({
           if (!onStart) {
             lease.owned = false;
             setSearching(false);
-            await requestFreePlayQueue(lease.authority.accountKey, "leave", { keepalive: true }).catch(() => undefined);
+            await requestFreePlayQueue(lease.authority.accountKey, "leave", { keepalive: true, searchOnly: true }).catch(() => undefined);
             if (!leaseIsCurrent(lease)) return;
             setError("A match was found, but this screen could not open it. Please try again.");
             return;
@@ -970,11 +1034,10 @@ function FreePlayQueue({
 
   const enterSparMatch = useCallback((matchId: string) => {
     const lease = leaseRef.current;
-    if (lease?.matched) return;
-    if (lease) {
-      lease.owned = false;
-      lease.matched = true;
-    }
+    if (!lease || !leaseIsCurrent(lease) || lease.matched) return;
+    lease.owned = false;
+    lease.matched = true;
+    setResumeId("");
     setSearching(false);
     setOutgoingChallenge(null);
     setIncomingChallenges([]);
@@ -982,21 +1045,29 @@ function FreePlayQueue({
     const onStart = onStartRef.current;
     if (onStart) onStart(matchId);
     else setChallengeError("The spar was accepted, but this screen cannot open a card match.");
-  }, []);
+  }, [leaseIsCurrent]);
 
   useEffect(() => {
-    if (!pageVisible) return;
-    let alive = true;
+    if (!pageVisible || challengeBusy) return;
+    let alive = true, polling = false;
+    const controller = new AbortController();
+    checkDuel.current = true;
     const syncChallenges = async () => {
-      if (challengePollBusy.current) return;
-      challengePollBusy.current = true;
+      if (polling) return;
+      polling = true;
       try {
-        const inbox = await requestCardSparChallenge(character.name, "inbox");
-        if (!alive) return;
-        setIncomingChallenges(Array.isArray(inbox.challenges) ? inbox.challenges : []);
+        const includeMatch = checkDuel.current;
+        if (includeMatch) checkDuel.current = false;
+        const inbox = await requestCardSparChallenge(character.name, "inbox", { includeMatch }, { signal: controller.signal });
+        if (!alive || leaseRef.current?.matched) return;
+        if (includeMatch) {
+          setResumeId(inbox.matchId ?? "");
+          if (inbox.matchId) checkDuel.current = true;
+        }
+        setIncomingChallenges(inbox.challenges ?? []);
         if (outgoingChallenge) {
-          const status = await requestCardSparChallenge(character.name, "status", { challengeId: outgoingChallenge.id });
-          if (!alive) return;
+          const status = await requestCardSparChallenge(character.name, "status", { challengeId: outgoingChallenge.id }, { signal: controller.signal });
+          if (!alive || leaseRef.current?.matched) return;
           if (status.status === "accepted" && status.matchId) enterSparMatch(status.matchId);
           else if (status.status === "declined" || status.status === "expired") {
             setChallengeError(status.status === "declined"
@@ -1005,36 +1076,42 @@ function FreePlayQueue({
             setOutgoingChallenge(null);
           }
         }
+        setRefreshError("");
       } catch (error) {
-        if (!alive) return;
+        if (!alive || leaseRef.current?.matched) return;
+        checkDuel.current = true;
         const message = error instanceof CardSparChallengeError
           ? error.message
           : "Card Hall could not refresh spar challenges.";
-        setChallengeError(message);
+        setRefreshError(message);
       } finally {
-        challengePollBusy.current = false;
+        polling = false;
       }
     };
     const stop = visiblePoll(() => void syncChallenges(), 4000);
     void syncChallenges();
     return () => {
       alive = false;
+      controller.abort();
       stop();
     };
-  }, [pageVisible, character.name, outgoingChallenge, enterSparMatch]);
+  }, [pageVisible, character.name, challengeBusy, outgoingChallenge, enterSparMatch]);
 
   async function sendChallenge(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (challengeBusy || !challengeName.trim()) return;
+    const lease = leaseRef.current;
+    if (!lease || challengeBusy || !challengeName.trim()) return;
     setChallengeBusy(true);
     setChallengeError("");
     try {
       const response = await requestCardSparChallenge(character.name, "request", { targetName: challengeName.trim() });
+      if (!leaseIsCurrent(lease) || lease.matched) return;
       if (response.challenge) {
         setOutgoingChallenge({ id: response.challenge.id, toName: response.challenge.toName });
         setChallengeName("");
       }
     } catch (error) {
+      checkDuel.current = true;
       setChallengeError(error instanceof CardSparChallengeError ? error.message : "Could not send the spar challenge.");
     } finally {
       setChallengeBusy(false);
@@ -1042,14 +1119,17 @@ function FreePlayQueue({
   }
 
   async function answerChallenge(challenge: CardSparChallenge, decision: "accept" | "decline") {
-    if (challengeBusy) return;
+    const lease = leaseRef.current;
+    if (!lease || challengeBusy) return;
     setChallengeBusy(true);
     setChallengeError("");
     try {
       const response = await requestCardSparChallenge(character.name, "respond", { challengeId: challenge.id, decision });
+      if (!leaseIsCurrent(lease) || lease.matched) return;
       setIncomingChallenges(current => current.filter(item => item.id !== challenge.id));
       if (response.status === "accepted" && response.matchId) enterSparMatch(response.matchId);
     } catch (error) {
+      checkDuel.current = true;
       setChallengeError(error instanceof CardSparChallengeError ? error.message : "Could not answer the spar challenge.");
     } finally {
       setChallengeBusy(false);
@@ -1074,9 +1154,10 @@ function FreePlayQueue({
         await leaveLease(lease);
         return;
       }
-      if (body.inQueue !== true) {
-        lease.owned = false;
-        setError("The Hall did not confirm your queue search. Please try again.");
+      if (lease.matched) return;
+      const outcome = freePlayPollOutcome(body);
+      if (outcome.kind === "matched") {
+        enterSparMatch(outcome.matchId);
         return;
       }
       setSearching(true);
@@ -1085,6 +1166,7 @@ function FreePlayQueue({
         await leaveLease(lease);
         return;
       }
+      if (lease.matched) return;
       // A failed response is ambiguous: the join may have committed before the
       // connection dropped. Compensate with leave so it cannot become a ghost.
       const leaveConfirmed = await leaveLease(lease);
@@ -1130,14 +1212,18 @@ function FreePlayQueue({
     <section className="chronicle-panel">
       <h2>{CHRONICLE_ROOM_TITLE}</h2>
       <p>
-        Unranked Free-Play PvP with the Founding Codex room rules. No rewards
-        and no rating changes. Hidden hands, Deck order, face-down Monsters and
-        set Snares remain hidden until play reveals them.
+        Free play uses Founding Codex rules and leaves ratings unchanged. Both players can earn
+        Chronicle Points. A win can also advance Legacy.
+      </p>
+      <p>
+        Play to a finish, reach turn {duelRules.minTurn} and play for at least {duelRules.minSeconds} seconds
+        with {duelRules.minActionsPerSide} or more actions each. Forfeits and timeouts earn no credit.
+        Hands, Deck order and face-down cards stay private until revealed.
       </p>
       {error ? <div className="chronicle-error" role="alert">{error}</div> : null}
       {searching ? <p role="status" aria-live="polite">Searching for an opponent…</p> : null}
-      <button onClick={() => void join()} disabled={searching || joining || leaving}>
-        {joining ? "Joining…" : searching ? "Searching…" : leaving ? "Canceling…" : "Find a Showdown"}
+      <button onClick={() => resumeId ? enterSparMatch(resumeId) : void join()} disabled={searching || joining || leaving || challengeBusy}>
+        {joining ? "Joining…" : searching ? "Searching…" : leaving ? "Canceling…" : resumeId ? "Resume showdown" : "Find a Showdown"}
       </button>
       {searching ? (
         <button onClick={() => void cancel()} disabled={leaving} style={{ marginLeft: 8 }}>
@@ -1159,19 +1245,19 @@ function FreePlayQueue({
               disabled={challengeBusy}
             />
           </label>
-          <button type="submit" disabled={challengeBusy || !challengeName.trim()}>
+          <button type="submit" disabled={challengeBusy || joining || leaving || !!resumeId || !challengeName.trim()}>
             {challengeBusy ? "Working…" : "Send spar challenge"}
           </button>
         </form>
         {outgoingChallenge ? <p role="status">Challenge sent to {outgoingChallenge.toName}. Waiting for their answer…</p> : null}
-        {challengeError ? <div className="chronicle-error" role="alert">{challengeError}</div> : null}
+        {challengeError || refreshError ? <div className="chronicle-error" role="alert">{challengeError || refreshError}</div> : null}
         {incomingChallenges.length > 0 ? (
           <div className="chronicle-spar-inbox" aria-label="Incoming spar challenges">
             <h4>Incoming Challenges</h4>
             {incomingChallenges.map(challenge => (
               <div className="chronicle-spar-invite" key={challenge.id}>
                 <span>{challenge.fromName} wants to spar.</span>
-                <button onClick={() => void answerChallenge(challenge, "accept")} disabled={challengeBusy}>Accept</button>
+                <button onClick={() => void answerChallenge(challenge, "accept")} disabled={challengeBusy || joining || leaving || !!resumeId}>Accept</button>
                 <button onClick={() => void answerChallenge(challenge, "decline")} disabled={challengeBusy}>Decline</button>
               </div>
             ))}

@@ -482,3 +482,43 @@ test("a delayed incubation sync cannot roll back a newer save or enter a reconne
     assert.equal(sync.commit({ ...f.initial, ryo: 1 }, 11), false);
     assert.equal(f.owner.latestSaveVersionRef.current, 10);
 });
+
+test("a wallet-only settlement preserves local edits and cannot roll back a newer payment", () => {
+    const f = fixture();
+    const post = f.owner.beginWalletReceipt(f.initial.name);
+    const second = f.owner.beginWalletReceipt(f.initial.name);
+    const edited = { ...f.initial, ryo: 10_000, level: 2 };
+    f.characterRef.current = edited;
+    assert.equal(second({ ryo: 0 }, 8), true);
+    assert.deepEqual(f.characterRef.current, { ...edited, ryo: 0 });
+    assert.equal(post({ ryo: 4_250 }, 7), false);
+    assert.equal(f.owner.latestSaveVersionRef.current, 8);
+    assert.equal(f.characterRef.current?.ryo, 0);
+});
+
+test("a wallet reply is scoped to the payer and the exact session that posted it", () => {
+    const f = fixture();
+    const post = f.owner.beginWalletReceipt(f.initial.name);
+    assert.equal(f.owner.beginWalletReceipt("Another")({ ryo: 50 }, 6), false);
+    assert.equal(post({ ryo: -1 }, 6), false);
+    assert.equal(post({ ryo: 50 }, 0), false);
+    assert.equal(f.owner.latestSaveVersionRef.current, 5);
+    f.owner.saveAuthority.reset();
+    f.owner.saveAuthority.scopeToAccount(f.initial.name);
+    assert.equal(post({ ryo: 4_250 }, 6), false);
+    assert.equal(f.owner.latestSaveVersionRef.current, 0);
+    assert.equal(f.characterRef.current, f.initial);
+});
+
+test("a current donation updates just the seal allowance and an older receipt cannot put yesterday back", () => {
+    const f = fixture();
+    const commit = f.owner.beginWalletReceipt(f.initial.name);
+    const later = { ...f.initial, ryo: 42, hp: 12, honorSeals: 100 };
+    f.characterRef.current = later;
+    const receipt = { honorSeals: 74, dailyDonatedSeals: 0, dailyDonationDate: "2026-12-26" };
+    assert.equal(commit(receipt, 9), true);
+    assert.equal(commit({ ...receipt, honorSeals: 90, dailyDonationDate: "2026-12-25" }, 7), false);
+    assert.equal(commit({ ...receipt, dailyDonatedSeals: NaN }, 10), false);
+    assert.deepEqual(f.characterRef.current, { ...later, ...receipt });
+    assert.equal(f.owner.latestSaveVersionRef.current, 9);
+});

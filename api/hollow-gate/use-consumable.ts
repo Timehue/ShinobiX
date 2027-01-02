@@ -26,6 +26,7 @@ export const HOLLOW_GATE_CONSUMABLE_COSTS: Readonly<Record<Action, number>> = {
 };
 const COSTS = HOLLOW_GATE_CONSUMABLE_COSTS;
 const num = (value: unknown): number => Number.isFinite(Number(value)) ? Number(value) : 0;
+const currentStep = (run: HollowGateRunToken) => Math.max(0, Math.floor(num(run.stepVersion)));
 const publicRunState = (run: HollowGateRunToken) => ({
     keys: Math.max(0, Math.floor(num(run.keys))),
     torch: Math.max(0, Math.floor(num(run.torch))),
@@ -62,17 +63,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await withKvLock(runKey, async () => {
             let run = await kv.get<HollowGateRunToken>(runKey);
             run = await recoverHollowGatePendingOperation(kv, runKey, run, playerName, token);
+            const floor = Math.max(1, Math.floor(Number(run?.currentFloor) || 1));
+            if (run && body.floor !== undefined && body.floor !== floor) {
+                return { status: 409, body: { error: 'The floor changed. Check your relics before trying again.' } };
+            }
             const replayRecord = await kv.get<Record<string, unknown>>(`save:${playerName}`);
             const replayCharacter = replayRecord?.character as Record<string, unknown> | undefined;
             const proof = hollowGatePendingOperationOf(replayCharacter, token);
             if (proof?.kind === 'consumable' && proof.id === requestId) {
                 if (proof.response.action !== action) return { status: 409, body: { error: 'The consumable request does not match its committed action.' } };
-                const response: Record<string, unknown> = { ...proof.response, alreadyReported: true,
+                const response: Record<string, unknown> = { ...proof.response, requestId, floor, alreadyReported: true,
                     character: replayCharacter, _saveVersion: Number(replayRecord?._saveVersion ?? 0) };
                 delete response.runState;
                 delete response.entryCurrencies;
                 delete response.secondWindArmed;
                 if (run && replayCharacter && !hollowGateSavedTokenMismatch(replayCharacter, token)) {
+                    response.stepVersion = currentStep(run);
                     response.runState = publicRunState(run);
                     response.entryCurrencies = run.entryCurrencies;
                     response.secondWindArmed = run.secondWindArmed === true;
@@ -86,11 +92,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const record = await kv.get<Record<string, unknown>>(`save:${playerName}`);
                 return { status: 200, body: {
                     ok: true,
-                    action,
+                    action, requestId, floor,
                     alreadyReported: true,
                     character: record?.character ?? null,
                     entryCurrencies: run.entryCurrencies,
                     secondWindArmed: run.secondWindArmed === true,
+                    stepVersion: currentStep(run),
                     runState: publicRunState(run),
                     _saveVersion: Number(record?._saveVersion ?? 0),
                 } };
@@ -195,10 +202,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if ('error' in saved) return { status: 409, body: { error: saved.error } };
             return { status: 200, body: {
                 ok: true,
-                action,
+                action, requestId, floor,
                 character: saved.character,
                 entryCurrencies: saved.entryCurrencies,
                 secondWindArmed: saved.secondWindArmed,
+                stepVersion: currentStep(run),
                 runState: saved.runState,
                 _saveVersion: saved.saveVersion,
             } };

@@ -144,6 +144,7 @@ const _expectedGameWebView = <String, String>{
   'onWebViewCreated': '_onWebViewCreated',
   'shouldOverrideUrlLoading': '_onNavigation',
   'onCreateWindow': '_onCreateWindow',
+  'onLoadStart': '_onLoadStart',
   'onLoadStop': '_onLoadStop',
   'onUpdateVisitedHistory': '_onUpdateVisitedHistory',
   'onReceivedError': '_onReceivedError',

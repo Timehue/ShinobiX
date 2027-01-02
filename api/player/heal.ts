@@ -8,22 +8,22 @@ import { onlineStore } from '../_realtime/online-store.js';
 import { kickPlayer } from '../_realtime/notify.js';
 import { masteryBonus, masteryHasCapstone } from '../_profession-mastery.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { claimTimedBenefit } from '../save/_timed-claim.js';
 import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY } from '../save/_projected-write.js';
 import { hospitalDischargeBaseCost } from '../../shared/hospital-discharge-cost.js';
 import { getDurableSettlement } from '../_durable-settlement.js';
 import { parseSettlementRequestId } from '../_settlement-receipts.js';
 import { recordEconomyTxn } from '../_economy.js';
-import { healerBaseHealXp } from './_healer-heal-xp.js';
 import { memberClanBuildingLevels } from '../../shared/beast-seal.js';
 import {
     CrossHealSettlementError,
+    crossHealTerms,
     crossHealTransaction,
     settleCrossPlayerHeal,
 } from './_cross-heal-settlement.js';
 import {
     reportMissionEvent,
     professionRankForXp,
-    healerHealXpBonusPct,
     healerPerTargetCooldownMs,
     HEALER_WORLDWIDE_RANK,
     type CompletedMissionInfo,
@@ -32,12 +32,6 @@ import {
 // Per-target cooldown is now rank-scaled via healerPerTargetCooldownMs(rank).
 // Baseline (rank 1) is 5 min; rank 10 is 1.5 min. See api/missions/_progress.ts.
 // The base heal XP (capped at 100, then x HEALER_HEAL_XP_MULT) is ./_healer-heal-xp.ts.
-// Healer assist synergy: +50% XP for healing a target who was hospitalized
-// within the last 10 minutes (recent-fight proxy — players are hospitalized
-// from PvP losses, so a fresh hospitalization means combat assist).
-const HEALER_RAID_ASSIST_WINDOW_MS = 10 * 60 * 1000;
-const HEALER_RAID_ASSIST_MULT = 1.5;
-const HOSPITAL_DURATION_MS = 60_000;
 // Pay-to-skip discharge cost is shared with the client and scales from level 1
 // to the existing 2,500-ryo cap at level 100. Charged only before free checkout.
 
@@ -134,8 +128,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Floored at 60 s: the Full Recovery capstone zeroes the cooldown
                 // for healing OTHERS, which is the intended reward, but zeroing it
                 // here would hand that Healer an instant-refill button again.
-                type Reply = { status: 200 | 400 | 403 | 429; body: Record<string, unknown> };
-                const toppedUp = await mutatePlayerSave<Reply>(targetName, async ({ character: freshChar }) => {
+                type Reply = { status: 200 | 400 | 403 | 409 | 429; body: Record<string, unknown> };
+                const toppedUp = await mutatePlayerSave<Reply>(targetName, async ({ character: freshChar, saveKey, record }) => {
                     const refuse = (reply: Reply) => ({ ok: true as const, write: false, character: freshChar, value: reply });
                     if (!identity.admin && freshChar.profession !== 'healer') {
                         return refuse({ status: 403, body: { error: 'Only Healers can self-heal at the hospital.' } });
@@ -143,22 +137,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (freshChar.hospitalized) {
                         return refuse({ status: 400, body: { error: 'Use hospital discharge while admitted.' } });
                     }
-                    // Claim the cooldown only once every refusal above is behind
-                    // us. Claiming it before the lock burned it on the 403/400
-                    // paths — the player was refused AND put on cooldown for a
-                    // top-up they never received.
-                    let cooldown: { key: string; value: { at: number } } | null = null;
+                    if (!identity.admin && onlineStore.get(targetName)?.inBattle) {
+                        return refuse({ status: 409, body: { error: 'Cannot heal while in an active battle.' } });
+                    }
+                    const restoresHpOnly = hospitalDischargeRestoresHpOnly();
+                    if (!identity.admin && restoresHpOnly && Number(freshChar.hp) >= Number(freshChar.maxHp)) {
+                        return refuse({ status: 400, body: { error: 'You are already at full HP.' } });
+                    }
+                    // Spend the cooldown with the recovery it pays for.
+                    let cooldown: Awaited<ReturnType<typeof claimTimedBenefit>> = {};
                     if (!identity.admin) {
                         const selfRank = professionRankForXp('healer', Number(freshChar.professionXp ?? 0));
                         const selfCooldownMs = Math.max(60_000, healerPerTargetCooldownMs(selfRank));
                         const selfCooldownKey = `heal:self:${targetName}`;
-                        const claimed = { at: Date.now() };
-                        const placed = await kv.set(
-                            selfCooldownKey,
-                            claimed,
-                            { nx: true, ex: Math.max(1, Math.ceil(selfCooldownMs / 1000)) } as never,
+                        cooldown = await claimTimedBenefit(
+                            { saveKey, record }, selfCooldownKey,
+                            Math.max(1, Math.ceil(selfCooldownMs / 1000)), { at: Date.now() },
                         );
-                        if (!placed) {
+                        if (!cooldown) {
                             const existing = await kv.get<{ at: number }>(selfCooldownKey);
                             // A vanished key (TTL raced this read) must not report 0 —
                             // the client treats 0 as "ready" and retries immediately.
@@ -171,14 +167,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                                 },
                             });
                         }
-                        cooldown = { key: selfCooldownKey, value: claimed };
                     }
                     // A Healer's self top-up mends INJURY. It used to hand back
                     // all three bars, free, with no cooldown and without even
                     // requiring a defeat — a full restore button. Chakra and
                     // stamina now come from resting or the Cafeteria like
                     // everyone else's. (MMORPG behavior audit F1.)
-                    const restoresHpOnly = hospitalDischargeRestoresHpOnly();
                     const healed = {
                         ...freshChar,
                         hp: freshChar.maxHp,
@@ -201,11 +195,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                                 stamina: healed.stamina,
                             },
                         },
-                        // The cooldown was claimed for a top-up that never landed:
-                        // a lost compare-and-set healed nothing, so hand it back.
-                        onConflict: async () => {
-                            if (cooldown) await kv.delIfEqual(cooldown.key, cooldown.value);
-                        },
+                        ...cooldown,
                     };
                 });
                 if (!toppedUp.ok) return res.status(404).json({ error: toppedUp.code === 'character-not-found' ? 'Character not found.' : 'Player not found.' });
@@ -332,11 +322,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const priorSettlement = await getDurableSettlement(transactionId, { kv });
         if (priorSettlement && ['debit-applied', 'credit-applied', 'reconciliation-required', 'completed'].includes(priorSettlement.state)) {
             const resumed = await settleCrossPlayerHeal({ requestId, actorName, targetName });
-            if (resumed.result.targetHospitalized) {
-                await kv.set(`heal-signal:${targetName}`, { by: actorName, at: Date.now() }, { ex: 120 } as never);
-                kickPlayer(targetName, 'heal');
-            }
-            return res.status(200).json({ ok: true, kind: 'healer', ...resumed.result, requestId, replayed: true });
+            return res.status(200).json(await treatmentReply(resumed, actorName, targetName, requestId));
         }
 
         if (!identity.admin && healerChar.profession !== 'healer') {
@@ -425,131 +411,117 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
         }
 
-        // Compute XP from % HP restored. HP is restored to full, so the base is
-        // (1 - currentHp/maxHp) * 100, capped at 100, then doubled by
-        // HEALER_HEAL_XP_MULT (2026-10 rebalance #37, ./_healer-heal-xp.ts).
-        const curHp = Number(targetChar.hp ?? 0);
-        const maxHp = Number(targetChar.maxHp ?? 1);
-        const pctHealed = maxHp > 0 ? Math.max(0, Math.min(1, 1 - curHp / maxHp)) : 0;
-        let xpGained = healerBaseHealXp(pctHealed);
-
-        // Rank-scaled heal XP bonus: r2=+5%, r3=+10%, …, r10=+50%. Applied
-        // BEFORE the raid-assist multiplier so the two perks stack cleanly.
-        const xpBonusPct = healerHealXpBonusPct(healerRank);
-        if (xpBonusPct > 0) {
-            xpGained = Math.floor(xpGained * (1 + xpBonusPct / 100));
-        }
-        // Mastery (Diligent Care / Wandering Medic): extra heal XP, faster progression.
-        const healXpMasteryPct = masteryBonus('healer', healerChar.masterySpec, 'healXpPct');
-        if (healXpMasteryPct > 0) {
-            xpGained = Math.floor(xpGained * (1 + healXpMasteryPct / 100));
-        }
-
-        // Healer raid-assist synergy: +50% XP if the target was hospitalized
-        // within the last 10 minutes (proxy for "fresh from a fight").
-        // Prefer the directly-stamped hospitalizedAt timestamp (added by the
-        // save endpoint when a player flips into hospitalization); fall back
-        // to reconstructing it from hospitalizedUntil for older saves that
-        // pre-date the dedicated stamp.
-        const hospitalizedAtStamp = Number(targetChar.hospitalizedAt ?? 0);
-        const hospitalizedUntilTs = Number(targetChar.hospitalizedUntil ?? 0);
-        const hospitalizedAt = hospitalizedAtStamp > 0
-            ? hospitalizedAtStamp
-            : (hospitalizedUntilTs ? hospitalizedUntilTs - HOSPITAL_DURATION_MS : 0);
-        const raidAssist = hospitalizedAt > 0 && (Date.now() - hospitalizedAt) < HEALER_RAID_ASSIST_WINDOW_MS;
-        if (raidAssist) {
-            xpGained = Math.floor(xpGained * HEALER_RAID_ASSIST_MULT);
-        }
-
-        // Healing costs the Healer chakra: 25% of the HP restored (10% with the
-        // Chakra Conduit capstone). Blocked if they can't pay. Deducted under the
-        // Healer's save lock; on failure we refund the cooldown reservation so a
-        // no-chakra attempt doesn't lock the Healer out of that target. Admins exempt.
-        const amountToHeal = Math.max(0, maxHp - curHp);
-        const chakraRate = masteryHasCapstone('healer', healerChar.masterySpec, 'chakra-conduit') ? 0.10 : 0.25;
-        // Mastery (Conservation): trims the chakra cost of healing so a prolific
-        // Healer can sustain more heals before resting. PvE/utility only.
-        const chakraCostPct = Math.min(80, masteryBonus('healer', healerChar.masterySpec, 'healChakraCostPct'));
-        const chakraCost = Math.ceil(amountToHeal * chakraRate * (1 - chakraCostPct / 100));
+        // The settlement confirms eligibility and recalculates the price
+        // against the two locked saves after their idle recovery.
         let healed;
         try {
             healed = await settleCrossPlayerHeal({
                 requestId,
                 actorName,
                 targetName,
-                core: { xpGained, raidAssist, chakraCost, targetHospitalized },
+                core: crossHealTerms(healerChar, targetChar),
+                admissionAt: Number(targetChar.hospitalizedAt ?? 0),
             });
         } catch (error) {
             if (error instanceof CrossHealSettlementError) {
-                if (error.status < 500) {
-                    const marker = await kv.get<{ transactionId?: string }>(cooldownKey);
-                    if (marker?.transactionId === transactionId) await kv.del(cooldownKey).catch(() => undefined);
+                if (error.status < 500 && !identity.admin && effectiveCooldownMs > 0) {
+                    // A second healer may have reserved a new turn during cleanup.
+                    const marker = await kv.get<{ transactionId?: string; by?: string }>(cooldownKey);
+                    if (marker?.transactionId === transactionId && marker.by === actorName) {
+                        await kv.delIfEqual(cooldownKey, marker).catch(() => undefined);
+                    }
                 }
                 return res.status(error.status).json({ error: error.message, ...error.details });
             }
             throw error;
         }
-        if (healed.replayed) {
-            return res.status(200).json({ ok: true, kind: 'healer', ...healed.result, requestId, replayed: true });
-        }
-
-        // If this heal actually discharged a hospitalized player, queue a one-shot
-        // "you were healed" signal for them. Their next heartbeat delivers+clears it
-        // (api/player/heartbeat.ts) and the client auto-exits the hospital with a
-        // "Healed by {healer}" toast instead of being stuck on the admitted screen
-        // until a manual refresh. kickPlayer nudges an immediate heartbeat so it
-        // lands within ~1s on the live (socket) host; the HTTP poll is the fallback.
-        if (targetHospitalized) {
-            await kv.set(`heal-signal:${targetName}`, { by: actorName, at: Date.now() }, { ex: 120 } as never);
-            kickPlayer(targetName, 'heal');
-        }
-
-        // Report daily mission progress (best-effort — don't fail the heal
-        // if mission storage hiccups). Auto-grants additional XP onto the
-        // healer if a mission completes. Both helpers re-read the character
-        // each time so XP stacks correctly.
-        let missionXpAwarded = 0;
-        let missionsCompleted: CompletedMissionInfo[] = [];
-        try {
-            const countResult = await reportMissionEvent({
-                playerName: actorName,
-                profession: 'healer',
-                kind: 'healer-heal-count',
-            });
-            const uniqueResult = await reportMissionEvent({
-                playerName: actorName,
-                profession: 'healer',
-                kind: 'healer-heal-unique',
-                targetName: targetName.toLowerCase(),
-            });
-            missionXpAwarded = countResult.xpAwarded + uniqueResult.xpAwarded;
-            missionsCompleted = [...countResult.missionsCompleted, ...uniqueResult.missionsCompleted];
-        } catch (err) {
-            console.error('[heal] mission progress failed', err);
-        }
-
-        // Re-read after mission grants to return the truly final state.
-        const finalRecord = await kv.get<Record<string, unknown>>(healerKey);
-        const finalChar = finalRecord?.character as Record<string, unknown> | undefined;
-        const finalXp = Number(finalChar?.professionXp ?? healed.result.professionXp);
-        const finalRank = Number(finalChar?.professionRank ?? healed.result.professionRank);
-
-        return res.status(200).json({
-            ok: true,
-            kind: 'healer',
-            xpGained,
-            raidAssist,
-            missionXpAwarded,
-            missionsCompleted,
-            professionXp: finalXp,
-            professionRank: finalRank,
-            chakraCost,
-            requestId,
-            _saveVersion: Number(finalRecord?._saveVersion ?? 0),
-        });
+        return res.status(200).json(await treatmentReply(healed, actorName, targetName, requestId));
     } catch (err) {
+        if (err instanceof CrossHealSettlementError) return res.status(err.status).json({ error: err.message, ...err.details });
         if (isPlayerSaveVersionConflict(err)) return res.status(503).json(SAVE_VERSION_CONFLICT_REPLY);
         console.error('[heal]', err);
         return res.status(500).json({ error: 'Internal server error.' });
     }
+}
+
+/** Only the call that wrote the patient owes a notification and mission events.
+ * The healer may already have paid on a previous attempt. */
+async function treatmentReply(
+    healed: Awaited<ReturnType<typeof settleCrossPlayerHeal>>,
+    actorName: string, targetName: string, requestId: string,
+) {
+    if (!healed.appliedToTarget) {
+        return { ok: true, kind: 'healer', ...healed.result, requestId, replayed: true };
+    }
+    const healerKey = `save:${actorName}`;
+    const { transactionId } = crossHealTransaction(requestId, actorName, targetName);
+    // If this heal actually discharged a hospitalized player, queue a one-shot
+    // "you were healed" signal for them. Their next heartbeat delivers+clears it
+    // (api/player/heartbeat.ts) and the client auto-exits the hospital with a
+    // "Healed by {healer}" toast instead of being stuck on the admitted screen
+    // until a manual refresh. kickPlayer nudges an immediate heartbeat so it
+    // lands within ~1s on the live (socket) host; the HTTP poll is the fallback.
+    if (healed.result.targetHospitalized) {
+        const key = `heal-signal:${targetName}`;
+        const signal = { by: actorName, at: Date.now() };
+        try {
+            try { await kv.set(key, signal, { ex: 120 }); }
+            catch {
+                // A lost acknowledgement can leave this signal or a more recent
+                // one in place. Only fill the gap if the first write was lost.
+                await kv.set(key, signal, { ex: 120, nx: true });
+            }
+            kickPlayer(targetName, 'heal');
+        } catch {
+            // Treatment is paid and delivered. The next save read also carries it.
+            console.warn('[heal] Could not notify the patient after discharge.');
+        }
+    }
+
+    // Report daily mission progress (best-effort — don't fail the heal
+    // if mission storage hiccups). Auto-grants additional XP onto the
+    // healer if a mission completes. Both helpers re-read the character
+    // each time so XP stacks correctly.
+    let missionXpAwarded = 0;
+    let missionsCompleted: CompletedMissionInfo[] = [];
+    try {
+        const countResult = await reportMissionEvent({
+            playerName: actorName,
+            profession: 'healer',
+            receiptId: transactionId,
+            kind: 'healer-heal-count',
+        });
+        const uniqueResult = await reportMissionEvent({
+            playerName: actorName,
+            profession: 'healer',
+            receiptId: transactionId,
+            kind: 'healer-heal-unique',
+            targetName: targetName.toLowerCase(),
+        });
+        missionXpAwarded = countResult.xpAwarded + uniqueResult.xpAwarded;
+        missionsCompleted = [...countResult.missionsCompleted, ...uniqueResult.missionsCompleted];
+    } catch (err) {
+        console.error('[heal] mission progress failed', err);
+    }
+
+    // Re-read after mission grants to return the truly final state.
+    const finalRecord = await kv.get<Record<string, unknown>>(healerKey);
+    const finalChar = finalRecord?.character as Record<string, unknown> | undefined;
+    const finalXp = Number(finalChar?.professionXp ?? healed.result.professionXp);
+    const finalRank = Number(finalChar?.professionRank ?? healed.result.professionRank);
+
+    return {
+        ok: true,
+        kind: 'healer',
+        ...(healed.replayed ? { replayed: true, targetHospitalized: healed.result.targetHospitalized } : {}),
+        xpGained: healed.result.xpGained,
+        raidAssist: healed.result.raidAssist,
+        missionXpAwarded,
+        missionsCompleted,
+        professionXp: finalXp,
+        professionRank: finalRank,
+        chakraCost: healed.result.chakraCost,
+        requestId,
+        _saveVersion: Number(finalRecord?._saveVersion ?? healed.result._saveVersion),
+    };
 }

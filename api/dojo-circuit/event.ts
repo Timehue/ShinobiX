@@ -84,6 +84,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (!save?.character) return fail(404, 'Your character could not be loaded.');
                     const char = save.character;
                     let entrant = event.entrants.find(e => e.id === playerId);
+                    // New clients name the exact trial they saw. A second tab may
+                    // have left, reopened or verified a victory while this request travelled.
+                    if ((action === 'leaveTrial' || action === 'check') && body.expectedOpenedAt !== undefined) {
+                        const current = state.attempts[attemptKey];
+                        if (!current || current.discipline !== body.discipline || current.openedAt !== body.expectedOpenedAt) {
+                            return fail(409, 'Your trial changed. Refresh your passport before continuing.');
+                        }
+                        if (action === 'leaveTrial' && (current.verifiedVictory?.matchId ?? null) !== body.expectedVictoryId) {
+                            return fail(409, 'Your trial has a new result. Refresh your passport to record it.');
+                        }
+                    }
                     if (action === 'join') {
                         if (!entrant) {
                             if (event.entrants.length >= 500) return fail(409, 'This Circuit has reached its participant limit.');

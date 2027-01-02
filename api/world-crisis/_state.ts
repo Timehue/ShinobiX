@@ -38,8 +38,11 @@ export const WORLD_CRISIS_PROJECTION_CACHE_KEY = 'world-crisis:projection';
 const WORLD_CRISIS_PROJECTION_CACHE_TTL_MS = 3_000;
 
 async function writeWorldCrisisState(state: WorldCrisisState): Promise<void> {
-    await kv.set(WORLD_CRISIS_STATE_KEY, state);
-    invalidateProcCache(WORLD_CRISIS_PROJECTION_CACHE_KEY);
+    try {
+        if (await kv.set(WORLD_CRISIS_STATE_KEY, state) === null) throw new Error('Crisis state not saved.');
+    } finally {
+        invalidateProcCache(WORLD_CRISIS_PROJECTION_CACHE_KEY);
+    }
 }
 
 function cleanTarget(value: unknown): number {
@@ -166,13 +169,15 @@ export function projectWorldCrisisState(state: WorldCrisisState): WorldCrisisPro
     })) as WorldCrisisProjection['villages'];
     const totalDefenses = WORLD_CRISIS_VILLAGES.reduce((sum, village) => sum + villages[village].defenses, 0);
     const totalTarget = WORLD_CRISIS_VILLAGES.reduce((sum, village) => sum + villages[village].target, 0);
+    // Keep proof IDs and the full standings in storage only.
+    const { appliedProofIds: _proofs, contributors, ...visible } = state;
     return {
-        ...state,
+        ...visible,
         villages,
         totalDefenses,
         totalTarget,
         globalProgressPercent: Math.min(100, Math.round(totalDefenses / Math.max(1, totalTarget) * 100)),
-        topDefenders: Object.values(state.contributors)
+        topDefenders: Object.values(contributors)
             .sort((left, right) => right.wins - left.wins || left.lastAt - right.lastAt || left.player.localeCompare(right.player))
             .slice(0, 12),
     };
@@ -359,9 +364,10 @@ export async function recordWorldCrisisDefense(input: {
         const marker = await kv.get<{ status?: string }>(markerKey);
         if (marker?.status === 'done' || current.appliedProofIds.includes(input.proofId)) return current;
         if (current.status !== 'active') return current;
+        const villageState = current.villages[village];
+        if (villageState.defenses >= villageState.target) return current;
         await kv.set(markerKey, { status: 'pending', playerName, village, at: now });
 
-        const villageState = current.villages[village];
         const defenses = Math.min(villageState.target, villageState.defenses + 1);
         const villageCompleted = defenses >= villageState.target;
         const villages = {
@@ -411,15 +417,20 @@ export type WorldCrisisAdminAction = 'arm' | 'stand-down' | 'awaken-now' | 'reso
 
 export async function applyWorldCrisisAdminAction(input: {
     action: WorldCrisisAdminAction;
+    expectedRunId?: unknown;
+    expectedRevision?: unknown;
     targetPerVillage?: unknown;
     creditPlayer?: string;
     reason?: string;
     now?: number;
 }): Promise<WorldCrisisProjection> {
     const now = input.now ?? Date.now();
-    const before = await loadWorldCrisisState();
-    let state = await withKvLock(WORLD_CRISIS_STATE_KEY, async () => {
+    const { before, state } = await withKvLock(WORLD_CRISIS_STATE_KEY, async () => {
         const current = normalizeWorldCrisisState(await kv.get(WORLD_CRISIS_STATE_KEY), now);
+        if ((input.expectedRunId !== undefined && input.expectedRunId !== current.runId)
+            || (input.expectedRevision !== undefined && input.expectedRevision !== current.revision)) {
+            throw new Error('The crisis changed. Refresh before applying an override.');
+        }
         let next = current;
         if (input.action === 'arm') {
             if (current.status !== 'dormant') throw new Error('Only a dormant crisis can be armed.');
@@ -460,7 +471,7 @@ export async function applyWorldCrisisAdminAction(input: {
             next = { ...current, villages, status: 'resolved', phase: 'villages-hold', resolvedAt: now, revision: current.revision + 1, updatedAt: now };
         }
         await writeWorldCrisisState(next);
-        return next;
+        return { before: current, state: next };
     }, { failClosed: true });
     await recordAudit({
         actor: 'admin',
@@ -473,6 +484,5 @@ export async function applyWorldCrisisAdminAction(input: {
         reason: input.reason?.trim().slice(0, 300),
     });
     await ensureWorldCrisisOutbox(state);
-    state = await loadWorldCrisisState();
-    return projectWorldCrisisState(state);
+    return projectWorldCrisisState(await loadWorldCrisisState());
 }

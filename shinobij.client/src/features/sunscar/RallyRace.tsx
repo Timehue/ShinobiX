@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { RALLY_HZ, type RallyAction, type RallyState } from '../../../../shared/sunscar/rally-types';
-import { rallyOrder, replayRallyCheckpoint, restoreRallyRace, stepRally } from '../../../../shared/sunscar/rally-simulation';
+import { queueRallyInput, rallyInputBatch, reconcileRallyBurst, replayPendingRallyInputs } from './rally-checkpoints';
+import { rallyOrder, restoreRallyRace, stepRally } from '../../../../shared/sunscar/rally-simulation';
 import { rallySection, rallyTrack } from '../../../../shared/sunscar/rally-tracks';
 import { RALLY_ATTACK_NAMES, RALLY_TECHNIQUES } from '../../../../shared/sunscar/rally-profiles';
 import { playPetSfx, primePetSfx } from '../../lib/pet-sfx';
@@ -37,7 +38,7 @@ function raceHud(race: RallyState) {
 }
 type Props = {
     initial: RallyState; difficulty: number; official: boolean; title: string;
-    onBegin?: () => Promise<void>;
+    onBegin?: () => Promise<RallyState>;
     onCheckpoint?: (fromTick: number, toTick: number, actions: RallyAction[]) => Promise<RallyResponse>;
     onExit: () => void; onFinished: (state: RallyState) => void;
     /** Called once the finish presentation has played (or cannot play). */
@@ -75,6 +76,8 @@ function RallyRaceView({ initial, difficulty, official, title, onBegin, onCheckp
     const presenting = useRef(false);
     const presentationReported = useRef(false);
     const [finishSettled, setFinishSettled] = useState(false);
+    const [finishSaved, setFinishSaved] = useState(false);
+    const countdownActive = countdown !== null;
     const [leaving, setLeaving] = useState(false);
     const saveRef = useRef(onCheckpoint);
     const onFinishedRef = useRef(onFinished);
@@ -122,7 +125,7 @@ function RallyRaceView({ initial, difficulty, official, title, onBegin, onCheckp
     </select><small>{economy ? 'Battery saver active' : '3D active'}</small></label>;
     const input = useCallback((kind: RallyAction['kind']) => {
         // Releases must survive a pause or a checkpoint stall.
-        if (!leaving && (running.current || kind === 'burst-off') && !queued.current.includes(kind) && queued.current.length < 7) queued.current.push(kind);
+        if (!leaving && (running.current || kind === 'burst-off')) queueRallyInput(queued.current, kind);
     }, [leaving]);
     useEffect(() => { if (leaving && (economy || modelError)) onExit(); }, [leaving, economy, modelError, onExit]);
     const advance = useCallback((delta: number) => {
@@ -170,28 +173,33 @@ function RallyRaceView({ initial, difficulty, official, title, onBegin, onCheckp
         if (!force && !race.finished && race.tick - acknowledged.current < 300) return;
         saveBusy.current = true;
         setSaving(true);
-        const from = acknowledged.current, to = Math.min(race.tick, from + 300);
+        const from = acknowledged.current;
         try {
-            const response = await saveRef.current(from, to, inputs.current.filter(a => a.tick >= from && a.tick < to));
+            const { to, actions } = rallyInputBatch(from, race.tick, inputs.current);
+            const response = await saveRef.current(from, to, actions);
             const saved = response.progress.current?.race;
             if (!saved || saved.tick < to && !saved.finished) throw new Error('The race desk has not confirmed this checkpoint. Retry to continue.');
-            acknowledged.current = saved.tick;
-            inputs.current = inputs.current.filter(a => a.tick >= saved.tick);
-            // Rebase unacknowledged inputs onto the authoritative state. This
-            // also recovers when another device saved different steering first.
+            // Keep the input log intact until the saved state can actually be restored.
+            const remaining = inputs.current.filter(a => a.tick >= saved.tick);
             state.current = saved.tick < race.tick && !saved.finished
-                ? replayRallyCheckpoint(saved, race.tick, inputs.current, difficulty)
+                ? replayPendingRallyInputs(saved, race.tick, remaining, difficulty)
                 : restoreRallyRace(saved);
+            acknowledged.current = saved.tick;
+            inputs.current = remaining;
             // Another device's accepted inputs can replace a predicted finish
             // with an unfinished race. Wake rendering and the next finish clip.
             if (!state.current.finished) {
+                reconcileRallyBurst(queued.current, race.racers[0].burst, state.current.racers[0].burst);
                 finishTime.current = 0;
                 presentationReported.current = false;
                 setFinishSettled(false);
             }
             setHud(raceHud(state.current));
             setError('');
-            if (saved.finished && !completed.current) { completed.current = true; playPetSfx('victory'); onFinishedRef.current(saved); }
+            if (saved.finished) {
+                setFinishSaved(true);
+                setPaused(false);
+            }
             return true;
         } catch (cause) {
             running.current = false;
@@ -200,10 +208,10 @@ function RallyRaceView({ initial, difficulty, official, title, onBegin, onCheckp
         } finally { saveBusy.current = false; setSaving(false); }
     }, [official, difficulty]);
     useEffect(() => {
-        if (!official || !started || error || saving || hud.finished && completed.current) return;
+        if (!official || !started || error || saving || finishSaved) return;
         const timer = window.setInterval(() => void checkpoint(paused), 300);
         return () => window.clearInterval(timer);
-    }, [checkpoint, paused, error, official, started, hud.finished, saving]);
+    }, [checkpoint, paused, error, official, started, finishSaved, saving]);
     useEffect(() => {
         if (started && !paused && !error && !hud.finished) startGameAmbience('ambience-road', { gain: .018 });
         else stopGameAmbience(250);
@@ -218,32 +226,66 @@ function RallyRaceView({ initial, difficulty, official, title, onBegin, onCheckp
         return () => window.removeEventListener('keydown', pause);
     }, [started]);
     useEffect(() => {
-        const hide = () => { if (document.hidden) { running.current = false; queued.current = ['burst-off']; setPaused(true); void checkpoint(true); } };
+        const hide = () => {
+            if (!document.hidden || leaving || (!started && !countdownActive)) return;
+            if (!state.current.finished) {
+                running.current = false;
+                queued.current = ['burst-off'];
+                setPaused(true);
+            }
+            void checkpoint(true);
+        };
         document.addEventListener('visibilitychange', hide);
         return () => document.removeEventListener('visibilitychange', hide);
-    }, [checkpoint]);
+    }, [checkpoint, started, countdownActive, leaving]);
+
+    // A final save can arrive after the clip has settled, even in a single batched render.
+    // Only a confirmed result may release an official finish and its results panel.
+    const finishReady = hud.finished && (!official || finishSaved);
     useEffect(() => {
-        if (hud.finished && !official && !completed.current) { completed.current = true; playPetSfx('victory'); onFinishedRef.current(state.current); }
-    }, [hud.finished, official]);
-    useEffect(() => {
-        if (!presentationReported.current && hud.finished && (!official || completed.current) && (finishSettled || modelError)) {
+        if (!finishReady) return;
+        if (!completed.current) {
+            completed.current = true;
+            playPetSfx('victory');
+            onFinishedRef.current(state.current);
+        }
+        if (!presentationReported.current && (finishSettled || modelError)) {
             presentationReported.current = true;
             onPresentedRef.current?.();
         }
-    }, [finishSettled, hud.finished, modelError, official, saving]);
+    }, [finishReady, finishSettled, modelError]);
     useEffect(() => {
-        if (countdown === null) return;
+        if (countdown === null || paused || modelError) return;
         playPetSfx('command');
         const timer = window.setTimeout(() => {
             if (countdown <= 1) { setStarted(true); setCountdown(null); playPetSfx('crowd'); }
             else setCountdown(countdown - 1);
         }, 850);
         return () => window.clearTimeout(timer);
-    }, [countdown]);
+    }, [countdown, paused, modelError]);
     async function begin() {
-        try { primePetSfx(); setSaving(true); if (onBegin) await onBegin(); setCountdown(3); }
-        catch (cause) { setError(cause instanceof Error ? cause.message : 'The race could not start. Please retry.'); }
-        finally { setSaving(false); }
+        if (saveBusy.current) return;
+        saveBusy.current = true;
+        try {
+            primePetSfx();
+            setSaving(true);
+            if (onBegin) {
+                // A second device may have saved a checkpoint since the desk loaded.
+                const saved = await onBegin();
+                if (saved.trackId !== initial.trackId || saved.tick < acknowledged.current || saved.finished) {
+                    throw new Error('The race has changed. Return to the race desk to resume.');
+                }
+                const resumed = restoreRallyRace(saved);
+                state.current = resumed;
+                acknowledged.current = resumed.tick;
+                inputs.current = [];
+                queued.current = resumed.racers[0].burst ? ['burst-off'] : [];
+                setHud(raceHud(resumed));
+            }
+            if (document.hidden) setPaused(true);
+            setCountdown(3);
+        } catch (cause) { setError(cause instanceof Error ? cause.message : 'The race could not start. Please retry.'); }
+        finally { saveBusy.current = false; setSaving(false); }
     }
     async function leave() {
         running.current = false; setPaused(true);
@@ -270,7 +312,7 @@ function RallyRaceView({ initial, difficulty, official, title, onBegin, onCheckp
             {!started && countdown === null && <div className="rally-intro-overlay"><div className="rally-intro-copy" tabIndex={0} role="region" aria-label="Race instructions"><p className="sunscar-eyebrow">{title}</p><h2>{track.name}</h2><p>{track.description}</p><p className="rally-learn">Amber arrows: jump low barriers (+4 Burst). Coral crosses: steer around tall loads. Green arrows: Burst + jump into a shortcut (+7 Burst). Hold Shift for +28% pace. E uses {RALLY_TECHNIQUES[initial.racers[0].pet.element].name} once per race.</p><p className="rally-learn">Q fires a shot every 8 seconds. {RALLY_SHOT_PROFILES[initial.racers[0].pet.element].description} Look for the aiming ring. Firing slows you 10% for 0.45 seconds. Jump or steer to dodge.</p></div>
                 {modelError ? <p className="rally-intro-status" role="alert">The race graphics could not load. Choose another graphics mode or return to the race desk and retry; your entry is safe.</p> : <p className="rally-intro-status" role="status">{ready.length < 4 ? `Preparing companions · ${ready.length}/4` : 'All companions ready'}</p>}
                 {graphicsControl}{graphicsNotice && <p role="status">{graphicsNotice}</p>}
-                <div className="sunscar-button-row"><button onClick={() => void begin()} disabled={ready.length < 4 || modelError || saving || leaving}>{saving ? 'Starting…' : initial.tick > 0 ? 'Resume from checkpoint' : 'Ready to race'}</button><button className="sunscar-secondary" disabled={leaving} onClick={() => void leave()}>Race desk</button></div>
+                <div className="sunscar-button-row"><button onClick={() => void begin()} disabled={ready.length < 4 || modelError || saving || leaving}>{saving ? 'Starting…' : initial.tick > 0 ? 'Resume from checkpoint' : 'Ready to race'}</button><button className="sunscar-secondary" disabled={saving || leaving} onClick={() => void leave()}>Race desk</button></div>
             </div>}
             {countdown !== null && <div className="rally-countdown" role="status" aria-live="assertive">{countdown || 'GO'}</div>}
             <Modal open={Boolean(paused || error || started && modelError)} bare size="md"
@@ -281,7 +323,7 @@ function RallyRaceView({ initial, difficulty, official, title, onBegin, onCheckp
                 onClose={() => setPaused(false)}>
             <div className="rally-pause-overlay"><h2>{error ? 'Race held safely' : modelError ? 'Rendering interrupted' : 'Taking a breather'}</h2><p role={error ? 'alert' : undefined}>{error || 'Your race clock is paused. Continue when you are ready.'}</p>{graphicsControl}{graphicsNotice && <p role="status">{graphicsNotice}</p>}<div className="sunscar-button-row">
                 <button onClick={() => { if (error && started) void checkpoint(true); else if (error) { setError(''); void begin(); } else setPaused(false); }} disabled={saving || modelError || ready.length < 4 || leaving}>{saving ? 'Saving…' : error ? 'Retry connection' : 'Continue race'}</button>
-                <button className="sunscar-secondary" disabled={saving || leaving} onClick={() => void leave()}>Save & return</button>{error && <button className="sunscar-secondary" onClick={onExit}>Return to last saved checkpoint</button>}</div>{error && <small>Returning to the saved checkpoint discards only inputs the race desk has not confirmed.</small>}</div>
+                <button className="sunscar-secondary" disabled={saving || leaving} onClick={() => void leave()}>Save & return</button>{error && <button className="sunscar-secondary" disabled={saving || leaving} onClick={onExit}>Return to last saved checkpoint</button>}</div>{error && <small>Returning to the saved checkpoint discards only inputs the race desk has not confirmed.</small>}</div>
             </Modal>
         </div>
         <div className="rally-dashboard">

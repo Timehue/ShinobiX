@@ -20,7 +20,10 @@ test("Friends and Blocked rows expose reversible list actions", () => {
     assert.match(source, />Remove<\/button>/);
     assert.match(source, />Unblock<\/button>/);
     assert.match(source, /addFriend\(currentName, target\)/);
-    assert.match(source, /\/api\/player\/blocks/);
+    assert.match(source, /usePlayerBlocks\(\)/);
+    assert.match(source, /await updateBlock\(\{ target: cleanTarget, blocked: value \}\)/);
+    const blocks = readFileSync(new URL("../lib/use-player-blocks.ts", import.meta.url), "utf8");
+    assert.match(blocks, /\/api\/player\/blocks/);
 });
 
 test("a Cinderhold row offers no follow star, as its profile offers no follow", () => {

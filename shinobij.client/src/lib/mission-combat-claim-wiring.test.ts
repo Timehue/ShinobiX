@@ -63,3 +63,24 @@ test("App quarantines the legacy local-Arena claim callback and fences outbox sn
     assert.match(app, /snapshot\.character\.name\.toLowerCase\(\)/);
     assert.match(app, /snapshot\.saveVersion < latestSaveVersionRef\.current/);
 });
+
+test("an interrupted queue attempt retains the same win for retry", { concurrency: false }, async () => {
+    const originalFetch = globalThis.fetch;
+    const sent: Array<{ signal?: AbortSignal | null; body: unknown }> = [];
+    globalThis.fetch = async (_url, init) => {
+        sent.push({ signal: init?.signal, body: JSON.parse(String(init?.body)) });
+        if (sent.length === 1) throw new DOMException("queue timed out", "TimeoutError");
+        return Response.json({ queued: true, _saveVersion: 17, character: { name: "Rill", level: 20, ryo: 100, inventory: [] } });
+    };
+    try {
+        const claim = () => queueCombatMissionClaim("Rill", "combat-c-patrol", "mission-run-17", 1);
+        assert.equal((await claim()).disposition, "retryable");
+        assert.equal((await claim()).disposition, "accepted");
+        assert.equal(sent.length, 2);
+        assert.deepEqual(sent[0].body, sent[1].body);
+        for (const request of sent) assert.ok(request.signal instanceof AbortSignal);
+        assert.notEqual(sent[0].signal, sent[1].signal);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});

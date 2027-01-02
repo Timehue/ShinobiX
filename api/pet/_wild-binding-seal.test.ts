@@ -28,3 +28,23 @@ test('each successful or failed binding attempt consumes exactly one seal', () =
     assert.equal(rolled, false);
     assert.equal(sealCount(initial, id), 3, 'the original save remains unchanged');
 });
+
+test('a damaged seal never buys a roll or hides the real debit', () => {
+    for (const count of [undefined, 'lost', Infinity, NaN, 0.5, -1]) {
+        const broken = { itemId: id, count };
+        const invalid = { itemStacks: [broken] };
+        assert.equal(sealCount(invalid, id), 0);
+        assert.equal(resolveSealAttempt(invalid, id, 50, () => assert.fail('no seal')), null);
+        for (const source of [
+            { itemStacks: [broken, { itemId: id, count: 1 }] },
+            { itemStacks: [broken], inventory: [id, 'keepsake'] },
+        ]) {
+            let rolls = 0;
+            const applied = resolveSealAttempt(source, id, 50, () => { rolls++; return 0.9; });
+            assert.ok(applied);
+            assert.equal(rolls, 1);
+            assert.equal(sealCount(applied.character, id), 0);
+            assert.equal(sealCount(source, id), 1);
+        }
+    }
+});

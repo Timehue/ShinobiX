@@ -323,19 +323,27 @@ let _consecutive401s = 0;
 let _first401At = 0;
 
 /**
- * Adopt a server-minted replacement token if the response carried one. Applied
- * on EVERY response path — including requests whose caller supplied its own
- * credential — so a session can never miss its renewal just because of which
- * branch of the interceptor it took.
+ * Only the token sent on this request can be renewed. A second reply to the
+ * old token must not undo an earlier renewal or restore a logged-out session.
  */
-function adoptRefreshedToken(response: Response): Response {
+function adoptRefreshedToken(response: Response, sent: string | null, renew: (token: string) => void): void {
+    if (!sent || sent !== getActiveToken()) return;
     try {
         const refreshed = response.headers.get(TOKEN_REFRESH_HEADER);
-        if (refreshed && refreshed !== getActiveToken()) setActiveToken(refreshed);
+        if (refreshed && refreshed !== sent) renew(refreshed);
     } catch {
         /* header access unavailable (opaque response) — ignore */
     }
-    return response;
+}
+
+let playerGeneration = 0;
+
+/** Check deferred work without retaining credentials. Normal token renewals
+ * keep the same session. Signing out and back in starts a new one. */
+export function capturePlayerSession(): () => boolean {
+    const generation = playerGeneration;
+    const player = getActivePlayer();
+    return () => generation === playerGeneration && player === getActivePlayer();
 }
 
 export type SaveVersionEventDetail = {
@@ -393,13 +401,15 @@ function observeSaveVersion(response: Response, accountName: string | null, inpu
     try {
         const contentType = response.headers.get('content-type') ?? '';
         if (!contentType.toLowerCase().includes('application/json')) return response;
+        const generation = playerGeneration;
         void response.clone().json().then(async (data: unknown) => {
+            if (generation !== playerGeneration) return;
             // Any activity that filled the player's clan objective says so here.
             showClanObjectiveCredit(data);
             const path = requestPath(input);
             const detail = await validatedSaveVersionEventDetail(data, accountName,
                 path === "/api/save" || path.startsWith("/api/save/") ? "full-save" : "mutation", input);
-            if (!detail) return;
+            if (!detail || generation !== playerGeneration) return;
             window.dispatchEvent(new CustomEvent(SAVE_VERSION_EVENT, { detail }));
         }).catch(() => undefined);
     } catch {
@@ -438,15 +448,14 @@ export function hasPlayerIdentity(): boolean {
 
 function isApiUrl(input: string | URL | Request): boolean {
     if (typeof input === 'string') return input.startsWith('/api/');
-    if (input instanceof URL) return input.pathname.startsWith('/api/');
-    if (input instanceof Request) {
-        try {
-            return new URL(input.url, location.href).pathname.startsWith('/api/');
-        } catch {
-            return false;
-        }
+    // A matching path alone must never grant another origin game credentials
+    // or let its response renew the session.
+    try {
+        const url = input instanceof URL ? input : new URL(input.url);
+        return url.origin === window.location.origin && url.pathname.startsWith('/api/');
+    } catch {
+        return false;
     }
-    return false;
 }
 
 function hasAuthHeader(init: RequestInit | undefined, input: RequestInfo | URL): boolean {
@@ -478,6 +487,7 @@ function hasAuthHeader(init: RequestInit | undefined, input: RequestInfo | URL):
  * to prevent. A `null` name still clears, so logout is unaffected.
  */
 export function setActivePlayer(name: string | null, password?: string | null): void {
+    if (name === null || name !== getActivePlayer()) playerGeneration++;
     // Outside the try: storage being unavailable must not stop the in-memory
     // credential from being set, or private-mode browsers lose the fallback too.
     if (name === null || password !== undefined) {
@@ -510,7 +520,7 @@ function attachFingerprint(headers: Headers): void {
 }
 
 let installed = false;
-export function installAuthFetch(): void {
+export function installAuthFetch(renew: (token: string) => void = setActiveToken): void {
     if (installed || typeof window === 'undefined' || !window.fetch) return;
     // A reload can bypass React cleanup. Consume only a recovery-marked admin
     // credential before installing any interceptor capable of attaching it.
@@ -553,13 +563,22 @@ export function installAuthFetch(): void {
         // on the server, or a pre-token client).
         attachAdminSessionCredential(newHeaders);
 
+        const generation = playerGeneration;
+        const activeName = getActivePlayer();
+        const token = getActiveToken();
         if (hasAuthHeader(init, input)) {
             // A caller supplied an auth credential (player token/password, kv
             // token, or a manual admin header we normalized above). The admin
             // credential is already resolved on newHeaders — attach nothing else.
             newInit.headers = newHeaders;
             const requestAccountName = newHeaders.get('x-player-name');
-            return observeSaveVersion(adoptRefreshedToken(await originalFetch(input, newInit)), requestAccountName, input);
+            const sent = newHeaders.get('x-player-token');
+            const response = await originalFetch(input, newInit);
+            if (generation !== playerGeneration || activeName !== getActivePlayer()
+                || (sent && sent !== token)
+                || (requestAccountName && requestAccountName.toLowerCase() !== activeName?.toLowerCase())) return response;
+            adoptRefreshedToken(response, sent, renew);
+            return observeSaveVersion(response, requestAccountName, input);
         }
 
         // We do NOT gate on admin here: if the operator is ALSO signed in as their
@@ -568,8 +587,6 @@ export function installAuthFetch(): void {
         // authedPlayerOrAdmin prefers the player identity when both are present.
 
         // Player auth: attach the session token when signed in.
-        const activeName = getActivePlayer();
-        const token = getActiveToken();
         if (activeName && token) {
             if (!newHeaders.has('x-player-name')) newHeaders.set('x-player-name', activeName);
             if (!newHeaders.has('x-player-token')) newHeaders.set('x-player-token', token);
@@ -586,17 +603,14 @@ export function installAuthFetch(): void {
 
         const response = await originalFetch(input, newInit);
 
-        // Sliding refresh: adopt a server-minted replacement token before doing
-        // anything else, so a session that was about to lapse is already renewed
-        // by the time the expiry check below runs. setActiveToken also re-arms
-        // the one-shot expiry latch.
-        adoptRefreshedToken(response);
+        if (generation !== playerGeneration || activeName !== getActivePlayer()) return response;
+        adoptRefreshedToken(response, newHeaders.get('x-player-token'), renew);
 
         // A rejected session token requires a clean login. Only surface this when a
         // player token was actually sent — an admin-only request's 401 is not a
         // player session expiry. We intentionally do not persist a reusable
         // password merely to refresh tokens in-place.
-        if (token && !isAuthEndpoint(input)) {
+        if (activeName && token && token === getActiveToken() && !isAuthEndpoint(input)) {
             if (response.status !== 401) {
                 _consecutive401s = 0; // the session demonstrably still works
                 _first401At = 0;

@@ -105,7 +105,11 @@ export function preloadScreen(screen: Screen, storyVillage?: string): void {
     // flashing the "Loading" card. This covers every keyed screen, including
     // ones with no entry below; a repeat call shares the first load.
     try {
-        void warmLazyComponent(screen)?.catch(() => undefined);
+        const registered = warmLazyComponent(screen);
+        if (registered) {
+            void registered.catch(() => undefined);
+            return;
+        }
     } catch {
         /* best-effort */
     }

@@ -2,19 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// The Clan Hall loads the clan once and does not poll, but every change writes
-// the WHOLE document back. Writing from the hall's own copy replayed members,
-// join requests, notices and (until the validator stopped it) the treasury from
-// before other players' changes. Source-level, because the screen cannot be
-// rendered in node without its whole App graph.
+// The hall does not poll. Edits use a fresh snapshot and send only the
+// changed fields with their original values for the locked server check.
 const screen = readFileSync(new URL('./ClanHall.tsx', import.meta.url), 'utf8');
 
 test('every clan change is applied to a copy read just before the write', () => {
     assert.match(screen, /async function saveClan\(change: \(latest: EnhancedClanData\) => EnhancedClanData\)/);
     const save = screen.slice(screen.indexOf('async function saveClan('), screen.indexOf('// Claim a completed clan mission'));
     assert.match(save, /const latest = await fetchClanDataDetailed\(clanData\.name\);/);
-    assert.match(save, /const enhanced = enhanceClanData\(change\(enhanceClanData\(latest\.data\)\)\);/);
-    assert.match(save, /await writeClanUpdate\(enhanced\);/);
+    assert.match(save, /const before = enhanceClanData\(latest\.data\);\s*const enhanced = change\(before\);/);
+    assert.match(save, /await writeClanUpdate\(enhanced, before, latest\.data\);/);
     // No call site may hand saveClan the hall's own copy again.
     assert.doesNotMatch(screen, /saveClan\(\{ \.\.\.clanData/);
     assert.doesNotMatch(screen, /saveClan\(updated\)/);
@@ -22,15 +19,27 @@ test('every clan change is applied to a copy read just before the write', () => 
 
 test('only founding and reclaiming a clan send the whole record, treasury included', () => {
     assert.equal(screen.match(/writeClanData\(/g)?.length, 2);
+    assert.equal(screen.match(/writeClanData\(newClan\)/g)?.length, 2);
     assert.match(screen, /try \{ await writeClanData\(newClan\); \}/);
+    for (const action of ['createClan', 'reclaimClan']) {
+        const start = screen.indexOf('async function ' + action + '(');
+        const prepare = screen.slice(start, screen.indexOf('await writeClanData(newClan)', start));
+        assert.match(prepare, /const existing = await fetchClanDataDetailed\([^)]+\);/);
+        assert.match(prepare, /if \(epoch !== membershipEpoch\.current\) return;\s*if \(existing\.ok === true\)[\s\S]*?return[\s\S]*?if \(existing\.reason !== "notFound"\) return alert\("Could not verify the clan name\. Try again\."\);/);
+    }
     // The load-time member sync and the join request are updates to a clan
     // that already exists.
-    assert.match(screen, /writeClanUpdate\(synced\)\.catch/);
-    assert.match(screen, /try \{ await writeClanUpdate\(updated\); \}/);
+    const sync = screen.slice(screen.indexOf('syncClanMember(synced.name, myEntry)'), screen.indexOf('setLoading(false);', screen.indexOf('syncClanMember(synced.name, myEntry)')));
+    assert.match(sync, /syncClanMember\(synced\.name, myEntry\)\.then\(counts => \{\s*if \(!current\) return;/);
+    assert.match(sync, /if \(counts\) setClanData\(prev => prev\?\.members\.includes\(myEntry\) \? \{/);
+    assert.match(sync, /m === myEntry \? \{ \.\.\.m, \.\.\.counts \} : m/);
+    assert.match(sync, /setMissionRefresh\(n => n \+ 1\);\s*\}\)\.catch/);
+    assert.doesNotMatch(sync, /writeClan|saveClan|treasury:/);
+    assert.match(screen, /try \{ await writeClanUpdate\(updated, fresh, latest\.data\); \}/);
 });
 
 test('a join request is appended to the clan as it stands now, not the browser list copy', () => {
-    const request = screen.slice(screen.indexOf('async function requestJoinClan('), screen.indexOf('async function acceptJoinRequest('));
+    const request = screen.slice(screen.indexOf('async function requestJoinClan('), screen.indexOf('async function reviewJoinRequest('));
     assert.match(request, /const latest = await fetchClanDataDetailed\(targetClan\.name\);/);
     assert.match(request, /joinRequests: \[\.\.\.fresh\.joinRequests, request\]/);
 });

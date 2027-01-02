@@ -46,6 +46,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const crisis = session.rewardSettlementState === 'settled'
                 ? await readWorldCrisis80Projection()
                 : await recordWorldCrisis80Defense({
+                    startedAt: session.createdAt,
                     playerName,
                     village: binding.village,
                     sourceId: binding.sourceId,
@@ -66,6 +67,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     minutes: activityPurseMinutes(session.createdAt, session.terminalAt),
                 })
                 : null;
+            if (purse?.reason === 'contended' || purse?.reason === 'no-save') {
+                return { status: 503, body: { error: 'Your defense reward is pending. Retry the battle result.' }, members: [] as string[] };
+            }
             if (session.rewardSettlementState !== 'settled') {
                 session.rewardSettlementState = 'settled';
                 await writeSession(session);

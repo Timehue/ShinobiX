@@ -75,14 +75,24 @@ test("Growth Point drafts follow the selected pet and latest committed allocatio
 });
 
 test("expedition launch is single-flight, idempotent, and fenced to its mounted account", () => {
+  for (const handler of [launch, collect]) {
+    assert.match(handler, /const sameSession = capturePlayerSession\(\);/);
+    assert.match(handler, /response\.json\(\).*\r?\n\s*if \(!requestIsCurrent\(\) \|\| !sameSession\(\)\) return;/);
+  }
   assert.match(launch, /if \(expeditionLaunchBusyRef\.current\) return;/);
-  assert.match(launch, /expeditionLaunchRef\.current\?\.accountKey === originAccount[\s\S]*?expeditionLaunchRef\.current\.petId === selectedPet\.id[\s\S]*?launchId:/);
-  assert.match(launch, /body: JSON\.stringify\(\{[\s\S]*?risk: expeditionRisk,[\s\S]*?provision: expeditionProvision,[\s\S]*?launchId: launch\.launchId \}\)/);
+  assert.match(launch, /pendingEconomyIntent\('pet-expedition', \[originAccount, selectedPet\.id\]\)/);
+  assert.match(launch, /body: JSON\.stringify\(\{[\s\S]*?risk: expeditionRisk,[\s\S]*?provision: expeditionProvision,[\s\S]*?launchId: launch\.requestId \}\)/);
   assert.doesNotMatch(launch, /petLevel:/, "the server must seal the saved pet level");
   assert.match(launch, /const request = \+\+expeditionLaunchRequestRef\.current;/);
-  assert.match(launch, /const requestIsCurrent = \(\) => mountedRef\.current && activeAccountRef\.current === originAccount;/);
+  assert.match(launch, /const requestIsCurrent = \(\) => mountedRef\.current && activeAccountRef\.current === originAccount\s*&& expeditionLaunchRequestRef\.current === request;/);
+  assert.match(launch, /const trip = response\.ok && savedDeparture\(data, originAccount, selectedPet\.id, launch\.requestId, requested\)/);
+  assert.match(launch, /if \(!trip \|\| !data\?\.character\) \{[\s\S]*?return;\s*\}\s*launch\.complete\(\);/);
+  assert.match(collect, /const request = \+\+expeditionClaimRequestRef\.current;/);
+  assert.match(collect, /activeAccountRef\.current === originAccount\s*&& expeditionClaimRequestRef\.current === request;/);
+  assert.ok(collect.indexOf('matchesPetHaul(') > 0 && collect.indexOf('matchesPetHaul(') < collect.indexOf('onVersionedCharacter('));
+  assert.match(source, /function retireExpeditionRequests\(\) \{\s*expeditionLaunchRequestRef\.current \+= 1;\s*expeditionClaimRequestRef\.current \+= 1;/);
   assert.match(launch, /if \(expeditionLaunchRequestRef\.current === request\) \{[\s\S]*?expeditionLaunchBusyRef\.current = false;[\s\S]*?if \(requestIsCurrent\(\)\) setExpeditionLaunchBusy\(false\)/);
-  assert.match(source, /mountedRef\.current = true;[\s\S]*?activeAccountRef\.current = character\.name\.trim\(\)\.toLowerCase\(\);[\s\S]*?expeditionLaunchRequestRef\.current \+= 1;/);
+  assert.match(source, /useLayoutEffect\(\(\) => \{\s*mountedRef\.current = true;\s*activeAccountRef\.current = character\.name\.trim\(\)\.toLowerCase\(\);\s*return \(\) => \{\s*mountedRef\.current = false;\s*evolutionRequestRef\.current \+= 1;\s*retireExpeditionRequests\(\);\s*\};\s*\}, \[character\.name\]\);/);
   assert.match(app, /<PetYard key=\{character\.name\.trim\(\)\.toLowerCase\(\)\}/);
   assert.match(board, /role="radiogroup" aria-label="Expedition route"/);
   assert.match(board, /aria-busy=\{launchBusy\}/);

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { GameArtIcon } from "./GameArtIcon";
 import type { HuntChoice, HuntOpening, HuntSign } from "../lib/hunt-encounter";
+import { HUNT_CORNERED_HP_MULT } from "../lib/hunt-encounter";
 import "./HuntEncounterCard.css";
 
 /**
@@ -130,6 +131,7 @@ export function HuntEncounterCard({
                             <div className="he-trail">
                                 Trail {trailStep} / {trailTotal}
                             </div>
+                            <p className="he-contract">A cornered target starts at {Math.round(HUNT_CORNERED_HP_MULT * 100)}% health. The Guild pays the same reward.</p>
                             <div className="he-choices">
                                 {view.sign.choices.map((choice) => (
                                     <button

@@ -1,3 +1,4 @@
+import { hasPlayerSave } from "./save-version";
 import type { Character, HollowGateShrineRun } from "../types/character";
 import type { HollowLockedDoorClientResult } from "./hollow-gate-locked-door-api";
 
@@ -22,6 +23,8 @@ export type HollowGateEventReward = {
 export type HollowGateEventResult = {
     ok: boolean;
     action?: HollowGateEventAction | HollowGateTravelerAction;
+    nodeId?: string;
+    runToken?: string;
     alreadyReported?: boolean;
     reward?: HollowGateEventReward;
     lockedResult?: HollowLockedDoorClientResult;
@@ -34,6 +37,38 @@ export type HollowGateEventResult = {
     error?: string;
 };
 
+const count = (value: number | undefined, max = Number.MAX_SAFE_INTEGER) =>
+    typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= max;
+
+function confirmedEvent(data: HollowGateEventResult, request: {
+    playerName: string; token: string; nodeId: string; action: HollowGateEventResult["action"];
+}): boolean {
+    if (!hasPlayerSave(data, request.playerName)
+        || (data.action !== undefined && data.action !== request.action)
+        || (data.nodeId !== undefined && data.nodeId !== request.nodeId)
+        || (data.runToken !== undefined && data.runToken !== request.token)) return false;
+    const token = data.character.hollowGateRun?.runToken;
+    if (token && token !== request.token) return false;
+    const state = data.runState;
+    // A replay can outlive the floor it was resolved on.
+    if (!state && !data.alreadyReported) return false;
+    if (state && (!count(state.keys) || !count(state.torch, 10) || !count(state.threat, 100)
+        || typeof state.secondWindArmed !== "boolean")) return false;
+    const door = data.lockedResult?.outcome;
+    if (request.action === "locked-door" ? !door || !["chest", "trap", "pet"].includes(door) : !!door) return false;
+    const trap = request.action === "trap" || door === "trap";
+    if (!data.alreadyReported && ((data.ended && data.character.hp !== 0)
+        || (data.revived && !(data.character.hp > 0)))) return false;
+    if ([data.ended, data.revived, data.alreadyReported].some(flag => flag !== undefined && typeof flag !== "boolean")
+        || (data.ended && data.revived) || ((data.ended || data.revived) && !trap)
+        || ((data.damage !== undefined || (trap && !data.alreadyReported)) && !count(data.damage))) return false;
+
+    const { currencies, items } = data.reward ?? {};
+    if ((request.action === "chest" || request.action === "shard-vein" || door === "chest")
+        && (!currencies || !Object.keys(currencies).length)) return false;
+    return [...Object.values(currencies ?? {}), ...Object.values(items ?? {})].every(amount => count(amount));
+}
+
 export async function resolveHollowGateServerEvent(params: {
     playerName: string;
     token: string;
@@ -42,14 +77,14 @@ export async function resolveHollowGateServerEvent(params: {
 }): Promise<HollowGateEventResult> {
     try {
         const response = await fetch("/api/hollow-gate/event", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(20_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(params),
         });
         const data = await response.json().catch(() => ({})) as HollowGateEventResult;
-        return response.ok && data.ok
-            ? data
-            : { ...data, ok: false, error: data.error || "The Hollow Gate event did not resolve. Try it again." };
+        if (response.ok && data?.ok === true && confirmedEvent(data, params)) return data;
+        return { ok: false, error: typeof data?.error === "string" && data.error
+            ? data.error : "The Hollow Gate event did not resolve. Try it again." };
     } catch {
         return { ok: false, error: "The Hollow Gate event service is unreachable." };
     }
@@ -57,6 +92,7 @@ export async function resolveHollowGateServerEvent(params: {
 
 export async function sealHollowGateFloor(playerName: string, token: string, run: HollowGateShrineRun): Promise<{
     ok: boolean;
+    alreadyReported?: boolean;
     wanderers?: HollowGateShrineRun['wanderers'];
     floorFeatures?: HollowGateShrineRun['floorFeatures'];
     detour?: { tileIndex: number; extraSteps: number; condition: "echo-cache" } | null;
@@ -68,7 +104,7 @@ export async function sealHollowGateFloor(playerName: string, token: string, run
 }> {
     try {
         const response = await fetch("/api/hollow-gate/floor-seal", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(20_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 playerName,
@@ -84,9 +120,9 @@ export async function sealHollowGateFloor(playerName: string, token: string, run
                 floorFeaturesVersion: 1,
             }),
         });
-        const data = await response.json().catch(() => ({})) as { ok?: boolean; wanderers?: HollowGateShrineRun['wanderers']; floorFeatures?: HollowGateShrineRun['floorFeatures']; detour?: { tileIndex: number; extraSteps: number; condition: "echo-cache" } | null; riftSignal?: { tileIndex: number; kind: string; distortionId: string } | null; pendingAmbush?: { nodeId: string; kind: "battle" | "ambush" | "boss" | "card" } | null; activeCombat?: HollowGateShrineRun["activeCombat"]; position?: { x: number; y: number }; error?: string };
-        return response.ok && data.ok
-            ? { ok: true, position: data.position, detour: data.detour, riftSignal: data.riftSignal, pendingAmbush: data.pendingAmbush, wanderers: data.wanderers, floorFeatures: data.floorFeatures }
+        const data = await response.json().catch(() => ({})) as { ok?: boolean; alreadyReported?: boolean; wanderers?: HollowGateShrineRun['wanderers']; floorFeatures?: HollowGateShrineRun['floorFeatures']; detour?: { tileIndex: number; extraSteps: number; condition: "echo-cache" } | null; riftSignal?: { tileIndex: number; kind: string; distortionId: string } | null; pendingAmbush?: { nodeId: string; kind: "battle" | "ambush" | "boss" | "card" } | null; activeCombat?: HollowGateShrineRun["activeCombat"]; position?: { x: number; y: number }; error?: string };
+        return response.ok && data.ok === true
+            ? { ok: true, ...(data.alreadyReported === true ? { alreadyReported: true } : {}), position: data.position, detour: data.detour, riftSignal: data.riftSignal, pendingAmbush: data.pendingAmbush, wanderers: data.wanderers, floorFeatures: data.floorFeatures }
             : { ok: false, position: data.position, activeCombat: data.activeCombat, error: data.error || "Your action on this floor could not be confirmed. Reconnect and try again." };
     } catch {
         return { ok: false, error: "The Hollow Gate floor seal is unreachable." };

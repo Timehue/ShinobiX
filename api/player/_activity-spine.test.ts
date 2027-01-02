@@ -178,6 +178,12 @@ describe('server activity spine', () => {
         const endgameFacts = { ...input.facts, prestige: { level: 85, specialJoninPassed: false, pvpKills: 42 } };
         const ranked = buildActivitySpine({ ...input, level: 85, focus: 'ranked-pvp', facts: endgameFacts });
         assert.equal(ranked.horizons['long-term'][0]?.id, 'focus-special-jonin-prestige');
+
+        assert.match(ranked.horizons['long-term'][0]?.why ?? '', /rank.*automatic.*level 80/i);
+        const awarded = buildActivitySpine({ ...input, level: 85, focus: 'ranked-pvp', facts: {
+            ...endgameFacts, prestige: { ...endgameFacts.prestige, specialJoninPassed: true },
+        } });
+        assert.notEqual(awarded.horizons['long-term'][0]?.id, 'focus-special-jonin-prestige');
         assert.match(ranked.horizons['long-term'][0]?.why ?? '', /does not block leveling, stats, jutsu, or content/i);
         const story = buildActivitySpine({ ...input, level: 85, focus: 'village-chronicle', facts: endgameFacts });
         assert.notEqual(story.horizons['long-term'][0]?.id, 'focus-special-jonin-prestige');

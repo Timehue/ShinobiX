@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { GameToastHost } from '../../src/components/GameToast';
 import { WildPetBinding } from '../../src/components/WildPetBinding';
 import type { Character } from '../../src/types/character';
 import type { Pet } from '../../src/types/pet';
@@ -24,13 +25,21 @@ const character = {
 const root = createRoot(document.getElementById('root')!);
 function mount() {
     root.render(<div style={{ minHeight: '100vh', background: '#0d1620', padding: 20 }}>
+        <GameToastHost />
         <WildPetBinding
             character={character}
             token="wildbindingqatoken001"
             pet={wild}
             sharedImages={{}}
-            onVersionedCharacter={() => true}
-            onResolved={() => { document.body.dataset.resolved = 'true'; }}
+            onVersionedCharacter={(_, version) => {
+                document.body.dataset.version = String(version);
+                return true;
+            }}
+            onResolved={(outcome, destination) => {
+                document.body.dataset.resolved = 'true';
+                document.body.dataset.outcome = outcome;
+                document.body.dataset.destination = destination ?? '';
+            }}
         />
     </div>);
 }

@@ -391,6 +391,90 @@ test('a town arrival never materializes an attackable camp', async () => {
     assert.equal(await camps.getSleeperCamp(PLAYER), null);
 });
 
+async function readOfflineTraveler() {
+    const roster = (await import('./roster.js')).default as unknown as Handler;
+    const { __clearProcCache } = await import('../_proc-cache.js');
+    await kv.hset('player:registry', { [PLAYER]: { name: PLAYER, level: 20, lastSeen: Date.now() } });
+    __clearProcCache();
+    const reply = await request(roster, 'GET');
+    assert.equal(reply.status, 200);
+    const row = (reply.body?.players as Json[]).find(player => player.name === PLAYER);
+    assert.ok(row);
+    return row;
+}
+
+test('offline travel exposes a camp only after the arrival save succeeds', async t => {
+    const camps = await import('../_realtime/sleeper-camps.js');
+    const lease = { originSector: 12, destinationSector: 13, arrivalAt: Date.now() - 1, moveId: 'paused-arrival' };
+    await travel.setTravelLease(PLAYER, lease);
+    await camps.setSleeperCamp({ name: PLAYER, displayName: PLAYER, sector: 12, createdAt: Date.now() });
+    const write = kv.compareSet.bind(kv);
+    let stopped = false;
+    const pause = t.mock.method(kv, 'compareSet', async (...args: Parameters<typeof write>) => {
+        if (args[0] === SAVE) { stopped = true; throw new Error('arrival unavailable'); }
+        return write(...args);
+    });
+    const waiting = await readOfflineTraveler();
+    assert.equal(stopped, true);
+    assert.equal(waiting.sleeping, false);
+    assert.equal(waiting.currentSector, 0);
+    assert.equal(await camps.getSleeperCamp(PLAYER), null);
+    assert.equal((await kv.get<Json>(SAVE))?.currentSector, 12);
+    assert.equal((await travel.getTravelLease(PLAYER))?.moveId, lease.moveId);
+    pause.mock.restore();
+    const arrived = await readOfflineTraveler();
+    assert.equal(arrived.sleeping, true);
+    assert.equal(arrived.currentSector, 13);
+    assert.equal((await camps.getSleeperCamp(PLAYER))?.sector, 13);
+    assert.equal((await kv.get<Json>(SAVE))?.currentSector, 13);
+    assert.equal(await travel.getTravelLease(PLAYER), null);
+});
+
+test('offline travel into town completes the durable move without creating a camp', async () => {
+    const camps = await import('../_realtime/sleeper-camps.js');
+    await travel.setTravelLease(PLAYER, { originSector: 12, destinationSector: 0, arrivalAt: Date.now() - 1, moveId: 'return-home' });
+    await camps.setSleeperCamp({ name: PLAYER, displayName: PLAYER, sector: 12, createdAt: Date.now() });
+    const row = await readOfflineTraveler();
+    assert.equal(row.sleeping, false);
+    assert.equal(row.currentSector, 0);
+    assert.equal(await camps.getSleeperCamp(PLAYER), null);
+    assert.equal((await kv.get<Json>(SAVE))?.currentSector, 0);
+    assert.equal(await travel.getTravelLease(PLAYER), null);
+});
+
+test('a reconnect during recovery removes the camp from the returned roster too', async t => {
+    const camps = await import('../_realtime/sleeper-camps.js');
+    await travel.setTravelLease(PLAYER, { originSector: 12, destinationSector: 13, arrivalAt: Date.now() - 1, moveId: 'reconnect' });
+    const hset = kv.hset.bind(kv);
+    t.mock.method(kv, 'hset', async (...args: Parameters<typeof hset>) => {
+        const result = await hset(...args);
+        if (args[0] === camps.SLEEPER_CAMPS_KEY) presence.onlineStore.upsert({ name: PLAYER, sector: 13, character: null });
+        return result;
+    });
+    const row = await readOfflineTraveler();
+    assert.equal(await camps.getSleeperCamp(PLAYER), null);
+    assert.equal(row.sleeping, false);
+    assert.equal(row.online, true);
+    assert.equal(row.currentSector, 13);
+});
+
+test('an arrival snapshot cannot settle a newer trip or publish its old camp', async t => {
+    const camps = await import('../_realtime/sleeper-camps.js');
+    const key = travel.travelLeaseKey(PLAYER);
+    await travel.setTravelLease(PLAYER, { originSector: 12, destinationSector: 13, arrivalAt: Date.now() - 10, moveId: 'old-trip' });
+    const mget = kv.mget.bind(kv);
+    t.mock.method(kv, 'mget', async (...keys: string[]) => {
+        const values = await mget(...keys);
+        if (keys.includes(key)) await kv.set(key, { originSector: 12, destinationSector: 14, arrivalAt: Date.now() - 1, moveId: 'new-trip' });
+        return values;
+    });
+    const row = await readOfflineTraveler();
+    assert.equal(row.sleeping, false);
+    assert.equal(await camps.getSleeperCamp(PLAYER), null);
+    assert.equal((await kv.get<Json>(SAVE))?.currentSector, 12);
+    assert.equal((await travel.getTravelLease(PLAYER))?.moveId, 'new-trip');
+});
+
 test('a camp cannot be KOed before its arrival commits, and cleanup replay cannot undo the KO', async () => {
     const camps = await import('../_realtime/sleeper-camps.js');
     const { settleSleeperKo } = await import('./sleeper-kill.js');

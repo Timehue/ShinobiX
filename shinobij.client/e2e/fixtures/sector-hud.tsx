@@ -1,6 +1,8 @@
 /* Development-only component boundary fixture; never imported by the game entry. */
 import { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { SectorTracesModal } from '../../src/components/SectorTraces';
+import { useSectorTraces } from '../../src/lib/use-sector-traces';
 import { SectorHud } from '../../src/components/SectorHud';
 import { SectorPeers } from '../../src/components/SectorPeers';
 import { WorldSectorCanvas } from '../../src/components/WorldSectorCanvas';
@@ -69,8 +71,33 @@ export function Fixture() {
             hudLayer={<SectorHud {...props} rosterState="current" playerAction={playerAction} onPlayerAction={playerAction.run}/>} />
     </div></div>;
 }
+function TracesFixture() {
+    const [sector, setSector] = useState(15);
+    const [player, setPlayer] = useState("Pine");
+    const [ryo, setRyo] = useState(fixtureMode.has("spent") ? 0 : 1000);
+    const view = useSectorTraces(sector, player);
+    return <>
+        <button onClick={() => setSector(sector === 15 ? 4 : 15)}>Travel</button>
+        <button onClick={() => setPlayer("Briar")}>Switch player</button>
+        <button onClick={() => view.open({ view: "shrine" })}>Open shrine</button>
+        <button onClick={() => view.open({ view: "signs" })}>Trail signs</button>
+        <output data-testid="shrine-total">{view.traces?.shrine?.total ?? "loading"}</output>
+        <output data-testid="sparks">{view.traces?.mySparked.join()}</output>
+        <output data-testid="balance">{ryo}</output>
+        {view.modal && view.traces && <SectorTracesModal traces={view.traces} state={view.modal} playerName={player}
+            playerRyo={ryo} sectorIsCurrent playerTile={78} onClose={() => view.setModal(null)}
+            onTraces={view.setTraces} beginWalletReceipt={() => receipt => {
+                if ("ryo" in receipt) setRyo(receipt.ryo);
+                return true;
+            }} />}
+    </>;
+}
+
 const root = createRoot(document.getElementById('root')!);
-if (fixtureMode.has('staff-model-report')) {
+if (fixtureMode.has('traces')) {
+    // The world screen owns the shrine sheet, including the artwork and scroll bounds.
+    void import('../../src/styles/index/29-clan-exchange-storefront.css').then(() => root.render(<TracesFixture />));
+} else if (fixtureMode.has('staff-model-report')) {
     void import('../../src/screens/ModerationPanel').then(({ ModerationPanel }) =>
         root.render(<ModerationPanel adminPw="qa-model-review-password" />));
 } else root.render(<Fixture/>);

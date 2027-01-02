@@ -8,20 +8,7 @@
  */
 import type { TowerPvpMatch } from "./tower-pvp-api";
 
-export type ClanWar2v2Stash = {
-    warId?: string;
-    challengeId?: string;
-    mode?: string;
-};
-
-/** The breadcrumb App.tsx already writes for every clan-war challenge launch. */
-export function readClanWar2v2Stash(): ClanWar2v2Stash {
-    try {
-        return JSON.parse(sessionStorage.getItem("clanWarChallenge.v1") ?? "{}") as ClanWar2v2Stash;
-    } catch {
-        return {};
-    }
-}
+export { readClanWarRoute as readClanWar2v2Stash, type ClanWarRoute as ClanWar2v2Stash } from './clan-war-navigation';
 
 async function post(body: Record<string, unknown>): Promise<Record<string, unknown>> {
     const response = await fetch("/api/clan/war/pvp-2v2", {

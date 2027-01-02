@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { withKvLock } from '../_lock.js';
-import { kv, type KvLike } from '../_storage.js';
+import { kv, type KvCasOp, type KvLike } from '../_storage.js';
+import type { AtomicSaveTransaction } from '../save/_commit-player-save.js';
 import { safeName } from '../_utils.js';
 import { suspendPetHappiness } from './_happiness.js';
 
@@ -133,58 +134,73 @@ function normalizedPage(value: PetSanctuaryPage | null, page: number): PetSanctu
     };
 }
 
-async function repairExistingItem(
-    store: KvLike,
-    playerName: string,
-    existing: PetSanctuaryItem,
-): Promise<PetSanctuaryItem> {
-    const petId = text(existing.pet?.id);
-    if (!petId) return existing;
-    const metaKey = petSanctuaryMetaKey(playerName);
-    const meta = normalizedMeta(await store.get<PetSanctuaryMeta>(metaKey));
-    const pageNumber = Math.max(1, finiteWhole(existing.page, Math.max(1, meta.lastPage)));
-    const pageKey = petSanctuaryPageKey(playerName, pageNumber);
-    const page = normalizedPage(await store.get<PetSanctuaryPage>(pageKey), pageNumber);
-    if (!page.entries.some((entry) => entry.petId === petId)) {
-        page.entries.push(indexEntry(playerName, existing.pet, existing.storedAt, existing.source));
-        await store.set(pageKey, page);
-        await store.set(metaKey, {
-            ...meta,
-            total: meta.total + 1,
-            lastPage: Math.max(meta.lastPage, pageNumber),
-            revision: meta.revision + 1,
-        } satisfies PetSanctuaryMeta);
-    } else if (pageNumber > meta.lastPage) {
-        await store.set(metaKey, { ...meta, lastPage: pageNumber, revision: meta.revision + 1 } satisfies PetSanctuaryMeta);
-    }
-    return existing;
+type SanctuaryOps = [Extract<KvCasOp, { op: 'cas' | 'assert' }>, ...KvCasOp[]];
+type SanctuaryChange = { item: PetSanctuaryItem; ops: SanctuaryOps };
+
+/** Use the same guarded changes for standalone actions and for player-save commits. */
+function sanctuarySaveProof([first, ...additionalOps]: SanctuaryOps): AtomicSaveTransaction {
+    const { key, expected } = first;
+    return first.op === 'assert'
+        ? { key, expected, assertOnly: true, additionalOps }
+        : { key, expected, value: first.value, additionalOps };
 }
 
-/** Core storage primitive. Callers serialize it with the sanctuary meta lock. */
-export async function storePetInSanctuaryCore(
+async function commitSanctuaryChange(store: KvLike, ops: SanctuaryOps) {
+    if (!await store.compareSetMany?.(ops)) throw new Error('sanctuary-write-conflict');
+}
+
+// Before the newest page was opened every older page had to be full.
+// Each recorded removal consumes two revisions relative to the net count
+// (one for the deposit, one for the removal). Repairs can also advance the
+// revision, so this bounds the gaps without scanning an uncapped archive.
+function indexedTotal(meta: PetSanctuaryMeta, page: PetSanctuaryPage): number {
+    if (page.page !== meta.lastPage) return meta.total;
+    const priorCapacity = (page.page - 1) * PET_SANCTUARY_PAGE_SIZE;
+    if (priorCapacity > meta.revision || meta.revision < meta.total) return meta.total;
+    const possibleGaps = Math.floor((meta.revision - meta.total) / 2);
+    const priorMinimum = Math.max(0, priorCapacity - possibleGaps);
+    return Math.max(meta.total, priorMinimum + page.entries.length);
+}
+
+async function planSanctuaryDeposit(
     store: KvLike,
     playerNameRaw: string,
     pet: Record<string, unknown>,
     source: PetSanctuarySource,
-    now = Date.now(),
-): Promise<{ item: PetSanctuaryItem; replayed: boolean }> {
+    now: number,
+    fromCarriedRoster = false,
+): Promise<SanctuaryChange & { replayed: boolean }> {
     const playerName = safeName(playerNameRaw);
     const petId = text(pet.id);
     if (!playerName || !petId) throw new Error('invalid-sanctuary-pet');
     const itemKey = petSanctuaryItemKey(playerName, petId);
     const existing = await store.get<PetSanctuaryItem>(itemKey);
-    if (existing?.pet) return { item: await repairExistingItem(store, playerName, existing), replayed: true };
-
     const metaKey = petSanctuaryMetaKey(playerName);
-    const meta = normalizedMeta(await store.get<PetSanctuaryMeta>(metaKey));
-    let pageNumber = Math.max(1, meta.lastPage || 1);
-    let page = normalizedPage(await store.get<PetSanctuaryPage>(petSanctuaryPageKey(playerName, pageNumber)), pageNumber);
+    const storedMeta = await store.get<PetSanctuaryMeta>(metaKey);
+    const meta = normalizedMeta(storedMeta);
+    let pageNumber = Math.max(1, finiteWhole(existing?.page, meta.lastPage));
+    let pageKey = petSanctuaryPageKey(playerName, pageNumber);
+    let storedPage = await store.get<PetSanctuaryPage>(pageKey);
+    let page = normalizedPage(storedPage, pageNumber);
+    const counted = indexedTotal(meta, page);
+    const indexed = page.entries.some(entry => entry.petId === petId);
+    // An older transfer could leave two copies. Only the one in the player's
+    // current locked save could have earned XP, changed gear or been renamed.
+    const keepStored = existing !== null && !!existing.pet && !fromCarriedRoster;
+    if (keepStored && indexed && pageNumber <= meta.lastPage && counted === meta.total) {
+        return { item: existing, replayed: true, ops: [{ op: 'assert', key: itemKey, expected: existing }] };
+    }
+    if (indexed) page.entries = page.entries.filter(entry => entry.petId !== petId);
     if (page.entries.length >= PET_SANCTUARY_PAGE_SIZE) {
-        pageNumber += 1;
-        page = normalizedPage(null, pageNumber);
+        pageNumber = Math.max(meta.lastPage, pageNumber) + 1;
+        pageKey = petSanctuaryPageKey(playerName, pageNumber);
+        // A previously emptied tail page may still have a stored row.
+        storedPage = await store.get<PetSanctuaryPage>(pageKey);
+        page = normalizedPage(storedPage, pageNumber);
+        if (page.entries.length >= PET_SANCTUARY_PAGE_SIZE) throw new Error('sanctuary-page-conflict');
     }
 
-    const item: PetSanctuaryItem = {
+    const item: PetSanctuaryItem = keepStored ? { ...existing, page: pageNumber } : {
         schemaVersion: PET_SANCTUARY_SCHEMA_VERSION,
         // The bond clock stops at the Sanctuary door. A stored pet is out of
         // `character.pets`, so it cannot be petted, fed or trained — decaying it
@@ -196,19 +212,52 @@ export async function storePetInSanctuaryCore(
         storedAt: Math.max(0, Math.floor(now)),
         source,
     };
-    page.entries.push(indexEntry(playerName, pet, item.storedAt, source));
-
-    // The item is written first. If a later write is interrupted, retrying the
-    // same deterministic pet id repairs its page entry under the same lock.
-    await store.set(itemKey, item);
-    await store.set(petSanctuaryPageKey(playerName, pageNumber), page);
-    await store.set(metaKey, {
+    page.entries.push(indexEntry(playerName, item.pet, item.storedAt, item.source));
+    // A legacy deposit could save the page before advancing its metadata.
+    // Count any recovered deposits in the revision as well as the total.
+    const total = pageNumber > meta.lastPage
+        ? counted + page.entries.length
+        : Math.max(counted + (indexed ? 0 : 1), page.entries.length);
+    const nextMeta: PetSanctuaryMeta = {
         schemaVersion: PET_SANCTUARY_SCHEMA_VERSION,
-        total: meta.total + 1,
+        total,
         lastPage: Math.max(meta.lastPage, pageNumber),
-        revision: meta.revision + 1,
-    } satisfies PetSanctuaryMeta);
-    return { item, replayed: false };
+        revision: meta.revision + Math.max(1, total - meta.total),
+    };
+    return {
+        item, replayed: Boolean(keepStored),
+        ops: [
+            { op: 'cas', key: itemKey, expected: existing, value: item },
+            { op: 'cas', key: pageKey, expected: storedPage, value: page },
+            { op: 'cas', key: metaKey, expected: storedMeta, value: nextMeta },
+        ],
+    };
+}
+
+/** Core storage primitive. Callers serialize it with the sanctuary meta lock. */
+export async function storePetInSanctuaryCore(
+    store: KvLike,
+    playerNameRaw: string,
+    pet: Record<string, unknown>,
+    source: PetSanctuarySource,
+    now = Date.now(),
+): Promise<{ item: PetSanctuaryItem; replayed: boolean }> {
+    const plan = await planSanctuaryDeposit(store, playerNameRaw, pet, source, now);
+    await commitSanctuaryChange(store, plan.ops);
+    return { item: plan.item, replayed: plan.replayed };
+}
+
+/** Include this deposit in the save that pays for the pet or removes it from the roster. */
+export async function prepareSanctuaryDeposit(
+    playerName: string,
+    pet: Record<string, unknown>,
+    source: PetSanctuarySource,
+    now = Date.now(),
+): Promise<{ item: PetSanctuaryItem; atomicProof: AtomicSaveTransaction }> {
+    return withKvLock(petSanctuaryMetaKey(playerName), async () => {
+        const plan = await planSanctuaryDeposit(kv, playerName, pet, source, now, source === 'roster');
+        return { item: plan.item, atomicProof: sanctuarySaveProof(plan.ops) };
+    }, { failClosed: true });
 }
 
 export async function getPetFromSanctuaryCore(store: KvLike, playerNameRaw: string, petId: string): Promise<PetSanctuaryItem | null> {
@@ -217,8 +266,7 @@ export async function getPetFromSanctuaryCore(store: KvLike, playerNameRaw: stri
     return store.get<PetSanctuaryItem>(petSanctuaryItemKey(playerName, petId));
 }
 
-/** Core removal primitive. Callers serialize it with the sanctuary meta lock. */
-export async function removePetFromSanctuaryCore(store: KvLike, playerNameRaw: string, petIdRaw: string): Promise<PetSanctuaryItem | null> {
+async function planSanctuaryRemoval(store: KvLike, playerNameRaw: string, petIdRaw: string): Promise<SanctuaryChange | null> {
     const playerName = safeName(playerNameRaw);
     const petId = text(petIdRaw);
     if (!playerName || !petId) return null;
@@ -227,29 +275,60 @@ export async function removePetFromSanctuaryCore(store: KvLike, playerNameRaw: s
     if (!item?.pet) return null;
     const pageNumber = Math.max(1, finiteWhole(item.page, 1));
     const pageKey = petSanctuaryPageKey(playerName, pageNumber);
-    const page = normalizedPage(await store.get<PetSanctuaryPage>(pageKey), pageNumber);
+    const storedPage = await store.get<PetSanctuaryPage>(pageKey);
+    const page = normalizedPage(storedPage, pageNumber);
     const nextEntries = page.entries.filter((entry) => entry.petId !== petId);
-    const wasIndexed = nextEntries.length !== page.entries.length;
-    if (wasIndexed) await store.set(pageKey, { ...page, entries: nextEntries } satisfies PetSanctuaryPage);
-    await store.del(itemKey);
-    if (wasIndexed) {
-        const metaKey = petSanctuaryMetaKey(playerName);
-        const meta = normalizedMeta(await store.get<PetSanctuaryMeta>(metaKey));
-        let lastPage = meta.lastPage;
-        // Keep pagination bounded after a player releases the newest habitats.
-        // Empty historical pages inside the collection are harmless, but an
-        // empty tail should never force every future list request to scan it.
-        if (pageNumber === lastPage && nextEntries.length === 0) {
-            while (lastPage > 0) {
-                lastPage -= 1;
-                if (lastPage === 0) break;
-                const prior = normalizedPage(await store.get<PetSanctuaryPage>(petSanctuaryPageKey(playerName, lastPage)), lastPage);
-                if (prior.entries.length) break;
-            }
-        }
-        await store.set(metaKey, { ...meta, total: Math.max(0, meta.total - 1), lastPage, revision: meta.revision + 1 } satisfies PetSanctuaryMeta);
+    const nextPage = { ...page, entries: nextEntries };
+    const remove: KvCasOp = { op: 'delete', key: itemKey, expected: item };
+    // A legacy partial deposit may have written just the pet.
+    if (nextEntries.length === page.entries.length) {
+        return { item, ops: [{ op: 'assert', key: pageKey, expected: storedPage }, remove] };
     }
-    return item;
+    const metaKey = petSanctuaryMetaKey(playerName);
+    const storedMeta = await store.get<PetSanctuaryMeta>(metaKey);
+    const meta = normalizedMeta(storedMeta);
+    const beyondIndex = pageNumber > meta.lastPage;
+    let lastPage = beyondIndex && nextEntries.length ? pageNumber : meta.lastPage;
+    // Keep pagination bounded after a player releases the newest habitats.
+    // Empty historical pages inside the collection are harmless, but an
+    // empty tail should never force every future list request to scan it.
+    if (pageNumber === lastPage && nextEntries.length === 0) {
+        while (lastPage > 0) {
+            lastPage -= 1;
+            if (lastPage === 0) break;
+            const prior = normalizedPage(await store.get<PetSanctuaryPage>(petSanctuaryPageKey(playerName, lastPage)), lastPage);
+            if (prior.entries.length) break;
+        }
+    }
+    // Removing an uncounted pet must not subtract one from the older pages.
+    const counted = beyondIndex ? meta.total + page.entries.length : indexedTotal(meta, page);
+    const total = Math.max(counted - 1, nextEntries.length);
+    const nextMeta = { ...meta, total, lastPage, revision: meta.revision + 1 + (counted - meta.total) };
+    return { item, ops: [
+        { op: 'cas', key: pageKey, expected: storedPage, value: nextPage },
+        remove,
+        { op: 'cas', key: metaKey, expected: storedMeta, value: nextMeta },
+    ] };
+}
+
+/** Reserve the exact indexed pet for the versioned save that adds it back to the roster. */
+export async function prepareSanctuaryWithdrawal(playerName: string, petId: string): Promise<{
+    item: PetSanctuaryItem;
+    atomicProof: AtomicSaveTransaction;
+} | null> {
+    return withKvLock(petSanctuaryMetaKey(playerName), async () => {
+        const plan = await planSanctuaryRemoval(kv, playerName, petId);
+        if (!plan) return null;
+        return { item: plan.item, atomicProof: sanctuarySaveProof(plan.ops) };
+    }, { failClosed: true });
+}
+
+/** Core removal primitive. Callers serialize it with the sanctuary meta lock. */
+export async function removePetFromSanctuaryCore(store: KvLike, playerNameRaw: string, petIdRaw: string): Promise<PetSanctuaryItem | null> {
+    const plan = await planSanctuaryRemoval(store, playerNameRaw, petIdRaw);
+    if (!plan) return null;
+    await commitSanctuaryChange(store, plan.ops);
+    return plan.item;
 }
 
 function cleanFilter(value: unknown): string {

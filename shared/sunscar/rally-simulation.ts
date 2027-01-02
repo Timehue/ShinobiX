@@ -222,9 +222,11 @@ export function rallyResult(state: RallyState): RallyRaceResult {
     return { trackId: state.trackId, placements: rallyOrder(state).map((r, i) => ({ id: r.id, tick: r.finishTick ?? RALLY_MAX_TICKS, points: RALLY_POINTS[i], hits: r.hits, shortcuts: r.shortcuts })) };
 }
 
+export const RALLY_CHECKPOINT_INPUT_LIMIT = 180;
+
 /** Reject malformed, unordered, excessive and out-of-window input before replay. */
 export function validateRallyActions(raw: unknown, from: number, to: number): RallyAction[] {
-    if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from || to - from > 600 || to > RALLY_MAX_TICKS || !Array.isArray(raw) || raw.length > 180) throw new Error('Invalid race checkpoint.');
+    if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from || to - from > 600 || to > RALLY_MAX_TICKS || !Array.isArray(raw) || raw.length > RALLY_CHECKPOINT_INPUT_LIMIT) throw new Error('Invalid race checkpoint.');
     const kinds = ['left', 'right', 'jump', 'burst-on', 'burst-off', 'technique', 'attack'];
     let last = from;
     const seen = new Set<string>();

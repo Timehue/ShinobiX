@@ -97,6 +97,7 @@ export async function depositWorldBossHollowShards(
     player: WorldBossCrystalPlayer,
     requestId: string,
     now = Date.now(),
+    expectedHeld?: number,
 ): Promise<WorldBossCrystalDepositResult> {
     return withKvLock(worldBossEventKey(eventId), async () => {
         const event = await readWorldBossEvent(eventId);
@@ -122,6 +123,10 @@ export async function depositWorldBossHollowShards(
 
         const held = event.hollowShardsHeldByPlayer ?? {};
         const heldCount = Math.max(0, Math.floor(Number(Object.hasOwn(held, player.slug) ? held[player.slug] : 0) || 0));
+        // A receipt above still belongs to the original click, even after more mining.
+        if (expectedHeld !== undefined && expectedHeld !== heldCount) {
+            return { ok: false, error: 'Your Hollow Shard balance changed. Review it before turning in more.' };
+        }
         if (heldCount < 1) return { ok: false, error: 'You have no Hollow Shards ready to turn in.' };
         const previousTotal = Math.max(0, Math.min(WORLD_BOSS_CRYSTAL_MAX_NODES, Math.floor(Number(event.hollowShardsDeposited) || 0)));
         const deposited = Math.min(heldCount, WORLD_BOSS_CRYSTAL_MAX_NODES - previousTotal);

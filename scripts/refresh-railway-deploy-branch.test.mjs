@@ -6,6 +6,9 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 
 const script = readFileSync(new URL('./refresh-railway-deploy-branch.sh', import.meta.url), 'utf8');
+// The Windows fixture starts many Git Bash children. A loaded worker can
+// spend several minutes on this local publish without a network round trip.
+const bashTimeout = process.platform === 'win32' ? 600_000 : 120_000;
 const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
 
 test('the lean tree and container retain the same art receipts for build verification', () => {
@@ -40,7 +43,7 @@ function tempRoot(t) {
     const executable = join(root, 'refresh.sh');
     writeFileSync(executable, script.replace(/\r\n/g, '\n'));
     const run = (cwd, args, env = {}) => execFileSync(bash, [executable.replaceAll('\\', '/'), ...args], {
-        cwd, encoding: 'utf8', windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'],
+        cwd, encoding: 'utf8', windowsHide: true, timeout: bashTimeout, stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...gitEnv, ...env },
     }).trim();
     return { root, run };
@@ -181,7 +184,7 @@ test('decide: a pinned deploy blocks automatic publishing with a warning; an unp
         let status = 0;
         try {
             stdout = execFileSync(bash, ['decide.sh'], {
-                cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'],
+                cwd: dir, encoding: 'utf8', windowsHide: true, timeout: bashTimeout, stdio: ['ignore', 'pipe', 'pipe'],
                 env: {
                     ...gitEnv, PATH: `${fakeBin}${delimiter}${process.env.PATH}`,
                     GITHUB_OUTPUT: output.replaceAll('\\', '/'), GITHUB_STEP_SUMMARY: summary.replaceAll('\\', '/'),
@@ -359,7 +362,7 @@ function publishLean(t, { mainMovedOn, decideAfter = false }) {
     // the time. The script takes ~8 s on an idle Windows machine but ran past
     // 30 s under the full parallel suite, so 30 s failed a working script.
     const output = execFileSync(bash, [executable.replaceAll('\\', '/'), source, 'railway-deploy'], {
-        cwd: partial, encoding: 'utf8', windowsHide: true, timeout: 120_000,
+        cwd: partial, encoding: 'utf8', windowsHide: true, timeout: bashTimeout,
         env: { ...process.env, GIT_TRACE2_EVENT: trace.replaceAll('\\', '/'),
             GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' },
     });
@@ -391,7 +394,7 @@ function publishLean(t, { mainMovedOn, decideAfter = false }) {
     git(decide, 'fetch', '--no-tags', '--unshallow', '--filter=tree:0', 'origin',
         '+refs/heads/main:refs/remotes/origin/main', '+refs/heads/railway-deploy:refs/remotes/origin/railway-deploy');
     const run = (args, env = {}) => execFileSync(bash, [executable.replaceAll('\\', '/'), ...args], {
-        cwd: decide, encoding: 'utf8', windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: decide, encoding: 'utf8', windowsHide: true, timeout: bashTimeout, stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' },
     }).trim();
     const tip = git(decide, 'rev-parse', 'refs/remotes/origin/main');
@@ -402,7 +405,7 @@ function publishLean(t, { mainMovedOn, decideAfter = false }) {
     // A publish decided against a branch tip that has since moved is refused.
     const stale = source;
     assert.throws(() => execFileSync(bash, [executable.replaceAll('\\', '/'), source, 'railway-deploy'], {
-        cwd: partial, encoding: 'utf8', windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: partial, encoding: 'utf8', windowsHide: true, timeout: bashTimeout, stdio: ['ignore', 'pipe', 'pipe'],
         // A fixed, different date: within the same second as the first publish,
         // commit-tree rebuilds the identical commit, the push is "up to date" and
         // git never checks the lease (seen on fast Linux CI runners).
@@ -413,7 +416,7 @@ function publishLean(t, { mainMovedOn, decideAfter = false }) {
     assert.equal(git(origin, 'rev-parse', 'refs/heads/railway-deploy'), published, 'a refused lease leaves the branch alone');
     // The right lease goes through.
     execFileSync(bash, [executable.replaceAll('\\', '/'), source, 'railway-deploy'], {
-        cwd: partial, encoding: 'utf8', windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: partial, encoding: 'utf8', windowsHide: true, timeout: bashTimeout, stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, EXPECT_DEPLOY_TIP: published,
             GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' },
     });

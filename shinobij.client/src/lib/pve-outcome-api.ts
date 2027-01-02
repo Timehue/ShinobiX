@@ -1,3 +1,5 @@
+import { capturePlayerSession } from "../authFetch";
+import { hasPlayerSave } from "./save-version";
 import type { Character } from "../types/character";
 
 /*
@@ -26,6 +28,17 @@ export type PveFightOutcomeResult = {
     _saveVersion?: number;
 };
 
+// A replay or a mode with its own settlement can omit the save. A newly
+// applied physical result must include the player's versioned character.
+function confirmedOutcome(result: PveFightOutcomeResult, playerName: string): boolean {
+    if (!["win", "loss", "draw", "forfeit", "unknown"].includes(result.outcome)
+        || typeof result.applied !== "boolean"
+        || (result.replayed !== undefined && typeof result.replayed !== "boolean")
+        || (result.applied && result.replayed)) return false;
+    if (result.character == null) return !result.applied && result._saveVersion === undefined;
+    return hasPlayerSave(result, playerName);
+}
+
 /**
  * Report one finished (or abandoned) server PvE run.
  *
@@ -36,21 +49,31 @@ export type PveFightOutcomeResult = {
  */
 export async function reportPveFightOutcome(runId: string, playerName: string): Promise<PveFightOutcomeResult> {
     if (!runId || !playerName) throw new Error("Missing fight outcome identity.");
-    let lastError: Error = new Error("The fight outcome could not be confirmed.");
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    const current = capturePlayerSession();
+    const fallback = "Your battle result could not be confirmed. Retry to check it.";
+    const changed = "The player changed. Reopen the fight.";
+    for (let attempt = 0; ; attempt += 1) {
+        if (!current()) throw new Error(changed);
+        let refused = false;
         try {
             const response = await fetch("/api/pve/fight-outcome", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ runId, playerName }),
+                signal: AbortSignal.timeout(12_000),
             });
-            const data = await response.json().catch(() => null) as (PveFightOutcomeResult & { error?: string }) | null;
-            if (!response.ok || !data?.ok) throw new Error(data?.error || `Your battle result could not be confirmed. Retry to check it.`);
+            const data = await response.json().catch(() => null) as (PveFightOutcomeResult & { error?: string; retryable?: boolean }) | null;
+            if (!current()) throw new Error(changed);
+            refused = response.status >= 400 && response.status < 500
+                && !(response.status === 409 && data?.retryable === true);
+            if (!response.ok || data?.ok !== true || data.error || !confirmedOutcome(data, playerName)) {
+                throw new Error(typeof data?.error === "string" && data.error || fallback);
+            }
             return data;
         } catch (error) {
-            lastError = error instanceof Error ? error : new Error(String(error));
-            if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** attempt));
+            if (!current()) throw new Error(changed, { cause: error });
+            if (refused || attempt >= 3) throw error instanceof Error ? error : new Error(fallback, { cause: error });
+            await new Promise(resolve => setTimeout(resolve, 400 * 2 ** attempt));
         }
     }
-    throw lastError;
 }

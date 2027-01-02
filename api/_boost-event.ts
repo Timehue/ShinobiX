@@ -10,6 +10,7 @@
  * cached for a few seconds and FAILS NEUTRAL: if the row can't be read, the
  * multiplier is 1, so a storage hiccup never blocks or inflates a payout.
  */
+import { randomUUID } from 'node:crypto';
 import { kv } from './_storage.js';
 import { withKvLock } from './_lock.js';
 import { cachedFor, invalidateProcCache } from './_proc-cache.js';
@@ -68,17 +69,22 @@ export async function startBoostEvent(input: {
     const nowMs = input.nowMs ?? Date.now();
     const built = buildBoostEvent({ ...input, startedBy: input.actor, nowMs });
     if (!built.ok) return { ok: false, status: 400, error: built.error };
-    const event = built.event;
-    const previous = await withKvLock(BOOST_EVENT_KEY, async () => {
+    // A replacement can be created within the same clock tick. An old stop
+    // or announcement receipt must never identify the replacement.
+    const event = { ...built.event, id: `boost-${randomUUID()}` };
+    const started = await withKvLock(BOOST_EVENT_KEY, async () => {
         const before = await readStoredBoostEvent();
+        // A waiting request may have an earlier timestamp than the winning one.
+        if (before && before.endsAt > nowMs) return false;
         await kv.set(BOOST_EVENT_KEY, event);
-        return before;
+        return true;
     }, { failClosed: true });
+    if (!started) return { ok: false, status: 409, error: 'A boost is already running. Refresh before making changes.' };
     invalidate();
     await recordAudit({
         actor: input.actor, domain: 'reward', action: 'boost-event.start',
         entityType: 'boost-event', entityId: event.id,
-        before: isBoostEventActive(previous, nowMs) ? previous : null, after: event,
+        before: null, after: event,
     });
     const hours = Math.round((event.endsAt - event.startsAt) / 3_600_000);
     const labels = event.targets.map((t) => BOOST_TARGET_INFO[t].label.toLowerCase());
@@ -93,13 +99,17 @@ export async function startBoostEvent(input: {
     return { ok: true, event };
 }
 
-export async function stopBoostEvent(actor: string, nowMs: number = Date.now()): Promise<{ stopped: BoostEvent | null }> {
-    const stopped = await withKvLock(BOOST_EVENT_KEY, async () => {
+export async function stopBoostEvent(actor: string, nowMs: number = Date.now(), eventId?: string):
+    Promise<{ stopped: BoostEvent | null; conflict?: true }> {
+    const result = await withKvLock(BOOST_EVENT_KEY, async () => {
         const before = await readStoredBoostEvent();
+        if (before && eventId !== undefined && before.id !== eventId) return { conflict: true } as const;
         await kv.del(BOOST_EVENT_KEY);
-        return before;
+        return { stopped: before };
     }, { failClosed: true });
+    if ('conflict' in result) return { stopped: null, conflict: true };
     invalidate();
+    const { stopped } = result;
     const wasActive = isBoostEventActive(stopped, nowMs) ? stopped : null;
     if (wasActive) {
         await recordAudit({

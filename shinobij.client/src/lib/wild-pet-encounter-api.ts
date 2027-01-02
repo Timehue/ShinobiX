@@ -1,7 +1,9 @@
 import type { Character } from '../types/character';
 import type { Pet } from '../types/pet';
 import { runSingleFlight } from './single-flight';
-import { MAX_WILD_SECTOR } from "../../../shared/sector-geo";
+import { hasPlayerSave } from './save-version';
+import { isWildSector } from "../../../shared/sector-geo";
+import { isCoastSector } from "../../../shared/world-maps";
 
 /**
  * World-map wild-pet encounters, settled server-side.
@@ -78,10 +80,11 @@ async function retryWildPetEncounter(playerName: string, sector: number, request
 async function requestWildPetEncounter(playerName: string, sector: number, requestId: string, caravanId?: string, trackerTrailId?: string, coastWhistleId?: string): Promise<WildPetEncounterResult> {
     try {
         const response = await fetch('/api/pet/encounter-start', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ playerName, sector, requestId, ...(caravanId ? { caravanRunId: caravanId } : {}), ...(trackerTrailId ? { trackerTrailId } : {}), ...(coastWhistleId ? { coastWhistleId } : {}) }),
         });
         const data = await response.json().catch(() => null) as {
+            ok?: boolean;
             token?: string;
             pet?: Pet | null;
             sector?: number;
@@ -99,8 +102,8 @@ async function requestWildPetEncounter(playerName: string, sector: number, reque
                 ? "daily-limit" : undefined);
             const pendingDungeon = reason === "pending-dungeon-discovery"
                 && typeof data?.requestId === "string" && /^[A-Za-z0-9_-]{8,96}$/.test(data.requestId)
-                && Number.isSafeInteger(data.sector) && data.sector! >= 1 && data.sector! <= MAX_WILD_SECTOR
-                ? { requestId: data.requestId, sector: data.sector! } : undefined;
+                && typeof data.sector === "number" && isWildSector(data.sector)
+                ? { requestId: data.requestId, sector: data.sector } : undefined;
             return {
                 kind: "blocked",
                 error: data?.error ?? "The wild-pet encounter could not be verified.",
@@ -112,17 +115,24 @@ async function requestWildPetEncounter(playerName: string, sector: number, reque
                 ...(pendingDungeon ? { pendingDungeon } : {}),
             };
         }
-        const sealedSector = Math.floor(Number(data?.sector));
+        const incomplete = { kind: "blocked", error: "The pet server returned an incomplete encounter.", retryable: true } as const;
+        if (data?.ok !== true || data.error || (data.resolved !== undefined && typeof data.resolved !== "boolean")
+            || (data.replayed !== undefined && typeof data.replayed !== "boolean")
+            || (data.worldExploreRequestId !== undefined && (typeof data.worldExploreRequestId !== "string"
+                || !/^[A-Za-z0-9_-]{8,96}$/.test(data.worldExploreRequestId)))) return incomplete;
+        const sealedSector = data.sector;
         const sealedRequestId = typeof data?.requestId === "string" && /^[A-Za-z0-9_-]{8,96}$/.test(data.requestId)
             ? data.requestId
             : "";
-        if (!Number.isSafeInteger(sealedSector) || sealedSector < 1) {
+        // Recovery may return an earlier home or Coast discovery even when this request changed sectors.
+        if (typeof sealedSector !== "number" || (!isWildSector(sealedSector) && !isCoastSector(sealedSector))) {
             return { kind: "blocked", error: "The wild companion encounter location could not be loaded.", retryable: true };
         }
         if (!sealedRequestId) return { kind: "blocked", error: "The pet server omitted the recovery id.", retryable: true };
-        if (data?.resolved === true
-            && (data.resolution === "explored-miss" || data.resolution === "befriended"
-                || data.resolution === "declined" || data.resolution === "expired")) {
+        if (data.resolved === true) {
+            if (data.pet != null || data.token !== undefined) return incomplete;
+            if (data.resolution !== "explored-miss" && data.resolution !== "befriended"
+                && data.resolution !== "declined" && data.resolution !== "expired") return incomplete;
             return {
                 kind: "resolved",
                 requestId: sealedRequestId,
@@ -131,12 +141,14 @@ async function requestWildPetEncounter(playerName: string, sector: number, reque
                 resolution: data.resolution,
             };
         }
-        if (data?.pet === null) {
+        if (data.resolution !== undefined) return incomplete;
+        if (data.pet === null) {
+            if (data.token !== undefined) return incomplete;
             return { kind: "miss", requestId: sealedRequestId, sector: sealedSector, replayed: data.replayed === true };
         }
-        if (!data?.token || !data.pet) {
-            return { kind: "blocked", error: "The pet server returned an incomplete encounter.", retryable: true };
-        }
+        if (typeof data.token !== "string" || !/^[A-Za-z0-9]{8,96}$/.test(data.token)
+            || typeof data.pet?.id !== "string" || !data.pet.id.trim()
+            || typeof data.pet.name !== "string" || !data.pet.name.trim()) return incomplete;
         return {
             kind: "hit",
             requestId: sealedRequestId,
@@ -187,7 +199,7 @@ export async function declineWildPetEncounter(playerName: string, token: string)
 async function requestPetDecline(playerName: string, token: string): Promise<DeclineWildPetResult> {
     try {
         const response = await fetch('/api/pet/encounter-decline', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ playerName, token }),
         });
         const data = await response.json().catch(() => null) as
@@ -221,12 +233,12 @@ export async function befriendWildPet(playerName: string, token: string): Promis
 async function requestPetBefriend(playerName: string, token: string): Promise<BefriendWildPetResult> {
     try {
         const response = await fetch('/api/pet/befriend', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ playerName, token }),
         });
         const data = await response.json().catch(() => null) as
-            { character?: Character; trait?: string | null; destination?: "roster" | "sanctuary" | null; _saveVersion?: number; error?: string } | null;
-        if (!response.ok || !data?.character || typeof data.character !== 'object' || Array.isArray(data.character)) {
+            { ok?: boolean; character?: Character; trait?: string | null; destination?: "roster" | "sanctuary" | null; _saveVersion?: number; error?: string } | null;
+        if (!response.ok || data?.ok !== true || !hasPlayerSave(data, playerName)) {
             return {
                 error: petChoiceError(response.status, data?.error, 'The pet could not be befriended.'),
                 status: response.status,

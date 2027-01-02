@@ -267,3 +267,29 @@ for (const waiting of [false, true]) test(`a fresh seated ticket is repaired bef
     assert.deepEqual(result.activeMatchIds, [match.matchId]);
     assert.deepEqual(await eventStore.readWorldBossPlayerPointer(event.eventId, 'seated-fast'), pointer);
 });
+
+test('a paused legacy raid names the same village in the final stand, bulletin and Ashfall receipt', async () => {
+    const { worldBossEventPosition, WORLD_BOSS_EVENT_HOP_MS, WORLD_BOSS_ASHFALL_MS } = await import('../../shared/world-boss-event.js');
+    const { applyWorldBossRetreatPenalty } = await import('./_retreat.js');
+    const { announceWorldBossEventTransition } = await import('./_announcements.js');
+    const { event } = await seedEvent('paused-stand');
+    event.movementPausedAt = event.roamEndsAt - 4 * WORLD_BOSS_EVENT_HOP_MS;
+    await eventStore.writeWorldBossEvent(event);
+    const arrived = worldBossEventPosition(event, event.roamEndsAt)!;
+    const board = eventStore.publicWorldBossEvent(event, 'final-stand', arrived);
+    await queue.syncWorldBossMovementPause(event.eventId, event.roamEndsAt + 1000);
+    const resumed = (await eventStore.readWorldBossEvent(event.eventId))!;
+    await announceWorldBossEventTransition(resumed, 'final-stand');
+    const news = await kv.get<{ message: string; village?: string }[]>('game:announcements');
+    assert.ok(board.threatenedVillage);
+    assert.equal(news?.[0]?.village, board.threatenedVillage);
+    assert.ok(news?.[0]?.message.includes(board.threatenedVillage));
+    assert.equal(worldBossEventPosition(resumed, event.endsAt)!.currentSector, arrived.currentSector);
+    resumed.status = 'retreated';
+    await applyWorldBossRetreatPenalty(resumed, event.endsAt);
+    assert.equal(resumed.retreatPenaltyVillage, board.threatenedVillage);
+    const recovered = { ...event, status: 'retreated' as const };
+    await applyWorldBossRetreatPenalty(recovered, event.endsAt + 60_000);
+    assert.equal(recovered.retreatPenaltyVillage, board.threatenedVillage);
+    assert.equal(recovered.retreatPenaltyUntil, event.endsAt + WORLD_BOSS_ASHFALL_MS);
+});

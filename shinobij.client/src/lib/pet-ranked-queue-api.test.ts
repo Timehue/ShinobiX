@@ -63,3 +63,23 @@ test('ranked queue join sends the ordered field and reserve lineup', async (t) =
         state: 'queued', queuePosition: 1, waiting: 1, teamIds: petIds,
     });
 });
+
+test('a broken success response is never an empty ranked queue or a confirmed exit', async t => {
+    const response = t.mock.method(globalThis, 'fetch', async () => new Response('<html>busy</html>'));
+    await assert.rejects(petRankedQueue('leave', input.playerName), /matchmaking/);
+    for (const broken of [null, {}, { state: 'other' }, { state: 'active' }, { state: 'completed', matchToken: input.matchToken },
+        { state: 'completed', matchToken: input.matchToken, opponent: 'bravo', control: 'pet-arena-player-v1' },
+        { state: 'active', matchToken: input.matchToken, opponent: 'bravo', control: 'unknown', roomId: '12345678' }]) {
+        response.mock.mockImplementation(async () => Response.json(broken));
+        await assert.rejects(petRankedQueue('acknowledge', input.playerName, input.matchToken), /matchmaking/);
+    }
+});
+
+test('matchmaking preserves both an older receipt and a player-controlled room', async t => {
+    const original = { state: 'completed', matchToken: input.matchToken, opponent: 'bravo' };
+    const response = t.mock.method(globalThis, 'fetch', async () => Response.json(original));
+    assert.deepEqual(await petRankedQueue('poll', input.playerName), original);
+    const active = { ...original, state: 'active', control: 'pet-arena-player-v1', roomId: '1234abcd', initiator: true };
+    response.mock.mockImplementation(async () => Response.json(active));
+    assert.deepEqual(await petRankedQueue('poll', input.playerName), active);
+});

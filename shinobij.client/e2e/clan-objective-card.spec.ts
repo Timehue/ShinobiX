@@ -154,8 +154,25 @@ test("a sealed tailed beast shows its host on the card and lifts the built build
     await installUiAuditRuntime(page, save);
     const now = Date.now(), day = 86_400_000;
     const sealed = { ...clan, upgrades: { trainingGrounds: 5, warRoom: 0 },
+        treasury: { ...clan.treasury, ryo: 75_000, warSupply: 200 },
         beastSeal: { tails: 3, beastId: "mirewing-heron", from: now - day, until: now + 27 * day, hosts: ["auditninja"] } };
     await page.route("**/api/save/clan-shadowcell", (route) => json(route, sealed));
+    const offered: number[] = [];
+    await page.route("**/api/clan/upgrade/purchase", route => {
+        const body = route.request().postDataJSON();
+        offered.push(body.expectedLevel);
+        if (offered.length === 1) {
+            // The other leader bought level six while our card was open.
+            sealed.upgrades.trainingGrounds = 6;
+            sealed.treasury.ryo -= 15_000;
+            sealed.treasury.warSupply -= 30;
+            return route.fulfill({ status: 409, json: { error: "The building level changed. Check the new price." } });
+        }
+        sealed.upgrades.trainingGrounds = 7;
+        sealed.treasury.ryo -= 17_500;
+        sealed.treasury.warSupply -= 35;
+        return json(route, { ok: true, level: 7, upgrades: sealed.upgrades, treasury: sealed.treasury });
+    });
     await page.route("**/api/clan/objective", (route) => json(route, { view: {
         ...runView(false), beast: { name: "Mirewing", tails: 3, until: now + 27 * day, host: "auditninja", hostUntil: now + 6 * day } } }));
 
@@ -177,6 +194,17 @@ test("a sealed tailed beast shows its host on the card and lifts the built build
     await expect(unbuilt).not.toContainText("counts as", { timeout: 1000 });
     await expectViewportSafe(page, { horizontalScrollers: [".clan-tabs"] });
     await page.screenshot({ path: testInfo.outputPath("clan-beast-upgrades.png"), fullPage: false });
+    const upgrade = grounds.getByRole("button", { name: "Upgrade", exact: true });
+    await upgrade.click();
+    await expect(page.getByText("The building level changed. Check the new price.")).toBeVisible();
+    await page.locator(".game-alert-ok").click();
+    await expect(grounds).toContainText("Level 6 / 50 · counts as 9");
+    await expect(grounds).toContainText("17,500 Ryo + 35 War Supply");
+    expect(offered).toEqual([5]);
+    await upgrade.click();
+    await expect(grounds).toContainText("Level 7 / 50 · counts as 10");
+    await expect(page.locator(".clan-upgrade-intro")).toContainText("42,500 Ryo · 135 War Supply");
+    expect(offered).toEqual([5, 6]);
     expect(errors).toEqual([]);
 });
 

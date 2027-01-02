@@ -3,26 +3,23 @@ import { Features } from 'lightningcss';
 import { minifyRuntimeSource } from './scripts/runtime-asset-minifier.mjs';
 import { compactGlbDelivery } from './scripts/compact-glb-delivery.mjs';
 import retiredSectorArt from './scripts/retired-sector-art.json';
+import worldRepaintArt from './src/lib/world-repaint-art.json';
 import { journeyRoadRuntimeData, sectorRuntimeData } from './scripts/sector-runtime-data.mjs';
 import { sectorModelPins } from './scripts/sector-model-pins.ts';
 import { journeyArtCatalog } from './scripts/journey-art-catalog.ts';
-import { incrementalPreloads } from './scripts/journey-preload.ts';
+import { compactPreloadPaths, incrementalPreloads } from './scripts/journey-preload.ts';
 import { jutsuFxFrames } from './scripts/jutsu-fx-frames.ts';
 import { paintedDistrictData } from './scripts/painted-district-data.mjs';
 import { worldArtWebp } from './scripts/world-art-webp.mjs';
 import { packedWorldData } from './scripts/packed-world-data.mjs';
 import { packStaticCatalog, packStaticCatalogLiteral } from './scripts/pack-static-catalog.mjs';
+import { riteWorker } from './scripts/rite-worker.ts';
 import { packedPoseDecoder } from './scripts/packed-pose-decoder.mjs';
 
 /** Pure-literal tables shipped packed (values unchanged; see pack-static-catalog.mjs).
  *  Lazy chunks only: packed data gzips worse, so startup modules stay literal. */
 const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]> = [
-    ['/src/lib/cinder-bank-returns.ts', ['cinderBankReturns']],
     ['/src/data/event-items.ts', ['authoredEventItems']],
-    ['/shared/quest-sites.ts', ['QUEST_SITES']],
-    ['/src/lib/painted-place-roofs.ts', ['paintedPlaceRoofs']],
-    ['/shared/sunscar/rally-rivals.ts', ['RALLY_RIVALS']],
-    ['/src/data/combat-missions.ts', ['COMBAT_MISSIONS']],
     ['/src/constants/clan.ts', ['clanMissionDefinitions']],
     ['/src/lib/bloodline-templates.ts', ['ARCHETYPE_SPECS']],
     ['/src/data/vn-events.ts', ['elementalDungeonPages']],
@@ -57,7 +54,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/nindo-backgrounds.ts', ['NINDO_BACKGROUNDS']],
     ['/src/lib/pet-warfront-garden.ts', ['GARDEN_MASKS']],
     ['/src/lib/combat-vfx.ts', ['COMBAT_VFX_REGISTRY']],
-    ['/shared/chronicle-duel.ts', ['HIGH_RARITY_DEFAULT_EFFECTS', 'CHRONICLE_FIELD_DEFINITIONS', 'TRAP_ELEMENT_REQUIREMENT_BY_ID', 'CHRONICLE_FIXED_FALLBACK_DECK']],
+    ['/shared/chronicle-duel.ts', ['HIGH_RARITY_DEFAULT_EFFECTS', 'CHRONICLE_FIELD_DEFINITIONS', 'TRAP_ELEMENT_REQUIREMENT_BY_ID', 'CHRONICLE_FIXED_FALLBACK_DECK', 'STORY_BOSS_LORE']],
     ['/shared/pet-witness-card-sources.ts', ['CHRONICLE_PET_WITNESS_SOURCES']],
     ['/src/lib/cinder-bank-returns.ts', ['cinderBankReturns']],
     ['/src/lib/painted-place-roofs.ts', ['paintedPlaceRoofs']],
@@ -79,10 +76,12 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/first-pact-interiors.ts', ['FIRST_PACT_INTERIORS']],
     ['/src/lib/vn-retired-portraits.ts', ['groups']],
     ['/src/lib/vn-retired-backgrounds.ts', ['groups']],
-    ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS', 'STORYWIDE_CHARACTER_GENDERS', 'STORYWIDE_ENVIRONMENTS']],
+    ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS', 'STORYWIDE_CHARACTER_GENDERS', 'STORYWIDE_ENVIRONMENTS',
+        'STORYWIDE_ENVIRONMENT_VARIANTS', 'MAJOR_STORY_DIRECTIONS']],
     ['/shared/wick-hollow.ts', ['WICK_HOLLOW_ROWS']],
     ['/src/data/pet-evolutions.ts', ['LINE_COPY']],
-    ['/src/data/pet-config.ts', ['petPvpGear', 'petPveGear', 'petCollars', 'petConsumables']],
+    ['/src/data/pet-config.ts', ['petPveGear', 'petCollars']],
+    ['/src/data/pet-battle-gear.ts', ['petPvpGear', 'petConsumables']],
     ['/src/lib/pet-sfx.ts', ['PET_CUES']],
     ['/src/components/PetShowdownVfx.tsx', ['STATUS_AURA', 'SUPER_SET_PIECES']],
     ['/src/lib/showdown-post.ts', ['SHOWDOWN_POST_FRAGMENT']],
@@ -112,6 +111,8 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/shared/sector-geo.ts', ['SECTOR_PLACES']],
     ['/shared/sector-links.ts', ['SECTOR_POINTS', 'SECTOR_ROAD_PAIRS']],
     ['/shared/sector-life-standing.ts', ['LIFE_STANDING_CODES']],
+    ['/shared/sector-life-routines.ts', ['LIFE_ROAD_CREWS']],
+    ['/shared/coast-work.ts', ['COAST_JOBS']],
     ['/shared/gear-step-names.ts', ['GEAR_STEP_NAMES']],
     ['/shared/gear-step-art-ready.ts', ['GEAR_STEP_ART_READY']],
     ['/src/data/starter-pets.ts', ['STARTER_PETS']],
@@ -129,6 +130,19 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/save-ownership.ts', ['CONFLICT_AREA_PATHS']],
     ['/src/lib/legacy.ts', ['TRIAL_STAT_LABELS']],
     ['/src/lib/chronicle-scribe.ts', ['SCRIBE_PAGES']],
+    ['/src/generated/story-content/manifest.ts', ['STORY_TRIGGER_GATES']],
+    ['/src/components/underground/coast-cast.ts', ['units']],
+    ['/src/lib/post-actions.ts', ['duties']],
+    ['/src/lib/chronicle-techniques.ts', ['families']],
+    ['/src/lib/chronicle-choreography.ts', ['signatures']],
+    ['/src/lib/chronicle-effects.ts', ['chronicleGestures']],
+    ['/src/lib/residence-motion.ts', ['clips']],
+    ['/src/features/character-creator/characterCreatorCopy.ts', ['BLOODLINE_PRESENTATION']],
+    ['/src/lib/chronicle-particles.ts', ['fragment']],
+    ['/src/lib/chronicle-portrait.ts', ['vertex', 'fragment', 'mythicPortraits']],
+    ['/shared/compact-world.ts', ['WORLD_LEADS']],
+    ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
+    ['/shared/compact-case.ts', ['COMPACT_LEADS']],
     ['/src/lib/questbook.ts', ['QUEST_BOSSES', 'QUEST_BOOK']],
     ['/src/components/ChroniclePackGallery.tsx', ['BASIC_PACKS']],
     ['/src/components/ScreenHint.tsx', ['HINTS']],
@@ -141,6 +155,7 @@ import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
+import { CARAVAN_ENCOUNTERS } from './src/lib/caravan-encounters.ts';
 import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig, loadEnv } from 'vite';
@@ -682,9 +697,11 @@ export default defineConfig({
         lightningcss: { exclude: Features.Nesting },
     } : undefined,
     plugins: [
+        riteWorker(),
         compactScriptJson(),
         incrementalPreloads(),
-        paintedDistrictData(),
+        compactPreloadPaths(),
+        paintedDistrictData(worldRepaintArt),
         worldArtWebp(CLIENT_ROOT),
         // Compact alternatives for the combat tray on browsers without AVIF.
         worldArtWebp(CLIENT_ROOT, 'jutsu/ink', 128),
@@ -730,6 +747,7 @@ export default defineConfig({
                     return { code: Object.entries(tables).reduce((code, [name, value]) =>
                         packStaticCatalog(code, name, value), source), map: null };
                 }
+                if (file.endsWith('/src/lib/caravan-encounters.ts')) return { code: packStaticCatalog(source, 'CARAVAN_ENCOUNTERS', CARAVAN_ENCOUNTERS), map: null };
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
                 // Literal geography tables grew with Cinderhold (2026-11-08); ship them packed.
                 const literalTables = STATIC_LITERAL_TABLES.find(([suffix]) => file.endsWith(suffix));
@@ -1699,7 +1717,7 @@ export default defineConfig({
                             && !asset.names.some((name) => /^(?:index|battle-skin|chronicle-duel|profile-skin|landing-home)\.css$/.test(name))
                             ? 'assets/s-[hash][extname]'
                     : 'assets/[name]-[hash][extname]'),
-                chunkFileNames: (chunk) => chunk.name.endsWith('-vendor')
+                chunkFileNames: (chunk) => chunk.name === 'pet-rite.worker' || chunk.name.endsWith('-vendor')
                     ? 'assets/[name]-[hash].js'
                     : 'assets/c-[hash].js',
                 // Pull React + ReactDOM into their own vendor chunk so they
@@ -1708,6 +1726,10 @@ export default defineConfig({
                 // re-download a much smaller diff between deploys.
                 codeSplitting: withMenuChunks((id: string) => {
                     const normalizedId = id.replace(/\\/g, '/');
+                    // Keep the two combat inputs shared by startup and the
+                    // Warfront worker separate from the browser session.
+                    if (normalizedId.endsWith('/src/lib/pet-roles.ts')
+                        || normalizedId.endsWith('/src/data/pet-battle-gear.ts')) return 'pet-battle-inputs';
                     // Initial world tables use this decoder too. Keep their import
                     // from pulling the landscape catalog into the startup graph.
                     if (normalizedId.endsWith('/scripts/packed-data-runtime.mjs') ||

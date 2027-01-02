@@ -1,6 +1,7 @@
 import { CHALLENGE_DAMAGE, type ClanWar } from '../clan/war/_storage.js';
 import { safeName } from '../_utils.js';
 import { economyDial } from '../_economy-dials.js';
+import { villageWarReceiptIds, clanWarReceiptIds } from '../../shared/war-receipts.js';
 import { anchorRyoPerMinute } from '../../shared/economy-anchor.js';
 import { preparationTier } from '../../shared/war-preparations.js';
 import { pvpAccountOldEnough } from '../pvp/_valid-fight.js';
@@ -139,12 +140,7 @@ export function warAccountOldEnough(character: Record<string, unknown>, at: numb
     return pvpAccountOldEnough(character.createdAt, at, character.level);
 }
 
-export function villageWarRewardToken(war: VillageWarRewardRecord): string {
-    const generation = Math.floor(Number(war.declarationGeneration));
-    return Number.isSafeInteger(generation) && generation > 0
-        ? `${war.id}-g${generation}`
-        : war.id;
-}
+export { villageWarRewardToken } from '../../shared/war-receipts.js';
 
 export type WarRewardCharacter = Record<string, unknown> & {
     name?: string;
@@ -285,9 +281,7 @@ export function settleVillageWarRewards(
         warsWon += 1;
     }
 
-    const rewardToken = villageWarRewardToken(war);
-    const mvpId = `mvp-crate-${rewardToken}`;
-    const consolationFloorId = `consolation-floor-${rewardToken}`;
+    const { mvpId, consolationFloorId, purseId, statsId } = villageWarReceiptIds(war);
     // Stage the MVP raise by rollout scale and the campaign fraction fought.
     const mvpRyo = stagedRaise(VILLAGE_WAR_MVP_RYO_FLOOR, villageWarMvpRyoFull(level), dials.purseScale * payFraction);
     if (isMvp && !claimed.has(mvpId)) {
@@ -311,7 +305,6 @@ export function settleVillageWarRewards(
     // Members of both sides earn it; winners at the higher rate, a draw pays
     // both sides the losers' rate. The marker rides the existing
     // claimedWarCrateIds payout stamp, so no save field is added.
-    const purseId = `purse-${rewardToken}`;
     if (dials.purseScale > 0 && war.campaign && war.endedAt >= dials.epochMs && !earlyAgreement
         && contribution?.side === village && warAccountOldEnough(character, war.endedAt)) {
         const points = villageWarPursePoints(war, contributorKey, village, Number(contribution.damage) || 0);
@@ -329,7 +322,6 @@ export function settleVillageWarRewards(
         }
     }
 
-    const statsId = `stats-${rewardToken}`;
     if (contribution?.side === village && contribution.damage > 0 && !claimed.has(statsId)) {
         markers.push(statsId);
         lifetimeDamage = contribution.damage;
@@ -409,7 +401,7 @@ export function settleClanWarRewards(
     // war out, or anyone who joined the winning clan after it ended, got a
     // Legendary War Crate here. Campaign wars carry a per-player ledger;
     // legacy (admin-made) wars fall back to dealt damage or the clan's MVP.
-    const clanSlug = clan.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const { mvpId, consolationId, statsId } = clanWarReceiptIds(war.id, clan, playerName);
     const campaignEntry = war.campaign?.contributions?.[safeName(playerName)];
     const foughtForWinningClan = war.campaign
         ? !!campaignEntry && campaignEntry.clan === clan && Number(campaignEntry.played) > 0
@@ -420,7 +412,6 @@ export function settleClanWarRewards(
         warsWon += 1;
     }
 
-    const mvpId = `clan-war-mvp-${war.id}-${clanSlug}`;
     if (sameName(war.mvpByClan?.[clan], playerName) && !claimed.has(mvpId)) {
         markers.push(mvpId);
         ryo += 10_000;
@@ -431,7 +422,6 @@ export function settleClanWarRewards(
     }
 
     const damage = clanDamageFor(war, clan, playerName);
-    const consolationId = `clan-war-consol-${war.id}-${playerName.toLowerCase()}`;
     if (war.winnerClan && war.winnerClan !== clan && damage >= 20 && !claimed.has(consolationId)) {
         markers.push(consolationId);
         ryo += 2_500;
@@ -439,7 +429,6 @@ export function settleClanWarRewards(
         consolation = true;
     }
 
-    const statsId = `clan-war-stats-${war.id}-${playerName.toLowerCase()}`;
     const lifetimeDamage = damage > 0 && !claimed.has(statsId) ? damage : 0;
     if (lifetimeDamage > 0) markers.push(statsId);
 

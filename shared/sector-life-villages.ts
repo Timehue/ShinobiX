@@ -28,5 +28,8 @@ export function localVillageReaction(sector:number,actor:LifeActor,playerVillage
         ? 'Keep your distance. I don\'t know you.' : LIFE_LOCAL_REACTIONS[region as keyof typeof LIFE_LOCAL_REACTIONS];
     const bark=outsider?warning:LIFE_LOCAL_REACTIONS.home;
     const react=(phase:NonNullable<LifeActor['phases']>[number])=>({...phase,line:`${bark} ${phase.line}`,...(phase.approach?{approach:{...phase.approach,line:`${bark} ${phase.approach.line}`}}:{}),...(phase.returnGreeting?{returnGreeting:`${bark} ${phase.returnGreeting}`}:{})});
-    return {...actor,bark,line:`${bark} ${actor.line}`,...(actor.surfaceWork?{surfaceWork:{...actor.surfaceWork,fallback:{...actor.surfaceWork.fallback,line:`${bark} ${actor.surfaceWork.fallback.line}`}}}:{}),...(actor.phases?{phases:actor.phases.map(react)}:{}),...(actor.cyclePhases?{cyclePhases:actor.cyclePhases.map(react)}:{})};
+    return {...actor,bark,line:`${bark} ${actor.line}`,
+        ...(actor.returnGreeting ? { returnGreeting: `${bark} ${actor.returnGreeting}` } : {}),
+        ...(actor.surfaceWork?{surfaceWork:{...actor.surfaceWork,fallback:{...actor.surfaceWork.fallback,line:`${bark} ${actor.surfaceWork.fallback.line}`}}}:{}),
+        ...(actor.phases?{phases:actor.phases.map(react)}:{}),...(actor.cyclePhases?{cyclePhases:actor.cyclePhases.map(react)}:{})};
 }

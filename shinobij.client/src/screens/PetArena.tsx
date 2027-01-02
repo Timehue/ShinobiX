@@ -29,7 +29,7 @@
 import { GameLettering } from "../components/GameLettering";
 import { displayPlayerName } from "../../../shared/player-name";
 import { SHOWDOWN_DAILY_WIN_CAP } from "../../../shared/pet-showdown-contract";
-import { useState, useEffect, useMemo, useRef, Suspense, type CSSProperties } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense, type CSSProperties } from "react";
 import { requestFullRoster } from "../lib/roster-delta";
 import { createPortal } from "react-dom";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
@@ -48,6 +48,7 @@ import { GameArtIcon } from "../components/GameArtIcon";
 import { BattleLogLine } from "../components/BattleLogLine";
 import { PetChronicleCeremony } from "../components/PetChronicleCeremony";
 import { PetChronicleProgress } from "../components/PetChronicleProgress";
+import { readPlayerPetReplay } from "../lib/war-pet-replay";
 import { fetchRankedPetDuel } from "../lib/pet-ranked-watch-api";
 import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
@@ -66,6 +67,7 @@ import { ELEMENT_ICON } from "../lib/element-icons";
 import { primePetSfx } from "../lib/pet-sfx";
 import { startBattleMusic } from "../lib/pet-music";
 import { petArenaBackLabel, petArenaReturnScreen, petArenaStartIssue } from "../lib/pet-arena-entry";
+import { arenaArrival } from "../lib/arena-handoff";
 import { clearPetArenaNavigationHint, readPetArenaPetHint, readPetArenaViewHint } from "../lib/pet-arena-navigation";
 import { petHomeReturnLabel } from "../lib/pet-home-navigation";
 import {
@@ -75,7 +77,6 @@ import {
     type PetChronicleProgressReceipt,
     type PetChronicleSettlementPayload,
 } from "../lib/pet-chronicle-ceremony";
-import { clearPetBattleConsumables } from "../lib/pet-battle-consumables";
 import {
     isPetArenaPlayerScopeActive,
     normalizePetArenaVersionDecision,
@@ -89,10 +90,10 @@ import {
 } from "../lib/pet-arena-settlement";
 import { rankedDelta } from "../lib/progression";
 import { recordServerConfirmedPlayEvent } from "../lib/google-play-games";
-import { makeId } from "../lib/utils";
+import { makeId, playerSlug } from "../lib/utils";
+import { declinePlayerChallenge } from "../lib/player-api";
 import { genericPetArenaOpponents, type PetArenaOpponent } from "../data/pet-arena-opponents";
 import { type DuelChallenge } from "../App";
-import { loadPendingClanPetBattle, savePendingClanPetBattle } from "../lib/world-state";
 import {
     resolveChallengerTeam,
     stripInlinePetImages,
@@ -106,6 +107,8 @@ import {
 import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { activeCarriedPets } from "../lib/entitlements";
 import { activeClientBreedingParentIds } from "../lib/pet-breeding";
+import { useBreedingParentIds } from "../lib/use-breeding-parents";
+import { useDailyPetWins } from "../lib/use-daily-pet-wins";
 import { publicEligiblePets } from "../lib/public-pet-roster";
 import type { ArenaSlot, ArenaRole } from "../lib/pet-arena-sim";
 import type { WfTheme } from "../lib/pet-warfront-map";
@@ -384,9 +387,10 @@ function legacyWfPref(key: string): string | null {
     try { return localStorage.getItem(key); } catch { return null; }
 }
 
-export function PetArena({ character, updateCharacter, allServerPlayers, setScreen, returnScreen: petHomeReturnScreen, sharedImages, duelChallenges, setDuelChallenges, pendingPetBattleOpponent, onPendingPetBattleStarted, pendingArenaMatch, onPendingArenaMatchStarted, pendingArenaResponse, onArenaResponseHandled, onClanWarBattleEnd, onBattleActiveChange, onFullscreenActiveChange, onServerVersion, onVersionedCharacter }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; allServerPlayers: ServerPlayerSummary[]; setScreen: (screen: Screen) => void; returnScreen?: Screen; sharedImages: Record<string, string>; duelChallenges: DuelChallenge[]; setDuelChallenges: (c: DuelChallenge[]) => void; pendingPetBattleOpponent?: PetArenaOpponent | null; onPendingPetBattleStarted?: () => void; pendingArenaMatch?: ArenaMatchPayload | null; onPendingArenaMatchStarted?: () => void; pendingArenaResponse?: DuelChallenge | null; onArenaResponseHandled?: () => void; onClanWarBattleEnd?: (youWon: boolean | "draw", opponentName?: string) => void; onBattleActiveChange?: (active: boolean) => void; onFullscreenActiveChange?: (active: boolean) => void; onServerVersion?: (version: number | undefined, originatingPlayerName: string) => PetArenaServerVersionResult; onVersionedCharacter?: (character: Character, version: number | undefined, originatingPlayerName: string) => PetArenaServerVersionResult }) {
+export function PetArena({ character, updateCharacter, allServerPlayers, setScreen, returnScreen: petHomeReturnScreen, sharedImages, setDuelChallenges, pendingPetBattleOpponent, onPendingPetBattleStarted, pendingArenaMatch, onPendingArenaMatchStarted, pendingArenaResponse, onArenaResponseHandled, onBattleActiveChange, onFullscreenActiveChange, onServerVersion, onVersionedCharacter }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; allServerPlayers: ServerPlayerSummary[]; setScreen: (screen: Screen) => void; returnScreen?: Screen; sharedImages: Record<string, string>; setDuelChallenges: React.Dispatch<React.SetStateAction<DuelChallenge[]>>; pendingPetBattleOpponent?: PetArenaOpponent | null; onPendingPetBattleStarted?: () => void; pendingArenaMatch?: ArenaMatchPayload | null; onPendingArenaMatchStarted?: () => void; pendingArenaResponse?: DuelChallenge | null; onArenaResponseHandled?: () => void; onBattleActiveChange?: (active: boolean) => void; onFullscreenActiveChange?: (active: boolean) => void; onServerVersion?: (version: number | undefined, originatingPlayerName: string) => PetArenaServerVersionResult; onVersionedCharacter?: (character: Character, version: number | undefined, originatingPlayerName: string) => PetArenaServerVersionResult }) {
     const combatEligiblePets = activeCarriedPets<Pet>(character);
-    const warfrontBreedingPetIds = activeClientBreedingParentIds(character);
+    const warfrontBreedingPetIds = useBreedingParentIds(character);
+    const dailyPetWins = useDailyPetWins(character);
     const preservedPetOverflow = Math.max(0, character.pets.length - combatEligiblePets.length);
     const mountedRef = useRef(true);
     const playerScopeRef = useRef<PetArenaPlayerScope>({ playerName: character.name, generation: 0 });
@@ -408,6 +412,8 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     );
 
     const [arenaNavigationHint] = useState(() => ({
+        sparTarget: pendingPetBattleOpponent || pendingArenaMatch || pendingArenaResponse
+            ? undefined : arenaArrival(character.name, "petArena"),
         view: readPetArenaViewHint(),
         petId: readPetArenaPetHint(),
         playerName: character.name.toLowerCase(),
@@ -421,7 +427,8 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         ?? combatEligiblePets[0]?.id
         ?? "",
     );
-    const [opponentSearch, setOpponentSearch] = useState("");
+    const [opponentSearch, setOpponentSearch] = useState(arenaNavigationHint.sparTarget ?? "");
+    const requestedSpar = useRef(arenaNavigationHint.sparTarget);
     const [inviteTarget, setInviteTarget] = useState("");
     const [chronicleCeremony, setChronicleCeremony] = useState<PetChronicleCeremonyReceipt | null>(null);
     const [chronicleProgress, setChronicleProgress] = useState<PetChronicleProgressReceipt | null>(null);
@@ -433,6 +440,8 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     }, []);
     const [settlementPresentation, setSettlementPresentation] = useState<PetSettlementPresentation | null>(null);
     const battleSetupRetryRef = useRef<(() => void) | null>(null);
+    const duelRequest = useRef<{ key: string } | null>(null);
+    const [duelPending, setDuelPending] = useState(false);
     const [battleSetupIssue, setBattleSetupIssue] = useState<{ scope: PetArenaPlayerScope; message: string } | null>(null);
     // Beastbound Warfront: a full-screen 4v4 clash where both bands
     // fight at once on owned cells, best of three. Teams are built and frozen on
@@ -444,7 +453,10 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     const warfrontSetupInFlightRef = useRef<Promise<WarfrontRewardSeal | null> | null>(null);
     const warfrontSetupErrorRef = useRef<string | null>(null);
     const warfrontResumeProbeScopeRef = useRef<string | null>(null);
-    const [warfrontSetupPending, setWarfrontSetupPending] = useState(false);
+    const resumeRequest = useRef<AbortController | null>(null);
+    // Block competing starts from the first paint until recovery answers.
+    const needsWarfrontCheck = !pendingPetBattleOpponent && !pendingArenaMatch && !pendingArenaResponse;
+    const [warfrontSetupPending, setWarfrontSetupPending] = useState(needsWarfrontCheck);
     // Seconds left while "Start vs AI" waits out the one-seed-a-minute kickoff
     // pace (see mintWarfrontToken); null when it is not waiting.
     const [warfrontPaceSeconds, setWarfrontPaceSeconds] = useState<number | null>(null);
@@ -529,40 +541,23 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         );
         return decision !== "foreign" && playerScopeIsActive(scope);
     };
-    const clearSpentConsumables = (petIds: readonly string[], scope: PetArenaPlayerScope = playerScopeRef.current) => {
-        updateCharacter((current) => current
-            && playerScopeIsActive(scope)
-            && current.name.toLowerCase() === scope.playerName.toLowerCase()
-            ? { ...current, pets: clearPetBattleConsumables(current.pets, petIds) }
-            : current);
-    };
-
+    // The server already spent any item used in battle. A sealed challenge
+    // keeps its slot, and the player may have equipped a replacement since.
     const applyPetBattleSettlement = (
         data: PetBattleSettlementResponse,
         scope: PetArenaPlayerScope,
-        petIds: readonly string[],
     ): boolean => {
         if (!data.character) throw new Error("The arena did not return your pet roster. Press Try again.");
-        const authoritativeCharacter = {
-            ...data.character,
-            pets: clearPetBattleConsumables(data.character.pets, petIds),
-        };
+        const authoritativeCharacter = data.character;
         const decision = receivePetBattleSettlement(data, scope, authoritativeCharacter);
         if (decision === "foreign") return false;
-        if (decision === "stale") {
-            // A newer same-account response already owns the rest of the save.
-            // Preserve the one-use item spend locally without hydrating backward.
-            clearSpentConsumables(petIds, scope);
-            return true;
-        }
+        if (decision === "stale") return true;
         if (!onVersionedCharacter) updateCharacter((current) => {
             if (!current
                 || !playerScopeIsActive(scope)
                 || current.name.toLowerCase() !== scope.playerName.toLowerCase()
                 || data.character?.name.toLowerCase() !== current.name.toLowerCase()) return current;
-            return {
-                ...authoritativeCharacter,
-            };
+            return authoritativeCharacter;
         });
         return true;
     };
@@ -605,7 +600,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 status: "settled",
                 detail: typeof completed === "object"
                     ? completed.detail
-                    : "Battle result saved. Rewards and item use have been recorded.",
+                    : "Battle result saved.",
             });
         } catch (error) {
             if (settlementAttemptRef.current !== attempt || !playerScopeIsActive(attempt.scope)) return;
@@ -657,7 +652,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         setQueuedWarfrontAttempt(id);
         const data = await sendQueuedWarfrontReceipt<PetBattleSettlementResponse>(body);
         if (!playerScopeIsActive(scope)) return false;
-        const applied = applyPetBattleSettlement(data, scope, []);
+        const applied = applyPetBattleSettlement(data, scope);
         if (!applied) return false;
         clearPendingWarfrontReceipt(body);
         return data.reason === "invalid-or-spent-pet-battle-token"
@@ -695,7 +690,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         setBattleSetupIssue({ scope, message });
     }
 
-    const [tacticalPicks, setTacticalPicks] = useState<string[]>(() => (
+    const [tacticalDraft, setTacticalPicks] = useState<string[]>(() => (
         pickArenaTeam(combatEligiblePets, 4, arenaHintPetId, warfrontBreedingPetIds).map((pet) => pet.id)
     ));
     const [arenaChallengeName, setArenaChallengeName] = useState("");
@@ -705,9 +700,68 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     const [arenaCountdown, setArenaCountdown] = useState<{ secs: number; match: WarfrontMatch } | null>(null);
     // Responder team picks (for an incoming arena challenge, separate from the
     // wizard's tacticalPicks so an in-progress send isn't clobbered).
-    const [respondPicks, setRespondPicks] = useState<string[]>([]);
+    const [responseDraft, setRespondPicks] = useState<string[]>([]);
+    // A roster refresh can put a selected pet on an expedition or in the
+    // Hatchery. Keep the order of the remaining picks and free the missing slot.
+    const available = combatEligiblePets.filter((pet) => isPetAvailableForWarfront(pet, warfrontBreedingPetIds));
+    const availableById = new Map(available.map((pet) => [pet.id, pet]));
+    const tacticalPicks = tacticalDraft.filter(id => availableById.has(id));
+    const respondPicks = responseDraft.filter(id => availableById.has(id));
 
-    function sendDirectPetChallenge(toName: string) {
+    // Sending, accepting and declining are mutually exclusive. Tie each reply
+    // to this account and picker so a late response cannot close a newer offer.
+    const inviteRequest = useRef<AbortController | null>(null);
+    const [inviteAction, setInviteAction] = useState<"send" | "accept" | "decline" | null>(null);
+    useLayoutEffect(() => () => {
+        const request = inviteRequest.current;
+        if (request) {
+            inviteRequest.current = null;
+            request.abort();
+            setInviteAction(null);
+        }
+    }, [character.name, pendingArenaResponse?.id]);
+
+    function beginInvitation(action: "send" | "accept" | "decline") {
+        if (inviteRequest.current || warfrontSetupInFlightRef.current) return null;
+        const scope = capturePlayerScope();
+        if (!playerAuthorityIsActive(scope)) return null;
+        const request = new AbortController();
+        inviteRequest.current = request;
+        setInviteAction(action);
+        setArenaChallengeMsg("");
+        return {
+            signal: request.signal,
+            isCurrent: () => inviteRequest.current === request && !request.signal.aborted && playerAuthorityIsActive(scope),
+            finish: () => {
+                if (inviteRequest.current !== request) return;
+                inviteRequest.current = null;
+                setInviteAction(null);
+            },
+        };
+    }
+
+    async function declineArenaChallenge(challenge: DuelChallenge) {
+        const request = beginInvitation("decline");
+        if (!request) return;
+        try {
+            const result = await declinePlayerChallenge(challenge, request);
+            if (!request.isCurrent()) return;
+            if (result === "unconfirmed") {
+                setArenaChallengeMsg("The server could not confirm your decline. Try again to close this invitation.");
+                return;
+            }
+            setArenaChallengeMsg(result === "expired" ? "This invitation is no longer open." : "");
+            setRespondPicks([]);
+            onArenaResponseHandled?.();
+        } finally {
+            request.finish();
+        }
+    }
+
+    function sendDirectPetChallenge(name: string) {
+        const toName = name.trim();
+        if (!toName || playerSlug(toName) === playerSlug(character.name)) return;
+        requestedSpar.current = undefined;
         setBattleReady(false);
         setInviteTarget(toName);
         setShowTactics(true);
@@ -715,6 +769,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
 
     function queueSealedWarfront(seal: WarfrontRewardSeal, scope: PetArenaPlayerScope): void {
         if (!playerAuthorityIsActive(scope)) return;
+        requestedSpar.current = undefined;
         const localPetsById = new Map(character.pets.map((pet) => [pet.id, pet]));
         const rivalCosmeticsById = new Map(genericPetArenaOpponents.map(({ pet }) => [pet.id, pet]));
         const blue = seal.bluePets.map((pet) => {
@@ -764,7 +819,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     // run this from identical embedded teams, so the match stays in sync.
     async function startArenaMatch(blue: Pet[], red: Pet[], seed: number, vsAi = false, sealedPlans?: WarfrontChallengePlans) {
         if (recoverQueuedWarfront(capturePlayerScope())) return;
-        if (vsAi && warfrontSetupInFlightRef.current) return;
+        if (vsAi && (warfrontSetupInFlightRef.current || inviteRequest.current)) return;
         const scope = capturePlayerScope();
         const matchConfig = sealedPlans
             ? {
@@ -855,6 +910,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 for (let attempt = 0; ; attempt += 1) {
                     r = await fetch("/api/pet/warfront-start", {
                         method: "POST",
+                        signal: AbortSignal.timeout(20_000),
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
                             playerName: scope.playerName,
@@ -904,19 +960,31 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     }
 
     async function resumeOwnedWarfront(scope: PetArenaPlayerScope): Promise<void> {
-        if (recoverQueuedWarfront(scope)) return;
-        if (warfrontSetupInFlightRef.current || !playerAuthorityIsActive(scope)) return;
+        if (warfrontSetupInFlightRef.current) return;
+        if (recoverQueuedWarfront(scope) || !playerAuthorityIsActive(scope)) {
+            if (playerScopeIsActive(scope)) setWarfrontSetupPending(false);
+            return;
+        }
         warfrontSetupErrorRef.current = null;
+        const recovery = new AbortController();
+        resumeRequest.current = recovery;
         const request = (async (): Promise<WarfrontRewardSeal | null> => {
             try {
                 const response = await fetch("/api/pet/warfront-start", {
                     method: "POST",
+                    signal: AbortSignal.any([recovery.signal, AbortSignal.timeout(20_000)]),
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ playerName: scope.playerName, resumeOnly: true }),
                 });
-                if (response.status === 204) return null;
+                if (recovery.signal.aborted) return null;
+                if (response.status === 204) {
+                    // Reopen an existing seal first. A shortcut only prepares the picker.
+                    if (requestedSpar.current && playerAuthorityIsActive(scope)) sendDirectPetChallenge(requestedSpar.current);
+                    return null;
+                }
                 if (!response.ok) {
                     const payload = await response.json().catch(() => null) as { error?: unknown } | null;
+                    if (recovery.signal.aborted) return null;
                     const message = typeof payload?.error === "string"
                         ? payload.error.trim().slice(0, 280)
                         : "The existing Warfront seal could not be recovered.";
@@ -928,6 +996,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     return null;
                 }
                 const seal = parseWarfrontRewardSeal(await response.json().catch(() => null));
+                if (recovery.signal.aborted) return null;
                 if (!seal) {
                     showBattleSetupIssue(
                         scope,
@@ -937,6 +1006,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 }
                 return seal;
             } catch {
+                if (recovery.signal.aborted) return null;
                 showBattleSetupIssue(
                     scope,
                     "Warfront recovery lost its connection. Retry to recover the same active battle seal.",
@@ -948,10 +1018,10 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         warfrontSetupInFlightRef.current = request;
         setWarfrontSetupPending(true);
         const seal = await request;
-        if (warfrontSetupInFlightRef.current === request) {
-            warfrontSetupInFlightRef.current = null;
-            if (playerScopeIsActive(scope)) setWarfrontSetupPending(false);
-        }
+        if (warfrontSetupInFlightRef.current !== request) return;
+        resumeRequest.current = null;
+        warfrontSetupInFlightRef.current = null;
+        if (playerScopeIsActive(scope)) setWarfrontSetupPending(false);
         if (seal && playerAuthorityIsActive(scope)) queueSealedWarfront(seal, scope);
     }
 
@@ -1023,7 +1093,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     async function sendArenaChallenge(toName: string, size: 4, teamIds: string[]) {
         const name = toName.trim();
         if (!name) { setArenaChallengeMsg("Enter a player name to challenge."); return; }
-        if (name.toLowerCase() === character.name.toLowerCase()) { setArenaChallengeMsg("You can't challenge yourself."); return; }
+        if (playerSlug(name) === playerSlug(character.name)) { setArenaChallengeMsg("You can't challenge yourself."); return; }
         const availableIds = new Set(
             combatEligiblePets
                 .filter((pet) => isPetAvailableForWarfront(pet, warfrontBreedingPetIds))
@@ -1052,24 +1122,32 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             challengerTeamIds: teamIds,
             challengerWarfrontPlan,
         };
+        const request = beginInvitation("send");
+        if (!request) return;
         try {
             const res = await fetch('/api/player/challenge', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
                 body: JSON.stringify({ targetName: name, challenge }),
             });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({} as { error?: string }));
-                setArenaChallengeMsg(`Error: ${data?.error ?? `Could not reach ${name}. Check the name and try again.`}`);
+            const data = await res.json().catch(() => null);
+            if (!request.isCurrent()) return;
+            if (!res.ok || data?.ok !== true || data.challengeId !== challenge.id) {
+                const message = typeof data?.error === "string" && data.error.trim()
+                    ? data.error.slice(0, 280) : "The server did not confirm the invitation. Check your challenges before sending again.";
+                setArenaChallengeMsg(`Error: ${message}`);
                 return;
             }
-            setDuelChallenges([
-                ...duelChallenges.filter((c: DuelChallenge) => !(c.fromName === character.name && !c.accepted && !c.declined && !c.battleId)),
+            setDuelChallenges(current => [
+                ...current.filter(c => c.id !== challenge.id && !(playerSlug(c.fromName) === playerSlug(character.name) && !c.accepted && !c.declined && !c.battleId)),
                 challenge,
             ]);
             setArenaChallengeMsg(`Success: 4v4 challenge sent to ${name}! Waiting for them to accept and pick their team…`);
         } catch {
-            setArenaChallengeMsg("Error: Network error sending challenge.");
+            if (request.isCurrent()) setArenaChallengeMsg("Error: Delivery could not be confirmed. Check your challenges before sending again.");
+        } finally {
+            request.finish();
         }
     }
 
@@ -1100,9 +1178,12 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             setArenaChallengeMsg(`This ${size}v${size} challenge needs ${size} available pets on each team. It was not started.`);
             return;
         }
+        const request = beginInvitation("accept");
+        if (!request) return;
         let acceptedMatch: ArenaMatchPayload | null;
         try {
             const response = await fetch('/api/player/challenge', {
+                signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ targetName: challenge.fromName, challenge: {
@@ -1111,19 +1192,23 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     responderWarfrontPlan: responderPlan,
                 } }),
             });
-            const payload = await response.json().catch(() => null) as { error?: unknown; warfrontMatch?: unknown } | null;
+            const payload = await response.json().catch(() => null) as { ok?: unknown; error?: unknown; warfrontMatch?: unknown } | null;
+            if (!request.isCurrent()) return;
             if (!response.ok) {
                 setArenaChallengeMsg(`Error: ${typeof payload?.error === "string" ? payload.error : "The Warfront invitation could not be accepted."}`);
                 return;
             }
             acceptedMatch = parseAcceptedWarfrontMatch(payload?.warfrontMatch);
+            if (payload?.ok !== true) acceptedMatch = null;
             if (!acceptedMatch) {
                 setArenaChallengeMsg("The accepted Warfront roster could not be verified. Reopen the invitation to recover its sealed teams.");
                 return;
             }
         } catch {
-            setArenaChallengeMsg("The Warfront challenge acceptance could not be confirmed. Reopen the invitation to check for an active battle.");
+            if (request.isCurrent()) setArenaChallengeMsg("The Warfront challenge acceptance could not be confirmed. Reopen the invitation to check for an active battle.");
             return;
+        } finally {
+            request.finish();
         }
         onArenaResponseHandled?.();
         void startArenaMatch(acceptedMatch.red, acceptedMatch.blue, acceptedMatch.seed, false,
@@ -1159,18 +1244,32 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     } | null>(null);
     const [duelNonce, setDuelNonce] = useState(0); // monotonic per-fight id source (state, not ref → no render-time ref read)
     const [result, setResult] = useState("");
-    useEffect(() => {
+    const arenaOwner = useRef(character.name);
+    useLayoutEffect(() => {
+        if (arenaOwner.current === character.name) return;
+        arenaOwner.current = character.name;
+        duelRequest.current = null;
+        setDuelPending(false);
         // React may reuse this screen component while App swaps accounts. Purge
         // every battle-owned value so the incoming player can never inherit an
         // old opponent, receipt banner, Gate retry, or callback closure.
-        settlementAttemptRef.current = null;
+        requestedSpar.current = undefined;
+        setOpponentSearch("");
+        setInviteTarget("");
+        setShowTactics(false);
+        setShowCoop(false);
+        setArenaView("battle");
+        setTacticsActive(false);
+        setTacticsFullscreen(false);
+        resetPetSettlement();
+        resumeRequest.current?.abort();
+        resumeRequest.current = null;
         battleSetupRetryRef.current = null;
         warfrontRewardSealRequest.current = null;
         warfrontSetupInFlightRef.current = null;
         warfrontSetupErrorRef.current = null;
-        setSettlementPresentation(null);
         setBattleSetupIssue(null);
-        setWarfrontSetupPending(false);
+        setWarfrontSetupPending(needsWarfrontCheck);
         setWarfrontPaceSeconds(null);
         setChronicleCeremony(null);
         setChronicleProgress(null);
@@ -1180,6 +1279,9 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             ?? combatEligiblePets[0]?.id
             ?? "",
         );
+        setArenaChallengeName("");
+        setArenaChallengeMsg("");
+        setRespondPicks([]);
         setTacticalPicks(pickArenaTeam(combatEligiblePets, 4, arenaHintPetId, warfrontBreedingPetIds).map((pet) => pet.id));
         setBattleOpponent(null);
         setBattleReady(false);
@@ -1189,11 +1291,21 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         setArenaCountdown(null);
         setResult("");
     }, [character.name]);
+    useLayoutEffect(() => {
+        // A challenge received during a lobby lookup takes precedence.
+        // A late seal or failure must not replace the accepted fight.
+        if (needsWarfrontCheck || !resumeRequest.current) return;
+        resumeRequest.current.abort();
+        resumeRequest.current = null;
+        warfrontSetupInFlightRef.current = null;
+        warfrontResumeProbeScopeRef.current = null;
+        setWarfrontSetupPending(false);
+    }, [needsWarfrontCheck]);
     useEffect(() => {
         // Recovery is independent of the current live roster. In particular,
         // it still runs when sealed pets are now away/on expedition and the
         // ordinary four-pet Warfront tab is locked.
-        if (pendingPetBattleOpponent || pendingArenaMatch || pendingArenaResponse) return;
+        if (pendingPetBattleOpponent || pendingArenaMatch || pendingArenaResponse || arenaCountdown || arenaMatch || battleReady || duelPending) return;
         const scope = capturePlayerScope();
         const scopeKey = `${scope.generation}:${scope.playerName.toLowerCase()}`;
         if (warfrontResumeProbeScopeRef.current === scopeKey) return;
@@ -1204,6 +1316,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         pendingPetBattleOpponent?.owner,
         pendingArenaMatch?.seed,
         pendingArenaResponse?.id,
+        arenaCountdown !== null, arenaMatch !== null, battleReady, duelPending,
     ]);
     // Fullscreen presentation is deliberately separate from App's unresolved
     // battle signal: the latter also controls presence, regen, and clan-war
@@ -1214,7 +1327,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         || watchedDuel !== null
         || tacticsFullscreen;
     useEffect(() => {
-        const unresolvedBattleActive = arenaMatch !== null
+        const unresolvedBattleActive = duelPending || arenaMatch !== null
             || arenaCountdown !== null
             || Boolean(battleReady && settlementPresentation && settlementPresentation.status !== "settled")
             || tacticsActive;
@@ -1224,6 +1337,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         arenaMatch,
         arenaCountdown,
         battleReady,
+        duelPending,
         tacticsActive,
         settlementPresentation?.status,
         onBattleActiveChange,
@@ -1275,6 +1389,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     ): Promise<CasualPetBattleSeal | null> {
         try {
             const r = await fetch("/api/pet/battle-start", {
+                signal: AbortSignal.timeout(20_000),
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -1289,20 +1404,16 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             });
             if (!r.ok) return null;
             const data = await r.json().catch(() => null) as {
-                token?: unknown; seed?: unknown; reportKey?: unknown;
+                ok?: unknown; token?: unknown; seed?: unknown; reportKey?: unknown;
                 showdownScript?: unknown; winnerName?: unknown; outcome?: unknown;
             } | null;
-            if (typeof data?.token !== "string"
-                || !Number.isSafeInteger(Number(data.seed))
-                || typeof data.reportKey !== "string") return null;
-            // The server's fight, or nothing. A challenge is resolved server-side,
-            // so a response without a script is a failure to be retried — never
-            // a licence to simulate one.
-            const script = data.showdownScript && typeof data.showdownScript === "object"
-                ? data.showdownScript as ShowdownReplayScript
-                : null;
-            const outcome = data.outcome === "win" || data.outcome === "loss" ? data.outcome : null;
-            if (!script || !outcome) return null;
+            const id = opponent.pvpChallengeId?.trim().slice(0, 80);
+            if (data?.ok !== true || !id || typeof data.token !== "string" || !data.token.trim()
+                || !Number.isSafeInteger(data.seed) || typeof data.reportKey !== "string" || data.reportKey !== `pet:${data.token}`
+                || (data.outcome !== "win" && data.outcome !== "loss")) return null;
+            const outcome = data.outcome;
+            const script = readPlayerPetReplay(data.showdownScript, opponent.owner, outcome, { id, mode });
+            if (!script) return null;
             return {
                 token: data.token,
                 seed: Number(data.seed),
@@ -1316,15 +1427,32 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         }
     }
 
-    async function startBattle(opponentOverride?: PetArenaOpponent) {
+    // Two successive invitations can involve the same player and same
+    // pets. Only the current seal may open its replay or begin settlement.
+    async function startBattle(opponent: PetArenaOpponent) {
+        const key = opponent.ranked ? `ranked:${opponent.petRankedToken}` : `duel:${opponent.pvpChallengeId}`;
+        if (duelRequest.current?.key === key) return;
+        const request = { key };
+        duelRequest.current = request;
+        setDuelPending(true);
+        try {
+            await loadSealedDuel(opponent, request);
+        } finally {
+            if (duelRequest.current === request) {
+                duelRequest.current = null;
+                setDuelPending(false);
+            }
+        }
+    }
+
+    async function loadSealedDuel(opponent: PetArenaOpponent, request: { key: string }) {
         if (recoverQueuedWarfront(capturePlayerScope())) return;
         const battleScope = capturePlayerScope();
         // Every duel that reaches this screen arrives as an accepted challenge.
         // There is no opponent picker any more: the built-in AI exhibition moved
         // to the Coliseum entry (screens/PetShowdown), which does its own arena
         // matching, seals its own rewards and never comes through here.
-        const opponent = opponentOverride;
-        const pvpParty = Boolean(opponent?.opponentParty && opponent.challengerParty);
+        const pvpParty = Boolean(opponent.opponentParty && opponent.challengerParty);
         const startIssue = petArenaStartIssue({
             selectedPetName: selectedPet ? petDisplayName(selectedPet) : undefined,
             selectedPetOnExpedition: isPetOnExpedition(selectedPet),
@@ -1335,7 +1463,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         // The pure preflight above establishes these invariants for TypeScript and
         // keeps audio/state changes strictly after every synchronous rejection.
         if (!selectedPet || !opponent) return;
-        if (!playerAuthorityIsActive(battleScope)) return;
+        if (duelRequest.current !== request || !playerAuthorityIsActive(battleScope)) return;
         if (opponent.ranked && !opponent.petRankedToken) {
             showBattleSetupIssue(
                 battleScope,
@@ -1352,7 +1480,6 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         battleSetupRetryRef.current = null;
         setArenaView("battle"); // any duel (incl. challenge accepts) shows in the battle view
         primePetSfx(); // unlock the audio context inside the click gesture
-        const pendingClanPetBattle = loadPendingClanPetBattle();
         // Also cover instant incoming challenges, which can bypass the ordinary
         // matchup-card dwell time used by the preload effect above.
         void preloadPetColiseumModels([selectedPet, opponent.pet]).catch(() => undefined);
@@ -1383,8 +1510,8 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             // Keep the picker (and thus the on-grid sprite) in sync with the
             // locked combatant if they diverged after navigation.
             if (opponent.selfPet && opponent.selfPet.id !== selectedPetId) setSelectedPetId(opponent.selfPet.id);
-            const watched = await fetchRankedPetDuel(opponent.petRankedToken!);
-            if (!playerAuthorityIsActive(battleScope)) return;
+            const watched = await fetchRankedPetDuel(opponent.petRankedToken!, character.name, opponent.owner);
+            if (duelRequest.current !== request || !playerAuthorityIsActive(battleScope)) return;
             if (!watched) {
                 // No local fallback, deliberately. A locally simulated ranked
                 // fight is exactly the bug this replaced: it would show an
@@ -1397,7 +1524,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 );
                 return;
             }
-            const myResult: "win" | "loss" = watched.winnerName === character.name ? "win" : "loss";
+            const myResult = watched.outcome;
             startBattleMusic();
             setBattleOpponent(opponent);
             setBattleReady(true);
@@ -1443,7 +1570,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     run: async () => {
                         const data = await postPetBattleSettlement(settlementBody);
                         if (!playerScopeIsActive(battleScope)) return false;
-                        return applyPetBattleSettlement(data, battleScope, [myPet.id]);
+                        return applyPetBattleSettlement(data, battleScope);
                     },
                 });
             };
@@ -1460,7 +1587,6 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 reportRankedPet("loss");
                 setBattleLog([`Ranked pet defeat. Recording your result (projected -${drop} Elo).`]);
             }
-            if (pendingClanPetBattle) savePendingClanPetBattle(null);
             return;
         }
 
@@ -1490,7 +1616,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         const theirPets = pvpParty ? opponent.opponentParty! : [opponent.pet];
         const mode: "1v1" | "2v2" = pvpParty ? "2v2" : "1v1";
         const battleSeal = await mintCasualPetBattleToken(battleScope, opponent, mode, myPets, theirPets);
-        if (!playerAuthorityIsActive(battleScope)) return;
+        if (duelRequest.current !== request || !playerAuthorityIsActive(battleScope)) return;
         if (!battleSeal) {
             showBattleSetupIssue(
                 battleScope,
@@ -1517,11 +1643,6 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         setWatchedDuel({ script: battleSeal.script, playerPets: myPets, id: nextDuelId });
         setBattleLog([]);
         setResult(myOutcome === "win" ? "Victory" : "Defeat");
-        // Clan-war auto-report: the helper no-ops without a sessionStorage stash
-        // and a matching opponent name, so it is safe for every challenge duel.
-        // What it reports is now the SERVER's verdict, not this client's — the
-        // two participants can no longer file contradictory results.
-        if (onClanWarBattleEnd) onClanWarBattleEnd(myOutcome === "win", opponent.owner);
         const battleToken = battleSeal.token;
         const reportKey = battleSeal.reportKey;
         const settlementBody = {
@@ -1540,14 +1661,16 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             run: async () => {
                 const data = await postPetBattleSettlement(settlementBody);
                 if (!playerScopeIsActive(battleScope)) return false;
-                const applied = applyPetBattleSettlement(data, battleScope, myPets.map((pet) => pet.id));
+                const applied = applyPetBattleSettlement(data, battleScope);
+                if (applied && data.reason === "invalid-or-spent-pet-battle-token") {
+                    return { detail: "This duel expired before the result was recorded. Your roster is up to date." };
+                }
                 if (applied && data.capped) {
                     setBattleLog(["Daily Pet Colosseum reward cap reached. More wins today earn no ryo and add no win credit."]);
                 }
                 return applied;
             },
         });
-        if (pendingClanPetBattle) savePendingClanPetBattle(null);
     }
 
     useEffect(() => {
@@ -1556,7 +1679,8 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         if (!pendingPetBattleOpponent || pendingPetBattleOpponent.wanderer || !selectedPet) return;
         void startBattle(pendingPetBattleOpponent);
         onPendingPetBattleStarted?.();
-    }, [pendingPetBattleOpponent?.owner, pendingPetBattleOpponent?.pet.id, pendingPetBattleOpponent?.battleSeed, selectedPet?.id]);
+    }, [pendingPetBattleOpponent?.owner, pendingPetBattleOpponent?.pet.id, pendingPetBattleOpponent?.battleSeed,
+        pendingPetBattleOpponent?.pvpChallengeId, pendingPetBattleOpponent?.petRankedToken, selectedPet?.id]);
 
     // Challenger side: the responder accepted + picked → launch the same match
     // (both sides hold identical embedded teams + seed) behind the countdown.
@@ -1578,6 +1702,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
     // view's responder picker, pre-selecting my top pets at the challenge's size.
     useEffect(() => {
         if (!pendingArenaResponse) return;
+        setArenaChallengeMsg("");
         setArenaView("tactical");
         setRespondPicks(pickArenaTeam(combatEligiblePets, arenaSizeOf(pendingArenaResponse), null, warfrontBreedingPetIds).map((p) => p.id));
     }, [pendingArenaResponse?.id]);
@@ -1594,7 +1719,6 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         return () => window.clearTimeout(t);
     }, [arenaCountdown]);
 
-    const pendingClanPetBattle = loadPendingClanPetBattle();
     // Hollow Gate (and other forced duels) skip the view tabs — those land
     // straight in a battle and shouldn't expose the Warfront switch.
     const isHollowGate = pendingPetBattleOpponent?.owner === "Hollow Gate" || battleOpponent?.owner === "Hollow Gate";
@@ -1744,6 +1868,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 ? "Draft once, read every counter, and carry your squad through an escalating chain of fights."
                 : "Choose the contender, read the matchup, then call every stance and technique from ringside.";
 
+    if (duelPending) return <div className="card pet-arena-screen" role="status">Loading the sealed duel…</div>;
     if (showTactics) return <Suspense fallback={<div role="status">Preparing Pet Arena…</div>}>
         <PetTacticsArena key={character.name} playerName={character.name} inviteTarget={inviteTarget} character={character} sharedImages={sharedImages}
             onExit={() => { setShowTactics(false); setInviteTarget(""); }} onActiveChange={setTacticsActive} onFullscreenChange={setTacticsFullscreen} />
@@ -1838,9 +1963,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 <div className="pet-arena-command-copy">
                     <span className="pet-arena-eyebrow">{arenaHeroEyebrow}</span>
                     <h1><GameLettering text={arenaHeroTitle} /></h1>
-                    <p>{pendingClanPetBattle
-                        ? `Clan battle orders: defeat ${pendingClanPetBattle.opponentName} to secure ${pendingClanPetBattle.points} clan points.`
-                        : arenaHeroCopy}</p>
+                    <p>{arenaHeroCopy}</p>
                     <div className="pet-arena-readiness" aria-label="Arena readiness">
                         <div><GameIcon name="paw" size={20} /><span><small>Battle ready</small><strong>{availableArenaPetCount} companions</strong></span></div>
                         {arenaView === "tactical" && !isHollowGate ? (
@@ -1848,7 +1971,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                         ) : null}
                         {arenaView === "battle" || isHollowGate ? <>
                             <div><GameIcon name="target" size={20} /><span><small>Contender</small><strong>{selectedPet ? petDisplayName(selectedPet) : "Not selected"}</strong></span></div>
-                            <div><GameIcon name="medal" size={20} /><span><small>Paid wins today</small><strong>{character.dailyPetWins ?? 0} / {SHOWDOWN_DAILY_WIN_CAP}</strong></span></div>
+                            <div><GameIcon name="medal" size={20} /><span><small>Paid wins today</small><strong>{dailyPetWins} / {SHOWDOWN_DAILY_WIN_CAP}</strong></span></div>
                         </> : null}
                     </div>
                 </div>
@@ -1870,7 +1993,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                             <span className="pet-arena-activity-icon"><img src={warfrontCardArt} alt="" loading="lazy" /></span>
                             <span><strong>Beastbound Warfront</strong><small>{tacticalArenaUnlocked ? "4v4 formation combat · first to 2 clashes" : `Locked · ${availableArenaPetCount}/${TACTICAL_ARENA_PET_REQUIREMENT} pets`}</small></span>
                         </button>
-                        <button type="button" className={arenaView === "gauntlet" ? "active" : ""} aria-current={arenaView === "gauntlet" ? "page" : undefined} onClick={() => setArenaView("gauntlet")}>
+                        <button type="button" className={arenaView === "gauntlet" ? "active" : ""} disabled={warfrontSetupPending} aria-current={arenaView === "gauntlet" ? "page" : undefined} onClick={() => setArenaView("gauntlet")}>
                             <span className="pet-arena-activity-icon"><img src={arenaModeGauntlet} alt="" loading="lazy" /></span>
                             <span><strong>Pet Gauntlet</strong><small>Escalating endurance run</small></span>
                         </button>
@@ -1878,6 +2001,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 ) : null}
             </header>
 
+            {warfrontSetupPending && arenaView !== "tactical" && <p className="hint" role="status">Checking for a saved Warfront battle…</p>}
             {showPetHomeTabs ? <PetHomeTabs active="arena" setScreen={setScreen} /> : null}
 
             {arenaView === "gauntlet" && (
@@ -1911,7 +2035,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 </div>
                 <div className="pet-arena-destination-grid">
                     {!isHollowGate ? (
-                        <button type="button" className="pet-arena-destination is-live" style={{ "--live-art": `url(${arenaModeColosseum})` } as CSSProperties} onClick={() => setShowTactics(true)}>
+                        <button type="button" className="pet-arena-destination is-live" disabled={warfrontSetupPending} style={{ "--live-art": `url(${arenaModeColosseum})` } as CSSProperties} onClick={() => setShowTactics(true)}>
                             <span className="pet-arena-destination-icon"><GameIcon name="sword" size={30} /></span>
                             <span className="pet-arena-destination-copy"><small><i aria-hidden="true" /> Player vs player · unrated</small><strong>Live PvP</strong><span>Send or accept a sparring invitation. Bring four companions and choose your orders in secret each round.</span></span>
                             <span className="pet-arena-destination-action">Enter Live PvP <b aria-hidden="true">→</b></span>
@@ -1976,7 +2100,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                             <div>
                                 {(() => {
                                     const q = opponentSearch.trim().toLowerCase();
-                                    const matches = allServerPlayers.filter(p => p.name.toLowerCase().includes(q));
+                                    const matches = allServerPlayers.filter(p => playerSlug(p.name) !== playerSlug(character.name) && p.name.toLowerCase().includes(q));
                                     if (matches.length > 0) {
                                         return (
                                             <>
@@ -1984,7 +2108,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                                     <div className="pet-challenge-row" key={p.name}>
                                                         <span className={`pet-online-dot ${p.online ? "on" : "off"}`} aria-label={p.online ? "Online" : "Offline"} />
                                                         <span><strong>{displayPlayerName(p.name)}</strong><small>Level {p.level} · {p.village || "Unknown"}</small></span>
-                                                        <button type="button" onClick={() => sendDirectPetChallenge(p.name)}><GameIcon name="sword" size={15} /> Invite to spar</button>
+                                                        <button type="button" disabled={warfrontSetupPending} onClick={() => sendDirectPetChallenge(p.name)}><GameIcon name="sword" size={15} /> Invite to spar</button>
                                                     </div>
                                                 ))}
                                             </>
@@ -1993,7 +2117,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                     return (
                                         <>
                                             <p className="hint">No matches in this list. You can invite a player by their full name.</p>
-                                            <button type="button" onClick={() => sendDirectPetChallenge(opponentSearch.trim())}><GameIcon name="sword" size={15} /> Invite to spar</button>
+                                            <button type="button" disabled={warfrontSetupPending || !playerSlug(q) || playerSlug(q) === playerSlug(character.name)} onClick={() => sendDirectPetChallenge(opponentSearch.trim())}><GameIcon name="sword" size={15} /> Invite to spar</button>
                                         </>
                                     );
                                 })()}
@@ -2080,7 +2204,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 <div className="pet-arena-log-heading"><GameIcon name="scroll" size={18} /><span><small>Arena feed</small><strong>Events this visit</strong></span><em>{visibleLog.length ? `${visibleLog.length} events` : "No events this visit"}</em></div>
                 {visibleLog.length === 0 ? <>
                     <p className="hint">No challenge events have been recorded on this screen during this visit. Colosseum and Training Grounds show round history inside each battle.</p>
-                    {(character.dailyPetWins ?? 0) > 0 && <p className="hint">Paid wins recorded today: {character.dailyPetWins}/{SHOWDOWN_DAILY_WIN_CAP}. These wins are tracked separately from this visit&apos;s feed.</p>}
+                    {dailyPetWins > 0 && <p className="hint">Paid wins recorded today: {dailyPetWins}/{SHOWDOWN_DAILY_WIN_CAP}. These wins are tracked separately from this visit&apos;s feed.</p>}
                 </> : visibleLog.map((line, index) => <BattleLogLine key={`${line}-${index}`} line={line} />)}
             </section>
             </>
@@ -2094,8 +2218,6 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             {arenaView === "tactical" && (
                 <section className="summary-box pet-warfront-lobby" style={{ marginTop: "0.2rem", display: "grid", gap: "0.9rem" }}>
                     {(() => {
-                        const available = combatEligiblePets.filter((pet) => isPetAvailableForWarfront(pet, warfrontBreedingPetIds));
-                        const availableById = new Map(available.map((pet) => [pet.id, pet]));
                         const isExactAvailableSelection = (ids: string[], size: number) => (
                             ids.length === size
                             && new Set(ids).size === size
@@ -2106,7 +2228,9 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                         // its native combat role badge (so the player can build a
                         // balanced comp at a glance), and a level/element line. The
                         // order badge in the corner shows battle order when picked.
-                        const pickGrid = (picks: string[], setPicks: (ids: string[]) => void, max: number, locked = false) => (
+                        const pickGrid = (picks: string[], setPicks: (ids: string[]) => void, max: number, paced = false) => {
+                            const locked = paced || warfrontSetupPending || inviteAction !== null;
+                            return (
                             <div className="pet-pick-grid">
                                 {available.map((pet) => {
                                     const sel = picks.includes(pet.id);
@@ -2134,24 +2258,27 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                 })}
                             </div>
                         );
-
+                        };
                         // ── Incoming challenge → pick my team, then accept ──────
                         if (pendingArenaResponse) {
                             const size = arenaSizeOf(pendingArenaResponse);
                             return (
                                 <div style={{ display: "grid", gap: "0.6rem" }}>
-                                        <strong><GameArtIcon kind="attack" size={18} /> {pendingArenaResponse.fromName} challenged you to a 4v4!</strong>
-                                    <p className="hint" style={{ margin: 0 }}>Pick up to {size} pets, then accept. The match begins after a short countdown.</p>
+                                        <strong><GameArtIcon kind="attack" size={18} /> {pendingArenaResponse.fromName} challenged you to a {size}v{size}!</strong>
+                                    <p className="hint" style={{ margin: 0 }}>Choose {size} pets, then accept. The match begins after a short countdown.</p>
                                     {available.length < size
                                         ? <p className="hint" style={{ color: "var(--gold-2)" }}>You need {size} available pets to accept this {size}v{size} challenge. You currently have {available.length}.</p>
                                         : <div className="pet-pick-panel">{pickGrid(respondPicks, setRespondPicks, size)}</div>}
                                     <div className="menu">
-                                        <button disabled={!isExactAvailableSelection(respondPicks, size)} style={{ background: "var(--sj-surface-high)" }}
+                                        <button disabled={!isExactAvailableSelection(respondPicks, size) || inviteAction !== null || warfrontSetupPending} aria-busy={inviteAction === "accept"} style={{ background: "var(--sj-surface-high)" }}
                                             onClick={() => void respondToArenaChallenge(pendingArenaResponse, respondPicks)}>
                                             Accept &amp; start ({respondPicks.length}/{size})
                                         </button>
-                                        <button className="danger-button" onClick={() => { setRespondPicks([]); onArenaResponseHandled?.(); }}>Decline</button>
+                                        <button type="button" className="danger-button" disabled={inviteAction !== null || warfrontSetupPending}
+                                                aria-busy={inviteAction === "decline"} onClick={() => void declineArenaChallenge(pendingArenaResponse)}>Decline</button>
                                     </div>
+                                        {inviteAction && <p role="status">{inviteAction === "accept" ? "Accepting challenge…" : "Declining challenge…"}</p>}
+                                        {arenaChallengeMsg && <p className="hint" role="alert">{arenaChallengeMsg.replace(/^Error:\s*/, "")}</p>}
                                 </div>
                             );
                         }
@@ -2226,7 +2353,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                         <strong><GameArtIcon kind="roleAssassin" size={18} /> Fight AI</strong>
                                         <p className="hint" style={{ margin: 0 }}>The rival leads with its most durable pets. Both bands are sealed before the first clash.</p>
                                         <button
-                                            disabled={!canStart || warfrontSetupPending}
+                                            disabled={!canStart || warfrontSetupPending || inviteAction !== null}
                                             aria-busy={warfrontSetupPending}
                                             style={{ background: "var(--sj-surface-high)" }}
                                             onClick={() => {
@@ -2245,21 +2372,23 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                         <strong><GameArtIcon kind="attack" size={18} /> Challenge a Player</strong>
                                         <input
                                             aria-label="Player name to challenge"
+                                            disabled={inviteAction !== null || warfrontSetupPending}
                                             value={arenaChallengeName}
                                             onChange={(e) => { setArenaChallengeName(e.target.value); setArenaChallengeMsg(""); }}
                                             placeholder="Player name"
                                             onKeyDown={(e) => { if (e.key === "Enter" && canStart && arenaChallengeName.trim()) void sendArenaChallenge(arenaChallengeName, tacticalSize, tacticalPicks); }}
                                         />
-                                        <button disabled={!canStart || !arenaChallengeName.trim()} style={{ background: "var(--sj-surface-high)" }}
+                                        <button disabled={!canStart || !arenaChallengeName.trim() || inviteAction !== null || warfrontSetupPending} aria-busy={inviteAction === "send"} style={{ background: "var(--sj-surface-high)" }}
                                             onClick={() => void sendArenaChallenge(arenaChallengeName, tacticalSize, tacticalPicks)}>
                                             Send challenge
                                         </button>
-                                        {arenaChallengeMsg && <p className="hint" style={{ margin: 0, color: arenaChallengeMsg.startsWith("Success:") ? "var(--green-400)" : "var(--red-400)" }}>{arenaChallengeMsg.replace(/^(Success|Error):\s*/, "")}</p>}
+                                        {inviteAction === "send" && <p role="status">Sending challenge…</p>}
+                                        {arenaChallengeMsg && <p className="hint" role={arenaChallengeMsg.startsWith("Success:") ? "status" : "alert"} style={{ margin: 0, color: arenaChallengeMsg.startsWith("Success:") ? "var(--green-400)" : "var(--red-400)" }}>{arenaChallengeMsg.replace(/^(Success|Error):\s*/, "")}</p>}
                                     </div>
 
                                     <div className="summary-box" style={nativePresentationStyle1}>
                                         <strong><GameArtIcon kind="petTamer" size={18} /> Co-op with Friends</strong>
-                                        <button style={{ background: "var(--sj-surface-high)" }} onClick={() => setShowCoop(true)}>Open co-op lobby</button>
+                                        <button style={{ background: "var(--sj-surface-high)" }} disabled={warfrontSetupPending || inviteAction !== null} onClick={() => setShowCoop(true)}>Open co-op lobby</button>
                                     </div>
                                 </div>
                             </div>

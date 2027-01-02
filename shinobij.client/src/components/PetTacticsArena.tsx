@@ -12,6 +12,7 @@ import { PetShowdownBattle } from './LobbyShowdownBattle';
 import { prepareShowdown, warmShowdownModels } from '../lib/showdown-entry';
 import { petRankedQueue, settleRankedPetMatch } from '../lib/pet-ranked-queue-api';
 import type { Character } from '../types/character';
+import { useBreedingParentIds } from '../lib/use-breeding-parents';
 import { arenaCarriedRoster, arenaPresentationPets, rankedBattlePresentationPets } from '../lib/pet-ranked-roster';
 import { ShowdownIcon, type ShowdownIconName } from './icons/ShowdownIcon';
 import { elementCrest } from './pet-showdown/presentation-tokens';
@@ -38,7 +39,8 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
 }) {
     // Owner ruling 2026-10-26: ranked and sparring alike fight with the
     // player's own carried companions, sealed by the server from the save.
-    const roster = arenaCarriedRoster(character);
+    const breeding = useBreedingParentIds(character);
+    const roster = arenaCarriedRoster(character, breeding);
     // Ranked starts empty, so the companions a rating rides on are always a
     // deliberate choice; sparring starts with the first four ready to go.
     const [picked, setPicked] = useState<string[]>(() => ranked ? [] : roster.filter(entry => !entry.unavailable).slice(0, 4).map(entry => entry.pet.id));
@@ -57,9 +59,12 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
     const [inviteError, setInviteError] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    // Disable immediately, even for two activations in the same render.
+    // Keep background polling live while a command awaits confirmation.
+    const submitting = useRef(false);
     const [recovering, setRecovering] = useState(true);
     const [queued, setQueued] = useState(false);
-    const [settlement, setSettlement] = useState<'pending' | 'recorded'>('pending');
+    const [settlement, setSettlement] = useState<'pending' | 'failed' | 'recorded'>('pending');
     const settling = useRef(false);
     const [clock, setClock] = useState(Date.now);
     const live = useRef<TacticsView | null>(null);
@@ -96,36 +101,51 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
         }
         setView(next);
     }, []);
+    // A response can outlive the search or room that sent it. Revisions
+    // order replies within a room, while this counter also covers leaving it.
+    const session = useRef(0);
     const request = useCallback(async (action: string, payload: Record<string, unknown> = {}) => {
+        const admission = ['recover', 'queue', 'queue-leave', 'create', 'join'].includes(action);
+        if (admission) session.current++;
+        const started = session.current;
+        const current = () => alive.current && started === session.current;
+        const room = live.current;
         if (ranked && ['recover', 'queue', 'queue-leave', 'queue-poll'].includes(action)) {
             const queue = await petRankedQueue(action === 'queue' ? 'join' : action === 'queue-leave' ? 'leave' : 'poll', playerName,
                 undefined, payload.petIds as string[] | undefined);
-            if (!alive.current) return null;
+            if (!current()) return null;
             if ((queue.state === 'active' || queue.state === 'completed') && queue.control === 'pet-arena-player-v1' && queue.roomId) {
-                const next = await petTacticsRequest('poll', { roomId: queue.roomId }); ingest(next); setQueued(false); return next;
+                const next = await petTacticsRequest('poll', { roomId: queue.roomId }, queue.matchToken);
+                if (!current()) return null;
+                ingest(next); setQueued(false); return next;
             }
             if (queue.state === 'queued' && action === 'recover') prepareShowdown();
             setQueued(queue.state === 'queued');
             if (queue.state !== 'idle' && queue.state !== 'queued') throw new Error('Finish your retained ranked result in the Pet Ladder before starting another match.');
-            // This poll only runs while queued, so `idle` means the server dropped
-            // the entry: one of the four companions became ineligible (stored,
-            // sent on an expedition). It used to vanish without a word.
-            if (action === 'queue-poll' && queue.state === 'idle') throw new Error('You are no longer in the ranked queue. One of your companions may be away or in storage. Choose four ready companions and queue again.');
+            // This poll only runs while queued, so an idle response means the
+            // queue entry expired or one of the companions became ineligible.
+            if (action === 'queue-poll' && queue.state === 'idle') throw new Error('You are no longer in the ranked queue. Your search may have expired or one of your companions may be away. Choose four ready companions and queue again.');
             return null;
         }
-        const next = await petTacticsRequest(journeyRoom && action==='recover'?'poll':action, {
-            ...(live.current ? { roomId: live.current.roomId } : {}), ...payload, ...(journeyRoom?{roomId:journeyRoom}:{}) });
+        const next = await petTacticsRequest(journeyRoom && action === 'recover' ? 'poll' : action, {
+            ...(!admission && room ? { roomId: room.roomId } : {}), ...payload, ...(journeyRoom ? { roomId: journeyRoom } : {}),
+        }, admission ? undefined : room?.ranked?.matchToken);
+        if (!current()) return null;
         ingest(next); return next;
-    }, [ingest, ranked, playerName,journeyRoom]);
+    }, [ingest, ranked, playerName, journeyRoom]);
     useEffect(() => {
         alive.current = true;
+        session.current++;
         const timer = window.setTimeout(() => {
-            void request('recover').catch(e => { if (alive.current) setError(errorMessage(e)); }).finally(() => { if (alive.current) setRecovering(false); });
+            const recovery = request('recover');
+            const started = session.current;
+            const current = () => alive.current && session.current === started;
+            void recovery.catch(e => { if (current()) setError(errorMessage(e)); }).finally(() => { if (current()) setRecovering(false); });
         }, 0);
         return () => { alive.current = false; window.clearTimeout(timer); };
     }, [request, playerName]);
     useEffect(() => {
-        if (!ranked || !queued || view) return;
+        if (!ranked || !queued || view || busy) return;
         let cancelled = false; let timer = 0;
         const poll = async () => {
             try { await request('queue-poll'); if (!cancelled) setError(''); }
@@ -134,7 +154,7 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
         };
         timer = window.setTimeout(poll, 2500);
         return () => { cancelled = true; window.clearTimeout(timer); };
-    }, [ranked, queued, view, request]);
+    }, [ranked, queued, view, busy, request]);
     // Display clock for the room/preview/planning countdown. It ticks only while
     // a room is live and not finished, and it commits a new value only when the
     // whole second on screen changes, so the 3D battle re-renders at most 1 Hz.
@@ -169,12 +189,14 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
     }, [canReceive, busy, playerName]);
 
     async function decline(id: string) {
+        if (submitting.current) return;
+        submitting.current = true;
         setBusy(true);
         try {
             const incoming = await petSparInvitations(id);
             if (alive.current) { setInvitations(incoming); setInviteError(''); }
         } catch (e) { if (alive.current) setInviteError(errorMessage(e)); }
-        finally { if (alive.current) setBusy(false); }
+        finally { submitting.current = false; if (alive.current) setBusy(false); }
     }
     useEffect(() => {
         if (!roomId || finished) return;
@@ -194,14 +216,16 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
         return () => { onActiveChange?.(false); onFullscreenChange?.(false); };
     }, [queued, opponent, finished, initial, onActiveChange, onFullscreenChange]);
     const run = async (action: string, payload: Record<string, unknown> = {}) => {
-        if (action === 'queue' || action === 'create' || action === 'join') prepareShowdown();
+        if (submitting.current) return;
+        submitting.current = true;
         setBusy(true); setError('');
         try {
+            if (action === 'queue' || action === 'create' || action === 'join') prepareShowdown();
             const result = await request(action, payload);
             if (alive.current && result?.invited?.length) setTarget('');
         }
         catch (e) { if (alive.current) setError(errorMessage(e)); }
-        finally { if (alive.current) setBusy(false); }
+        finally { submitting.current = false; if (alive.current) setBusy(false); }
     };
     const acknowledge = useCallback((round: number) => {
         setPresented(round);
@@ -218,7 +242,8 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
         // Renderer effects can request a round while a poll is being ingested.
         // Hold the transport promise until that sealed script is available;
         // absence of a script is a waiting state, not a refused command batch.
-        while (alive.current) {
+        const room = live.current?.roomId;
+        while (alive.current && room && live.current?.roomId === room) {
             const next = rounds.current.get(expectedRound + 1);
             if (next) return { ok: true, events: next.events, state: next.state };
             const current = live.current;
@@ -258,29 +283,56 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
     const recordRanked = useCallback(async () => {
         const current = live.current;
         if (!current?.ranked || current.phase !== 'finished' || settling.current) return;
+        const token = current.ranked.matchToken;
+        const sameMatch = () => alive.current && live.current?.ranked?.matchToken === token;
         settling.current = true;
         try {
             const snapshot = await settleRankedPetMatch({ playerName, matchToken: current.ranked.matchToken, opponentName: current.opponent!, outcome: current.result! });
+            if (!sameMatch()) return;
             if (onVersionedCharacter && !onVersionedCharacter(snapshot.character, snapshot._saveVersion)) throw new Error('The ranked result is recorded, but your newer save must be recovered before leaving. Retry.');
-            if (alive.current) { setSettlement('recorded'); setError(''); }
-        } catch (e) { if (alive.current) setError(errorMessage(e)); }
-        finally { settling.current = false; }
+            setSettlement('recorded'); setError('');
+        } catch (e) {
+            if (sameMatch()) { setSettlement('failed'); setError(errorMessage(e)); }
+        } finally { settling.current = false; }
     }, [playerName, onVersionedCharacter]);
     const rankedToken = view?.ranked?.matchToken;
     useEffect(() => {
-        if (!rankedToken || !finished || settlement === 'recorded') return;
+        if (!rankedToken || !finished || settlement !== 'pending') return;
         const timer = window.setTimeout(() => void recordRanked(), 0);
         return () => window.clearTimeout(timer);
     }, [rankedToken, finished, settlement, recordRanked]);
     const leaveResult = async () => {
-        if(journeyRoom){onExit();return;}
+        if (settling.current) return;
+        if (journeyRoom) { session.current++; onExit(); return; }
+        let recover = false;
         if (view?.ranked) {
             if (settlement !== 'recorded') { await recordRanked(); return; }
-            try { await petRankedQueue('acknowledge', playerName, view.ranked.matchToken); } catch (e) { setError(errorMessage(e)); return; }
+            settling.current = true;
+            try {
+                const next = await petRankedQueue('acknowledge', playerName, view.ranked.matchToken);
+                if (!alive.current || live.current?.roomId !== view.roomId) return;
+                if ((next.state === 'active' || next.state === 'completed') && next.matchToken === view.ranked.matchToken) {
+                    throw new Error('Your result is recorded. Try leaving again to close this match.');
+                }
+                // Another tab may have entered a new match while this one closed.
+                recover = next.state !== 'idle';
+            } catch (e) {
+                if (alive.current && live.current?.roomId === view.roomId) setError(errorMessage(e));
+                return;
+            } finally { settling.current = false; }
         }
-        live.current = null; initialRef.current = null; setView(null); setInitial(null); setError(''); setTerminalPresented(false); setQueued(false);
+        session.current++;
+        live.current = null; initialRef.current = null; rounds.current.clear(); acked.current.clear();
+        setView(null); setInitial(null); setError(''); setTerminalPresented(false); setQueued(false);
+        if (recover) void run('recover');
     };
-    const network = error ? <div className="pta-error" role="alert">{error}<button type="button" onClick={() => void run(view ? 'poll' : 'recover')}>Reconnect</button></div> : null;
+    const network = error ? <div className="pta-error" role="alert">{error}<button type="button" disabled={busy} onClick={() => void run(view ? 'poll' : 'recover')}>Reconnect</button></div> : null;
+    const resultNote = () => {
+        if (!view) return '';
+        if (view.ranked && error) return error;
+        const label = view.ranked ? settlement === 'recorded' ? 'Pet Elo recorded' : 'Recording Pet Elo' : 'Unrated sparring';
+        return `${label} · ${view.reason ?? 'Battle complete'} · ${view.round} rounds`;
+    };
 
     if (initial && view?.engine === 'showdown-v1') {
         // The console opens only while this seat owes orders for the round on
@@ -300,7 +352,7 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
             onFinished={() => setTerminalPresented(true)} onRematch={leaveResult} hideRematch
             exitLabel={view.ranked && settlement !== 'recorded' ? 'Record ranked result' : journeyRoom?'Return to the road':'Back to Pet Arena'} eventLabel={`Pet Arena · ${view.opponent}`}
             resultTitle={() => view.result === 'draw' ? 'DRAW' : view.result === 'win' ? 'VICTORY' : 'DEFEAT'}
-            resultNote={() => `${view.ranked ? settlement === 'recorded' ? 'Pet Elo recorded' : 'Recording Pet Elo' : 'Unrated sparring'} · ${view.reason ?? 'Battle complete'} · ${view.round} rounds`}
+            resultNote={resultNote}
             externalControls={terminalPresented && !error || commandReady && !error ? undefined : <div className="pta-console">
                 {network}
                 {!commandReady && <div className="pta-wait" role="status">{waiting}<small>{view.phase === 'finished' ? 'Both players see the same result.' : `Both players share the same planning clock · ${seconds}s`}</small></div>}
@@ -315,7 +367,7 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
             onFinished={() => setTerminalPresented(true)} onRematch={leaveResult} hideRematch
             exitLabel={view.ranked && settlement !== 'recorded' ? 'Record ranked result' : 'Back to squad builder'} eventLabel={`Pet Arena · ${view.opponent}`}
             resultTitle={() => view.result === 'draw' ? 'DRAW' : view.result === 'win' ? 'VICTORY' : 'DEFEAT'}
-            resultNote={() => `${view.ranked ? settlement === 'recorded' ? 'Pet Elo recorded' : 'Recording Pet Elo' : 'Unrated sparring'} · ${view.reason ?? 'Battle complete'} · ${view.round} rounds`}
+            resultNote={resultNote}
             hidePlayerHud={commandReady} externalControls={!terminalPresented || !!error ? <div className="pta-console">
                 {network}
                 {commandReady ? <CommandDeck key={`${view.roomId}:${view.round}`} view={view} seconds={seconds} busy={busy} images={sharedImages}
@@ -458,6 +510,7 @@ function CommandDeck({ view, seconds, busy, images, onLock }: { view: TacticsVie
     const commandScroll = useRef<HTMLDivElement>(null);
     const actionDetail = useRef<HTMLElement>(null);
     const intel = useRef<HTMLDialogElement>(null);
+    const single = field.length === 1;
     const locked = view.ready.own;
     const orders = locked ? view.ownOrders ?? [] : field.map(p => draft[p.id]).filter(Boolean);
     const switches = orders.filter(o => o.kind === 'switch');
@@ -496,7 +549,7 @@ function CommandDeck({ view, seconds, busy, images, onLock }: { view: TacticsVie
     };
     return <div className={`pta-orders ${locked ? 'is-locked' : ''}`}>
         <header className="pta-orders-heading">
-            <div><span className="pta-kicker">Pet Arena · Round {view.round + 1}</span><strong>{locked ? 'Orders locked in' : 'Plan your next play'}</strong></div>
+            <div><span className="pta-kicker">Pet Arena · Round {view.round + 1}</span><strong>{locked ? (single ? 'Order locked in' : 'Orders locked in') : 'Plan your next play'}</strong></div>
             <span className={`pta-opponent-state ${view.ready.opponent ? 'is-ready' : ''}`}><i />{view.ready.opponent ? 'Opponent ready' : 'Opponent planning'}</span>
             <span className={`pta-clock ${seconds <= 10 ? 'urgent' : ''}`} role="timer" aria-label={`${seconds} seconds remaining`}><b>{seconds}</b><small>SEC</small></span>
         </header>
@@ -549,8 +602,8 @@ function CommandDeck({ view, seconds, busy, images, onLock }: { view: TacticsVie
             </aside>
         </div>
         <footer className="pta-review">
-            <div className="pta-order-progress"><b>{orders.length}<span>/{field.length}</span></b><span>{locked ? 'Orders locked' : 'Orders chosen'}<small>{batchError ?? (locked ? 'Waiting for your opponent' : 'Review both pets before committing')}</small></span></div>
-            <button className="pta-primary" type="button" disabled={busy || locked || !!batchError || orders.length !== field.length || seconds === 0} onClick={() => onLock(orders)}>{locked ? 'Orders locked ✓' : busy ? 'Locking orders…' : 'Lock both orders'}<span aria-hidden="true">→</span></button>
+            <div className="pta-order-progress"><b>{orders.length}<span>/{field.length}</span></b><span>{single ? (locked ? 'Order locked' : 'Order chosen') : (locked ? 'Orders locked' : 'Orders chosen')}<small>{batchError ?? (locked ? 'Waiting for your opponent' : single ? 'Review your order before committing' : 'Review both pets before committing')}</small></span></div>
+            <button className="pta-primary" type="button" disabled={busy || locked || !!batchError || orders.length !== field.length || seconds === 0} onClick={() => onLock(orders)}>{single ? (locked ? 'Order locked ✓' : busy ? 'Locking order…' : 'Lock order') : (locked ? 'Orders locked ✓' : busy ? 'Locking orders…' : 'Lock both orders')}<span aria-hidden="true">→</span></button>
         </footer>
         {batchError && <p className="pta-batch-error" role="alert">{batchError}</p>}
         <div className="pta-reference"><button type="button" onClick={() => intel.current?.showModal()}>Battle intel <span>Team sheets · last round</span></button></div>

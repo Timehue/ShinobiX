@@ -6,7 +6,7 @@
  * from ../App (same pattern as the other extracted components).
  */
 /* eslint-disable react-hooks/set-state-in-effect */ // matches App.tsx's file-wide suppression; logic moved verbatim
-import { useState, useEffect, useRef, Fragment, type Dispatch, type SetStateAction } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, Fragment, type Dispatch, type SetStateAction } from "react";
 import { gameConfirm } from "./GameAlert";
 import {
     HOLLOW_GATE_ICON_ROLES,
@@ -18,7 +18,8 @@ import {
 } from "../data/hollow-gate-atlas";
 import { DataIcon } from "./GameArtIcon";
 import { HOLLOW_GATE_TILE_ART } from "../data/hollow-gate-flavor";
-import { publishSharedImage } from "../lib/shared-images";
+import { deleteSharedImage, publishSharedImage } from "../lib/shared-images";
+import { atlasTileAt, isAtlasSettings } from "../lib/atlas-picker";
 
 const nativePresentationStyle0 = { width: 60, padding: "4px 6px", background: "rgba(0,0,0,0.4)", color: "#e9d5ff", border: "1px solid rgba(168,85,247,0.4)", borderRadius: 4 } satisfies import('react').CSSProperties;
 const nativePresentationStyle1 = { fontSize: 9, padding: "0 3px", marginTop: 1, background: "transparent", color: "#fda4af", border: "1px solid rgba(248,113,113,0.3)", borderRadius: 3, cursor: "pointer" } satisfies import('react').CSSProperties;
@@ -63,17 +64,17 @@ export function KenneyAtlasPicker({
             const raw = localStorage.getItem(PICKER_LS_KEY);
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (parsed.url && typeof parsed.tileSize === "number") return parsed;
+                if (isAtlasSettings(parsed)) return parsed;
             }
         } catch { /* ignore */ }
         return { url: KNOWN_ATLASES[0].url, tileSize: 16, gap: 1 };
     };
 
-    const initial = loadInitial();
+    const [initial] = useState(loadInitial);
     const [atlasUrlInput, setAtlasUrlInput] = useState(initial.url);
     const [atlasTileSize, setAtlasTileSize] = useState(initial.tileSize);
     const [atlasGap, setAtlasGap] = useState(initial.gap);
-    const [atlas, setAtlas] = useState<{ url: string; w: number; h: number; tileSize: number; gap: number; img: HTMLImageElement } | null>(null);
+    const [atlas, setAtlas] = useState<{ source: string; url: string; w: number; h: number; tileSize: number; gap: number; img: HTMLImageElement } | null>(null);
     const [loadError, setLoadError] = useState<string>("");
     const [hoverCoord, setHoverCoord] = useState<{ x: number; y: number } | null>(null);
     const [pickedCoord, setPickedCoord] = useState<{ x: number; y: number } | null>(null);
@@ -82,7 +83,14 @@ export function KenneyAtlasPicker({
     // a tile in the atlas slices it + uploads to KV under shrine:icon-<id>.
     const [assignSlot, setAssignSlot] = useState<string>("");
     const [busySlot, setBusySlot] = useState<string>("");
-    const [savedToast, setSavedToast] = useState<{ slot: string; ts: number } | null>(null);
+    const [savedToast, setSavedToast] = useState<string | null>(null);
+    const [saveError, setSaveError] = useState("");
+    const writing = useRef(false);
+    const currentImages = useRef<typeof sharedImages | null>(null);
+    useLayoutEffect(() => {
+        currentImages.current = sharedImages;
+        return () => { currentImages.current = null; };
+    }, [sharedImages]);
     const imageLoadGenerationRef = useRef(0);
     const toastTimerRef = useRef<number | null>(null);
 
@@ -94,7 +102,10 @@ export function KenneyAtlasPicker({
         const img = new Image();
         img.onload = () => {
             if (generation !== imageLoadGenerationRef.current) return;
+            setPickedCoord(null);
+            setHoverCoord(null);
             setAtlas({
+                source: atlasUrlInput,
                 url: img.src,
                 w: img.naturalWidth,
                 h: img.naturalHeight,
@@ -115,6 +126,7 @@ export function KenneyAtlasPicker({
             setAtlas(null);
             setLoadError(`Couldn't load "${atlasUrlInput}". Drop the PNG into shinobij.client/public/assets/dungeon/ first.`);
         };
+        img.crossOrigin = "anonymous";
         img.src = atlasUrlInput;
         return () => {
             imageLoadGenerationRef.current += 1;
@@ -145,7 +157,7 @@ export function KenneyAtlasPicker({
                     <input
                         type="number" min={4} max={64}
                         value={atlasTileSize}
-                        onChange={(e) => setAtlasTileSize(Math.max(4, Number(e.target.value) || 16))}
+                        onChange={(e) => setAtlasTileSize(Math.min(64, Math.max(4, Math.trunc(Number(e.target.value) || 16))))}
                         style={nativePresentationStyle0}
                     />
                 </label>
@@ -154,7 +166,7 @@ export function KenneyAtlasPicker({
                     <input
                         type="number" min={0} max={8}
                         value={atlasGap}
-                        onChange={(e) => setAtlasGap(Math.max(0, Number(e.target.value) || 0))}
+                        onChange={(e) => setAtlasGap(Math.min(8, Math.max(0, Math.trunc(Number(e.target.value) || 0))))}
                         style={nativePresentationStyle0}
                     />
                 </label>
@@ -201,6 +213,7 @@ export function KenneyAtlasPicker({
         );
     }
 
+    const canPick = atlas.source === atlasUrlInput && atlas.tileSize === atlasTileSize && atlas.gap === atlasGap;
     const stride = atlas.tileSize + atlas.gap;
     const cols = Math.floor((atlas.w + atlas.gap) / stride);
     const rows = Math.floor((atlas.h + atlas.gap) / stride);
@@ -229,52 +242,51 @@ export function KenneyAtlasPicker({
         }
     }
 
-    async function assignTileToSlot(slotId: string, x: number, y: number) {
-        const url = sliceTile(x, y);
-        if (!url) {
-            alert("Could not slice tile from atlas. Check console.");
-            return;
-        }
-        const key = HOLLOW_GATE_ICON_KEY(slotId);
+    async function writeSlot(slotId: string, tile?: { x: number; y: number }) {
+        if (writing.current) return;
+        writing.current = true;
         setBusySlot(slotId);
-        // Optimistic: paint the slice into sharedImages immediately so the
-        // dungeon + legend update before the KV round-trip lands.
-        setSharedImages(prev => ({ ...prev, [key]: url }));
-        const ok = await publishSharedImage(key, url);
-        setBusySlot("");
-        if (ok) {
-            const ts = Date.now();
-            setSavedToast({ slot: slotId, ts });
+        setSaveError("");
+        setSavedToast(null);
+        const key = HOLLOW_GATE_ICON_KEY(slotId);
+        try {
+            const image = tile ? sliceTile(tile.x, tile.y) : null;
+            if (tile && !image) {
+                setSaveError("Could not read this tile. Check that the image allows cropping and try again.");
+                return;
+            }
+            if (!tile) {
+                const confirmed = await gameConfirm(`Clear the atlas image for "${slotId}" and restore the default icon?`,
+                    { danger: true, confirmLabel: "Clear" });
+                if (!confirmed || !currentImages.current) return;
+                if (currentImages.current[key] !== sharedImages[key]) {
+                    setSaveError("This slot changed. Review the new image before clearing it.");
+                    return;
+                }
+            }
+            const saved = image ? await publishSharedImage(key, image) : await deleteSharedImage(key);
+            if (!currentImages.current) return;
+            if (!saved) {
+                setSaveError(`Could not confirm the change to ${slotId}. Check the slot and try again.`);
+                return;
+            }
+            setSharedImages(prev => {
+                if (prev[key] !== sharedImages[key]) return prev;
+                const next = { ...prev };
+                if (image) next[key] = image;
+                else delete next[key];
+                return next;
+            });
+            setSavedToast(image ? `Saved ${slotId}.` : `Cleared ${slotId}.`);
             if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
             toastTimerRef.current = window.setTimeout(() => {
                 toastTimerRef.current = null;
-                setSavedToast(curr => (curr?.ts === ts ? null : curr));
+                setSavedToast(null);
             }, 2500);
-        } else {
-            alert(`Saved locally but the KV publish failed — refreshing the page will lose this assignment.`);
+        } finally {
+            writing.current = false;
+            if (currentImages.current) setBusySlot("");
         }
-    }
-
-    async function clearSlot(slotId: string) {
-        const key = HOLLOW_GATE_ICON_KEY(slotId);
-        if (!(await gameConfirm(`Clear the atlas image for "${slotId}"? The legend + tile will fall back to the emoji icon.`, { danger: true, confirmLabel: "Clear" }))) return;
-        setBusySlot(slotId);
-        setSharedImages(prev => {
-            const next = { ...prev };
-            delete next[key];
-            return next;
-        });
-        // Real server-side delete via the new DELETE endpoint — used to be a
-        // POST with empty string which the validator rejected, leaving the
-        // KV record intact and resurrecting the assignment on reload.
-        try {
-            await fetch(`/api/images?id=${encodeURIComponent(key)}`, { method: 'DELETE' });
-            // Bust the cache so a reload re-fetches from KV.
-            try { sessionStorage.removeItem(`imgcat:shrine`); } catch { /* ignore */ }
-        } catch (err) {
-            console.warn("[clearSlot] DELETE failed", err);
-        }
-        setBusySlot("");
     }
 
     return (
@@ -305,11 +317,9 @@ export function KenneyAtlasPicker({
                         Themes bundle 4 tiles each; the generator stamps a theme on every room.
                     </span>
                 )}
-                {savedToast && (
-                    <span style={{ marginLeft: 10, color: "#86efac", fontWeight: 600 }}>
-                        ✅ Saved!
-                    </span>
-                )}
+                {busySlot && <span role="status">Updating {busySlot}…</span>}
+                {savedToast && <span role="status" style={{ marginLeft: 10, color: "#86efac", fontWeight: 600 }}>{savedToast}</span>}
+                {saveError && <span role="alert" style={{ marginLeft: 10, color: "#fda4af" }}>{saveError}</span>}
             </div>
 
             {/* ── Slot picker, grouped ─────────────────────────────────── */}
@@ -357,8 +367,8 @@ export function KenneyAtlasPicker({
                             </div>
                             {img && (
                                 <button
-                                    disabled={busySlot === s.id}
-                                    onClick={(e) => { e.stopPropagation(); void clearSlot(s.id); }}
+                                    aria-label={`Clear ${s.label}`} disabled={!!busySlot}
+                                    onClick={(e) => { e.stopPropagation(); void writeSlot(s.id); }}
                                     style={nativePresentationStyle1}
                                 >×</button>
                             )}
@@ -443,8 +453,8 @@ export function KenneyAtlasPicker({
                                                         {img && (
                                                             <button
                                                                 className="atlas-slot-clear"
-                                                                disabled={busySlot === s.id}
-                                                                onClick={(e) => { e.stopPropagation(); void clearSlot(s.id); }}
+                                                                aria-label={`Clear ${s.label}`} disabled={!!busySlot}
+                                                                onClick={(e) => { e.stopPropagation(); void writeSlot(s.id); }}
                                                                 style={nativePresentationStyle1}
                                                             >×</button>
                                                         )}
@@ -497,30 +507,21 @@ export function KenneyAtlasPicker({
                         backgroundRepeat: "no-repeat",
                         imageRendering: "pixelated",
                     }}
-                    onMouseMove={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const px = (e.clientX - rect.left) * (atlas.w / Math.max(1, rect.width));
-                        const py = (e.clientY - rect.top) * (atlas.h / Math.max(1, rect.height));
-                        const x = Math.floor(px / stride);
-                        const y = Math.floor(py / stride);
-                        if (x >= 0 && y >= 0 && x < cols && y < rows) setHoverCoord({ x, y });
-                        else setHoverCoord(null);
-                    }}
+                    onMouseMove={(e) => setHoverCoord(canPick
+                        ? atlasTileAt(atlas, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) : null)}
                     onMouseLeave={() => setHoverCoord(null)}
                     onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const px = (e.clientX - rect.left) * (atlas.w / Math.max(1, rect.width));
-                        const py = (e.clientY - rect.top) * (atlas.h / Math.max(1, rect.height));
-                        const x = Math.floor(px / stride);
-                        const y = Math.floor(py / stride);
-                        if (x < 0 || y < 0 || x >= cols || y >= rows) return;
-                        setPickedCoord({ x, y });
+                        if (!canPick || writing.current) return;
+                        const tile = atlasTileAt(atlas, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY);
+                        if (!tile) return;
+                        const { x, y } = tile;
+                        setPickedCoord(tile);
                         const text = `{ x: ${x}, y: ${y} }`;
-                        try { void navigator.clipboard.writeText(text); } catch { /* ignore */ }
+                        void navigator.clipboard?.writeText(text).catch(() => { /* Picked coordinates stay visible. */ });
                         // If a slot is selected, also slice + upload — one click
                         // to both preview AND assign the tile to its role.
                         if (assignSlot) {
-                            void assignTileToSlot(assignSlot, x, y);
+                            void writeSlot(assignSlot, tile);
                         }
                     }}
                 >

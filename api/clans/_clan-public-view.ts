@@ -1,6 +1,12 @@
 import { kv } from '../_storage.js';
 import { readKvProjection } from '../_storage-projection.js';
 import { clanBareSlug } from '../_utils.js';
+import { invalidateProcCache } from '../_proc-cache.js';
+
+export const CLAN_DIRECTORY_CACHE = 'clans:list';
+export function invalidateClanDirectory(): void {
+    invalidateProcCache(CLAN_DIRECTORY_CACHE);
+}
 
 /*
  * What a player who is NOT in a clan may see of that clan's shared record

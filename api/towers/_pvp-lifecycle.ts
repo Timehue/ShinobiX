@@ -35,32 +35,29 @@ export async function towerPvpState(
     if (!expired) return { ok: false, status: 404, code: 'match-not-found', error: 'Tower MPvP match not found.' };
     if (!towerPvpMember(expired, slug)) return { ok: false, status: 403, code: 'not-a-member', error: 'Not a member of this match.' };
 
-    let terminal: StoredTowerPvpMatch | null = null;
     const fresh = await withTowerPvpMatchMutation(matchId, async match => {
         if (!match) return null;
         if (match.status === 'active' && advanceExpiredTowerPvpTurn(match, deps.now?.() ?? Date.now())) {
             await writeTowerPvpMatch(match, deps);
             publishTowerPvpKick(match, isTerminalMatch(match) ? 'closed' : 'action');
         }
-        if (match.status === 'done' || match.status === 'cancelled') terminal = match;
-        return match;
+        // Use the same match -> seat lock order as actions. Refreshing after
+        // dropping the match lock could rebind a fight that has just ended.
+        if (!isTerminalMatch(match)) {
+            const lease = await refreshTowerPvpLeases(match, deps);
+            if (!lease.ok) return {
+                ok: false, status: 409, code: 'member-busy',
+                error: 'One or more match members belong to another active battle.',
+                match,
+            } as const;
+        }
+        return { ok: true, match } as const;
     }, deps);
     if (!fresh) return { ok: false, status: 404, code: 'match-not-found', error: 'Tower MPvP match not found.' };
-    if (terminal) {
-        await releaseTerminalTowerPvpLeases(terminal, deps).catch(() => undefined);
-    } else {
-        const lease = await refreshTowerPvpLeases(fresh, deps);
-        if (!lease.ok) {
-            return {
-                ok: false,
-                status: 409,
-                code: 'member-busy',
-                error: 'One or more match members belongs to another active battle.',
-                match: fresh,
-            };
-        }
+    if (fresh.ok && isTerminalMatch(fresh.match)) {
+        await releaseTerminalTowerPvpLeases(fresh.match, deps).catch(() => undefined);
     }
-    return { ok: true, match: fresh };
+    return fresh;
 }
 
 /**

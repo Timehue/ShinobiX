@@ -25,19 +25,24 @@ type Commit = { ok: true; character: Record<string, unknown>; _saveVersion: numb
 const slotOf = (binding: { slot?: 'hold' } | undefined): DungeonProofSlot => binding?.slot === 'hold' ? 'hold' : 'guardian';
 
 /** One immutable command session per exact parent run and slot. Lost replies resume it. */
-export async function startDungeonShowdown(name: string, runToken: string, petId: string, slot: DungeonProofSlot = 'guardian'): Promise<(Commit & { session: DungeonShowdownSession }) | (Commit & { completed: true }) | Failure> {
+export async function startDungeonShowdown(name: string, runToken: string, petId: string, slot: DungeonProofSlot = 'guardian', resumeSessionId?: string): Promise<(Commit & { session: DungeonShowdownSession }) | (Commit & { completed: true }) | Failure> {
     const sessionField = dungeonPetSessionField(slot);
-    const mutation = await admitShowdown<DungeonShowdownSession>(name, async character => {
+    const mutation = await admitShowdown<DungeonShowdownSession | null>(name, async character => {
         let authority;
         try { authority = resolveDungeonPetAuthority({ character, dungeonRunToken: runToken, slot }); }
         catch (cause) { return { ok: false as const, status: 409, error: cause instanceof Error ? cause.message : 'This Dungeon seal is unavailable.' }; }
-        if (dungeonPetWasWon(authority.activeRun, slot)) return { ok: false as const, status: 200, error: 'dungeon-already-complete' };
         const existing = authority.activeRun[sessionField];
         // A lost or drawn Beast Hold may be fought again while the boss fight
         // waits: once that battle's loss is on the run, a new battle opens.
         const holdRetry = slot === 'hold' && typeof existing === 'string'
             && authority.activeRun[proofFields('pet', 'hold').lastProofId] === existing
             && authority.activeRun[proofFields('pet', 'hold').lastOutcome] !== 'win';
+        // Resuming is read-only admission. A stale tab cannot spend a new pet's
+        // kickoff item or turn a settled Hold into a rematch.
+        if (resumeSessionId !== undefined && (resumeSessionId !== existing || holdRetry)) {
+            return { ok: false as const, status: 409, error: 'That pet battle has changed. Reopen the Dungeon to check the current fight.' };
+        }
+        if (dungeonPetWasWon(authority.activeRun, slot)) return { ok: true as const, session: null, character, write: false };
         if (typeof existing === 'string' && !holdRetry) {
             const session = await kv.get<DungeonShowdownSession>(keyOf(name, existing));
             if (!session || session.playerName !== name || session.dungeonRun?.runToken !== runToken || slotOf(session.dungeonRun) !== slot) {
@@ -77,19 +82,16 @@ export async function startDungeonShowdown(name: string, runToken: string, petId
         const nextCharacter = { ...character, activeDungeonRun: { ...authority.activeRun, [sessionField]: sessionId } };
         return { ok: true as const, session, character: nextCharacter };
     });
-    if (!mutation.ok && mutation.status === 200) {
-        const record = await kv.get<Record<string, unknown>>(`save:${name}`);
-        return { ok: true, completed: true, character: record?.character as Record<string, unknown>, _saveVersion: Number(record?._saveVersion ?? 0) };
-    }
     if (!mutation.ok) return { ok: false, error: mutation.error };
     const opened = { ok: true as const, character: mutation.character, _saveVersion: mutation._saveVersion ?? 0 };
     const session = mutation.session;
-    if (opened.ok && session?.finished) {
+    if (!session) return { ...opened, completed: true };
+    if (session.finished) {
         const recorded = await settleDungeonShowdown(name, session);
         return recorded.ok ? { ...recorded, session } : recorded;
     }
-    if (opened.ok && session && !session.finished) await publishShowdownPresence(kv, name, session.sessionId);
-    return session ? { ...opened, session } : { ...opened, completed: true };
+    await publishShowdownPresence(kv, name, session.sessionId);
+    return { ...opened, session };
 }
 
 export async function dungeonShowdownIsActive(name: string, session: DungeonShowdownSession): Promise<boolean> {

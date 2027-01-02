@@ -315,7 +315,9 @@ test('final Kage canonical art, highest difficulty and readable tell details ren
     const details = page.locator('#encounter-details');
     await expect(details).toBeVisible();
     await expect(details).toContainText(authored.tell);
-    await expect(details).toContainText('seven-round cooldown');
+    await expect(details).toContainText('The setup costs 40 AP.');
+    await expect(details).toContainText('Each of six signature attacks costs 60 AP and recovers separately after seven rounds.');
+    await expect(details).toContainText('Watch for two Bloodline techniques');
     const bounds = await details.boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);

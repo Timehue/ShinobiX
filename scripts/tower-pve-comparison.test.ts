@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comparisonSave, comparisonSquad, compareTower } from './tower-pve-comparison.js';
 import { buildTowerEncounter } from '../api/towers/_encounter.js';
-import { getFloor } from '../api/towers/_floor-catalog.js';
+import * as towerEngine from '../api/towers/_engine.js';
+import { squadAction } from './_pve-boss-acceptance-policy.js';
+import { CLAN_OBJECTIVE_FLOORS, getFloor } from '../api/towers/_floor-catalog.js';
 import { applyAction, type TowerAction } from '../api/towers/_engine.js';
 import { COMBAT_MAX_ROUNDS } from '../shared/combat-limits.js';
 
@@ -66,4 +68,29 @@ test('the stronger PvE training and legal Tower gear do not one-shot ordinary up
             assert.ok(target.maxHp - target.hp < authoredHp, JSON.stringify({ floorId, towerGear, attack, target: target.name, authoredHp }));
         }
     }
+});
+
+test('the squad pilot heads to a marked exit after the guards fall and holds it until it opens', () => {
+    const floor = CLAN_OBJECTIVE_FLOORS.find(f => f.objective === 'reach-tile')!;
+    const session = buildTowerEncounter({
+        floor, squad: comparisonSquad(100, 'optimized'), partySize: 4, runId: 'exit-walk', seed: 77_000, now: 0,
+    });
+    const scout = session.actors.find(actor => actor.side === 'squad')!;
+    scout.pos = floor.goalTile! - 1;
+    session.actors = [scout];
+    session.map.blockedTiles = [];
+    session.pendingEnemyWaves = [];
+    session.turnQueue = [scout.id];
+    session.activeIndex = 0;
+    session.activeAp = 100;
+    session.round = floor.goalOpensRound! - 1;
+
+    const step = squadAction(session, floor, scout, true, towerEngine);
+    assert.deepEqual(step, { type: 'move', actorId: scout.id, tile: floor.goalTile });
+    assert.equal(applyAction(session, floor, step, () => 0.5).applied, true);
+    assert.equal(session.status, 'active', 'the exit is still sealed');
+    assert.equal(squadAction(session, floor, scout, true, towerEngine).type, 'wait');
+    session.round++;
+    towerEngine.checkTowerWinner(session, floor);
+    assert.equal(session.winner, 'squad');
 });

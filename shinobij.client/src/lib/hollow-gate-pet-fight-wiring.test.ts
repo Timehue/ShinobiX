@@ -87,8 +87,11 @@ describe("a pet duel that cannot open never seals the run", () => {
         // what lets combat-start swap the untouched pet duel for a PvE fight,
         // and must re-run when only that mode changes (launchPetFight falls
         // back from inside the effect's own continuation).
-        assert.match(app, /mode: active\.mode,/);
-        assert.match(app, /hollowGateRun\?\.activeCombat\?\.runId, hollowGateRun\?\.activeCombat\?\.mode, hollowGatePveFight, hollowGatePetFight\]\);/);
+        assert.match(app, /const gateEncounter = hollowGateRun\?\.activeCombat;/);
+        assert.match(app, /void startHollowGateBattle\(\{ resume: gateEncounter \}\);\s*\}\s*\}, \[screen, character\?\.name, hollowGateRun\?\.runToken, hollowGateRun\?\.floor, gateEncounter\?\.runId, gateEncounter\?\.mode,\s*gateEncounter\?\.nodeId, gateEncounter\?\.kind, hollowGatePveFight, hollowGatePetFight\]\);/);
+        assert.match(app, /return openHollowGateEncounter\(\{[\s\S]*?\}, opts\);/);
+        const start = stripComments(read("lib", "hollow-gate-encounter-start.ts"));
+        assert.match(start, /const active = opts\.resume;[\s\S]*?const mode = active\?\.mode \?\? opts\.forceMode \?\? "pve";\s*const started = await startHollowGateCombat\(\{ playerName: character\.name, token, floor, nodeId, kind, mode \}, signal\);/);
         const flow = stripComments(read("lib", "hollow-gate-app-flow.ts"));
         assert.match(flow, /function onPetFightUnavailable\(\)[\s\S]*?setRun\(hollowGateShinobiFallback\);[\s\S]*?setPetFight\(null\);/);
         // Whether the companion can fight is the SERVER's call. A local

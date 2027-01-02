@@ -10,6 +10,7 @@ function check(css) {
     root.walkRules(rule => original.set(rule, {
         selectors: rule.selectors.map(s => s.trim()),
         parent: rule.parent,
+        children: [...rule.nodes],
     }));
     shareParents(root);
 
@@ -22,12 +23,21 @@ function check(css) {
             return;
         }
         assert.equal(rule, order[found++], 'retain cascade order');
-        const { selectors, parent } = original.get(rule);
+        const { selectors, parent, children } = original.get(rule);
+        for (const [index, child] of children.entries()) {
+            assert.equal(rule.nodes[index], child, 'authored children keep their position and identity');
+        }
         let flat = rule.selectors.map(s => s.trim());
         let depth = 0;
         for (let ancestor = rule.parent; ancestor !== parent; ancestor = ancestor.parent) {
             assert.equal(ancestor.type, 'rule', 'stay in the same conditional or layer');
-            assert.ok(!original.has(ancestor), 'avoid nesting inside another authored rule');
+            const leading = original.get(ancestor);
+            if (leading) {
+                assert.equal(leading.parent, parent, 'share only with a sibling');
+                assert.equal(leading.selectors.length, 1, 'never adopt a selector list');
+                assert.ok(leading.children.every(n => n.type === 'decl' || n.type === 'comment'),
+                    'never add to authored nesting');
+            }
             assert.ok(++depth <= 3, 'bound the nesting depth');
             flat = flat.map(s => {
                 assert.ok(s.startsWith('&'));
@@ -133,4 +143,25 @@ test('comments with licensing metadata and original nested rules delimit runs', 
         '.field-menu .hint {color: black}',
     ].join('\n');
     assert.equal(check(css), css);
+});
+
+test('a leading parent keeps its declarations in place and a later match stays nested', () => {
+    const css = [
+        '.court-panel {display: grid; color: white}',
+        '.court-panel .team-row {display: flex}',
+        '.court-panel .team-row .slot {color: teal}',
+        '.court-panel:hover {color: red}',
+        '.court-panel {color: gold}',
+    ].join('\n');
+    const result = check(css);
+    assert.match(result, /\.court-panel\s*\{\s*display: grid; color: white;/);
+    assert.match(result, /& \.team-row\s*\{\s*display: flex;/);
+    assert.match(result, /&\s*\{color: gold/);
+    const built = transform({
+        filename: 'court.css', code: Buffer.from(result), minify: true,
+        targets: { chrome: 120 << 16, firefox: 120 << 16, safari: 17 << 16 },
+        exclude: Features.Nesting,
+    }).code.toString();
+    assert.doesNotMatch(built, /\{&\{/);
+    assert.match(built, /&:hover\{color:red\}&\{color:gold\}/);
 });

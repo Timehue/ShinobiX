@@ -23,6 +23,9 @@ function freshRun(): KeeperRun {
 test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the server for its duel", async ({ page }, testInfo) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error" && /two children with the same key/.test(message.text())) pageErrors.push(message.text());
+  });
   const save = uiAuditSave();
   save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
   const runtime = await installUiAuditRuntime(page, save);
@@ -33,13 +36,18 @@ test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the
   await page.route("**/api/card-clash/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
-    if (path === "/api/card-clash/sync-progression") return json(route, { granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
+    if (path === "/api/card-clash/sync-progression") return json(route, { ok: true, granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
     if (path === "/api/card-clash/keeper-run") {
       keeperBodies.push(body);
       if (body.action === "choose-node" && body.nodeId === "a0r1n0") run = { ...run, position: "a0r1n0", boonOffer: ["reserve", "insight", "pressure"] };
       if (body.action === "choose-boon") run = { ...run, boonOffer: null, boons: { [String(body.boonId)]: 1 } };
       if (body.action === "choose-node" && body.nodeId === "a0boss") run = { ...run, current: "a0boss" };
-      return json(route, { ok: true, keeperPath: { clears: 0, best: 1, run } });
+      const keeperPath = { clears: 0, best: 1, run };
+      if (body.action === "state") return json(route, { ok: true, keeperPath });
+      const character = { ...runtime.serverSave().character, keeperPath };
+      const version = runtime.currentVersion() + 1;
+      runtime.commitServerCharacter(character, version);
+      return json(route, { ok: true, keeperPath, character, _saveVersion: version });
     }
     if (path === "/api/card-clash/ai-start") {
       startBodies.push(body);
@@ -74,6 +82,9 @@ test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the
   await expect(path.getByRole("heading", { name: "Keeper's Path" })).toBeFocused();
   await expect(path.getByRole("button", { name: /Elite duel Ansel/ })).toBeEnabled();
   await expect(path.getByRole("button", { name: /Keeper Sela/ })).toBeDisabled();
+  const routes = path.locator(".kp-map svg line");
+  await expect(routes).toHaveCount(4);
+  await expect(path.locator(".kp-map svg line.on")).toHaveCount(2);
 
   await path.getByRole("button", { name: /Shrine/ }).click();
   const offer = path.getByRole("group", { name: "Choose a blessing" });
@@ -82,6 +93,11 @@ test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the
   await offer.getByRole("button", { name: /Deep Reserve/ }).click();
   await expect(path.getByRole("list", { name: "Your blessings" })).toContainText("Deep Reserve");
   await expect(path.getByRole("button", { name: /Keeper Sela/ })).toHaveClass(/is-open/);
+  await expect(routes).toHaveCount(4);
+  const selectedRoute = path.locator(".kp-map svg line.on");
+  await expect(selectedRoute).toHaveCount(1);
+  await expect(selectedRoute).toHaveAttribute("x1", "25");
+  await expect(selectedRoute).toHaveAttribute("x2", "50");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await path.screenshot({ path: testInfo.outputPath("keeper-path-map.png") });
 
@@ -91,7 +107,8 @@ test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the
   expect(startBodies[0]).not.toHaveProperty("echoes");
   // Only ids leave the browser: no node, opponent or boon details.
   for (const body of keeperBodies) expect(Object.keys(body).sort()).toEqual(expect.arrayContaining(["action", "playerName"]));
-  expect(keeperBodies.find((body) => body.action === "choose-boon")?.boonId).toBe("reserve");
+  expect(keeperBodies.find(body => body.action === "choose-node")?.runId).toBe(run.runId);
+  expect(keeperBodies.find(body => body.action === "choose-boon")).toMatchObject({ runId: run.runId, position: "a0r1n0", boonId: "reserve" });
   expect(pageErrors).toEqual([]);
 });
 
@@ -105,11 +122,15 @@ test("a cleared Oath opens the next one: the card shows it and a new run is swor
   await page.route("**/api/card-clash/**", async route => {
     const url = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON() as Record<string, unknown>;
-    if (url.endsWith("/sync-progression")) return json(route, { granted: [], character: runtime.serverSave().character, _saveVersion: runtime.currentVersion() });
+    if (url.endsWith("/sync-progression")) return json(route, { ok: true, granted: [], character: runtime.serverSave().character, _saveVersion: runtime.currentVersion() });
     if (url.endsWith("/keeper-run")) {
       if (body.action === "start") {
         starts.push(body);
-        return json(route, { ok: true, keeperPath: { ...cleared, run: { ...freshRun(), wins: 0, tier: Number(body.tier), score: 0 } } });
+        const keeperPath = { ...cleared, run: { ...freshRun(), wins: 0, tier: Number(body.tier), score: 0 } };
+        const character = { ...runtime.serverSave().character, keeperPath };
+        const version = runtime.currentVersion() + 1;
+        runtime.commitServerCharacter(character, version);
+        return json(route, { ok: true, keeperPath, character, _saveVersion: version });
       }
       return json(route, { ok: true, keeperPath: cleared });
     }
@@ -150,7 +171,7 @@ test("Keeper's Path refuses a stale character receipt before entering a duel and
   await page.route("**/api/card-clash/**", async route => {
     const url = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON() as Record<string, unknown>;
-    if (url.endsWith("/sync-progression")) return json(route, { granted: [], character: runtime.serverSave().character, _saveVersion: runtime.currentVersion() });
+    if (url.endsWith("/sync-progression")) return json(route, { ok: true, granted: [], character: runtime.serverSave().character, _saveVersion: runtime.currentVersion() });
     if (url.endsWith("/keeper-run")) {
       if (body.action === "start") {
         record = { ...record, run: freshRun() };
@@ -203,7 +224,7 @@ test("Keeper's Path retries a failed load, seals the deck, returns from a settle
   await page.route("**/api/card-clash/**", async route => {
     const url = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON() as Record<string, unknown>;
-    if (url.endsWith("/sync-progression")) return json(route, { granted: [], character: runtime.serverSave().character, _saveVersion: runtime.currentVersion() });
+    if (url.endsWith("/sync-progression")) return json(route, { ok: true, granted: [], character: runtime.serverSave().character, _saveVersion: runtime.currentVersion() });
     if (url.endsWith("/keeper-run")) {
       actions.push(String(body.action));
       if (actions.length === 1) return json(route, { error: "The path is temporarily unavailable." }, 503);
@@ -262,4 +283,52 @@ test("Keeper's Path retries a failed load, seals the deck, returns from a settle
   await expect(path.getByRole("button", { name: "Begin a new run" })).toHaveCount(0);
   expect(actions.filter(action => action === "start")).toHaveLength(1);
   expect(pageErrors).toEqual([]);
+});
+
+test("Keeper's Path keeps its duel on a cancelled or failed withdrawal and retires it on success", async ({ page }) => {
+  const save = uiAuditSave();
+  save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
+  const runtime = await installUiAuditRuntime(page, save);
+  let run: KeeperRun = { ...freshRun(), current: "a0r0n0" };
+  const owner = `${save.character.name}:${run.runId}:${run.current}`;
+  const withdrawals: unknown[] = [];
+  await page.route("**/api/card-clash/**", async route => {
+    const url = new URL(route.request().url()).pathname;
+    if (url.endsWith("/sync-progression")) return json(route, { ok: true, granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
+    if (!url.endsWith("/keeper-run")) return route.fallback();
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    if (body.action === "abandon") {
+      withdrawals.push(body.runId);
+      if (withdrawals.length === 1) return json(route, { error: "Try again at the gate." }, 503);
+      run = { ...run, status: "lost", current: null };
+    }
+    const keeperPath = { clears: 0, best: 1, run };
+    if (body.action !== "abandon") return json(route, { ok: true, keeperPath });
+    const character = { ...runtime.serverSave().character, keeperPath };
+    const version = runtime.currentVersion() + 1;
+    runtime.commitServerCharacter(character, version);
+    return json(route, { ok: true, keeperPath, character, _saveVersion: version });
+  });
+  await expectUiAuditBoot(page, runtime, "shinobiTiles");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Start a run" }).click();
+  const path = page.getByRole("region", { name: "Keeper's Path", exact: true });
+  const abandon = path.getByRole("button", { name: "Abandon the run" });
+  await abandon.waitFor();
+  await page.evaluate(value => sessionStorage.setItem("keeperPathMatch.v2", JSON.stringify(value)),
+    { owner, matchId: "return-to-duel" });
+  const savedDuel = () => page.evaluate(() => sessionStorage.getItem("keeperPathMatch.v2"));
+  page.once("dialog", dialog => dialog.dismiss());
+  await abandon.click();
+  expect(withdrawals).toEqual([]);
+  expect(await savedDuel()).toContain("return-to-duel");
+  page.once("dialog", dialog => dialog.accept());
+  await abandon.click();
+  await expect(path.getByRole("alert")).toContainText("Try again at the gate.");
+  expect(await savedDuel()).toContain("return-to-duel");
+  page.once("dialog", dialog => dialog.accept());
+  await abandon.click();
+  await expect(path.getByRole("button", { name: "Begin a new run" })).toBeEnabled();
+  expect(withdrawals).toEqual([run.runId, run.runId]);
+  expect(await savedDuel()).toBeNull();
 });

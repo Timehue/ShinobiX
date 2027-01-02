@@ -47,6 +47,7 @@ export interface QuestFightView {
 
 export interface QuestStageView {
     index: number;
+    at?: number;
     kind: QuestLineStage['kind'];
     text: string;
     place?: QuestPlaceView;
@@ -405,6 +406,7 @@ export function questLineClientViews(
         const current = active && active.stage < line.stages.length ? line.stages[active.stage] : undefined;
         const remake = active ? remakeView(deps, line, active, character) : undefined;
         const stage = current && active ? stageView(deps, current, active.stage, character, active.choices, active.found) : undefined;
+        if (stage && active) stage.at = active.at;
         if (current?.kind === 'boss' && active && stage?.fight) {
             // With a Hold's tool gone and its dropped material missing, the fight button here starts
             // the earlier drop fight instead (questFightStart). Name that fight, so the label is the one fought.

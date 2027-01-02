@@ -1,9 +1,11 @@
-import { isExchangeMarketPage, type ExchangeListing, type ExchangeMarketPage, type ExchangeMarketQuery, type ExchangeOwnedAsset, type ExchangePurchaseReadiness } from '../../../shared/sunscar-exchange';
+import { playerSlug } from './utils';
+import { exchangeCurrency, isExchangeMarketPage, type ExchangeListing, type ExchangeMarketPage, type ExchangeMarketQuery, type ExchangeOwnedAsset, type ExchangePurchaseReadiness } from '../../../shared/sunscar-exchange';
 import type { Character } from '../types/character';
 import type { GameItem } from '../types/combat';
 
 export type ExchangeSnapshot = {
     ok: true;
+    listing?: ExchangeListing;
     /** One server-built page of the open market (servers with market paging). */
     market?: ExchangeMarketPage;
     /** Every active listing — only from a server without market paging. */
@@ -17,6 +19,28 @@ export class ExchangeRequestError extends Error {
     readonly uncertain: boolean;
     constructor(message: string, uncertain: boolean) { super(message); this.uncertain = uncertain; }
 }
+// A balance snapshot alone cannot confirm a write. A listing may already have
+// sold or been returned by the time its seller gets the original receipt.
+function confirmsTrade(player: string, request: ExchangeRequest, listing?: ExchangeListing): boolean {
+    if (request.action === 'browse') return true;
+    if (!listing?.id || typeof listing.id !== 'string') return false;
+    const currency = exchangeCurrency(listing);
+    if (request.action === 'list') {
+        const auction = request.listingType === 'auction';
+        return listing.seller === player && !!listing.asset && listing.asset.id === request.assetId && listing.asset.kind === request.kind
+            && listing.quantity === request.quantity && currency === (request.currency ?? 'ryo')
+            && (listing.listingType === 'auction') === auction
+            && ['active', 'sold', 'cancelled'].includes(listing.state)
+            && (listing.price === request.price || (auction && listing.state === 'sold' && listing.price > Number(request.price)));
+    }
+    if (listing.id !== request.listingId) return false;
+    if (request.action === 'cancel') return listing.seller === player && listing.state === 'cancelled';
+    if (currency !== (request.expectedCurrency ?? 'ryo')) return false;
+    if (request.action === 'bid') return listing.state === 'active' && listing.listingType === 'auction'
+        && listing.highestBid?.player === player && listing.highestBid.amount === request.expectedPrice;
+    return listing.state === 'sold' && listing.buyer === player && listing.price === request.expectedPrice;
+}
+
 export async function requestExchange(playerName: string, action: ExchangeRequest, signal?: AbortSignal, market?: ExchangeMarketQuery): Promise<ExchangeSnapshot> {
     let response: Response;
     try {
@@ -27,9 +51,18 @@ export async function requestExchange(playerName: string, action: ExchangeReques
         throw new ExchangeRequestError('Connection interrupted. Retry the saved trade to check its outcome safely.', true);
     }
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data?.ok) throw new ExchangeRequestError(data?.error || 'The Exchange could not be reached. Please retry.', response.ok || response.status >= 500 || !!data?.pending);
+    if (!response.ok || data?.ok !== true) {
+        // A timeout, re-authentication prompt or throttle on a retry says
+        // nothing about a trade whose first response never arrived.
+        const refused = [400, 403, 404, 409, 422].includes(response.status) && !data?.pending
+            && typeof data?.error === 'string' && data.error.trim().length > 0;
+        throw new ExchangeRequestError(data?.error || 'The Exchange could not be reached. Please retry.', !refused);
+    }
     const marketOk = isExchangeMarketPage(data.market) || Array.isArray(data.listings);
-    if (!data.character || !Number.isSafeInteger(data._saveVersion) || !marketOk || !Array.isArray(data.inventory) || !Array.isArray(data.activity)) {
+    const player = playerSlug(playerName);
+    if (!player || typeof data.character?.name !== 'string' || playerSlug(data.character.name) !== player
+        || !confirmsTrade(player, action, data.listing) || !Number.isSafeInteger(data._saveVersion)
+        || !marketOk || !Array.isArray(data.inventory) || !Array.isArray(data.activity)) {
         throw new ExchangeRequestError('The trade response was incomplete. Retry to confirm its outcome safely.', true);
     }
     return data as ExchangeSnapshot;
@@ -44,6 +77,9 @@ export async function requestExchangeMarket(playerName: string, market: Exchange
 }
 /** Advisory read for one inspected listing. Final purchase always revalidates. */
 export async function requestExchangeReadiness(playerName: string, listingId: string, signal: AbortSignal): Promise<ExchangePurchaseReadiness> {
+    // Let a same-turn unmount cancel its check before a replacement starts one.
+    await Promise.resolve();
+    signal.throwIfAborted();
     const timeout = AbortSignal.timeout(20_000);
     const response = await fetch('/api/festival/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'readiness', playerName, listingId }), signal: AbortSignal.any([signal, timeout]) });

@@ -17,6 +17,9 @@ export const WILD_BINDING_SEALS = [
     { id: 'beast-seal-ancient', name: 'Ancient Beast Seal', power: 2.5 },
 ] as const;
 
+/** Per seal type, across loose copies and every stack. */
+export const WILD_BINDING_SEAL_HOLD_CAP = 99;
+
 export type WildBindingSealId = typeof WILD_BINDING_SEALS[number]['id'];
 
 export function wildBindingSeal(id: unknown) {

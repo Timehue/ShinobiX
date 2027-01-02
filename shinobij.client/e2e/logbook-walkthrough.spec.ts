@@ -63,3 +63,55 @@ for (const stage of stages) {
         await page.screenshot({ path: testInfo.outputPath('achievement-gallery.png') });
     });
 }
+
+test('a Logbook reload finishes the same village war mission after a lost claim response', async ({ page }) => {
+    const village = 'Stormveil Village', enemy = 'Moonshadow Village';
+    const day = new Date().toISOString().slice(0, 10);
+    const save = uiAuditSave();
+    save.character = { ...save.character, village, villageWarMissionDate: day,
+        villageWarRaidProgress: 6, villageWarMissionsCompleted: 0 };
+    const runtime = await installUiAuditRuntime(page, save);
+    const clock = Date.now() - 3_600_000;
+    const war = { id: 'moonshadowvillage-vs-stormveilvillage', startedAt: clock, updatedAt: clock,
+        declarationGeneration: 2, villages: [village, enemy], hp: { [village]: 4000, [enemy]: 3000 },
+        warGroundSector: 47, warGroundHp: 800 };
+    const claims: string[] = [];
+    const hits: string[] = [];
+    await page.route('**/api/world-state', async route => {
+        if (route.request().method() !== 'POST') return route.fulfill({ json: { territories: [], standings: [], wars: [war] } });
+        const body = route.request().postDataJSON();
+        if (body.kind !== 'war') return route.fallback();
+        hits.push(body.warMissionToken);
+        war.hp[enemy] = 2970;
+        war.updatedAt = Date.now();
+        return route.fulfill({ json: { war, dealt: 30 } });
+    });
+    await page.route('**/api/village/war-mission', async route => {
+        const body = route.request().postDataJSON();
+        expect(body.missionDay).toBe(day);
+        expect(body.missionIndex).toBe(0);
+        expect(body.war).toEqual({ id: war.id, startedAt: clock, declarationGeneration: 2 });
+        claims.push(body.requestId);
+        if (claims.length === 1) {
+            runtime.commitServerCharacter({ ...runtime.serverSave().character, villageWarMissionsCompleted: 1 }, runtime.currentVersion() + 1);
+            // The server committed, but the first response did not arrive intact.
+            return route.fulfill({ status: 200, body: '{' });
+        }
+        return route.fulfill({ json: {
+            ok: true, replayed: true, completed: 1, requestId: body.requestId, warMissionToken: 'first-hit',
+            character: runtime.serverSave().character, _saveVersion: runtime.currentVersion(),
+        } });
+    });
+    await expectUiAuditBoot(page, runtime, 'logbook');
+    await expect(page.getByRole('button', { name: 'Claim Mission 1 first' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Claim war damage' }).click();
+    await expect.poll(() => claims.length).toBe(1);
+    expect(hits).toEqual([]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Finish claim' }).click();
+    await expect(page.getByRole('button', { name: 'Complete today' })).toBeVisible();
+    expect(claims[0]).toBeTruthy();
+    expect(claims).toEqual([claims[0], claims[0]]);
+    expect(hits).toEqual(['first-hit']);
+    expect(runtime.serverSave().character?.villageWarMissionsCompleted).toBe(1);
+});

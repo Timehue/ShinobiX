@@ -87,7 +87,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const countKey = `${COUNT_PREFIX}${playerName}:${day}`;
                 const used = brokerDailyUsed(char, day, await kv.get<number>(countKey));
                 const ledger = char.brokerCrateLedger as BrokerCrateLedger | undefined;
-                const receipts = Array.isArray(ledger?.receipts) ? ledger.receipts : [];
+                const receipts = Array.isArray(ledger?.receipts)
+                    ? ledger.receipts.filter(entry => typeof entry?.requestId === 'string') : [];
                 const receipt = typeof requestId === 'string' ? receipts.find(entry => entry.requestId === requestId) : undefined;
                 if (receipt) {
                     if (receipt.payment !== payment) return { ok: true, write: false, character: char, value: { status: 409, body: { error: 'This crate request already used another payment method.' } } };

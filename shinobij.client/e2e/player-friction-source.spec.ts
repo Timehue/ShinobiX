@@ -28,9 +28,14 @@ test('ready Scorpion race keeps Start and Graphics reachable; clock starts and p
     await expect(page.getByRole('button', { name: 'Pause race' })).toBeEnabled();
     await expect.poll(() => page.getByRole('progressbar', { name: 'Race progress' }).getAttribute('value')).not.toBe('0');
     await page.getByRole('button', { name: 'Pause race' }).click();
-    const progress = await page.getByRole('progressbar', { name: 'Race progress' }).getAttribute('value');
+    await expect(page.getByRole('dialog', { name: 'Taking a breather' })).toBeVisible();
+    // The modal makes the course inert. Read the underlying meter while paused,
+    // and use the accessible progressbar again once the modal closes.
+    const meter = page.locator('progress[aria-label="Race progress"]');
+    const progress = await meter.getAttribute('value');
+    expect(progress).not.toBeNull();
     await page.waitForTimeout(700);
-    expect(await page.getByRole('progressbar', { name: 'Race progress' }).getAttribute('value')).toBe(progress);
+    expect(await meter.getAttribute('value')).toBe(progress);
     const resume = page.getByRole('button', { name: 'Continue race' });
     await expectHitTarget(resume);
     await resume.click();
@@ -73,7 +78,11 @@ test('Guild gates level 30 contracts at level 16 and explains independent rank a
 
 test('hunt claim uses readable busy label and recovers after an unsuccessful response', async ({ page }) => {
     let release: () => void = () => {};
-    await page.route('**/api/missions/hunt-trail', route => route.fulfill({ json: { ok: true, _saveVersion: 1, state: { claimable: true, targetDefeated: true, progress: 3 } } }));
+    const missionId = 'hunt-wild-boar';
+    await page.route('**/api/missions/hunt-trail', route => route.fulfill({ json: {
+        ok: true, _saveVersion: 1, acceptedMissionIds: [missionId], missionProgress: { [missionId]: 3 },
+        state: { missionId, claimable: true, targetDefeated: true, progress: 2, ready: true, requiredTracks: 3, quality: 0, sector: 25 },
+    } }));
     await page.route('**/api/missions/claim-mission', async route => {
         await new Promise<void>(resolve => { release = resolve; });
         await route.fulfill({ json: { ok: true, applied: false, reason: 'daily-limit' } });
@@ -94,11 +103,12 @@ test('daily cap is readable at 320x568 with the complete reset explanation', asy
     const explore = page.getByRole('button', { name: 'Explore', exact: true });
     await expect(explore).toBeDisabled();
     await expectHitTarget(explore);
-    await expect(explore).toContainText('Daily 100/100');
-    await expect(explore).toHaveAccessibleDescription('Your daily exploration: 100/100 · Resets at midnight UTC');
+    await expect(explore).toContainText('Explore · 100/100');
+    await expect(explore).toContainText('Daily limit reached');
+    await expect(explore).toHaveAccessibleDescription('Explores: 100/100 daily explores · Resets at midnight UTC');
     await expect(page.getByText('Shared sector pool: 1,475 explores left', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Sector info/ }).click();
-    await expect(page.getByText('Your daily exploration: 100/100 · Resets at midnight UTC', { exact: true })).toBeVisible();
+    await expect(page.getByText('Explores: 100/100 daily explores · Resets at midnight UTC', { exact: true })).toBeVisible();
     expect((await new AxeBuilder({ page }).include('.sector-hud').analyze()).violations).toEqual([]);
     await page.screenshot({ path: info.outputPath('daily-cap-320.png') });
 });
@@ -106,14 +116,15 @@ test('daily cap is readable at 320x568 with the complete reset explanation', asy
 test('daily explore cap keeps Hunt and richer-ground navigation available', async ({ page }, info) => {
     await page.goto('/e2e/fixtures/sector-hud.html?capped');
     await expect(page.getByRole('button', { name: 'Explore', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Explore', exact: true })).toContainText('Daily 100/100');
-    await expect(page.getByRole('button', { name: 'Explore', exact: true })).toHaveAccessibleDescription('Your daily exploration: 100/100 · Resets at midnight UTC');
+    await expect(page.getByRole('button', { name: 'Explore', exact: true })).toContainText('Explore · 100/100');
+    await expect(page.getByRole('button', { name: 'Explore', exact: true })).toContainText('Daily limit reached');
+    await expect(page.getByRole('button', { name: 'Explore', exact: true })).toHaveAccessibleDescription('Explores: 100/100 daily explores · Resets at midnight UTC');
     await expect(page.getByText('Shared sector pool: 1,475 explores left', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Track Trail Beast' }).click();
     expect(await page.evaluate(() => window.sectorFixture.events)).toContain('hunt');
     expect(await page.evaluate(() => window.sectorFixture.events)).not.toContain('explore');
     await page.getByRole('button', { name: /^Sector info/ }).click();
-    await expect(page.getByText('Your daily exploration: 100/100 · Resets at midnight UTC', { exact: true })).toBeVisible();
+    await expect(page.getByText('Explores: 100/100 daily explores · Resets at midnight UTC', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close Sector Info', exact: true }).click();
     await page.screenshot({ path: info.outputPath('daily-cap.png') });
     await page.evaluate(() => window.sectorFixture.configure({ depleted: true }));

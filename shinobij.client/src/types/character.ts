@@ -320,6 +320,7 @@ export type Character = {
     honorSeals: number;
     auraDust: number;
     auraSphereLevel: number;
+    redeemedAuraFeeds?: string[];
     fateShards: number;
     // Hollow Gate-only currency (earned in the shrine, spent only on shrine
     // consumables + the Shrine Attunement tree). Optional: absent on legacy
@@ -501,6 +502,11 @@ export type Character = {
         petAuthorityVersion?: number;
         petLastOutcome?: "win" | "loss" | "draw";
         petLastProofId?: string;
+        /** Existing server bindings for the Rare Beast seal and the boss's Beast Hold. */
+        petArenaSessionId?: string;
+        petHoldArenaSessionId?: string;
+        petHoldLastProofId?: string;
+        petHoldLastOutcome?: "win" | "loss" | "draw";
         petSettledAt?: number;
         petLastPetIds?: string[];
         petDefeated?: boolean;
@@ -788,6 +794,9 @@ export type Character = {
     clanBeastBoost?: { tails: number; until: number } | null;
     lastBankInterestAt?: number;
     dailyTilesExplored?: number;
+    // The server tracks map visits separately from the shared daily reset.
+    serverExploreDate?: string;
+    serverExploresToday?: number;
     dailyMissionsCompleted?: number;
     // Hunter Guild contracts claimed today. Capped at DAILY_HUNT_LIMIT and
     // reset off its own key (lastHuntReset) so it never collides with the
@@ -816,6 +825,9 @@ export type Character = {
     dailyBattleDate?: string;
     petGauntletEntryCount?: number;
     petGauntletEntryDate?: string;
+    petGauntletPremiumDate?: string;
+    petGauntletFateClaimed?: boolean;
+    petGauntletBoneClaimed?: boolean;
     lastDailyReset?: string;
     // Sunscar Broker sealed-crate pulls claimed today, with their own UTC day
     // stamp because this cap is tracked by the black-market endpoint.
@@ -837,6 +849,7 @@ export type Character = {
     claimedVillageAgendaDate?: string;
     claimedMapControlDate?: string;
     hunterRank?: number;
+    redeemedHunterRanks?: string[];
     // ISO week key ("2026-W30") of the last settled Apex Contract. SERVER-OWNED
     // (api/save/[name].ts entitlement guard) — it is the only thing gating the
     // weekly Apex purse, so a client-writable copy could be reset to re-claim.
@@ -988,6 +1001,8 @@ export type PlayerRecord = {
     character: Character;
     /** Server-projected 5/6 carried roster; ownership remains character.pets. */
     eligiblePets?: Pet[];
+    /** World characters and unsaved presence updates do not enter the Hall rankings. */
+    unrankedRoster?: boolean;
     currentSector?: number;
     lastSeenAt?: number;
     travelingUntil?: number;
@@ -1007,6 +1022,8 @@ export type ServerPlayerSummary = {
     online: boolean;
     character?: Character;
     eligiblePets?: Pet[];
+    /** World characters and unsaved presence updates do not enter the Hall rankings. */
+    unrankedRoster?: boolean;
     currentSector?: number;
     lastSeenAt?: number;
     travelingUntil?: number;
@@ -1015,5 +1032,7 @@ export type ServerPlayerSummary = {
 
 /** Atomically accepts a server-issued character together with its save version. */
 export type VersionedCharacterCommit = (character: Character, version: unknown) => boolean;
+export type WalletReceipt = { ryo: number } | { honorSeals: number; dailyDonatedSeals: number; dailyDonationDate: string };
+export type BeginWalletReceipt = (accountName: string) => (receipt: WalletReceipt, version: number) => boolean;
 /** Capture account authority before background work; preserve pending local edits on adoption. */
 export type BeginCharacterSync = (accountName: string) => Promise<{ isCurrent: () => boolean; commit: VersionedCharacterCommit }>;

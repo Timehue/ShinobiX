@@ -132,3 +132,22 @@ test('odds and material list are unchanged: 20 percent keys, five equally likely
     assert.ok(Math.abs(keys / trials - 0.2) < 0.02, `key rate ${keys / trials}`);
     for (const count of counts.values()) assert.ok(Math.abs(count / trials - 0.2) < 0.02);
 });
+
+test('an empty cache row cannot hide another counted or loose cache on open and retry', async () => {
+    const itemId = 'hollow-beast-cache';
+    for (const loose of [false, true]) {
+        await kv.set(`save:${PLAYER}`, { _saveVersion: 1, character: {
+            name: PLAYER, level: 100, inventory: loose ? [itemId, 'map'] : ['map'], ryo: 100,
+            itemStacks: [{ itemId, count: 0 }, ...(loose ? [] : [{ itemId, count: 1 }])],
+        } });
+        const request = 'split-cache-replay-' + (loose ? 'loose' : 'stack');
+        const first = await open(request);
+        assert.equal(first.status, 200);
+        const after = await character();
+        assert.deepEqual(after.inventory, ['map']);
+        assert.equal(after.ryo, 1600);
+        assert.equal((await open(request)).status, 200);
+        assert.deepEqual(await character(), after);
+        assert.equal((await open(request + '-empty')).status, 400);
+    }
+});

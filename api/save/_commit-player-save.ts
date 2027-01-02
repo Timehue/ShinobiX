@@ -21,6 +21,7 @@
  * the save wins: the new row is always built from the balances being written.
  */
 import type { KvCasOp, KvLike } from '../_storage.js';
+import { clanBareSlug, clanRecordKey, safeName } from '../_utils.js';
 import { safeLogValue } from '../_safe-log.js';
 import { storedValueEquals } from '../_stored-value.js';
 import { isGuardedPlayerSaveKey, withinPlayerSaveCommit } from '../_save-write-guard.js';
@@ -128,13 +129,21 @@ export type AtomicSaveProof = {
     rebase?: (current: unknown) => unknown;
 } | { key: string; expected: unknown; assertOnly: true; value?: never; ex?: never; rebase?: never };
 
-export type AtomicSaveTransaction = AtomicSaveProof & {
+/** Consume an existing authority row only if it still matches the one read.
+ * A missing or replaced row refuses the entire save and ledger transaction. */
+type ConsumeSaveProof = { key: string; expected: unknown; consume: true; value?: never; ex?: never; rebase?: never };
+
+export type AtomicSaveTransaction = (AtomicSaveProof | ConsumeSaveProof) & {
     /** Related authority rows committed with this save; never other saves or currency ledgers. */
     additionalOps?: KvCasOp[];
 };
 
+export type ClanRosterRelease = { key: string; expected: SaveRecord; value: SaveRecord };
+
 export type PlayerSaveCommitOptions = {
-    /** Publish or replace a proof with its save/ledger mutation; defaults to NX. */
+    /** A departure may remove this player from their own clan in the same transaction. */
+    clanRelease?: ClanRosterRelease;
+    /** Publish, verify or consume a proof with the save and ledger. */
     atomicProof?: AtomicSaveTransaction;
     /** Test seam for the fail-closed gate (defaults to CURRENCY_LEDGER_GATE_ENFORCED). */
     gateEnforced?: boolean;
@@ -245,7 +254,9 @@ async function commitInScope(
     }
     const proofOps: KvCasOp[] = !proof ? [] : 'assertOnly' in proof
         ? [{ op: 'assert', key: proof.key, expected: proof.expected }]
-        : [{ op: 'cas', key: proof.key, expected: proof.expected ?? null, value: proof.value, ex: proof.ex }];
+        : 'consume' in proof
+            ? [{ op: 'delete', key: proof.key, expected: proof.expected }]
+            : [{ op: 'cas', key: proof.key, expected: proof.expected ?? null, value: proof.value, ex: proof.ex }];
     if (proof?.additionalOps!==undefined) {
         if (!Array.isArray(proof.additionalOps) || proof.additionalOps.length>64 ||
             proof.additionalOps.some(op=>!op || !['cas','assert','delete'].includes(op.op) || typeof op.key!=='string' ||
@@ -255,18 +266,36 @@ async function commitInScope(
         if (new Set(proofOps.map(op=>op.key)).size!==proofOps.length)
             throw new Error('Duplicate player-save authority');
     }
+    // Clan membership spans this player and one shared roster. Never make
+    // save:* an allowed proof key. Derive and check this specific pairing
+    // from the old player save, and refuse it if the member is still listed.
+    const release = opts.clanRelease;
+    if (release) {
+        const oldClan = clanBareSlug(String(characterOf(expected)?.clan ?? ''));
+        if (proof || !store.compareSetMany || !oldClan || release.key !== clanRecordKey(oldClan)
+            || !isGuardedPlayerSaveKey(saveKey) || saveKey !== `save:${safeName(playerName)}`
+            || characterOf(intended)?.clan !== null
+            || (release.expected.name && clanBareSlug(String(release.expected.name)) !== oldClan)
+            || release.expected.name !== release.value.name
+            || characterOf(release.expected) || characterOf(release.value)
+            || !Array.isArray(release.value.members)
+            || release.value.members.some(member => safeName(String(member?.name ?? '')) === safeName(playerName))) {
+            throw new Error('Invalid clan membership release');
+        }
+        proofOps.push({ op: 'cas', key: release.key, expected: release.expected, value: release.value });
+    }
     const after = projectBalances(characterOf(intended));
     const movesCurrency = Object.keys(after).length > 0
         && balancesDiffer(projectBalances(characterOf(expected)), after);
 
     // Fast path: currency did not move, so the ledger cannot have become more
     // wrong. One compare-and-set, exactly as before this helper existed.
-    if (!movesCurrency) return proof
+    if (!movesCurrency) return proofOps.length
         ? await store.compareSetMany!([saveOp, ...proofOps])
         : await store.compareSet(saveKey, expected, intended, match);
 
     if (!store.compareSetMany || currencyLedgerAtomicDisabled()) {
-        if (proof) throw new Error('Atomic authority proofs require the currency ledger transaction');
+        if (proofOps.length) throw new Error('Atomic authority proofs require the currency ledger transaction');
         const committed = await store.compareSet(saveKey, expected, intended, match);
         if (committed && store.set) {
             await syncCurrencyLedger(playerName, intended, {

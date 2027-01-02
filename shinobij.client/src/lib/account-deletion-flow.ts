@@ -1,3 +1,4 @@
+import { capturePlayerSession } from "../authFetch";
 import { gameConfirm, gamePasswordPrompt } from "../components/GameAlert";
 import { refreshAccountStatus } from "./account-status";
 import { deleteServerAccount, DELETE_ACCOUNT_ERRORS } from "./account-deletion-client";
@@ -15,15 +16,17 @@ export async function requestAccountDeletion(
     accountName: string,
     alertPlayer: AlertPlayer = (message) => globalThis.alert(message),
 ): Promise<boolean> {
+    const current = capturePlayerSession();
     const confirmed = await gameConfirm(
         `Delete "${characterName}"? This permanently removes your character and all save data. This cannot be undone.`,
         { title: "Delete account permanently", confirmLabel: "Delete", danger: true },
     );
-    if (!confirmed) return false;
+    if (!confirmed || !current()) return false;
 
     // Refresh because a cached answer from another account must never choose
     // the credential path for a destructive action.
     const accountStatus = await refreshAccountStatus();
+    if (!current()) return false;
     if (!accountStatus || accountStatus.name !== accountKey(accountName)) {
         alertPlayer("Couldn't verify this account's sign-in method. Nothing was deleted. Check your connection and try again.");
         return false;
@@ -35,7 +38,7 @@ export async function requestAccountDeletion(
             `Enter your password to permanently delete "${accountName}" from the server.`,
             { title: "Confirm Deletion", confirmLabel: "Delete forever", danger: true },
         );
-        if (entered === null) return false;
+        if (!current() || entered === null) return false;
         password = entered.trim();
         if (!password) {
             alertPlayer("Password required to delete this account.");
@@ -46,6 +49,7 @@ export async function requestAccountDeletion(
     // Both records must be gone before App forgets the local session. A partial
     // failure stays retryable because the server operation is idempotent.
     const deletion = await deleteServerAccount(accountName, password);
+    if (!current()) return false;
     if ("reason" in deletion) {
         alertPlayer(DELETE_ACCOUNT_ERRORS[deletion.reason]);
         return false;

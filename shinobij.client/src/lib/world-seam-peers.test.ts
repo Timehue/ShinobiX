@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import type { PlayerRecord } from "../types/character";
-import { applySeamMove, dropSeamPeer, SEAM_POLL_LIVE_MS, SEAM_POLL_MIN_GAP_MS, SEAM_POLL_MS, seamStaleAfterMs, startSeamPoller, type SeamMove } from "./world-seam-peers";
+import { applySeamMove, dropSeamPeer, getLocalWorldPosition, setLocalWorldPosition, SEAM_POLL_LIVE_MS, SEAM_POLL_MIN_GAP_MS, SEAM_POLL_MS, seamStaleAfterMs, startSeamPoller, type SeamMove } from "./world-seam-peers";
 
 const at = (from: string): SeamMove["worldPosition"] => ({ layoutVersion: "v", from, to: from, progress: 0 });
 const record = (name: string, sequence: number, from = "a"): PlayerRecord => ({ name, level: 10, currentSector: 7, village: "", specialty: "Ninjutsu",
@@ -48,7 +48,9 @@ test("a border player who walks out of view is dropped at once, and nobody else 
 
 test("the peer layer drops an out-of-view push instead of moving the peer", () => {
     const source = readFileSync(new URL("../components/ContinuousWorldPeers.tsx", import.meta.url), "utf8");
-    assert.match(source, /if \(view === false\) \{ const kept = dropSeamPeer\(/);
+    assert.match(source, /applySeamMove\(nearbyNow.current, move, known.current, view !== false\)/);
+    const shown = [record("Kaya", 4)];
+    assert.deepEqual(applySeamMove(shown, move("Kaya", 5), new Map(), false).players, []);
 });
 
 /** A fake clock and timer queue for the poller. */
@@ -119,4 +121,95 @@ test("the peer layer uses the seam poller instead of a fixed 2 s timer", () => {
     const hook = readFileSync(new URL("./use-presence-socket.ts", import.meta.url), "utf8");
     assert.match(hook, /else publishSeamMove\(data\)/, "other sectors' world moves reach the seam channel");
     assert.match(hook, /setSeamSocketLive\(connected\)/);
+});
+
+test("a late exit cannot erase a newer return and an earlier step cannot undo a departure", () => {
+    const current = record("Kaya", 6);
+    const shown = [current, record("Ren", 1)];
+    const known = new Map([["kaya", current]]);
+    assert.equal(applySeamMove(shown, move("KAYA", 5), known, false).players, shown);
+    const left = applySeamMove(shown, move("Kaya", 7), known, false);
+    assert.deepEqual(left.players, [shown[1]]);
+    assert.equal(left.record?.movementSequence, 7);
+    known.set("kaya", left.record!);
+    assert.equal(applySeamMove(left.players, move("Kaya", 6), known).players, left.players);
+    assert.equal(applySeamMove(left.players, move("Kaya", 8), known).players[1].movementSequence, 8);
+});
+
+test("a poll cannot undo a step, arrival or departure made while waiting, but the next poll can reset a session", async t => {
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    let next!: () => void;
+    const shown: PlayerRecord[][] = [];
+    let n = 0;
+    setLocalWorldPosition(at("start"));
+    const poller = startSeamPoller({
+        request: async () => {
+            if (++n === 1) {
+                await waiting;
+                return { ok: true, worldPosition: at("old"), players: [
+                    record("Kaya", 2), record("Aki", 5), record("Nao", 7), record("Ren", 1),
+                ] };
+            }
+            return { ok: true, worldPosition: at("new"), players: [record("Kaya", 0)] };
+        },
+        onPlayers: players => shown.push(players), onExpire() {}, hidden: () => false,
+        setTimer: fn => { next = fn; }, clearTimer() {},
+    });
+    t.after(() => { poller.stop(); setLocalWorldPosition(null); });
+    setLocalWorldPosition(at("walk"));
+    poller.noteMove(move("KAYA", 3), record("Kaya", 3));
+    poller.noteMove(move("Aki", 6), null);
+    poller.noteMove(move("Rio", 3), record("Rio", 3));
+    poller.noteMove(move("Nao", 6), null);
+    release();
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(getLocalWorldPosition()?.from, "walk");
+    assert.deepEqual(Object.fromEntries(shown[0].map(p => [p.name, p.movementSequence])), { Kaya: 3, Nao: 7, Ren: 1, Rio: 3 });
+    next();
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.deepEqual(shown[1], [record("Kaya", 0)]);
+    assert.equal(getLocalWorldPosition()?.from, "new");
+    setLocalWorldPosition(null);
+    assert.equal(getLocalWorldPosition(), null);
+});
+
+test("a malformed nearby list cannot clear a good view or postpone expiry", async t => {
+    let expired = 0, accepted = 0, next!: () => void, now = 100_000, n = 0;
+    const poller = startSeamPoller({
+        request: async () => ++n === 1 ? { ok: true, players: [record("Ada", 1)] } : { ok: true, players: [null] as unknown as PlayerRecord[] },
+        onPlayers() { accepted++; }, onExpire() { expired++; }, hidden: () => false, live: () => false,
+        now: () => now, setTimer: fn => { next = fn; }, clearTimer() {},
+    });
+    t.after(() => poller.stop());
+    await new Promise<void>(resolve => setImmediate(resolve));
+    now += seamStaleAfterMs(false) + 1;
+    next();
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(accepted, 1);
+    assert.equal(expired, 1);
+});
+
+test("closing one character's map prevents a late response from moving the next player", async t => {
+    let finish!: () => void;
+    let signal!: AbortSignal;
+    let shown = 0, expired = 0;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const poller = startSeamPoller({
+        request: async active => {
+            signal = active;
+            await pending;
+            return { ok: true, worldPosition: at("old"), players: [record("Ren", 1)] };
+        },
+        onPlayers: () => { shown++; }, onExpire: () => { expired++; }, hidden: () => false,
+    });
+    poller.stop();
+    assert.equal(signal.aborted, true);
+    setLocalWorldPosition(at("next"));
+    t.after(() => setLocalWorldPosition(null));
+    finish();
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(getLocalWorldPosition()?.from, "next");
+    assert.equal(shown, 0);
+    assert.equal(expired, 0);
 });

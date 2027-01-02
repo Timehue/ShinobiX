@@ -26,18 +26,23 @@ test("both exits from the board go through the forfeiting leave", () => {
 
 test("a live showdown is confirmed, then forfeited straight to the server", () => {
     const leave = body("leaveShowdown");
-    assert.match(leave, /gameConfirm\("Leave the showdown\? Leaving forfeits it and counts as a loss\."\)/);
+    assert.match(leave, /gameConfirm\("Leave the showdown\? Leaving forfeits it and counts as a loss\.", \{ signal, danger: true \}\)/);
+    assert.match(leave, /if \(signal\.aborted\) return false;/);
+    assert.match(leave, /result\.ok && result\.session\?\.status === "complete"/);
+    assert.match(leave, /confirmLabel: "Leave anyway", cancelLabel: "Stay"/);
     // act() returns early while a Keeper replay holds busy, which would drop the forfeit.
-    assert.match(leave, /chronicleAiAction\(matchId, \{ action: "forfeit" \}\)/);
+    assert.match(leave, /chronicleAiAction\(matchId, \{ action: "forfeit" \}, character\.name\);\s*if \(signal\.aborted\) return false;/);
     const code = leave.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
     assert.doesNotMatch(code, /\bact\(/, "the forfeit must not ride on act()");
-    assert.match(leave, /syncResumableMatch\(null\)/, "a showdown that was left is not resumable");
+    assert.match(leave, /if \(result\.matchUnavailable \|\| \(result\.ok && result\.session\?\.status === "complete"\)\) syncResumableMatch\(null\);/,
+        "only a confirmed end or missing match can remove the way back to a showdown");
     assert.match(leave, /setScreenFightActive\("shinobiTiles", false\)/, "the menus open before the caller navigates");
 });
 
 test("starting over warns that an interrupted showdown will be forfeited", () => {
     const start = body("startFreshShowdown");
-    assert.match(start, /resumableMatchId && !\(await gameConfirm\("Start a new showdown\? Your interrupted showdown will be forfeited and count as a loss\."\)\)\) return;/);
+    assert.match(start, /if \(resumableMatchId\) \{/);
+    assert.match(start, /await gameConfirm\("Start a new showdown\? Your interrupted showdown will be forfeited and count as a loss\.", \{ signal, danger: true \}\)\) \|\| signal\.aborted\) return;/);
     assert.match(hall, /onClick=\{\(\) => void startFreshShowdown\(\)\}/, "the Start button asks first");
 });
 

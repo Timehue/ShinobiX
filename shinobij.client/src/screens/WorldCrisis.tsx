@@ -100,7 +100,7 @@ export function WorldCrisis({ character, creatorItems, savedBloodlines, setScree
         }
     }
 
-    if (chronicle === "80") return <WorldCrisis80 character={character} setScreen={setScreen} sharedImages={sharedImages} hostLoadout={hostLoadout} onVersionedCharacter={onVersionedCharacter} onRecordBattle={onRecordBattle} onSwitch={() => setChronicle("37")} />;
+    if (chronicle === "80") return <WorldCrisis80 key={character.name} character={character} setScreen={setScreen} sharedImages={sharedImages} hostLoadout={hostLoadout} onVersionedCharacter={onVersionedCharacter} onRecordBattle={onRecordBattle} onSwitch={() => setChronicle("37")} />;
 
     return (
         <section className={`world-crisis world-crisis--${crisis?.status ?? "loading"}`} aria-labelledby="world-crisis-title">

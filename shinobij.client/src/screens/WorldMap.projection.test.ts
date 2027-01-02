@@ -360,7 +360,7 @@ test("WorldMap charges a flee on the server and never lets Escape or the backdro
     // The robber streak's gang gauntlet belongs to the bandits (the server counts
     // only the daytime roll toward it): Fight on a night ninja, a rift creature,
     // a rival miner or Kagero is that one opponent.
-    assert.match(fight, /if \(!nemesis && w\.archetype === "bandit" && \(character\.robberStreak \?\? 0\) >= 5\)/u);
+    assert.match(fight, /if \(!nemesis && w\.archetype === "bandit" && banditAmbushReady\(character\.robberStreak\)\)/u);
     // Every exploration result path presents the ambush; only Fight starts it.
     assert.doesNotMatch(worldMapSource, /launchResolvedExploreBattle/u);
     assert.equal(worldMapSource.split("startExploreAmbushFight(").length - 1, 3, "declared once, used by Fight and the non-wild fallback");
@@ -471,7 +471,11 @@ test("WorldMap owns the wanderer portal, backdrop policy, actions, and projected
     assert.doesNotMatch(portal, /zIndex:\s*9999/u,
         "the scrim's own styling belongs in ModalDialogScrim, not inline here");
     assert.match(worldMapSource, /async function tradeWithWanderer[\s\S]*postWandererService/u);
-    assert.match(worldMapSource, /async function acceptEpic[\s\S]*fetch\("\/api\/sector\/questbook"/u);
+    const questService = readFileSync(new URL("../lib/questbook-service.ts", import.meta.url), "utf8");
+    assert.match(worldMapSource, /postQuestbook\(character, updateCharacter, onServerVersion, action, key\)/u);
+    assert.match(worldMapSource, /async function acceptEpic[\s\S]*submitEpic\("accept", questId\)/u);
+    assert.match(questService, /fetch\("\/api\/sector\/questbook"/u);
+    assert.doesNotMatch(worldMapSource, /fetch\("\/api\/sector\/questbook"/u);
 });
 
 test("sector details retain all secondary content while the HUD owns primary actions", () => {
@@ -518,8 +522,14 @@ test("WorldMap keeps live Village War admission checks around command-panel asyn
     );
     assertOrdered(raidController, [
         'mutationAvailability("villageWar")',
-        "await fetchSavedPlayerCharacter(guard.name)",
+        "await challengeVillageGuard",
+        "const canStart =",
         'mutationAvailability("villageWar")',
+        "if (!canStart()) return",
+        "await askVillageGuardPost",
+        "if (!canStart()) return",
+        'if (post.kind === "refused")',
+        'if (post.kind === "duel")',
         "await startPvpRaid",
         "await launchAiGuardRaid",
         "function handleSelectedSectorControlledRaid",
@@ -548,14 +558,18 @@ test("selected-sector scouting is read-only and never impersonates travel", () =
     assert.match(commandPanelSource, /disabled=\{!present \|\| !villageWarAdmissionOpen/u);
     assert.match(rowSource, /disabled=\{busy \|\| \(spectating \? player\.spectateDisabled : player\.actionDisabled\)\}/u);
     assert.match(rosterSource, /!sameSector\(currentSector, sector\)\) return \[\]/u);
-    assert.match(hudSource, /disabled=\{!present\} onClick=\{onHunt\}/u);
+    assert.match(hudSource, /disabled=\{!present \|\| !!props\.huntRequest\} aria-busy=\{!!props\.huntRequest\} onClick=\{onHunt\}/u);
 
     const keyboard = sliceBetween(worldMapSource, "// ── WASD / E keyboard controls", "// Clear the edge-crossing slide class");
     assertOrdered(keyboard, ["!sameSector(currentSector, selectedSector)", "const activeSector = selectedSector", "void exploreSector(activeSector)", "roadWalk.selectTile"], "remote scouting keyboard guard");
     const combatEnvironment = sliceBetween(worldMapSource, "function selectedSectorCombatEnvironment", "function focusSectorCombat");
     assert.match(combatEnvironment, /!sameSector\(currentSector, sector\)/u);
     assert.match(worldMapSource, /function handleExploreSelectedSector\(\)[\s\S]*sameSector\(currentSector, selectedSector\)[\s\S]*exploreSector\(selectedSector\)/u);
-    assert.match(worldMapSource, /async function handleClaimContract\(\)[\s\S]*!sameSector\(currentSector, selectedSector\)/u);
+    assertOrdered(worldMapSource, ["async function handleClaimContract()", "selectedSector !== contract.sector",
+        "!captureSectorAction(contract.sector)()) return;", "await claimSectorContract(character.name, contract.sector)"], "posted contract location guard");
+    assert.match(worldMapSource, /captureSectorAction \} = useWorldTravelPresentation\(character\.name,[\s\S]*?\{ sector: currentSector, traveling: isTraveling \}\)/u);
+    const travel = readFileSync(new URL("../lib/use-world-travel-presentation.ts", import.meta.url), "utf8");
+    assert.match(travel, /const captureSectorAction = useCallback\(\(sector: number\) => createSectorActionGuard\(\s*travelPresentation\.current, getWorldPosition, \(\) => travelRequestInFlight\.current, sector,/u);
 });
 
 test("the village Outskirts control uses authoritative travel", () => {

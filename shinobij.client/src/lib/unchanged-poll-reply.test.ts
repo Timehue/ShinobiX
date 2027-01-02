@@ -16,9 +16,11 @@ describe("unchanged poll replies do not re-render", () => {
 
     it("Clan Boss keeps the party state when only clocks and heartbeats moved", () => {
         const boss = read("../screens/ClanBoss.tsx");
-        const pattern = /\/\^\((serverNow\|lastSeenAt\|updatedAt)\)\$\//.exec(boss);
+        const partyApi = read("./clan-boss-api.ts");
+        assert.match(boss, /applyClanBossPoll\(current, next\)/);
+        const pattern = /\/\^\((serverNow\|lastSeenAt\|updatedAt)\)\$\//.exec(partyApi);
         assert.ok(pattern);
-        assert.match(boss, /shown\(current\) === shown\(next\) \? current : next/);
+        assert.match(partyApi, /shown\(current\) === shown\(next\) \? current : next/);
         assert.match(boss, /visiblePoll\(poll, 4_000\)/);
         const ignored = new RegExp(`^(${pattern[1]})$`);
         const shown = (reply: unknown) => JSON.stringify(reply, (key, value) => ignored.test(key) ? undefined : value);

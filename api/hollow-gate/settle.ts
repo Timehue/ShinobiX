@@ -65,7 +65,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const action = body.action === 'abandon' ? 'abandon' : body.action === 'extract' ? 'extract' : null;
         if (!playerName || !token) return res.status(400).json({ error: 'Missing playerName or token.' });
         if (!action) return res.status(400).json({ error: 'Invalid Hollow Gate end action.' });
-        const outcome = action === 'abandon' ? 'death' : 'extract';
+        const requested = action === 'abandon' ? 'death' : 'extract';
 
         const identity = await authedPlayerOrAdmin(req, playerName);
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });
@@ -75,7 +75,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const runKey = hollowGateRunKey(playerName, token);
         const tilesMarker = await captureHollowGateTilesMarker(playerName, token);
         return await withKvLock(runKey, async () => {
-        const run = await recoverHollowGatePendingOperation(kv, runKey, await kv.get<HollowGateRunToken>(runKey), playerName, token);
+        // A delayed forfeit and an extraction can cross. The first committed
+        // result owns the destination and clear credit, including repair after
+        // the save committed but the final run cleanup did not finish.
+        const settledKey = `hg-settled:${playerName}:${token}`;
+        const previous = await kv.get<{
+            outcome: 'death' | 'extract'; legacyQualifyingClear: boolean; settledAt: number;
+        }>(settledKey);
+        const outcome = previous?.outcome ?? requested;
+        const stored = await kv.get<HollowGateRunToken>(runKey);
+        const run = previous ? stored : await recoverHollowGatePendingOperation(kv, runKey, stored, playerName, token);
         // Graceful: a stale client (or SESSION_SECRET unset re-mint) just gets a
         // no-op — never a save-breaking error (token-first invariant).
         if (!run) {
@@ -91,25 +100,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({
                 ok: true,
                 reason: 'invalid-or-spent',
+                ...(previous ? { outcome, alreadyReported: true } : {}),
                 character: current?.character ?? null,
                 _saveVersion: Number(current?._saveVersion ?? 0),
             });
         }
         if (run.playerName.toLowerCase() !== playerName.toLowerCase()) return res.status(403).json({ error: 'Not your run.' });
-        if (outcome === 'extract' && !run.chosenAugmentId) {
+        // A retained board is useful for finishing a clear. Its position
+        // can predate the exit, and the player may have started another run.
+        const extracting = !previous && outcome === 'extract';
+        if (extracting && !run.chosenAugmentId) {
             return res.status(409).json({ error: 'Choose the sealed augment before extracting.' });
         }
 
-        if (run.activeEncounter && outcome !== 'death') {
+        if (extracting && run.activeEncounter) {
             return res.status(409).json({ error: 'Finish the active Hollow Gate encounter before leaving.' });
         }
-        if (run.pendingAmbush && outcome !== 'death') {
+        if (extracting && run.pendingAmbush) {
             return res.status(409).json({ error: 'Resolve the sealed ambush before leaving.', pendingAmbush: run.pendingAmbush });
         }
         // Emergency forfeits must remain available even if a combat renderer or
         // resume pointer is broken. A death settlement receives no combat reward,
         // closes the active binding, and then applies the normal run-loss rules.
-        if (run.activeEncounter && outcome === 'death') {
+        if (!previous && run.activeEncounter && outcome === 'death') {
             const abandonedRunId = run.activeEncounter.runId;
             const bindingKey = hollowGateCombatBindingKey(abandonedRunId);
             await withKvLock(bindingKey, async () => {
@@ -168,11 +181,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // below it) waives the exit tile. A deep run that walked past a beaten
         // boss is back on an ordinary floor and walks to the exit again.
         const floorBossResolved = resolvedIds.some((entry) => Number(/^(\d+):boss:/.exec(entry)?.[1]) >= settledFloor);
-        if (outcome === 'extract' && run.chosenAugmentId === 'berserkers-gamble' && !bossResolved) {
+        if (extracting && run.chosenAugmentId === 'berserkers-gamble' && !bossResolved) {
             return res.status(409).json({ error: "Berserker's Gamble seals retreat until the final guardian falls." });
         }
 
-        if (outcome === 'extract' && !floorBossResolved) {
+        if (extracting && !floorBossResolved) {
             const position = run.position;
             const manifest = run.floorManifests?.[String(settledFloor)];
             const nodeId = hollowGatePositionNodeId(manifest, position);
@@ -182,10 +195,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         const runAgeMs = Date.now() - Number(run.mintedAt ?? 0);
-        if (outcome === 'extract' && runAgeMs < 3 * 60 * 1000 && !floorBossResolved) {
+        if (extracting && runAgeMs < 3 * 60 * 1000 && !floorBossResolved) {
             return res.status(409).json({ error: 'The run is too new to extract.' });
         }
 
+        const settledAt = previous?.settledAt ?? Date.now();
+        const legacyQualifyingClear = previous?.legacyQualifyingClear
+            ?? (outcome === 'extract' && (runAgeMs >= 3 * 60 * 1000 || bossResolved));
         const ledger = normalizeHollowGateLedger(run);
 
         const credited = {} as Record<string, number>;
@@ -200,7 +216,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const redeemedRuns = Array.isArray(c.redeemedHollowGateRuns)
                 ? (c.redeemedHollowGateRuns as unknown[]).filter((entry): entry is string => typeof entry === 'string')
                 : [];
-            if (redeemedRuns.includes(token)) {
+            if (previous || redeemedRuns.includes(token)) {
                 return { ok: true as const, alreadyReported: true as const, character: c, _saveVersion: Number(fresh._saveVersion ?? 0) };
             }
             const activeToken = c.hollowGateRun && typeof c.hollowGateRun === 'object'
@@ -251,7 +267,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             next = recordEraCampaignEvidence(next, { kind: 'gate', receiptId: `gate:${token}`, at: Date.now(), startedAt: run.mintedAt,
                 depth: run.floorDepth, floor: run.currentFloor ?? 1, bossResolved, extracted: outcome === 'extract' });
             fragmentsClampedTo = itemStackCount(next.itemStacks, HG_HIGH_VALUE_ITEM_ID);
-            const updated = await writeVersionedPlayerSaveWithStore(kv, saveKey, fresh, next, {}, { hollowGateCurrencySource: 'run' });
+            const updated = await writeVersionedPlayerSaveWithStore(kv, saveKey, fresh, next, {}, {
+                hollowGateCurrencySource: 'run',
+                atomicProof: {
+                    key: settledKey, expected: null, ex: 24 * 60 * 60,
+                    value: { outcome, legacyQualifyingClear, settledAt },
+                },
+            });
             return {
                 ok: true as const,
                 alreadyReported: false as const,
@@ -270,8 +292,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // temporarily unavailable we leave the run record in place and return
         // a retryable response — the next call enters alreadyReported and
         // repairs the missing proof without paying currency twice.
-        const legacyQualifyingClear = outcome === 'extract'
-            && (runAgeMs >= 3 * 60 * 1000 || bossResolved);
         if (legacyQualifyingClear) {
             const legacyBootstrapCharacter = bossResolved
                 ? {
@@ -307,14 +327,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Clan objective bars: the same qualifying extraction Legacy counts, once
         // per dive (the token dedupes a replayed settle). A death counts nothing.
         const clanObjectiveCredit = legacyQualifyingClear
-            ? await creditClanObjective({ player: playerName, activity: 'hollowGateDive', eventId: `hollow-gate:${token}` })
+            ? await creditClanObjective({ player: playerName, activity: 'hollowGateDive', eventId: `hollow-gate:${token}`, replaySettledAt: previous?.settledAt })
             : null;
         const creditField = clanObjectiveCredit ? { clanObjectiveCredit } : {};
-        await kv.set(`hg-settled:${playerName}:${token}`, {
-            outcome,
-            legacyQualifyingClear,
-            settledAt: Date.now(),
-        }, { ex: 24 * 60 * 60 }).catch(() => undefined);
         await kv.del(runKey).catch(() => undefined);
         await retireHollowGatePresenceByRunKey(kv, runKey);
         // The run is over, so no rift card screen can still need its marker
@@ -326,7 +341,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 playerName,
                 source: outcome,
             });
-            return res.status(200).json({ ok: true, alreadyReported: true, character: result.character, _saveVersion: result._saveVersion, ...creditField });
+            return res.status(200).json({ ok: true, outcome, alreadyReported: true, character: result.character, _saveVersion: result._saveVersion, ...creditField });
         }
         // Economy telemetry (I-19): one txn per currency the run kept, at its
         // end: the loot the run credited less the clawback. Not `credited`,

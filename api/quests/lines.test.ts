@@ -240,9 +240,23 @@ describe('quest lines route', () => {
             for (const [i, step] of job.steps.entries()) {
                 onlineStore.remove(player);
                 stand(player, step.sector, step.tile);
-                if (step.alternative) assert.equal((await work(i, 'inspect')).statusCode, 409);
-                assert.deepEqual((await work(i)).body?.coastWork, { [job.id]: i + 1 });
-                assert.deepEqual((await work(i)).body?.coastWork, { [job.id]: i + 1 });
+                if (step.alternative) {
+                    const before = await kv.get('save:' + player);
+                    for (const wrong of ['inspect', 'work', step.alternative]) {
+                        const refused = await work(i, wrong);
+                        assert.equal(refused.statusCode, 409);
+                        assert.equal(refused.body?.error, step.hint);
+                    }
+                    assert.deepEqual(await kv.get('save:' + player), before);
+                }
+                const advanced = await work(i, step.action);
+                assert.deepEqual(advanced.body?.coastWork, { [job.id]: i + 1 });
+                assert.equal((advanced.body?.character as { name: string })?.name, player);
+                assert.ok(Number(advanced.body?._saveVersion) > 0);
+                const repeat = await work(i, step.action);
+                assert.deepEqual(repeat.body?.coastWork, { [job.id]: i + 1 });
+                assert.equal(repeat.body?.character, undefined);
+                assert.equal((await kv.get<Record<string, unknown>>('save:' + player))?._saveVersion, advanced.body?._saveVersion);
             }
             assert.deepEqual((await call(player, { action: 'list' })).body?.coastWork, { [job.id]: job.steps.length });
         }
@@ -329,6 +343,49 @@ describe('quest lines route', () => {
         assert.deepEqual([told.body?.character, told.body?._saveVersion], [undefined, undefined]);
         assert.equal((await kv.get<Record<string, unknown>>(`save:${player}`))?._saveVersion, version);
         assert.equal((await call(player, { action: 'recall', questId: 'no-such-quest' })).statusCode, 400);
+    });
+
+    it('repeating the report step cannot hand in supplies on the following step', async () => {
+        const player = `${PREFIX}retry`, itemStacks = [{ itemId: 'gather-binding-fiber', count: 3 }];
+        await seed(player, { itemStacks });
+        stand(player, 2, 100);
+        const questId = 'errand';
+        assert.equal((await call(player, { action: 'accept', questId })).body?.ok, true);
+        const report = { action: 'advance', questId, expectedStage: 0 };
+        assert.equal((await call(player, report)).body?.advanced, true);
+        const afterReport = await kv.get<{ character: { itemStacks: typeof itemStacks } }>('save:' + player);
+        for (const attempt of [report, { ...report, expectedStage: '1' }, { ...report, action: 'abandon' },
+            { ...report, expectedStage: 1, expectedAt: 10 }]) {
+            const duplicate = await call(player, attempt);
+            assert.equal(duplicate.body?.ok, false);
+            assert.equal(duplicate.body?.reason, 'stage-changed');
+            assert.deepEqual(await kv.get('save:' + player), afterReport);
+        }
+        const listed = await call(player, { action: 'list' });
+        const line = (listed.body?.lines as Array<{ stage: { index: number; at: number } }>)[0]!;
+        assert.equal(line.stage.index, 1);
+        assert.ok(line.stage.at > 0);
+        const delivery = { action: 'advance', questId, expectedStage: line.stage.index, expectedAt: line.stage.at };
+        assert.equal((await call(player, delivery)).body?.advanced, true);
+        assert.equal((await call(player, delivery)).body?.reason, 'stage-changed');
+        assert.deepEqual((await kv.get<typeof afterReport>('save:' + player))?.character.itemStacks,
+            [{ itemId: 'gather-binding-fiber', count: 1 }]);
+    });
+
+    it('a stale direction cannot move a restarted quest at the same stage', async t => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+        const player = `${PREFIX}restart`, questId = 'errand';
+        await seed(player);
+        stand(player, 2, 100);
+        assert.equal((await call(player, { action: 'accept', questId })).body?.ok, true);
+        const expectedAt = Date.now();
+        const drop = { action: 'abandon', questId, expectedStage: 0, expectedAt };
+        assert.equal((await call(player, drop)).body?.ok, true);
+        t.mock.timers.setTime(expectedAt + 1000);
+        assert.equal((await call(player, { action: 'accept', questId })).body?.ok, true);
+        assert.equal((await call(player, drop)).body?.reason, 'stage-changed');
+        assert.equal((await call(player, { ...drop, action: 'advance' })).body?.reason, 'stage-changed');
+        assert.equal((await call(player, { ...drop, expectedAt: Date.now(), action: 'advance' })).body?.advanced, true);
     });
 
     it('lets a quest with nothing spent be abandoned and taken again', async () => {

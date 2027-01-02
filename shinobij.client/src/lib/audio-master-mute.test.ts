@@ -5,6 +5,7 @@ import {
     getAudioVolume,
     BATTLE_MUSIC_TRACKS,
     setAudioVolume,
+    setBattleMusicIntensity,
     setAudioMuted,
     startBattleMusic,
     stopBattleMusic,
@@ -225,4 +226,77 @@ test('master volume scales live battle and story music and keeps mute independen
     stopVnScore(0);
     setAudioMuted(true);
     stopBattleMusic();
+});
+
+test("a battle entered on mute waits for sound and only resumes while still open", () => {
+    setAudioMuted(true);
+    try {
+        const plays = MockAudio.instances[0]?.playCount ?? 0;
+        const track = MockAudio.instances[0]?.src ?? "";
+        startBattleMusic("hollow-gate");
+        assert.equal(MockAudio.instances[0]?.src ?? "", track);
+        assert.equal(MockAudio.instances[0]?.playCount ?? 0, plays);
+        setAudioMuted(false);
+        const battle = MockAudio.instances[0];
+        assert.ok(battle);
+        assert.equal(battle.playCount, plays + 1);
+        assert.equal(battle.loop, true);
+        setAudioMuted(true);
+        stopBattleMusic();
+        startBattleMusic("standard");
+        stopBattleMusic();
+        setAudioMuted(false);
+        assert.equal(battle.playCount, plays + 1, "leaving while muted discards the pending score");
+    } finally {
+        setAudioMuted(true);
+        stopBattleMusic();
+    }
+});
+
+test("a new duel starts calmly even after a previous fight reached its climax", () => {
+    setAudioMuted(false);
+    try {
+        startBattleMusic("showdown");
+        const battle = MockAudio.instances[0];
+        const opening = battle.playbackRate;
+        setBattleMusicIntensity("climax");
+        assert.ok(battle.playbackRate > opening);
+        stopBattleMusic();
+        startBattleMusic("showdown");
+        assert.equal(battle.playbackRate, opening);
+    } finally {
+        setAudioMuted(true);
+        stopBattleMusic();
+    }
+});
+
+test("a storage write failure cannot override mute or volume for this session", () => {
+    const preferences = localStorage;
+    setAudioMuted(false);
+    setAudioVolume(1);
+    Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: {
+            getItem: (key: string) => preferences.getItem(key),
+            setItem: () => { throw new Error("storage full"); },
+        },
+    });
+    try {
+        startBattleMusic();
+        setAudioMuted(true);
+        assert.equal(isAudioMuted(), true);
+        assert.equal(MockAudio.instances[0].muted, true);
+        setAudioVolume(0.2);
+        assert.equal(getAudioVolume(), 0.2);
+        assert.equal(isAudioMuted(), true);
+    } finally {
+        Object.defineProperty(globalThis, "localStorage", { configurable: true, value: preferences });
+        setAudioMuted(false);
+        setAudioVolume(0.6);
+        assert.equal(isAudioMuted(), false);
+        assert.equal(getAudioVolume(), 0.6);
+        setAudioMuted(true);
+        stopBattleMusic();
+        setAudioVolume(1);
+    }
 });

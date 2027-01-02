@@ -8,7 +8,9 @@ import { withKvLock } from '../_lock.js';
 import { computeMapControlReward } from '../_map-control-reward.js';
 import { carriedRegenCursor, settleIdleRecovery, writeVersionedPlayerSave } from '../save/_mutate-player-save.js';
 import { MERIT_MAP_CONTROL, meritNum } from './_village-merit.js';
-import { creditVillageContribution } from './_contribution-points.js';
+import { creditVillageContribution, villageStateKey, withContributionPoints } from './_contribution-points.js';
+import { currencyLedgerAtomicDisabled } from '../save/_commit-player-save.js';
+import { invalidateProcCache } from '../_proc-cache.js';
 import { heldSectorsForVillage } from '../_war-held-sectors.js';
 import { assessVillageTax } from '../_war-tax-apply.js';
 import { villageTaxEcho } from './_village-tax-echo.js';
@@ -97,6 +99,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // the stray stamps a released clan capture leaves on non-war sectors
         // (2026-10 rebalance, I-10). Read outside the save lock — territories
         // are not part of the player save. A failed scan is not a count.
+        const date = utcDate();
+        const reset = 'The daily reset passed. Check today’s Town Hall before claiming.';
+        if (body.claimDate !== undefined && body.claimDate !== date) return res.status(409).json({ error: reset });
         let sectors: number;
         try {
             sectors = await heldSectorsForVillage(village);
@@ -105,21 +110,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(503).json({ error: 'Could not read territory. Please retry.' });
         }
 
-        if (sectors <= 0) {
-            // Mirrors the client guard ("Your village does not control any sectors
-            // yet."). No marker placed, so the player can claim once they own one.
-            return res.status(400).json({ error: 'Your village does not control any sectors yet.' });
-        }
-
-        // The occupation tax, assessed by the server on a path every member
-        // takes daily (2026-10 rebalance, I-11): it used to run only when the
-        // client called /api/village/tax, so a modded client was never taxed.
-        // Before the save lock (the tax takes its own village-row and save
-        // locks) and after every refusal above, so a refusal never follows the
-        // tax's day stamp. Idempotent per day; never throws.
-        const villageTax = await assessVillageTax(playerName);
-
-        const date = utcDate();
+        if (utcDate() !== date) return res.status(409).json({ error: reset });
+        // A retry after losing the last sector may still read a paid claim.
+        // Do not trigger a tax for a village with no sectors to collect.
+        const tax = sectors > 0 ? villageTaxEcho(await assessVillageTax(playerName)) : {};
         const marker = `map-control-personal:${playerName.toLowerCase()}:${date}`;
 
         // ── Credit the player's OWN map-control reward under lock:save:<name> (the
@@ -132,18 +126,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // reported an error, and the retry finds the stamp either way.
         // isVanguard is read from the locked save so honorSeals are credited
         // correctly.
-        let result: { alreadyClaimed: boolean; granted: ReturnType<typeof computeMapControlReward>; balances: { ryo: number; honorSeals: number; boneCharms: number; fateShards: number }; saveVersion: number };
+        const villageKey = villageStateKey(village);
+        const paired = !!kv.compareSetMany && !currencyLedgerAtomicDisabled();
+        let result: { villageMerit: number; alreadyClaimed: boolean; granted: ReturnType<typeof computeMapControlReward>; balances: { ryo: number; honorSeals: number; boneCharms: number; fateShards: number }; saveVersion: number };
         try {
-            const out = await withKvLock(`save:${playerName}`, async () => {
+            const pay = () => withKvLock(`save:${playerName}`, async () => {
                 const rec = await kv.get<Record<string, unknown>>(`save:${playerName}`);
                 const char = (rec?.character ?? null) as Record<string, unknown> | null;
                 if (!rec || !char) return { error: 'no-save' as const };
+                if (!identity.admin && String(char.village ?? '').trim() !== village)
+                    return { error: 'moved' as const };
+                if (utcDate() !== date) return { error: 'reset' as const };
                 const isVanguard = char.profession === 'vanguard';
                 const granted = computeMapControlReward(sectors, isVanguard);
                 // The marker still counts: a claim made by the previous build
                 // on the day this one deploys left only the marker behind.
                 if (String(char.claimedMapControlDate ?? '') === date || await kv.get(marker)) {
                     return {
+                        villageMerit: meritNum(char.villageMerit),
                         alreadyClaimed: true,
                         granted: { ryo: 0, honorSeals: 0, boneCharms: 0, fateShards: 0 },
                         balances: { ryo: num(char.ryo), honorSeals: num(char.honorSeals), boneCharms: num(char.boneCharms), fateShards: num(char.fateShards) },
@@ -152,6 +152,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 // The idle recovery earned since the last save settles into
                 // this write and the cursor carries, as mutatePlayerSave does.
+                if (sectors <= 0) return { error: 'empty' as const };
+                // A display counter should never create a village on its own.
+                const state = paired ? await kv.get<Record<string, unknown>>(villageKey) : null;
                 const recovery = await settleIdleRecovery(kv, playerName, rec);
                 const nextChar = {
                     ...recovery.character,
@@ -164,30 +167,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     villageMerit: meritNum(char.villageMerit) + MERIT_MAP_CONTROL,
                     claimedMapControlDate: date,
                 };
+                if (utcDate() !== date) return { error: 'reset' as const };
                 const written = await writeVersionedPlayerSave(`save:${playerName}`, rec, nextChar, {}, {
+                    ...(state ? { atomicProof: { key: villageKey, expected: state, value: withContributionPoints(state, sectors) } } : {}),
                     regenAt: carriedRegenCursor(recovery.character, nextChar, recovery.regen),
                 });
                 // Best-effort, for a previous build still answering during a
                 // deploy, which only knows the marker.
                 await kv.set(marker, { ts: Date.now() }, { nx: true, ex: CLAIM_MARKER_TTL_SEC }).catch(() => undefined);
                 return {
+                    villageMerit: nextChar.villageMerit,
                     alreadyClaimed: false,
                     granted,
                     balances: { ryo: num(nextChar.ryo), honorSeals: num(nextChar.honorSeals), boneCharms: num(nextChar.boneCharms), fateShards: num(nextChar.fateShards) },
                     saveVersion: written._saveVersion,
                 };
             }, { failClosed: true });
-            if ('error' in out) return res.status(404).json({ error: 'Your save was not found.' });
+            // Match the village-before-save lock order used for donations.
+            const out = paired ? await withKvLock(villageKey, pay, { failClosed: true }) : await pay();
+            if ('error' in out) {
+                if (out.error === 'empty') return res.status(400).json({ error: 'Your village does not control any sectors yet.' });
+                if (out.error === 'no-save') return res.status(404).json({ error: 'Your save was not found.' });
+                return res.status(409).json({ error: out.error === 'reset' ? reset : 'Your village changed. Reopen the Town Hall.', ...tax });
+            }
             result = out;
         } catch (e) {
             console.error('[village/claim-map-control] credit failed', e);
-            return res.status(503).json({ error: 'Could not credit your map control reward. Please retry.', ...villageTaxEcho(villageTax) });
+            return res.status(503).json({ error: 'Could not credit your map control reward. Please retry.', ...tax });
         }
 
         if (!result.alreadyClaimed) {
             // One village contribution point per held sector, once per member
             // per day (the day stamp above). Best effort: the reward has landed.
-            await creditVillageContribution(village, sectors);
+            if (paired) invalidateProcCache('game-state:frame');
+            else await creditVillageContribution(village, sectors);
             // Economy telemetry (framework I-19): map control is a daily war faucet.
             for (const currency of ['ryo', 'honorSeals', 'boneCharms', 'fateShards'] as const) {
                 const delta = Number(result.granted[currency]) || 0;
@@ -203,7 +216,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }, { ex: 30 * 24 * 60 * 60 }).catch(() => undefined);
         }
 
-        return res.status(200).json({ ok: true, sectors, alreadyClaimed: result.alreadyClaimed, granted: result.granted, balances: result.balances, _saveVersion: result.saveVersion, ...villageTaxEcho(villageTax) });
+        return res.status(200).json({ ok: true, playerName, village, claimDate: date, villageMerit: result.villageMerit, sectors, alreadyClaimed: result.alreadyClaimed, granted: result.granted, balances: result.balances, _saveVersion: result.saveVersion, ...tax });
     } catch (err) {
         console.error('[village/claim-map-control]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

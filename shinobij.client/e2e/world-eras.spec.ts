@@ -204,3 +204,120 @@ test('choose a route, follow objectives, and seal a permanent chapter on desktop
     expect(errors).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('recorded.png'), fullPage: true });
 });
+
+test('weekly boss ranks follow the reward cutoff and exclude unranked damage', async ({ page }) => {
+    const damageByPlayer = { admin: 9000, idle: 0, Eraqa: 500,
+        ...Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['Player' + (i + 2), 400 - i])) };
+    const boss = { weekKey: 'test-week', bossName: 'Summit Guardian', aiId: 'summit', damageByPlayer,
+        startedAt: Date.now() - 48 * 3600000, hpMax: null, hpRemaining: null };
+    await page.route('**/api/**', route => {
+        const url = new URL(route.request().url());
+        let json: unknown = {};
+        if (url.pathname === '/api/player/capabilities') json = { ok: true, capabilities: Object.fromEntries(
+            PUBLIC_CAPABILITY_IDS.map(id => [id, { state: 'available', reason: 'available' }])) };
+        if (url.pathname === '/api/eras') json = { eras: [] };
+        if (url.pathname === '/api/eras/journey') json = { chapters: [] };
+        if (url.pathname === '/api/weekly-boss') json = { boss };
+        return route.fulfill({ json });
+    });
+    await page.goto('/e2e/fixtures/world-eras.html?hall=1');
+    await page.getByRole('button', { name: 'Weekly Boss', exact: true }).click();
+    const board = page.locator('.hol-board');
+    const ranks = board.locator('.hol-row');
+    await expect(ranks).toHaveCount(25);
+    await expect(ranks.first()).toContainText('MVP');
+    await expect(ranks.first()).toContainText('500');
+    await expect(ranks.first()).toHaveClass(/hol-row-me/);
+    await expect(ranks.nth(9)).toContainText('core');
+    await expect(ranks.nth(10)).not.toContainText('core');
+    await expect(ranks.last()).toContainText('Player25');
+    await expect(board).toContainText('Staff damage');
+    await expect(board).toContainText('9,000');
+    await expect(board).toContainText('to despawn');
+    await expect(board).not.toContainText('idle');
+    await expect(board).not.toContainText('Player26');
+});
+
+test('Hall rankings keep the last complete table and clear each warning on recovery', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    let stage = 'initial';
+    await page.route('**/api/**', route => {
+        const path = new URL(route.request().url()).pathname;
+        let json: unknown = {};
+        if (path === '/api/player/capabilities') json = { ok: true, capabilities: Object.fromEntries(
+            PUBLIC_CAPABILITY_IDS.map(id => [id, { state: 'available', reason: 'available' }])) };
+        if (path === '/api/eras') json = { eras: [] };
+        if (path === '/api/eras/journey') json = { chapters: [] };
+        if (path === '/api/ranked-season') json = stage === 'season outage' ? { current: null, lastSeason: {} } : {
+            current: { id: stage === 'recovered' ? 5 : 4, startedAt: Date.now() - 60000, endsAt: Date.now() + 3600000 }, lastSeason: null,
+        };
+        if (path === '/api/pet-ladder') json = stage === 'ladder outage' ? { ladder: [{}] } :
+            { ladder: [{ rank: 1, name: 'Brook', record: { wins: stage === 'recovered' ? 8 : 7, losses: 3 } }] };
+        return route.fulfill({ json });
+    });
+    await page.goto('/e2e/fixtures/world-eras.html?hall=1');
+    const ranked = page.getByRole('button', { name: 'Ranked', exact: true });
+    const kills = page.getByRole('button', { name: 'PvP kills', exact: true });
+    const board = page.locator('.hol-board');
+    const warning = board.getByRole('alert');
+    await ranked.click();
+    await expect(board).toContainText('7W 3L');
+    await expect(board).toContainText('Ranked Season 4');
+    stage = 'ladder outage';
+    await kills.click();
+    await ranked.click();
+    await expect(warning).toContainText('pet ladders');
+    await expect(board).toContainText('7W 3L');
+    stage = 'season outage';
+    await warning.getByRole('button', { name: 'Retry' }).click();
+    await expect(warning).toContainText('season details');
+    await expect(board).toContainText('Ranked Season 4');
+    stage = 'recovered';
+    await kills.click();
+    await ranked.click();
+    await expect(board).toContainText('8W 3L');
+    await expect(board).toContainText('Ranked Season 5');
+    await expect(warning).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+
+test('a Gauntlet outage keeps the confirmed score until the server confirms a new week', async ({ page }) => {
+    let stage = 'confirmed';
+    await page.route('**/api/**', route => {
+        const path = new URL(route.request().url()).pathname;
+        if (path === '/api/player/capabilities') return route.fulfill({ json: { ok: true,
+            capabilities: Object.fromEntries(PUBLIC_CAPABILITY_IDS.map(id => [id, { state: 'available', reason: 'available' }])) } });
+        if (path === '/api/pet/gauntlet') {
+            if (stage === 'offline') return route.fulfill({ status: 503, json: {} });
+            if (stage === 'empty') return route.fulfill({ json: { weekKey: 'w49', total: 0, leaderboard: [] } });
+            return route.fulfill({ json: { weekKey: 'w48', total: 1, leaderboard: stage === 'partial' ? []
+                : [{ rank: 1, name: 'Aster', roundsCleared: 7, heartsLeft: 1, score: 7100 }] } });
+        }
+        return route.fulfill({ json: { eras: [], entries: [], chapters: [] } });
+    });
+    await page.goto('/e2e/fixtures/world-eras.html?hall=1');
+    const board = page.locator('.hol-board');
+    const open = page.getByRole('button', { name: 'Gauntlet', exact: true });
+    const warning = board.getByRole('alert');
+    await open.click();
+    await expect(board).toContainText('7/10 rounds');
+    stage = 'offline';
+    await page.getByRole('button', { name: 'PvP kills', exact: true }).click();
+    await open.click();
+    await expect(warning).toContainText('gauntlet leaderboard');
+    await expect(board).toContainText('Aster');
+    await expect(board).not.toContainText('No runs submitted');
+    stage = 'partial';
+    const partial = page.waitForResponse(response => response.url().includes('/api/pet/gauntlet?'));
+    await warning.getByRole('button', { name: 'Retry' }).click();
+    await partial;
+    await expect(warning).toBeVisible();
+    await expect(board).toContainText('7/10 rounds');
+    stage = 'empty';
+    await warning.getByRole('button', { name: 'Retry' }).click();
+    await expect(board).toContainText('No runs submitted yet this week.');
+    await expect(board).toContainText('w49');
+    await expect(board).not.toContainText('Aster');
+    await expect(warning).toHaveCount(0);
+});

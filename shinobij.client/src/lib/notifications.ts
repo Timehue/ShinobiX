@@ -16,8 +16,10 @@ import {
     activeVillageWarsFor,
     loadAllSectorTerritories,
     loadArenaTournament,
+    loadTournamentSchedule,
     territoryBreachMinsLeft,
 } from "./world-state";
+import { tournamentPhase } from "../../../shared/tournaments";
 import { towerFightRunKey, towerRunStatus } from "./screen-guards";
 import {
     buildNotifications,
@@ -77,12 +79,12 @@ export function computeNotifications(ctx: NotifContext): GameNotification[] {
         }
     }
 
-    // Tournament — a live (or imminent) arena tournament.
-    let tournament: { name: string } | null = null;
+    // Older servers send only the original Arena summary.
+    const schedule = loadTournamentSchedule();
     const t = loadArenaTournament();
-    if (t && t.endsAt > now) {
-        tournament = { name: t.name ?? "" };
-    }
+    const phase = schedule && tournamentPhase(schedule, now);
+    const tournament = phase === "signup" || phase === "live" ? { name: "", signup: phase === "signup" }
+        : !schedule && t && !t.endedAt && !t.winnerName && t.endsAt > now ? { name: t.name ?? "" } : null;
 
     const battle = liveFightScreen(ctx.screen, ctx.savedRun ?? null, towerFightRunKey());
     const towerNotice = towerNoticeForScreen(ctx.screen, battle, towerRunStatus());

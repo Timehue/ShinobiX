@@ -12,6 +12,11 @@ import {
 const appSource = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
 const arenaSource = readFileSync(new URL("../screens/PetArena.tsx", import.meta.url), "utf8");
 
+test("an ordinary pet duel never reports a result for a saved clan challenge", () => {
+    assert.doesNotMatch(appSource + arenaSource, /onClanWarBattleEnd|\/api\/clan\/war\/report/);
+    assert.match(arenaSource, /battleSeal\.reportKey/);
+});
+
 test("Pet Arena keeps its lobby Back action separate from a battle-result dismissal", () => {
     assert.match(arenaSource, /className="pet-arena-return"[\s\S]{0,150}onClick=\{leavePetArena\}/);
     assert.match(arenaSource, /const leavePetArena = \(\) => \{\s*if \(canLeaveCurrentPetBattle\(\)\) setScreen\(returnScreen\)/);
@@ -112,7 +117,8 @@ test("Pet Arena's App boundary reports foreign and stale responses separately", 
     assert.match(appSource, /onVersionedCharacter=\{\(next, version, origin\) => saveConflictAccountKey\(next\.name\) === saveConflictAccountKey\(origin\)/);
     assert.match(appSource, /commitVersionedCharacter\(next, version\) \? "accepted" : "stale"\) : "foreign"/);
     assert.match(arenaSource, /if \(decision === "foreign"\)[\s\S]*return false;/);
-    assert.match(arenaSource, /if \(decision === "stale"\)[\s\S]*clearSpentConsumables/);
+    assert.match(arenaSource, /if \(decision === "stale"\) return true;\s*if \(!onVersionedCharacter\) updateCharacter/);
+    assert.doesNotMatch(arenaSource, /clearSpentConsumables|clearPetBattleConsumables/);
 });
 
 test("every authoritative Pet Arena result exposes an idempotent retry receipt", () => {
@@ -227,8 +233,10 @@ test("rewarded Warfronts render and settle only the server-minted seed", () => {
     assert.match(arenaSource, /if \(!r\.ok\)[\s\S]*payload\?\.error[\s\S]*Retry-After[\s\S]*warfrontSetupErrorRef\.current/);
     assert.match(arenaSource, /Retry to recover any existing battle seal safely/);
     assert.match(arenaSource, /resumeOnly: true/);
-    assert.match(arenaSource, /if \(response\.status === 204\) return null;[\s\S]*if \(!response\.ok\)/,
-        "a no-Warfront recovery response must stop before error handling or JSON parsing");
+    const emptyResume = arenaSource.match(/if \(response\.status === 204\) \{([^{}]*)\}\s*if \(!response\.ok\)/)?.[1] ?? "";
+    assert.match(emptyResume, /if \(requestedSpar\.current && playerAuthorityIsActive\(scope\)\) sendDirectPetChallenge\(requestedSpar\.current\);\s*return null;\s*$/,
+        "only the current viewer's invitation can open the picker after the server confirms no active seal");
+    assert.doesNotMatch(emptyResume, /response\.json|mintWarfrontToken|startArenaMatch|fetch\(/);
     assert.match(arenaSource, /warfrontResumeProbeScopeRef[\s\S]*void resumeOwnedWarfront\(scope\)/);
     assert.match(arenaSource, />Warfront needs attention</);
 
@@ -284,7 +292,11 @@ test("a paced Warfront kickoff waits on its button, keeps its sealed band, and r
     const purgeEnd = arenaSource.indexOf("}, [character.name]);", purgeStart);
     assert.ok(purgeStart >= 0 && purgeEnd > purgeStart);
     const purge = arenaSource.slice(purgeStart, purgeEnd);
-    assert.match(purge, /setWarfrontSetupPending\(false\);/);
+    assert.match(arenaSource, /const needsWarfrontCheck = !pendingPetBattleOpponent && !pendingArenaMatch && !pendingArenaResponse;/);
+    assert.match(arenaSource, /\[warfrontSetupPending, setWarfrontSetupPending\] = useState\(needsWarfrontCheck\)/);
+    assert.match(purge, /setWarfrontSetupPending\(needsWarfrontCheck\);/);
+    assert.match(purge, /warfrontSetupInFlightRef\.current = null/);
+    assert.match(purge, /resetPetSettlement\(\)/);
     assert.match(purge, /setWarfrontPaceSeconds\(null\);/);
     // The waiting kickoff already carries its four pets, so the grid may not
     // show a different band while it waits.

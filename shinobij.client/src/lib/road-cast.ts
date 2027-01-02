@@ -45,14 +45,33 @@ import {
     wandererHash32,
     type Wanderer,
 } from "./wanderers";
+import type { BountyEntry } from "./pvp-bounty";
+import { useActiveBounties } from "./use-public-bounties";
 import { serverNow } from "./server-clock";
-import { ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
+import { banditAmbushReady, ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
 import { ordinaryPvePortraitOverride } from './ordinary-pve-presentation';
 import { activeVillageWarsFor, loadSectorTerritory } from "./world-state";
 
 export { roadNemesisActorId, roadNemesisTier, roadNemesisTitle };
 
-export function withOrdinaryPvePreview(wanderer: Wanderer, playerLevel: number, sector: number | null | undefined): Wanderer {
+// The map already updates its visible clock. Rebuild the cast only when
+// that clock crosses a deadline, so ordinary ticks preserve walking actors.
+export function useRoadDeadlines(cooldowns: Record<string, number> | undefined, board: BountyEntry[]) {
+    const now = serverNow();
+    let released = 0;
+    if (cooldowns) for (const id in cooldowns) {
+        const deadline = cooldowns[id];
+        if (deadline > released && deadline <= now) released = deadline;
+    }
+    const roadCooldowns = useMemo(() => released && cooldowns
+        ? Object.fromEntries(Object.entries(cooldowns).filter(([, deadline]) => deadline > released))
+        : cooldowns, [cooldowns, released]);
+    const bountyBoard = useActiveBounties(board);
+    return { roadCooldowns, bountyBoard, roadNow: now };
+}
+
+export function withOrdinaryPvePreview(wanderer: Wanderer, playerLevel: number, sector: number | null | undefined, robberStreak?: number): Wanderer {
+    if (wanderer.archetype === "bandit" && banditAmbushReady(robberStreak)) return { ...wanderer, level: playerLevel };
     if (wanderer.archetype === "riftspawn") return { ...wanderer, level: riftSpawnCombatLevel(playerLevel) };
     const encounter = sector != null ? ordinaryWandererEncounter(wanderer, playerLevel, sector) : null;
     if (!encounter) return wanderer;

@@ -12,6 +12,7 @@ import { PLAYER_ACCOUNTS_STORAGE, STORAGE } from "../constants/game";
 
 /** Shape of `POST /api/admin/server-reset`, dry run or real. */
 export type ResetPreview = {
+    dryRun?: boolean;
     ok?: boolean;
     error?: string;
     totalKeys?: number;
@@ -30,9 +31,10 @@ export type ResetPreview = {
 
 export type ServerResetDeps = {
     adminPw: string;
+    signal?: AbortSignal;
     setMessage: (message: string) => void;
     onPlayersCleared: () => void;
-    confirm: (message: string, options: { danger: boolean; confirmLabel: string }) => Promise<boolean>;
+    confirm: (message: string, options: { danger: boolean; confirmLabel: string; signal?: AbortSignal }) => Promise<boolean>;
 };
 
 // Namespace counts → the handful of lines that fit in a confirm dialog.
@@ -70,7 +72,7 @@ export function resetConfirmMessage(preview: ResetPreview): string {
         + `Largest groups being deleted:\n${formatResetNamespaces(preview.wouldDeleteByNamespace)}\n\n`
         + `Largest groups being kept:\n${formatResetNamespaces(preview.wouldPreserveByNamespace)}\n\n`
         + subscriptionConfirmLines(preview)
-        + "Every player starts fresh at Level 1 and picks their village again. Kage seats, "
+        + "Ordinary player accounts and saves are deleted. Returning players create new characters. Kage seats, "
         + "village wars, clans, ladders, tower clears, legacy progress and passwords all reset.\n\n"
         + "KEPT: your uploaded images, admin-created content, save snapshots, moderation "
         + "records, and the protected accounts.\n\n"
@@ -140,51 +142,96 @@ export function clearLocalWorldCaches() {
     } catch { /* storage unavailable */ }
 }
 
-async function postReset(adminPw: string, dryRun: boolean): Promise<{ res: Response; data: ResetPreview }> {
+const count = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+const named = (value: unknown): value is string => typeof value === "string" && !!value.trim();
+const names = (value: unknown) => Array.isArray(value) && value.every(named);
+
+function matchesTotal(groups: ResetPreview["wouldDeleteByNamespace"], total: number) {
+    if (!groups || typeof groups !== "object" || Array.isArray(groups)) return false;
+    const entries = Object.entries(groups);
+    return entries.every(([key, n]) => named(key) && count(n))
+        && entries.reduce((sum, [, n]) => sum + n, 0) === total;
+}
+
+function validResetReport(data: ResetPreview | null, preview: boolean): boolean {
+    if (data?.ok !== true || data.dryRun !== preview || !count(data.totalKeys)
+        || !count(data.deletedCount) || !count(data.preservedCount)
+        || data.deletedCount + data.preservedCount !== data.totalKeys) return false;
+    if (preview) {
+        return matchesTotal(data.wouldDeleteByNamespace, data.deletedCount)
+            && matchesTotal(data.wouldPreserveByNamespace, data.preservedCount)
+            && names(data.subscriptionsToCancel) && typeof data.subscriptionCancelConfigured === "boolean";
+    }
+    return count(data.sessionsRevoked) && names(data.subscriptionsCancelled) && Array.isArray(data.subscriptionsParked)
+        && data.subscriptionsParked.every(row => named(row?.slug) && named(row?.reason));
+}
+
+async function postReset(adminPw: string, dryRun: boolean, signal?: AbortSignal): Promise<{ res: Response; data: ResetPreview }> {
+    const timeout = AbortSignal.timeout(dryRun ? 120_000 : 300_000);
     const res = await fetch('/api/admin/server-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPw },
         body: JSON.stringify(dryRun ? { dryRun: true } : {}),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     return { res, data: await res.json().catch(() => ({})) as ResetPreview };
 }
 
+const UNKNOWN_RESET = "⚠️ Reset unconfirmed. Check the audit log, server state and subscription status before taking further action.";
+
 export async function runServerReset(deps: ServerResetDeps): Promise<void> {
-    // Dry run FIRST — a preview failure aborts rather than confirming blind.
+    const { signal } = deps;
+    if (!deps.adminPw || signal?.aborted) return;
     deps.setMessage("⏳ Checking what a reset would delete…");
     let preview: ResetPreview;
     try {
-        const { res, data } = await postReset(deps.adminPw, true);
-        if (!res.ok || !data?.ok) {
-            deps.setMessage(`❌ Preview failed: ${data?.error ?? `HTTP ${res.status}`} — nothing was deleted.`);
+        const { res, data } = await postReset(deps.adminPw, true, signal);
+        if (signal?.aborted) return;
+        if (!res.ok || data?.ok !== true) {
+            const reason = named(data?.error) ? data.error : `HTTP ${res.status}`;
+            deps.setMessage(`❌ Preview failed (${reason}). No reset was submitted and nothing was deleted.`);
+            return;
+        }
+        if (!validResetReport(data, true)) {
+            deps.setMessage("❌ Incomplete reset preview. Check the audit log before trying again.");
             return;
         }
         preview = data;
     } catch {
-        deps.setMessage("❌ Network error during preview — nothing was deleted.");
+        if (!signal?.aborted) deps.setMessage("❌ Network error during preview. No reset was submitted.");
         return;
     }
 
-    if (!(await deps.confirm(resetConfirmMessage(preview), { danger: true, confirmLabel: "Reset server" }))) {
+    const confirmed = await deps.confirm(resetConfirmMessage(preview), { danger: true, confirmLabel: "Reset server", signal });
+    if (signal?.aborted) return;
+    if (confirmed !== true) {
         deps.setMessage("");
         return;
     }
 
     deps.setMessage("⏳ Wiping server…");
+    // Navigating away cannot undo a submitted write. Wait for its receipt
+    // before releasing the tab's maintenance lock. Never retry automatically.
     let result: ResetPreview;
     try {
-        result = (await postReset(deps.adminPw, false)).data;
+        const { res, data } = await postReset(deps.adminPw, false);
+        if (signal?.aborted) return;
+        if (!res.ok || !validResetReport(data, false)) {
+            deps.setMessage(UNKNOWN_RESET);
+            return;
+        }
+        result = data;
     } catch {
-        deps.setMessage("❌ Network error during reset.");
-        return;
-    }
-    // Past this point the server is already wiped. Nothing below may report a
-    // failure that would invite the admin to run it a second time.
-    if (!result.ok) {
-        deps.setMessage(`❌ Reset failed: ${result.error ?? 'Unknown error'}`);
+        if (!signal?.aborted) deps.setMessage(UNKNOWN_RESET);
         return;
     }
     clearLocalWorldCaches();
-    deps.onPlayersCleared();
-    deps.setMessage(resetDoneMessage(result));
+    const message = resetDoneMessage(result);
+    try {
+        deps.onPlayersCleared();
+    } catch {
+        deps.setMessage(`${message} Please refresh the player list.`);
+        return;
+    }
+    deps.setMessage(message);
 }

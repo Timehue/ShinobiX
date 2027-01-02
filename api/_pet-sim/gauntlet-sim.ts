@@ -264,6 +264,7 @@ function startGauntletRun(source: number | Record<string, number>): GauntletRun 
 
 function buyOffer(run: GauntletRun, offerIndex: number): GauntletRun {
     if (run.status !== 'drafting') return run;
+    if (!Number.isInteger(offerIndex)) return run;
     const offer = run.shop[offerIndex];
     if (!offer) return run;
     const dupIdx = run.roster.findIndex((p) => petStripVariant(p.id) === offer.pet.id);
@@ -302,6 +303,7 @@ function buyOffer(run: GauntletRun, offerIndex: number): GauntletRun {
 
 function buyItem(run: GauntletRun, itemId: GauntletItemId): GauntletRun {
     if (run.status !== 'drafting') return run;
+    if (typeof itemId !== 'string' || !Object.prototype.hasOwnProperty.call(GAUNTLET_ITEM_BY_ID, itemId)) return run;
     const def = GAUNTLET_ITEM_BY_ID[itemId];
     if (!def) return run;
     const owned = run.itemsBought[itemId] ?? 0;
@@ -338,7 +340,7 @@ function buyPremium(run: GauntletRun, kind: 'fateShard' | 'boneCharm'): Gauntlet
         if (run.boughtFateShard || run.valor < GAUNTLET_SHARD_COST) return run;
         return { ...run, valor: run.valor - GAUNTLET_SHARD_COST, boughtFateShard: true };
     }
-    if (run.boughtBoneCharm || run.valor < GAUNTLET_CHARM_COST) return run;
+    if (kind !== 'boneCharm' || run.boughtBoneCharm || run.valor < GAUNTLET_CHARM_COST) return run;
     return { ...run, valor: run.valor - GAUNTLET_CHARM_COST, boughtBoneCharm: true };
 }
 
@@ -376,7 +378,7 @@ function releasePet(run: GauntletRun, petId: string): GauntletRun {
 
 function setField(run: GauntletRun, fieldIds: string[]): GauntletRun {
     if (run.status !== 'drafting') return run;
-    const valid = fieldIds.filter((id) => run.roster.some((p) => p.id === id)).slice(0, GAUNTLET_FIELD_CAP);
+    const valid = [...new Set(fieldIds)].filter((id) => run.roster.some((p) => p.id === id)).slice(0, GAUNTLET_FIELD_CAP);
     return { ...run, fieldIds: valid };
 }
 
@@ -489,7 +491,7 @@ export function replayGauntletRun(source: number | Record<string, number>, trans
         if (!a || typeof a !== 'object') continue;
         switch (a.k) {
             case 'buy':
-                run = buyOffer(run, Math.floor(Number(a.i)));
+                run = buyOffer(run, a.i);
                 break;
             case 'item':
                 run = buyItem(run, a.id);
@@ -498,7 +500,7 @@ export function replayGauntletRun(source: number | Record<string, number>, trans
                 run = buyRelic(run, a.id);
                 break;
             case 'premium':
-                run = buyPremium(run, a.kind === 'boneCharm' ? 'boneCharm' : 'fateShard');
+                run = buyPremium(run, a.kind);
                 break;
             case 'reroll':
                 run = rerollShop(run);
@@ -507,7 +509,7 @@ export function replayGauntletRun(source: number | Record<string, number>, trans
                 run = releasePet(run, String(a.id));
                 break;
             case 'field':
-                run = setField(run, Array.isArray(a.ids) ? a.ids.map((x) => String(x)) : []);
+                if (Array.isArray(a.ids)) run = setField(run, a.ids);
                 break;
             case 'fight': {
                 const started = beginFight(run);

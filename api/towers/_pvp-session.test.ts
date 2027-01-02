@@ -12,7 +12,7 @@ import {
     towerPvpCombatRoster,
     type TowerPvpFighterSeed,
 } from './_pvp-session.js';
-import { endTurn } from './_engine.js';
+import { checkTowerWinner, endTurn } from './_engine.js';
 import { TURN_AFK_MS } from './_tower-mp.js';
 import { hexDistance } from '../combat-core/grid.js';
 
@@ -172,12 +172,56 @@ describe('Tower MPvP session authority', () => {
         assert.match(created.combat.log.at(-1) ?? '', /remaining HP percentage/);
     });
 
-    it('projects simultaneous defeat as a draw', () => {
+    it('reports the same double knockout to every viewer, including saved matches', () => {
         const created = match();
         created.combat.actors.forEach(actor => { actor.hp = 0; });
-        created.combat.status = 'done';
-        created.combat.winner = 'enemy';
-        projectTowerPvpTerminal(created);
+        checkTowerWinner(created.combat, TOWER_PVP_FLOOR);
+        assert.equal(projectTowerPvpTerminal(created), true);
         assert.equal(created.winner, 'draw');
+        assert.equal(created.combat.winner, 'draw');
+        assert.doesNotMatch(created.combat.log.at(-1)!, /floor|squad wiped/i);
+        // An earlier release persisted the generic floor defeat beside the draw.
+        created.combat.winner = 'enemy';
+        for (const { slug } of created.roster) {
+            const board = projectTowerPvpMatchForViewer(created, slug)!.combat;
+            assert.equal(board.winner, 'draw');
+            assert.equal(board.objectiveState.completed, false);
+            assert.equal(board.objectiveState.failed, false);
+        }
+        assert.equal(created.combat.winner, 'enemy');
+    });
+
+    for (const defeated of ['squad', 'enemy'] as const) {
+        it(`shows the objective relative to each viewer when ${defeated} is defeated`, () => {
+            const created = match();
+            for (const actor of created.combat.actors) if (actor.side === defeated) actor.hp = 0;
+            checkTowerWinner(created.combat, TOWER_PVP_FLOOR);
+            projectTowerPvpTerminal(created);
+            for (const { slug, teamId } of created.roster) {
+                const board = projectTowerPvpMatchForViewer(created, slug)!.combat;
+                const won = teamId === created.winner;
+                assert.equal(board.winner, won ? 'squad' : 'enemy');
+                assert.equal(board.objectiveState.completed, won);
+                assert.equal(board.objectiveState.failed, !won);
+                assert.doesNotMatch(board.log.at(-1)!, /floor|squad wiped/i);
+            }
+        });
+    }
+
+    it('judges an actual round cap by health even when a later line is appended', () => {
+        const created = match();
+        for (const entry of created.roster) entry.ready = true;
+        activateReadyTowerPvpMatch(created, NOW);
+        created.combat.round = TOWER_PVP_FLOOR.roundBudget;
+        for (const actor of created.combat.actors) actor.hp = actor.side === 'squad' ? 800 : 300;
+        for (let i = 0; i < 8 && created.combat.status === 'active'; i++) endTurn(created.combat, TOWER_PVP_FLOOR);
+        assert.equal(created.combat.status, 'done');
+        created.combat.log.push('Match complete.');
+        projectTowerPvpTerminal(created);
+        assert.equal(created.winner, 'amber');
+        assert.equal(created.combat.winner, 'squad');
+        const first = structuredClone(created);
+        projectTowerPvpTerminal(created);
+        assert.deepEqual(created, first);
     });
 });

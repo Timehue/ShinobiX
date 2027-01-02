@@ -33,24 +33,21 @@ test("the quest journal lays its cards in columns with whole paintings and a sta
     const width = page.viewportSize()!.width, phone = width <= 520;
     const save = uiAuditSave();
     save.character = { ...save.character, level: 90 };
+    // The level 90 reader has finished the level 88 interlude and can open Missions directly.
+    save.triggeredEvents = [...(save.triggeredEvents as string[]), "story-interlude-stormveil-village-88"];
     await installUiAuditRuntime(page, save);
     await page.addInitScript(() => localStorage.setItem("lastScreen.v1", "missions"));
     await page.route("**/api/quests/lines", route => {
         const action = route.request().postDataJSON()?.action;
-        if (action === "recall") return route.fulfill({ json: { ok: true, backdrop: "first-footing", talk: footingTalk } });
+        if (action === "recall") return route.fulfill({ json: { ok: true, id: "first-footing", backdrop: "first-footing", talk: footingTalk } });
         return route.fulfill({ json: { ok: true, marks: 3, lines, sites: [], coast: { level: 90, boat: true, region: 1 } } });
     });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const tab = page.locator("#mission-tab-wandering"), journal = page.locator(".quest-lines--journal");
     // The quest cards only: the coast records above them (Faction standing, the Tide Run) reuse the card frame.
     const card = journal.locator(".quest-line-card:not(.coast-record-card)");
-    // A level-90 save on a real village is owed story scenes, which open over the hall. Skip them.
-    await expect(async () => {
-        const skip = page.getByRole("button", { name: /^Skip/ }).first();
-        if (await skip.isVisible()) await skip.click({ timeout: 2000 });
-        else if (await tab.isVisible()) await tab.click({ timeout: 2000 });
-        await expect(card.first()).toBeVisible({ timeout: 1500 });
-    }).toPass({ timeout: 40_000 });
+    await tab.click({ timeout: 40_000 });
+    await expect(card.first()).toBeVisible();
     await expect(card).toHaveCount(lines.length);
 
     const quests = journal.getByRole("region", { name: "Quests", exact: true });
@@ -92,4 +89,58 @@ test("the quest journal lays its cards in columns with whole paintings and a sta
         await scene.screenshot({ path: info.outputPath(`${id}.png`), animations: "disabled" });
         if (speaker === "Urabe") await scene.getByRole("button", { name: "Next", exact: true }).click();
     }
+});
+
+
+test("a changed quest step refreshes the journal before a choice or reward", async ({ page }) => {
+    const save = uiAuditSave();
+    save.character = { ...save.character, level: 90, ryo: 1000 };
+    save.triggeredEvents = [...(save.triggeredEvents as string[]), "story-interlude-stormveil-village-88"];
+    const runtime = await installUiAuditRuntime(page, save);
+    const id = "split-keel";
+    const title = "The Crossing War: Split Keel";
+    const cards = [
+        line(id, title, "active", { stage: { index: 0, at: 10, kind: "gather", text: "Collect a length of pine.",
+            need: { itemId: "pitch-pine", name: "Pitch Pine", have: 1, count: 1 } } }),
+        line(id, title, "active", { stage: { index: 1, at: 20, kind: "choice", text: "Choose a route.", choice: {
+            prompt: "Which crossing?", options: [{ key: "pier", label: "Take the pier", blurb: "Walk past the tide gate." }],
+        } } }),
+        line(id, title, "ready"), line(id, title, "done"),
+    ];
+    const attempts: Record<string, unknown>[] = [];
+    let index = 0;
+    await page.addInitScript(() => localStorage.setItem("lastScreen.v1", "missions"));
+    await page.route("**/api/quests/lines", route => {
+        const body = route.request().postDataJSON();
+        if (body.action === "list") return route.fulfill({ json: {
+            ok: true, marks: 1, lines: [cards[index]], sites: [], coast: { level: 90, boat: true, region: 1 },
+        } });
+        attempts.push(body);
+        if (body.action === "advance") {
+            index = 1;
+            return route.fulfill({ json: { ok: false, reason: "stage-changed", error: "The quest step changed." } });
+        }
+        const claiming = body.action === "claim";
+        index = claiming ? 3 : 2;
+        const character = { ...runtime.serverSave().character, ryo: claiming ? 1050 : 1000 };
+        runtime.commitServerCharacter(character, runtime.currentVersion() + 1);
+        return route.fulfill({ json: { ok: true, id, character, _saveVersion: runtime.currentVersion(),
+            ...(claiming ? { earned: "Received 50 ryo." } : { advanced: true, stage: 2, chose: "pier" }) } });
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.locator("#mission-tab-wandering").click();
+    const card = page.locator(".quest-lines--journal .quest-line-card").filter({ hasText: "Split Keel" });
+    await card.getByRole("button", { name: "That is enough" }).click();
+    await expect(card.getByRole("status")).toContainText("The quest step changed.");
+    await card.getByRole("button", { name: /Take the pier/ }).click();
+    await card.getByRole("button", { name: "Claim reward", exact: true }).click();
+    await expect(card.getByRole("status")).toContainText("Received 50 ryo.");
+    await expect(card).toContainText("Finished");
+    expect(attempts).toEqual([
+        expect.objectContaining({ questId: id, action: "advance", expectedStage: 0, expectedAt: 10 }),
+        expect.objectContaining({ questId: id, action: "choose", optionKey: "pier", expectedStage: 1, expectedAt: 20 }),
+        expect.objectContaining({ questId: id, action: "claim" }),
+    ]);
+    expect(runtime.saveConflictCount()).toBe(0);
+    expect(runtime.serverSave().character?.ryo).toBe(1050);
 });

@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import type { PvpFighter } from '../pvp/session.js';
 import { hydrateCharacterFromSave } from '../pvp/session.js';
+import type { ServerAiRecentAction } from '../combat-core/ai-authoring.js';
 import type { AdminCombatContent } from '../_admin-content.js';
 import { buildSoloPveAiEncounter } from './_ai-encounter.js';
 import { hexDistance, hexNeighbors } from '../combat-core/grid.js';
@@ -1134,6 +1135,73 @@ describe('solo-PvE engine', () => {
         assert.deepEqual(first.session.events.map((event) => event.action), second.session.events.map((event) => event.action));
     });
 
+    it('reports the health actually returned by Basic Heal, including at full health', () => {
+        for (const [hp, restored] of [[700, 100], [987, 13], [1000, 0]] as const) {
+            const session = makeSession();
+            session.player.hp = hp;
+            const result = applySoloPveAction(session, { type: 'basicHeal' });
+            assert.equal(result.applied, true);
+            assert.equal(result.session.player.hp, hp + restored);
+            assert.equal(result.session.player.chakra, session.player.chakra - 10);
+            assert.equal(result.session.ap.player, 40);
+            assert.equal(result.session.cooldowns.player.basicHeal, 5);
+            const event = result.session.events.find(row => row.actor === 'player' && row.action === 'basicHeal')!;
+            assert.equal(event.after.player.hp - event.before.player.hp, restored);
+            assert.equal(result.session.legacyTotals?.healingDone ?? 0, restored);
+            assert.ok(event.log.includes(`Alice uses Basic Heal, restoring ${restored} HP.`), event.log.join('\n'));
+        }
+    });
+
+    it('responds to each committed player action on handover and falls through on a mismatch', () => {
+        type Action = Parameters<typeof applySoloPveAction>[1];
+        const common = hexNeighbors(62).find(tile => hexNeighbors(63).includes(tile))!;
+        const cases: [Action, number, ServerAiRecentAction, ServerAiRecentAction][] = [
+            [{ type: 'basicAttack' }, 40, 'basic_attack', 'heal'],
+            [{ type: 'basicHeal' }, 60, 'heal', 'defend'],
+            [{ type: 'move', tile: common }, 30, 'move', 'any_jutsu'],
+            [{ type: 'clear' }, 60, 'defend', 'heal'],
+            [{ type: 'cleanse' }, 60, 'defend', 'any_jutsu'],
+            [{ type: 'jutsu', jutsuId: 'mend' }, 40, 'heal', 'basic_attack'],
+            [{ type: 'jutsu', jutsuId: 'guard' }, 40, 'defend', 'heal'],
+            [{ type: 'jutsu', jutsuId: 'strike' }, 40, 'any_jutsu', 'defend'],
+            [{ type: 'item', itemId: 'test-tonic' }, 35, 'item', 'heal'],
+            [{ type: 'summon' }, 20, 'summon', 'wait'],
+            [{ type: 'flee' }, 100, 'flee', 'move'],
+            [{ type: 'wait' }, 100, 'wait', 'defend'],
+        ];
+        for (const [action, ap, match, miss] of cases) {
+            for (const pattern of [match, miss]) {
+                const session = makeSession();
+                session.ap.player = ap;
+                session.player.hp = 700;
+                session.player.chakra = 370;
+                session.enemy.hp = session.enemy.maxHp = 100_000;
+                session.cooldowns.enemy.clear = 5;
+                session.player.character.jutsu = [
+                    { id: 'mend', name: 'Mend', type: 'Ninjutsu', target: 'SELF', effectPower: 0, ap: 40, range: 1, tags: [{ name: 'Heal', percent: 5 }] },
+                    { id: 'guard', name: 'Guard', type: 'Ninjutsu', target: 'SELF', effectPower: 0, ap: 40, range: 1, tags: [{ name: 'Shield', percent: 10 }] },
+                    { id: 'strike', name: 'Strike', type: 'Taijutsu', target: 'OPPONENT', effectPower: 10, ap: 40, range: 1, tags: [] },
+                ];
+                session.player.character.pvpItems = [{ id: 'test-tonic', name: 'Tonic', slot: 'item', restoreChakra: 10, apCost: 35 }];
+                session.player.character.equipment = { item: 'test-tonic' };
+                if (action.type === 'summon') session.pendingCompanion = {
+                    petId: 'pet-1', name: 'Fang', hp: 1000, damage: 50, happiness: 100, loyal: true, summonApCost: 20,
+                    moves: [{ name: 'Strike', kind: 'damage', power: 45, cooldown: 1, rounds: 2, signature: false }], pveGearId: '',
+                };
+                session.enemy.character.aiRules = [
+                    { condition: 'player_recent_action', pattern, value: 0, action: 'end_turn' },
+                    { condition: 'always', value: 0, action: 'use_basic_attack' },
+                ];
+                const result = applySoloPveAction(session, action, { escapeSucceeds: () => false });
+                const label = JSON.stringify({ action, pattern, reason: result.reason });
+                assert.equal(result.applied, true, label);
+                assert.equal(result.session.events.find(event => event.actor === 'player')?.action, action.type, label);
+                assert.equal(result.session.events.find(event => event.actor === 'enemy')?.action,
+                    pattern === match ? 'wait' : 'basicAttack', label);
+            }
+        }
+    });
+
     it('summon healing logs only the HP actually restored', () => {
         const session = createSoloPveSession({
             sessionId: 'summon-healing', ownerSlug: 'alice',
@@ -1519,4 +1587,134 @@ describe('solo PvE AI with a buff tile (player-copy opponents)', () => {
         assert.ok(session.enemy.statuses.some((status) => status.name === 'Decrease Damage Taken'),
             `the AI holds its own buff (enemy at ${session.enemy.pos}; log: ${session.log.slice(-8).join(' | ')})`);
     });
+});
+
+
+describe('Basic Attack against a field companion', () => {
+    const companion = (pos: number): NonNullable<SoloPveSession['companion']> => ({
+        ...makeFighter('Bramble', pos),
+        petId: 'bramble', baseDamage: 20, happiness: 80, loyal: false,
+        moves: [], cooldowns: {}, roundsLeft: 3, pveGearId: '',
+    });
+    const attack = { type: 'basicAttack', target: 'enemyCompanion' } as const;
+
+    it('charges the displayed SP and AP once, including a blocked hit', () => {
+        const session = makeSession({ enemyCompanion: companion(61) });
+        session.player.stamina = 10;
+        session.enemyCompanion!.shield = 400;
+        const hit = applySoloPveAction(session, attack);
+        assert.equal(hit.applied, true);
+        assert.equal(hit.session.player.stamina, 0);
+        assert.equal(hit.session.ap.player, 60);
+        assert.equal(hit.session.actionsThisTurn, 1);
+        assert.equal(hit.session.enemyCompanion?.hp, 1000);
+        assert.ok(hit.session.enemyCompanion!.shield < 400);
+        assert.equal(hit.session.enemy.hp, session.enemy.hp);
+        const event = hit.session.events.at(-1)!;
+        assert.equal(event.target, 'enemyCompanion');
+        assert.equal(event.before.player.stamina - event.after.player.stamina, 10);
+        assert.equal(event.before.ap.player - event.after.ap.player, 40);
+        assert.equal(event.vfx[0].target, 'enemyCompanion');
+        assert.equal(applySoloPveAction(hit.session, attack).reason, 'no-stamina');
+    });
+
+    it('rejects a missing, friendly, distant or unaffordable target without spending anything', () => {
+        const session = makeSession({ companion: companion(51), enemyCompanion: companion(61) });
+        for (const [target, reason, adjust] of [
+            ['companion', 'invalid-target', () => {}],
+            ['enemyCompanion', 'invalid-target', (s: SoloPveSession) => { s.enemyCompanion = undefined; }],
+            ['enemyCompanion', 'out-of-range', (s: SoloPveSession) => { s.enemyCompanion!.pos = 10; }],
+            ['enemyCompanion', 'cannot-act', (s: SoloPveSession) => { s.ap.player = 39; }],
+            ['enemyCompanion', 'no-stamina', (s: SoloPveSession) => { s.player.stamina = 9; }],
+        ] as const) {
+            const before = structuredClone(session);
+            adjust(before);
+            const result = applySoloPveAction(before, { type: 'basicAttack', target });
+            assert.equal(result.applied, false, reason);
+            assert.equal(result.reason, reason);
+            assert.deepEqual(result.session, before);
+        }
+    });
+
+    it('keeps the turn while the only open command is an adjacent companion hit', () => {
+        const session = makeSession({ enemy: makeFighter('Rival', 10), enemyCompanion: companion(61) });
+        session.ap.player = 80;
+        session.player.stamina = 20;
+        session.environment.blockedTiles = hexNeighbors(session.player.pos).filter(tile => tile !== 61);
+        const first = applySoloPveAction(session, attack);
+        assert.equal(first.applied, true);
+        assert.equal(first.session.round, session.round);
+        assert.equal(first.session.ap.player, 40);
+        const second = applySoloPveAction(first.session, attack);
+        assert.equal(second.applied, true);
+        assert.ok(second.session.round > first.session.round);
+    });
+
+    it('counts the same stamina for the enemy, and a companion can revive only once', () => {
+        for (const stamina of [9, 10]) {
+            const session = makeSession({ activeSide: 'enemy', eventSeq: 1, companion: companion(64) });
+            session.ap.enemy = 40;
+            session.companion!.hp = 1;
+            session.companion!.reviveAvailable = true;
+            session.enemy.stamina = stamina;
+            runSoloPveAiUntilPlayer(session);
+            const hits = session.events.filter(event => event.actor === 'enemy' && event.target === 'companion');
+            assert.equal(hits.length, stamina < 10 ? 0 : 1);
+            if (stamina < 10) continue;
+            assert.equal(hits[0].after.enemy.stamina, 0);
+            assert.ok(hits[0].after.companion!.hp > 0);
+            assert.equal(session.companion!.reviveAvailable, false);
+            session.eventSeq |= 1;
+            session.activeSide = 'enemy';
+            session.ap.enemy = 40;
+            session.enemy.stamina = 10;
+            session.companion!.hp = 1;
+            runSoloPveAiUntilPlayer(session);
+            assert.equal(session.companion, undefined);
+        }
+    });
+});
+
+
+describe('Enemy steps around occupied field tiles', () => {
+    it('ends the turn without a move if both approaches are blocked', () => {
+        const session = makeSession({ activeSide: 'enemy' });
+        session.enemy.pos = 87;
+        session.ap.enemy = 30;
+        session.environment.blockedTiles = [75, 86];
+        session.enemy.character.aiRules = [{ condition: 'always', value: 0, action: 'move_towards_opponent' }];
+        runSoloPveAiUntilPlayer(session);
+        assert.equal(session.enemy.pos, 87);
+        assert.equal(session.activeSide, 'player');
+        assert.equal(session.events.filter(event => event.action === 'move').length, 0);
+    });
+
+    for (const obstacle of ['companion', 'barrier'] as const) {
+        it(`takes the other approach when a ${obstacle} occupies the first step`, () => {
+            const session = makeSession({ activeSide: 'enemy' });
+            session.enemy.pos = 87;
+            session.ap.enemy = 30;
+            session.enemy.character.aiRules = [{ condition: 'always', value: 0, action: 'move_towards_opponent' }];
+            assert.equal(hexDistance(87, 62), 3);
+            assert.ok([75, 86].every(tile => hexNeighbors(87).includes(tile) && hexDistance(tile, 62) === 2));
+            if (obstacle === 'companion') {
+                session.enemyCompanion = {
+                    ...makeFighter('Reed', 75),
+                    petId: 'reed', baseDamage: 20, happiness: 80, loyal: false,
+                    moves: [], cooldowns: {}, roundsLeft: 3, pveGearId: '',
+                };
+            } else {
+                session.player.statuses.push({
+                    name: 'Barrier', amount: 75, source: 'field-wall', activeRound: session.round,
+                    kind: 'positive', rounds: 2,
+                });
+            }
+            runSoloPveAiUntilPlayer(session);
+            const steps = session.events.filter(event => event.actor === 'enemy' && event.action === 'move');
+            assert.equal(session.enemy.pos, 86);
+            assert.equal(steps.length, 1);
+            assert.equal(steps[0].before.ap.enemy - steps[0].after.ap.enemy, 30);
+            assert.equal(session.activeSide, 'player');
+        });
+    }
 });

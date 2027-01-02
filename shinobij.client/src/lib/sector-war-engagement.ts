@@ -26,6 +26,7 @@
  * Both open the same screen; an `engageId` in the stash is what tells it which.
  */
 import type { Screen } from "../types/core";
+import { readSectorSelection, writeSectorSelection } from "./sector-selection";
 
 export type SectorWarWinCondition = "combat" | "card" | "pet";
 
@@ -76,8 +77,7 @@ export function sectorEngagementFor(args: {
     now: number;
 }): SectorEngagement {
     const contest = args.contest;
-    if (!contest) return COMBAT;
-    if (contest.winCondition === "combat") return COMBAT;
+    if (!contest || (contest.winCondition !== "card" && contest.winCondition !== "pet")) return COMBAT;
     if (contest.sector !== args.sector) return COMBAT;
     // The projection only ships active contests, but a stale poll can outlive the
     // 72h window between renders; never route into a war that has already closed.
@@ -130,7 +130,7 @@ export function viewerSectorContest(
     myVillage: string | null | undefined,
     now: number,
 ): SectorWarContestEntryView | null {
-    if (!contest || contest.winCondition === "combat") return null;
+    if (!contest || (contest.winCondition !== "card" && contest.winCondition !== "pet")) return null;
     if (contest.sector !== sector) return null;
     if (!(now < Number(contest.endsAt))) return null;
     const mine = String(myVillage ?? "").trim();
@@ -178,7 +178,7 @@ export function contestBackKey(stashKey: string): string {
  *  did not record one (which is what the War Map's own launch does). */
 export function stashedContestBackScreen(stashKey: string, fallback: Screen): Screen {
     try {
-        return sessionStorage.getItem(contestBackKey(stashKey)) === "worldMap" ? "worldMap" : fallback;
+        return readSectorSelection(contestBackKey(stashKey)) === "worldMap" ? "worldMap" : fallback;
     } catch {
         return fallback;
     }
@@ -205,22 +205,18 @@ export function beginSectorContest(
     opts: { garrison?: boolean } = {},
 ): Screen | null {
     if (engagement.kind !== "contest") return null;
-    try {
-        sessionStorage.setItem(engagement.stashKey, JSON.stringify({
-            sectorWarId: engagement.contestId,
-            ...(opts.garrison ? { garrison: true } : {}),
-        }));
-        sessionStorage.setItem(contestBackKey(engagement.stashKey), backScreen);
-    } catch {
-        /* storage disabled — the screen renders its own "context was lost" card */
-    }
+    writeSectorSelection(engagement.stashKey, JSON.stringify({
+        sectorWarId: engagement.contestId,
+        ...(opts.garrison ? { garrison: true } : {}),
+    }));
+    writeSectorSelection(contestBackKey(engagement.stashKey), backScreen);
     return engagement.screen;
 }
 
 /** Whether the contest screen was opened as a garrison assault. */
 export function stashedContestIsGarrison(stashKey: string): boolean {
     try {
-        return (JSON.parse(sessionStorage.getItem(stashKey) ?? "{}") as { garrison?: unknown }).garrison === true;
+        return (JSON.parse(readSectorSelection(stashKey) ?? "{}") as { garrison?: unknown }).garrison === true;
     } catch {
         return false;
     }
@@ -262,12 +258,8 @@ export function openSectorBattleFromNotice(notice: { sectorContest?: unknown } |
  */
 export function beginOpenSectorBattle(battle: OpenSectorBattle, backScreen: Screen): Screen {
     const route = CONTEST_ROUTE[battle.kind];
-    try {
-        sessionStorage.setItem(route.stashKey, JSON.stringify({ sectorWarId: battle.sectorWarId, engageId: battle.engageId }));
-        sessionStorage.setItem(contestBackKey(route.stashKey), backScreen);
-    } catch {
-        /* storage disabled — the screen renders its own "context was lost" card */
-    }
+    writeSectorSelection(route.stashKey, JSON.stringify({ sectorWarId: battle.sectorWarId, engageId: battle.engageId }));
+    writeSectorSelection(contestBackKey(route.stashKey), backScreen);
     try {
         window.dispatchEvent(new CustomEvent(OPEN_SECTOR_BATTLE_EVENT, { detail: route.stashKey }));
     } catch {
@@ -286,7 +278,7 @@ export function openNoticedSectorBattle(notice: { sectorContest?: unknown }, set
 /** The open battle the contest screen was opened for, or "" for the table. */
 export function stashedOpenBattleId(stashKey: string): string {
     try {
-        const id = (JSON.parse(sessionStorage.getItem(stashKey) ?? "{}") as { engageId?: unknown }).engageId;
+        const id = (JSON.parse(readSectorSelection(stashKey) ?? "{}") as { engageId?: unknown }).engageId;
         return typeof id === "string" && ENGAGE_ID.test(id) ? id : "";
     } catch {
         return "";

@@ -13,7 +13,8 @@ type ShinobiIdentityCardProps = {
     avatarSrc?: string;
     avatarClassName?: string;
     bloodlineName?: string;
-    bounty?: BountyEntry | null;
+    bounty?: BountyEntry | null | "loading" | "error";
+    onRetryBounty?: () => void;
     elements?: string[];
     heading?: string;
     summary?: string;
@@ -33,6 +34,7 @@ export function ShinobiIdentityCard({
     avatarClassName = "",
     bloodlineName,
     bounty,
+    onRetryBounty,
     elements = [],
     heading = "Shinobi Identity",
     summary,
@@ -45,7 +47,7 @@ export function ShinobiIdentityCard({
     showTitleBadges = true,
     showRivalry = true,
 }: ShinobiIdentityCardProps) {
-    const profile = buildReputationProfile(character, { bloodlineName, bounty, elements });
+    const profile = buildReputationProfile(character, { bloodlineName, bounty: typeof bounty === "string" ? null : bounty, elements });
     const identityChips = [...profile.identityChips, ...extraChips];
     const metrics = metricIds
         ? profile.metrics.filter((metric) => metricIds.includes(metric.id))
@@ -95,8 +97,17 @@ export function ShinobiIdentityCard({
                 {metrics.map((metric) => (
                     <div className={`sic-stat sic-tone-${metric.tone ?? "neutral"}`} key={metric.id}>
                         <span>{metric.label}</span>
-                        <strong>{metric.value}</strong>
-                        {metric.detail ? <small>{metric.detail}</small> : null}
+                        {metric.id === "bounty" && typeof bounty === "string" ? (
+                            <>
+                                <strong>{bounty === "error" ? "Unavailable" : "Checking…"}</strong>
+                                {bounty === "error" && onRetryBounty && <button type="button" onClick={onRetryBounty}>Retry</button>}
+                            </>
+                        ) : (
+                            <>
+                                <strong>{metric.value}</strong>
+                                {metric.detail ? <small>{metric.detail}</small> : null}
+                            </>
+                        )}
                     </div>
                 ))}
                 {metricAction}

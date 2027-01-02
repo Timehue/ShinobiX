@@ -73,6 +73,31 @@ after(() => {
     delete process.env.SESSION_SECRET;
 });
 
+test('a delayed cache eviction cannot reopen a closed Rift or take a daily entry', async () => {
+    const name = 'rift-closed-cache';
+    const original = unpreparedSave(name);
+    const closed = { ...original, activeRiftQuestSeal: null };
+    await kv.set(`save:${name}`, closed);
+    await kv.set(`rift-quest:${name}`, original.activeRiftQuestSeal);
+    const refused = await postStart(name, 'rift-closed-request-1');
+    assert.equal(refused.statusCode, 409);
+    assert.equal(refused.body?.error, 'rift-quest-seal-mismatch');
+    assert.equal(await kv.get(`hg-runs:${name}:${new Date().toISOString().slice(0, 10)}`), null);
+    assert.deepEqual(await kv.get(`save:${name}`), closed);
+});
+
+test('a cache-only Rift on an older save can still enter and bind to its run', async () => {
+    const name = 'rift-cache-only';
+    const { activeRiftQuestSeal, ...legacy } = unpreparedSave(name);
+    await kv.set(`save:${name}`, legacy);
+    await kv.set(`rift-quest:${name}`, activeRiftQuestSeal);
+    const started = await postStart(name, 'rift-older-request-1');
+    assert.equal(started.statusCode, 200, JSON.stringify(started.body));
+    assert.ok(started.body?.token);
+    const saved = await kv.get<{ activeRiftQuestSeal: { runToken: string } }>(`save:${name}`);
+    assert.equal(saved?.activeRiftQuestSeal.runToken, started.body.token);
+});
+
 test('a level-12 player with no pets and no deck enters the intro rift', async (t) => {
     // The count key below takes its day from a no-argument `new Date()`, and
     // start.ts counts the entry under its own `new Date()` day. A run that

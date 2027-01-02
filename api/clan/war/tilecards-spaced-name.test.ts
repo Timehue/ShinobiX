@@ -62,6 +62,33 @@ async function call(player: string, body: Record<string, unknown>): Promise<Repl
 }
 
 describe('clan-war card duels accept players with spaced display names', { concurrency: false }, () => {
+    it('keeps the saves of a rejoining player and a refused second teammate unchanged', async () => {
+        const war = (await kv.get<{ pendingChallenges: Record<string, unknown>[] }>(`clan-war:${WAR}`))!;
+        war.pendingChallenges[0].fromPlayer2 = 'ashrunner';
+        await kv.set(`clan-war:${WAR}`, war);
+        const teammate = { _saveVersion: 3, character: { name: 'Ash Runner', clan: 'Ash', level: 30 } };
+        await kv.set('save:ashrunner', teammate);
+        const opening = { action: 'join', challengeId: 'cwm-spaced', deck: [] };
+        const first = await call('kaedemorrow', opening);
+        assert.equal(first.statusCode, 200);
+        const accepted = await kv.get('save:kaedemorrow');
+        const refused = await call('ashrunner', opening);
+        assert.equal(refused.statusCode, 403);
+        assert.deepEqual(await kv.get('save:ashrunner'), teammate);
+        const resumed = await call('kaedemorrow', opening);
+        assert.equal(resumed.statusCode, 200);
+        assert.deepEqual(await kv.get('save:kaedemorrow'), accepted);
+        const second = await call('mira-frost_2', opening);
+        assert.equal(second.statusCode, 200);
+        const joined = await kv.get('save:mira-frost_2');
+        const table = await kv.get('cw-tilecards:cwm-spaced');
+        const back = await call('mira-frost_2', { ...opening, action: 'submit-deck' });
+        assert.equal(back.statusCode, 200);
+        assert.equal((back.body.session as { viewerSide: string }).viewerSide, 'p2');
+        assert.deepEqual(await kv.get('save:mira-frost_2'), joined);
+        assert.deepEqual(await kv.get('cw-tilecards:cwm-spaced'), table);
+    });
+
     it('both seated players join by their account, whatever their display name, and play the same duel', async () => {
         const opened = await call('kaedemorrow', { action: 'join', challengeId: 'cwm-spaced', deck: [] });
         assert.equal(opened.statusCode, 200, JSON.stringify(opened.body));

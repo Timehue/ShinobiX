@@ -165,3 +165,46 @@ describe('Clan War 2v2 send/accept queues', { concurrency: false }, () => {
         assert.equal(wrongQueue.statusCode, 400, '1v1 has no accept queue');
     });
 });
+
+async function playAs(player: string, body: Record<string, unknown>): Promise<Out> {
+    const {issuePlayerToken} = await import('../../_auth.js');
+    const {res, out} = fakeRes();
+    await handler({
+        method:'POST', query:{}, body:{warId:WAR_ID,...body},
+        headers:{'x-player-name':player, 'x-player-token':issuePlayerToken(player)},
+        socket:{remoteAddress:'127.0.0.1'},
+    } as never,res);
+    return out;
+}
+
+describe('Clan War player slots', {concurrency:false}, () => {
+    for (const second of [false,true]) {
+        it(`checks both sides before admitting the ${second ? 'second' : 'first'} defender and frees a withdrawn slot`, async t => {
+            process.env.SESSION_SECRET = 'local-clan-war-slot-tests';
+            t.after(()=>{ delete process.env.SESSION_SECRET; });
+            const accepted=await act({action:'send',mode:'pvp1v1',fromClan:'alpha',fromPlayer:A1});
+            const acceptedId=challengeOf(accepted)!.id;
+            assert.equal((await playAs(D1,{action:'accept',challengeId:acceptedId})).statusCode,200);
+            const sent=await playAs(D1,{action:'send',mode:'pet2v2'});
+            assert.equal(sent.statusCode,200);
+            const queueId=challengeOf(sent)!.id;
+            const pending=await act({action:'send',mode:second?'pvp2v2':'pvp1v1',fromClan:'alpha',fromPlayer:A2});
+            const challengeId=challengeOf(pending)!.id;
+            if(second){
+                assert.equal((await act({action:'join-send',challengeId,fromPlayer2:A1})).statusCode,200);
+                assert.equal((await playAs(D2,{action:'accept',challengeId})).statusCode,200);
+            }
+            const tryJoin=()=>playAs(D1,{action:second?'join-accept':'accept',challengeId});
+            const before = await kv.get<ClanWar>(`clan-war:${WAR_ID}`);
+            const refused=await tryJoin();
+            assert.equal(refused.statusCode,429);
+            assert.match(String(refused.body?.error),/2 active challenges/);
+            assert.deepEqual(await kv.get(`clan-war:${WAR_ID}`),before);
+            assert.equal((await playAs(D1,{action:'leave-send',challengeId:queueId})).statusCode,200);
+            const result=await tryJoin();
+            assert.equal(result.statusCode,200);
+            assert.equal(challengeOf(result)?.status,'accepted');
+            assert.equal((await playAs(D1,{action:'send',mode:'tilecards'})).statusCode,429);
+        });
+    }
+});

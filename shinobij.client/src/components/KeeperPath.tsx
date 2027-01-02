@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import "../styles/keeper-path.css";
+import { keeperRunRequest } from "../lib/keeper-run-request";
 import type { Character } from "../types/character";
 import type { TileCard } from "../data/tile-cards";
 import { CardClashDuel } from "../screens/CardClashDuel";
@@ -19,22 +20,6 @@ import {
     type KeeperNode,
     type KeeperPathRecord,
 } from "../../../shared/keeper-path-contract";
-
-type KeeperReply = { keeperPath?: KeeperPathRecord; character?: Character; _saveVersion?: number; error?: string };
-
-/** Keeper's Path transport. The server owns the run; only ids travel. */
-async function keeperRunRequest(playerName: string, action: string, extra: Record<string, unknown> = {}): Promise<KeeperReply> {
-    try {
-        const response = await fetch("/api/card-clash/keeper-run", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, action, ...extra }),
-        });
-        const body = await response.json().catch(() => ({})) as KeeperReply;
-        return response.ok && body.keeperPath ? body : { error: body.error ?? "The path could not be reached." };
-    } catch {
-        return { error: "The path could not be reached." };
-    }
-}
 
 /** A reload mid-duel rejoins that duel instead of dealing (and forfeiting) a
  *  new one. The pointer belongs to one account, run and node: anything else in
@@ -71,12 +56,13 @@ const KIND_LABEL: Record<KeeperNode["kind"], string> = { fight: "Duel", elite: "
  * boons between them. Every rule and reward is the server's; this view shows
  * the map, sends the chosen node or boon, and hosts the duel.
  */
-export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter, onClose, onDuelChange }: {
+export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter, onClose, onDuelChange, onInterruptedHall }: {
     character: Character;
     creatorCards: TileCard[];
     deck: string[];
     onVersionedCharacter?: (character: Character, saveVersion: number) => boolean;
     onClose: () => void;
+    onInterruptedHall?: (matchId: string) => void;
     /** Told when a duel opens or closes, so the Card Hall can give it the whole screen. */
     onDuelChange?: (active: boolean) => void;
 }) {
@@ -145,7 +131,7 @@ export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter
         const back = () => { writeResume(null); setFighting(false); void send("state"); };
         const resumeMatchId = readResume(owner) ?? undefined;
         return <CardClashDuel character={character} creatorCards={creatorCards} opponentAvatar={keeperPortrait(current.opponent)}
-            keeperRun={{ label: `Act ${current.act + 1} · ${KIND_LABEL[current.kind]} · ${current.opponent.name}`, opponentName: current.opponent.name, resumeMatchId }}
+            keeperRun={{ label: `Act ${current.act + 1} · ${KIND_LABEL[current.kind]} · ${current.opponent.name}`, opponentName: current.opponent.name, resumeMatchId, onInterruptedHall }}
             onMatchStarted={(matchId) => writeResume(owner, matchId)}
             onVersionedCharacter={onVersionedCharacter} onDungeonWin={back} onDungeonLose={back} onDungeonDraw={back} onDungeonLeave={() => { setFighting(false); void send("state"); }} />;
     }
@@ -162,7 +148,7 @@ export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter
     const nodeState = (node: KeeperNode) => node.id === run?.current ? "current" : node.id === run?.position ? "here"
         : reachable.has(node.id) ? "open" : at && (node.act < at.act || (node.act === at.act && node.row < at.row)) ? "past" : "ahead";
     const choose = async (node: KeeperNode) => {
-        const next = await send("choose-node", { nodeId: node.id });
+        const next = await send("choose-node", { runId: run?.runId, nodeId: node.id });
         if (next?.run?.current === node.id) setFighting(true);
     };
 
@@ -178,7 +164,7 @@ export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter
             <p className="kp-status" role="status"><strong>Resolve {run.resolve} / {keeperMaxResolve(run)}</strong> · {keeperRunTier(run) ? `Oath ${keeperRunTier(run)}` : "No Oath"} · score {run.score ?? 0} · duels won {run.wins}</p>
             {held.length ? <ul className="kp-held" aria-label="Your blessings">{held.map(([id, count]) => <li key={id} title={KEEPER_BOONS[id].text}>{KEEPER_BOONS[id].name}{count > 1 ? ` x${count}` : ""}</li>)}</ul> : null}
             {run.boonOffer ? <div className="kp-offer" role="group" aria-label="Choose a blessing">
-                {run.boonOffer.map((id) => <button key={id} type="button" disabled={busy} onClick={() => void send("choose-boon", { boonId: id })}>
+                {run.boonOffer.map((id) => <button key={id} type="button" disabled={busy} onClick={() => void send("choose-boon", { runId: run.runId, position: run.position, boonId: id })}>
                     {KEEPER_BOONS[id].elite ? <small>Rare blessing</small> : null}<strong>{KEEPER_BOONS[id].name}</strong> {KEEPER_BOONS[id].text}</button>)}
             </div> : null}
             {current?.opponent ? <p><button type="button" className="kp-go" disabled={busy} onClick={() => setFighting(true)}>Duel {current.opponent.name}, {current.opponent.title}</button></p> : null}
@@ -191,7 +177,7 @@ export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter
                             {r ? <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
                                 {rows[r - 1].flatMap((from) => from.links.map((id) => {
                                     const to = row.find((node) => node.id === id);
-                                    return to ? <line key={id} x1={(from.index + .5) * 100 / rows[r - 1].length} y1="0" x2={(to.index + .5) * 100 / row.length} y2="10"
+                                    return to ? <line key={`${from.id}:${id}`} x1={(from.index + .5) * 100 / rows[r - 1].length} y1="0" x2={(to.index + .5) * 100 / row.length} y2="10"
                                         className={from.id === run.position && (reachable.has(id) || id === run.current) ? "on" : undefined} /> : null;
                                 }))}
                             </svg> : null}
@@ -207,7 +193,12 @@ export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter
                     </li>;
                 })}
             </ol>
-            <button type="button" disabled={busy} onClick={() => { writeResume(null); void send("abandon"); }}>Abandon the run</button>
+            <button type="button" disabled={busy} onClick={async () => {
+                if (!window.confirm("Abandon this run? You will lose its remaining Resolve and blessings.")) return;
+                const ended = await send("abandon", { runId: run.runId });
+                if (ended?.run?.runId === run.runId && ended.run.status === "lost" && run.current
+                    && readResume(`${character.name}:${run.runId}:${run.current}`)) writeResume(null);
+            }}>Abandon the run</button>
         </> : <>
             {run?.status === "won" ? <p role="status"><strong>The path is yours.</strong> Every Keeper fell{keeperRunTier(run) ? ` under Oath ${keeperRunTier(run)}` : ""}, for a score of {run.score ?? 0}.</p> : null}
             {run?.status === "lost" ? <p role="status">The last run ended after {run.wins} duel{run.wins === 1 ? "" : "s"} won, with a score of {run.score ?? 0}.</p> : null}

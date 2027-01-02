@@ -104,7 +104,8 @@ export type SaveDebitDefinition<Shared extends Record<string, unknown>, Plan> = 
     /** Journal kind and receipt namespace. Stable: stored in journals. */
     kind: string;
     load(sharedKey: string): Promise<Shared | null>;
-    save(sharedKey: string, next: Shared): Promise<void>;
+    /** Replace only the snapshot from which this credit and its receipt were computed. */
+    save(sharedKey: string, next: Shared, expected: Shared): Promise<void>;
     /**
      * Pure: apply a recorded credit plan to the CURRENT shared record. It runs
      * again on a roll-forward, possibly long after the debit, so it must not
@@ -259,12 +260,13 @@ function logJournal(txId: string) {
 async function writeSharedCredit<Shared extends Record<string, unknown>>(
     definition: SaveDebitDefinition<Shared, unknown>,
     sharedKey: string,
+    expected: Shared,
     next: Shared,
     transactionId: string,
     fingerprint: string,
 ): Promise<Shared> {
     try {
-        await definition.save(sharedKey, next);
+        await definition.save(sharedKey, next, expected);
         return next;
     } catch (error) {
         let readback: Shared | null;
@@ -316,7 +318,7 @@ async function applyCreditOnce<Shared extends Record<string, unknown>, Plan>(
         amount: input.amount,
         appliedAt,
     });
-    const written = await writeSharedCredit(input.definition as SaveDebitDefinition<Shared, unknown>, input.sharedKey, next, input.transactionId, input.fingerprint);
+    const written = await writeSharedCredit(input.definition as SaveDebitDefinition<Shared, unknown>, input.sharedKey, shared, next, input.transactionId, input.fingerprint);
     return { shared: written, applied: true };
 }
 

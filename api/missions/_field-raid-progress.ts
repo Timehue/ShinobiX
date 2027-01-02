@@ -5,11 +5,11 @@ import { fieldMissionById, HUNT_MISSION_IDS, type FieldMissionDef } from './_mis
 import { canPlayerReceiveMission } from './_eligibility.js';
 import {
     applyMissionProgressEvent,
-    cleanMissionProgressReceipt,
+    fieldProgressForRun,
     missionProgressReceiptKey,
     savedAcceptedMissionIds,
 } from './_mission-progress-receipt.js';
-import { serverFieldMissionRun } from './_field-trail.js';
+import { isCurrentFieldMissionRun, serverFieldMissionRun } from './_field-trail.js';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo.js';
 
 const FIELD_RECEIPT_TTL_SECONDS = 14 * 24 * 60 * 60;
@@ -123,8 +123,10 @@ export async function creditFieldRaidProgress(opts: {
         const run = serverFieldMissionRun(character, mission.id);
         if (!run || (opts.missionRunId && run.runId !== opts.missionRunId)) continue;
         const receiptKey = missionProgressReceiptKey(opts.playerName, mission.id);
-        await withKvLock(receiptKey, async () => {
-            const existing = cleanMissionProgressReceipt(await kv.get(receiptKey));
+        const applied = await withKvLock(receiptKey, async () => {
+            const live = await kv.get<Record<string, unknown>>(`save:${opts.playerName}`);
+            if (!isCurrentFieldMissionRun(live, run)) return false;
+            const existing = fieldProgressForRun(await kv.get(receiptKey), opts.playerName, mission.id, run.runId);
             const next = applyMissionProgressEvent(existing, {
                 playerName: opts.playerName,
                 missionId: mission.id,
@@ -137,8 +139,9 @@ export async function creditFieldRaidProgress(opts: {
                 now: opts.now,
             });
             await kv.set(receiptKey, next, { ex: FIELD_RECEIPT_TTL_SECONDS });
+            return true;
         }, { failClosed: true });
-        credited.push(mission.id);
+        if (applied) credited.push(mission.id);
     }
     return credited;
 }

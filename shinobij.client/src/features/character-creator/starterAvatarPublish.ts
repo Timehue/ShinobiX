@@ -1,5 +1,6 @@
 import type { Character } from "../../types/character";
 import { compactImage, publishSharedImage } from "../../lib/shared-images";
+import { keepsPresetPath } from "./starterAvatarSave";
 
 function blobToDataUrl(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -10,21 +11,10 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     });
 }
 
-/**
- * Does this creator choice stay on its static path instead of adopting the
- * published base64 copy? MUST imply `isPresetAvatar` — the save clamp reverts
- * any avatar it doesn't recognise as a preset, so a path we keep but the server
- * doesn't allowlist would be stripped right back out on the first save.
- * `starterAvatarPublish.test.ts` guards that implication.
- */
-export function keepsPresetPath(chosen: string): boolean {
-    return chosen.startsWith("/starter-avatar-");
-}
-
 async function starterAvatarDataUrl(src: string): Promise<string | null> {
     if (!src) return null;
     if (src.startsWith("data:image")) return compactImage(src, 512, 200);
-    if (!src.startsWith("/starter-avatar-")) return null;
+    if (!keepsPresetPath(src)) return null;
 
     const response = await fetch(src, { cache: "force-cache" });
     if (!response.ok) throw new Error(`Starter avatar fetch failed: ${response.status}`);
@@ -35,15 +25,17 @@ async function starterAvatarDataUrl(src: string): Promise<string | null> {
 export async function publishStarterAvatarForCharacter(
     character: Character,
     onPublished?: (id: string, image: string) => void,
+    isCurrent: () => boolean = () => true,
 ): Promise<Character> {
+    if (!isCurrent()) return character;
     const chosen = character.avatarImage ?? "";
     const avatarDataUrl = await starterAvatarDataUrl(chosen);
-    if (!avatarDataUrl) return character;
+    if (!avatarDataUrl || !isCurrent()) return character;
 
     const id = `avatar:${character.name.toLowerCase()}`;
     const ok = await publishSharedImage(id, avatarDataUrl);
-    if (ok) onPublished?.(id, avatarDataUrl);
-    if (!ok) return character;
+    if (!ok || !isCurrent()) return character;
+    onPublished?.(id, avatarDataUrl);
 
     // The shared bucket gets the data URL either way — that is how OTHER players
     // resolve this portrait by name. But when the player picked a STARTER

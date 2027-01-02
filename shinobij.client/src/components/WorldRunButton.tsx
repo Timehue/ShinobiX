@@ -28,7 +28,9 @@ export function WorldRunButton({ timers, onWindow }: {
     const request = useRef<AbortController | null>(null);
     useEffect(() => () => request.current?.abort(), []);
     useEffect(() => {
-        if (timers.readyAt <= performance.now()) return;
+        // A late restore can already be ready while the displayed time is stale.
+        // Every nonzero deadline needs at least one tick to release the button.
+        if (!timers.readyAt) return;
         const interval = window.setInterval(() => {
             const at = performance.now();
             setNow(at);

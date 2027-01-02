@@ -5,9 +5,11 @@ import { ITEM_CATALOG, type CatalogItem } from '../pvp/_item-catalog.js';
 import { effectiveItemLevelReq } from '../../shared/item-level-gate.js';
 import { isStepItemId } from '../../shared/gear-steps.js';
 import { withGearTierUnlock } from '../_gear-drops.js';
-import { SUPPLY_CRAFT_RECIPES, gearCraftIngredients, planCraftIngredients, planSelectedCraftIngredients, type CraftIngredient } from '../../shared/crafting-recipes.js';
+import { SUPPLY_CRAFT_RECIPES, supplyCraftOutput, gearCraftIngredients, planCraftIngredients, planSelectedCraftIngredients, type CraftIngredient } from '../../shared/crafting-recipes.js';
 import { buildCraftPointTable } from '../../shared/village-stores-points.js';
 import { isPetFood } from '../../shared/pet-food.js';
+import { wildBindingSeal, WILD_BINDING_SEAL_HOLD_CAP } from '../../shared/wild-binding.js';
+import { grantCountedLoot, heldUnits, itemStackRoom, wholeStackCount as count } from '../../shared/stacked-materials.js';
 import { isSchematicOnlyGear } from '../../shared/schematic-roll.js';
 
 // Legacy material-point valuations remain the Village Stores donation contract.
@@ -17,13 +19,9 @@ import { isSchematicOnlyGear } from '../../shared/schematic-roll.js';
 export const CRAFT_POINTS: Record<string, number> = buildCraftPointTable(Object.values(ITEM_CATALOG));
 
 const STACKABLE_OUTPUTS = new Set([...Object.keys(SUPPLY_CRAFT_RECIPES), 'dungeon-legendary-relic']);
-const count = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
 
 export function countOwned(character: Record<string, unknown>, itemId: string): number {
-    const inventory = Array.isArray(character.inventory) ? character.inventory as string[] : [];
-    const stacks = Array.isArray(character.itemStacks) ? character.itemStacks as Array<Record<string, unknown>> : [];
-    return inventory.filter((id) => id === itemId).length
-        + stacks.filter((s) => String(s?.itemId ?? '') === itemId).reduce((sum, s) => sum + count(s.count), 0);
+    return heldUnits(character, itemId);
 }
 
 export function removeOwned(character: Record<string, unknown>, itemId: string, amountRaw: number): Record<string, unknown> {
@@ -33,7 +31,7 @@ export function removeOwned(character: Record<string, unknown>, itemId: string, 
         if (remaining <= 0 || String(stack?.itemId ?? '') !== itemId) return stack;
         const take = Math.min(count(stack.count), remaining); remaining -= take;
         return { ...stack, count: count(stack.count) - take };
-    }).filter((stack) => count(stack.count) > 0);
+    }).filter((stack) => count(stack?.count) > 0);
     const inventory = Array.isArray(character.inventory) ? character.inventory as string[] : [];
     const nextInventory = inventory.filter((id) => {
         if (id === itemId && remaining > 0) { remaining -= 1; return false; }
@@ -55,13 +53,7 @@ export function addOwned(character: Record<string, unknown>, itemId: string, amo
             itemId, count: stacks.filter(s => String(s?.itemId ?? '') === itemId).reduce((sum, s) => sum + count(s.count), 0) + amount,
         }],
     };
-    const found = stacks.some((s) => String(s?.itemId ?? '') === itemId);
-    return {
-        ...character,
-        itemStacks: found
-            ? stacks.map((s) => String(s?.itemId ?? '') === itemId ? { ...s, count: count(s.count) + amount } : s)
-            : [...stacks, { itemId, count: amount }],
-    };
+    return grantCountedLoot(character, itemId, amount);
 }
 
 export function craftPointTotal(character: Record<string, unknown>): number {
@@ -82,10 +74,15 @@ export function supplyForgeRyo(recipeId: string, quantity = 1, fee: typeof suppl
 }
 
 export function applyForge(character: Record<string, unknown>, kind: CraftKind, recipeId: string, quantityRaw: unknown, materials?: unknown, supplyFee: typeof supplyCraftRyo = supplyCraftRyo) {
-    const quantity = Math.max(1, Math.min(20, count(quantityRaw) || 1));
+    // A different quantity changes the price and materials. Only omission
+    // means one. A relic is always one five-fragment conversion.
+    const quantity = quantityRaw === undefined ? 1 : quantityRaw;
+    if (typeof quantity !== 'number' || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 20) return null;
     if (kind === 'relic') {
-        if (recipeId !== 'dungeon-legendary-relic' || countOwned(character, 'dungeon-legendary-fragment') < 5) return null;
-        return addOwned(removeOwned(character, 'dungeon-legendary-fragment', 5), recipeId, 1, true);
+        if (quantity !== 1 || recipeId !== 'dungeon-legendary-relic' || countOwned(character, 'dungeon-legendary-fragment') < 5) return null;
+        const paid = removeOwned(character, 'dungeon-legendary-fragment', 5);
+        if (itemStackRoom(paid.itemStacks, recipeId) < 1) return null;
+        return addOwned(paid, recipeId, 1, true);
     }
     if (kind === 'supply') {
         const recipe = Object.hasOwn(SUPPLY_CRAFT_RECIPES, recipeId) ? SUPPLY_CRAFT_RECIPES[recipeId] : undefined;
@@ -94,13 +91,16 @@ export function applyForge(character: Record<string, unknown>, kind: CraftKind, 
         const ryo = supplyForgeRyo(recipeId, quantity, supplyFee);
         if (count(character.ryo) < ryo) return null;
         const output = ITEM_CATALOG[recipeId];
-        const cap = isPetFood(recipeId) ? 9999 : output?.slot === 'thrown' ? 50 : output?.slot === 'potion' ? 2
+        const units = supplyCraftOutput(recipe, quantity);
+        const cap = isPetFood(recipeId) ? 9999 : wildBindingSeal(recipeId) ? WILD_BINDING_SEAL_HOLD_CAP
+            : output?.slot === 'thrown' ? 50 : output?.slot === 'potion' ? 2
             : output?.slot === 'item' && (output.weaponEffect != null || output.apCost != null || output.restoreChakra != null || output.restoreStamina != null) ? 50 : null;
-        if (cap != null && countOwned(character, recipeId) + (recipe.count ?? 1) * quantity > cap) return null;
+        if (cap != null && countOwned(character, recipeId) + units > cap) return null;
         const exact = consumeRecipeIngredients(character, recipe.ingredients, quantity, materials); if (!exact) return null;
         const paid: Record<string, unknown> = { ...exact, ryo: count(character.ryo) - ryo };
-        if (recipe.currency) return { ...paid, [recipe.currency]: count(paid[recipe.currency]) + (recipe.amount ?? 0) * quantity };
-        return addOwned(paid, recipeId, (recipe.count ?? 1) * quantity, true);
+        if (recipe.currency) return { ...paid, [recipe.currency]: count(paid[recipe.currency]) + units };
+        if (itemStackRoom(paid.itemStacks, recipeId) < units) return null;
+        return addOwned(paid, recipeId, units, true);
     }
     // Gear step drops cost 0 and are never a recipe: they only arrive as drops.
     const item = ITEM_CATALOG[recipeId]; if (!item || recipeId.startsWith('named-') || isStepItemId(recipeId)) return null;

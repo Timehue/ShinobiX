@@ -13,13 +13,15 @@ import {
     VILLAGE_WAR_HP_MAX,
     type VillageWar,
 } from "./world-state";
-import { __setVillageWarMissionRetryMsForTest, applyVillageWarMissionDamage } from "./village-war-mission-damage";
+import { claimWarMissionServer, hasPendingWarMission } from "./world-reward-api";
+import { __setVillageWarMissionRetryMsForTest, applyVillageWarMissionDamage, missionWarsFor } from "./village-war-mission-damage";
 
 import { VILLAGE_WAR_CONSOLATION_BONE_CHARMS, VILLAGE_WAR_CONSOLATION_FATE_SHARDS, VILLAGE_WAR_CONSOLATION_HONOR } from '../../../api/war/_reward';
 
 const MOON = "Moonshadow Village";
 const STORM = "Stormveil Village";
 const originalFetch = globalThis.fetch;
+const declaredAt = Date.now() - 86_400_000;
 
 beforeEach(() => {
     __resetSettledWarClaimsForTest();
@@ -38,7 +40,7 @@ function liveWar(overrides: Partial<VillageWar> = {}): Partial<VillageWar> & { v
         hp: { [MOON]: 4_000, [STORM]: 3_000 },
         warGroundSector: 40,
         warGroundHp: 700,
-        startedAt: Date.now() - 86_400_000,
+        startedAt: declaredAt,
         updatedAt: Date.now() - 60_000,
         warCrateId: "war-crate-moonshadowvillage-vs-stormveilvillage-g2",
         contributions: {},
@@ -120,7 +122,7 @@ describe("a village war against Cinderhold is a live war on the client", () => {
 
     it("takes war-mission damage like a war between great villages", async () => {
         hydrateSharedWorldState({ wars: [cinderWar()] });
-        const sent = recordFetch(() => respondWith(200, { war: { ...cinderWar(), hp: { [CINDER]: 4_970, [MOON]: 5_000 }, updatedAt: Date.now() } }));
+        const sent = recordFetch(() => respondWith(200, { dealt: 30, war: { ...cinderWar(), hp: { [CINDER]: 4_970, [MOON]: 5_000 }, updatedAt: Date.now() } }));
         const result = await applyVillageWarMissionDamage(kaya, "mission-token-cinder");
         assert.equal(sent.length, 1, "the mission reaches the server instead of 'not in an active war'");
         assert.deepEqual((sent[0].body.war as { villages: string[] }).villages, [CINDER, MOON]);
@@ -129,12 +131,79 @@ describe("a village war against Cinderhold is a live war on the client", () => {
 });
 
 describe("war mission damage is a server command the client waits for", () => {
+    it("keeps the same slot on a lost or damaged reply until the HP half finishes", async () => {
+        const war = liveWar() as VillageWar;
+        const day = "2026-12-20";
+        const paid = { ok: true, character: { ...kaya, villageWarMissionDate: day, villageWarMissionsCompleted: 1 },
+            completed: 1, _saveVersion: 7, warMissionToken: "mission-token" };
+        const invalid = [{ ok: false }, { _saveVersion: 0 }, { requestId: "other" }, { completed: 2 }, { warMissionToken: "" },
+            { character: { ...paid.character, name: "Other" } }, { character: { ...paid.character, villageWarMissionsCompleted: 0 } },
+            { character: { ...paid.character, villageWarMissionDate: "2026-12-19" } }];
+        const sent = recordFetch((request, call) => {
+            if (call === 1) throw new TypeError("connection lost");
+            return respondWith(200, { ...paid, requestId: request.body.requestId, ...invalid[call - 2] });
+        });
+        for (let i = 0; i <= invalid.length; i++) {
+            assert.equal((await claimWarMissionServer(kaya.name, 0, day, war)).character, undefined);
+            assert.equal(hasPendingWarMission(kaya.name, 0, day, war), true);
+        }
+        assert.equal(hasPendingWarMission(kaya.name, 1, day, war), false);
+        assert.equal(hasPendingWarMission(kaya.name, 0, day, { ...war, declarationGeneration: 3 }), false);
+        assert.equal(hasPendingWarMission("Other", 0, day, war), false);
+        const ok = await claimWarMissionServer(kaya.name, 0, day, war);
+        assert.equal(ok.saveVersion, 7);
+        assert.equal(ok.warMissionToken, paid.warMissionToken);
+        assert.equal(new Set(sent.map(call => call.body.requestId)).size, 1);
+        assert.equal(sent[0].body.missionDay, day);
+        assert.deepEqual(sent[0].body.war, { id: war.id, startedAt: war.startedAt, declarationGeneration: 2 });
+        assert.equal(hasPendingWarMission(kaya.name, 0, day, war), true);
+        ok.complete?.();
+        assert.equal(hasPendingWarMission(kaya.name, 0, day, war), false);
+    });
+
+    it("keeps campaigns, pending and timed-out wars off the raid claim list", async () => {
+        for (const fields of [{ campaignVersion: 3 as const }, { pendingUntil: Date.now() + 60_000 },
+            { startedAt: Date.now() - 15 * 86_400_000 }]) {
+            hydrateSharedWorldState({ wars: [liveWar(fields)] });
+            assert.equal(missionWarsFor(MOON).length, 0);
+        }
+        hydrateSharedWorldState({ wars: [liveWar()] });
+        assert.equal(missionWarsFor(MOON).length, 1);
+    });
+
+    it("never announces a hit or overwrites the cache on malformed or unrelated replies", async () => {
+        const war = liveWar();
+        hydrateSharedWorldState({ wars: [war] });
+        for (const reply of [null, {}, { war }, { dealt: 34, war }, { dealt: 30, war: { ...war, hp: {} } },
+            { dealt: 30, war: { ...war, id: "wrong" } }, { dealt: 30, war: { ...war, declarationGeneration: 3 } },
+            { dealt: 30, war: { ...war, villages: [MOON, "Other"] } }]) {
+            recordFetch(() => respondWith(200, reply));
+            const result = await applyVillageWarMissionDamage(kaya, "retry-token");
+            assert.equal(result.ok, false);
+            assert.equal(result.retryable, true);
+            assert.doesNotMatch(result.note, /HP -|won the war/);
+        }
+        assert.equal(loadVillageWar(MOON, STORM)?.hp[STORM], 3_000);
+        assert.equal(loadVillageWar(MOON, STORM)?.declarationGeneration, 2);
+    });
+
+    it("confirms a replay without inventing damage or undoing a rematch", async () => {
+        const original = liveWar() as VillageWar;
+        hydrateSharedWorldState({ wars: [liveWar({ declarationGeneration: 3 })] });
+        recordFetch(() => respondWith(200, { war: original, replayed: true }));
+        const result = await applyVillageWarMissionDamage(kaya, "retry-token", original);
+        assert.equal(result.ok, true);
+        assert.match(result.note, /already recorded/);
+        assert.doesNotMatch(result.note, /HP -/);
+        assert.equal(loadVillageWar(MOON, STORM)?.declarationGeneration, 3);
+    });
+
     it("posts the token with the cached row, never a winner, end time or capture, and adopts the server's row", async () => {
         // A stale capture flag on the cached row must not reach the server as a
         // client capture, and an HP that would hit 0 must not name a winner.
         hydrateSharedWorldState({ wars: [liveWar({ hp: { [MOON]: 4_000, [STORM]: 20 }, capturedBy: STORM, capturedAt: 5 })] });
         const serverRow = { ...liveWar({ hp: { [MOON]: 4_000, [STORM]: 0 } }), endedAt: Date.now(), winnerVillage: MOON, updatedAt: Date.now() };
-        const sent = recordFetch(() => respondWith(200, { war: serverRow }));
+        const sent = recordFetch(() => respondWith(200, { war: serverRow, dealt: 20 }));
 
         const result = await applyVillageWarMissionDamage(kaya, "mission-token-1");
 
@@ -149,7 +218,7 @@ describe("war mission damage is a server command the client waits for", () => {
         }
         assert.deepEqual(war.villages, [MOON, STORM]);
         assert.equal(result.ok, true);
-        assert.match(result.note, /Stormveil Village HP -30\./);
+        assert.match(result.note, /Stormveil Village HP -20\./);
         assert.match(result.note, /won the war/, "the server ended it with our village as winner");
         assert.equal(loadVillageWar(MOON, STORM)?.winnerVillage, MOON, "the server's row is adopted into the shared cache");
         assert.equal(activeVillageWarsFor(MOON).length, 0);
@@ -157,7 +226,7 @@ describe("war mission damage is a server command the client waits for", () => {
 
     it("adopts the server's HP rather than a locally computed one", async () => {
         hydrateSharedWorldState({ wars: [liveWar()] });
-        recordFetch(() => respondWith(200, { war: { ...liveWar({ hp: { [MOON]: 3_900, [STORM]: 2_810 } }), updatedAt: Date.now() } }));
+        recordFetch(() => respondWith(200, { dealt: 30, war: { ...liveWar({ hp: { [MOON]: 3_900, [STORM]: 2_810 } }), updatedAt: Date.now() } }));
         const result = await applyVillageWarMissionDamage(kaya, "mission-token-2");
         assert.equal(result.ok, true);
         assert.doesNotMatch(result.note, /won the war/);
@@ -179,7 +248,7 @@ describe("war mission damage is a server command the client waits for", () => {
         hydrateSharedWorldState({ wars: [liveWar()] });
         const sent = recordFetch((_entry, call) => call === 1
             ? respondWith(503, { error: "Village-war state changed; retry settlement." })
-            : respondWith(200, { war: { ...liveWar({ hp: { [MOON]: 4_000, [STORM]: 2_970 } }), updatedAt: Date.now() } }));
+            : respondWith(200, { dealt: 30, war: { ...liveWar({ hp: { [MOON]: 4_000, [STORM]: 2_970 } }), updatedAt: Date.now() } }));
         const result = await applyVillageWarMissionDamage(kaya, "mission-token-4");
         assert.equal(result.ok, true);
         assert.deepEqual(sent.map(entry => entry.body.warMissionToken), ["mission-token-4", "mission-token-4"]);

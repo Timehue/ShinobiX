@@ -31,8 +31,11 @@ export function queueStoryReport(character: Character, report: Omit<PendingStory
     return { ...character, pendingStoryReports: [...pending, queued].slice(-STORY_REPORT_LIMIT) };
 }
 
-export function nextPendingStoryReport(character: Pick<Character, "pendingStoryReports">): PendingStoryReport | undefined {
-    return sanitizePendingStoryReports(character.pendingStoryReports).find((report) => report.status !== "conflict");
+export function nextPendingStoryReport(
+    character: Pick<Character, "pendingStoryReports">,
+    eligible: (report: PendingStoryReport) => boolean = () => true,
+): PendingStoryReport | undefined {
+    return sanitizePendingStoryReports(character.pendingStoryReports).find(report => report.status !== "conflict" && eligible(report));
 }
 
 export function recordStoryReportConflict(character: Character, report: PendingStoryReport, recordedTrait?: string): Character {

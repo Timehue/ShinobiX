@@ -26,7 +26,7 @@ test('first contract is optional, accessible, responsive and survives a failed r
         const character = { ...current, firstContract: { ...current.firstContract, route: action, selectedAt: Date.now() } };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(character, version);
-        return route.fulfill({ json: { character, _saveVersion: version } });
+        return route.fulfill({ json: { ok: true, action, replayed: false, character, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'village');
     const journal = page.getByRole('dialog', { name: 'First Contract field journal' });
@@ -105,7 +105,7 @@ test('a saved first-step completion reopens the guide with step one grayed out a
         };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(character, version);
-        await request.fulfill({ json: { character, _saveVersion: version } });
+        await request.fulfill({ json: { ok: true, action: 'discovery', replayed: false, character, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'village');
     const journal = page.getByRole('dialog', { name: 'First Contract field journal' });
@@ -148,7 +148,7 @@ test('a saved second-step completion grays out steps one and two and unlocks the
         };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(character, version);
-        await route.fulfill({ json: { character, _saveVersion: version } });
+        await route.fulfill({ json: { ok: true, action: 'companion', replayed: false, character, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'village');
     const journal = page.getByRole('dialog', { name: 'First Contract field journal' });

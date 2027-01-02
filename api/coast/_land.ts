@@ -228,6 +228,20 @@ export async function coastContestClock(now: number): Promise<number> {
     return pause ? Math.min(now, pause.at) : now;
 }
 
+// An operator may keep the overview open across a transfer or another
+// declaration. Check the reviewed identity again inside the mutation lock.
+export class CoastSelectionChanged extends Error {
+    constructor() {
+        super('The coast records changed. Refresh the overview before trying again.');
+    }
+}
+
+function checkHolder(claim: CoastClaim | null, expected: unknown) {
+    if (expected === undefined || (expected === null && !claim)) return;
+    const holder = expected as { clan?: unknown; since?: unknown } | null;
+    if (!claim || !holder || holder.clan !== claim.clan || holder.since !== claim.since) throw new CoastSelectionChanged();
+}
+
 /** Pause the land contests. Pausing again keeps the first pause, so its clock is not reset. */
 export async function pauseCoastLand(reason: string, now = Date.now()): Promise<CoastLandPause> {
     return withKvLock(COAST_LAND_LOCK, async () => {
@@ -244,9 +258,10 @@ export async function pauseCoastLand(reason: string, now = Date.now()): Promise<
  * notice or a window that was still running when the pause began is moved later
  * by the length of the pause. One that had already closed stays closed.
  */
-export async function resumeCoastLand(now = Date.now()): Promise<{ resumed: boolean; pausedMs: number; moved: number[] }> {
+export async function resumeCoastLand(now = Date.now(), expectedPauseAt?: unknown): Promise<{ resumed: boolean; pausedMs: number; moved: number[] }> {
     return withKvLock(COAST_LAND_LOCK, async () => {
         const pause = await readCoastLandPause();
+        if (expectedPauseAt !== undefined && expectedPauseAt !== pause?.at) throw new CoastSelectionChanged();
         if (!pause) return { resumed: false, pausedMs: 0, moved: [] };
         const pausedMs = Math.max(0, now - pause.at), moved: number[] = [];
         for (const sector of await coastKeys('coast:contest:')) {
@@ -723,11 +738,12 @@ async function archive(contest: CoastContest, outcome: CoastContestResult['outco
  * lost once its time is up. `force` settles it now, whichever way the score
  * stands (an admin tool, and how a test or a live journey ends a contest).
  */
-export async function settleCoastContest(sector: number, now = Date.now(), options: { force?: boolean } = {}): Promise<CoastContestResult | null> {
+export async function settleCoastContest(sector: number, now = Date.now(), options: { force?: boolean; expectedContestId?: unknown } = {}): Promise<CoastContestResult | null> {
     let settledContest: CoastContest | null = null;
     let takenFrom: string | null = null;
     const result = await withKvLock(COAST_LAND_LOCK, () => withKvLock(coastContestKey(sector), async () => {
         const contest = await readCoastContest(sector);
+        if (options.expectedContestId !== undefined && options.expectedContestId !== contest?.id) throw new CoastSelectionChanged();
         if (!contest) return null;
         settledContest = contest;
         const met = contest.score >= contest.target, against = contest.defender;
@@ -814,11 +830,12 @@ async function dropClaim(claim: CoastClaim, reason: string): Promise<void> {
  * sector is still held under that same epoch, so a late caller cannot take a
  * sector the clan has since lost and won again.
  */
-export async function releaseCoastClaim(sector: number, reason = 'released', expect?: { clanSlug: string; landingEpoch: number }): Promise<boolean> {
+export async function releaseCoastClaim(sector: number, reason = 'released', expect?: { clanSlug: string; landingEpoch: number } | { holder: unknown }): Promise<boolean> {
     return withKvLock(COAST_LAND_LOCK, async () => {
         const claim = await readCoastClaim(sector);
+        if (expect && 'holder' in expect) checkHolder(claim, expect.holder);
         if (!claim) return false;
-        if (expect && (claim.clanSlug !== expect.clanSlug || claim.landingEpoch !== expect.landingEpoch)) return false;
+        if (expect && 'landingEpoch' in expect && (claim.clanSlug !== expect.clanSlug || claim.landingEpoch !== expect.landingEpoch)) return false;
         await dropClaim(claim, reason);
         return true;
     }, lockOptions);
@@ -832,10 +849,11 @@ export async function releaseCoastClaim(sector: number, reason = 'released', exp
  * Call a contest off, whatever its score. It leaves no cooldown and changes no holder, and the clan that declared
  * gets back the scrolls the declaration cost: an admin took the contest away, the clan did not lose it.
  */
-export async function cancelCoastContest(sector: number, now = Date.now()): Promise<CoastContestResult | null> {
+export async function cancelCoastContest(sector: number, now = Date.now(), expectedContestId?: unknown): Promise<CoastContestResult | null> {
     let refund: { clan: string; paid: number } | null = null;
     const result = await withKvLock(COAST_LAND_LOCK, () => withKvLock(coastContestKey(sector), async () => {
         const contest = await readCoastContest(sector);
+        if (expectedContestId !== undefined && expectedContestId !== contest?.id) throw new CoastSelectionChanged();
         if (!contest) return null;
         refund = { clan: contest.clan, paid: Math.max(0, Math.floor(Number(contest.paid) || 0)) };
         return archive(contest, 'void', now);
@@ -853,7 +871,7 @@ export async function cancelCoastContest(sector: number, now = Date.now()): Prom
  * Landing that stood on it. It refuses while a contest is posted there, so an
  * admin settles or cancels that first and never overwrites a fight in progress.
  */
-export async function grantCoastClaim(input: { sector: number; clanName: string; now?: number }): Promise<{ ok: true; claim: CoastClaim } | Refusal> {
+export async function grantCoastClaim(input: { sector: number; clanName: string; now?: number; expectedHolder?: unknown }): Promise<{ ok: true; claim: CoastClaim } | Refusal> {
     const sector = Math.floor(Number(input.sector));
     if (!isContestableCoastSector(sector)) return refuse(400, 'That ground cannot be held.');
     return withKvLock(COAST_LAND_LOCK, async () => {
@@ -863,6 +881,7 @@ export async function grantCoastClaim(input: { sector: number; clanName: string;
         if (isNpcClanRecord(clan.record)) return refuse(409, 'That clan does not hold land.');
         if (await readCoastContest(sector)) return refuse(409, 'A contest is posted there. Settle or cancel it first.');
         const prior = await readCoastClaim(sector);
+        checkHolder(prior, input.expectedHolder);
         const generation = (await clanGeneration(clan.slug, clan.record, true))!;
         if (prior && prior.clanSlug === clan.slug && prior.generation === generation) return refuse(409, 'That clan already holds that ground.');
         const held = (await Promise.all((await coastKeys('coast:claim:')).map(readCoastClaim)))
@@ -879,9 +898,10 @@ export async function grantCoastClaim(input: { sector: number; clanName: string;
 }
 
 /** Set when a held sector may next be declared on. A time in the past ends its protection now. */
-export async function setCoastClaimImmunity(sector: number, immuneUntil: number): Promise<CoastClaim | null> {
+export async function setCoastClaimImmunity(sector: number, immuneUntil: number, expectedHolder?: unknown): Promise<CoastClaim | null> {
     return withKvLock(COAST_LAND_LOCK, async () => {
         const claim = await readCoastClaim(sector);
+        checkHolder(claim, expectedHolder);
         if (!claim) return null;
         const next: CoastClaim = { ...claim, immuneUntil: Math.max(0, Math.floor(immuneUntil)) };
         await kv.set(coastClaimKey(sector), next);

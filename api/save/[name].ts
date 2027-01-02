@@ -24,11 +24,11 @@ import { WORLD_CRISIS_TRIGGER_LEVEL } from '../../shared/world-crisis.js';
 import { WORLD_CRISIS_80_TRIGGER_LEVEL } from '../../shared/world-crisis-80.js';
 import { beastBoostOf } from '../../shared/beast-seal.js';
 import { safeName, mergePreservingImages, cors, parseJsonBody, clanBareSlug } from '../_utils.js';
-import { clanPublicView, playerClanSlug } from '../clans/_clan-public-view.js';
+import { clanPublicView, invalidateClanDirectory, playerClanSlug } from '../clans/_clan-public-view.js';
 import { adminAuditIdentity, authedPlayerOrAdmin, isAdmin, isFullAdmin, verifyPlayerPasswordBudgeted } from '../_auth.js';
 import { recordAdminSaveOverwrite } from '../_admin-audit.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
-import { validateClanSaveWrite } from '../_clan-save-validate.js';
+import { clanSyncReceipt, prepareClanEdit, validateClanSaveWrite } from '../_clan-save-validate.js';
 import { isKnownEarnedTitle, appendCustomTitleLog } from '../_titles-registry.js';
 import { withoutKvLeaseContext } from '../_kv-lock-context.js';
 import { legacyEnabled } from '../_legacy-track.js';
@@ -1161,19 +1161,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         if (identityName && isNpcAccount(identityName)) {
                             return reply(403, { error: 'Cinderhold shinobi cannot join or run a player clan.' });
                         }
-                        const clanIncoming = withoutNewNpcMembers(
-                            (existing as Record<string, unknown> | null) ?? null,
-                            incoming as Record<string, unknown>,
-                        );
-                        const { next, suppressed } = validateClanSaveWrite(
-                            (existing as Record<string, unknown> | null) ?? null,
-                            clanIncoming,
-                            {
-                                callerName: identityName ?? '',
-                                isAdmin: identityName === null,
-                                callerCharacter: clanActorCharacter,
-                            },
-                        );
+                        const currentClan = existing as Record<string, unknown> | null;
+                        const actor = { callerName: identityName ?? '', isAdmin: identityName === null, callerCharacter: clanActorCharacter };
+                        const prepared = prepareClanEdit(currentClan, incoming as Record<string, unknown>, actor);
+                        if ('error' in prepared) return reply(409, { error: prepared.error });
+                        const clanIncoming = withoutNewNpcMembers(currentClan, prepared.update);
+                        const { next, suppressed, blocked } = validateClanSaveWrite(currentClan, clanIncoming, actor);
+                        if (prepared.checked && (blocked || clanIncoming !== prepared.update)) {
+                            return reply(409, { error: 'The clan change could not be applied. Check your role and the latest roster.' });
+                        }
                         safeIncoming = next;
                         if (suppressed.length > 0) {
                             console.warn('[save POST clan] suppressed:', identityName ?? 'admin', name, suppressed.join('; '));
@@ -1471,6 +1467,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             currentVersion: Number(current?._saveVersion ?? 0),
                         });
                     }
+                    // A browse refresh after applying or accepting a request must see the
+                    // committed roster. Routine contribution syncs need no new list scan.
+                    if (isClanSave && (!existing || !Object.hasOwn(incoming as object, '_syncMember'))) invalidateClanDirectory();
                     if (writeRegistry) await kv.hset(REGISTRY_KEY, { [name]: registryEntry });
                     if (!existing && identityName && !isClanSave) {
                         captureServerProductEvent('character_created', { source: 'save' });
@@ -1552,7 +1551,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     const persistedFateShards = Number(((payload as Record<string, unknown>).character as Record<string, unknown> | undefined)?.fateShards);
                     const persistedBloodlines = (payload as Record<string, unknown>).savedBloodlines;
                     return reply(200, isClanSave
-                        ? { ok: true }
+                        ? (Object.hasOwn(incoming as object, '_syncMember') ? clanSyncReceipt(committedRecord, identityName) : { ok: true })
                         : { ok: true, _saveVersion: nextVersion,
                             ...(typeof req.headers['x-bloodline-equip-intent'] === 'string' && req.headers['x-bloodline-equip-intent']
                                 ? { savedBloodlineIds: Array.isArray(persistedBloodlines)

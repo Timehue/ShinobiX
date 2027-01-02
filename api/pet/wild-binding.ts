@@ -9,6 +9,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { LockContendedError, withKvLock } from '../_lock.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import type { AtomicSaveTransaction } from '../save/_commit-player-save.js';
 import { activeCarriedPets } from '../_entitlements.js';
 import { createShowdownSession, resolveShowdownRound, showdownStateView, type ShowdownSession } from '../_pet-showdown/engine.js';
 import { chooseShowdownAiCommands } from '../_pet-showdown/ai.js';
@@ -23,9 +24,9 @@ import { trackerTrailDiscovery } from '../sector/_tracker-trail.js';
 import { coastWhistleDiscovery } from '../coast/_whistle.js';
 import { showdownBusyIssue } from './_showdown-readiness.js';
 import { publishShowdownPresence, retireShowdownPresence } from './_showdown-presence.js';
-import { grantWildPet, rollWildPetLevel } from './_encounter.js';
+import { grantWildPet, PET_ENCOUNTER_HISTORY_LIMIT, rollWildPetLevel } from './_encounter.js';
 import { petAcquisitionDestination } from './_placement.js';
-import { getPetFromSanctuary, storePetInSanctuary } from './_sanctuary.js';
+import { getPetFromSanctuary, prepareSanctuaryDeposit } from './_sanctuary.js';
 import { PET_CATALOG } from './_catalog.js';
 
 /** A single sealed Explore hit owns a single durable battle. The client sends
@@ -164,10 +165,48 @@ async function closeFinishedDiscovery(playerName: string, token: string, session
     await closeDiscovery(playerName, token, session.wild.lastAttempt?.success ? 'befriended' : 'declined');
 }
 
-function receiptFor(character: Record<string, unknown>, token: string, id: string) {
-    const receipts = Array.isArray(character.redeemedPetEncounters)
-        ? character.redeemedPetEncounters as string[] : [];
-    return receipts.find((entry) => entry.startsWith(`wb:${token}:${id}:`)) ?? null;
+function recordedCapture(character: Record<string, unknown>, token: string, prefix: string): boolean | null {
+    const receipts = Array.isArray(character.redeemedPetEncounters) ? character.redeemedPetEncounters : [];
+    // An older interrupted capture may have paid out before the battle was marked
+    // finished. Reloading can give that completed discovery a new attempt id.
+    if (receipts.includes(token) || receipts.includes(`${prefix}1`)) return true;
+    return receipts.includes(`${prefix}0`) ? false : null;
+}
+
+function captureResult(session: WildSession, attemptId: string, sealId: string, chance: number, success: boolean, replayed: boolean) {
+    const attempt = { id: attemptId, sealId, success, chance };
+    const resolved: WildSession = {
+        ...session,
+        ...(success ? { finished: true, outcome: 'win' as const } : {}),
+        wild: {
+            ...session.wild, lastAttempt: attempt,
+            ...(!success && !replayed ? { failedAttempts: (session.wild.failedAttempts ?? 0) + 1 } : {}),
+        },
+    };
+    return { attempt, resolved, replayed };
+}
+
+async function locateCapture(player: string, session: WildSession, character: Record<string, unknown>) {
+    const petId = session.wild.pet.id;
+    const owned = Array.isArray(character.pets)
+        ? (character.pets as Array<Record<string, unknown>>).find((pet) => pet.id === petId) : null;
+    if (owned) return { pet: owned, destination: 'roster' };
+    const stored = await getPetFromSanctuary(player, String(petId ?? ''));
+    return { pet: stored?.pet ?? null, destination: stored?.pet ? 'sanctuary' : null };
+}
+
+// A paid throw can reach the save before its reply reaches the player. A later
+// command must respect that bind, even when the next command is a concession.
+async function recoveredThrow(player: string, session: WildSession, save?: Record<string, unknown> | null, pending?: unknown) {
+    const attempt = session.wild.lastAttempt;
+    if (!attempt || (attempt.success ? !session.finished : attempt.id !== attemptIdOf(pending))) return {};
+    const current = save ?? await kv.get<Record<string, unknown>>(`save:${player}`);
+    const character = current?.character as Record<string, unknown> | undefined;
+    if (!character) return {};
+    const snapshot = { character, _saveVersion: Number(current?._saveVersion ?? 0) };
+    if (!attempt.success) return snapshot;
+    return { ...snapshot, capture: { success: true, chance: attempt.chance, sealId: attempt.sealId,
+        replayed: true, ...await locateCapture(player, session, character) } };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -192,7 +231,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const character = save?.character as Record<string, unknown> | undefined;
                 if (!character) return { error: 'No character save found.', status: 404 };
                 const existing = await kv.get<WildSession>(key);
-                if (existing) return { session: existing, character };
+                if (existing) return { session: existing, character, save };
                 const encounter = await settledDiscovery(playerName, token, character);
                 if (!encounter) return { error: 'This wild discovery is not ready or has already been resolved.', status: 409 };
                 const petId = String(body.petId ?? '').slice(0, 96);
@@ -208,7 +247,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (busy) return { error: busy, status: 409 };
                 const receipts = Array.isArray(character.redeemedPetEncounters)
                     ? character.redeemedPetEncounters as string[] : [];
-                const tutorial = !receipts.some((receipt) => !receipt.startsWith('wb:'));
+                const tutorial = !receipts.some((receipt) => typeof receipt === 'string' && !receipt.startsWith('wb:'));
                 // Use the server-owned level of the companion actually selected.
                 // The saved session above prevents retries or swaps from rerolling.
                 const wildPet: Record<string, unknown> = {
@@ -228,20 +267,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ...(loanerPet ? { loanerPet } : {}) };
                 await kv.set(key, battle, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
                 await publishShowdownPresence(kv, playerName, token);
-                return { session: battle, character };
+                return { session: battle, character, save };
             }, { failClosed: true });
             if ('error' in result) return res.status(result.status ?? 409).json({ error: result.error });
             await closeFinishedDiscovery(playerName, token, result.session);
-            return res.status(200).json({ ok: true, ...await publicView(result.session, result.character, playerName) });
+            return res.status(200).json({ ok: true, ...await publicView(result.session, result.character, playerName),
+                ...await recoveredThrow(playerName, result.session, result.save) });
         }
 
         if (action === 'state') {
-            const [session, save] = await Promise.all([
-                kv.get<WildSession>(key), kv.get<Record<string, unknown>>(`save:${playerName}`),
-            ]);
+            const session = await kv.get<WildSession>(key);
+            const save = await kv.get<Record<string, unknown>>(`save:${playerName}`);
             if (!session || session.playerName !== playerName || !save?.character) return res.status(404).json({ error: 'No wild battle found.' });
             await closeFinishedDiscovery(playerName, token, session);
-            return res.status(200).json({ ok: true, ...await publicView(session, save.character as Record<string, unknown>, playerName) });
+            return res.status(200).json({ ok: true, ...await publicView(session, save.character as Record<string, unknown>, playerName),
+                ...await recoveredThrow(playerName, session, save) });
         }
 
         if (action === 'turn') {
@@ -278,12 +318,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (session.finished) await retireShowdownPresence(kv, playerName, token);
                 }
                 const save = await kv.get<Record<string, unknown>>(`save:${playerName}`);
-                return { session, events, character: (save?.character ?? {}) as Record<string, unknown> };
+                return { session, events, save, character: (save?.character ?? {}) as Record<string, unknown> };
             }, { failClosed: true });
             if ('error' in result) return res.status(result.status ?? 409).json({ error: result.error });
             if (result.session.finished) await closeDiscovery(playerName, token,
                 result.session.wild.lastAttempt?.success ? 'befriended' : 'declined');
-            return res.status(200).json({ ok: true, events: result.events, ...await publicView(result.session, result.character, playerName) });
+            return res.status(200).json({ ok: true, events: result.events, ...await publicView(result.session, result.character, playerName),
+                ...await recoveredThrow(playerName, result.session, result.save, body.pendingAttemptId) });
         }
 
         if (action === 'capture') {
@@ -294,18 +335,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const session = await kv.get<WildSession>(key);
                 if (!session || session.playerName !== playerName) return { error: 'No wild battle found.', status: 404 };
                 if (session.wild.lastAttempt?.id === attemptId) {
+                    if (session.wild.lastAttempt.sealId !== seal.id)
+                        return { error: 'This throw used a different seal. Check your encounter before trying again.', status: 409 };
                     const save = await kv.get<Record<string, unknown>>(`save:${playerName}`);
                     const savedCharacter = (save?.character ?? {}) as Record<string, unknown>;
-                    const rosterPet = session.wild.lastAttempt.success && Array.isArray(savedCharacter.pets)
-                        ? (savedCharacter.pets as Array<Record<string, unknown>>).find((pet) => pet.id === session.wild.pet.id)
-                        : null;
-                    const sanctuaryPet = session.wild.lastAttempt.success && !rosterPet
-                        ? (await getPetFromSanctuary(playerName, String(session.wild.pet.id ?? '')))?.pet ?? null
-                        : null;
-                    return { session, character: (save?.character ?? {}) as Record<string, unknown>,
+                    return { session, character: savedCharacter,
                         saveVersion: Number(save?._saveVersion ?? 0), attempt: session.wild.lastAttempt,
-                        pet: rosterPet ?? sanctuaryPet,
-                        destination: rosterPet ? 'roster' : sanctuaryPet ? 'sanctuary' : null,
+                        ...(session.wild.lastAttempt.success ? await locateCapture(playerName, session, savedCharacter)
+                            : { pet: null, destination: null }),
                         replayed: true };
                 }
                 const enemy = session.enemy[0];
@@ -317,11 +354,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const chance = sealChance(session, seal.id);
                 const receiptPrefix = `wb:${token}:${attemptId}:`;
                 const spent = await mutatePlayerSave(playerName, async ({ character }) => {
-                    const prior = receiptFor(character, token, attemptId);
-                    if (prior) return { ok: true as const, character, value: { success: prior === `${receiptPrefix}1`, replayed: true, pet: null, destination: null } };
+                    const prior = recordedCapture(character, token, receiptPrefix);
+                    // An earlier failed throw does not own the latest roll. Rebuilding
+                    // it with today's chance would displace a newer retry receipt.
+                    if (prior === false && session.wild.lastAttempt)
+                        return { ok: false as const, status: 409, error: 'This throw already failed and a newer seal has been used.' };
+                    if (prior !== null) return {
+                        ok: true as const, write: false, character,
+                        value: { ...captureResult(session, attemptId, seal.id, chance, prior, true), pet: null, destination: null },
+                    };
                     const sealAttempt = resolveSealAttempt(character, seal.id, chance, roll);
                     if (!sealAttempt) return { ok: false as const, status: 409, error: 'You have no seal of that type.' };
                     const { success } = sealAttempt;
+                    const result = captureResult(session, attemptId, seal.id, chance, success, false);
+                    // Commit the seal, the exact battle result and any Sanctuary placement
+                    // together. An interrupted throw cannot spend a seal in a still-open fight.
+                    const battle = { key, expected: session, value: result.resolved, ex: PET_ENCOUNTER_POINTER_TTL_SECONDS };
+                    let atomicProof: AtomicSaveTransaction = battle;
                     let next = sealAttempt.character;
                     let pet: Record<string, unknown> | null = null;
                     let destination: 'roster' | 'sanctuary' | null = null;
@@ -329,36 +378,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         const granted = grantWildPet(next, session.wild.pet, roll);
                         if (!granted.ok) return { ok: false as const, status: 409, error: granted.reason };
                         destination = petAcquisitionDestination(next);
-                        pet = destination === 'sanctuary'
-                            ? (await storePetInSanctuary(playerName, granted.pet, 'wild')).item.pet
-                            : granted.pet;
-                        if (destination === 'roster') next = granted.character;
+                        if (destination === 'sanctuary') {
+                            const deposit = await prepareSanctuaryDeposit(playerName, granted.pet, 'wild');
+                            pet = deposit.item.pet;
+                            atomicProof = { ...deposit.atomicProof, additionalOps: [
+                                ...(deposit.atomicProof.additionalOps ?? []), { op: 'cas', ...battle },
+                            ] };
+                        } else {
+                            pet = granted.pet;
+                            next = granted.character;
+                        }
                     }
                     const receipts = Array.isArray(next.redeemedPetEncounters) ? next.redeemedPetEncounters as string[] : [];
-                    next = { ...next, redeemedPetEncounters: [...receipts.slice(-254), `${receiptPrefix}${success ? '1' : '0'}`, ...(success ? [token] : [])] };
-                    return { ok: true as const, character: next, value: { success, replayed: false, pet, destination } };
+                    const history = [...receipts, `${receiptPrefix}${success ? '1' : '0'}`, ...(success ? [token] : [])];
+                    next = { ...next, redeemedPetEncounters: history.slice(-PET_ENCOUNTER_HISTORY_LIMIT) };
+                    return { ok: true as const, character: next, atomicProof, value: { ...result, pet, destination } };
                 });
                 if (!spent.ok) return { error: spent.error, status: spent.status };
-                const attempt = { id: attemptId, sealId: seal.id, success: spent.value.success, chance };
-                session.wild.lastAttempt = attempt;
-                if (attempt.success) {
-                    session.finished = true;
-                    session.outcome = 'win';
-                } else if (!spent.value.replayed) {
-                    session.wild.failedAttempts = (session.wild.failedAttempts ?? 0) + 1;
-                }
-                await kv.set(key, session, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
+                const { attempt, resolved } = spent.value;
+                // Repair the battle row only for receipts from an interrupted older save.
+                if (spent.value.replayed) await kv.set(key, resolved, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
                 if (attempt.success) await retireShowdownPresence(kv, playerName, token);
-                const rosterPet = attempt.success && spent.value.replayed && Array.isArray(spent.character.pets)
-                    ? (spent.character.pets as Array<Record<string, unknown>>).find((pet) => pet.id === session.wild.pet.id)
-                    : null;
-                const sanctuaryPet = attempt.success && spent.value.replayed && !rosterPet
-                    ? (await getPetFromSanctuary(playerName, String(session.wild.pet.id ?? '')))?.pet ?? null
-                    : null;
-                return { session, character: spent.character, saveVersion: spent._saveVersion,
-                    attempt, pet: spent.value.pet ?? rosterPet ?? sanctuaryPet,
-                    destination: spent.value.destination ?? (rosterPet ? 'roster' : sanctuaryPet ? 'sanctuary' : null),
-                    replayed: spent.value.replayed };
+                const grant = attempt.success && spent.value.replayed
+                    ? await locateCapture(playerName, session, spent.character) : spent.value;
+                return { session: resolved, character: spent.character, saveVersion: spent._saveVersion,
+                    attempt, pet: grant.pet, destination: grant.destination, replayed: spent.value.replayed };
             }, { failClosed: true });
             if ('error' in result) return res.status(result.status ?? 409).json({ error: result.error });
             if (result.attempt.success) await closeDiscovery(playerName, token, 'befriended');
@@ -401,7 +445,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }, { failClosed: true });
             if (!result) return res.status(404).json({ error: 'No wild battle found.' });
             await closeDiscovery(playerName, token, result.wild.lastAttempt?.success ? 'befriended' : 'declined');
-            return res.status(200).json({ ok: true, state: showdownStateView(result) });
+            return res.status(200).json({ ok: true, state: showdownStateView(result),
+                ...await recoveredThrow(playerName, result, undefined, body.pendingAttemptId) });
         }
         return res.status(400).json({ error: 'Unknown wild battle action.' });
     } catch (error) {

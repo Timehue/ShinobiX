@@ -1,6 +1,9 @@
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
+import { readKvProjection } from '../_storage-projection.js';
+import { currencyLedgerAtomicDisabled } from '../save/_commit-player-save.js';
+import { TRANSFER_VILLAGES } from '../../shared/village-transfer.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
@@ -38,11 +41,8 @@ import { readSaveMembership } from '../_save-membership.js';
  * committed with the reward — exactly-once, failClosed → 503/retry, and the
  * idle recovery earned since the last save settled rather than discarded — so
  * the player save can no longer be raced and a crafted client
- * can no longer claim the personal reward repeatedly or inflate it. The client
- * still adds the returned `granted` delta to its OWN balance (preserving
- * concurrent ryo gains) and re-asserts via autosave; the two converge. The
- * sanitizer stays permissive for these currencies (they have other legit
- * sources — missions/raids/hunts — until later Stage-3 phases move those too).
+ * can no longer repeat the personal reward. On transactional storage the
+ * village receipt, treasury, ledger and save commit in the same write.
  * Task COMPLETION is re-verified server-side: the current agenda pool only
  * contains "control" (sectors held, from world:territory:*, written solely by
  * server endpoints). Client-incremented daily counters are excluded from the
@@ -115,6 +115,18 @@ export function applyAgendaPersonalReward(char: Record<string, unknown>, date: s
     };
 }
 
+function agendaGrant(vanguard: boolean) {
+    return { ...AGENDA_TREASURY, honorSeals: vanguard ? AGENDA_TREASURY_VANGUARD_SEALS : AGENDA_TREASURY.honorSeals };
+}
+
+// Only a personal receipt without a matching treasury receipt needs this
+// check. Moving villages after a complete claim cannot start another deposit.
+async function receivedElsewhere(key: string, claimId: string) {
+    const keys = TRANSFER_VILLAGES.map(name => VILLAGE_STATE_PREFIX + villageSlug(name)).filter(k => k !== key);
+    const rows = await readKvProjection(kv, keys, { receipts: ['agendaClaimReceipts'] });
+    return rows.some(row => Array.isArray(row?.receipts) && row.receipts.includes(claimId));
+}
+
 export function applyAgendaTreasuryReward(state: Record<string, unknown>, claimId: string, isVanguard = false) {
     const claimDate = claimId.slice(0, 10);
     const receipts = Array.isArray(state.agendaClaimReceipts)
@@ -123,11 +135,12 @@ export function applyAgendaTreasuryReward(state: Record<string, unknown>, claimI
         : [];
     const treasury = (state.treasury ?? {}) as Record<string, unknown>;
     if (receipts.includes(claimId)) return { state, treasury, alreadyClaimed: true };
+    const grant = agendaGrant(isVanguard);
     const nextTreasury = {
         ...treasury,
-        honorSeals: num(treasury.honorSeals) + (isVanguard ? AGENDA_TREASURY_VANGUARD_SEALS : AGENDA_TREASURY.honorSeals),
-        ryo: num(treasury.ryo) + AGENDA_TREASURY.ryo,
-        boneCharms: num(treasury.boneCharms) + AGENDA_TREASURY.boneCharms,
+        honorSeals: num(treasury.honorSeals) + grant.honorSeals,
+        ryo: num(treasury.ryo) + grant.ryo,
+        boneCharms: num(treasury.boneCharms) + grant.boneCharms,
     };
     return {
         state: { ...state, treasury: nextTreasury, agendaClaimReceipts: [...receipts, claimId] },
@@ -169,6 +182,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         const date = utcDate();
+        const reset = 'The daily reset passed. Check today’s Town Hall before claiming.';
+        if (body.claimDate !== undefined && body.claimDate !== date) return res.status(409).json({ error: reset });
 
         // ── Server-side task-completion check (verifiable subset) ──────────────
         // Re-derive today's seeded agenda and verify it BEFORE crediting or
@@ -205,95 +220,98 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // takes daily (2026-10 rebalance, I-11): it used to run only when the
         // client called /api/village/tax. After every refusal above, before the
         // save lock (the tax takes its own locks). Idempotent per day; never throws.
+        if (utcDate() !== date) return res.status(409).json({ error: reset });
         const villageTax = await assessVillageTax(playerName);
 
-        // ── PERSONAL reward (audit #7 / Stage 3 Phase 2) ───────────────────────
-        // Credit the player's OWN fixed agenda reward under lock:save:<name> (the
-        // same lock the autosave takes) with its in-save day receipt. The reward
-        // and receipt share one write, and a contention abort leaves both absent
-        // for a clean retry. Done BEFORE the treasury credit so a personal 503
-        // cannot leave a partial personal payout. The client adds the returned
-        // `granted` delta to its OWN balance (not the absolute — so concurrent ryo
-        // gains elsewhere survive) and re-asserts via autosave; the two converge.
-        type Personal = { alreadyClaimed: boolean; granted: { ryo: number; boneCharms: number; honorSeals: number }; isVanguard: boolean; balances: { ryo: number; boneCharms: number; honorSeals: number } };
-        let personal: Personal & { saveVersion: number };
-        try {
-            // The day receipt commits with the reward, so re-running the whole
-            // personal credit after a lost compare-and-set pays at most once.
+        // Use the same village-before-save lock order as donations. A failed
+        // compare-and-set never overwrites a newer village record.
+        const claimId = `${date}:${playerName}`;
+        const paired = !!kv.compareSetMany && !currencyLedgerAtomicDisabled();
+        type Personal = {
+            alreadyClaimed: boolean; granted: { ryo: number; boneCharms: number; honorSeals: number };
+            isVanguard: boolean; villageMerit: number;
+            award: ReturnType<typeof applyAgendaTreasuryReward>;
+            balances: { ryo: number; boneCharms: number; honorSeals: number };
+        };
+        const result = await withKvLock(villageStateKey, async () => {
+            const stored = await kv.get<Record<string, unknown>>(villageStateKey);
+            const state = stored ?? {};
             const out = await retryOnSaveVersionConflict(() => mutatePlayerSave<Personal>(playerName, ({ character: char }) => {
-                // Today's claim already paid: answer it again whatever the rally says.
+                if (utcDate() !== date) return { ok: false, status: 409, error: reset };
+                if (!identity.admin && String(char.village ?? '').trim() !== village)
+                    return { ok: false, status: 409, error: 'Your village changed. Reopen the Town Hall.' };
                 if (needsRally && char.claimedVillageAgendaDate !== date) {
                     const gate = verifyAgendaCompletion(['control'], 0, rallyDoneToday(char, date));
-                    if (!gate.ok) return { ok: false as const, status: 403, error: gate.error };
+                    if (!gate.ok) return { ok: false, status: 403, error: gate.error };
                 }
                 const applied = applyAgendaPersonalReward(char, date);
-                const nextChar = applied.character;
+                const next = applied.character;
+                const isVanguardClaimer = char.profession === 'vanguard';
+                const award = applyAgendaTreasuryReward(state, claimId, isVanguardClaimer);
                 return {
-                    ok: true,
-                    write: !applied.alreadyClaimed,
-                    character: nextChar,
+                    ok: true, write: !applied.alreadyClaimed, character: next,
+                    ...(paired && !applied.alreadyClaimed && !award.alreadyClaimed ? {
+                        atomicProof: { key: villageStateKey, expected: stored, value: withContributionPoints(award.state, CONTRIBUTION_POINTS.dailyAgenda) },
+                    } : {}),
                     value: {
                         alreadyClaimed: applied.alreadyClaimed,
-                        granted: applied.granted,
-                        // `profession` is server-owned (locked to stored by the save
-                        // sanitizer), so the tithe cannot be claimed by a forged save.
+                        granted: applied.granted, award,
                         isVanguard: char.profession === 'vanguard',
-                        balances: { ryo: num(nextChar.ryo), boneCharms: num(nextChar.boneCharms), honorSeals: num(nextChar.honorSeals) },
+                        villageMerit: meritNum(next.villageMerit),
+                        balances: { ryo: num(next.ryo), boneCharms: num(next.boneCharms), honorSeals: num(next.honorSeals) },
                     },
                 };
             }));
-            // Refusals after the assessment still echo it (its day stamp moved
-            // the save version; the client adopts that).
-            if (!out.ok) {
-                if (out.status === 404) return res.status(404).json({ error: 'Your save was not found.' });
-                return res.status(out.status).json({ error: out.error, ...villageTaxEcho(villageTax) });
-            }
-            personal = { ...out.value, saveVersion: out._saveVersion };
-            // Economy telemetry (framework I-19): the agenda reward is a daily faucet.
-            if (!personal.alreadyClaimed) {
-                for (const currency of ['ryo', 'boneCharms', 'honorSeals'] as const) {
-                    const delta = Number(personal.granted[currency]) || 0;
-                    if (delta > 0) void recordEconomyTxn({ txnId: `village-agenda:${playerName}:${date}:${currency}`, player: playerName, currency, delta, source: 'village.agenda' });
-                }
-            }
-        } catch (e) {
-            console.error('[village/claim-daily-agenda] personal credit failed', e);
-            return res.status(503).json({ error: 'Could not credit your daily reward. Please retry.', ...villageTaxEcho(villageTax) });
-        }
-
-        // One treasury credit per player per UTC day. The bounded claim-ID list
-        // lives in the village state and is written atomically with the treasury
-        // increase. If the personal write completed before an interruption, a
-        // retry skips it and safely finishes this half.
-        const claimId = `${date}:${playerName.toLowerCase()}`;
-        const isVanguardClaimer = personal.isVanguard;
-        const treasuryOutcome = await withKvLock(villageStateKey, async () => {
-            const state = (await kv.get<Record<string, unknown>>(villageStateKey)) ?? {};
-            const applied = applyAgendaTreasuryReward(state, claimId, isVanguardClaimer);
+            if (!out.ok) return out;
+            const { award: applied, ...details } = out.value;
+            const personal = { ...details, saveVersion: out._saveVersion };
             if (!applied.alreadyClaimed) {
-                // The day's claim ID guards the points as it guards the tithe.
-                await kv.set(villageStateKey, withContributionPoints(applied.state, CONTRIBUTION_POINTS.dailyAgenda));
+                // An older interrupted payment or a single-key store may need
+                // just the village half. Never reissue it after a transfer.
+                if (personal.alreadyClaimed && await receivedElsewhere(villageStateKey, claimId)) {
+                    return { ok: true as const, personal, treasuryOutcome: { alreadyClaimed: true, treasury: state.treasury ?? {} } };
+                }
+                if (!paired || personal.alreadyClaimed) {
+                    const credit = withContributionPoints(applied.state, CONTRIBUTION_POINTS.dailyAgenda);
+                    if (utcDate() !== date || !await kv.compareSet(villageStateKey, stored, credit))
+                        throw new Error('Village agenda changed before settlement');
+                }
                 invalidateProcCache('game-state:frame');
             }
-            return { alreadyClaimed: applied.alreadyClaimed, treasury: applied.treasury };
-        }, { failClosed: true });
+            return {
+                ok: true as const, personal,
+                treasuryOutcome: { alreadyClaimed: applied.alreadyClaimed, treasury: applied.treasury },
+            };
+        }, { failClosed: true }).catch(e => {
+            console.error('[village/claim-daily-agenda] credit failed', safeLogValue(e));
+            return { ok: false as const, status: 503, error: 'Could not confirm the agenda reward. Please retry.' };
+        });
+        if (!result.ok) return res.status(result.status).json({ error: result.error, ...villageTaxEcho(villageTax) });
+        const { personal, treasuryOutcome } = result;
         const treasury = treasuryOutcome.treasury;
+        const granted = treasuryOutcome.alreadyClaimed ? { honorSeals: 0, ryo: 0, boneCharms: 0 } : agendaGrant(personal.isVanguard);
+        if (!personal.alreadyClaimed) {
+            for (const currency of ['ryo', 'boneCharms', 'honorSeals'] as const) {
+                const delta = Number(personal.granted[currency]) || 0;
+                if (delta > 0) void recordEconomyTxn({ txnId: `village-agenda:${playerName}:${date}:${currency}`, player: playerName, currency, delta, source: 'village.agenda' });
+            }
+        }
 
         await kv.set(`${AUDIT_LOG_PREFIX}${slug}:${Date.now()}`, {
             ts: Date.now(),
             actor: identity.admin ? 'admin' : identity.name,
             village,
             player: playerName,
-            granted: treasuryOutcome.alreadyClaimed ? { honorSeals: 0, ryo: 0, boneCharms: 0 } : AGENDA_TREASURY,
+            granted,
         }, { ex: 30 * 24 * 60 * 60 }).catch(() => undefined);
 
         return res.status(200).json({
-            ok: true,
+            ok: true, playerName, village, claimDate: date, villageMerit: personal.villageMerit,
             alreadyClaimed: treasuryOutcome.alreadyClaimed && personal.alreadyClaimed,
             treasuryAlreadyClaimed: treasuryOutcome.alreadyClaimed,
             personalAlreadyClaimed: personal.alreadyClaimed,
             treasury,
-            granted: treasuryOutcome.alreadyClaimed ? { honorSeals: 0, ryo: 0, boneCharms: 0 } : AGENDA_TREASURY,
+            granted,
             personal,
             _saveVersion: personal.saveVersion,
             ...villageTaxEcho(villageTax),

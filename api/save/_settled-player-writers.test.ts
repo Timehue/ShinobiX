@@ -104,3 +104,46 @@ describe('player-token writers keep the idle recovery a player earned', { concur
         assert.ok(Number(character.stamina) >= EARNED, `stamina ${character.stamina} lost the idle recovery`);
     });
 });
+
+describe('replaying committed actions returns the current save without creating a new version', { concurrency: false }, () => {
+    it('records a missing event claim for an already owned item exactly once', async () => {
+        const name = `${PREFIX}owned`;
+        await seedTired(name, { inventory: ['aura-sphere'] });
+        const body = { playerName: name, eventId: 'builtin-aura-sphere-lv9' };
+        const first = await post('../events/claim.js', name, body);
+        assert.equal(first.statusCode, 200);
+        assert.equal(first.body?.alreadyClaimed, true);
+        assert.equal(first.body?._saveVersion, 4);
+        const saved = await kv.get<{ character: Json }>(`save:${name}`);
+        assert.deepEqual(saved?.character.claimedCreatorEvents, [body.eventId]);
+        assert.deepEqual(saved?.character.inventory, ['aura-sphere']);
+        const retry = await post('../events/claim.js', name, body);
+        assert.equal(retry.body?._saveVersion, 4);
+        assert.deepEqual(await kv.get(`save:${name}`), saved);
+    });
+
+    const cases = [
+        { name: 'hunter', path: '../hunter/rank-up.js', args: {}, seed: { hunterRank: 0, itemStacks: [{ itemId: 'hunt-beast-meat', count: 5 }] } },
+        { name: 'aura', path: '../aura/feed.js', args: {}, seed: { inventory: ['aura-sphere'], auraDust: 1_000 } },
+        { name: 'awaken', path: '../awakening/roll.js', args: { kind: 'paid-single' }, seed: { elements: ['Fire'], fateShards: 1_000 } },
+        { name: 'item', path: '../shop/settle.js', args: { action: { type: 'purchase-item', itemId: 'schematic-legendary-weapon', quantity: 1 } }, seed: { level: 100, fateShards: 1_000 } },
+        { name: 'pack', path: '../shop/settle.js', args: { action: { type: 'open-card-pack', packId: 'standard' } }, seed: { starterCardsClaimed: true, chroniclePoints: 1_000 } },
+    ];
+    for (const entry of cases) {
+        it(entry.name, async () => {
+            const name = `${PREFIX}${entry.name}`;
+            await seedTired(name, entry.seed);
+            const id = `player-action-retry-${entry.name}`;
+            const body = { playerName: name, ...entry.args, ...('action' in entry.args ? { requestId: id } : { actionId: id }) };
+            const first = await post(entry.path, name, body);
+            assert.equal(first.statusCode, 200, JSON.stringify(first.body));
+            assert.equal(first.body?._saveVersion, 4);
+            const saved = await kv.get<Json>(`save:${name}`);
+            const retry = await post(entry.path, name, body);
+            assert.equal(retry.statusCode, 200, JSON.stringify(retry.body));
+            assert.equal((retry.body?.settlement as Json | undefined)?.replayed ?? retry.body?.alreadyApplied, true);
+            assert.equal(retry.body?._saveVersion, first.body?._saveVersion);
+            assert.deepEqual(await kv.get(`save:${name}`), saved);
+        });
+    }
+});

@@ -54,10 +54,16 @@ test('stuck player trades are recovered on the leased settlement tick', () => {
     // Behaviour is covered through recoverPendingPlayerTrades in
     // api/player/_trade-settlement.test.ts; this pins that the always-on server
     // runs it, inside the same lease as the other settlement recoveries.
-    const source = readFileSync('api/cron/_scheduler.ts', 'utf8');
+    const scheduler = readFileSync('api/cron/_scheduler.ts', 'utf8');
+    assert.match(scheduler, /import \{ fireSettlementReconciliation \} from '\.\/_settlement-tick\.js'/);
+    assert.match(scheduler, /setInterval\(\(\) => void fireSettlementReconciliation\(\), SETTLEMENT_RECONCILIATION_TICK_MS\)/);
+    const source = readFileSync('api/cron/_settlement-tick.ts', 'utf8');
     const lease = source.search(/withScheduledJobLease\(\s*'settlement-reconciliation',/);
     assert.ok(lease >= 0, 'the settlement-reconciliation lease exists');
     const tick = source.slice(lease, source.indexOf('return runSettlementReconciliation(', lease));
+    assert.match(tick, /await recoverPendingExchangeListings\(\)/);
+    assert.match(tick, /await recoverExpiredExchangeAuctions\(\)/);
+    assert.match(tick, /await recoverPendingMentorSettlements\(/);
     assert.match(tick, /await recoverPendingPlayerTrades\(\)/);
 });
 

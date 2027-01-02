@@ -2,6 +2,8 @@ import type { ArenaDistrictTab, BattleArenaLobbyTab } from '../features/arena/ty
 import type { Screen } from '../types/core';
 import { isMpvpLeaseMode } from '../../../shared/tower-pvp';
 
+export const ARENA_TOURNAMENT_REQUEST = 'shinobi:arena-tournaments';
+
 const districtTabs = ['clanWar', 'tournaments', 'ranked', 'spectate', 'petBattles'] as const;
 const battleTabs = ['spar', 'teamArena', 'bounty'] as const;
 const key = (account: string, lobby: string) => `arenaTab.v1:${account.trim().toLowerCase()}:${lobby}`;

@@ -103,3 +103,47 @@ describe("account status cache", () => {
         assert.equal(calls.length, 2);
     });
 });
+
+describe("status replies arriving out of order", () => {
+    function delayFirst() {
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        globalThis.fetch = async (url, init) => {
+            await gate;
+            return respond(guestBody)(url, init);
+        };
+        const pending = loadAccountStatus();
+        return { release, pending };
+    }
+
+    it("keeps the current standing after a newer refresh and ignores the previous guest status", async () => {
+        const { release, pending } = delayFirst();
+        globalThis.fetch = respond(settledBody);
+        assert.deepEqual(await refreshAccountStatus(), settledBody.account);
+        release();
+        assert.equal(await pending, null);
+        assert.deepEqual(await loadAccountStatus(), settledBody.account);
+        assert.equal(calls.length, 2);
+    });
+
+    it("does not restore the old answer after clearing the account", async () => {
+        const { release, pending } = delayFirst();
+        clearAccountStatus();
+        release();
+        assert.equal(await pending, null);
+        globalThis.fetch = respond(claimedBody);
+        assert.deepEqual(await loadAccountStatus(), claimedBody.account);
+    });
+
+    it("does not clear a newer in-flight request when the first read settles", async () => {
+        const first = delayFirst();
+        clearAccountStatus();
+        const next = delayFirst();
+        first.release();
+        await first.pending;
+        const same = loadAccountStatus();
+        next.release();
+        assert.equal(same, next.pending);
+        await same;
+    });
+});

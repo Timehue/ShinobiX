@@ -27,12 +27,13 @@ const dungeonPet = { id: 'dungeon-pet', templateId: 'rare-26', name: 'Kuro', ele
 
 /** An Elemental run is fought Card guardian, Beast guardian, then the boss with
  * its two Holds. `boss`: both guardians and the Card Hold are won. */
-function dungeonSave(entry: 'key' | 'free', phase: 'boss' | 'complete') {
+function dungeonSave(entry: 'key' | 'free', phase: 'guardian' | 'boss' | 'complete') {
     const save = uiAuditSave();
     // Every run since the Elemental Relic Dungeons records its element (a door's, or a free find's roll).
     const run = { token: 'dungeonbehaviorrun01', entry, sector: 66, startedAt: Date.now() - 60_000,
         element: 'Fire', presentationEventId: 'relic-dungeon-fire', ...(entry === 'free' ? { exploreReceiptId: 'dungeonexplore01' } : {}),
-        ...cardWin('card', 'cardproof001'), ...petWin('pet', 'petproof001'), ...cardWin('cardHold', 'cardholdproof01'),
+        ...cardWin('card', 'cardproof001'),
+        ...(phase === 'guardian' ? {} : { ...petWin('pet', 'petproof001'), ...cardWin('cardHold', 'cardholdproof01') }),
         ...(phase === 'complete' ? { combatAuthorityVersion: 1, wardenDefeated: true, wardenProofId: 'wardenproof001',
             ...petWin('petHold', 'petholdproof001') } : {}),
     };
@@ -47,9 +48,11 @@ test('relic party entry sends the selected invitation and element only after cho
     Object.assign(save.character!, { pets: [dungeonPet], itemStacks: [{ itemId: 'dungeon-key', count: 1 }] });
     const runtime = await installUiAuditRuntime(page, save);
     const starts: unknown[] = [];
+    let damaged = true;
     await page.route('**/api/dungeon/step', async route => {
         const input = route.request().postDataJSON();
         if (input.op !== 'invitations') return route.fallback();
+        if (damaged) return route.fulfill({ json: { invitations: [null] } });
         await route.fulfill({ json: { relay: null, invitations: [{ id: 'invite', room: 'abcdef123456', host: 'Yuki', detail: 'Fire door' }] } });
     });
     await page.route('**/api/dungeon/run', async route => {
@@ -59,7 +62,17 @@ test('relic party entry sends the selected invitation and element only after cho
     await expectUiAuditBoot(page, runtime, 'centralHub');
     await page.locator('.central-card').filter({ hasText: 'Relic Dungeons' }).click();
     await page.locator('.trail-invite summary').click();
-    await page.getByRole('button', { name: 'Select party' }).click();
+    await expect(page.locator('.trail-invite')).toContainText('Could not check party invitations');
+    await expect(page.getByRole('button', { name: 'Select party' })).toHaveCount(0);
+    damaged = false;
+    const select = page.getByRole('button', { name: 'Select party' });
+    await select.click();
+    const water = page.locator('.relic-command-card[data-element="water"]');
+    await expect(water).toBeDisabled();
+    await expect(water).toContainText('Different door');
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+    await expect(water).toBeEnabled();
+    await select.click();
     await expect(page.locator('.trail-invite summary')).toContainText("Yuki's party · Fire door");
     await expect(page.locator('.trail-invite')).not.toContainText('abcdef123456');
     const fire = page.locator('.relic-command-card[data-element="fire"]');
@@ -72,9 +85,65 @@ test('relic party entry sends the selected invitation and element only after cho
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'centralHub');
 });
 
+test('a resumed Beast Guardian rejects a Hold reply and unlocks the Sanctum only with its own proof', async ({ page }) => {
+    const { save, run } = dungeonSave('key', 'guardian');
+    const sessionId = 'beastguardian01';
+    const activeDungeonRun = { ...run, petArenaSessionId: sessionId };
+    save.character = { ...save.character, pets: [], activePetId: '', activeDungeonRun };
+    const runtime = await installUiAuditRuntime(page, save);
+    const floor = elementalDungeonFloor(run.token);
+    const row = freshDungeonMapRow(run.token, floor);
+    let visits = 0;
+    await page.route('**/api/dungeon/step', route => {
+        const body = route.request().postDataJSON();
+        expect(body).toMatchObject({ action: 'resume', runToken: run.token });
+        return route.fulfill({ json: { ok: true, position: floor.rooms.beast.anchor + 1,
+            visited: row.visited, sanctumOpen: visits === 2 } });
+    });
+    await page.route('**/api/pet/showdown', route => {
+        const body = route.request().postDataJSON();
+        expect(body).toMatchObject({
+            action: 'encounter', petIds: [], encounter: { kind: 'dungeon-seal', runToken: run.token, resumeSessionId: sessionId },
+        });
+        expect(body.encounter.slot).toBeUndefined();
+        visits++;
+        const proof = visits === 1 ? petWin('petHold', 'beasthold0001') : petWin('pet', sessionId);
+        const character = { ...runtime.serverSave().character, activeDungeonRun: { ...activeDungeonRun, ...proof } };
+        const version = runtime.currentVersion() + 1;
+        if (visits === 2) runtime.commitServerCharacter(character, version);
+        return route.fulfill({ json: { ok: true, completed: true, character, _saveVersion: version } });
+    });
+    await page.goto('/#/dungeon', { waitUntil: 'domcontentloaded' });
+    const seals = page.getByRole('list', { name: 'Dungeon seals' });
+    await expect(seals.locator('[aria-current="step"]')).toHaveText('Beast');
+    await page.getByRole('button', { name: 'Fight the Beast Guardian', exact: true }).click();
+    const dialogue = page.locator('.cvn-root');
+    const advance = dialogue.getByRole('button', { name: /^(Next|Fight the Beast Guardian)$/ });
+    await expect(advance).toBeVisible();
+    while (await advance.textContent() === 'Next') await advance.click();
+    await advance.click();
+    const resume = page.getByRole('button', { name: 'Resume pet battle', exact: true });
+    await resume.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'confirm the saved pet battle' })).toBeVisible();
+    expect(visits).toBe(1);
+    await expect(resume).toBeEnabled();
+    await resume.click();
+    await expect(seals.locator('[aria-current="step"]')).toHaveText('Warden');
+    await expect(seals).toContainText('Beast cleared');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(seals.locator('[aria-current="step"]')).toHaveText('Warden');
+    await expect(page.getByText('Next · Enter the Sanctum', { exact: true })).toBeVisible();
+    expect(visits).toBe(2);
+});
+
 for (const entry of ['key', 'free'] as const) {
     test(`${entry} Dungeon boss pauses into its Beast Hold duel, wins only after saved victory, and returns to its entry screen`, async ({ page }, info) => {
         const { save, run } = dungeonSave(entry, 'boss');
+        const resuming = entry === 'free';
+        const away = { ...dungeonPet, id: 'awaiting-collection', name: 'Haru', expedition: { endsAt: Date.now() - 1000 } };
+        save.character = resuming
+            ? { ...save.character, pets: [], activePetId: '', activeDungeonRun: { ...run, petHoldArenaSessionId: 'petholdproof001' } }
+            : { ...save.character, pets: [away, dungeonPet], activePetId: away.id };
         const runtime = await installUiAuditRuntime(page, save);
         function savedRun() {
             const current = runtime.serverSave().character?.activeDungeonRun;
@@ -107,7 +176,9 @@ for (const entry of ['key', 'free'] as const) {
         await page.route('**/api/pet/showdown', route => {
             const body = route.request().postDataJSON();
             expect(body.action).toBe('encounter');
-            expect(body.encounter).toEqual({ kind: 'dungeon-seal', runToken: run.token, slot: 'hold' });
+            expect(body.encounter).toEqual({ kind: 'dungeon-seal', runToken: run.token, slot: 'hold',
+                ...(resuming ? { resumeSessionId: 'petholdproof001' } : {}) });
+            expect(body.petIds).toEqual(resuming ? [] : [dungeonPet.id]);
             holdDuels++;
             const character = { ...runtime.serverSave().character,
                 activeDungeonRun: { ...savedRun(), ...petWin('petHold', 'petholdproof001') } };
@@ -142,7 +213,7 @@ for (const entry of ['key', 'free'] as const) {
             expect(route.request().postDataJSON().action).toBe('abandon'); abandonCalls++;
             const character = { ...runtime.serverSave().character, activeDungeonRun: null };
             const version = runtime.currentVersion() + 1; runtime.commitServerCharacter(character, version);
-            return route.fulfill({ json: { character, token: run.token, _saveVersion: version } });
+            return route.fulfill({ json: { ok: true, alreadyApplied: false, character, token: run.token, _saveVersion: version } });
         });
         // The floor: the player stands in the passage below a Sanctum door, and
         // the real step rules (both guardians won, so the door is open) decide each step.
@@ -179,7 +250,23 @@ for (const entry of ['key', 'free'] as const) {
         await expect(stage).toHaveCount(0);
         await page.screenshot({ path: info.outputPath(`dungeon-${entry}-beast-hold.png`), fullPage: true });
         await hold.getByRole('button', { name: 'Start the beast duel', exact: true }).click();
-        await page.getByRole('button', { name: 'Start pet battle', exact: true }).click();
+        const start = page.getByRole('button', { name: 'Start pet battle', exact: true });
+        if (resuming) {
+            await expect(start).toHaveCount(0);
+            await page.getByRole('button', { name: 'Resume pet battle', exact: true }).click();
+        } else {
+            const picker = page.getByRole('combobox', { name: 'Choose your pet' });
+            await expect(picker).toHaveValue(dungeonPet.id);
+            await picker.selectOption(away.id);
+            await expect(page.getByText('Haru · Expedition results unclaimed', { exact: true })).toBeVisible();
+            await expect(start).toHaveCount(0);
+            await page.getByRole('button', { name: 'Back to the Hold', exact: true }).click();
+            await expect(hold).toBeVisible();
+            await expect(hold).not.toContainText('You lost that duel');
+            expect(holdDuels).toBe(0);
+            await hold.getByRole('button', { name: 'Start the beast duel', exact: true }).click();
+            await start.click();
+        }
         // The won duel re-reads the fight, the Hold is broken, and the board comes back.
         await expect(page.locator('.mission-arena-fight')).toBeVisible();
         expect(holdDuels).toBe(1);
@@ -265,3 +352,115 @@ for (const entry of ['key', 'free'] as const) {
         await page.screenshot({ path: info.outputPath(`dungeon-${entry}-claimed-return.png`), fullPage: true });
     });
 }
+
+test('a pending Dungeon claim blocks Abandon and a replay confirms the previous reward', async ({ page }) => {
+    const { save, run } = dungeonSave('key', 'complete');
+    const runtime = await installUiAuditRuntime(page, save);
+    const requests: string[] = [];
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/dungeon/run', async route => {
+        const body = route.request().postDataJSON();
+        requests.push(body.action);
+        expect(body.token).toBe(run.token);
+        expect(body.action).toBe('settle');
+        const result = mutateDungeonRun(runtime.serverSave().character!, 'settle', run.token, '', Date.now(), 1);
+        if (!result.ok) throw new Error(result.reason);
+        if (requests.length === 1) {
+            expect(result.alreadyApplied).toBe(false);
+            await hold;
+            runtime.commitServerCharacter(result.character, runtime.currentVersion() + 1);
+            return route.fulfill({ status: 503, json: { error: 'Dungeon record pending. Retry the same run.',
+                reason: 'legacy-delivery-pending', retryable: true } });
+        }
+        expect(result.alreadyApplied).toBe(true);
+        return route.fulfill({ json: { ...result, _saveVersion: runtime.currentVersion() } });
+    });
+    await page.goto('/#/dungeon', { waitUntil: 'domcontentloaded' });
+    const claim = page.getByRole('button', { name: 'Claim dungeon reward', exact: true });
+    const abandon = page.getByRole('button', { name: 'Abandon dungeon', exact: true });
+    const notice = page.getByRole('alertdialog', { name: 'Notice', exact: true });
+    try {
+        await claim.click();
+        await expect.poll(() => requests.length).toBe(1);
+        await abandon.evaluate((button: HTMLButtonElement) => button.click());
+        await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'dungeon', { timeout: 5000 });
+        await expect(claim).toBeDisabled({ timeout: 5000 });
+        await expect(abandon).toBeDisabled({ timeout: 5000 });
+    } finally {
+        release();
+    }
+    await expect(notice).toContainText('Retry the same run.');
+    await notice.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(claim).toBeEnabled();
+    await claim.click();
+    await expect(notice).toContainText('already collected');
+    await expect(notice).not.toContainText('+1 Dungeon Legendary Relic');
+    await notice.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'centralHub');
+    expect(requests).toEqual(['settle', 'settle']);
+    expect(countOwned(runtime.serverSave().character!, 'dungeon-legendary-relic')).toBe(1);
+});
+
+test('a lost passage claim and broken relay polls keep the confirmed party and reopen the route', async ({ page }) => {
+    const { save, run } = dungeonSave('key', 'guardian');
+    const token = 'a'.repeat(32);
+    save.character.activeDungeonRun = { ...run, token, floorVersion: 2 };
+    await installUiAuditRuntime(page, save);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const floor = elementalDungeonFloor(token, 2);
+    const seat = (name: string, self: boolean) => ({ name, self, away: false, ready: false, trail: { floor: 1, tile: floor.spawn } });
+    const relay = { code: 'abcdef123456', expires: Date.now() + 60_000, activity: 'dungeon', round: 4,
+        members: [seat(String(save.character.name), true), seat('Ember Reed', false)] };
+    let claims = 0;
+    let polls = 0;
+    await page.route('**/api/dungeon/step', async route => {
+        const body = route.request().postDataJSON();
+        if (body.action === 'resume') return route.fulfill({ json: {
+            ...freshDungeonMapRow(token, floor), ok: true, floorVersion: 2, shortcut: false, sanctumOpen: false,
+        } });
+        if (body.op === 'invitations') return route.fulfill({ json: { invitations: [], relay: null } });
+        if (body.op === 'claim') { claims++; return route.abort('failed'); }
+        if (body.op === 'poll' && claims) {
+            polls++;
+            if (polls === 1) return route.fulfill({ json: { relay: { ...relay, claimed: true, code: '0123456789ab' } } });
+            if (polls === 2) return route.fulfill({ json: { relay: { ...relay, members: null } } });
+            return route.fulfill({ json: { relay: { ...relay, claimed: true } } });
+        }
+        return route.fulfill({ json: { relay } });
+    });
+    await page.goto('/#/dungeon', { waitUntil: 'domcontentloaded' });
+    const panel = page.locator('.seal-relay');
+    await panel.locator('summary').click();
+    await panel.getByRole('button', { name: 'Create relay' }).click();
+    await panel.getByRole('button', { name: 'Open passage' }).click();
+    await expect.poll(() => polls, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+    await expect(panel.getByText('Seal restored. The passage is open.')).toHaveCount(0);
+    await expect(page.getByText('Guardian passage open.', { exact: true })).toBeVisible({ timeout: 25_000 });
+    await expect(panel.getByText('Seal restored. The passage is open.')).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Exploration party' })).toContainText('Ember Reed');
+    expect(claims).toBe(1);
+    expect(polls).toBeGreaterThanOrEqual(3);
+    expect(errors).toEqual([]);
+});
+
+test('a damaged dungeon resume stays retryable without leaving or making a move', async ({ page }) => {
+    const { save, run } = dungeonSave('key', 'guardian');
+    await installUiAuditRuntime(page, save);
+    const calls: string[] = [];
+    const floor = elementalDungeonFloor(run.token, 2);
+    await page.route('**/api/dungeon/step', async route => {
+        calls.push(route.request().postDataJSON().action);
+        if (calls.length === 1) return route.fulfill({ contentType: 'application/json', body: 'null' });
+        if (calls.length === 2) return route.fulfill({ json: { ok: true, position: -1, visited: {} } });
+        return route.fulfill({ json: { ...freshDungeonMapRow(run.token, floor), ok: true, floorVersion: 2, sanctumOpen: false } });
+    });
+    await page.goto('/#/dungeon', { waitUntil: 'domcontentloaded' });
+    const retry = page.getByRole('button', { name: 'Retry dungeon floor' });
+    await retry.click({ timeout: 25_000 });
+    await retry.click();
+    await expect(page.getByRole('button', { name: 'Inspect Fire seals' })).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    expect(calls).toEqual(['resume', 'resume', 'resume']);
+});

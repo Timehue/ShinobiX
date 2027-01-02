@@ -3,13 +3,12 @@ import { kv } from '../../_storage.js';
 import { cors } from '../../_utils.js';
 import { authedPlayerOrAdmin } from '../../_auth.js';
 import { enforceRateLimitKv } from '../../_ratelimit.js';
+import { occupiedChallengeSlots } from '../../../shared/clan-challenge-slots.js';
 import { clanWarChallengeAdmissionError } from './_challenge-admission.js';
 import { withKvLock } from '../../_lock.js';
 import {
-    applyLazyClanWarExpiry,
+    settleElapsedClanWar,
     CHALLENGE_EXPIRY_MS,
-    CLAN_WAR_REMATCH_COOLDOWN_SEC,
-    clanWarCooldownKey,
     loadClanContext,
     MAX_PENDING_CHALLENGES,
     MAX_PENDING_PER_PLAYER,
@@ -20,8 +19,8 @@ import {
 
 // POST /api/clan/war/challenge
 // Body shapes:
-//   { action: 'send',         warId, mode }          — 1v1 creates 'pending'; pet 2v2 creates 'queuing'
-//   { action: 'join-send',    warId, challengeId }   — pet 2v2 only: 2nd challenger joins → flips to 'pending'
+//   { action: 'send',         warId, mode }          — 1v1 creates 'pending'; 2v2 creates 'queuing'
+//   { action: 'join-send',    warId, challengeId }   — 2v2 only: 2nd challenger joins → flips to 'pending'
 //   { action: 'leave-send',   warId, challengeId }   — 2v2 only: leave the send queue
 //   { action: 'accept',       warId, challengeId }   — 1v1 → 'accepted'; 2v2 → adds 1st defender, stays 'pending'
 //   { action: 'join-accept',  warId, challengeId }   — 2v2 only: 2nd defender joins → flips to 'accepted'
@@ -71,29 +70,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await withKvLock(key, async () => {
             const fresh = await kv.get<ClanWar>(key);
             if (!fresh) return { status: 404 as const, body: { error: 'War not found.' } };
-            const { war: war0, changed: didExpire, needsCooldownStamp } = applyLazyClanWarExpiry(fresh);
+            const { war: war0, closed } = await settleElapsedClanWar(key, fresh);
             let war = war0;
             if (war.campaign) {
                 return { status: 409 as const, body: { error: 'Use the Clan War queues to find a match in this campaign.' } };
             }
-            if (war.endedAt) {
-                if (didExpire) {
-                    await kv.set(key, war);
-                    // If the war just auto-finalized via 14-day timeout,
-                    // stamp the rematch cooldown so parity holds with
-                    // HP-driven war-end in report.ts.
-                    if (needsCooldownStamp) {
-                        await kv.set(clanWarCooldownKey(war.clans[0], war.clans[1]), war.endedAt, { ex: CLAN_WAR_REMATCH_COOLDOWN_SEC });
-                    }
-                }
-                return { status: 409 as const, body: { error: 'War has ended.', war } };
-            }
+            if (war.endedAt) return { status: 409 as const, body: { error: 'War has ended.', war }, closed };
 
             const requestedChallengeMode = action === 'send'
                 ? String(body?.mode ?? '')
                 : war.pendingChallenges.find((candidate) => candidate.id === String(body?.challengeId ?? ''))?.mode;
             const admissionError = clanWarChallengeAdmissionError(action, requestedChallengeMode);
             if (admissionError) return { status: 410 as const, body: { error: admissionError } };
+
+            const noOpenSlot = (player: string) =>
+                !identity.admin && occupiedChallengeSlots(war.pendingChallenges, player) >= MAX_PENDING_PER_PLAYER;
+            const slotsFull = { status: 429 as const, body: {
+                error: `You already have ${MAX_PENDING_PER_PLAYER} active challenges. Finish one or leave a queue first.`,
+            } };
 
             // ── send ──────────────────────────────────────────────────
             if (action === 'send') {
@@ -111,25 +105,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 const isTwoV = TWO_V_TWO.has(mode);
                 const fromPlayer = identity.admin ? String(body?.fromPlayer ?? '') : ctx.name;
-                // Per-player cap: count ANY in-flight challenge involvement
-                // (pending, queuing, OR accepted), in either challenger or
-                // defender slots. Previously only outgoing slots were counted,
-                // so a player could initiate the cap as challenger AND
-                // separately accept the cap again as a defender, doubling
-                // their effective active footprint.
-                if (!identity.admin) {
-                    const me = fromPlayer.toLowerCase();
-                    const myInFlight = war.pendingChallenges.filter(c => {
-                        if (c.status !== 'pending' && c.status !== 'queuing' && c.status !== 'accepted') return false;
-                        return (c.fromPlayer ?? '').toLowerCase() === me
-                            || (c.fromPlayer2 ?? '').toLowerCase() === me
-                            || (c.acceptedPlayer ?? '').toLowerCase() === me
-                            || (c.acceptedPlayer2 ?? '').toLowerCase() === me;
-                    }).length;
-                    if (myInFlight >= MAX_PENDING_PER_PLAYER) {
-                        return { status: 429 as const, body: { error: `You already have ${MAX_PENDING_PER_PLAYER} active challenges. Wait for them to resolve, cancel one, or expire.` } };
-                    }
-                }
+                if (noOpenSlot(fromPlayer)) return slotsFull;
                 const now = Date.now();
                 const challenge: ClanChallenge = {
                     id: `ch-${now}-${Math.random().toString(36).slice(2, 8)}`,
@@ -167,23 +143,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const joiner = identity.admin ? String(body?.fromPlayer2 ?? '') : ctx.name;
                 if (!joiner) return { status: 400 as const, body: { error: 'Missing player name.' } };
                 if (eq(ch.fromPlayer, joiner)) return { status: 400 as const, body: { error: 'You are already the seed challenger.' } };
-                // Per-player cap also applies to joining a partner's
-                // queue — keeps the slot count honest across both
-                // challenger paths.
-                if (!identity.admin) {
-                    const me = joiner.toLowerCase();
-                    const myInFlight = war.pendingChallenges.filter(c => {
-                        if (c.id === ch.id) return false;
-                        if (c.status !== 'pending' && c.status !== 'queuing' && c.status !== 'accepted') return false;
-                        return (c.fromPlayer ?? '').toLowerCase() === me
-                            || (c.fromPlayer2 ?? '').toLowerCase() === me
-                            || (c.acceptedPlayer ?? '').toLowerCase() === me
-                            || (c.acceptedPlayer2 ?? '').toLowerCase() === me;
-                    }).length;
-                    if (myInFlight >= MAX_PENDING_PER_PLAYER) {
-                        return { status: 429 as const, body: { error: `You already have ${MAX_PENDING_PER_PLAYER} active challenges. Wait for them to resolve, cancel one, or expire.` } };
-                    }
-                }
+                if (noOpenSlot(joiner)) return slotsFull;
                 const now = Date.now();
                 const updated: ClanChallenge = { ...ch, fromPlayer2: joiner, status: 'pending' };
                 war = {
@@ -286,6 +246,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (isTwoV && ch.acceptedPlayer) {
                     return { status: 409 as const, body: { error: 'Accept queue already has a defender. Use join-accept to join as the second.' } };
                 }
+                if (noOpenSlot(me)) return slotsFull;
                 const now = Date.now();
                 // For PvP modes, stamp a battleId that the clients use to
                 // optimistically open the PvpBattleScreen. The PvP session
@@ -320,6 +281,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const me = identity.admin ? String(body?.acceptedPlayer2 ?? '') : ctx.name;
                 if (!me) return { status: 400 as const, body: { error: 'Missing player name.' } };
                 if (eq(ch.acceptedPlayer, me)) return { status: 400 as const, body: { error: 'You are already the queued defender.' } };
+                if (noOpenSlot(me)) return slotsFull;
                 const now = Date.now();
                 const updated: ClanChallenge = {
                     ...ch,
@@ -409,6 +371,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             return { status: 400 as const, body: { error: `Unknown action: ${action}` } };
         }, { failClosed: true });
+        if ('closed' in result && result.closed) {
+            const { awardWarEndClanXp } = await import('./_war-xp.js');
+            await awardWarEndClanXp(result.closed).catch(error => console.error('[clan/war/challenge] clan-xp award failed', error));
+        }
         return res.status(result.status).json(result.body);
     } catch (err) {
         console.error('[clan/war/challenge]', err);

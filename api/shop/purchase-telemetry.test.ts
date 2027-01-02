@@ -62,6 +62,7 @@ test('a shop purchase logs its server-priced sink once; the replay logs nothing'
     const replay = await call(purchase, player, body);
     assert.equal(replay.status, 200);
     assert.equal(replay.body.replayed, true);
+    assert.equal(replay.body._saveVersion, first.body._saveVersion);
     assert.deepEqual(await txns(player), [
         { txnId: `shop.purchase:${player}:shop-telemetry-0001`, currency: 'ryo', delta: -paid, source: 'shop.purchase' },
     ]);

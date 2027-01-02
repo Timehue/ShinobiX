@@ -185,11 +185,16 @@ test('movement and a different chest recover a committed event without rewinding
     const firstRetry = await call(event, f.name, { token: f.token, action: 'chest', nodeId: firstNode });
     assert.equal(firstRetry.status, 200);
     assert.equal(firstRetry.body?.alreadyReported, true);
+    assert.equal(firstRetry.body?.runToken, f.token);
+    assert.equal(firstRetry.body?.nodeId, firstNode);
+    assert.equal(firstRetry.body?.action, 'chest');
     assert.deepEqual(await kv.get(f.runKey), afterMove, 'old proof replay cannot reset position, torch or threat');
     assert.equal((await kv.get<Save>(f.saveKey))!.character.ryo, 1360);
 
     const second = await call(event, f.name, { token: f.token, action: 'chest', nodeId: secondNode });
     assert.equal(second.status, 200, String(second.body?.error));
+    assert.equal(second.body?.runToken, f.token);
+    assert.equal(second.body?.nodeId, secondNode);
     const finalRun = (await kv.get<HollowGateRunToken>(f.runKey))!;
     assert.equal(finalRun.rewardLedger?.currencies.ryo, 300);
     assert.deepEqual(finalRun.resolvedEventIds, [firstSource, secondSource]);
@@ -200,4 +205,59 @@ test('movement and a different chest recover a committed event without rewinding
     assert.equal(ended.status, 200, String(ended.body?.error));
     assert.equal((await kv.get<Save>(f.saveKey))!.character.ryo, 1240,
         'settlement retains external 90 plus half of all 300 recorded run income');
+});
+
+test('a fatal trap replay keeps the exact floor receipt and hospitalizes once after a lost save reply', async t => {
+    const f = await prepare('trap', { x: 11, y: 1 });
+    const save = (await kv.get<Save>(f.saveKey))!;
+    await kv.set(f.saveKey, { ...save, character: { ...save.character, hp: 100 }, _regenAt: Date.now() });
+    const nodeId = 'floor:1:tile:26';
+    const trigger = () => call(event, f.name, { token: f.token, action: 'trap', nodeId });
+    await loseCommitAcknowledgement(t, f.saveKey, trigger);
+    const fallen = (await kv.get<Save>(f.saveKey))!;
+    assert.equal(fallen.character.hp, 0);
+    assert.equal(fallen.character.hospitalized, true);
+    assert.equal(fallen.character.ryo, 1190);
+    const again = await trigger();
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+    assert.equal(again.body?.alreadyReported, true);
+    assert.equal(again.body?.action, 'trap');
+    assert.equal(again.body?.nodeId, nodeId);
+    assert.equal(again.body?.runToken, f.token);
+    assert.equal(again.body?.ended, true);
+    assert.equal(again.body?.damage, 165);
+    assert.equal(again.body?._saveVersion, fallen._saveVersion);
+    assert.equal((again.body?.character as Character).hp, 0);
+    assert.equal(await kv.get(f.runKey), null);
+    const leave = await call(settle, f.name, { token: f.token, action: 'abandon' });
+    assert.equal(leave.status, 200);
+    assert.deepEqual(await kv.get(f.saveKey), fallen);
+});
+
+test('a delayed relic request cannot spend on the next floor, and one paid key survives a retry', async () => {
+    const f = await prepare('relicfloor', { x: 1, y: 1 });
+    const send = (floor: number, requestId: string) => call(consumable, f.name, {
+        token: f.token, action: 'skeleton-key', requestId, floor,
+    });
+    const request = 'relic-single-key';
+    assert.equal((await send(2, 'wrong-floor-relic')).status, 409);
+    const first = await send(1, request);
+    assert.equal(first.status, 200);
+    assert.equal(first.body?.requestId, request);
+    assert.equal(first.body?.floor, 1);
+    assert.equal(first.body?.stepVersion, 0);
+    const purchased = await kv.get<HollowGateRunToken>(f.runKey);
+    assert.ok(purchased);
+    await kv.set(f.runKey, { ...purchased, stepVersion: 3, torch: 1 });
+    const again = await send(1, request);
+    assert.equal(again.status, 200);
+    assert.equal(again.body?.alreadyReported, true);
+    assert.equal(again.body?.requestId, request);
+    assert.equal(again.body?.floor, 1);
+    assert.equal(again.body?.stepVersion, 3);
+    assert.equal((again.body?.runState as { torch: number }).torch, 1);
+    const saved = await kv.get<{ character: Character; _saveVersion: number }>(f.saveKey);
+    assert.equal(saved?.character.hollowShards, 85);
+    assert.equal(saved?._saveVersion, 2);
+    assert.equal((await kv.get<HollowGateRunToken>(f.runKey))?.keys, 2);
 });

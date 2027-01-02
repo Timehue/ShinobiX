@@ -92,6 +92,14 @@ function hasActiveStatus(statuses: readonly CombatStatus[], name: string, round:
     return activeCombatStatuses(statuses, round).some((status) => canonicalTagName(status.name) === name);
 }
 
+export function elementalSealBlocks(
+    element: string | undefined,
+    statuses: readonly CombatStatus[],
+    round: number,
+): boolean {
+    return BASIC_ELEMENTS.has(element ?? '') && hasActiveStatus(statuses, 'Elemental Seal', round);
+}
+
 export function canonicalGroundTags(tags: readonly CombatTag[] | undefined): CombatTag[] {
     return (tags ?? [])
         .map((tag) => ({ ...tag, name: canonicalTagName(tag.name) }))
@@ -146,8 +154,7 @@ export function resolveJutsuActionPlan(input: ResolveJutsuActionPlanInput): Reso
         return { accepted: false, rejection: 'cannot-act' };
     }
     if (input.cooldownRemaining > 0) return { accepted: false, rejection: 'on-cooldown' };
-    if (jutsu.element && BASIC_ELEMENTS.has(jutsu.element)
-        && activeCombatStatuses(input.casterStatuses, input.round).some((status) => canonicalTagName(status.name) === 'Elemental Seal')) {
+    if (elementalSealBlocks(jutsu.element, input.casterStatuses, input.round)) {
         return { accepted: false, rejection: 'elementally-sealed' };
     }
 

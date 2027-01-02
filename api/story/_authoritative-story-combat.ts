@@ -334,10 +334,9 @@ export function storyBossEnemyTemplate(params: {
         maxStamina: finale ? maxStaminaForLevel(level) : firstChapter ? FIRST_CHAPTER_KIT.pool : 120 + level * 4,
         jutsuIds: finale ? [...finale.jutsuIds] : firstChapter ? [...FIRST_CHAPTER_KIT.jutsuIds] : undefined,
         rules: firstChapter ? FIRST_CHAPTER_KIT.rules() : undefined,
-        // Resolve the finale from the player catalog. Five damaging signatures,
-        // a visible setup, a guard and Flicker give the planner choices while
-        // the catalog cooldowns leave real recovery windows. Basic Clear is
-        // available through the ordinary action system, with its usual checks.
+        // The authored kit has six signature attacks, five utility moves and
+        // Flicker. The level-100 opponent fills the last two slots with
+        // Bloodline techniques. Each move has its own cooldown.
         jutsu: firstChapter && identity ? resolveAiProfileJutsu([...FIRST_CHAPTER_KIT.jutsuIds]).map((jutsu, index) => ({
             ...jutsu, type: identity.specialty, element: identity.element,
             name: index === 0 ? `${identity.signature.replace(/ (Strike|Bite|Feint)$/, '')} Guard` : identity.signature,

@@ -10,7 +10,7 @@
  * over the deterministic stream, so it never touches combat.
  */
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { FullScreenDialog } from "./ui/Modal";
 import * as THREE from "three";
 import { setPetEffectTexture } from "../lib/pet-effect-texture";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
@@ -760,6 +760,22 @@ function BoardContextGuard({ onLost }: { onLost: () => void }) {
     return null;
 }
 
+// An entrance needs rendered frames. A slow GPU may still finish normally,
+// so let the player choose when to reveal the already resolved round.
+function StalledEntrance({ onReveal }: { onReveal: () => void }) {
+    const [waiting, setWaiting] = useState(true);
+    useEffect(() => {
+        const timer = window.setTimeout(() => setWaiting(false), 20_000);
+        return () => window.clearTimeout(timer);
+    }, []);
+    return waiting ? null : (
+        <div className="gauntlet-board-delay">
+            <span role="status">Summoning is taking longer than usual.</span>
+            <button type="button" onClick={onReveal}>View battle result</button>
+        </div>
+    );
+}
+
 function BoardRenderRecovery() {
     return (
         <div className="gauntlet-board-recovery" role="status" aria-live="polite">
@@ -785,7 +801,8 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
         if (current.has(id)) return current;
         return new Set(current).add(id);
     }), []);
-    const done = arenaFailed || round >= total - 1;
+    const [revealed, setRevealed] = useState(false);
+    const done = arenaFailed || revealed || round >= total - 1;
     const frameloop = useBattleFrameloop(done);
     const quality = useMemo(() => {
         const requested = petVisualQuality();
@@ -807,6 +824,7 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
     }, [result]);
     const ready = readyAssets.has("floor") && result.roster.every((unit) => readyAssets.has(unit.id));
     const entrancesDone = result.roster.every((unit) => unit.team !== "player" || summoned.has(unit.id));
+    const summoning = ready && !done && !entrancesDone;
 
     // A stalled CDN must never strand a completed, deterministic fight. Release
     // the canvas and offer its result after a bounded wait; clean up on exit.
@@ -873,7 +891,8 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
     }, [result, modelConfigs]);
 
     const resultLabel = result.result === "win" ? "Victory" : result.result === "loss" ? "Defeat" : "Draw";
-    const currentSnapshot = result.snapshots[Math.min(round, total - 1)] ?? result.snapshots[0];
+    const shownRound = done ? result.rounds : Math.min(round, result.rounds);
+    const currentSnapshot = result.snapshots[Math.min(shownRound, total - 1)] ?? result.snapshots[0];
     const teamSummary = (team: "player" | "enemy") => {
         const rosterIds = new Set(result.roster.filter((unit) => unit.team === team).map((unit) => unit.id));
         const units = (currentSnapshot?.units ?? []).filter((unit) => rosterIds.has(unit.id));
@@ -884,21 +903,23 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
     const player = teamSummary("player");
     const enemy = teamSummary("enemy");
 
-    return createPortal((
-        <div
+    return (
+        <FullScreenDialog
+            aria-label={done ? undefined : "Pet Gauntlet battle"}
+            aria-labelledby={done ? "gauntlet-result-title" : undefined}
             className="pet-combat-takeover gauntlet-board-takeover pet-battle-theme"
             data-testid="pet-gauntlet-3d-arena"
             data-arena-map="stone-lava"
             data-model-count={modelConfigs.size}
             data-quality={quality.id}
             data-loading={!ready && !arenaFailed}
-            data-summoning={ready && !entrancesDone}
+            data-summoning={summoning}
             data-recalling={recalling}
             inert={recalling}
             style={{ backgroundImage: `linear-gradient(rgba(6,8,17,0.48), rgba(5,7,16,0.88)), url(${gauntletHero})` }}
         >
             <PetBattleRenderBoundary fallback={<BoardRenderRecovery />} onFail={handleArenaFailure}>
-                {arenaFailed ? <BoardRenderRecovery /> : (
+                {revealed ? null : arenaFailed ? <BoardRenderRecovery /> : (
                     <Canvas
                         frameloop={ready ? frameloop : "demand"}
                         style={{ isolation: "isolate" }}
@@ -931,7 +952,7 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
                 </div>
                 <div className="gauntlet-board-round" aria-live="polite">
                     <span>Pet Gauntlet</span>
-                    <strong>Round {Math.min(round, result.rounds)} <i>/ {result.rounds}</i></strong>
+                    <strong>Round {shownRound} <i>/ {result.rounds}</i></strong>
                     <small>{modelConfigs.size === result.roster.length ? "Full 3D roster" : `${modelConfigs.size}/${result.roster.length} 3D fighters`}</small>
                 </div>
                 <div className="gauntlet-board-team gauntlet-board-team--enemy">
@@ -948,17 +969,18 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
                 <span>Your line</span>
             </div>
 
+            {summoning && <StalledEntrance onReveal={() => setRevealed(true)} />}
             {done && (
-                <div className="gauntlet-board-result" role="dialog" aria-modal="true" aria-labelledby="gauntlet-result-title">
+                <div className="gauntlet-board-result" role="status">
                     <div className={`gauntlet-board-result__card gauntlet-board-result__card--${result.result}`}>
                         <span className="gauntlet-board-result__kicker">Formation resolved</span>
                         <div className="gauntlet-board-result__crest" aria-hidden="true">{result.result === "win" ? "✦" : result.result === "loss" ? "✕" : "◇"}</div>
                         <h2 id="gauntlet-result-title">{resultLabel}</h2>
                         <p>{arenaFailed ? "The arena could not finish loading or rendering. Your battle result is saved. Continue your run below." : result.result === "win" ? "Your squad holds the arena." : result.result === "loss" ? "The enemy line breaks through." : "Neither formation yields."}</p>
-                        <button type="button" onClick={onDone}>Continue the run <span aria-hidden="true">→</span></button>
+                        <button type="button" autoFocus onClick={onDone}>Continue the run <span aria-hidden="true">→</span></button>
                     </div>
                 </div>
             )}
-        </div>
-    ), document.body);
+        </FullScreenDialog>
+    );
 }

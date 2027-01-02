@@ -31,7 +31,24 @@ export type AuthoritativeChallengeRecord = {
     resolvedAt?: number;
 };
 
+// Keep the result longer than the invitation so a lost reply can be recovered.
+// Rewriting the whole inbox on another delivery must not extend an open spar.
+export const CHALLENGE_TTL = 180;
 const CHALLENGE_RECORD_TTL_SECONDS = 10 * 60;
+
+export function expiredInvitation(entry: unknown, issuedAt?: number): boolean {
+    if (!entry || typeof entry !== 'object') return false;
+    const notice = entry as Record<string, unknown>;
+    // Responses and battle notices are receipts. Kage and campaign invitations
+    // have their own clocks and are validated against the active event.
+    if (notice.accepted || notice.declined || notice.battleId || notice.kageChallengeId || notice.villageWarObjective) return false;
+    const createdAt = issuedAt ?? notice.createdAt;
+    return typeof createdAt === 'number' && Date.now() >= createdAt + CHALLENGE_TTL * 1000;
+}
+
+export function expiredPendingChallenge(record: AuthoritativeChallengeRecord): boolean {
+    return record.status === 'pending' && expiredInvitation(record.challenge, record.createdAt);
+}
 
 export function challengeRecordKey(id: string): string {
     return `challenges:record:${id}`;
@@ -116,7 +133,7 @@ export async function reserveChallengeForPvpSession(args: {
     const key = challengeRecordKey(args.challengeId);
     return withKvLock(key, async () => {
         const record = await kv.get<AuthoritativeChallengeRecord>(key);
-        if (!record || record.status !== 'pending') return null;
+        if (!record || record.status !== 'pending' || expiredPendingChallenge(record)) return null;
         const creator = safeName(args.creator);
         const p1 = safeName(args.p1);
         const p2 = safeName(args.p2);
@@ -211,12 +228,14 @@ export async function resolveChallengeRecord(args: {
     target: string;
     resolution: 'accepted' | 'declined';
     battleId?: string;
+    /** Only the public, server-projected values used by both Warfront participants. */
+    warfront?: { challenger: unknown; responderTeam: unknown; responderWarfrontPlan: unknown };
 }): Promise<{ record: AuthoritativeChallengeRecord; replay: boolean } | null> {
     if (!isChallengeId(args.id)) return null;
     const key = challengeRecordKey(args.id);
     return withKvLock(key, async () => {
         const record = await kv.get<AuthoritativeChallengeRecord>(key);
-        if (!record) return null;
+        if (!record || expiredPendingChallenge(record)) return null;
         if (safeName(args.responder) !== record.to || safeName(args.target) !== record.from) return null;
 
         const wantedStatus = args.resolution;
@@ -235,8 +254,17 @@ export async function resolveChallengeRecord(args: {
             return null;
         }
 
+        // Freeze the accepted bands in the existing challenge payload in the
+        // same locked write as the status. A racing or repeated acceptance
+        // returns the first snapshot above, even if the live rosters changed.
+        const warfront = wantedStatus === 'accepted' && record.challenge.arenaMatch === true;
+        if (warfront && (!args.warfront || record.mode !== 'clanWarPet')) return null;
         const next: AuthoritativeChallengeRecord = {
             ...record,
+            ...(warfront && args.warfront ? { challenge: { ...record.challenge,
+                challenger: args.warfront.challenger, responderTeam: args.warfront.responderTeam,
+                responderWarfrontPlan: args.warfront.responderWarfrontPlan,
+            } } : {}),
             status: wantedStatus,
             ...(args.battleId ? { battleId: args.battleId } : {}),
             resolvedAt: Date.now(),

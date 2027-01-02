@@ -1,4 +1,5 @@
 /** The first independent activity is a journal record, never a reward source. */
+export const FIRST_CONTRACT_LEVEL_LIMIT = 15;
 export const FIRST_CONTRACT_ROUTES = ['combat', 'discovery', 'companion'] as const;
 export type FirstContractRoute = typeof FIRST_CONTRACT_ROUTES[number];
 export type FirstContract = {
@@ -40,7 +41,7 @@ export function nextFirstContractRoute(state: FirstContract): FirstContractRoute
     return FIRST_CONTRACT_ROUTES.find((route) => !completed.has(route)) ?? null;
 }
 export function offerFirstContract<T extends Record<string, unknown>>(character: T, source: FirstContract['source'], now = Date.now()): T {
-    if (readFirstContract(character.firstContract) || Number(character.level) >= 15) return character;
+    if (readFirstContract(character.firstContract) || Number(character.level) >= FIRST_CONTRACT_LEVEL_LIMIT) return character;
     return { ...character, firstContract: { version: 1, offeredAt: now, source } satisfies FirstContract };
 }
 /** Call ONLY inside an existing authoritative success/settlement write. */

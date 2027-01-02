@@ -151,24 +151,23 @@ export async function enterHollowGateShrineFlow(params: HollowGateEntryParams) {
         return;
     }
     const keyCost = eventCfg ? (eventCfg.keyCost ?? 1) : 1;
-    const ownedKeys = countItem(character, HOLLOW_GATE_KEY_ID);
-    if (keyCost > 0 && ownedKeys <= 0) {
-        alert("You need a Hollow Gate Key to enter the shrine. Forge one from Hollow Shards in Shrine Attunement (Key Forge), pry one from shrine chests, or complete your village story.");
-        return;
-    }
-    // Daily run cap — hard-capped at 2 regardless of key inventory. The
-    // shrine itself refuses to open more than twice between dawns.
-    // Counter is reset when lastDailyReset != today. Event runs share it.
+    // Event runs share the UTC allowance. A spent allowance blocks even
+    // key-free starts, so don't recommend buying another key first.
     const todayKey = currentDateKey();
     const runsToday = character.lastDailyReset === todayKey ? (character.dailyHollowGateRuns ?? 0) : 0;
-    const DAILY_HOLLOW_GATE_CAP = 2 + attunementDailyBonus(character);
-    if (runsToday >= DAILY_HOLLOW_GATE_CAP) {
-        alert(`The entry seal has already admitted you ${runsToday}/${DAILY_HOLLOW_GATE_CAP} times today. Return at dawn.`);
+    const dailyCap = 2 + attunementDailyBonus(character);
+    if (runsToday >= dailyCap) {
+        alert(`You have used ${runsToday}/${dailyCap} entries today. The entry seal resets at midnight UTC.`);
+        return;
+    }
+    const ownedKeys = countItem(character, HOLLOW_GATE_KEY_ID);
+    if (keyCost > 0 && ownedKeys <= 0) {
+        alert("You need a Hollow Gate Key. Open Supplies at the Crafter to forge one with Dungeon Keys or Fate Shards. With Key Forge unlocked, you can also use Hollow Shards in Shrine Attunement.");
         return;
     }
     const floorsLine = eventCfg ? `\nEvent gate: ${hollowGateRunMaxFloor({ variant })} floor${hollowGateRunMaxFloor({ variant }) === 1 ? "" : "s"}, final boss: ${hollowGateBossDisplayName({ variant })}.` : "";
     const keyLine = keyCost > 0 ? `This consumes 1 Hollow Gate Key (${ownedKeys} owned). Keys are one-time use.` : "Entry is free for this event.";
-    const ok = await gameConfirm(`Enter the ${gateName}?\n${floorsLine}\n${keyLine}\nDaily runs: ${runsToday}/${DAILY_HOLLOW_GATE_CAP}.`, { title: gateName, confirmLabel: "Enter", signal: params.signal });
+    const ok = await gameConfirm(`Enter the ${gateName}?\n${floorsLine}\n${keyLine}\nDaily runs: ${runsToday}/${dailyCap}.`, { title: gateName, confirmLabel: "Enter", signal: params.signal });
     if (!ok || interrupted()) return;
 
     // Server daily-cap HARD-block (audit #7): with the server-auth flag on, ask the
@@ -186,28 +185,42 @@ export async function enterHollowGateShrineFlow(params: HollowGateEntryParams) {
         return;
     }
     if (serverStart?.reason === "daily-cap") {
-        alert("The daily entry seal has reached its limit. Return at dawn.");
+        alert("The daily entry seal has reached its limit. It resets at midnight UTC.");
         return;
     }
     // Named explicitly: the generic fallback below says to retry when the connection is stable, which is unactionable until discharge.
     if (serverStart?.reason === "hospitalized") { alert("You are still being treated. Leave the hospital before descending. No key was spent."); return; }
     if (serverStart?.reason === "rift-claim-pending") { alert("You already broke this rift, and its report is still being sealed. Your reward is safe. If it does not arrive shortly, reload the game."); return; }
+    if (serverStart?.reason === "hollow-gate-key-required") {
+        alert("You need a Hollow Gate Key. Check your inventory or forge one under Supplies at the Crafter.");
+        return;
+    }
+    if (serverStart?.reason === "hollow-gate-run-active") {
+        alert("You have an unfinished dive. Reload to resume it without spending another key.");
+        return;
+    }
     if (!serverStart?.token || !serverStart.character) {
         alert("The Hollow Gate could not establish a secure server run. No key was spent locally; retry when the connection is stable.");
         return;
     }
 
-    await publishStartedRun(serverStart, serverStart.character, { keyCost, runsToday, todayKey });
+    await publishStartedRun(serverStart, serverStart.character, { keyCost });
 
     // Fresh and replayed starts share the same awaited publication boundary.
     // Recovery keeps its original counters and does not replay the entry intro.
     async function publishStartedRun(start: NonNullable<Awaited<ReturnType<typeof startHollowGateServerRun>>>, base: Character,
-        fresh?: { keyCost: number; runsToday: number; todayKey: string }) {
+        fresh?: { keyCost: number }) {
         const run = await buildHollowGateRunFromStart(start, variant, fresh ? character! : base).catch(() => null);
         if (interrupted()) { preserveStartedRun(start); return; }
-        if (!run) { alert(HOLLOW_GATE_FLOOR_LOAD_FAILED); return; }
+        if (!run) { preserveStartedRun(start); alert(HOLLOW_GATE_FLOOR_LOAD_FAILED); return; }
         const floorSeal = await sealHollowGateFloor(character!.name, start.token!, run);
         if (interrupted()) { preserveStartedRun(start); return; }
+        // A save may have overtaken the start while the board loaded. The
+        // returned character owns the UTC reset, run ordinal and spent key.
+        if (start.character && !params.commitCharacter(start.character, start._saveVersion)) {
+            alert("Your save changed while the shrine opened. Refresh to resume the dive without spending another key.");
+            return;
+        }
         rememberEntryHollowGateSeal(start.token!, run.floor, floorSeal);
         const sealedRun = { ...run, wanderers: floorSeal.wanderers, floorFeatures: floorSeal.floorFeatures,
             floorFeaturesVersion: floorSeal.floorFeatures ? 1 as const : undefined, detourTileIndex: floorSeal.detour?.tileIndex,
@@ -221,12 +234,13 @@ export async function enterHollowGateShrineFlow(params: HollowGateEntryParams) {
         setHollowGateEvent(null);
         setHollowGateHiddenChamber(null);
         if (fresh) setHollowGateIntroPage(variant || !character!.hollowGateIntroSeen ? 0 : null);
-        setCharacter({ ...base, hollowGateRun: sealedRun, ...(fresh ? {
-            ...(!variant ? { hollowGateIntroSeen: true } : {}), dailyHollowGateRuns: fresh.runsToday + 1, lastDailyReset: fresh.todayKey,
-        } : {}) });
+        setCharacter(previous => previous ? {
+            ...previous, hollowGateRun: sealedRun,
+            ...(fresh && !variant ? { hollowGateIntroSeen: true } : {}),
+        } : previous);
         setCurrentBiome("shadow");
         setCurrentWeather(weatherForBiome("shadow"));
         setScreen("hollowGateShrine");
-        attachStartedRun(start, { playerName: character!.name, setRun: setHollowGateRun, setCharacter, setEvent: setHollowGateEvent, pushLog: pushHollowGateLog });
+        attachStartedRun(start, { currentRunToken: params.currentRunToken, playerName: character!.name, setRun: setHollowGateRun, setCharacter, setEvent: setHollowGateEvent, pushLog: pushHollowGateLog });
     }
 }

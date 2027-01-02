@@ -1464,35 +1464,40 @@ function payJutsuResources(self: PvpFighter, plan: JutsuActionPlan, round: numbe
     };
 }
 
-function tagResolvedInLines(name: string, lines: readonly string[]): boolean {
-    const markers: Record<string, readonly string[]> = {
-        'Increase Damage Given': ['% Damage Given'],
-        'Decrease Damage Given': ['-% Damage Given'],
-        'Increase Damage Taken': ['% Damage Taken'],
-        'Decrease Damage Taken': ['-% Damage Taken'],
-    };
-    if (name === 'Increase Damage Given') return lines.some((line) => /^\+\d+% Damage Given/.test(line));
-    if (name === 'Decrease Damage Given') return lines.some((line) => /^-\d+% Damage Given/.test(line) || /deals \d+% less damage/i.test(line));
-    if (name === 'Increase Damage Taken') return lines.some((line) => /^\+\d+% Damage Taken/.test(line));
-    if (name === 'Decrease Damage Taken') return lines.some((line) => /^-\d+% Damage Taken/.test(line));
-    if (name === 'Recoil') return lines.some((line) => line.startsWith('Recoil:') || /suffers \d+% recoil/i.test(line));
-    if (name === 'Poison') return lines.some((line) => line.startsWith('Poison:') || /is poisoned/i.test(line));
-    return lines.some((line) => line.startsWith(`${name}:`) || (markers[name] ?? []).some((marker) => line.includes(marker)));
+/** The engine prefixes each applied tag, including each counted stack. A guard
+ * can also speak when it blocks a different effect. Count only its own cast. */
+function tagResolvedInLine(name: string, line: string): boolean {
+    if (!line.startsWith(`${name}:`) && !line.startsWith(`${name} (stack `)) return false;
+    switch (name) {
+        case 'Debuff Prevent':
+        case 'Stun Prevent': return line.includes(' blocks new ');
+        case 'Buff Prevent': return line.includes(' cannot gain new buffs ');
+        case 'Barrier': return line.includes(' blocks tile ');
+        case 'Copy': return line.includes(' copied ') && !line.includes(' copied nothing ') && !line.includes(' blocks ');
+        case 'Mirror': return line.includes(' copies ') && !line.includes(' copies no debuffs ');
+        case 'Recoil': return !line.includes('recoil damage from their own attack');
+        case 'Shield': return /gains [1-9]\d* shield\b/.test(line);
+        case 'Heal':
+        case 'Siphon': return /(?:restores|heals) [1-9]\d* HP\b/.test(line);
+        case 'Push':
+        case 'Pull': return /(?:pushed|pulled) [1-9]\d* tile/.test(line);
+        default: return true;
+    }
 }
 
-function recordTagResolution(
-    state: BattleState,
+export function recordTagResolution(
+    state: Pick<BattleState, 'tagAttempts' | 'tagApplied' | 'tagBlockedOrEmpty'>,
     tags: readonly CombatTag[],
     lines: readonly string[],
     forcedApplied: ReadonlySet<string> = new Set(),
 ): void {
+    const remaining = [...lines];
     for (const tag of tags) {
         const name = canonicalTagName(tag.name);
         increment(state.tagAttempts, name);
-        const blocked = lines.some((line) => line.includes(`${name}`) && /\bblock(?:s|ed)?\b/i.test(line));
-        const empty = (name === 'Copy' && lines.some((line) => /Copy:.*copied nothing/i.test(line)))
-            || (name === 'Mirror' && lines.some((line) => /Mirror:.*no debuffs/i.test(line)));
-        if (!blocked && !empty && (forcedApplied.has(name) || tagResolvedInLines(name, lines))) {
+        const index = remaining.findIndex(line => tagResolvedInLine(name, line));
+        if (index !== -1) remaining.splice(index, 1);
+        if (forcedApplied.has(name) || index !== -1) {
             increment(state.tagApplied, name);
         } else {
             increment(state.tagBlockedOrEmpty, name);
@@ -2403,7 +2408,6 @@ export function runEntitlementComparison(level: number): EntitlementBalanceRepor
         bout(paid, normal, 'p1', 'p2');
     }
 
-    const rate = scoredRate(supporter);
     const issues: string[] = [];
     if (base.games !== fights || supporter.games !== fights || base.wins !== supporter.losses || base.losses !== supporter.wins) {
         issues.push('Entitlement comparison tally conservation failed.');
@@ -2412,7 +2416,7 @@ export function runEntitlementComparison(level: number): EntitlementBalanceRepor
 }
 
 function printEntitlement(report: EntitlementBalanceReport): void {
-    console.log(`  L${String(report.level).padStart(3)}: supporter-origin ${(100 * scoredRate(report.supporter)).toFixed(1)}% / base-origin ${(100 * scoredRate(report.base)).toFixed(1)}% with the live 14/15-button entitlement (${report.fights} crossed fights)${report.issues.length ? '  FLAG' : ''}`);
+    console.log(`  L${String(report.level).padStart(3)}: supporter-origin ${(100 * scoredRate(report.supporter)).toFixed(1)}% / base-origin ${(100 * scoredRate(report.base)).toFixed(1)}% with the live 14/15-button entitlement (${report.fights} crossed fights, supporter W ${report.supporter.wins} L ${report.supporter.losses} D ${report.supporter.draws})${report.issues.length ? '  FLAG' : ''}`);
 }
 
 export function main(): void {
@@ -2443,7 +2447,7 @@ export function main(): void {
     printLevel(catalogCap);
 
     console.log(`\n${'='.repeat(84)}`);
-    console.log('Human-PvP entitlement comparison (14 regular techniques for base accounts; 15 for active Supporters)');
+    console.log('Human-PvP score (draws count half, 14 regular techniques for base accounts and 15 for active Supporters)');
     const entitlements = TEST_LEVELS.map((level) => runEntitlementComparison(level));
     for (const entitlement of entitlements) printEntitlement(entitlement);
 

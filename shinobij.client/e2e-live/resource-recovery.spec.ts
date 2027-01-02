@@ -19,7 +19,13 @@ const qaAdminPassword = qaServer.env.ADMIN_PASSWORD;
 test.setTimeout(120_000);
 for (const activity of ['mining', 'fishing'] as const) {
     test(`${activity} survives a real world reconnect and settles once`, async ({ page, context, request }, info) => {
-        const node = resourceNode(activity === 'mining' ? 'resource-13' : 'resource-1')!;
+        // Charges are shared by the whole server. Keep both projects and the
+        // separate harbor journey on different level-one nodes.
+        const sites = info.project.use.hasTouch
+            ? { mining: 'resource-34', fishing: 'resource-7' }
+            : { mining: 'resource-25', fishing: 'resource-3' };
+        const node = resourceNode(sites[activity])!;
+        expect(node).toMatchObject({ activity, difficulty: 1 });
         const name = uniquePlayerName(stamp => `resume${stamp}`);
         const registered = await request.post('/api/player-auth', { data: { action: 'register', name, password: 'Recovery!' + randomUUID() } });
         expect(registered.status(), await registered.text()).toBe(200);

@@ -14,6 +14,8 @@ import type { CreatorEvent } from "../types/vn";
 import { AURA_SPHERE_VN_ID } from "../constants/game";
 import { applyVnTextVars, vnTextVarsFor, defaultVnPortrait, defaultVnScene, hidePlayerPortraitDuringNarration, isChoiceAvailable, resolveVnActorBaseImage, resolveVnAuthoredActorImage, splitDialogueLine, vnSceneCaption } from "../lib/vn";
 import { claimVnAction } from "../lib/vn-action-gate";
+import { resolveVnNavigation } from "../lib/vn-navigation";
+import { STORY_HISTORY_LIMIT } from "../lib/story-history";
 import { biomeLabel } from "../data/world";
 import { isLowEndMobile, prefersReducedMotion } from "../lib/device-tier";
 import { resolveCinematicActorImage, resolveVnPresentation } from "../lib/vn-presentation";
@@ -27,7 +29,7 @@ type VnChoice = NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choice
 
 import { getReaderMode } from "../lib/reader-preference";
 
-export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex, lineIndex, setPageIndex, setLineIndex, onCancel, onComplete, onBattle, onChoice, onProgress, sharedImages, surface = "immersive", finishOnLastLine = false, advanceOnClick, readOnlyReplay = false, cancelLabel = "Skip" }: { event: CreatorEvent; character: Character; pageIndex: number; lineIndex: number; setPageIndex: (index: number | ((index: number) => number)) => void; setLineIndex: (index: number | ((index: number) => number)) => void; onCancel: () => void; onComplete: () => void; onBattle: (event: CreatorEvent, battle?: NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choices"]>[number]["battle"]) => void; onChoice?: (choice: VnChoice, receipt: StoryChoiceReceipt) => void; onProgress?: (cursor: StoryCursor, history: StoryCursor[]) => void; sharedImages?: Record<string, string>; surface?: "immersive" | "preview" | "classic"; /** Story Hall playback: presentation only, with every mutation/battle affordance removed by the caller. */ readOnlyReplay?: boolean; finishOnLastLine?: boolean; advanceOnClick?: boolean; cancelLabel?: string }) {
+export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex: requestedPage, lineIndex: requestedLine, setPageIndex, setLineIndex, onCancel, onComplete, onBattle, onChoice, onProgress, sharedImages, surface = "immersive", finishOnLastLine = false, advanceOnClick, readOnlyReplay = false, cancelLabel = "Skip" }: { event: CreatorEvent; character: Character; pageIndex: number; lineIndex: number; setPageIndex: (index: number | ((index: number) => number)) => void; setLineIndex: (index: number | ((index: number) => number)) => void; onCancel: () => void; onComplete: () => void; onBattle: (event: CreatorEvent, battle?: NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choices"]>[number]["battle"]) => void; onChoice?: (choice: VnChoice, receipt: StoryChoiceReceipt) => void; onProgress?: (cursor: StoryCursor, history: StoryCursor[]) => void; sharedImages?: Record<string, string>; surface?: "immersive" | "preview" | "classic"; /** Story Hall playback: presentation only, with every mutation/battle affordance removed by the caller. */ readOnlyReplay?: boolean; finishOnLastLine?: boolean; advanceOnClick?: boolean; cancelLabel?: string }) {
     const event = useVnArtwork(sourceEvent);
     // The local character object can drift out of sync with the freshly-
     // uploaded avatar (server saves strip images and re-hydrate from the
@@ -40,7 +42,13 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
     // %name / %pet substitution vars, resolved once per render.
     const textVars = vnTextVarsFor(character);
     const pages = event.vnPages && event.vnPages.length > 0 ? event.vnPages : [{ title: event.vnTitle || event.name, scene: event.vnScene || "", speaker: event.vnSpeaker || "Narrator", dialogue: event.dialogue, image: event.image }];
-    const page = pages[Math.min(pageIndex, pages.length - 1)];
+    const initialResume = !readOnlyReplay && character.storyScene?.eventId === event.id ? character.storyScene : undefined;
+    const [navigation, setNavigation] = useState<{ eventId: string; history: StoryCursor[] }>(() => ({ eventId: event.id, history: initialResume?.history ?? [] }));
+    const { pageIndex, lineIndex, history } = resolveVnNavigation(
+        pages, event.dialogue, { pageIndex: requestedPage, lineIndex: requestedLine },
+        navigation.eventId === event.id ? navigation.history : (initialResume?.history ?? []),
+    );
+    const page = pages[pageIndex];
     const pageDialogue = page.dialogue.length > 0 ? page.dialogue : event.dialogue;
     const activeLine = pageDialogue[lineIndex] ?? pageDialogue[0] ?? (vnSceneCaption(page.scene) || "The scene begins.");
     // Typed-dialogue storage: prefer a structured `lines[lineIndex]` when the page
@@ -83,9 +91,6 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
         authoredRightImage,
         event.avatarImage,
     );
-    const initialResume = !readOnlyReplay && character.storyScene?.eventId === event.id ? character.storyScene : undefined;
-    const [navigation, setNavigation] = useState<{ eventId: string; history: StoryCursor[] }>({ eventId: event.id, history: initialResume?.history ?? [] });
-    const history = navigation.eventId === event.id ? navigation.history : (initialResume?.history ?? []);
     const [localCommit, setLocalCommit] = useState<{ eventId: string; choices: StoryChoiceReceipt[] }>({ eventId: event.id, choices: [] });
     const localCommittedChoices = localCommit.eventId === event.id ? localCommit.choices : [];
     const canBack = history.length > 0;
@@ -340,7 +345,7 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
     }, [preloadImageKey]);
     const readerUsesClassic = surface === "classic" || (surface === "immersive" && classicReader);
     function moveTo(nextPage: number, nextLine: number, remember = true) {
-        const nextHistory = remember ? [...history, { pageIndex, lineIndex }].slice(-256) : history;
+        const nextHistory = remember ? [...history, { pageIndex, lineIndex }].slice(-STORY_HISTORY_LIMIT) : history;
         setNavigation({ eventId: event.id, history: nextHistory });
         setPageIndex(nextPage);
         setLineIndex(nextLine);
@@ -448,7 +453,7 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
                                 : isStoryChapterEvent
                                     ? "The scene settles into silence. Your village story continues. The chapter's guardian is waiting."
                                     : `The scene fades. A shinobi challenger steps from the shadows of ${biomeLabel(event.biome)}.`;
-    const completionLabel = isPetEncounterEvent
+    const completionLabel = readOnlyReplay ? "Continue" : isPetEncounterEvent
         ? "Meet companion"
         : isAncientChestEvent
             ? "Open chest"

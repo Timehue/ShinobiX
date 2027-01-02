@@ -1,43 +1,59 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Character, VersionedCharacterCommit } from '../../types/character';
+import type { CardClashDuelConfig } from '../../screens/ClanWarTileCardDuel';
 import type { Pet } from '../../types/pet';
 import type { ShowdownReplayScript } from '../../../../shared/pet-showdown-contract';
 import { TOURNAMENT_LABELS, tournamentRules, tournamentEntryReady } from '../../../../shared/tournaments';
 import { activeCarriedPets } from '../../lib/entitlements';
+import { activeClientBreedingParentIds, colosseumBlocker } from '../../lib/pet';
+import { playerSlug } from '../../lib/utils';
 import { COAST_FACTION_NAMES, type CoastFaction } from '../../../../shared/coast-factions';
 import { fetchTowerPvpSession, submitTowerPvpActionWithLostResponseRetry, type TowerPvpMatch } from '../../lib/tower-pvp-api';
 import { setTowerPvpMatchId, setScreenFightActive } from '../../lib/screen-guards';
-import { tournamentRequest } from './client';
+import { tournamentFightRequest, type TournamentRound } from './client';
 import { useTournament, tournamentCountdown } from './useTournament';
 import './tournaments.css';
 const BattleTowerFight = lazy(() => import('../../screens/BattleTowerFight').then(m => ({ default: m.BattleTowerFight })));
 const CardClashDuelScreen = lazy(() => import('../../screens/ClanWarTileCardDuel').then(m => ({ default: m.CardClashDuelScreen })));
-/** A tile-card round is an ordinary Chronicle showdown bound to the bracket; it pays nothing. */
-const TOURNAMENT_CARD_CONFIG = {
+const TOURNAMENT_CARD_CONFIG: CardClashDuelConfig = {
     stashKey: 'tournamentCardDuel.v1', endpoint: '/api/card-clash/match', title: 'Tournament · Tile-Card Duel', eventLabel: 'TOURNAMENT',
     backScreen: 'arenaDistrict' as const, backLabel: 'Back to tournament', emptyTitle: 'No tournament duel', emptyNote: 'The duel could not be found. Return to the tournament board.',
     emptyBackLabel: 'Back to tournament', awaitingNote: 'Waiting for your opponent to open the duel.', forfeitConfirm: 'Forfeit this round? Your opponent advances.',
     doneNote: (won: boolean, draw: boolean) => draw ? 'A drawn duel. The bracket seed decides who advances.' : won ? 'You advance. The board updates in a moment.' : 'You are out of this bracket.',
+    waitingEnded: wait => wait.status === 'done',
+    waitingEndedTitle: () => 'Round closed',
+    waitingNote: wait => wait.status === 'done' ? 'Return to the tournament board for the result.' : 'Waiting for your opponent to open the duel.',
     autoJoin: true,
 };
 const PetShowdownReplay = lazy(() => import('../../components/PetShowdownReplay').then(m => ({ default: m.PetShowdownReplay })));
 export function TournamentPanel({ character, sharedImages, onVersionedCharacter, onFightStateChange }: {
     character: Character; sharedImages?: Record<string, string>; onVersionedCharacter: VersionedCharacterCommit; onFightStateChange?: (active: boolean) => void;
 }) {
-    const [battle, setBattle] = useState<{ match: TowerPvpMatch; eventId: string; bracketId: string } | null>(null);
+    const [battle, setBattle] = useState<{ match: TowerPvpMatch; round: TournamentRound } | null>(null);
     const [script, setScript] = useState<ShowdownReplayScript | null>(null);
     const [cardDuel, setCardDuel] = useState<string | null>(null);
     // The board poll and countdown pause while a battle or replay covers the
     // board; the hook refreshes the board the moment it is back.
     const { data, error, busy, now, act, refresh } = useTournament(undefined, !battle && !script && !cardDuel);
-    const [partner, setPartner] = useState(''), [petIds, setPetIds] = useState<string[]>([]);
+    const [draft, setDraft] = useState<{ scope: string; partner: string; petIds: string[] }>();
     const [opening, setOpening] = useState(false), [battleError, setBattleError] = useState('');
     const event = data?.event;
     const me = data?.playerId ?? '';
     const entry = event?.entries.find(e => e.members.some(m => m.id === me));
     const mine = entry?.members.find(m => m.id === me);
-    const myMatch = event?.matches.find(m => m.status !== 'done' && (m.a === entry?.id || m.b === entry?.id));
+    const myMatch = event?.status === 'live' && entry
+        ? event.matches.find(m => m.status !== 'done' && (m.a === entry.id || m.b === entry.id)) : undefined;
     const pets = activeCarriedPets<Pet>(character);
+    const parents = activeClientBreedingParentIds(character, now);
+    const choices = pets.map(pet => ({ pet, reason: colosseumBlocker(pet, parents, now) }));
+    const required = event?.petFormat === '2v2' ? 2 : 1;
+    const scope = JSON.stringify([character.name, me, event?.id]);
+    const partner = draft?.scope === scope ? draft.partner : '';
+    const partnerId = playerSlug(partner);
+    const partnerUnavailable = !!partner.trim() && (!partnerId || partnerId === me
+        || event?.entries.some(team => team.members.some(member => member.id === partnerId)));
+    const petIds = draft?.scope === scope
+        ? draft.petIds.filter(id => choices.some(({ pet, reason }) => pet.id === id && !reason)) : [];
     const fighting = battle !== null || cardDuel !== null;
     useEffect(() => {
         setScreenFightActive('arenaDistrict', fighting);
@@ -47,7 +63,7 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
     useEffect(() => {
         if (!battle) return;
         setTowerPvpMatchId(battle.match.matchId);
-        try { sessionStorage.setItem('tournament-resume', battle.eventId); } catch { /* recovery also uses the server lease */ }
+        try { sessionStorage.setItem('tournament-resume', battle.round.eventId); } catch { /* recovery also uses the server lease */ }
     }, [battle]);
     useEffect(() => {
         if (!data || battle || myMatch?.status === 'active') return;
@@ -60,16 +76,17 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
     }, [data, battle, myMatch?.status]);
     const settle = useCallback(async () => {
         if (!battle) throw new Error('No tournament match selected.');
-        return tournamentRequest({ action: 'settle', eventId: battle.eventId, matchId: battle.bracketId });
+        return tournamentFightRequest('settle', battle.round);
     }, [battle]);
     const openBattle = async (matchId: string) => {
-        if (!event || opening) return;
+        const selected = event?.matches.find(m => m.id === matchId);
+        if (!event || opening || !selected || !me) return;
+        const round = { eventId: event.id, matchId, battleId: selected.battleId, playerId: me, mode: event.mode };
         setOpening(true); setBattleError('');
         try {
-            const result = await tournamentRequest<{ match: TowerPvpMatch | null; script: ShowdownReplayScript | null }>({ action: 'battle', eventId: event.id, matchId });
+            const result = await tournamentFightRequest('battle', round);
             if (result.script) setScript(result.script);
-            else if (result.match) setBattle({ match: result.match, eventId: event.id, bracketId: matchId });
-            else setBattleError('Waiting for both sides to ready. The board will update automatically.');
+            else if (result.match) setBattle({ match: result.match, round });
         } catch (e) { setBattleError(e instanceof Error ? e.message : 'Unable to open match.'); }
         finally { setOpening(false); }
     };
@@ -100,11 +117,25 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
             <details><summary>Tournament rules</summary><p>{tournamentRules(event)}</p>{(event.mode === 'ranked' || event.mode === '2v2') && <p>Level 11 or higher required.</p>}{event.notes && <p style={{ whiteSpace: 'pre-wrap' }}>{event.notes}</p>}</details>
             {event.status === 'signup' && <div className="tournament-entry">
                 <p><strong>{event.entries.filter(e => tournamentEntryReady(e, event.mode)).length} confirmed {event.mode === '2v2' ? 'pairs' : 'players'}</strong> · {event.entries.length}/{event.maxEntries} slots reserved</p>
-                {!entry && event.mode === '2v2' && <label>Partner’s player name<input maxLength={40} value={partner} onChange={e => setPartner(e.target.value)} placeholder="Your partner must accept before signup closes" /></label>}
-                {!entry && event.mode === 'pet' && <><p>Select {event.petFormat === '2v2' ? 'two carried pets' : 'one carried pet'} to lock in for this tournament.</p><div className="tournament-pets">{pets.map(p => <label key={p.id}><input type="checkbox" checked={petIds.includes(p.id)} onChange={e => setPetIds(ids => e.target.checked ? [...ids, p.id] : ids.filter(id => id !== p.id))} />{p.name}</label>)}</div></>}
+                {!entry && event.mode === '2v2' && <>
+                    <label>Partner’s player name<input maxLength={40} value={partner} onChange={e => setDraft({ scope, partner: e.target.value, petIds: [] })} placeholder="Your partner must accept before signup closes" /></label>
+                    {partnerUnavailable && <p role="status">Choose another player who is not already entered or invited.</p>}
+                </>}
+                {!entry && event.mode === 'pet' && <>
+                    <p>Select {required === 2 ? 'two carried pets' : 'one carried pet'} to lock in for this tournament.</p>
+                    <div className="tournament-pets">{choices.map(({ pet, reason }) => {
+                        const checked = petIds.includes(pet.id);
+                        return <label key={pet.id}>
+                            <input type="checkbox" checked={checked} disabled={busy || !!reason || (!checked && petIds.length >= required)}
+                                onChange={() => setDraft({ scope, partner: '', petIds: checked ? petIds.filter(id => id !== pet.id) : [...petIds, pet.id] })} />
+                            {pet.name}{reason ? ` · ${reason}` : ''}
+                        </label>;
+                    })}</div>
+                    {choices.filter(choice => !choice.reason).length < required && <p role="status">Bring {required === 2 ? 'two available pets' : 'one available pet'} from the Pet Yard.</p>}
+                </>}
                 {entry && <p>{entry.members.map(m => `${m.name}${m.accepted ? ' ✓' : ' (invited)'}`).join(' + ')}</p>}
                 <div className="menu">
-                    {!entry && <button disabled={busy || now >= event.signupEndsAt || event.entries.length >= event.maxEntries || (event.mode === '2v2' && !partner.trim()) || (event.mode === 'pet' && petIds.length !== (event.petFormat === '2v2' ? 2 : 1))} onClick={() => void act({ action: 'join', eventId: event.id, partner, petIds })}>{event.mode === '2v2' ? 'Sign up and invite partner' : 'Sign up'}</button>}
+                    {!entry && <button disabled={busy || now >= event.signupEndsAt || event.entries.length >= event.maxEntries || !me || (event.mode === '2v2' && (!partner.trim() || !!partnerUnavailable)) || (event.mode === 'pet' && petIds.length !== required)} onClick={() => void act({ action: 'join', eventId: event.id, partner, petIds })}>{event.mode === '2v2' ? 'Sign up and invite partner' : 'Sign up'}</button>}
                     {mine && !mine.accepted && <button disabled={busy || now >= event.signupEndsAt} onClick={() => void act({ action: 'accept', eventId: event.id })}>Accept pair invitation</button>}
                     {entry && <button disabled={busy || now >= event.signupEndsAt} onClick={() => void act({ action: 'leave', eventId: event.id })}>{mine?.accepted ? 'Withdraw entry' : 'Decline invitation'}</button>}
                 </div><p className="hint">Signup closes {new Date(event.signupEndsAt).toLocaleString()}. Stay on the board when the bracket opens. Incomplete pairs are excluded.</p>
@@ -113,8 +144,8 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
                 <p>{myMatch.status === 'waiting' ? `Ready check: ${tournamentCountdown(myMatch.readyEndsAt - now)}` : `Round ends in ${tournamentCountdown(myMatch.endsAt - now)}`}</p>
                 {myMatch.status === 'waiting' && <><p>{myMatch.ready.length}/{event.mode === '2v2' ? 4 : 2} players ready. Finish other battles before readying.</p><button disabled={busy || now >= myMatch.readyEndsAt || myMatch.ready.includes(me)} onClick={() => void act({ action: 'ready', eventId: event.id, matchId: myMatch.id })}>{myMatch.ready.includes(me) ? 'Ready, waiting for opponents' : 'Ready for this round'}</button></>}
                 {myMatch.status === 'active' && (event.mode === 'card'
-                    ? myMatch.cardMatchId && <button onClick={() => setCardDuel(myMatch.cardMatchId!)}>Open the tile-card duel</button>
-                    : <button disabled={opening} onClick={() => void openBattle(myMatch.id)}>Enter tournament match</button>)}
+                    ? myMatch.cardMatchId && <button disabled={now >= myMatch.endsAt} onClick={() => setCardDuel(myMatch.cardMatchId!)}>Open the tile-card duel</button>
+                    : <button disabled={opening || now >= myMatch.endsAt} onClick={() => void openBattle(myMatch.id)}>Enter tournament match</button>)}
             </div>}
             {event.champion && <p className="tournament-winner">Champion · {label(event.champion)}</p>}
             {event.message && <p role="status">{event.message}</p>}

@@ -353,7 +353,7 @@ test('world tracking hands its real roster tracker to the existing two-sector tr
         const body=route.request().postDataJSON();expect(body.action).toBe('tracker-trail-start');expect(body.wandererId).toBe(tracker.id);started++;
         const now=await page.evaluate(()=>Date.now()),hunt:LifeHunt={window:state.window,owner:'AuditNinja',trackerId:tracker.id,giver:tracker.name,homeTile:tracker.homeTile,trailId:trail.id,requestId:trail.requestId,sectors:trail.sectors,startedAt:now,expiresAt:trail.expiresAt};
         state={...state,step:2,updatedAt:now,hunt};const version=runtime.currentVersion()+1;runtime.commitServerCharacter({...runtime.serverSave().character,activeTrackerTrail:trail},version);
-        await route.fulfill({json:{ok:true,trail,_saveVersion:version,cooldownUntil:now+21_600_000}});
+        await route.fulfill({json:{ok:true,action:body.action,wandererId:tracker.id,character:runtime.serverSave().character,trail,_saveVersion:version,cooldownUntil:now+10_800_000}});
     });
     await page.goto('/#/worldMap');const back=page.getByRole('button',{name:`Return to Sector ${sector}`,exact:false});await expect.poll(async()=>await back.isVisible()||await page.locator('.continuous-world-map').isVisible(),{timeout:60_000}).toBe(true);if(await back.isVisible())await back.click();
     await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy','false');await expect(page.locator('.sector-life-point')).toHaveAttribute('title','An animal trail');await page.clock.runFor(700);

@@ -84,6 +84,8 @@ function assertRecovered(saved: Record<string, any>, who: string): void {
 describe('a Vanguard win keeps the idle recovery of the winner and the escort', { concurrency: false }, () => {
     test('on the legacy grant', async () => {
         for (const [key, value] of Object.entries(saves())) await kv.set(key, value);
+        const { clanRecordKey } = await import('../_utils.js');
+        await kv.set(clanRecordKey(CLAN), { members: [{ name: 'Alice' }, { name: 'Tia' }] });
         await offerEscort(CLAN, 'Tia');
 
         const result = await grant(battle('legacy', false));

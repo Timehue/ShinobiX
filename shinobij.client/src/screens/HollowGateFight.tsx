@@ -4,6 +4,7 @@ import { useCallback, useRef } from "react";
 import type { Character, BattleHistoryEntry } from "../types/character";
 import type { GameItem, Jutsu, SavedBloodline } from "../types/combat";
 import type { HollowGateCombatSettleResult, HollowGateServerFight } from "../lib/hollow-gate-combat-api";
+import { hollowGateDiveEnded } from "../lib/hollow-gate-run-scope";
 import { formatHollowGateCombatReward } from "../lib/hollow-gate-pve";
 import { soloPveArenaTransport, soloPveSessionForArena } from "../lib/solo-pve-arena-adapter";
 import { MissionArenaFight } from "./MissionArenaFight";
@@ -43,7 +44,10 @@ export function HollowGateFight({
         return pendingRef.current;
     }, [settle]);
     const finish = useCallback(() => {
-        if (resultRef.current) onResolved(resultRef.current);
+        const result = resultRef.current;
+        if (!result) return;
+        resultRef.current = null;
+        onResolved(result);
     }, [onResolved]);
 
     return (
@@ -69,9 +73,11 @@ export function HollowGateFight({
             enemyAvatarOverride={typeof fight.session.enemy.character.avatarImage === "string" ? fight.session.enemy.character.avatarImage : fight.session.enemy.character.visual === "hollow-hound" ? sharedImages?.["hollow-gate:hound:combat"] || "/hollow-gate/hollow-hound-idle.webp" : undefined}
             renderResult={({ settleState, settleResult, retry, partyVictory }) => {
                 const result = settleResult as HollowGateCombatSettleResult | null;
-                const title = !result ? "Battle ended" : result.won ? "Victory" : result.escaped ? "Escaped" : result.revived ? "Second Wind" : "Run ended";
+                const closed = result && hollowGateDiveEnded(result);
+                const title = !result ? "Battle ended" : closed && result.won ? "Victory · Dive ended" : result.won ? "Victory" : result.escaped ? "Escaped" : result.revived ? "Second Wind" : "Run ended";
                 const detail = result?.won
-                    ? formatHollowGateCombatReward(result) || "Victory confirmed. No direct reward from this encounter."
+                    ? closed ? "The server confirmed this win. The dive has since ended."
+                        : formatHollowGateCombatReward(result) || "Victory confirmed. No direct reward from this encounter."
                     : result?.escaped
                         ? "The escape was verified. Threat returns to zero."
                         : result?.revived

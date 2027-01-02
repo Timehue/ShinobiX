@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { swapChronicleSeats } from "./_keeper-seats.js";
 import {
   CHRONICLE_CARD_CATALOG, CHRONICLE_FIXED_FALLBACK_DECK,
   activateMagic, activateTrap, applyAction, createMatch, declareAttack,
@@ -264,6 +265,38 @@ test("Guardian's Reversal negates a Jutsu targeting the defender's Monster", () 
   assert.equal(stopped.p2.monsterZones[0]?.cardId, junior.id);
   assert.deepEqual(stopped.p2.graveyard, [reversal]);
   assert.deepEqual(stopped.p1.graveyard, ["chronicle-recall-seal"]);
+});
+
+test("a Keeper seat swap preserves the original attack behind a Snare and its counter", () => {
+  const state = match();
+  state.p1.name = "p2";
+  state.afkStrikes = { p1: 1 };
+  place(state, "p1", 0, senior.id);
+  place(state, "p2", 1);
+  setSnare(state, "chronicle-wall-of-smoke");
+  state.p1.magicTrapZones[0] = {
+    instanceId: "guardian", cardId: reversal, owner: "p1", zoneIndex: 0, faceUp: false, setOnTurn: 1,
+  };
+  const attack = accepted(applyAction(state, "p1", { action: "attack", attackerZoneIndex: 0, targetZoneIndex: 1 }, 2_000));
+  const pending = accepted(applyAction(attack, "p2", { action: "activate-trap", zoneIndex: 0 }, 3_000));
+  const original = structuredClone(pending);
+  const mirrored = swapChronicleSeats(pending);
+  assert.equal(mirrored.responseWindow?.responder, "p2");
+  assert.equal(mirrored.responseWindow?.pendingTrap?.window.pendingAction.actor, "p2");
+  assert.equal(mirrored.responseWindow?.pendingTrap?.window.responder, "p1");
+  assert.equal(mirrored.p2.name, "p2", "names are not seat identifiers");
+  assert.deepEqual(mirrored.events?.map(event => event.actor),
+    pending.events?.map(event => event.actor === "p1" ? "p2" : event.actor === "p2" ? "p1" : undefined));
+  assert.deepEqual(swapChronicleSeats(mirrored), original);
+  for (const intent of [{ action: "activate-trap", zoneIndex: 0 }, { action: "pass-response" }]) {
+    const expected = accepted(applyAction(pending, "p1", intent, 4_000));
+    const resolved = swapChronicleSeats(accepted(applyAction(mirrored, "p2", intent, 4_000)));
+    assert.equal(resolved.responseWindow, null);
+    assert.equal(resolved.attacksDeclaredThisTurn, 1);
+    assert.deepEqual(resolved.p1, expected.p1);
+    assert.deepEqual(resolved.p2, expected.p2);
+  }
+  assert.deepEqual(pending, original);
 });
 
 test("Guardian's Reversal can answer a targeting Snare and resumes the original attack once", () => {

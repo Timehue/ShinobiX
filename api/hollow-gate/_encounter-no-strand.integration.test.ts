@@ -143,6 +143,40 @@ test('active legacy fight resumes at 40 without rewriting its predecessor; the n
     assert.equal(next.version, session.version + 1);
 });
 
+for (const owned of [7, 9998, 9999]) test(`boss loot survives a save and settlement replay with ${owned} units in split stacks`, async () => {
+    const { heldUnits, ITEM_STACK_MAX } = await import('../../shared/stacked-materials.js');
+    const { sanitizeInventory } = await import('../save/_sanitize-inventory.js');
+    const nodeId = 'floor:1:ambush:boss-threat';
+    await seed({ floorDepth: 1, bossProfileId: 'rift-boss-mirror-shard', bossName: 'Mirror-Shard Warden',
+        pendingAmbush: { kind: 'boss', nodeId } });
+    const record = (await kv.get<Record<string, any>>(saveKey))!;
+    const items = ['dungeon-legendary-fragment', 'veil-of-the-hollow', 'elemental-shard'];
+    const held = items.flatMap(itemId => [{ itemId, count: 3 }, { itemId, count: owned - 3 }]);
+    record.character.itemStacks = held;
+    await kv.set(saveKey, record);
+    const started = await call('combatStart', { floor: 1, kind: 'boss', nodeId, mode: 'pve' });
+    assert.equal(started.status, 200, JSON.stringify(started.body));
+    const runId = String(started.body.runId);
+    await finishFight(runId, 'win');
+    const paid = await call('combatSettle', { runId });
+    assert.equal(paid.status, 200, JSON.stringify(paid.body));
+    const reward = paid.body.reward as { fragments: number; veils: number };
+    assert.ok(reward.fragments > 0 && reward.veils > 0);
+    const amounts = [reward.fragments, reward.veils, Number(paid.body.elementalShards)];
+    for (const retry of [false, true]) {
+        if (retry) assert.equal((await call('combatSettle', { runId })).status, 200);
+        const saved = (await kv.get<Record<string, any>>(saveKey))!;
+        const reloaded = structuredClone(saved.character);
+        sanitizeInventory(reloaded, saved.character);
+        for (const [i, item] of items.entries()) {
+            const expected = owned + amounts[i]!;
+            assert.equal(heldUnits(saved.character, item), expected, item);
+            assert.equal(heldUnits(reloaded, item), expected, item);
+            assert.ok(heldUnits({ itemStacks: saved.character.itemStacks }, item) <= ITEM_STACK_MAX);
+        }
+    }
+});
+
 for (const interrupted of [false, true]) test(`named boss round-cap reason survives ${interrupted ? 'save-proof repair' : 'terminal receipt replay'}`, async () => {
     const nodeId = 'floor:1:ambush:boss-threat';
     await seed({ floorDepth: 1, bossProfileId: 'rift-boss-mirror-shard', bossName: 'Mirror-Shard Warden',
@@ -407,6 +441,9 @@ test('the deep stair below a block boss opens the next five floors, once the bos
     assert.equal(deeper.body.floor, 6);
     assert.equal(deeper.body.floorDepth, 10);
     assert.equal(deeper.body.milestone, undefined);
+    const replay = await call('descend', { fromFloor: 5 });
+    assert.equal(replay.body.alreadyAdvanced, true);
+    assert.equal(replay.body.floorDepth, 10, 'a retry knows where the next boss waits');
     const run = (await kv.get<HollowGateRunToken>(runKey))!;
     assert.equal(run.floorDepth, 10); assert.equal(run.currentFloor, 6);
     assert.equal(run.torch, 10, 'Guttering Torch still rekindles, by 2: 8 + 2');

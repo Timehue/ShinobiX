@@ -8,8 +8,7 @@
  *   "Standing"       Trusted with the broker's faction, worked out by the server.
  *   "One save write" the Tide Coin debit, the item and the receipt are one
  *                    `mutatePlayerSave`, so a purchase is whole or absent.
- *   "Weekly counts"  a row per player and week, written after the save commits
- *                    while the shop lock is still held.
+ *   "Weekly counts"  a row per player and week committed with the same save.
  *
  * The same `requestId` sent again returns the first answer and charges nothing.
  */
@@ -19,7 +18,6 @@ import { withKvLock } from '../_lock.js';
 import { clanPointWeekKey } from '../_clan-points.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { inventoryGrowthBlock } from '../_inventory-capacity.js';
-import { safeLogValue } from '../_safe-log.js';
 import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlement-receipts.js';
 import { addOwned } from '../craft/_forge.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
@@ -43,8 +41,7 @@ export const coastBrokerCountKey = (slug: string, week: string) => `coast-broker
 export const coastBrokerWeekOf = (at: number) => clanPointWeekKey(new Date(at));
 const weekOf = coastBrokerWeekOf;
 
-export async function readCoastBrokerCounts(key: string): Promise<Record<string, number>> {
-    const raw = await kv.get<unknown>(key);
+export function cleanCoastBrokerCounts(raw: unknown): Record<string, number> {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     return Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([id, count]) => [id, whole(count)]));
 }
@@ -63,7 +60,7 @@ export async function listCoastBrokers(slug: string, now = Date.now()): Promise<
     const save = await kv.get<{ character?: Record<string, unknown>; questLines?: unknown }>(`save:${slug}`);
     if (!save?.character) return null;
     const week = weekOf(now);
-    const counts = await readCoastBrokerCounts(coastBrokerCountKey(slug, week));
+    const counts = cleanCoastBrokerCounts(await kv.get(coastBrokerCountKey(slug, week)));
     const totals = coastFactionTotals(save);
     const pledge = cleanCoastPledge(save.character.coastPledge)?.faction ?? null;
     return {
@@ -105,7 +102,7 @@ export function grantCoastBrokerItem(character: PlayerCharacter, itemId: string,
 }
 
 /** Buy one of a broker's goods. Safe to repeat with the same `requestId`. */
-export async function buyCoastBrokerGood(order: { slug: string; goodId: unknown; requestId: string }, now = Date.now()): Promise<CoastBrokerPurchase> {
+export async function buyCoastBrokerGood(order: { slug: string; goodId: unknown; requestId: string; checkOnly?: boolean }, now = Date.now()): Promise<CoastBrokerPurchase> {
     const { slug } = order;
     const common = coastBrokerGood(order.goodId);
     const specialty = common ? null : coastSpecialtyGood(order.goodId);
@@ -118,7 +115,8 @@ export async function buyCoastBrokerGood(order: { slug: string; goodId: unknown;
     const fingerprint = `coast-broker:${good.id}`;
 
     return withKvLock(coastBrokerLockKey(slug), async () => {
-        const counts = await readCoastBrokerCounts(countKey);
+        const previous = await kv.get(countKey);
+        const counts = cleanCoastBrokerCounts(previous);
         const bought = counts[good.id] ?? 0;
         const out: { refused: CoastBrokerRefusal | null } = { refused: null };
         const stop = (why: CoastBrokerRefusal): PlayerSaveMutation<never> => { out.refused = why; return { ok: false, status: why.status, error: why.error }; };
@@ -132,6 +130,7 @@ export async function buyCoastBrokerGood(order: { slug: string; goodId: unknown;
             }
             if (seen.status === 'conflict') return stop(refusal(409, 'request-conflict', 'That request was already used for a different purchase.'));
             if (seen.status !== 'fresh') return stop(refusal(409, 'receipt-invalid', 'The stored purchase receipts could not be read.'));
+            if (order.checkOnly) return stop(refusal(409, 'receipt-missing', 'No recent purchase receipt was found. Check your goods and Tide Coins before buying again.'));
             if (common && !coastBrokerOffers(good.faction, week).some((offer) => offer.id === good.id)) {
                 return stop(refusal(409, 'not-on-offer', 'That broker is not selling it this week.'));
             }
@@ -174,10 +173,7 @@ export async function buyCoastBrokerGood(order: { slug: string; goodId: unknown;
                 ok: true,
                 character: appendSettlementReceipt(granted.character, seen.receipts, { requestId: receiptId, fingerprint, value: { goodId: good.id, ...(drawn ? { drawn } : {}) }, settledAt: now }),
                 value: { replayed: false, ...(drawn ? { drawn } : {}) },
-                afterCommit: async () => {
-                    const written = await kv.set(countKey, { ...counts, [good.id]: bought + 1 }, { ex: COUNT_TTL_SEC }).catch(() => null);
-                    if (written === null) console.error('[coast/broker] purchase count not written', safeLogValue(`${slug}:${good.id}`));
-                },
+                atomicProof: { key: countKey, expected: previous, value: { ...counts, [good.id]: bought + 1 }, ex: COUNT_TTL_SEC },
             };
         });
         if (!saved.ok) return out.refused ?? refusal(saved.status, saved.code ?? 'save-failed', saved.error);

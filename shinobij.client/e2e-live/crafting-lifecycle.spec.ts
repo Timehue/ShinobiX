@@ -54,8 +54,9 @@ test.beforeEach(async ({ page, request, context }, info) => {
 });
 
 for (const firstCraft of [false, true]) {
-for (const loseAcknowledgment of [false, true]) {
-    test(`five treats charge the displayed fee for ${firstCraft ? 'a first-time' : 'an established'} crafter${loseAcknowledgment ? ' after a lost acknowledgment' : ''}`, async ({ page, request }) => {
+for (const loseAcknowledgment of [false, true, 'reload'] as const) {
+    const recovery = loseAcknowledgment === 'reload' ? ' after reloading an unconfirmed order' : loseAcknowledgment ? ' after a lost acknowledgment' : '';
+    test(`five treats charge the displayed fee for ${firstCraft ? 'a first-time' : 'an established'} crafter${recovery}`, async ({ page, request }) => {
         page.setDefaultTimeout(15_000);
         const auth = await page.evaluate(() => {
             const name = localStorage.getItem('shinobix:activePlayerPersist')!;
@@ -96,11 +97,25 @@ for (const loseAcknowledgment of [false, true]) {
         });
         await picker.getByRole('button', { name: 'Confirm craft', exact: true }).click();
         if (loseAcknowledgment) {
-            await expect(picker.getByRole('alert')).toContainText('unreachable');
+            await expect(picker.getByRole('alert')).toHaveText('The forge did not confirm the result. Retry the same recipe to check it.');
             const committed = await readSave();
             const earned = firstCraft && committed.character.claimedAchievementRewards.includes('craft-first') ? 2000 : 0;
             expect(committed.character.ryo).toBe(before.character.ryo - 2000 + earned);
-            await picker.getByRole('button', { name: 'Confirm craft', exact: true }).click();
+            if (loseAcknowledgment === 'reload') {
+                await page.goto('/#/hunting', { waitUntil: 'domcontentloaded' });
+                await page.reload({ waitUntil: 'domcontentloaded' });
+                await page.getByRole('tab', { name: 'Mining', exact: true }).click();
+                await page.getByRole('button', { name: 'Visit the Crafter in Central', exact: true }).click();
+                const review = crafter.getByRole('button', { name: 'Review Pet Treats · Batch ×5', exact: true });
+                await review.click();
+                await expect(picker.getByRole('spinbutton')).toHaveCount(0);
+                await expect(picker).toContainText('30 / 30');
+                await expect(picker).toContainText('15 / 15');
+                expect(payloads).toHaveLength(1);
+                await picker.getByRole('button', { name: 'Retry original order', exact: true }).click();
+            } else {
+                await picker.getByRole('button', { name: 'Confirm craft', exact: true }).click();
+            }
         }
         await expect(picker).toContainText('5 items added to your inventory.');
         await expect(picker.getByRole('button', { name: 'Back to Crafter', exact: true })).toBeVisible();
@@ -117,6 +132,8 @@ for (const loseAcknowledgment of [false, true]) {
         expect(replies[0]._saveVersion).toBeGreaterThan(before._saveVersion);
         if (loseAcknowledgment) {
             expect(replies[1].replayed).toBe(true);
+            expect(payloads[1]).toEqual(payloads[0]);
+            await expect(page.locator('.cf-orders')).toHaveCount(0);
         }
         if (firstCraftReward) expect((await (await firstCraftReward).json()).reward.ryo).toBe(2000);
         const expectedRyo = before.character.ryo - 2000 + (firstCraft ? 2000 : 0);

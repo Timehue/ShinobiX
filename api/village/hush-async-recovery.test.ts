@@ -41,6 +41,31 @@ async function seed(name: string) {
     assert.equal((await post(name, 'stronghold-state')).status, 200);
 }
 
+test('cache exchange rejects invalid quantities and stale previews without spending another batch', async () => {
+    const name = 'vaultcourier';
+    const key = 'save:' + name;
+    const cache = 'warResources';
+    const original = { _saveVersion: 1, character: { name, level: 100, village: 'Moonshadow Village',
+        itemStacks: [{ itemId: 'war-resource-cache', count: 550 }] } };
+    await kv.set(key, original);
+    for (const count of [0, -1, 0.3, 2.5, null, true, 'bad', '250']) {
+        assert.equal((await post(name, 'turn-in', { cache, count })).status, 400, String(count));
+    }
+    assert.equal((await post(name, 'turn-in', { cache, expectedHeld: null })).status, 400);
+    assert.deepEqual(await kv.get(key), original);
+    const click = { cache, count: 250, expectedHeld: 550 };
+    const first = await post(name, 'turn-in', click);
+    assert.equal(first.status, 200);
+    assert.deepEqual([first.body.points, first.body.consumed, first.body.remaining], [250, 250, 300]);
+    const confirmed = await kv.get(key);
+    const stale = await post(name, 'turn-in', click);
+    assert.deepEqual(stale.body, { ok: false, reason: 'balance-changed' });
+    assert.deepEqual(await kv.get(key), confirmed);
+    const next = await post(name, 'turn-in', { cache, expectedHeld: 300 });
+    assert.equal(next.body.remaining, 50);
+    assert.equal((next.body.character as { villageMerit: number }).villageMerit, 500);
+});
+
 test('a lost start response recovers the exact admitted Anbu run without its browser run ID', async () => {
     const name = 'hushloststart'; await seed(name);
     const started = await post(name, 'start'); assert.equal(started.status, 200, JSON.stringify(started.body));

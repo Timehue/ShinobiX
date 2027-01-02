@@ -35,7 +35,31 @@ export function createWarfrontRendererResources(renderer: WebGLRenderer) {
     const trackUniforms = (uniforms: Record<string, { value?: unknown }> | undefined) => {
         if (uniforms) for (const uniform of Object.values(uniforms)) track(uniform?.value);
     };
+    let attached = 0;
+    let retirement: ReturnType<typeof setTimeout> | undefined;
+    function dispose() {
+        if (disposed) return;
+        disposed = true;
+        clearTimeout(retirement);
+        for (const texture of textures) texture.dispose();
+        for (const geometry of geometries) geometry.dispose();
+        textures.clear();
+        geometries.clear();
+        renderer.dispose();
+    }
     return {
+        // StrictMode can immediately reattach the same live renderer. Keep the
+        // pending release with its resources, independent of any replacement.
+        attach() {
+            clearTimeout(retirement);
+            attached++;
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                if (--attached === 0) retirement = setTimeout(dispose, 0);
+            };
+        },
         capture(scene: Object3D) {
             if (disposed) return;
             track((scene as Object3D & { background?: unknown }).background);
@@ -55,14 +79,6 @@ export function createWarfrontRendererResources(renderer: WebGLRenderer) {
                 }
             });
         },
-        dispose() {
-            if (disposed) return;
-            disposed = true;
-            for (const texture of textures) texture.dispose();
-            for (const geometry of geometries) geometry.dispose();
-            textures.clear();
-            geometries.clear();
-            renderer.dispose();
-        },
+        dispose,
     };
 }

@@ -185,7 +185,13 @@ export async function startHollowGatePetShowdown(playerName: string, rawRef: unk
             return { ok: true, kind: 'session', session: existing, petIds, resumed: true };
         }
         const decided = parseHollowGatePetResultReceipt(await kv.get(hollowGatePetResultKey(playerName, sessionId)));
-        if (decided) return { ok: true, kind: 'decided', petReceipt: sessionId, outcome: decided.outcome };
+        if (decided) {
+            if (decided.engine !== 'showdown' || decided.playerName !== playerName
+                || decided.runId !== parent.runId || decided.proofId !== sessionId) {
+                return { ok: false, status: 409, error: 'This saved pet result belongs to another encounter.' };
+            }
+            return { ok: true, kind: 'decided', petReceipt: sessionId, outcome: decided.outcome };
+        }
 
         const opened = await admitShowdown(playerName, async character => {
             const carried = activeCarriedPets<Record<string, unknown>>(character) as unknown as Pet[];
@@ -227,7 +233,9 @@ export async function startHollowGatePetShowdown(playerName: string, rawRef: unk
     // receipt. Re-seal the exact same facts (idempotent) so the Gate can settle
     // it. The writer takes the binding lock itself, so this runs after it.
     if (admitted.ok && admitted.kind === 'session' && admitted.session.finished && admitted.session.outcome) {
-        await mintHollowGatePetReceipt(playerName, admitted.session.sessionId, { runId: ref.runId, petIds: admitted.petIds }, admitted.session.outcome);
+        const confirmed = await mintHollowGatePetReceipt(playerName, admitted.session.sessionId,
+            { runId: ref.runId, petIds: admitted.petIds }, admitted.session.outcome);
+        if (!confirmed) return { ok: false, status: 503, error: 'Could not confirm the saved Hollow Gate pet result. Please retry.' };
     }
     return admitted;
 }

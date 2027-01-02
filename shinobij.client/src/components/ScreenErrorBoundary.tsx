@@ -16,7 +16,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { RecoveryActions } from "./RecoveryActions";
 import { JourneySeal } from "./JourneySeal";
 import { reportError } from "../lib/sentry";
-import { isChunkLoadError, reloadOnceForChunkLoadError } from "../lib/chunk-load-recovery";
+import { chunkLoadNotice, isChunkLoadError, reloadOnceForChunkLoadError } from "../lib/chunk-load-recovery";
 import { captureProductEvent } from "../lib/analytics";
 
 const PRODUCT_ANALYTICS_ENABLED = import.meta.env.VITE_PRODUCT_ANALYTICS_ENABLED === "1";
@@ -48,17 +48,17 @@ export class ScreenErrorBoundary extends Component<Props, State> {
 
     render(): ReactNode {
         if (!this.state.error) return this.props.children;
-        const chunk = isChunkLoadError(this.state.error);
+        const chunk = isChunkLoadError(this.state.error) ? chunkLoadNotice(this.state.error) : null;
         return (
             <div role="alert" className="screen-status screen-recovery">
                 <JourneySeal />
-                <h2>{chunk ? "A new version is available" : "This screen hit a snag"}</h2>
+                <h2>{chunk ? chunk.heading : "This screen hit a snag"}</h2>
                 <p>
                     {/* Never claim progress is saved — this boundary has no idea
                         whether the last autosave landed, and saying so has talked
                         players into reloading away unsaved state. */}
                     {chunk
-                        ? "The game was updated while you were playing. Reload to get the latest version. Anything since your last autosave may not have been stored."
+                        ? chunk.message
                         : "Something went wrong drawing this view. Going to another screen keeps this session (and any unsaved progress) alive. Reloading may lose changes since the last autosave."}
                 </p>
                 <button

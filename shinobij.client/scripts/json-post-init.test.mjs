@@ -77,11 +77,15 @@ test('the runtime helper returns exactly the literal the build replaces', async 
     const helper = readFileSync(new URL('../src/lib/json-post-init.ts', import.meta.url), 'utf8');
     assert.doesNotMatch(helper, /^\s*import\s/m, 'the helper must stay dependency-free so it adds no startup chunk');
     const compiled = ts.transpileModule(helper, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext } }).outputText;
-    const { jsonPostInit } = await import(`data:text/javascript,${encodeURIComponent(compiled)}`);
+    const { jsonPostInit, timedJsonPostInit } = await import(`data:text/javascript,${encodeURIComponent(compiled)}`);
     const body = { name: 'Rin', nested: [1, { two: 2 }] };
     assert.deepEqual(jsonPostInit(body), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     assert.notEqual(jsonPostInit(body), jsonPostInit(body), 'each call builds a fresh object, as the literal did');
     assert.notEqual(jsonPostInit(body).headers, jsonPostInit(body).headers);
+    const { signal, ...options } = timedJsonPostInit(body);
+    assert.deepEqual(options, jsonPostInit(body));
+    assert.ok(signal instanceof AbortSignal);
+    assert.notEqual(signal, timedJsonPostInit(body).signal);
     // The helper's own literal must not be rewritten into a call to itself.
     assert.equal(compact(helper.replace('jsonPostInit', JSON_POST_INIT_NAME), JSON_POST_INIT_MODULE), null);
 });

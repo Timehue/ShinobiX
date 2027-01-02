@@ -40,6 +40,10 @@ export type BattleLapseSweepDeps = {
 };
 
 const MGET_CHUNK = 100;
+// A hint can stay expired for many ticks while its session is live or
+// unavailable. Resume at the first deferred key so it cannot starve the tail.
+// A restart can safely start over. Reconciliation rechecks live ownership.
+const resumeAt = new WeakMap<NonNullable<BattleLapseSweepDeps['kv']>, string>();
 
 export async function runBattleLapseSweep(deps: BattleLapseSweepDeps = {}): Promise<BattleLapseSweepResult> {
     const kv = deps.kv ?? realKv;
@@ -48,7 +52,12 @@ export async function runBattleLapseSweep(deps: BattleLapseSweepDeps = {}): Prom
     const budget = Math.max(1, Math.floor(deps.budget ?? 200));
     const out: BattleLapseSweepResult = { scanned: 0, lapsed: 0, transitioned: 0, settled: 0, errors: [], truncated: false };
 
-    const keys = await kv.keys(`${BATTLE_STATE_PREFIX}*`);
+    let keys = (await kv.keys(`${BATTLE_STATE_PREFIX}*`)).sort();
+    const resume = resumeAt.get(kv);
+    if (resume) {
+        const start = keys.findIndex(key => key >= resume);
+        if (start > 0) keys = keys.slice(start).concat(keys.slice(0, start));
+    }
     for (let i = 0; i < keys.length; i += MGET_CHUNK) {
         const chunk = keys.slice(i, i + MGET_CHUNK);
         const values = await kv.mget(...chunk);
@@ -56,7 +65,11 @@ export async function runBattleLapseSweep(deps: BattleLapseSweepDeps = {}): Prom
             out.scanned += 1;
             const value = values[j];
             if (!isBattleStateProjection(value) || value.expiresAt > now) continue;
-            if (out.lapsed >= budget) { out.truncated = true; return out; }
+            if (out.lapsed >= budget) {
+                resumeAt.set(kv, chunk[j]);
+                out.truncated = true;
+                return out;
+            }
             out.lapsed += 1;
             const playerName = safeName(chunk[j].slice(BATTLE_STATE_PREFIX.length));
             try {
@@ -69,5 +82,6 @@ export async function runBattleLapseSweep(deps: BattleLapseSweepDeps = {}): Prom
             }
         }
     }
+    resumeAt.delete(kv);
     return out;
 }

@@ -18,6 +18,7 @@ import { initSentry } from './lib/sentry.ts' // env-gated crash reporting (no-op
 import { applyLiteFxClass } from './lib/device-tier.ts' // tag <html class="lite-fx"> on weak mobiles to drop decorative motion
 import { applyDisplayBrightness } from './lib/display-brightness.ts' // the player's saved brightness, before first paint
 import { installMobileUiScale } from './lib/mobile-ui-scale.ts' // portrait phones draw menus at 85%; combat + card game hold full scale
+import { trackChunkNavigation } from './lib/chunk-load-recovery.ts'
 import { registerAssetServiceWorker } from './lib/register-sw.ts' // prod-only SW: hashed assets + offline fallback (never API)
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
@@ -25,6 +26,8 @@ import { LiveCapabilitiesProvider } from './components/LiveCapabilitiesProvider.
 import { liveCapabilitiesStore } from './lib/live-capabilities.ts'
 import { legalPageForPath } from './data/legal.ts'
 import { hasPlayerIdentity, isActiveTokenExpired } from './authFetch.ts'
+
+trackChunkNavigation(window)
 
 // Keep the mobile-only product layer out of the desktop initial graph. Request
 // it immediately on phones/tablets, touch-enabled large screens, and once on a

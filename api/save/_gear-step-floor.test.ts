@@ -88,7 +88,37 @@ for (const flag of [undefined, '0', '1']) describe(`step gear floor, strict ledg
         assert.equal(staleClient.ryo, 500);
     }));
 
-    it('leaves non step items alone, including ones that shrink', () => withLedger(flag, () => {
+    it('keeps paid forge pieces through a stale backpack, then respects a settled sale', () => withLedger(flag, () => {
+        const forged = [
+            'named-weapon-' + 'a'.repeat(32),
+            'named-armor-12345678-1234-4234-8234-123456789abc',
+            'forged-epic-armor-' + 'c'.repeat(32),
+            'forged-rare-weapon-' + 'd'.repeat(32),
+        ];
+        const existing = character({ inventory: [kunai, ...forged] });
+        const restored = save({ ...existing, inventory: [] }, existing);
+        assert.deepEqual(restored.inventory, forged);
+        const worn = save({ ...existing, inventory: forged.slice(1), equipment: { hand: forged[0] } }, restored);
+        assert.deepEqual(worn.inventory, forged.slice(1));
+        assert.deepEqual(worn.equipment, { hand: forged[0] });
+        const reloaded = save({ ...existing, equipment: {}, inventory: [] }, worn);
+        assert.deepEqual([...(reloaded.inventory as string[])].sort(), [...forged].sort());
+        const sold = character({ inventory: forged.slice(1) });
+        assert.deepEqual(save(existing, sold).inventory, sold.inventory);
+    }));
+
+    it('does not expand damaged stack counts or duplicate unique rolls on recovery', () => withLedger(flag, () => {
+        const id = 'forged-rare-weapon-' + 'b'.repeat(32);
+        const stored = character({ itemStacks: [
+            { itemId: stepWeapon, count: 'Infinity' },
+            { itemId: stepArmor, count: ['3'] },
+            { itemId: id, count: 2 },
+        ] });
+        const restored = save(character(), stored);
+        assert.deepEqual(restored.inventory, [id]);
+    }));
+
+    it('leaves ordinary items alone, including ones that shrink', () => withLedger(flag, () => {
         const stored = character({ inventory: [kunai, kunai, stepWeapon] });
         const next = save({ ...stored, inventory: [kunai, stepWeapon] }, stored);
         assert.equal(count(next.inventory, kunai), 1);

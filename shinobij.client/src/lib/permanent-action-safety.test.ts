@@ -46,9 +46,10 @@ describe("permanent action interaction safety", () => {
         assert.match(deletion, /clanUpgradeLevels: undefined, clanDoctrine: undefined/);
 
         const kick = source("../../../api/clan/kick.ts");
-        assert.match(kick, /nextChar\.clan = null;/);
-        assert.match(kick, /nextChar\.clanUpgradeLevels = null;/);
-        assert.match(kick, /nextChar\.clanDoctrine = null;/);
+        assert.match(kick, /await releaseClanMembership\(targetName,/);
+        const release = source("../../../api/clan/_release-membership.ts");
+        assert.match(release, /clan: null, clanFounder: false, guardQueued: false/);
+        assert.match(release, /clanUpgradeLevels: null, clanDoctrine: null, clanBeastBoost: null/);
 
         const dissolution = source("../../../api/clan/_dissolve.ts");
         assert.match(dissolution, /nextCharacter\.clan = null;/);
@@ -62,7 +63,7 @@ describe("permanent action interaction safety", () => {
 
     test("ambiguous exchange failures tell players to refresh before retrying", () => {
         const playerApi = source("./player-api.ts");
-        const purchase = between(playerApi, "export async function postClanExchangePurchase", "// Server-authoritative clan kick");
+        const purchase = between(playerApi, "export async function postClanExchangePurchase", "type ClanDeparture =");
         assert.match(purchase, /AMBIGUOUS_ACTION_MESSAGE/);
     });
 
@@ -86,7 +87,7 @@ describe("permanent action interaction safety", () => {
     test("clan document changes are shown only after persistence succeeds", () => {
         const hall = source("../screens/ClanHall.tsx");
         const save = between(hall, "async function saveClan", "\n    // Claim a completed clan mission");
-        const request = save.indexOf("await writeClanUpdate(enhanced)");
+        const request = save.indexOf("await writeClanUpdate(enhanced, before, latest.data)");
         const localWrite = save.indexOf("setClanData(enhanced)");
         assert.ok(request >= 0 && localWrite > request, "clan state must not optimistically claim an unpersisted save");
         assert.match(save, /return true;/);
@@ -109,7 +110,8 @@ describe("permanent action interaction safety", () => {
             ["../screens/Profile.tsx", "profileMutationBusyRef"],
             ["../screens/SunscarFestival.tsx", "bmBusyRef"],
             ["../screens/TownHall.tsx", "donateBusyRef"],
-            ["../screens/Training.tsx", "busyRef"],
+            ["../screens/Training.tsx", "trainingBusyRef"],
+            ["../screens/Training.tsx", "jutsuActionRef"],
         ];
         for (const [relative, refName] of cases) {
             const file = source(relative);
@@ -143,7 +145,15 @@ describe("permanent action interaction safety", () => {
 
         const sage = source("../components/SageOfferModal.tsx");
         assert.match(sage, /<Modal open onClose=\{close\}/);
-        assert.match(sage, /if \(busyRef\.current\) return;/);
+        for (const action of ["async function handleAccept", "async function handleDecline"]) {
+            const submit = between(sage, action, "busyRef.current = true");
+            assert.match(submit, /if \(busyRef\.current \|\| retired\) return;/);
+            assert.match(submit, /if \(!actionsAllowed \|\| !canMutate\(\)\)/);
+        }
+        const close = between(sage, "const close = useCallback", "<Modal open");
+        assert.match(close, /\+\+requestRef\.current;[\s\S]*if \(retired \|\| busyRef\.current\) onDismissed\?\.\(\);[\s\S]*onClose\(\);/);
+        assert.doesNotMatch(close, /sageAccept\(|sageDecline\(/);
+        assert.match(sage, /disableBackdropClose=\{busy\}/);
         assert.doesNotMatch(sage, /createPortal/);
     });
 });

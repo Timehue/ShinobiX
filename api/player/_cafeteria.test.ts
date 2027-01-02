@@ -3,6 +3,15 @@ import { strict as assert } from 'node:assert';
 import { applyCafeteriaMeal, cafeteriaMeal, applyCookRecipe, cookMaterialChoiceName, cookMaterialName, cookRecipe } from './_cafeteria.js';
 
 describe('_cafeteria', () => {
+    it('accepts only actual catalog identifiers for meals and rations', () => {
+        assert.equal(cafeteriaMeal(['feast']), null);
+        assert.equal(cookRecipe(['field-rations']), null);
+        for (const id of Object.getOwnPropertyNames(Object.prototype)) {
+            assert.equal(cafeteriaMeal(id), null);
+            assert.equal(cookRecipe(id), null);
+        }
+    });
+
     it('applies the small ramen cost and stat restoration', () => {
         const meal = cafeteriaMeal('small-ramen');
         assert.ok(meal);

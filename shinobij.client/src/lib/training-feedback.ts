@@ -17,6 +17,7 @@ export function friendlyJutsuTrainingError(error: string | undefined): string {
     const messages: Record<string, string> = {
         "jutsu-training-already-active": "A jutsu session is already active. Refresh the hall if it is not shown here.",
         "invalid-or-legacy-jutsu-training": "This training session is out of date. Refresh the game before trying again.",
+        "lesson-changed": "The lesson changed on another screen. Refresh to check its level, queue and price.",
         "training-not-finished": "That lesson is still in progress.",
         "not-enough-ryo": "You do not have enough ryo for that lesson.",
         "jutsu-at-training-cap": "That jutsu has reached its current Training Hall cap.",

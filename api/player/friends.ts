@@ -78,7 +78,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Social-list spam guard, per (already verified) player, KV-backed.
         if (!(await enforceRateLimitKv(req, res, 'friends-mutate', 40, 60_000, playerName))) return;
 
-        const targetRaw = await resolvePlayerReference(String(bodyObj.targetName ?? '').trim());
+        const targetName = String(bodyObj.targetName ?? '').trim();
+        const targetRaw = await resolvePlayerReference(targetName);
         const targetSlug = safeName(targetRaw);
         const listKind = bodyObj.list === 'friends' ? 'friends' : 'following';
         const listLabel = listKind === 'friends' ? 'friends list' : 'following list';
@@ -96,7 +97,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (listKind === 'friends') return res.status(404).json({ error: 'No such player.' });
                 // Preserve the original Following endpoint's idempotent no-op
                 // response for old clients that submit a stale directory row.
-                return res.status(200).json({ following: cleanList(await kv.get<unknown>(followingKey(playerName))) });
+                return res.status(200).json({ following: cleanList(await kv.get<unknown>(followingKey(playerName))), notice: 'No such player.' });
             }
         }
 
@@ -122,10 +123,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return updated;
         });
 
-        if (req.method === 'POST' && listKind === 'friends' && !next.some((name) => safeName(name) === targetSlug)) {
-            return res.status(409).json({ error: `Your friends list is limited to ${MAX_SOCIAL_LIST_ENTRIES} players.` });
+        if (req.method === 'POST' && !next.some((name) => safeName(name) === targetSlug)) {
+            const notice = `Your ${listLabel} is limited to ${MAX_SOCIAL_LIST_ENTRIES} players.`;
+            if (listKind === 'friends') return res.status(409).json({ error: notice });
+            return res.status(200).json({ following: next, notice });
         }
-        return res.status(200).json(listKind === 'friends' ? { friends: next } : { following: next });
+        // A player may have entered a current name that resolves to an older
+        // character ID. Confirm which entry this particular change touched.
+        return res.status(200).json({ [listKind]: next, requested: safeName(targetName), target: targetSlug });
     }
 
     return res.status(405).end();

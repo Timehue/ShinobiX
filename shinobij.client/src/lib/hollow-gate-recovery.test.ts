@@ -54,6 +54,20 @@ function state(overrides: Partial<HollowGateResumeState> = {}): HollowGateResume
     };
 }
 
+it("a guardian defeated in an ambush stays cleared after reloading that floor only", () => {
+    const floor = 5;
+    const generated = generateHollowGateShrineRun(floor, undefined, SEED);
+    const boss = indexOfKind(generated, "boss");
+    assert.ok(boss >= 0);
+    const rebuild = (id: string) => rebuildHollowGateRun(state({
+        floor, resolvedEncounterIds: [id], manifest: sealed(generated, floor),
+    }), generated);
+    assert.equal(rebuild("5:boss:floor:5:ambush:threat-v12").tiles[boss].resolved, true);
+    assert.equal(rebuild("5:ambush:floor:5:ambush:threat-v12").tiles[boss].resolved, false);
+    assert.equal(rebuild("1:boss:floor:1:ambush:threat-v12").tiles[boss].resolved, false);
+    assert.equal(generated.tiles[boss].resolved, false);
+});
+
 describe("Diviner's Eye map memory", () => {
     function corridor() {
         const run = generateHollowGateShrineRun(1, undefined, SEED);
@@ -289,6 +303,56 @@ describe("hollow gate recovery — the flow never starts or spends anything", ()
         assert.equal((await fetchHollowGateResume("diver")).kind, "error");
     });
 
+    it('refuses to publish a paid start whose save was overtaken while the floor loaded', async () => {
+        const { calls, params } = harness();
+        const original = { name: 'diver', hp: 125, lastHollowGateStart: {
+            token: 'token-live', requestId: 'paid-start-request', at: 1,
+        } } as unknown as Character;
+        const notices: string[] = [];
+        const beforeAlert = globalThis.alert;
+        const global = globalThis as { window?: unknown };
+        global.window = globalThis;
+        globalThis.alert = text => { notices.push(String(text)); };
+        globalThis.fetch = async input => {
+            const path = String(input);
+            if (path.endsWith('/resume')) return Response.json({ ok: true, live: false });
+            if (path.endsWith('/start')) return Response.json({ ok: true, token: 'token-live',
+                seed: SEED, floorDepth: 5, character: original, _saveVersion: 3 });
+            return Response.json({ ok: true, wanderers: [], floorFeatures: [] });
+        };
+        try {
+            await enterHollowGateShrineFlow({ ...params, character: original,
+                commitCharacter: (next, version) => { assert.equal(next.name, original.name); assert.equal(version, 3); return false; },
+                setHollowGateIntroPage: () => assert.fail('a stale start cannot show the intro') });
+        } finally { delete global.window; globalThis.alert = beforeAlert; }
+        assert.deepEqual(Object.keys(calls), [], 'a rejected save must not be installed through the unversioned setter');
+        assert.match(notices[0], /resume|recover/i);
+    });
+
+    it('reports the daily limit before recommending another key and respects Extra Dive', async () => {
+        const { calls, params } = harness();
+        const beforeAlert = globalThis.alert;
+        const notices: string[] = [];
+        const today = new Date().toISOString().slice(0, 10);
+        globalThis.alert = text => { notices.push(String(text)); };
+        const gate = { ...params, setHollowGateIntroPage: () => undefined, eventCfg: {
+            id: 'test-key-gate', active: true, keyCost: 1, requiresUnlock: false, maxFloor: 2,
+        } as never };
+        globalThis.fetch = async () => { throw new Error('entry must remain blocked'); };
+        try {
+            for (const [day, used, extra] of [[today, 2, 0], [today, 2, 1], [today, 3, 1], ['2020-01-01', 3, 0]] as const) {
+                await enterHollowGateShrineFlow({ ...gate, character: { name: 'diver', hp: 500,
+                    village: 'Moonshadow Village', inventory: [], itemStacks: [], lastDailyReset: day,
+                    dailyHollowGateRuns: used, hollowGateAttunement: { 'extra-dive': extra } } as never });
+            }
+        } finally { globalThis.alert = beforeAlert; }
+        assert.match(notices[0], /2\/2.*UTC/);
+        assert.match(notices[1], /Crafter/);
+        assert.match(notices[2], /3\/3.*UTC/);
+        assert.match(notices[3], /Crafter/);
+        assert.deepEqual(calls, {});
+    });
+
     it('publishes a recovered paid start once using its original request without incrementing counters or replaying the intro', async () => {
         const { calls, params } = harness();
         const original = { name: 'diver', hp: 8400, maxHp: 10000, dailyHollowGateRuns: 2, lastDailyReset: '2026-10-20',
@@ -313,6 +377,7 @@ describe("hollow gate recovery — the flow never starts or spends anything", ()
 
         assert.deepEqual(requests.map(request => request.url), ['/api/hollow-gate/resume', '/api/hollow-gate/start', '/api/hollow-gate/floor-seal']);
         assert.deepEqual(requests[1].body, { playerName: 'diver', floorDepth: 5, requestId: 'paid-start-request' }, 'replay the paid request; never generate a second entry id');
+        assert.deepEqual(calls.commit, [{ character: original, version: 7 }]);
         assert.equal(requests[2].body.token, 'token-live');
         assert.equal(requests[2].body.floor, 1);
         assert.equal(calls.intro, undefined, 'recovery does not replay an intro even when the old local intro flag is false');
@@ -365,6 +430,30 @@ describe("hollow gate recovery — the flow never starts or spends anything", ()
         assert.equal(next.hollowGateRun.floor, 2);
         assert.notDeepEqual(next.hollowGateRun.tiles, old.hollowGateRun.tiles);
         assert.equal(next.hollowGateRun.runToken, "token-live");
+    });
+
+    it("distinguishes an unreadable resume from a confirmed end", async () => {
+        for (const reply of [
+            { ok: true }, { ok: true, live: true }, { ok: true, live: false, run: state() },
+            { ok: true, live: true, run: state({ floor: 6 }) },
+            { ok: true, live: true, run: state({ torch: -1 }) },
+        ]) {
+            respond(200, reply);
+            assert.equal((await fetchHollowGateResume("diver")).kind, "error");
+        }
+    });
+
+    it("does not replace the selected run with a reply for a different token", async () => {
+        const global = globalThis as { window?: unknown };
+        global.window = globalThis;
+        try {
+            const { calls, params } = harness();
+            respond(200, { ok: true, live: true, run: state({ token: "another-run" }) });
+            assert.equal(await recoverHollowGateRun(params), "error");
+            assert.deepEqual(calls, {});
+            respond(200, { ok: true, live: true, run: state() });
+            assert.equal(await recoverHollowGateRun(params), "recovered");
+        } finally { delete global.window; }
     });
 
     it("does not publish a delayed recovery into a different session", async () => {

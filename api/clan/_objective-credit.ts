@@ -1,7 +1,7 @@
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { readKvProjection } from '../_storage-projection.js';
-import { clanBareSlug, safeName } from '../_utils.js';
+import { clanBareSlug, clanRecordKey, safeName } from '../_utils.js';
 import { safeLogValue } from '../_safe-log.js';
 import {
     CLAN_OBJECTIVES, CLAN_OBJECTIVE_DAILY_CAPS, CLAN_OBJECTIVE_POINTS, EXPLORES_PER_POINT,
@@ -36,6 +36,8 @@ export type CreditClanObjectiveInput = {
     /** Override the table's points (hunts by rank, donations by item). */
     points?: number;
     eventId: string;
+    /** Service-stamped time for a previously settled activity, never the attempted retry time. */
+    replaySettledAt?: number;
     /** An extra per-day limit for this credit, e.g. PvP per opponent. */
     dailyLimit?: { key: string; max: number };
     /** PvP: the opponent's clan. A win over the clan an Avenge objective targets also counts as pvpWinRival. */
@@ -81,8 +83,20 @@ async function creditOnce(input: CreditClanObjectiveInput): Promise<ClanObjectiv
     // cannot feed their objective with arranged duels.
     if ((input.activity === 'pvpWin' || input.activity === 'pvpLoss') && input.opponentClan
         && clanBareSlug(input.opponentClan) === clanBareSlug(clan)) return null;
-    const run = await loadClanObjectiveRun(clan, { now });
+    const replay = input.replaySettledAt;
+    const run = await loadClanObjectiveRun(clan, { now, fresh: replay !== undefined });
     if (!run || run.status !== 'filling') return null;
+    if (replay !== undefined) {
+        // A different objective or a clan joined since the activity cannot
+        // inherit its points. Only the server-maintained tenure is evidence.
+        if (!Number.isSafeInteger(replay) || replay <= 0 || replay > now
+            || !Number.isSafeInteger(run.startedAt) || run.startedAt > replay) return null;
+        const [membership] = await readKvProjection(kv, [clanRecordKey(clan)], {
+            joinedAt: ['memberJoinedAt', player],
+        });
+        const joined = Number(membership?.joinedAt);
+        if (!Number.isSafeInteger(joined) || joined <= 0 || joined > replay) return null;
+    }
     const def = CLAN_OBJECTIVES[run.objectiveId];
     // A PvP win over the clan being avenged counts as a rival win as well.
     const beatRival = input.activity === 'pvpWin' && !!run.rival && !!input.opponentClan
@@ -99,6 +113,8 @@ async function creditOnce(input: CreditClanObjectiveInput): Promise<ClanObjectiv
         const stored = cleanPoints(raw, run.runId);
         const row: ClanObjectiveMemberPoints = stored ?? newPointsRow(run.runId, clan, now);
         if (row.seen.includes(eventId)) return null;
+        // A full window cannot prove that an older receipt was never counted.
+        if (replay !== undefined && row.seen.length >= SEEN_LIMIT) return null;
         const day = utcDay(now);
         // Daily counters from earlier days are dropped as the row is rewritten.
         row.daily = Object.fromEntries(Object.entries(row.daily).filter(([k]) => k.startsWith(`${day}:`)));

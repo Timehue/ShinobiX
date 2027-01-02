@@ -144,3 +144,40 @@ test("server pending mirror never evicts local work at the 8-entry cap", () => {
     for (const local of locals) assert.ok(merged.some((entry) => entry.id === local.id), `local ${local.id} survived`);
     assert.deepEqual(merged.slice(-3).map((entry) => entry.id), locals.map((entry) => entry.id));
 });
+
+test("a readable store with no space keeps the live id, stage and completed state", () => {
+    const memory = storage();
+    const player = "Quota Ridge";
+    const first = beginWorldDiscoveryOperation(player, 41, "dungeon", memory);
+    const persist = memory.setItem;
+    memory.setItem = () => { throw new Error("quota"); };
+    memory.removeItem = () => { throw new Error("read only"); };
+    const next = beginWorldDiscoveryOperation(player, 41, "pet", memory, first.id);
+    assert.deepEqual(readPendingWorldRewards(player, memory), [next]);
+    const chest = beginWorldChestOperation(player, 41, first.id, memory);
+    assert.equal(beginWorldChestOperation(player, 41, first.id, memory).id, chest.id);
+    completeWorldRewardOperation(player, first.id, memory);
+    completeWorldRewardOperation(player, chest.id, memory);
+    assert.deepEqual(readPendingWorldRewards(player, memory), []);
+    memory.setItem = persist;
+    const fresh = beginResolvedWorldExplore(player, 42, memory);
+    assert.deepEqual(readPendingWorldRewards(player, memory), [fresh]);
+    assert.deepEqual(JSON.parse(memory.getItem("worldRewardRecovery.v1:quotaridge")!), [fresh]);
+});
+
+test("one malformed saved operation cannot suppress valid neighbors or reserve their ids", () => {
+    const memory = storage();
+    const row = { playerName: "Birch", id: "quieterow001", createdAt: Date.now(), sector: 41, kind: "explore", credit: "tile" };
+    memory.setItem("worldRewardRecovery.v1:birch", JSON.stringify([
+        { ...row, playerName: 32 }, { ...row, credit: "unknown" }, row,
+        { ...row, id: "invalidplace1", sector: 99 }, { ...row, id: "wrongproof01", externalOutcomeProof: { kind: "pet", token: 123456789 } },
+        { ...row, id: "secondrow001", sector: 102 },
+    ]));
+    const expected = [row, { ...row, id: "secondrow001", sector: 102 }];
+    assert.deepEqual(readPendingWorldRewards("Birch", memory), expected);
+    assert.deepEqual(JSON.parse(memory.getItem("worldRewardRecovery.v1:birch")!), expected);
+    const bad = [99, 41.2, "41", 151].map((sector, i) => ({
+        kind: "explore", requestId: "unreachable" + i, sector, createdAt: Date.now(),
+    }));
+    assert.deepEqual(mergeServerPendingWorldRewards("Birch", bad, memory), expected);
+});

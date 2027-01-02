@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
+import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
 
 async function configureClassicReader(page: Page) {
     await page.addInitScript(() => {
@@ -94,10 +94,10 @@ test("a pending ending recovers on load, finishes without another battle, and st
             await route.continue();
         }
     });
-    await page.goto("/#/village", { waitUntil: "domcontentloaded" });
+    await expectUiAuditBoot(page, runtime, "village");
     const novel = page.locator(".visual-novel.admin-vn-play");
     await expect(novel.locator(".act-label")).toHaveText("EPILOGUE", { timeout: 20_000 });
-    expect(contentAttempts).toBeGreaterThanOrEqual(4);
+    expect(contentAttempts, "three refused reads followed by one recovery").toBe(4);
     await expect(novel.getByRole("button", { name: /^Battle in/ })).toHaveCount(0);
     await expect(novel.getByRole("button", { name: /Claim reward/ })).toHaveCount(0);
     const versionBeforeCompletion = runtime.currentVersion();

@@ -75,3 +75,18 @@ test('late completion from a transport without cancellation cannot revive an aba
     await flush(); controller.abort(); await rejected;
     resolveRequest('late receipt'); await flush();
 });
+
+test('automatic retries cannot continue after signing out and returning as the same player', async t => {
+    const { setActivePlayer } = await import('../authFetch');
+    setActivePlayer('Brook');
+    t.after(() => setActivePlayer(null));
+    let calls = 0;
+    await assert.rejects(retryArenaSettlement(async () => {
+        calls++;
+        setActivePlayer(null);
+        setActivePlayer('Brook');
+        if (calls === 1) throw new Error('Interrupted');
+        return 'wrong session';
+    }, new AbortController().signal, { backoffMs: 1 }));
+    assert.equal(calls, 1);
+});

@@ -20,6 +20,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
+import { isIncapacitated } from '../_elapsed-state.js';
 import { safeName } from '../_utils.js';
 import { DEFAULT_RANKED_RATING } from '../_ranked-rating.js';
 import { rankedLevelEligible, RANKED_MIN_LEVEL } from '../../shared/ranked-eligibility.js';
@@ -144,7 +145,7 @@ async function loadDuo(duoId: string): Promise<StoredRanked2v2Duo | null> {
 async function saveDuo(duo: StoredRanked2v2Duo, now: number): Promise<StoredRanked2v2Duo> {
     const ttl = Math.max(1, Math.ceil((duo.expiresAt - now) / 1_000));
     const next = { ...duo, updatedAt: now };
-    await kv.set(duoKey(next.id), next, { ex: ttl });
+    if (await kv.set(duoKey(next.id), next, { ex: ttl }) === null) throw new Error('Ranked duo write rejected.');
     return next;
 }
 
@@ -154,11 +155,11 @@ export async function duoForPlayer(slugInput: string): Promise<StoredRanked2v2Du
     const duoId = await kv.get<string>(duoPlayerKey(slug));
     if (!duoId) return null;
     const duo = await loadDuo(duoId);
-    if (!duo || duo.status === 'closed' || !duo.members.some(member => member.slug === slug)) return null;
+    if (!duo || duo.status === 'closed' || duo.expiresAt <= Date.now() || !duo.members.some(member => member.slug === slug)) return null;
     return duo;
 }
 
-async function ratingFor(slug: string): Promise<{ rating: number; level: number; displayName: string } | null> {
+async function ratingFor(slug: string): Promise<{ rating: number; level: number; displayName: string; incapacitated: boolean } | null> {
     const save = await kv.get<Record<string, unknown>>(`save:${slug}`);
     const character = save?.character as Record<string, unknown> | undefined;
     if (!character) return null;
@@ -167,17 +168,44 @@ async function ratingFor(slug: string): Promise<{ rating: number; level: number;
         rating: Number.isFinite(rating) ? rating : DEFAULT_RANKED_RATING,
         level: Math.floor(Number(character.level ?? 0)) || 0,
         displayName: String(character.name ?? slug).slice(0, 40),
+        incapacitated: isIncapacitated(character),
     };
 }
 
-/** Ranked-only level gate, read from the authoritative save. */
-async function admissible(slug: string): Promise<Ranked2v2Result<{ rating: number; displayName: string }>> {
+/** Players can pair while recovering. Entering combat requires two healthy partners. */
+async function admissible(slug: string, stage: 'invite' | 'queue' = 'invite'): Promise<Ranked2v2Result<{ rating: number; displayName: string }>> {
     const profile = await ratingFor(slug);
     if (!profile) return fail(404, 'save-not-found', 'That shinobi has no save.');
     if (!rankedLevelEligible(profile.level)) {
         return fail(403, 'ranked-level-locked', `Both partners must reach level ${RANKED_MIN_LEVEL} to enter ranked.`);
     }
+    if (stage === 'queue' && profile.incapacitated) {
+        return fail(409, 'hospitalized', 'Both partners must recover before entering ranked battles.');
+    }
     return { ok: true, value: { rating: profile.rating, displayName: profile.displayName } };
+}
+
+/** Opposite invitations must reserve both accounts in the same order. */
+function withInviteLocks<T>(actor: string, target: string, invite: () => Promise<T>): Promise<T> {
+    const [first, second] = actor < target ? [actor, target] as const : [target, actor] as const;
+    return withKvLock(duoPlayerKey(first), () =>
+        withKvLock(duoPlayerKey(second), invite, { failClosed: true }), { failClosed: true });
+}
+
+/** Every member must be able to find the new record before it becomes playable. */
+async function publishIndexed(keys: string[], id: string, ex: number, publish: () => Promise<void>): Promise<void> {
+    try {
+        const writes = await Promise.allSettled(keys.map(key => kv.set(key, id, { ex })));
+        for (const write of writes) {
+            if (write.status === 'rejected') throw write.reason;
+            if (write.value === null) throw new Error('Ranked duo index write rejected.');
+        }
+        await publish();
+    } catch (error) {
+        // Wait for all writes before unwinding. A newer invitation or battle owns its own index.
+        await Promise.allSettled(keys.map(key => kv.delIfEqual(key, id)));
+        throw error;
+    }
 }
 
 /** Invite one partner. The inviter is accepted on creation; the invitee opts in. */
@@ -195,7 +223,7 @@ export async function inviteRanked2v2Partner(input: {
     const theirs = await admissible(target);
     if (!theirs.ok) return theirs;
 
-    return withKvLock(duoPlayerKey(actor), async () => {
+    return withInviteLocks(actor, target, async () => {
         const existing = await duoForPlayer(actor);
         if (existing) return fail(409, 'already-partnered', 'Leave your current duo first.');
         const targetDuo = await duoForPlayer(target);
@@ -213,13 +241,11 @@ export async function inviteRanked2v2Partner(input: {
             updatedAt: now,
             expiresAt: now + DUO_TTL_SECONDS * 1_000,
         };
-        await kv.set(duoKey(duo.id), duo, { ex: DUO_TTL_SECONDS });
-        await kv.set(duoPlayerKey(actor), duo.id, { ex: DUO_TTL_SECONDS });
-        // The invitee is indexed too, so they can discover the invite by polling
-        // their own state rather than needing a separate inbox.
-        await kv.set(duoPlayerKey(target), duo.id, { ex: DUO_TTL_SECONDS });
+        await publishIndexed([duoPlayerKey(actor), duoPlayerKey(target)], duo.id, DUO_TTL_SECONDS, async () => {
+            if (await kv.set(duoKey(duo.id), duo, { ex: DUO_TTL_SECONDS }) === null) throw new Error('Ranked invitation write rejected.');
+        });
         return { ok: true as const, value: duo };
-    }, { failClosed: true });
+    });
 }
 
 export async function acceptRanked2v2Invite(actorInput: string): Promise<Ranked2v2Result<StoredRanked2v2Duo>> {
@@ -239,28 +265,35 @@ export async function acceptRanked2v2Invite(actorInput: string): Promise<Ranked2
     }, { failClosed: true });
 }
 
+/** A queue row can outlive a duo that was near the end of its two-hour lifetime. */
+async function stillPaired(entry: Ranked2v2QueueEntry, now: number): Promise<boolean> {
+    const duo = await loadDuo(entry.duoId);
+    if (!duo || duo.expiresAt <= now || (duo.status !== 'ready' && duo.status !== 'queued')
+        || !duoIsQueueable(duo) || entry.slugs.some((slug, i) => duo.members[i]?.slug !== slug)) return false;
+    const owners = await Promise.all(entry.slugs.map(slug => kv.get<string>(duoPlayerKey(slug))));
+    return owners.every(owner => owner === duo.id);
+}
+
+async function removeWaitingDuo(duoId: string): Promise<void> {
+    const queue = pruneQueue(await kv.get(RANKED_2V2_QUEUE_KEY), Date.now()).filter(entry => entry.duoId !== duoId);
+    if (queue.length) await kv.set(RANKED_2V2_QUEUE_KEY, queue, { ex: 15 * 60 });
+    else await kv.del(RANKED_2V2_QUEUE_KEY);
+}
+
 /** Leave or disband. Always available so a partner can never be trapped. */
 export async function leaveRanked2v2Duo(actorInput: string): Promise<Ranked2v2Result<null>> {
     const actor = safeName(actorInput);
     const current = await duoForPlayer(actor);
     if (!current) return { ok: true, value: null };
     await withKvLock(RANKED_2V2_QUEUE_LOCK, async () => {
-        const queue = pruneQueue(await kv.get(RANKED_2V2_QUEUE_KEY), Date.now())
-            .filter(entry => entry.duoId !== current.id);
-        if (queue.length) await kv.set(RANKED_2V2_QUEUE_KEY, queue, { ex: 15 * 60 });
-        else await kv.del(RANKED_2V2_QUEUE_KEY);
-    }, { failClosed: true });
-    await withKvLock(duoKey(current.id), async () => {
-        const duo = await loadDuo(current.id);
-        if (!duo) return;
-        // Disbanding the whole duo is deliberate: a one-person "duo" has nothing
-        // to queue with, and leaving a hollow record would let a partner sit
-        // waiting on a pairing that can never form.
-        await saveDuo({ ...duo, status: 'closed' }, Date.now());
-        for (const member of duo.members) {
-            const owner = await kv.get<string>(duoPlayerKey(member.slug));
-            if (owner === duo.id) await kv.del(duoPlayerKey(member.slug));
-        }
+        await removeWaitingDuo(current.id);
+        await withKvLock(duoKey(current.id), async () => {
+            const duo = await loadDuo(current.id);
+            if (!duo) return;
+            // A one-person duo cannot queue. Close it before another admission sees it.
+            await saveDuo({ ...duo, status: 'closed' }, Date.now());
+            for (const member of duo.members) await kv.delIfEqual(duoPlayerKey(member.slug), duo.id);
+        }, { failClosed: true });
     }, { failClosed: true });
     return { ok: true, value: null };
 }
@@ -269,22 +302,25 @@ async function publishRanked2v2Match(
     amber: Ranked2v2QueueEntry,
     violet: Ranked2v2QueueEntry,
     now: number,
-): Promise<StoredTowerPvpMatch | null> {
+): Promise<StoredTowerPvpMatch | 'opponent-unavailable' | 'joiner-unavailable' | null> {
     const members = [...amber.slugs, ...violet.slugs];
     // Ranked Format: maxed stats + neutral legendary gear + each fighter's own
     // chosen weapon, exactly like ranked 1v1 (api/pvp/_ranked-format.ts).
     // Consumables ON via a fixed neutral kit — a rated fight costs what a
     // rated fight costs, but never depends on who happened to stock potions.
     const seeds = await Promise.all(members.map(slug => loadTowerPvpFighter(slug, { consumables: true, rankedFormat: true })));
-    if (seeds.some(seed => !seed || !rankedLevelEligible(seed.character.level))) return null;
+    const unavailable = (seed: TowerPvpFighterSeed | null) => !seed || !rankedLevelEligible(seed.character.level);
+    if (seeds.slice(0, amber.slugs.length).some(unavailable)) return 'joiner-unavailable';
+    if (seeds.slice(amber.slugs.length).some(unavailable)) return 'opponent-unavailable';
 
     const matchId = `tpvp-${randomUUID().replaceAll('-', '')}`;
     if (!TOWER_PVP_ID.test(matchId)) throw new Error('Invalid generated ranked 2v2 match ID.');
     const lease = await claimTowerBattleLeases({ runId: matchId, members, mode: 'ranked-2v2' });
     if (!lease.ok) return null;
 
+    let match: StoredTowerPvpMatch;
     try {
-        const match = createTowerPvpMatch({
+        match = createTowerPvpMatch({
             matchId,
             fighters: seeds as TowerPvpFighterSeed[],
             seed: randomInt(1, 0x7fff_ffff),
@@ -300,17 +336,20 @@ async function publishRanked2v2Match(
                 violetRating: violet.rating,
             },
         });
-        await writeTowerPvpMatch(match);
-        await Promise.all(members.map(slug => kv.set(duoMatchKey(slug), matchId, { ex: MATCH_POINTER_TTL_SECONDS })));
-        for (const entry of [amber, violet]) {
-            const duo = await loadDuo(entry.duoId);
-            if (duo) await saveDuo({ ...duo, status: 'matched', matchId }, now);
-        }
-        return match;
+        await publishIndexed(members.map(duoMatchKey), matchId, MATCH_POINTER_TTL_SECONDS, () => writeTowerPvpMatch(match));
     } catch (error) {
         await releaseTowerBattleLeases(matchId, members).catch(() => undefined);
         throw error;
     }
+
+    // The published match and all four player indexes now own admission. The duo
+    // status is a projection. A failed refresh must not release leases or leave a
+    // team in the queue after the battle has already been made playable.
+    await Promise.allSettled([amber, violet].map(async entry => {
+        const duo = await loadDuo(entry.duoId);
+        if (duo) await saveDuo({ ...duo, status: 'matched', matchId }, now);
+    }));
+    return match;
 }
 
 export type Ranked2v2QueueState =
@@ -329,7 +368,7 @@ export async function queueRanked2v2(actorInput: string): Promise<Ranked2v2Resul
     // A duo can outlive a save restore or level correction. Recheck both
     // partners when they actually request ranked admission.
     for (const member of duo.members) {
-        const admitted = await admissible(member.slug);
+        const admitted = await admissible(member.slug, 'queue');
         if (!admitted.ok) return admitted;
     }
 
@@ -345,34 +384,39 @@ export async function queueRanked2v2(actorInput: string): Promise<Ranked2v2Resul
         | { unavailable: true };
     const published = await withKvLock<Published>(RANKED_2V2_QUEUE_LOCK, async () => {
         const now = Date.now();
-        const waiting = pruneQueue(await kv.get(RANKED_2V2_QUEUE_KEY), now);
+        let waiting = pruneQueue(await kv.get(RANKED_2V2_QUEUE_KEY), now);
         const already = waiting.find(entry => entry.duoId === duo.id);
-        const joiner: Ranked2v2QueueEntry = already ?? {
+        const joiner: Ranked2v2QueueEntry = {
             duoId: duo.id,
             slugs: duo.members.map(member => member.slug),
             rating: duoRating(duo),
-            joinedAt: now,
+            joinedAt: already?.joinedAt ?? now,
         };
-        const opponent = selectOpponentDuo(joiner, waiting.filter(entry => entry.duoId !== duo.id), now);
-        if (!opponent) {
-            const next = [...waiting.filter(entry => entry.duoId !== duo.id), joiner];
-            await kv.set(RANKED_2V2_QUEUE_KEY, next, { ex: 15 * 60 });
-            const position = next.findIndex(entry => entry.duoId === duo.id) + 1;
-            const queued: Ranked2v2QueueState = {
-                state: 'queued', position, waiting: next.length, rating: joiner.rating,
-            };
-            return { queued } as Published;
+        // Admission may have waited for a partner to leave or for a match to publish.
+        if (!await stillPaired(joiner, now)) return { unavailable: true };
+        waiting = waiting.filter(entry => entry.duoId !== duo.id);
+        let opponent = selectOpponentDuo(joiner, waiting, now);
+        while (opponent) {
+            // The joining duo takes amber. An injured or disbanded opponent
+            // loses its queue place, not the healthy duo's chance to play.
+            const match = await stillPaired(opponent, now)
+                ? await publishRanked2v2Match(joiner, opponent, now)
+                : 'opponent-unavailable';
+            const opponentId = opponent.duoId;
+            if (match !== 'joiner-unavailable') waiting = waiting.filter(entry => entry.duoId !== opponentId);
+            if (match === 'opponent-unavailable') {
+                opponent = selectOpponentDuo(joiner, waiting, now);
+                continue;
+            }
+            if (waiting.length) await kv.set(RANKED_2V2_QUEUE_KEY, waiting, { ex: 15 * 60 });
+            else await kv.del(RANKED_2V2_QUEUE_KEY);
+            if (!match || match === 'joiner-unavailable') return { unavailable: true };
+            return { matched: match.matchId };
         }
 
-        // The joining duo takes amber purely so the split is deterministic; the
-        // board itself is symmetric and the viewer projection flips sides.
-        const match = await publishRanked2v2Match(joiner, opponent, now);
-        const remaining = waiting.filter(entry => entry.duoId !== duo.id && entry.duoId !== opponent.duoId);
-        if (remaining.length) await kv.set(RANKED_2V2_QUEUE_KEY, remaining, { ex: 15 * 60 });
-        else await kv.del(RANKED_2V2_QUEUE_KEY);
-        // A failed publication drops BOTH duos from the queue rather than
-        // silently re-queueing a pair whose fighters could not be sealed.
-        return (match ? { matched: match.matchId } : { unavailable: true }) as Published;
+        const next = [...waiting, joiner];
+        await kv.set(RANKED_2V2_QUEUE_KEY, next, { ex: 15 * 60 });
+        return { queued: { state: 'queued', position: next.length, waiting: next.length, rating: joiner.rating } };
     }, { failClosed: true });
 
     if ('queued' in published) return { ok: true, value: published.queued };
@@ -385,12 +429,12 @@ export async function unqueueRanked2v2(actorInput: string): Promise<Ranked2v2Res
     const duo = await duoForPlayer(actor);
     if (!duo) return { ok: true, value: null };
     await withKvLock(RANKED_2V2_QUEUE_LOCK, async () => {
-        const queue = pruneQueue(await kv.get(RANKED_2V2_QUEUE_KEY), Date.now())
-            .filter(entry => entry.duoId !== duo.id);
-        if (queue.length) await kv.set(RANKED_2V2_QUEUE_KEY, queue, { ex: 15 * 60 });
-        else await kv.del(RANKED_2V2_QUEUE_KEY);
+        await removeWaitingDuo(duo.id);
+        if (duo.status === 'queued') await withKvLock(duoKey(duo.id), async () => {
+            const current = await loadDuo(duo.id);
+            if (current?.status === 'queued') await saveDuo({ ...current, status: 'ready' }, Date.now());
+        }, { failClosed: true });
     }, { failClosed: true });
-    if (duo.status === 'queued') await saveDuo({ ...duo, status: 'ready' }, Date.now());
     return { ok: true, value: null };
 }
 
@@ -436,8 +480,5 @@ export async function clearRanked2v2Match(match: StoredTowerPvpMatch): Promise<v
     }
     // Clear per-player pointers last. A failed duo update can then be retried
     // from the same match rather than leaving a hidden, unqueueable duo.
-    await Promise.all(match.roster.map(async member => {
-        const pointer = await kv.get<string>(duoMatchKey(member.slug));
-        if (pointer === match.matchId) await kv.del(duoMatchKey(member.slug));
-    }));
+    await Promise.all(match.roster.map(member => kv.delIfEqual(duoMatchKey(member.slug), match.matchId)));
 }

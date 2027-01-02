@@ -11,7 +11,10 @@ import {
     type TowerSession,
 } from "../lib/towers-api";
 import { visiblePoll } from "../lib/poll";
+import { playerSlug as accountSlug } from "../lib/utils";
 import {
+    applyClanBossPoll,
+    isClanBossRun,
     fetchClanBoss,
     fetchClanBossParty,
     mutateClanBossParty,
@@ -49,10 +52,6 @@ function requestId(): string {
     return `cb${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
 }
 
-function slug(value: string): string {
-    return value.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
 export function ClanBoss({ character, clanmates, hostLoadout, sharedImages, onRecordBattle, onVersionedCharacter }: {
     character: Character;
     clanmates: string[];
@@ -78,44 +77,57 @@ export function ClanBoss({ character, clanmates, hostLoadout, sharedImages, onRe
     const [busy, setBusy] = useState(false);
     const [flash, setFlash] = useState("");
     const actionBusyRef = useRef(false);
-    const startRequestRef = useRef<{ partyVersion: number; id: string } | null>(null);
-    const playerSlug = slug(character.name);
+    const revisions = useRef({ load: 0, roster: 0 });
+    const startRequestRef = useRef<{ key: string; id: string; loadout?: TowerHostLoadout } | null>(null);
+    const playerSlug = accountSlug(character.name);
     const partyServerDisabled = partyState?.errorCode === "parties-disabled";
     const partiesUsable = partiesAvailable && !partyServerDisabled;
     const partyActionsUsable = partiesUsable && partyActionsAvailable;
 
     const load = useCallback(async () => {
         if (!clanBossAvailable) return;
+        const seq = ++revisions.current.load;
+        const epoch = revisions.current.roster;
         const [nextView, nextParty] = await Promise.all([
             fetchClanBoss(character.name),
             partiesAvailable ? fetchClanBossParty(character.name) : Promise.resolve(null),
         ]);
+        if (seq !== revisions.current.load) return;
         if (!nextView) {
             setLoadState("error");
             return;
         }
         setView(nextView);
-        setPartyState(partiesAvailable ? nextParty : null);
+        if (epoch === revisions.current.roster) {
+            setPartyState(current => partiesAvailable ? applyClanBossPoll(current, nextParty) : null);
+        }
         setLoadState("ready");
     }, [character.name, clanBossAvailable, partiesAvailable]);
 
     useEffect(() => {
         if (!clanBossAvailable) return;
+        const pending = revisions.current;
         void load();
+        return () => { pending.load++; pending.roster++; };
     }, [clanBossAvailable, load]);
     useEffect(() => {
         if (!clanBossAvailable || !partiesUsable) return;
-        // Clocks and heartbeat stamps move on every reply and are never shown.
-        const shown = (reply: ClanBossPartyEnvelope | null) => JSON.stringify(reply, (key, value) => /^(serverNow|lastSeenAt|updatedAt)$/.test(key) ? undefined : value);
-        const poll = () => fetchClanBossParty(character.name).then((next) => { if (next) setPartyState((current) => shown(current) === shown(next) ? current : next); });
-        return visiblePoll(poll, 4_000);
+        let alive = true;
+        const poll = async () => {
+            if (actionBusyRef.current) return;
+            const epoch = revisions.current.roster;
+            const next = await fetchClanBossParty(character.name);
+            if (alive && epoch === revisions.current.roster) setPartyState(current => applyClanBossPoll(current, next));
+        };
+        const stop = visiblePoll(poll, 4_000);
+        return () => { alive = false; stop(); };
     }, [character.name, clanBossAvailable, partiesUsable]);
 
     useEffect(() => {
         if (!clanBossAvailable || fight) return;
         let alive = true;
         const check = () => fetchMyRun(character.name)
-            .then((run) => { if (alive) setPendingRun(run?.runId.startsWith("cboss-") ? run : null); })
+            .then((run) => { if (alive) setPendingRun(isClanBossRun(run, character.name) ? run : null); })
             .catch(() => undefined);
         const stop = visiblePoll(check, 4_000, 0.1, { immediate: true });
         return () => { alive = false; stop(); };
@@ -135,6 +147,8 @@ export function ClanBoss({ character, clanmates, hostLoadout, sharedImages, onRe
             : undefined;
         const party = partyState.party ?? candidate;
         if (action !== "create" && !party) return;
+        // Ignore reads already in flight, including an old party after leaving.
+        revisions.current.roster++;
         actionBusyRef.current = true;
         setBusy(true);
         setFlash("");
@@ -150,7 +164,9 @@ export function ClanBoss({ character, clanmates, hostLoadout, sharedImages, onRe
         }).then((next) => {
             if (!next.ok) {
                 setFlash(next.error ?? "The party changed. Refresh and try again.");
-                if (next.party) setPartyState((current) => current ? { ...current, party: next.party } : current);
+                const conflict = next.party;
+                if (conflict) setPartyState(current => current?.party?.id === conflict.id && conflict.version >= current.party.version
+                    ? { ...current, party: conflict } : current);
                 return;
             }
             setPartyState(next);
@@ -171,26 +187,33 @@ export function ClanBoss({ character, clanmates, hostLoadout, sharedImages, onRe
             setFlash("New party assaults are temporarily paused. Your party remains together.");
             return;
         }
-        if (busy || (!party && !soloCompatibility) || (party && (party.leaderSlug !== playerSlug || !party.canStart))) return;
+        if (actionBusyRef.current || (!party && !soloCompatibility) || (party && (party.leaderSlug !== playerSlug || !party.canStart))) return;
+        actionBusyRef.current = true;
+        revisions.current.roster++;
         setBusy(true);
         setFlash("");
-        const partyVersion = party?.version ?? -1;
-        if (!startRequestRef.current || startRequestRef.current.partyVersion !== partyVersion) {
-            startRequestRef.current = { partyVersion, id: requestId() };
+        // A retry must identify the original reservation and sealed supplies.
+        const key = JSON.stringify([playerSlug, view?.weekId, party?.id, party?.version]);
+        if (startRequestRef.current?.key !== key) {
+            startRequestRef.current = { key, id: requestId(), loadout: hostLoadout };
         }
-        void startClanBossAssault(character.name, party?.id, party?.version, startRequestRef.current.id, hostLoadout)
+        void startClanBossAssault(character.name, party?.id, party?.version, startRequestRef.current.id, startRequestRef.current.loadout)
             .then((result) => {
                 if ("error" in result) {
                     setFlash(result.error);
-                    if (result.status && result.status < 500) startRequestRef.current = null;
+                    if (result.status && result.status < 500 && result.status !== 408 && result.status !== 429) startRequestRef.current = null;
                     void load();
                     return;
                 }
                 startRequestRef.current = null;
+                setPendingRun(null);
                 setFight({ runId: result.runId, session: result.session });
             })
-            .finally(() => setBusy(false));
-    }, [busy, character.name, clanBossActionsAvailable, hostLoadout, load, mutationAvailability, partiesUsable, partyActionsUsable, partyState?.party, playerSlug]);
+            .finally(() => {
+                actionBusyRef.current = false;
+                setBusy(false);
+            });
+    }, [character.name, clanBossActionsAvailable, hostLoadout, load, mutationAvailability, partiesUsable, partyActionsUsable, partyState?.party, playerSlug, view?.weekId]);
 
     const fetchAcceptedOperationState = useCallback((runId: string, playerName: string, signal?: AbortSignal) => {
         if (!capabilityAdmissionAllowed(viewAvailability("clanBoss"))) {

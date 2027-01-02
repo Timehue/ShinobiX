@@ -3,6 +3,7 @@ import type { Character } from "../types/character";
 import { baseStats, rankFromLevel } from "./stats";
 import { trainingRecommendation } from "./training-recommendation";
 import {
+    hasAcademyJutsuLoadoutComplete,
     normalizeOnboardingStep,
     onboardingStepAtLeast,
     type CanonicalOnboardingStep,
@@ -171,7 +172,7 @@ function trainedStatPoints(character: Character): number {
 }
 
 function hasStarterLoadout(character: Character): boolean {
-    return (character.equippedJutsuIds?.length ?? 0) >= 4;
+    return hasAcademyJutsuLoadoutComplete(character);
 }
 
 export function buildJourneyGuide(character: Character): JourneyGuideState {

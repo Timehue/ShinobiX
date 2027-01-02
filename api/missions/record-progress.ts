@@ -12,7 +12,7 @@ import { canPlayerReceiveMission, missionEligibilityFailureBody } from './_eligi
 import {
     applyMissionProgressEvent,
     cleanMissionProgressEventKind,
-    cleanMissionProgressReceipt,
+    fieldProgressForRun,
     interactionMissionProgressEvidenceDecision,
     missionProgressReceiptKey,
     missionProgressTypeForKind,
@@ -111,11 +111,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // reading them off `char` made `accepted` permanently false, so this
             // producer refused every ping and no receipt was ever minted.
             const accepted = savedAcceptedMissionIds(record).includes(missionId);
-            const existing = cleanMissionProgressReceipt(await kv.get(key));
             const activeRun = missionType === 'field' ? serverFieldMissionRun(char, missionId) : null;
             if (missionType === 'field' && (!activeRun || !runId || activeRun.runId !== runId)) {
                 return { ok: false, status: 200, body: { ok: true, recorded: false, reason: 'field-run-required' } };
             }
+            const existing = fieldProgressForRun(await kv.get(key), playerName, missionId, runId);
             const evidenceId = fieldExploreEvidenceId(worldExploreRequestId);
             // Lost final ACK: exact evidence replay succeeds before the
             // progress-complete guard, so the client outbox can drain.
@@ -179,6 +179,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({
             ok: true,
             recorded: true,
+            missionId: result.receipt.missionId,
+            runId: result.receipt.runId,
+            worldExploreRequestId,
             replayed: result.replayed === true,
             ...(kind === 'field-explore' ? { evidenceId: fieldExploreEvidenceId(worldExploreRequestId) } : {}),
             progress: {

@@ -17,6 +17,10 @@ export type CaravanChoice = {
     yieldsTo?: string;
     outcomes?: { weight: number; result: string; effect: CaravanEffect }[];
 };
+/** Only the costs and visible terms are required to present a choice. */
+export type CaravanChoicePreview = Omit<CaravanChoice, 'result' | 'outcomes' | 'effect'> & {
+    effect: Pick<CaravanEffect, 'supplies' | 'staminaPercent' | 'chakraPercent'>;
+};
 export type CaravanEvent = {
     id: string; kind: CaravanNodeKind; title: string; scene: string; choices: CaravanChoice[];
     weight?: number; rare?: boolean; requiresFlag?: string; excludesFlag?: string; weather?: CaravanWeather[];

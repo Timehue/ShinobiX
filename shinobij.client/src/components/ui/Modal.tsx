@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useBodyScrollLock } from "../../lib/useBodyScrollLock";
 import { CloseButton } from "./CloseButton";
@@ -50,13 +50,14 @@ const inertSnapshots = new Map<HTMLElement, { inert: boolean; ariaHidden: string
  * take it back off, leaving the whole app scrollable but click-dead.
  */
 const closingBackdrops = new Set<HTMLElement>();
+const modalLayerSelector = ".ui-modal-backdrop, [data-modal-layer]";
 
 function syncModalBackgroundInert() {
   // Self-pruning: a dying backdrop stays excluded until React detaches it.
   for (const element of closingBackdrops) if (!element.isConnected) closingBackdrops.delete(element);
   const bodyChildren = Array.from(document.body.children) as HTMLElement[];
   const backdrops = bodyChildren.filter((element) =>
-    element.classList.contains("ui-modal-backdrop") && !closingBackdrops.has(element));
+    element.matches(modalLayerSelector) && !closingBackdrops.has(element));
   const topmostBackdrop = backdrops.at(-1);
 
   if (!topmostBackdrop) {
@@ -89,34 +90,17 @@ function syncModalBackgroundInert() {
   }
 }
 
-/**
- * Canonical modal. Portals to <body> (escapes the side-rail stacking context),
- * locks body scroll, closes on Escape + backdrop click. Replaces the 6 ad-hoc
- * modal/overlay patterns previously scattered across screens.
- */
-export function Modal({
-  open,
-  onClose,
-  title,
-  ariaLabel,
-  ariaLabelledBy,
-  ariaDescribedBy,
-  size = "md",
-  bare = false,
-  disableBackdropClose = false,
+function useModalLayer(
+  open: boolean,
+  onClose?: () => void,
   disableEscapeClose = false,
-  backdropClassName = "",
-  returnFocusRef,
-  backdropDecoration,
-  village,
-  className = "",
-  children,
-}: ModalProps) {
+  returnFocusRef?: RefObject<HTMLElement | null>,
+) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   const disableEscapeCloseRef = useRef(disableEscapeClose);
   const titleId = useId();
-  useBodyScrollLock(open);
 
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
@@ -136,9 +120,12 @@ export function Modal({
 
   useLayoutEffect(() => {
     if (!open) return;
+    // React can replay effects on the same portal. Keep the original opener
+    // and cancel the pending cleanup before recalculating which layer is live.
+    const backdrop = cardRef.current?.closest<HTMLElement>(modalLayerSelector) ?? null;
+    const replayed = backdrop && closingBackdrops.delete(backdrop);
+    if (!replayed) openerRef.current = document.activeElement as HTMLElement | null;
     syncModalBackgroundInert();
-    // Captured while still mounted: React may have detached the ref by cleanup.
-    const backdrop = cardRef.current?.closest<HTMLElement>(".ui-modal-backdrop") ?? null;
     return () => {
       if (backdrop) closingBackdrops.add(backdrop);
       queueMicrotask(syncModalBackgroundInert);
@@ -147,7 +134,7 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return;
-    const previouslyFocused = returnFocusRef?.current ?? document.activeElement as HTMLElement | null;
+    const previouslyFocused = returnFocusRef?.current ?? openerRef.current;
     const card = cardRef.current;
     const focusableSelector = [
       "button:not([disabled])",
@@ -172,7 +159,7 @@ export function Modal({
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (!disableEscapeCloseRef.current) onCloseRef.current();
+        if (!disableEscapeCloseRef.current) onCloseRef.current?.();
       }
       if (e.key === "Tab") {
         const items = focusables();
@@ -183,7 +170,10 @@ export function Modal({
         }
         const first = items[0];
         const last = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        if (document.activeElement === card || !card?.contains(document.activeElement)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
           last.focus();
         } else if (!e.shiftKey && document.activeElement === last) {
@@ -197,9 +187,50 @@ export function Modal({
       window.removeEventListener("keydown", onKey);
       // The layout-effect cleanup removes inert in a microtask. Restore focus
       // immediately after that; focusing an inert opener is ignored by browsers.
-      queueMicrotask(() => previouslyFocused?.focus());
+      queueMicrotask(() => {
+        if (!openModals.includes(titleId)) previouslyFocused?.focus();
+      });
     };
   }, [open, returnFocusRef, titleId]);
+
+  return { cardRef, titleId };
+}
+
+/** For full-screen encounters that own their layout, scroll lock and exit.
+ * Keep one portal so the canvas keeps its dimensions throughout the fight. */
+export function FullScreenDialog({ returnFocusRef, ...props }: ComponentPropsWithoutRef<"div"> & Pick<ModalProps, "returnFocusRef">) {
+  const { cardRef } = useModalLayer(true, undefined, true, returnFocusRef);
+  return createPortal(
+    <div {...props} ref={cardRef} data-modal-layer="" role="dialog" aria-modal="true" tabIndex={-1} />,
+    document.body,
+  );
+}
+
+/**
+ * Canonical modal. Portals to <body> (escapes the side-rail stacking context),
+ * locks body scroll, closes on Escape + backdrop click. Replaces the 6 ad-hoc
+ * modal/overlay patterns previously scattered across screens.
+ */
+export function Modal({
+  open,
+  onClose,
+  title,
+  ariaLabel,
+  ariaLabelledBy,
+  ariaDescribedBy,
+  size = "md",
+  bare = false,
+  disableBackdropClose = false,
+  disableEscapeClose = false,
+  backdropClassName = "",
+  returnFocusRef,
+  backdropDecoration,
+  village,
+  className = "",
+  children,
+}: ModalProps) {
+  useBodyScrollLock(open);
+  const { cardRef, titleId } = useModalLayer(open, onClose, disableEscapeClose, returnFocusRef);
 
   if (!open) return null;
 

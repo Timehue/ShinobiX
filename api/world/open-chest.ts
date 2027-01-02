@@ -241,7 +241,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             : pool.reservation?.ok
                 ? pool.reservation.view
                 : await readSectorPool(sectorId, pool.village, Date.now(), poolOwner ?? undefined).catch(() => undefined);
-        return res.status(200).json({ ok: true, ...result.value, sectorPool, character: result.character, _saveVersion: result._saveVersion });
+        return res.status(200).json({ ok: true, ...result.value, requestId, worldExploreRequestId, sectorPool, character: result.character, _saveVersion: result._saveVersion });
     } catch (error) {
         console.error('[world/open-chest]', safeLogValue(error));
         return res.status(500).json({ error: 'Internal server error.' });

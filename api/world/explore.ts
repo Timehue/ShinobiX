@@ -605,7 +605,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     : pool.reservation?.ok
                         ? pool.reservation.view
                         : await readSectorPool(authority.sector, pool.village, Date.now(), pool.frame?.owner).catch(() => undefined);
-            return res.status(200).json({ ok: true, ...result.value, fieldProgress, sectorPool, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}), character: result.character, _saveVersion: result._saveVersion });
+            return res.status(200).json({ ok: true, ...result.value, requestId, fieldProgress, sectorPool, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}), character: result.character, _saveVersion: result._saveVersion });
         } catch (sideEffectError) {
             // The save mutation above has COMMITTED the reward/discovery and its
             // receipt; only the secondary work (durable receipt, field progress,

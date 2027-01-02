@@ -57,7 +57,7 @@ describe('jutsu ryo client mutation', () => {
             sentAt.push(Date.now());
             return sentAt.length === 1
                 ? new Response(JSON.stringify({ error: 'Rate limit exceeded.', retryAfterMs: 400 }), { status: 429 })
-                : new Response(JSON.stringify({ character: { name: 'Tester' }, _saveVersion: 2 }), { status: 200 });
+                : new Response(JSON.stringify({ character: { name: 'Tester' }, activeJutsuTraining: null, _saveVersion: 2 }), { status: 200 });
         }) as typeof fetch;
 
         const result = await mutateJutsuRyoTraining('Tester', 'advance', { serverToken: 'token' });
@@ -78,5 +78,76 @@ describe('jutsu ryo client mutation', () => {
 
         assert.equal(calls, 1);
         assert.equal(result.error, 'Jutsu training is busy. Try again in 42s.');
+    });
+
+    it('keeps the same request when a free unlock loses both replies and the player tries again', async () => {
+        const orders: string[] = [];
+        let spent = 0;
+        globalThis.fetch = async (_path, init) => {
+            const request = JSON.parse(String(init?.body));
+            if (orders.length && !orders.includes(request.requestId)) spent += 3_000;
+            orders.push(request.requestId);
+            if (orders.length < 3) throw new Error('Lost after store');
+            return Response.json({ ok: true, character: { name: 'Rain' }, _saveVersion: 2, replayed: true, activeJutsuTraining: null });
+        };
+        const start = () => mutateJutsuRyoTraining('Rain', 'start', { jutsuId: 'mist', expectedFromLevel: 0 });
+        assert.ok((await start()).error);
+        assert.equal((await start()).character?.name, 'Rain');
+        assert.equal(orders.length, 3);
+        assert.equal(new Set(orders).size, 1);
+        assert.equal(spent, 0);
+        await start();
+        assert.notEqual(orders[3], orders[0], 'a confirmed order has been retired');
+    });
+
+    it('only a matching versioned lesson response can retire a pending order', async () => {
+        const orders: string[] = [];
+        const valid = { character: { name: 'Cedar' }, activeJutsuTraining: null, _saveVersion: 4 };
+        let patch: object = {};
+        globalThis.fetch = async (_path, init) => {
+            orders.push(JSON.parse(String(init?.body)).requestId);
+            return Response.json({ ...valid, ...patch });
+        };
+        const start = (expectedFromLevel = 0, payWith?: string) => mutateJutsuRyoTraining('Cedar', 'start', { jutsuId: 'firewall', expectedFromLevel, payWith });
+        for (patch of [{ character: { name: 'Other' } }, { _saveVersion: 0 }, { _saveVersion: 1.5 }, { ok: false }, { error: 'not saved' }]) {
+            assert.equal((await start()).character, undefined);
+        }
+        assert.equal(new Set(orders).size, 1);
+        await start(1);
+        await start(1, 'ryo');
+        await start(1, 'honorSeals');
+        assert.equal(new Set(orders).size, 4);
+        patch = {};
+        assert.equal((await start()).character?.name, 'Cedar');
+        assert.equal(orders.at(-1), orders[0]);
+    });
+
+    it('respects a longer gateway wait without consuming the next retry or switching orders', async () => {
+        const orders: string[] = [];
+        globalThis.fetch = async (_path, init) => {
+            orders.push(JSON.parse(String(init?.body)).requestId);
+            return Response.json({ error: 'rate limited', retryAfterMs: 100 }, { status: 429, headers: { 'Retry-After': '32' } });
+        };
+        const remove = (queuedToken: string) => mutateJutsuRyoTraining('Branch', 'cancel-queue', { serverToken: 'same', queuedToken });
+        assert.equal((await remove('first')).error, 'Jutsu training is busy. Try again in 32s.');
+        await remove('second');
+        await remove('first');
+        assert.equal(orders.length, 3);
+        assert.notEqual(orders[0], orders[1]);
+        assert.equal(orders[0], orders[2]);
+    });
+
+    it('preserves an order after malformed JSON instead of accepting a success without a save', async () => {
+        const orders: string[] = [];
+        globalThis.fetch = async (_path, init) => {
+            orders.push(JSON.parse(String(init?.body)).requestId);
+            return orders.length === 1 ? new Response('{') : Response.json({ ok: true,
+                character: { name: 'Crest' }, activeJutsuTraining: null, _saveVersion: 7 });
+        };
+        const finish = () => mutateJutsuRyoTraining('Crest', 'finish', { serverToken: 'held' });
+        assert.ok((await finish()).error);
+        assert.equal((await finish())._saveVersion, 7);
+        assert.equal(orders.length, 2);
+        assert.equal(orders[0], orders[1]);
     });
 });

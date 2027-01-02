@@ -125,8 +125,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (started.status === 'conflict') {
                 return { status: 409 as const, body: { error: 'That donation request ID is already bound to a different donation.', requestId } };
             }
+            // The receipt proves the donation. Its old balance may already
+            // have been spent and its allowance can belong to another day.
+            const today = utcDateKey();
+            const balance = Number(donor.honorSeals ?? 0);
+            const donatedToday = donor.dailyDonationDate === today ? Number(donor.dailyDonatedSeals ?? 0) : 0;
+            const dailyCap = Math.floor((balance + donatedToday) * DONATE_FRACTION_CAP);
+            const currentDonor = { honorSealsRemaining: balance, dailyDonatedToday: donatedToday, dailyCap, _saveVersion: Number(donorRecord._saveVersion) };
             if (started.record.state === 'completed' && started.record.result) {
-                return { status: 200 as const, body: { ok: true, ...started.record.result, requestId } };
+                return { status: 200 as const, body: { ok: true, ...started.record.result, ...currentDonor, dailyDonationDate: today, requestId } };
             }
             // An earlier attempt reserved this donation, so a write it made may
             // have landed. Its receipt says so unless newer receipts have pushed
@@ -150,11 +157,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (resumed && !receiptAbsenceProvable(donorReceipt.receipts, SERVER_SETTLEMENT_RECEIPT_LIMIT, 'settledAt', started.record.createdAt)) {
                     return unprovable('debit');
                 }
-                const balance = Number(donor.honorSeals ?? 0);
-                const today = utcDateKey();
-                const stampedDate = typeof donor.dailyDonationDate === 'string' ? donor.dailyDonationDate : '';
-                const donatedToday = stampedDate === today ? Number(donor.dailyDonatedSeals ?? 0) : 0;
-                const dailyCap = Math.floor((balance + donatedToday) * DONATE_FRACTION_CAP);
                 const remaining = Math.max(0, dailyCap - donatedToday);
                 if (amount > remaining) {
                     await cancelDurableSettlement(transactionId, {
@@ -263,7 +265,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
                 const result = { ...donorResult, poolBalance, requestId };
                 await completeDurableSettlement(transactionId, result, { kv });
-                return { status: 200 as const, body: { ok: true, ...result } };
+                return { status: 200 as const, body: {
+                    ok: true, ...result,
+                    ...(donorReceipt.status === 'fresh' ? {} : currentDonor),
+                    dailyDonationDate: today,
+                } };
             } catch (error) {
                 await updateDurableSettlement(transactionId, {
                     state: 'reconciliation-required',

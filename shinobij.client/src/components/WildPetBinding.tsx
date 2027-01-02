@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { Pet } from '../types/pet';
 import type { ShowdownStateView, ShowdownTurnResponse } from '../../../shared/pet-showdown-contract';
+import { gameToast } from './GameToast';
 import { PetShowdownBattle } from './PetShowdownBattle';
 import { CapturedPetActor } from './CapturedPetActor';
 import { withPetSceneRecall } from './PetSceneRecall';
@@ -10,6 +11,7 @@ import type { WildBindingCinematic } from './WildBindingArenaFx';
 import { petScenicPortraitImage as petCardImage } from '../lib/pet-scenic-portrait';
 import { warmShowdownModels } from '../lib/pet-model-preload';
 import { activeCarriedPets } from '../lib/entitlements';
+import { newIntentId } from '../lib/economy-request-intent';
 import { petHaptic, playPetSfx } from '../lib/pet-sfx';
 import { declineWildPetEncounter } from '../lib/wild-pet-encounter-api';
 import {
@@ -17,7 +19,7 @@ import {
 } from '../../../shared/wild-binding';
 import {
     captureWildPet, forfeitWildBattle, startWildBattle, turnWildBattle,
-    type WildBindingView,
+    type WildBattleResponse, type WildBindingView,
 } from '../lib/wild-binding-api';
 import './WildPetBinding.css';
 import './WildPetBindingCinematic.css';
@@ -25,6 +27,8 @@ import '../styles/pet-battle-theme.css';
 
 type Outcome = 'captured' | 'ended' | 'left';
 const CAPTURE_ANIMATION_MS = 3600;
+const STARTER_SEAL = 'beast-seal-reinforced';
+type PendingAction = 'start' | 'leave' | 'turn' | 'capture' | 'forfeit';
 
 export const WildPetBinding = withPetSceneRecall(WildPetBindingView, ['onResolved']);
 function WildPetBindingView({
@@ -43,10 +47,14 @@ function WildPetBindingView({
         ? selectedPetId : roster[0]?.id ?? '';
     const [battle, setBattle] = useState<ShowdownStateView | null>(null);
     const [wild, setWild] = useState<WildBindingView | null>(null);
-    const [busy, setBusy] = useState(false);
+    const [pending, setPending] = useState<PendingAction | null>(null);
+    const busy = pending !== null;
+    const inFlight = useRef(false);
+    const [retryThrow, setRetryThrow] = useState(false);
+    const [forfeitError, setForfeitError] = useState<string | null>(null);
     const [error, setError] = useState('');
     const [open, setOpen] = useState(true);
-    const [selectedSeal, setSelectedSeal] = useState('beast-seal-reinforced');
+    const [selectedSeal, setSelectedSeal] = useState(STARTER_SEAL);
     const [tutorialStep, setTutorialStep] = useState(0);
     const [captureStage, setCaptureStage] = useState<'idle' | 'binding' | 'success' | 'failed'>('idle');
     const [capturedPet, setCapturedPet] = useState<Pet | null>(null);
@@ -60,6 +68,9 @@ function WildPetBindingView({
     const timer = useRef<number | null>(null);
     const effectTimers = useRef<number[]>([]);
     const resultRef = useRef<HTMLDivElement>(null);
+    const overlayRef = useRef<HTMLElement>(null);
+    const restoreFocus = useRef(false);
+    const sealCount = wild?.seals.reduce((sum, seal) => sum + seal.count, 0) ?? 0;
     const available = wild?.seals.find((seal) => seal.id === selectedSeal);
     const bestChance = Math.max(0, ...(wild?.seals ?? []).filter((seal) => seal.available).map((seal) => seal.chance));
     // Display only: the server's per-seal chance already includes these.
@@ -69,55 +80,110 @@ function WildPetBindingView({
     const battlePets = useMemo(() => [...roster, ...(wild?.loanerPet ? [wild.loanerPet] : [])],
         [roster, wild?.loanerPet]);
 
-    useEffect(() => () => {
-        if (timer.current !== null) window.clearTimeout(timer.current);
-        effectTimers.current.forEach(window.clearTimeout);
+    useEffect(() => {
+        settled.current = false;
+        const effects = effectTimers.current;
+        return () => {
+            settled.current = true;
+            if (timer.current !== null) window.clearTimeout(timer.current);
+            effects.forEach(window.clearTimeout);
+        };
     }, []);
     useEffect(() => {
         if (captureStage === 'binding') {
+            restoreFocus.current = true;
             resultRef.current?.focus();
         } else if (captureStage === 'success' || captureStage === 'failed') {
             resultRef.current?.querySelector('button')?.focus();
+        } else if (restoreFocus.current) {
+            restoreFocus.current = false;
+            const overlay = overlayRef.current;
+            const next = overlay?.querySelector<HTMLButtonElement>('.wild-binding-capture:enabled')
+                ?? overlay?.querySelector<HTMLButtonElement>('.wild-binding-seal[data-available="true"]:enabled')
+                ?? overlay?.querySelector<HTMLButtonElement>('.wild-binding-toggle');
+            next?.focus();
         }
     }, [captureStage]);
 
+    // The battle and the seal panel are separate controls for one encounter.
+    // Reserve it synchronously so two inputs in one frame cannot race.
+    function reserve(action: PendingAction) {
+        if (inFlight.current || settled.current || captureStage !== 'idle') return false;
+        inFlight.current = true;
+        setPending(action);
+        return true;
+    }
+
+    function release() {
+        inFlight.current = false;
+        setPending(null);
+    }
+
+    function reconcileThrow(reply: WildBattleResponse) {
+        if (reply.character) onVersionedCharacter(reply.character, reply._saveVersion);
+        if (!reply.capture?.success) return false;
+        const { pet: companion, destination } = reply.capture;
+        if (destination && !settled.current) {
+            gameToast(`${companion?.name || pet.name} joined ${destination === 'sanctuary' ? 'your Sanctuary' : 'your companions'}.`);
+        }
+        finish(destination ? 'captured' : 'ended', destination);
+        return true;
+    }
+
     async function begin() {
-        if (busy) return;
-        setBusy(true); setError('');
-        const response = await startWildBattle(character.name, token, chosenPetId);
-        if ('error' in response) { setBusy(false); return setError(response.error); }
-        if (response.state.finished) { setBusy(false); return finish('ended'); }
-        await warmShowdownModels(response.state, [...roster, ...(response.wild.loanerPet ? [response.wild.loanerPet] : [])]);
-        setBusy(false);
-        setBattle(response.state);
-        setWild(response.wild);
-        setOpen(response.wild.tutorial);
-        if (response.wild.tutorial) setSelectedSeal('beast-seal-reinforced');
+        if (!reserve('start')) return;
+        setError('');
+        try {
+            const response = await startWildBattle(character.name, token, chosenPetId);
+            if ('error' in response) return setError(response.error);
+            if (response.state.finished) {
+                if (!reconcileThrow(response)) finish('ended');
+                return;
+            }
+            if (settled.current) return;
+            await warmShowdownModels(response.state, [...roster, ...(response.wild.loanerPet ? [response.wild.loanerPet] : [])]);
+            if (settled.current) return;
+            setBattle(response.state);
+            setWild(response.wild);
+            setOpen(response.wild.tutorial);
+            // Suggest an owned seal once. After a spend, only the player can switch it.
+            const owned = response.wild.seals.filter((seal) => seal.available);
+            setSelectedSeal(owned.find((seal) => seal.id === STARTER_SEAL)?.id ?? owned[0]?.id ?? STARTER_SEAL);
+        } finally {
+            release();
+        }
     }
 
     async function leave() {
-        if (busy || settled.current) return;
-        setBusy(true); setError('');
+        if (!reserve('leave')) return;
+        setError('');
         const result = await declineWildPetEncounter(character.name, token);
-        setBusy(false);
+        release();
         if (!result.ok) return setError(result.error ?? 'The encounter could not be left yet.');
-        settled.current = true;
-        onResolved('left');
+        finish('left');
     }
 
     async function submitTurn(commands: Parameters<typeof turnWildBattle>[2], expectedRound: number):
         Promise<ShowdownTurnResponse | { expired: true } | null> {
-        if (captureStage !== 'idle') return null;
-        const response = await turnWildBattle(character.name, token, commands, expectedRound);
+        if (!reserve('turn')) return null;
+        const response = await turnWildBattle(character.name, token, commands, expectedRound, attemptId.current || undefined);
+        release();
         if ('error' in response) { setError(response.error); return null; }
+        if (reconcileThrow(response)) return null;
+        // A confirmed turn supplies the current seal counts. The next throw
+        // belongs to that round and must not replay an earlier attempt.
+        attemptId.current = '';
+        setRetryThrow(false);
+        setForfeitError(null);
         setWild(response.wild);
         setError('');
         return { ok: true, events: response.events ?? [], state: response.state };
     }
 
     async function attemptCapture() {
-        if (!battleReady || !available?.available || busy || captureStage !== 'idle' || battleEnded) return;
-        const stableId = attemptId.current || crypto.randomUUID();
+        if (!battleReady || !available?.available || battleEnded || (wild?.tutorial && tutorialStep < 2)) return;
+        const stableId = attemptId.current || newIntentId();
+        if (!reserve('capture')) return;
         attemptId.current = stableId;
         const animationStartedAt = performance.now();
         playPetSfx('command', { gain: 0.8 });
@@ -128,17 +194,24 @@ function WildPetBindingView({
             startedAt: animationStartedAt,
             durationMs: CAPTURE_ANIMATION_MS,
         });
-        setBusy(true); setError(''); setCaptureStage('binding');
+        setError(''); setForfeitError(null); setCaptureStage('binding');
         const response = await captureWildPet(character.name, token, selectedSeal, stableId);
-        setBusy(false);
+        release();
         if ('error' in response || !response.capture) {
+            const pending = !('error' in response) || !!response.retryThrow;
+            if (!pending) attemptId.current = '';
+            setRetryThrow(pending);
             setCaptureStage('idle');
             setBindingCinematic(null);
+            setOpen(true);
             return setError('error' in response ? response.error : 'The seal did not answer. Retry the same attempt.');
         }
         attemptId.current = '';
-        setWild(response.wild);
         if (response.character) onVersionedCharacter(response.character, response._saveVersion);
+        if (settled.current) return;
+        if (response.state.finished && !response.capture.destination) return finish('ended');
+        setRetryThrow(false);
+        setWild(response.wild);
         const animationMs = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : CAPTURE_ANIMATION_MS;
         const elapsedMs = performance.now() - animationStartedAt;
         const remainingAnimationMs = Math.max(0, animationMs - elapsedMs);
@@ -167,13 +240,12 @@ function WildPetBindingView({
     }
 
     async function forfeit() {
-        if (settled.current || captureStage !== 'idle') return;
-        setBusy(true);
-        const response = await forfeitWildBattle(character.name, token);
-        setBusy(false);
-        if ('error' in response) return setError(response.error);
-        settled.current = true;
-        onResolved('ended');
+        if (!reserve('forfeit')) return;
+        setForfeitError(null);
+        const response = await forfeitWildBattle(character.name, token, attemptId.current || undefined);
+        release();
+        if ('error' in response) return setForfeitError(response.error);
+        if (!reconcileThrow(response)) finish('ended');
     }
 
     function finish(outcome: Outcome, destination?: 'roster' | 'sanctuary' | null) {
@@ -196,23 +268,25 @@ function WildPetBindingView({
                 {pet.trait && wildTraitHint(pet.trait) && <p className="wild-binding-intro-trait"><span>FIELD CLUE · {pet.trait}</span>{wildTraitHint(pet.trait)}</p>}
                 {roster.length > 0 ? <>
                     <label htmlFor="wild-binding-companion">Your companion</label>
-                    <select id="wild-binding-companion" value={chosenPetId} onChange={(event) => setSelectedPetId(event.target.value)}>
+                    <select id="wild-binding-companion" value={chosenPetId} disabled={busy} onChange={(event) => setSelectedPetId(event.target.value)}>
                         {roster.map((companion) => <option key={companion.id} value={companion.id}>{companion.name} · Lv {companion.level}</option>)}
                     </select>
                 </> : <p className="wild-binding-loaner-note">The Guild will lend you a fox for this first fight. The pet you bind becomes your own companion.</p>}
                 {error && <p className="wild-binding-error" role="alert">{error}</p>}
                 <div className="wild-binding-intro-actions">
                     <button type="button" className="wild-binding-primary" onClick={() => void begin()} disabled={busy}>
-                        {busy ? 'Preparing battle…' : 'Face the wild pet'}
+                        {pending === 'start' ? 'Preparing battle…' : 'Face the wild pet'}
                     </button>
-                    <button type="button" onClick={() => void leave()} disabled={busy}>Leave the trail</button>
+                    <button type="button" onClick={() => void leave()} disabled={busy}>
+                        {pending === 'leave' ? 'Leaving the trail…' : 'Leave the trail'}
+                    </button>
                 </div>
             </div>
         </section>
     );
 
     const captureResolved = captureStage === 'success' || captureStage === 'failed';
-    const overlay = <aside className={`wild-binding-overlay pet-battle-theme${open ? ' is-open' : ''}${captureStage !== 'idle' ? ` is-${captureStage}` : ''}${arenaAvailable && bindingCinematic ? ' has-arena-cinematic' : ''}`}
+    const overlay = <aside ref={overlayRef} className={`wild-binding-overlay pet-battle-theme${open ? ' is-open' : ''}${captureStage !== 'idle' ? ` is-${captureStage}` : ''}${arenaAvailable && bindingCinematic ? ' has-arena-cinematic' : ''}`}
         onKeyDown={(event) => {
             if (captureStage === 'idle' && open && event.key === 'Escape') {
                 event.preventDefault(); event.stopPropagation();
@@ -227,12 +301,12 @@ function WildPetBindingView({
             event.stopPropagation();
         }}>
         {!captureResolved && <button type="button" className="wild-binding-toggle" onClick={() => setOpen((value) => !value)}
-            aria-expanded={open} aria-controls="wild-binding-panel">
+            disabled={captureStage !== 'idle'} aria-expanded={open} aria-controls="wild-binding-panel">
             <img src="/items/beast-seal-reinforced.webp" alt="" />
             <span>{open ? 'Hide seals' : bestChance > 0 ? `Bind · best ${bestChance}%` : 'Bind · no seal'}</span>
         </button>}
         {/* The capture reply spends the seal, so this panel would read "No seal" behind the result. */}
-        {open && !captureResolved && <div id="wild-binding-panel" className="wild-binding-panel">
+        {open && !captureResolved && <div id="wild-binding-panel" className="wild-binding-panel" role="region" aria-label="Binding details" tabIndex={0}>
             <div className="wild-binding-panel-head">
                 <span className="wild-binding-panel-crest" aria-hidden="true">✦</span>
                 <div><p>WILD BINDING</p><strong>{wild.name}</strong></div>
@@ -254,16 +328,18 @@ function WildPetBindingView({
                 <span>FIRST ENCOUNTER · {tutorialStep + 1}/2</span>
                 <p>{tutorialStep === 0
                     ? 'A seal holds better the lower the pet\'s HP is, and a stronger seal holds better still. Stuns, burns and slows help too, and so does calming it with Rest or Guard. A defeated pet cannot be bound.'
-                    : 'Your first binding is guaranteed. Select the gifted Reinforced Seal, then activate it.'}</p>
+                    : available?.available ? `Your first binding is guaranteed. Activate your ${available.name} when you are ready.`
+                        : bestChance > 0 ? 'Your first binding is guaranteed. Choose an owned seal, then activate it.'
+                            : sealCount ? 'The pet can no longer be bound.' : 'You need a Beast Seal in your pack to bind this pet.'}</p>
                 <button type="button" onClick={() => setTutorialStep((step) => step + 1)}>Continue</button>
             </div>}
-            <div className="wild-binding-seal-heading"><span>CHOOSE A BEAST SEAL</span><small>{wild.seals.filter((seal) => seal.count > 0).length} IN PACK</small></div>
+            <div className="wild-binding-seal-heading"><span>CHOOSE A BEAST SEAL</span><small>{sealCount} IN PACK</small></div>
             <div className="wild-binding-seals" role="group" aria-label="Beast seals">
                 {wild.seals.map((seal) => <button key={seal.id} type="button"
                     className={`wild-binding-seal${selectedSeal === seal.id ? ' selected' : ''}`}
                     onClick={() => setSelectedSeal(seal.id)}
-                    disabled={busy || battleEnded || captureStage !== 'idle'}
-                    aria-pressed={selectedSeal === seal.id}>
+                    disabled={busy || retryThrow || battleEnded || captureStage !== 'idle'}
+                    data-available={seal.available} aria-pressed={selectedSeal === seal.id}>
                     <img src={`/items/${seal.id}.webp`} alt="" />
                     <span><b>{seal.name.replace(' Beast Seal', '')}</b><small>{seal.chance}% to bind · ×{seal.power} strength</small></span>
                     <em>{seal.count > 0 ? `×${seal.count}` : '—'}</em>
@@ -271,19 +347,21 @@ function WildPetBindingView({
                 </button>)}
             </div>
             <div className="wild-binding-action-dock">
-                <div className={`wild-binding-readiness${battleReady && available?.available ? ' is-ready' : ''}`} role="status">
-                    <span>{!battleReady ? 'BATTLE IN MOTION' : available?.available ? 'SEAL READY' : available?.count ? 'CANNOT BIND' : 'NO SEAL IN PACK'}</span>
-                    <strong>{!battleReady ? 'Wait for your next command' : available?.available ? `${available.chance}% · ${available.opportunity}` : available?.count ? 'The pet can no longer be bound' : 'Select an owned seal'}</strong>
-                </div>
+                {error ? <p className="wild-binding-error" role="alert">{error}</p>
+                    : <div className={`wild-binding-readiness${battleReady && available?.available ? ' is-ready' : ''}`} role="status">
+                    <span>{!battleReady ? 'BATTLE IN MOTION' : available?.available ? 'SEAL READY' : bestChance > 0 ? 'CHOOSE A SEAL' : sealCount ? 'CANNOT BIND' : 'NO SEAL IN PACK'}</span>
+                    <strong>{!battleReady ? 'Wait for your next command' : available?.available ? `${available.chance}% · ${available.opportunity}` : bestChance > 0 ? 'Select an owned seal' : sealCount ? 'The pet can no longer be bound' : 'A Beast Seal is required'}</strong>
+                </div>}
                 <button type="button" className="wild-binding-primary wild-binding-capture"
                     disabled={!battleReady || !available?.available || busy || battleEnded || captureStage !== 'idle' || (wild.tutorial && tutorialStep < 2)}
                     onClick={() => void attemptCapture()}>
                     <img src={`/items/${selectedSeal}.webp`} alt="" />
-                    <span>{busy ? 'Activating seal…' : available?.available ? `Bind with ${available.name}` : available?.count ? 'Cannot bind' : 'No seal available'}</span>
+                    <span>{pending === 'capture' ? 'Activating seal…' : retryThrow ? 'Retry same throw'
+                        : available?.available ? `Bind with ${available.name}` : bestChance > 0 ? 'Select another seal'
+                            : sealCount ? 'Cannot bind' : 'No seal available'}</span>
                 </button>
             </div>
             <p className="wild-binding-footnote">The seal is spent on activation. If the bind fails, the fight continues.</p>
-            {error && <p className="wild-binding-error" role="alert">{error}</p>}
         </div>}
         {captureStage !== 'idle' && <div ref={resultRef} className="wild-binding-result" data-rarity={wild.rarity} role="dialog" aria-modal="true" aria-label="Binding result" tabIndex={-1}>
             <div className="wild-binding-result-top"><span>THE BINDING RITUAL</span><span>{wild.name.toUpperCase()} · {wild.rarity.toUpperCase()}</span></div>
@@ -320,6 +398,7 @@ function WildPetBindingView({
     return <>
         <PetShowdownBattle
             initialState={battle}
+            bindingControls={!battleEnded && captureStage === 'idle' ? overlay : null}
             wildBinding={bindingCinematic}
             onRenderMode={setArenaAvailable}
             onCommandReady={setBattleReady}
@@ -328,6 +407,7 @@ function WildPetBindingView({
             sharedImages={sharedImages}
             submitTurn={submitTurn}
             onForfeit={forfeit}
+            forfeitStatus={{ pending: busy, error: forfeitError }}
             onFinished={() => { setBattleReady(false); setBattleEnded(true); }}
             onExit={() => finish('ended')}
             onRematch={() => finish('ended')}
@@ -339,6 +419,7 @@ function WildPetBindingView({
                 : 'Your companion could not continue. The wild pet slipped away.'}
             eventLabel="Wild binding"
         />
-        {!battleEnded && createPortal(overlay, document.body)}
+        {/* The battle is inert during the ritual. Its result needs its own focusable dialog. */}
+        {!battleEnded && captureStage !== 'idle' && createPortal(overlay, document.body)}
     </>;
 }

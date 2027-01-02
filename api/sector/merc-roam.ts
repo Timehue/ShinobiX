@@ -183,7 +183,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const bands = await hostileBandsFor(sector, village, now, contest);
                 return res.status(200).json({
                     ok: true,
-                    mercs: synthRoamingMercs(bands),
+                    // Protection covers every hostile band, independently of this sector's war.
+                    mercs: bands.length && await isMercTargetOnCooldown(playerName, now) ? [] : synthRoamingMercs(bands),
                     contest: projectContestForSector(contest, village, now),
                 });
             }

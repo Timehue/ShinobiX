@@ -358,8 +358,25 @@ function makeGlobalJutsu(id: string, name: string, type: JutsuType, element: Jut
     return makeJutsu(id, name, type, 60, 4, 0, 7, 250, 250, [], element);
 }
 
-function makeGlobalAreaJutsu(id: string, name: string, type: JutsuType, element: JutsuElement, tag: JutsuTag, battleDescription: string, description: string): Jutsu {
-    return normalizeJutsu({ id, name, type, element, ap: 60, range: 4, effectPower: 36, cooldown: 7, chakraCost: 250, staminaCost: 250, target: "OPPONENT", method: "AOE_BURST", tags: [tag], battleDescription, description });
+// Every area starter with the same effect shares its potency and rules text.
+// Keep the unique battle line with the technique.
+const areaEffects = {
+    "Wound": { percent: 14, description: "Damages the target and adjacent enemies. Starting next round, affected enemies bleed for 2 rounds." },
+    "Decrease Damage Given": { percent: 25, description: "Damages the target and adjacent enemies. Starting next round, affected enemies deal less damage for 2 rounds." },
+    "Increase Damage Taken": { percent: 25, description: "Damages the target and adjacent enemies. Starting next round, affected enemies take more damage for 2 rounds." },
+    "Ignition": { percent: 25, description: "Damages the target and adjacent enemies. Starting next round, Ignition strengthens hits against them for 2 rounds." },
+    "Drain": { percent: 0, description: "Damages the target and adjacent enemies. Starting next round, drains their HP and chakra at the end of their turns for 2 rounds." },
+    "Recoil": { percent: 12, description: "Damages the target and adjacent enemies. Starting next round, affected enemies take recoil damage when their attacks deal damage, for 2 rounds." },
+    "Siphon": { percent: 25, description: "Damages the target and adjacent enemies and immediately heals you for part of the damage dealt." },
+    "Poison": { percent: 5, description: "Damages the target and adjacent enemies. Starting next round, applies Poison for 2 rounds. Poison damages HP when a jutsu spends chakra or stamina." },
+};
+
+function makeGlobalAreaJutsu(id: string, name: string, type: JutsuType, element: JutsuElement, effect: keyof typeof areaEffects, battleDescription: string): Jutsu {
+    const { percent, description } = areaEffects[effect];
+    return normalizeJutsu({
+        id, name, type, element, ap: 60, range: 4, effectPower: 36, cooldown: 7, chakraCost: 250, staminaCost: 250,
+        target: "OPPONENT", method: "AOE_BURST", tags: [{ name: effect, percent }], battleDescription, description,
+    });
 }
 
 export const starterJutsus: Jutsu[] = [
@@ -376,26 +393,26 @@ export const starterJutsus: Jutsu[] = [
     // and NOT listed in nonBloodlineTagTable, so rebalanceNonBloodlineJutsu passes them
     // through unchanged. Each carries ONE combat tag (like the other 60-AP damage jutsu),
     // which applies to the primary AND every splashed enemy via applyAoeSplash.
-    makeGlobalAreaJutsu("starter-nin-earth-aoe", "Seismic Shatter", "Ninjutsu", "Earth", { name: "Wound", percent: 14 }, "The ground erupts beneath the enemy in a shattering seismic burst.", "Damages the target and adjacent enemies. Starting next round, affected enemies bleed for 2 rounds."),
-    makeGlobalAreaJutsu("starter-nin-wind-aoe", "Vacuum Detonation", "Ninjutsu", "Wind", { name: "Decrease Damage Given", percent: 25 }, "A compressed sphere of air implodes and detonates in a concussive burst.", "Damages the target and adjacent enemies. Starting next round, affected enemies deal less damage for 2 rounds."),
-    makeGlobalAreaJutsu("starter-nin-lightning-aoe", "Forked Lightning Nova", "Ninjutsu", "Lightning", { name: "Increase Damage Taken", percent: 25 }, "Lightning splits into a dozen forks and erupts across the battlefield.", "Damages the target and adjacent enemies. Starting next round, affected enemies take more damage for 2 rounds."),
-    makeGlobalAreaJutsu("starter-nin-fire-aoe", "Great Fireball Burst", "Ninjutsu", "Fire", { name: "Ignition", percent: 25 }, "A massive fireball detonates on impact, engulfing the enemy and their surroundings.", "Damages the target and adjacent enemies. Starting next round, Ignition strengthens hits against them for 2 rounds."),
-    makeGlobalAreaJutsu("starter-nin-water-aoe", "Tidal Crash", "Ninjutsu", "Water", { name: "Drain", percent: 0 }, "A towering wave crashes down and floods the ground in a violent burst.", "Damages the target and adjacent enemies. Starting next round, drains their HP and chakra at the end of their turns for 2 rounds."),
-    makeGlobalAreaJutsu("starter-tai-earth-aoe", "Fault Line Stomp", "Taijutsu", "Earth", { name: "Recoil", percent: 12 }, "A thunderous stomp splits the earth in a shockwave of stone.", "Damages the target and adjacent enemies. Starting next round, affected enemies take recoil damage when their attacks deal damage, for 2 rounds."),
-    makeGlobalAreaJutsu("starter-tai-wind-aoe", "Whirlwind Sweep", "Taijutsu", "Wind", { name: "Decrease Damage Given", percent: 25 }, "The user spins into a whirlwind that batters everyone in reach.", "Damages the target and adjacent enemies. Starting next round, affected enemies deal less damage for 2 rounds."),
-    makeGlobalAreaJutsu("starter-tai-lightning-aoe", "Thunderclap Shockwave", "Taijutsu", "Lightning", { name: "Increase Damage Taken", percent: 25 }, "A lightning-charged clap sends a shockwave across the field.", "Damages the target and adjacent enemies. Starting next round, affected enemies take more damage for 2 rounds."),
-    makeGlobalAreaJutsu("starter-tai-fire-aoe", "Blazing Spin Kick", "Taijutsu", "Fire", { name: "Ignition", percent: 25 }, "A blazing spin kick trails fire in a scorching arc.", "Damages the target and adjacent enemies. Starting next round, Ignition strengthens hits against them for 2 rounds."),
-    makeGlobalAreaJutsu("starter-tai-water-aoe", "Surging Wave Palm", "Taijutsu", "Water", { name: "Siphon", percent: 25 }, "A surge of water bursts from the user's palm in a crashing arc.", "Damages the target and adjacent enemies and immediately heals you for part of the damage dealt."),
-    makeGlobalAreaJutsu("starter-gen-earth-aoe", "Crumbling World Illusion", "Genjutsu", "Earth", { name: "Poison", percent: 5 }, "The world seems to crumble as the earth swallows the enemy's mind.", "Damages the target and adjacent enemies. Starting next round, applies Poison for 2 rounds. Poison damages HP when a jutsu spends chakra or stamina."),
-    makeGlobalAreaJutsu("starter-gen-wind-aoe", "Screaming Void", "Genjutsu", "Wind", { name: "Decrease Damage Given", percent: 25 }, "A howling void tears open, screaming through the enemy's senses.", "Damages the target and adjacent enemies. Starting next round, affected enemies deal less damage for 2 rounds."),
-    makeGlobalAreaJutsu("starter-gen-lightning-aoe", "Blinding Flash Field", "Genjutsu", "Lightning", { name: "Increase Damage Taken", percent: 25 }, "A blinding sheet of light detonates across the battlefield.", "Damages the target and adjacent enemies. Starting next round, affected enemies take more damage for 2 rounds."),
-    makeGlobalAreaJutsu("starter-gen-fire-aoe", "Hellfire Mirage", "Genjutsu", "Fire", { name: "Ignition", percent: 25 }, "Phantom hellfire erupts and consumes the enemy's world.", "Damages the target and adjacent enemies. Starting next round, Ignition strengthens hits against them for 2 rounds."),
-    makeGlobalAreaJutsu("starter-gen-water-aoe", "Drowning Delusion", "Genjutsu", "Water", { name: "Drain", percent: 0 }, "A crushing tide of illusion drags the enemy under.", "Damages the target and adjacent enemies. Starting next round, drains their HP and chakra at the end of their turns for 2 rounds."),
-    makeGlobalAreaJutsu("starter-buki-earth-aoe", "Stone Shrapnel Burst", "Bukijutsu", "Earth", { name: "Wound", percent: 14 }, "A packed charge bursts into a hail of stone shrapnel.", "Damages the target and adjacent enemies. Starting next round, affected enemies bleed for 2 rounds."),
-    makeGlobalAreaJutsu("starter-buki-wind-aoe", "Fan Blade Storm", "Bukijutsu", "Wind", { name: "Wound", percent: 14 }, "A storm of wind-borne blades fans out across the field.", "Damages the target and adjacent enemies. Starting next round, affected enemies bleed for 2 rounds."),
-    makeGlobalAreaJutsu("starter-buki-lightning-aoe", "Charged Shuriken Spread", "Bukijutsu", "Lightning", { name: "Increase Damage Taken", percent: 25 }, "A fan of charged shuriken scatters and crackles on impact.", "Damages the target and adjacent enemies. Starting next round, affected enemies take more damage for 2 rounds."),
-    makeGlobalAreaJutsu("starter-buki-fire-aoe", "Explosive Tag Barrage", "Bukijutsu", "Fire", { name: "Ignition", percent: 25 }, "A barrage of explosive tags detonates in a chain of blasts.", "Damages the target and adjacent enemies. Starting next round, Ignition strengthens hits against them for 2 rounds."),
-    makeGlobalAreaJutsu("starter-buki-water-aoe", "Mist Blade Torrent", "Bukijutsu", "Water", { name: "Poison", percent: 5 }, "A torrent of mist-wreathed blades sweeps across the enemy.", "Damages the target and adjacent enemies. Starting next round, applies Poison for 2 rounds. Poison damages HP when a jutsu spends chakra or stamina."),
+    makeGlobalAreaJutsu("starter-nin-earth-aoe", "Seismic Shatter", "Ninjutsu", "Earth", "Wound", "The ground erupts beneath the enemy in a shattering seismic burst."),
+    makeGlobalAreaJutsu("starter-nin-wind-aoe", "Vacuum Detonation", "Ninjutsu", "Wind", "Decrease Damage Given", "A compressed sphere of air implodes and detonates in a concussive burst."),
+    makeGlobalAreaJutsu("starter-nin-lightning-aoe", "Forked Lightning Nova", "Ninjutsu", "Lightning", "Increase Damage Taken", "Lightning splits into a dozen forks and erupts across the battlefield."),
+    makeGlobalAreaJutsu("starter-nin-fire-aoe", "Great Fireball Burst", "Ninjutsu", "Fire", "Ignition", "A massive fireball detonates on impact, engulfing the enemy and their surroundings."),
+    makeGlobalAreaJutsu("starter-nin-water-aoe", "Tidal Crash", "Ninjutsu", "Water", "Drain", "A towering wave crashes down and floods the ground in a violent burst."),
+    makeGlobalAreaJutsu("starter-tai-earth-aoe", "Fault Line Stomp", "Taijutsu", "Earth", "Recoil", "A thunderous stomp splits the earth in a shockwave of stone."),
+    makeGlobalAreaJutsu("starter-tai-wind-aoe", "Whirlwind Sweep", "Taijutsu", "Wind", "Decrease Damage Given", "The user spins into a whirlwind that batters everyone in reach."),
+    makeGlobalAreaJutsu("starter-tai-lightning-aoe", "Thunderclap Shockwave", "Taijutsu", "Lightning", "Increase Damage Taken", "A lightning-charged clap sends a shockwave across the field."),
+    makeGlobalAreaJutsu("starter-tai-fire-aoe", "Blazing Spin Kick", "Taijutsu", "Fire", "Ignition", "A blazing spin kick trails fire in a scorching arc."),
+    makeGlobalAreaJutsu("starter-tai-water-aoe", "Surging Wave Palm", "Taijutsu", "Water", "Siphon", "A surge of water bursts from the user's palm in a crashing arc."),
+    makeGlobalAreaJutsu("starter-gen-earth-aoe", "Crumbling World Illusion", "Genjutsu", "Earth", "Poison", "The world seems to crumble as the earth swallows the enemy's mind."),
+    makeGlobalAreaJutsu("starter-gen-wind-aoe", "Screaming Void", "Genjutsu", "Wind", "Decrease Damage Given", "A howling void tears open, screaming through the enemy's senses."),
+    makeGlobalAreaJutsu("starter-gen-lightning-aoe", "Blinding Flash Field", "Genjutsu", "Lightning", "Increase Damage Taken", "A blinding sheet of light detonates across the battlefield."),
+    makeGlobalAreaJutsu("starter-gen-fire-aoe", "Hellfire Mirage", "Genjutsu", "Fire", "Ignition", "Phantom hellfire erupts and consumes the enemy's world."),
+    makeGlobalAreaJutsu("starter-gen-water-aoe", "Drowning Delusion", "Genjutsu", "Water", "Drain", "A crushing tide of illusion drags the enemy under."),
+    makeGlobalAreaJutsu("starter-buki-earth-aoe", "Stone Shrapnel Burst", "Bukijutsu", "Earth", "Wound", "A packed charge bursts into a hail of stone shrapnel."),
+    makeGlobalAreaJutsu("starter-buki-wind-aoe", "Fan Blade Storm", "Bukijutsu", "Wind", "Wound", "A storm of wind-borne blades fans out across the field."),
+    makeGlobalAreaJutsu("starter-buki-lightning-aoe", "Charged Shuriken Spread", "Bukijutsu", "Lightning", "Increase Damage Taken", "A fan of charged shuriken scatters and crackles on impact."),
+    makeGlobalAreaJutsu("starter-buki-fire-aoe", "Explosive Tag Barrage", "Bukijutsu", "Fire", "Ignition", "A barrage of explosive tags detonates in a chain of blasts."),
+    makeGlobalAreaJutsu("starter-buki-water-aoe", "Mist Blade Torrent", "Bukijutsu", "Water", "Poison", "A torrent of mist-wreathed blades sweeps across the enemy."),
 
     // Universal jutsus — no element, available to all
     normalizeJutsu({

@@ -1,28 +1,21 @@
 import { DataIcon } from "../components/GameArtIcon";
-import type { Dispatch, SetStateAction } from "react";
+import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import type { RelicImageJob, RelicImageTask } from "./admin-panel/use-relic-image-job";
 import { craftDungeonEvents } from "../data/vn-events";
-import { compressDataUrl, publishSharedImage } from "../lib/shared-images";
+import { deleteSharedImage, prepareGeneratedImage, prepareImageFile, publishSharedImage } from "../lib/shared-images";
 import { gameConfirm } from "../components/GameAlert";
 import { adminCompactRow, adminCoverImage } from "../lib/admin-panel-styles";
 
-type Progress = { current: number; total: number; label: string } | null;
+type Dungeon = typeof craftDungeonEvents[number];
+
 type Props = {
     sharedImages: Record<string, string>;
     setSharedImages: Dispatch<SetStateAction<Record<string, string>>>;
-    dungeonImgBulkRunning: boolean;
-    setDungeonImgBulkRunning: Dispatch<SetStateAction<boolean>>;
-    dungeonImgBulkProgress: Progress;
-    setDungeonImgBulkProgress: Dispatch<SetStateAction<Progress>>;
+    job: RelicImageJob;
 };
 
-// Progress remains owned by AdminPanel so switching tabs keeps an ongoing batch.
-export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedImages,
-    dungeonImgBulkRunning, setDungeonImgBulkRunning, dungeonImgBulkProgress, setDungeonImgBulkProgress }: Props) {
-    // Image slots for each of the 5 biome relic dungeons. The
-    // dungeon runtime reads these via the `event:<id>:<slot>`
-    // sharedImages keys (DungeonEncounter + startDungeonAiFight
-    // + DungeonPetBattle). Falls back to event/page defaults
-    // when a slot is empty.
+export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedImages, job }: Props) {
+    const { disabled, progress } = job;
     type SlotDef = { slot: string; label: string; hint: string; promptTemplate: (biome: string, dungeonName: string) => string };
     const slotTypes: SlotDef[] = [
         {
@@ -51,115 +44,109 @@ export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedIm
         },
     ];
 
-    async function uploadDungeonImage(eventId: string, slot: string, file: File) {
-        const reader = new FileReader();
-        reader.onload = async () => {
-            try {
-                const img = await compressDataUrl(reader.result as string, 1024, 0.85);
-                const key = `event:${eventId}:${slot}`;
-                // Optimistic update so the preview refreshes
-                // before the KV round-trip lands. Mirrors the
-                // Hollow Gate atlas pattern.
-                setSharedImages(prev => ({ ...prev, [key]: img }));
-                const ok = await publishSharedImage(key, img);
-                if (!ok) alert(`Failed to publish ${key} to shared KV. The local preview will revert on refresh.`);
-            } catch (err) {
-                alert(`Upload failed: ${err instanceof Error ? err.message : "unknown"}`);
-            }
-        };
-        reader.readAsDataURL(file);
-    }
+    const question = useRef<AbortController | null>(null);
+    useLayoutEffect(() => () => { question.current?.abort(); }, []);
 
-    async function clearDungeonImage(eventId: string, slot: string) {
-        const key = `event:${eventId}:${slot}`;
-        if (!(await gameConfirm(`Remove the ${slot} image for this dungeon?`, { danger: true, confirmLabel: "Remove" }))) return;
-        setSharedImages(prev => {
-            const next = { ...prev };
-            delete next[key];
-            return next;
-        });
+    async function confirmChange(task: RelicImageTask, message: string, confirmLabel: string) {
+        const active = new AbortController();
+        question.current = active;
+        const signal = AbortSignal.any([active.signal, task.signal]);
         try {
-            await fetch(`/api/images?id=${encodeURIComponent(key)}`, { method: 'DELETE' });
-            try { sessionStorage.removeItem(`imgcat:event`); } catch { /* ignore */ }
-        } catch (err) {
-            console.warn(`[relicDungeons] DELETE ${key} failed`, err);
+            return await gameConfirm(message, { danger: true, confirmLabel, signal }) && !signal.aborted;
+        } finally {
+            if (question.current === active) question.current = null;
         }
     }
 
-    // ── Single-slot AI generation (used by per-slot 🎨 button + the
-    // bulk generators below). Calls /api/generate-image with a
-    // biome-aware prompt, compresses, then publishes under the
-    // shared-image key so all clients pick it up immediately.
-    async function generateDungeonSlotImage(eventId: string, slot: SlotDef, dungeonName: string, biome: string) {
-        const prompt = slot.promptTemplate(biome, dungeonName);
+    function verifySlot(task: RelicImageTask, key: string) {
+        task.signal.throwIfAborted();
+        if (task.imageAt(key) !== sharedImages[key]) throw new Error("This slot changed. Check the newer image before retrying.");
+    }
+
+    async function saveImage(task: RelicImageTask, key: string, img: string) {
+        verifySlot(task, key);
+        const signal = AbortSignal.any([task.signal, AbortSignal.timeout(30_000)]);
+        const saved = img ? await publishSharedImage(key, img, signal) : await deleteSharedImage(key, signal);
+        if (!saved) throw new Error("Image update unconfirmed. Check the saved slot before retrying.");
+        task.signal.throwIfAborted();
+        setSharedImages(prev => {
+            if (prev[key] !== sharedImages[key]) return prev;
+            const next = { ...prev };
+            if (img) next[key] = img;
+            else delete next[key];
+            return next;
+        });
+    }
+
+    function uploadDungeonImage(dungeon: Dungeon, slot: SlotDef, file: File) {
+        return job.run(async task => {
+            const key = `event:${dungeon.id}:${slot.slot}`;
+            const label = `${dungeon.name} · ${slot.label}`;
+            task.progress({ current: 1, total: 1, label });
+            const img = await prepareImageFile(file, 1024);
+            await saveImage(task, key, img);
+            return `${label} saved.`;
+        });
+    }
+
+    function clearDungeonImage(dungeon: Dungeon, slot: SlotDef) {
+        return job.run(async task => {
+            const label = `${dungeon.name} · ${slot.label}`;
+            if (!await confirmChange(task, `Remove the image for ${label}?`, "Remove")) return;
+            task.progress({ current: 1, total: 1, label });
+            await saveImage(task, `event:${dungeon.id}:${slot.slot}`, "");
+            return `${label} removed.`;
+        });
+    }
+
+    async function generateSlot(task: RelicImageTask, dungeon: Dungeon, slot: SlotDef, key: string) {
+        verifySlot(task, key);
         const response = await fetch("/api/generate-image", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ prompt, label: `Relic Dungeon ${slot.label}` }),
+            signal: AbortSignal.any([task.signal, AbortSignal.timeout(45_000)]),
+            body: JSON.stringify({ prompt: slot.promptTemplate(dungeon.biome, dungeon.name), label: `Relic Dungeon ${slot.label}` }),
         });
-        const rawText = await response.text();
-        let data: Record<string, unknown>;
-        try { data = rawText ? JSON.parse(rawText) : {}; } catch { throw new Error(`Server error ${response.status}`); }
-        if (!response.ok) throw new Error((data.error as string) || `Status ${response.status}`);
-        if (!data.image) throw new Error("No image returned.");
-        const img = await compressDataUrl(data.image as string, 1024, 0.85);
-        const key = `event:${eventId}:${slot.slot}`;
-        setSharedImages(prev => ({ ...prev, [key]: img }));
-        const ok = await publishSharedImage(key, img);
-        if (!ok) throw new Error(`Saved locally but KV publish failed for ${key}`);
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.error || `Generation failed (HTTP ${response.status}).`);
+        verifySlot(task, key);
+        await saveImage(task, key, await prepareGeneratedImage(data?.image, 1024));
     }
 
-    async function generateAllForDungeon(dungeon: typeof craftDungeonEvents[number], overwriteFilled: boolean) {
-        setDungeonImgBulkRunning(true);
-        setDungeonImgBulkProgress({ current: 0, total: slotTypes.length, label: `${dungeon.name} — starting…` });
-        const errors: string[] = [];
-        for (let i = 0; i < slotTypes.length; i++) {
-            const slot = slotTypes[i];
-            const key = `event:${dungeon.id}:${slot.slot}`;
-            // Skip filled slots in "missing only" mode so admins
-            // don't waste credits regenerating slots they already
-            // hand-uploaded.
-            if (!overwriteFilled && sharedImages[key]) {
-                setDungeonImgBulkProgress({ current: i + 1, total: slotTypes.length, label: `${dungeon.name} — ${slot.label} (skip, already filled)` });
-                continue;
+    function generate(dungeons: readonly Dungeon[], slots: SlotDef[], overwrite: boolean) {
+        return job.run(async task => {
+            const total = dungeons.length * slots.length;
+            if (overwrite) {
+                const scope = dungeons.length === 1 ? dungeons[0].name : "all dungeons";
+                const question = slots.length === 1
+                    ? `Replace the saved ${slots[0].label} image for ${scope}?`
+                    : `Regenerate ${total} images for ${scope}? This overwrites existing images.`;
+                if (!await confirmChange(task, question, "Regenerate")) return;
             }
-            setDungeonImgBulkProgress({ current: i + 1, total: slotTypes.length, label: `${dungeon.name} — ${slot.label}` });
-            try {
-                await generateDungeonSlotImage(dungeon.id, slot, dungeon.name, dungeon.biome);
-            } catch (err) {
-                errors.push(`${dungeon.name} · ${slot.label}: ${err instanceof Error ? err.message : "failed"}`);
-            }
-        }
-        setDungeonImgBulkProgress(null);
-        setDungeonImgBulkRunning(false);
-        if (errors.length > 0) alert(`Generation finished with ${errors.length} error(s):\n${errors.join("\n")}`);
-    }
-
-    async function generateAllForEveryDungeon(overwriteFilled: boolean) {
-        setDungeonImgBulkRunning(true);
-        const total = craftDungeonEvents.length * slotTypes.length;
-        let done = 0;
-        const errors: string[] = [];
-        for (const dungeon of craftDungeonEvents) {
-            for (const slot of slotTypes) {
-                const key = `event:${dungeon.id}:${slot.slot}`;
-                done += 1;
-                if (!overwriteFilled && sharedImages[key]) {
-                    setDungeonImgBulkProgress({ current: done, total, label: `${dungeon.name} — ${slot.label} (skip)` });
-                    continue;
-                }
-                setDungeonImgBulkProgress({ current: done, total, label: `${dungeon.name} — ${slot.label}` });
-                try {
-                    await generateDungeonSlotImage(dungeon.id, slot, dungeon.name, dungeon.biome);
-                } catch (err) {
-                    errors.push(`${dungeon.name} · ${slot.label}: ${err instanceof Error ? err.message : "failed"}`);
+            let current = 0, saved = 0, skipped = 0;
+            const failures: string[] = [];
+            for (const dungeon of dungeons) {
+                for (const slot of slots) {
+                    task.signal.throwIfAborted();
+                    current++;
+                    const key = `event:${dungeon.id}:${slot.slot}`;
+                    const label = `${dungeon.name} · ${slot.label}`;
+                    if (!overwrite && task.imageAt(key)) {
+                        skipped++;
+                        continue;
+                    }
+                    task.progress({ current, total, label });
+                    try {
+                        await generateSlot(task, dungeon, slot, key);
+                        saved++;
+                    } catch (error) {
+                        task.signal.throwIfAborted();
+                        failures.push(`${label} — ${error instanceof Error ? error.message : "Generation failed."}`);
+                    }
                 }
             }
-        }
-        setDungeonImgBulkProgress(null);
-        setDungeonImgBulkRunning(false);
-        if (errors.length > 0) alert(`Bulk generation finished with ${errors.length} error(s):\n${errors.join("\n")}`);
-        else alert(`Bulk generation complete. All ${total} slot${total === 1 ? "" : "s"} processed.`);
+            return [`${saved} saved, ${skipped} already filled, ${failures.length} failed.`, ...failures].join("\n");
+        });
     }
 
     return (
@@ -167,48 +154,38 @@ export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedIm
             <div className="admin-panel-heading">
                 <h3>🗝 Relic Dungeons — Image Slots</h3>
                 <p className="hint">
-                    Each of the 5 biome relic dungeons has 4 image slots: VN backdrop, Dungeon Warden boss
-                    portrait, Tile Game scene banner, and the Seal 3 Rare Beast portrait. Slots are stored
-                    in the shared KV under <code>event:&lt;dungeon-id&gt;:&lt;slot&gt;</code> keys and overlay the
-                    static event defaults at runtime. Images are downscaled to 1024px max edge. <strong>Every
-                    upload and AI generation auto-saves to the shared KV</strong> — the green ✓ badge confirms
-                    each slot is persisted.
+                    The entrance, Warden, tile game and final beast each have an image. Still images are
+                    resized to a maximum edge of 1,024 pixels. The preview changes after the server accepts
+                    the image. Removing an image restores the built-in artwork.
                 </p>
             </div>
 
-            {/* ── Bulk generator controls ───────────────────────
-                "Missing only" by default so admins don't blow
-                credits on slots they've hand-curated. Hold the
-                modifier-style "Regenerate all" button to overwrite
-                existing images. */}
             <section className="summary-box" style={{ marginBottom: 16 }}>
                 <h4 style={{ margin: "0 0 6px" }}>🎨 Batch AI Image Generation</h4>
                 <p className="hint" style={{ marginTop: 0, fontSize: "0.8rem" }}>
-                    Uses /api/generate-image with biome-themed prompts. Each generated image is auto-saved to
-                    the shared KV under the same key the runtime reads. Total slots across all 5 dungeons: <strong>{craftDungeonEvents.length * slotTypes.length}</strong>.
+                    Generate missing images to leave existing artwork in place. Each generation uses credits.
+                    There are <strong>{craftDungeonEvents.length * slotTypes.length}</strong> slots across all dungeons.
                 </p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                     <button
                         style={{ background: "linear-gradient(135deg, #4f46e5, #818cf8)", color: "#fff", fontWeight: 600 }}
-                        disabled={dungeonImgBulkRunning}
-                        onClick={() => void generateAllForEveryDungeon(false)}
+                        disabled={disabled}
+                        onClick={() => void generate(craftDungeonEvents, slotTypes, false)}
                     >
                         🎨 Generate Missing (all 5 dungeons)
                     </button>
                     <button
                         className="danger-button"
-                        disabled={dungeonImgBulkRunning}
-                        onClick={async () => {
-                            if (!(await gameConfirm("Regenerate EVERY slot for all 5 dungeons? This overwrites images you've already saved.", { danger: true, confirmLabel: "Regenerate" }))) return;
-                            void generateAllForEveryDungeon(true);
-                        }}
+                        disabled={disabled}
+                        onClick={() => void generate(craftDungeonEvents, slotTypes, true)}
                     >
                         ♻ Regenerate ALL (overwrite)
                     </button>
                 </div>
-                {dungeonImgBulkProgress && (
+                {job.message && <p role="status" style={{ whiteSpace: "pre-line" }}>{job.message}</p>}
+                {progress && (
                     <p style={{ marginTop: 10, color: "#facc15", fontSize: "0.85rem" }}>
-                        ⏳ {dungeonImgBulkProgress.current}/{dungeonImgBulkProgress.total} · {dungeonImgBulkProgress.label}
+                        ⏳ {progress.current}/{progress.total} · {progress.label}
                     </p>
                 )}
             </section>
@@ -228,19 +205,16 @@ export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedIm
                             <div style={adminCompactRow}>
                                 <button
                                     style={{ background: "linear-gradient(135deg, #4f46e5, #818cf8)", color: "#fff", fontWeight: 600, fontSize: "0.78rem", padding: "4px 10px" }}
-                                    disabled={dungeonImgBulkRunning}
-                                    onClick={() => void generateAllForDungeon(dungeon, false)}
+                                    disabled={disabled}
+                                    onClick={() => void generate([dungeon], slotTypes, false)}
                                 >
                                     🎨 Generate Missing
                                 </button>
                                 <button
                                     className="danger-button"
                                     style={{ fontSize: "0.78rem", padding: "4px 10px" }}
-                                    disabled={dungeonImgBulkRunning}
-                                    onClick={async () => {
-                                        if (!(await gameConfirm(`Regenerate all 4 images for ${dungeon.name}? This overwrites existing images.`, { danger: true, confirmLabel: "Regenerate" }))) return;
-                                        void generateAllForDungeon(dungeon, true);
-                                    }}
+                                    disabled={disabled}
+                                    onClick={() => void generate([dungeon], slotTypes, true)}
                                 >
                                     ♻ Regenerate All
                                 </button>
@@ -258,7 +232,7 @@ export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedIm
                                                 : <span style={{ color: "#facc15", fontSize: 11, textAlign: "center", padding: 4 }}>No image</span>}
                                             {currentImage && (
                                                 <span
-                                                    title="Saved to shared KV"
+                                                    title="Published image"
                                                     style={{ position: "absolute", top: 2, right: 2, background: "rgba(20,83,45,0.92)", color: "#86efac", fontSize: 10, padding: "1px 5px", borderRadius: 3, fontWeight: 700 }}
                                                 >
                                                     ✓ Saved
@@ -269,34 +243,24 @@ export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedIm
                                             <strong style={{ fontSize: "0.9rem" }}>{slotDef.label}</strong>
                                             <p className="hint" style={{ margin: "2px 0 6px", fontSize: "0.72rem" }}>{slotDef.hint}</p>
                                             <div style={adminCompactRow}>
-                                                <label style={{ cursor: dungeonImgBulkRunning ? "not-allowed" : "pointer", padding: "4px 10px", background: "linear-gradient(135deg, #ca8a04, #facc15)", borderRadius: 4, color: "#1c1917", fontSize: "0.78rem", fontWeight: 600, opacity: dungeonImgBulkRunning ? 0.5 : 1 }}>
+                                                <label style={{ cursor: disabled ? "not-allowed" : "pointer", padding: "4px 10px", background: "linear-gradient(135deg, #ca8a04, #facc15)", borderRadius: 4, color: "#1c1917", fontSize: "0.78rem", fontWeight: 600, opacity: disabled ? 0.5 : 1 }}>
                                                     {currentImage ? "Replace" : "Upload"}
                                                     <input
                                                         type="file"
                                                         accept="image/*"
                                                         style={{ display: "none" }}
-                                                        disabled={dungeonImgBulkRunning}
+                                                        disabled={disabled}
                                                         onChange={(e) => {
                                                             const file = e.target.files?.[0];
-                                                            if (file) void uploadDungeonImage(dungeon.id, slotDef.slot, file);
+                                                            e.target.value = "";
+                                                            if (file) void uploadDungeonImage(dungeon, slotDef, file);
                                                         }}
                                                     />
                                                 </label>
                                                 <button
                                                     style={{ padding: "4px 10px", fontSize: "0.78rem", background: "linear-gradient(135deg, #4f46e5, #818cf8)", color: "#fff" }}
-                                                    disabled={dungeonImgBulkRunning}
-                                                    onClick={async () => {
-                                                        setDungeonImgBulkRunning(true);
-                                                        setDungeonImgBulkProgress({ current: 1, total: 1, label: `${dungeon.name} — ${slotDef.label}` });
-                                                        try {
-                                                            await generateDungeonSlotImage(dungeon.id, slotDef, dungeon.name, dungeon.biome);
-                                                        } catch (err) {
-                                                            alert(`Generation failed: ${err instanceof Error ? err.message : "unknown"}`);
-                                                        } finally {
-                                                            setDungeonImgBulkProgress(null);
-                                                            setDungeonImgBulkRunning(false);
-                                                        }
-                                                    }}
+                                                    disabled={disabled}
+                                                    onClick={() => void generate([dungeon], [slotDef], !!currentImage)}
                                                 >
                                                     🎨 AI
                                                 </button>
@@ -304,8 +268,8 @@ export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedIm
                                                     <button
                                                         className="danger-button"
                                                         style={{ padding: "4px 10px", fontSize: "0.78rem" }}
-                                                        disabled={dungeonImgBulkRunning}
-                                                        onClick={() => void clearDungeonImage(dungeon.id, slotDef.slot)}
+                                                        disabled={disabled}
+                                                        onClick={() => void clearDungeonImage(dungeon, slotDef)}
                                                     >
                                                         Remove
                                                     </button>

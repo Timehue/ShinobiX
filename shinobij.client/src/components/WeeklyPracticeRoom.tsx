@@ -1,16 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AWAKEN_ROUND, TEMPEST_ROUND, weeklyStyle } from "../../../shared/weekly-boss-styles";
+import { practiceFight, weeklyPracticeRoom, type PracticeView } from "../lib/weekly-practice-room";
 import { visiblePoll } from "../lib/poll";
 import { fetchTowerState, type TowerSession } from "../lib/towers-api";
 import { IncomingInvitations, InvitePlayers } from "./PlayerInvitations";
 import "../styles/weekly-practice.css";
 
-type Room = {
-    id: string; version: number; host: string; invited: string[]; status: "forming" | "launching" | "active";
-    members: Array<{ slug: string; displayName: string; ready: boolean }>;
-    runId?: string;
-};
-type View = { me: string; spawnId: string; party: Room | null; invitations: { id: string; host: string; memberCount: number }[] };
 type Action = "create" | "accept" | "decline" | "invite" | "revoke-invite" | "ready" | "unready" | "start" | "leave" | "enter";
 
 export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: {
@@ -18,7 +13,7 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
 }) {
     const style = weeklyStyle(aiId);
     const [open, setOpen] = useState(false);
-    const [view, setView] = useState<View>();
+    const [view, setView] = useState<PracticeView>();
     const [target, setTarget] = useState("");
     const [error, setError] = useState("");
     const [pollError, setPollError] = useState("");
@@ -30,27 +25,26 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
     const inRoom = Boolean(party);
     const host = party?.host === view?.me;
     const available = enabled && !!spawnId;
-    const endpoint = "/api/weekly-boss-party";
 
-    useEffect(() => {
+
+    useLayoutEffect(() => {
         if (!open || !available || busy) return;
         const controller = new AbortController();
         const stop = visiblePoll(async () => {
             try {
-                const response = await fetch(endpoint, { signal: controller.signal });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error);
-                if (data.spawnId !== spawnId) throw new Error("The weekly boss changed. Refresh the tracker.");
+                const data = await weeklyPracticeRoom(player, spawnId, controller.signal);
                 if (controller.signal.aborted || pending.current) return;
                 setView(data);
                 setPollError("");
-                const room: Room | null = data.party;
+                const room = data.party;
                 // Only follow a launch we just watched. Reopening after Leave
                 // must offer a deliberate resume instead of pulling us back in.
                 if (room?.runId && waitingRoom.current === room.id) {
-                    waitingRoom.current = undefined;
                     const fight = await fetchTowerState(room.runId, player, controller.signal);
-                    if (!controller.signal.aborted && !pending.current) onEnter(fight);
+                    if (!controller.signal.aborted && !pending.current && waitingRoom.current === room.id) {
+                        onEnter(practiceFight(fight));
+                        waitingRoom.current = undefined;
+                    }
                 } else {
                     waitingRoom.current = room?.members.some(m => m.slug === data.me && m.ready) && !room.runId
                         ? room.id : undefined;
@@ -61,7 +55,7 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
         }, inRoom ? 3000 : 4000, 0.1, { immediate: true });
         return () => { controller.abort(); stop(); };
     }, [open, available, busy, spawnId, inRoom, onEnter, player]);
-    useEffect(() => () => pending.current?.abort(), []);
+    useLayoutEffect(() => () => pending.current?.abort(), []);
 
     async function act(action: Action, options?: { partyId?: string; target?: string }) {
         if (pending.current || !available || !view) return;
@@ -73,12 +67,11 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
         try {
             let runId = party?.runId;
             if (action !== "enter") {
-                const response = await fetch(endpoint, { method: "POST", signal, headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ action, requestId: crypto.randomUUID(), spawnId, target: options?.target,
-                        partyId: options?.partyId ?? party?.id, version: party?.version }) });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || "Check the room and try again.");
+                const data = await weeklyPracticeRoom(player, spawnId, signal, {
+                    action, target: options?.target, partyId: options?.partyId ?? party?.id, version: party?.version,
+                });
                 if (signal.aborted) return;
+                setPollError("");
                 setView(data);
                 if (action === "invite" || action === "leave") setTarget("");
                 waitingRoom.current = action === "ready" ? data.party?.id : undefined;
@@ -86,7 +79,7 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
             }
             if (runId) {
                 const fight = await fetchTowerState(runId, player, signal);
-                if (!signal.aborted) onEnter(fight);
+                if (!signal.aborted) onEnter(practiceFight(fight));
             }
         } catch (e) {
             if (!signal.aborted) setError(e instanceof Error ? e.message : "Check the room and try again.");

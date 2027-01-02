@@ -380,7 +380,34 @@ test('regional workshop consumes exact existing ingredients without unlocking a 
     await counter.locator('.building-recipe-list article').first().getByRole('button',{name:'Choose exact materials',exact:true}).click();
     const spent=new Map<string,{owned:number;count:number}>();
     for(const row of recipe.ingredients){const item=row.owned.find(item=>item.count>=row.count)!;expect(item).toBeTruthy();await counter.getByLabel(`${item.name} for ${row.label}`,{exact:true}).fill(String(row.count));spent.set(item.id,{owned:item.count,count:(spent.get(item.id)?.count??0)+row.count});}
-    await counter.getByRole('button',{name:'Confirm craft',exact:true}).click();await expect(counter).toContainText('The keeper checks your selected materials and hands over the finished item.');
+    // Lose the acknowledgement after payment, close the counter and let the
+    // next inspection complete. A normal refresh must not erase the retry.
+    const orders: unknown[] = [];
+    await page.route('**/api/sector/buildings', async route => {
+        const request = route.request().postDataJSON();
+        if (request?.action !== 'craft') return route.continue();
+        orders.push(request);
+        if (orders.length !== 1) return route.continue();
+        const committed = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });
+        expect(committed.status(), await committed.text()).toBe(200);
+        await route.fulfill({ status: 503, json: { error: 'The workshop receipt was interrupted.' } });
+    });
+    await counter.getByRole('button', { name: 'Confirm craft', exact: true }).click();
+    const retry = counter.getByRole('button', { name: 'Retry the same request', exact: true });
+    await expect(retry).toBeVisible();
+    await expect(counter.getByRole('button', { name: 'Confirm craft', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(counter).toHaveCount(0);
+    const refreshed = page.waitForResponse(response => response.url().includes('/api/sector/buildings?') && response.ok());
+    await openCounter(page, owner.building.id, false);
+    await refreshed;
+    await counter.getByRole('button', { name: 'Workshop', exact: true }).click();
+    await expect(counter.locator('.building-recipe-list article').first().getByRole('button')).toBeDisabled();
+    await retry.click();
+    await expect(counter).toContainText('The keeper checks your selected materials and hands over the finished item.');
+    await expect(retry).toHaveCount(0);
+    expect(orders).toHaveLength(2);
+    expect(orders[1]).toEqual(orders[0]);
     const saved=await(await request.get(`/api/save/${owner.name}`,{headers:owner.headers})).json();expect(saved.character.itemStacks.find((s:{itemId:string})=>s.itemId===recipe.id)?.count).toBe(1);
     expect(saved.character.ryo).toBe(1000-recipe.ryo);
     for(const[id,stock]of spent)expect(saved.character.itemStacks.find((s:{itemId:string})=>s.itemId===id)?.count??0).toBe(stock.owned-stock.count);

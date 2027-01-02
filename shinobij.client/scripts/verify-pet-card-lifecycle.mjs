@@ -69,7 +69,24 @@ try {
         await page.getByLabel('Pet', { exact: true }).selectOption('standard-10');
         await page.waitForFunction(() => document.querySelector('.icx-companion-render')?.getAttribute('data-summoning') === 'false');
         await page.screenshot({ path: fileURLToPath(new URL(`${mode}-companion.png`, out)) });
-        report.checks.push({ mode, cycles: 5, pausedRecall: mode !== 'reduced', koRecall: true, rapidSwaps: true, cleanup: true });
+        const missingModel = /\/pet-models\/starter-lightning\.glb(?:\?|$)/;
+        let failedLoads = 0;
+        await page.route(missingModel, route => {
+            failedLoads++;
+            return route.fulfill({ status: 503, body: 'Preview model unavailable' });
+        });
+        await page.getByLabel('Pet', { exact: true }).selectOption('starter-lightning');
+        await page.waitForFunction(() => {
+            const preview = document.querySelector('.icx-companion-render[data-pet-id="starter-lightning"]');
+            const art = preview?.querySelector('img');
+            return preview?.dataset.summoning === 'false' && !preview.classList.contains('is-model-ready')
+                && !preview.querySelector('canvas') && art?.naturalWidth && Number(getComputedStyle(art).opacity) > .95;
+        });
+        assert.ok(failedLoads > 0, 'the model failure was exercised');
+        await page.unroute(missingModel);
+        await page.getByLabel('Pet', { exact: true }).selectOption('starter-fire');
+        await page.locator('.icx-companion-render.is-model-ready[data-pet-id="starter-fire"][data-summoning="false"] canvas').waitFor();
+        report.checks.push({ mode, failedSwapRecovered: true, cycles: 5, pausedRecall: mode !== 'reduced', koRecall: true, rapidSwaps: true, cleanup: true });
         await context.close();
         console.log(`${mode} pet card lifecycle passed`);
     }

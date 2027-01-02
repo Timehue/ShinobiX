@@ -86,12 +86,13 @@ describe('game-state arena tournament winner — authoritative settlement', () =
         assert.match(tail, /advanced\.some\(\(name\) => safeName\(name\) === winnerSlug\)/);
     });
 
-    it('shows tournament controls only to the client identity with full-admin authority', () => {
+    it('keeps manual winner selection out of the player Arena and exposes the scheduled bracket', () => {
         const adminIdentity = readFileSync(join(process.cwd(), 'shinobij.client', 'src', 'lib', 'admin-identity.ts'), 'utf8');
         const arena = readFileSync(join(process.cwd(), 'shinobij.client', 'src', 'screens', 'Arena.tsx'), 'utf8');
         const lobby = readFileSync(join(process.cwd(), 'shinobij.client', 'src', 'features', 'arena', 'components', 'ArenaDistrictLobby.tsx'), 'utf8');
         assert.match(adminIdentity, /isFullAdminAccountName[\s\S]*?return name === "Admin 1"/);
-        assert.match(arena, /isAdminTournamentManager=\{isFullAdminAccountName\(character\.name\)\}/);
-        assert.doesNotMatch(lobby, /Admin 1 or Admin 2 can start/);
+        assert.match(lobby, /<TournamentPanel\b/);
+        assert.doesNotMatch(arena + lobby, /isAdminTournamentManager|declareTournamentWinner|saveArenaTournament|finalizeArenaTournamentWinner|onDeclareTournamentWinner|arenaTournamentWinner/);
+        assert.match(src, /fullAdminOnlyKinds = new Set\(\[[^\]]*'arenaTournament', 'arenaTournamentWinner'/);
     });
 });

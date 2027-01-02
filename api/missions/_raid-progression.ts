@@ -60,7 +60,7 @@ function settlements(character: Record<string, unknown>): RaidProgressionSettlem
             if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
             const value = entry as Partial<RaidProgressionSettlement>;
             return value.version === 1 && typeof value.proofId === 'string';
-        }).slice(-127)
+        }).slice(-128)
         : [];
 }
 
@@ -288,7 +288,7 @@ export async function settleRaidProgression(params: {
                     ryo: Math.max(0, Number(character.ryo) || 0) + bonusRyo,
                     honorSeals: Math.max(0, Math.floor(Number(character.honorSeals) || 0)) + bonusSeals,
                 } : {}),
-                raidProgressionSettlements: [...existing, settlement],
+                raidProgressionSettlements: [...existing, settlement].slice(-128),
             },
             value: settlement,
             afterCommit: character.profession === 'vanguard'

@@ -23,7 +23,7 @@ import {
 import { unresolvedFreeDungeonMiss } from '../dungeon/_run.js';
 import { caravanPetDiscovery } from '../festival/_caravan-pet.js';
 import { loadTrackerTrail, saveTrackerTrail, trackerTrailCanFlush } from '../sector/_tracker-trail.js';
-import { coastWhistleCanFlush, flushCoastWhistleTrail, loadCoastWhistleTrail } from '../coast/_whistle.js';
+import { coastWhistleCanFlush, coastWhistleKey, loadCoastWhistleTrail, type CoastWhistleTrail } from '../coast/_whistle.js';
 import { isCoastSector } from '../../shared/world-maps.js';
 
 const ATTEMPT_RECEIPT_TTL_SECONDS = PET_ENCOUNTER_POINTER_TTL_SECONDS;
@@ -33,12 +33,12 @@ function cleanRequestId(value: unknown): string {
     return /^[A-Za-z0-9_-]{8,96}$/.test(id) ? id : '';
 }
 
-async function persistAuthority(playerName: string, receipt: PetAttemptReceipt): Promise<void> {
+async function persistAuthority(playerName: string, receipt: PetAttemptReceipt, trail?: CoastWhistleTrail | null): Promise<void> {
     // The player-scoped pointer is written first. If the process dies between
     // these writes, another device can still recover the exact hit OR miss and
     // help-forward the request/token rows instead of rerolling or spending a
     // second daily attempt.
-    await kv.set(petEncounterActiveKey(playerName), {
+    const pointer = {
         playerName,
         requestId: receipt.requestId,
         ...(receipt.battleRequired ? { battleRequired: true } : {}),
@@ -48,8 +48,22 @@ async function persistAuthority(playerName: string, receipt: PetAttemptReceipt):
         ...(receipt.token && receipt.pet ? { token: receipt.token, pet: receipt.pet } : {}),
         sector: receipt.sector,
         mintedAt: receipt.mintedAt,
-    }, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
-    await kv.set(petEncounterRequestKey(playerName, receipt.requestId), receipt, { ex: ATTEMPT_RECEIPT_TTL_SECONDS });
+    };
+    const key = petEncounterActiveKey(playerName);
+    const ex = PET_ENCOUNTER_POINTER_TTL_SECONDS;
+    const receiptKey = petEncounterRequestKey(playerName, receipt.requestId);
+    if (trail) {
+        // The den can only be marked found if this exact paid trail and its
+        // recoverable encounter become durable together.
+        if (!await kv.compareSetMany?.([
+            { op: 'cas', key, expected: null, value: pointer, ex },
+            { op: 'cas', key: receiptKey, expected: null, value: receipt, ex: ATTEMPT_RECEIPT_TTL_SECONDS },
+            { op: 'cas', key: coastWhistleKey(playerName), expected: trail, value: { ...trail, flushedAt: receipt.mintedAt }, ex },
+        ])) throw new Error('The den changed before this encounter could be saved.');
+    } else {
+        await kv.set(key, pointer, { ex });
+        await kv.set(receiptKey, receipt, { ex: ATTEMPT_RECEIPT_TTL_SECONDS });
+    }
     if (!receipt.token || !receipt.pet) return;
     const tokenKey = `pet-encounter:${playerName}:${receipt.token}`;
     const prior = await kv.get<Record<string, unknown>>(tokenKey);
@@ -138,6 +152,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     mintedAt: active.mintedAt,
                     ...(active.battleRequired ? { battleRequired: true } : {}),
                     ...(active.caravanRunId ? { caravanRunId: active.caravanRunId } : {}),
+                    ...(active.coastWhistleId ? { coastWhistleId: active.coastWhistleId } : {}),
                     ...(active.outcome === 'hit' && active.token && active.pet
                         ? { token: active.token, pet: active.pet }
                         : {}),
@@ -184,6 +199,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return responseFor(prior, true);
             }
 
+            if (whistleTrail && whistleTrail.expiresAt <= Date.now()) {
+                return { error: 'The trail has gone cold.', status: 409, reason: 'trail-cold' };
+            }
             const save = await kv.get<Record<string, unknown>>(`save:${playerName}`);
             const savedCharacter = save?.character as Record<string, unknown> | undefined;
             const pendingDungeonMiss = savedCharacter ? unresolvedFreeDungeonMiss(savedCharacter) : null;
@@ -217,7 +235,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // flushed trail that simply mints on the retry, never a minted pet
             // whose battle cannot prove where it came from.
             if (trackerTrail && !trackerTrail.flushedAt) await saveTrackerTrail(playerName, { ...trackerTrail, flushedAt: mintedAt }, mintedAt);
-            if (whistleTrail) await flushCoastWhistleTrail(playerName, whistleTrail, mintedAt);
+
             // Deterministic discovery in the isolated, in-memory Express QA
             // server only. The admin secret prevents ordinary test players from
             // selecting a hit; production always uses crypto randomness.
@@ -243,7 +261,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ...(pet ? { token: randomUUID().replace(/-/g, ''), pet } : {}),
                 ...(pet ? { battleRequired: true } : {}),
             };
-            await persistAuthority(playerName, receipt);
+            await persistAuthority(playerName, receipt, whistleTrail);
             return responseFor(receipt, false);
         }, { failClosed: true });
         if ('error' in outcome) return res.status(Math.floor(Number(outcome.status) || 500)).json({

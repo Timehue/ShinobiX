@@ -48,3 +48,134 @@ test(`clan campaign ${phase} is readable and exposes only available actions`,asy
     await page.screenshot({path:info.outputPath(`war-${phase}.png`),fullPage:true});
 });
 }
+
+
+test('Hall contribution releases a declined order and retries only the recorded payment after reload', async ({ page }) => {
+    const now = Date.now(), save = uiAuditSave();
+    const itemId = 'gather-field-herb', key = 'clan.project.pending:AuditNinja';
+    const clan = {
+        name: 'Shadow Cell', village: 'Stormveil Village', founderName: 'AuditNinja',
+        level: 25, xp: 300, createdAt: now - 864000000, treasury: { ryo: 0, warSupply: 0, provisions: 0, items: [] },
+        members: [{ name: 'auditninja', level: 85, village: 'Stormveil Village', month: new Date().toISOString().slice(0, 7) }],
+        roleOverrides: {}, joinRequests: [], notices: [], warHistory: [],
+    };
+    save.character = { ...save.character, clan: clan.name, clanFounder: true, inventory: [], itemStacks: [{ itemId, count: 5 }] };
+    const runtime = await installUiAuditRuntime(page, save);
+    await page.route('**/api/save/clan-shadowcell', route => route.fulfill({ json: clan }));
+    await page.route('**/api/clan/war/list', route => route.fulfill({ json: { wars: [] } }));
+    const orders: Record<string, unknown>[] = [];
+    let used = 0;
+    const goals = () => ({
+        clan: clan.name, weekKey: '2026-W42', resetsAt: now + 86400000, serverNow: now, contracts: [], assignments: {},
+        project: { progress: used, memberUsed: used, completed: false, completedProjects: 0, hallRestored: false },
+    });
+    await page.route('**/api/clan/program', route => {
+        if (route.request().method() === 'GET') return route.fulfill({ json: { view: goals() } });
+        const { action, ...order } = route.request().postDataJSON();
+        if (action !== 'fund') return route.fulfill({ status: 400 });
+        orders.push(order);
+        if (orders.length === 1) return route.fulfill({ status: 409, json: { contributionDeclined: true, error: 'Check the new allowance.' } });
+        if (orders.length === 2) {
+            used = order.count;
+            runtime.commitServerCharacter({ ...runtime.serverSave().character, itemStacks: [{ itemId, count: 5 - used }] }, runtime.currentVersion() + 1);
+        }
+        const contribution = orders.length === 2 ? orders[0] : order;
+        return route.fulfill({ json: { contribution, view: goals(), character: runtime.serverSave().character, _saveVersion: runtime.currentVersion() } });
+    });
+    const hall = page.locator('.clan-overview');
+    const pending = () => page.evaluate(k => localStorage.getItem(k), key);
+    async function ready() {
+        await expect(hall).toBeVisible();
+        const hint = page.locator('.screen-hint-dismiss');
+        if (await hint.isVisible()) await hint.click();
+    }
+    async function contribute(quantity: number) {
+        await hall.getByRole('combobox', { name: 'Material', exact: true }).selectOption(itemId);
+        await hall.getByRole('spinbutton', { name: 'Quantity', exact: true }).fill(String(quantity));
+        await hall.getByRole('button', { name: 'Contribute materials' }).click();
+        await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+    }
+    await page.goto('/#/clan', { waitUntil: 'domcontentloaded' });
+    await ready();
+    await expect(hall).toContainText('5 held');
+    await contribute(3);
+    await expect(hall.getByRole('alert')).toContainText('Check the new allowance');
+    expect(await pending()).toBeNull();
+    await contribute(2);
+    await expect(hall.getByRole('alert')).toContainText('unconfirmed');
+    expect(orders[1]).toEqual({ clan: clan.name, itemId, count: 2, weekKey: goals().weekKey, requestId: expect.any(String) });
+    expect(orders[1].requestId).not.toEqual(orders[0].requestId);
+    expect(JSON.parse((await pending())!)).toEqual(orders[1]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await ready();
+    // A page-exit autosave can still have the pre-payment version. If it
+    // raced the server, the stale write must leave the charged save untouched.
+    const retry = hall.getByRole('button', { name: 'Retry recorded contribution' });
+    await expect(retry).toBeEnabled();
+    const beforeRetry = runtime.saveConflictCount();
+    expect(runtime.serverSave().character?.itemStacks).toEqual(expect.arrayContaining([expect.objectContaining({ itemId, count: 3 })]));
+    await retry.click();
+    await expect(hall).toContainText('Your share 2 / 10');
+    await expect(hall).toContainText('3 held');
+    expect(orders).toHaveLength(3);
+    expect(orders[2]).toEqual(orders[1]);
+    expect(await pending()).toBeNull();
+    expect(runtime.saveConflictCount()).toBe(beforeRetry);
+    expect(runtime.serverSave().character?.itemStacks).toEqual(expect.arrayContaining([expect.objectContaining({ itemId, count: 3 })]));
+});
+
+
+test('the village directory preserves pending clan requests through failed reads and late refreshes', async ({ page }) => {
+    const now = Date.now(), save = uiAuditSave();
+    save.character = { ...save.character, clan: '', clanFounder: false };
+    await installUiAuditRuntime(page, save);
+    const village = 'Stormveil Village';
+    const clan = {
+        name: 'Cloud Pass', village, founderName: 'Dara', level: 7, xp: 50, createdAt: now - 86400000,
+        members: [{ name: 'Dara', village, level: 77 }], joinRequests: [],
+    };
+    const earlier = { name: 'Orchid Rise', village, members: [], joinRequests: [{ name: 'auditninja', requestedAt: now }] };
+    const neighbor = { name: 'Ari', village, requestedAt: now - 6000, level: 84 };
+    const posts: Record<string, unknown>[] = [];
+    await page.route('**/api/save/clan-cloudpass', route => {
+        if (route.request().method() === 'POST') {
+            posts.push(route.request().postDataJSON());
+            return route.fulfill({ json: { ok: true, persisted: true } });
+        }
+        return route.fulfill({ json: { ...clan, joinRequests: [neighbor] } });
+    });
+    let mode = 'normal', release!: () => void, began!: () => void;
+    const waiting = new Promise<void>(resolve => { began = resolve; });
+    const resume = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/clans/list', async route => {
+        if (mode === 'fail') return route.fulfill({ status: 503, json: { error: 'Try again.' } });
+        if (mode === 'stale') { began(); await resume; }
+        await route.fulfill({ json: [earlier, clan] });
+    });
+    await page.goto('/#/clan', { waitUntil: 'domcontentloaded' });
+    const panel = page.locator('.clan-browse-panel');
+    const card = panel.locator('.clan-request-card').filter({ hasText: clan.name });
+    const refresh = panel.getByRole('button', { name: 'Refresh' });
+    await expect(card).toBeVisible();
+    const hint = page.locator('.screen-hint-dismiss');
+    if (await hint.isVisible()) await hint.click();
+    await expect(panel.locator('.clan-request-card').filter({ hasText: earlier.name }).getByRole('button', { name: 'Request sent' })).toBeDisabled();
+    mode = 'fail';
+    await refresh.click();
+    await expect(panel.getByRole('alert')).toContainText('refresh');
+    await expect(card).toBeVisible();
+    await expect(panel).not.toContainText('No clans');
+    mode = 'stale';
+    await refresh.click();
+    await waiting;
+    try {
+        await card.getByRole('button', { name: 'Request join' }).click();
+        await expect(card.getByRole('button', { name: 'Request sent' })).toBeDisabled();
+        expect(posts).toEqual([{
+            _clanBase: { createdAt: clan.createdAt, joinRequests: [neighbor] },
+            joinRequests: [neighbor, expect.objectContaining({ name: 'AuditNinja', isFounder: false })],
+        }]);
+    } finally { release(); }
+    await expect(refresh).toBeEnabled();
+    await expect(card.getByRole('button', { name: 'Request sent' })).toBeDisabled();
+});

@@ -5,6 +5,7 @@ import "../styles/central-skin.css";
 type CentralDestinationHeaderProps = {
     art?: string;
     backLabel?: string;
+    backDisabled?: boolean;
     eyebrow: string;
     icon: ReactNode;
     onBack: () => void;
@@ -18,6 +19,7 @@ type CentralDestinationHeaderProps = {
 export function CentralDestinationHeader({
     art,
     backLabel = "Central",
+    backDisabled,
     eyebrow,
     icon,
     onBack,
@@ -33,7 +35,7 @@ export function CentralDestinationHeader({
 
     return (
         <header className={`central-destination-header${art ? " has-art" : ""}`} data-tone={tone} style={style}>
-            <button type="button" className="central-destination-back" onClick={onBack} aria-label={`Return to ${backLabel}`}>
+            <button type="button" className="central-destination-back" disabled={backDisabled} onClick={onBack} aria-label={`Return to ${backLabel}`}>
                 <span aria-hidden="true">←</span>
                 <span>{backLabel}</span>
             </button>

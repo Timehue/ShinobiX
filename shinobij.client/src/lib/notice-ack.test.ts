@@ -8,7 +8,7 @@ import {
     takeUnseenNotices,
     withholdNoticeAck,
 } from './notice-ack';
-import { applyOfflineNotices } from './offline-notices';
+import { applyOfflineNotices, buildOfflineNoticeDigest, presentOfflineNoticeDigest } from './offline-notices';
 
 beforeEach(() => resetNoticeAckState());
 
@@ -79,4 +79,41 @@ test('the digest itself dedupes a lost-response re-delivery', () => {
     assert.equal(applyOfflineNotices(inbox, (m) => shown.push(m)), 1);
     assert.equal(applyOfflineNotices(inbox, (m) => shown.push(m)), 0, 'the same report is not shown twice');
     assert.equal(shown.length, 1);
+});
+
+test('a replacement session never sends the previous heal or notices and can see a repeated id', () => {
+    const first = new AbortController(), second = new AbortController();
+    const pendingNotices = [{ id: 'same-spot', kind: 'merc-raid', by: 'Reed', sector: 12, at: 1 }];
+    heartbeatNoticeAckFields(first.signal);
+    noteHeartbeatDelivery({ pendingNotices, pendingHeal: { id: '1912411000000' } });
+    assert.equal(takeUnseenNotices(pendingNotices).length, 1);
+    assert.equal(takeUnseenNotices(pendingNotices).length, 0);
+    assert.deepEqual(heartbeatNoticeAckFields(first.signal).ackNotices, ['same-spot']);
+    first.abort();
+    assert.equal(heartbeatNoticeAckFields().ackHeal, undefined);
+    assert.deepEqual(heartbeatNoticeAckFields(second.signal).ackNotices, []);
+    assert.equal(takeUnseenNotices(pendingNotices).length, 1);
+    noteHeartbeatDelivery({ pendingNotices });
+    assert.deepEqual(heartbeatNoticeAckFields(second.signal).ackNotices, ['same-spot']);
+    second.abort();
+});
+
+test('a delayed report and its fallback stay with the player who received them', async () => {
+    const digest = buildOfflineNoticeDigest([{ kind: 'merc-raid', by: 'Elm', sector: 7, at: 1 }]);
+    const seen: string[] = [];
+    const first = new AbortController(), second = new AbortController();
+    heartbeatNoticeAckFields(first.signal);
+    const attempt = (fail: boolean) => presentOfflineNoticeDigest(digest, async () => {
+        if (fail) throw new Error('unavailable');
+        return { showOfflineNoticeDigest: () => { seen.push('report'); } };
+    }, () => { seen.push('fallback'); });
+    const loading = Promise.all([attempt(false), attempt(true)]);
+    first.abort();
+    heartbeatNoticeAckFields(second.signal);
+    await loading;
+    assert.deepEqual(seen, []);
+    await attempt(false);
+    await attempt(true);
+    assert.deepEqual(seen, ['report', 'fallback']);
+    second.abort();
 });

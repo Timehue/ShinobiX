@@ -9,6 +9,7 @@
 // .webp and component CSS into every consumer of this file, which is why nothing
 // downstream of it could be loaded under node:test.
 import { normalizeCharacter } from "./normalize-character";
+import { playerSlug } from "./utils";
 import { normalizeJutsu } from "./jutsu";
 import { sanitizeArmorAndGloveItem } from "./items";
 import type { Character } from "../types/character";
@@ -97,12 +98,19 @@ export function confirmRankedPvpContext(context: PvpRecoveryContext | null): Pvp
     return { mode: 'ranked' };
 }
 
-/** Restore the owning activity tab before the result view or shell navigates. */
-export function preparePvpResultReturn(target: Screen, context: PvpRecoveryContext | null, currentSector: number, account: string): void {
+/** Persist the destination before navigation, even if loading the Arena
+ * triggers a document reload. Return the spectator's name for the in-memory
+ * fallback when session storage is unavailable. */
+export function preparePvpResultReturn(target: Screen, context: PvpRecoveryContext | null, currentSector: number, account: string): string | null {
+    if (target === 'arenaDistrict' && context?.spectatingFromScreen === 'arenaDistrict') {
+        prepareArenaDistrictReturn(account, 'spectate');
+        return account;
+    }
     if (target === 'arenaDistrict' && context?.mode === 'ranked' && context.spectatingFromScreen == null && context.spectatingFromSector == null) {
         prepareArenaDistrictReturn(account, 'ranked');
     }
     markPvpSectorReturn(target, context, currentSector);
+    return null;
 }
 
 /*
@@ -191,14 +199,23 @@ export async function fetchPlayerCombatSave(name: string): Promise<PlayerCombatS
         // ?combatOnly=1 asks the server to strip mission progress, lifetime
         // counters, hollow gate state, etc. — none of which combat reads.
         // Shaves ~50–150KB per fetch (×2 fetches per challenge accept / raid).
-        const res = await fetch(`/api/save/${encodeURIComponent(name.toLowerCase())}?combatOnly=1`);
+        const slug = playerSlug(name);
+        if (!slug) return null;
+        const res = await fetch(`/api/save/${encodeURIComponent(name.toLowerCase())}?combatOnly=1`, {
+            signal: AbortSignal.timeout(20_000),
+        });
         if (!res.ok) return null;
-        const data = await res.json() as PlayerCombatSave;
+        const data = await res.json() as PlayerCombatSave & { ok?: boolean };
+        const fighter = data?.character;
+        // Normalization supplies level-one defaults. Only apply it to an identified fighter.
+        if (!fighter || data.ok === false || typeof fighter.name !== "string" || playerSlug(fighter.name) !== slug
+            || !Number.isSafeInteger(fighter.level) || fighter.level < 1) return null;
+        if (data._saveVersion !== undefined && (!Number.isSafeInteger(data._saveVersion) || data._saveVersion < 0)) return null;
         const saved = Array.isArray(data.savedBloodlines) ? data.savedBloodlines : [];
         const created = Array.isArray(data.creatorJutsus) ? data.creatorJutsus : [];
         const createdItems = Array.isArray(data.creatorItems) ? data.creatorItems : [];
         return {
-            character: data.character ? normalizeCharacter(data.character) : undefined,
+            character: normalizeCharacter(fighter),
             savedBloodlines: saved.map((bloodline) => ({
                 ...bloodline,
                 jutsus: (bloodline.jutsus ?? []).map(normalizeJutsu),
@@ -207,7 +224,7 @@ export async function fetchPlayerCombatSave(name: string): Promise<PlayerCombatS
             // rebalanceNonBloodlineJutsu must only run on initial creation, never on reads.
             creatorJutsus: created.map(normalizeJutsu),
             creatorItems: createdItems.map(sanitizeArmorAndGloveItem),
-            _saveVersion: typeof data._saveVersion === "number" ? data._saveVersion : undefined,
+            _saveVersion: data._saveVersion,
         };
     } catch {
         return null;

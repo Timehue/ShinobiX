@@ -11,7 +11,7 @@ import { isBoostEventActive } from '../../shared/boost-event.js';
 //   GET  /api/admin/boost-event                 → { event, active }
 //   POST /api/admin/boost-event
 //        { action: 'start', multiplier, targets, hours, title? } → { ok, event }
-//        { action: 'stop' }                                     → { ok, stopped }
+//        { action: 'stop', eventId? }                           → { ok, stopped }
 //
 // Full admin only: an event changes reward rates for every player.
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -44,7 +44,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({ ok: true, event: result.event });
         }
         if (action === 'stop') {
-            const { stopped } = await stopBoostEvent('admin');
+            // The current panel echoes the event it showed for confirmation.
+            // Older panels omitted this field entirely.
+            if (body.eventId !== undefined && (typeof body.eventId !== 'string' || !body.eventId.trim())) {
+                return res.status(400).json({ error: 'Invalid boost event id.' });
+            }
+            const { stopped, conflict } = await stopBoostEvent('admin', Date.now(), body.eventId);
+            if (conflict) return res.status(409).json({ error: 'The boost changed. Refresh before ending the new event.' });
             return res.status(200).json({ ok: true, stopped });
         }
         return res.status(400).json({ error: "action must be 'start' or 'stop'." });

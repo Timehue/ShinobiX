@@ -54,13 +54,14 @@ export function useSectorWanderers(
     cooldowns: Record<string, number> | null | undefined,
     moves: Record<string, number> | null | undefined,
 ): Wanderer[] {
-    const worldNight = useWorldNightIndex(); // re-rolls the cast at dusk and dawn
+    const worldNight = useWorldNightIndex();
+    const bucket = currentWandererDayBucket();
     return useMemo(
         () => sectorWandererCast(sector, cooldowns, moves),
-        // worldNight is read through serverNow(); listing it re-runs the roll
-        // when night falls or ends.
+        // The six-hour roster can rotate in broad daylight. Both time keys
+        // are read from the server clock inside sectorWandererCast.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [sector, cooldowns, moves, worldNight],
+        [sector, cooldowns, moves, worldNight, bucket],
     );
 }
 

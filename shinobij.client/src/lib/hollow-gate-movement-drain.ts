@@ -1,6 +1,7 @@
 import type { HollowGateShrineRun, HollowGateTile } from '../types/character';
 import type { HollowGateMoveEffect } from './hollow-gate-movement-projection';
 import { hollowGateStepInteraction, hollowGateSealedCombatOpts, sealHollowGateStep } from './hollow-gate-step-api';
+import { projectShrineResources } from './hollow-gate-step-resources';
 import { hollowGateRunScopeMatches } from './hollow-gate-run-scope';
 
 type Context = {
@@ -46,9 +47,11 @@ export async function drainHollowGateMovement(ctx: Context) {
         }
         ctx.acceptVersion(step._saveVersion, ctx.playerName);
         // Preserve inputs that are visually ahead of this accepted step.
-        patch(previous => ({ ...previous, torch: step.torch ?? previous.torch, threat: step.threat ?? previous.threat,
-            wardSteps: step.wardSteps ?? previous.wardSteps, ...(step.wanderers &&
-                (step.wanderers[0]?.patrolAt ?? 0) >= (previous.wanderers?.[0]?.patrolAt ?? 0) ? { wanderers: step.wanderers } : {}) }));
+        patch(previous => {
+            const updated = projectShrineResources(previous, step, 'step');
+            return step.wanderers && (step.wanderers[0]?.patrolAt ?? 0) >= (previous.wanderers?.[0]?.patrolAt ?? 0)
+                ? { ...updated, wanderers: step.wanderers } : updated;
+        });
         if (step.torchSputtered) ctx.log('The Torch of Reiki sputters out. Threat builds faster in the dark.');
         const interaction = hollowGateStepInteraction(ctx.currentRun()!, step, fx);
         if (interaction?.tile.kind === 'descend' && step.ambush) {

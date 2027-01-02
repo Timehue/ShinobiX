@@ -71,10 +71,15 @@ test("solo Story route choices are explicit, keyboard-visible encounter decision
 });
 
 test("Team Arena ready checks expire safely and transfer focus between timed states", () => {
-    assert.match(pvpPanel, /onExpire:\s*\(deadline: number\) => void/);
-    assert.match(pvpPanel, /onExpire\(deadline\)/);
-    assert.match(pvpPanel, /readyCheckExpired[\s\S]{0,180}?refreshing match status/);
-    assert.match(pvpPanel, /aria-pressed=\{Boolean\(me\?\.ready\)\}[\s\S]{0,100}?readyCheckExpired/);
+    assert.match(pvpPanel, /deadline - serverNow\(\)/);
+    assert.match(pvpPanel, /const expired = seconds <= 0;/);
+    assert.match(pvpPanel, /if \(expired\) onExpire\(\)/);
+    assert.match(pvpPanel, /handleReadyExpiry = useCallback\(\(\) => refreshRef\.current\(\)/);
+    assert.match(pvpPanel, /key=\{match\.matchId \+ ":" \+ match\.readyDeadlineAt\}/);
+    assert.match(pvpPanel, /onExpire=\{handleReadyExpiry\}/);
+    assert.match(pvpPanel, /expired\s*\? "Ready check expired · refreshing match status"/);
+    assert.match(pvpPanel, /aria-pressed=\{Boolean\(me\?\.ready\)\}\s*disabled=\{!me \|\| Boolean\(busy\) \|\| expired\}/);
+    assert.match(pvpPanel, /if \(!readyTimeLeft\(deadline\)\) \{ setSeconds\(0\); return; \}\s*onReady\(!me\.ready\)/);
     assert.match(pvpPanel, /panelRef\.current\?\.contains\(document\.activeElement\)/);
     assert.match(pvpPanel, /requestAnimationFrame\(\(\) => target\.focus/);
     assert.match(pvpPanel, /role="group" aria-label=\{myTeam === teamId \? "Your Team" : "Rival Team"\}/);

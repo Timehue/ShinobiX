@@ -11,6 +11,8 @@ import { strongholdLocation, touchStrongholdPresence, leaveStrongholdPresence, s
 import { campaignWarPlayable, mutateCampaignWar, awardCampaignBattle, type CampaignWarRow } from './_village-war-campaign.js';
 import { reserveCampaignOperation, WAR_OPERATIONS, type CampaignFieldMission, type CampaignFieldMissionView } from '../shared/village-war-campaign.js';
 import { scanKvValues } from './_storage-scan.js';
+import { NPC_VILLAGE } from '../shared/npc-village.js';
+import { isNpcAccount } from '../shared/npc-village-roster.js';
 
 type Hold = { player: string; since: number; seenAt: number; sector: number; tile?: number; epoch: number; movement: number; connectedAt: number; pickup: boolean };
 const holds = new Map<string, Hold>();
@@ -35,6 +37,13 @@ function holdValid(player: string, hold: Hold, now: number): boolean {
         && p.connectedAt === hold.connectedAt && now - hold.seenAt <= HOLD_LEASE_MS
         && !strongholdLocation(player, p.sector, now);
 }
+/** A guard patrol, a separate order and a spy can all visit the same sector.
+ * Only the visit opened for this order belongs to it. */
+export function inEspionageStronghold(player: string, mission: CampaignFieldMission, now = Date.now()): boolean {
+    if (mission.kind !== 'espionage') return false;
+    const visit = strongholdLocation(player, mission.sectors[0], now);
+    return !!visit?.visitId && visit.visitId === mission.id && !visit.room;
+}
 export function projectFieldMission(war: CampaignWarRow, player: string, now = Date.now(), selected?: CampaignFieldMission): CampaignFieldMissionView | null {
     const mission = selected ?? fieldMissionFor(war, player);
     if (!mission) return null;
@@ -43,8 +52,7 @@ export function projectFieldMission(war: CampaignWarRow, player: string, now = D
         ...(war.campaign?.receipts[`field:${mission.id}`] ? { earnedPoints: war.campaign.receipts[`field:${mission.id}`].points,
             earnedIntel: war.campaign.receipts[`field:${mission.id}`].intel ?? 0 } : {}),
         holdRequired: mission.kind === 'supply' && !mission.pickedUp ? 10 : mission.kind === 'espionage' ? 0 : 20,
-        insideStronghold: mission.kind === 'espionage' && !!strongholdLocation(player, mission.sectors[0], now)
-            && !strongholdLocation(player, mission.sectors[0], now)?.room, serverNow: now };
+        insideStronghold: inEspionageStronghold(player, mission, now), serverNow: now };
 }
 async function owned(village: string): Promise<number[]> {
     // Ownership reads fail closed. Unseeded rows are not a licence to farm land.
@@ -98,14 +106,14 @@ export async function fieldOperationAction(warId: string, generation: number, pl
             if (!mission) fail('Accept a field order from Town Hall first.');
             if (action === 'operation-leave') {
                 if (onlineStore.get(player)?.inBattle) fail('Finish your battle before leaving the stronghold.');
-                if (mission.kind === 'espionage' && strongholdLocation(player, mission.sectors[0]) && !strongholdLocation(player, mission.sectors[0])?.room) leaveStrongholdPresence(player);
+                if (inEspionageStronghold(player, mission, now)) leaveStrongholdPresence(player);
                 return { row: war, value: { mission: projectFieldMission(war, player, now, mission) } };
             }
             if (mission.status !== 'active') return { row: war, value: { mission: projectFieldMission(war, player, now, mission) } };
             if (mission.battleRunId && !war.campaign!.admissions[mission.battleRunId]?.finished) fail('Finish your stronghold battle before changing this order.');
             if (action === 'operation-abandon' || !campaignWarPlayable(war, now)) {
                 mission.status = 'abandoned'; mission.finishedAt = now; war.campaign!.admissions[mission.id].finished = true; holds.delete(mission.id);
-                if (mission.kind === 'espionage' && strongholdLocation(player, mission.sectors[0])) leaveStrongholdPresence(player);
+                if (inEspionageStronghold(player, mission, now)) leaveStrongholdPresence(player);
             } else {
                 const p = onlineStore.get(player, now);
                 if (!p || p.locationUnverified || p.inBattle || (p.travelingUntil ?? 0) > now) {
@@ -113,10 +121,9 @@ export async function fieldOperationAction(warId: string, generation: number, pl
                     if (action === 'operation-enter') fail('Arrive at your assigned enemy stronghold before entering.');
                 } else if (mission.kind === 'espionage') {
                     const sector = mission.sectors[0];
-                    if (action === 'operation-leave') leaveStrongholdPresence(player);
-                    else if (p.sector === sector && await getSectorOwnerVillage(sector) === mission.enemy) {
-                        if (action === 'operation-enter') touchStrongholdPresence(player, sector, 0, now, undefined, undefined, mission.id);
-                        else if (strongholdLocation(player, sector) && !strongholdLocation(player, sector)?.room) touchStrongholdPresence(player, sector, 0, now, undefined, undefined, mission.id);
+                    if (p.sector === sector && await getSectorOwnerVillage(sector) === mission.enemy) {
+                        if (action === 'operation-enter' || inEspionageStronghold(player, mission, now))
+                            touchStrongholdPresence(player, sector, 0, now, undefined, undefined, mission.id);
                     } else if (action === 'operation-enter') fail('Travel to the assigned enemy-controlled sector first.');
                 } else {
                     const pickup = mission.kind === 'supply' && !mission.pickedUp;
@@ -160,6 +167,7 @@ export async function fieldOperationAction(warId: string, generation: number, pl
  * cannot be taken (allowance spent, too few sectors, the war is over).
  */
 export async function startNpcFieldOperation(warId: string, generation: number, npc: string, village: string, kind: (typeof WAR_OPERATIONS)[number], now = Date.now()): Promise<CampaignFieldMission | null> {
+    if (village !== NPC_VILLAGE || !isNpcAccount(npc)) return null;
     return mutateCampaignWar<CampaignFieldMission | null>(warId, async war => {
         if (war.declarationGeneration !== generation || !war.villages.includes(village) || !campaignWarPlayable(war, now)) return { row: war, value: null };
         const current = fieldMissionFor(war, npc);
@@ -183,10 +191,17 @@ export async function startNpcFieldOperation(warId: string, generation: number, 
 }
 /** Ends an NPC's field order: `succeeded` awards it exactly as a player's completion; otherwise it fails. Returns the points scored. */
 export async function finishNpcFieldOperation(warId: string, generation: number, npc: string, missionId: string, succeeded: boolean, now = Date.now()): Promise<number> {
+    // The admission's npc flag describes the opposition, including on player
+    // field orders. Verify the actual fighter before settling or replaying.
+    if (!isNpcAccount(npc)) return 0;
     return mutateCampaignWar<number>(warId, async war => {
         const admission = war.campaign!.admissions[missionId];
         const mission = admission?.field;
-        if (war.declarationGeneration !== generation || !mission || admission.player !== npc || mission.status !== 'active') {
+        if (war.declarationGeneration !== generation || !mission || mission.id !== missionId
+            || admission.player !== npc || mission.village !== NPC_VILLAGE || !war.villages.includes(mission.village)) {
+            return { row: war, value: 0 };
+        }
+        if (mission.status !== 'active') {
             return { row: war, value: war.campaign!.receipts[`field:${missionId}`]?.points ?? 0 };
         }
         if (!succeeded || !campaignWarPlayable(war, now)) {
@@ -246,7 +261,7 @@ export async function sealEspionageBattleEvidence(player: string, enemyVillage: 
         if (!war || !campaignWarPlayable(war)) continue;
         const m = fieldMissionFor(war, player);
         if (m?.kind === 'espionage' && m.status === 'active' && !m.battleRunId && m.enemy === enemyVillage && m.sectors[0] === p.sector
-            && await getSectorOwnerVillage(p.sector) === enemyVillage)
+            && await getSectorOwnerVillage(p.sector) === enemyVillage && inEspionageStronghold(player, m))
             return { warId: war.id, generation: war.declarationGeneration!, missionId: m.id, player, village: m.village, sector: p.sector };
     }
     return null;

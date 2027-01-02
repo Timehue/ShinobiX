@@ -3,11 +3,12 @@ import { isNpcAccount, npcCanonicalSlug } from '../../shared/npc-village-roster.
 import { withKvLock } from "../_lock.js";
 import { bumpLegacyStats, legacyEnabled } from "../_legacy-track.js";
 import type { ChronicleActionIntent, ChronicleMatch, ChronicleSideKey } from "../../shared/chronicle-duel.js";
+import { CARD_DUEL_PARTICIPATION } from "../../shared/card-chronicle-points.js";
 
-export const FREEPLAY_LEGACY_MIN_DURATION_MS = 45_000;
-export const FREEPLAY_LEGACY_MIN_ACTIONS_PER_SIDE = 3;
+export const FREEPLAY_LEGACY_MIN_DURATION_MS = CARD_DUEL_PARTICIPATION.minSeconds * 1000;
+export const FREEPLAY_LEGACY_MIN_ACTIONS_PER_SIDE = CARD_DUEL_PARTICIPATION.minActionsPerSide;
 /** The duel must reach this turn number to count. */
-export const FREEPLAY_LEGACY_MIN_TURN = 3;
+export const FREEPLAY_LEGACY_MIN_TURN = CARD_DUEL_PARTICIPATION.minTurn;
 const PAIR_HISTORY_TTL_SEC = 7 * 24 * 60 * 60;
 const PAIR_HISTORY_CAP = 16;
 

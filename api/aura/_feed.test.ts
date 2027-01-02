@@ -16,6 +16,31 @@ describe('Aura Sphere feed authority', () => {
         assert.deepEqual(out.character.redeemedAuraFeeds, ['feed_action_001']);
     });
 
+    it('keeps an interrupted feed paid through all 299 upgrades, including a retry from another device', () => {
+        const id = (level: number) => 'aura-step-' + level;
+        let character: Record<string, unknown> = { ...base, auraDust: 200_000 };
+        let remaining = 200_000;
+        for (let level = 1; level < 300; level++) {
+            const result = feedAuraSphere(character, id(level));
+            assert.equal(result.ok, true);
+            if (!result.ok) return;
+            assert.equal(result.alreadyApplied, false);
+            remaining -= auraSphereDustNeeded(level);
+            character = result.character;
+            assert.equal(character.auraSphereLevel, level + 1);
+            assert.equal(character.auraDust, remaining);
+            if (level === 129 || level === 299) {
+                const retry = feedAuraSphere(character, id(1));
+                assert.equal(retry.ok, true);
+                if (!retry.ok) return;
+                assert.equal(retry.alreadyApplied, true, 'first feed replay after ' + level + ' upgrades');
+                assert.equal(retry.cost, 0);
+                assert.equal(retry.character, character);
+            }
+        }
+        assert.equal(feedAuraSphere(character, id(300)).ok, false);
+    });
+
     it('is replay-safe and enforces ownership, funds, and the level cap', () => {
         const once = feedAuraSphere(base, 'feed_action_002');
         assert.equal(once.ok, true);

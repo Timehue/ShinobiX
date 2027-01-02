@@ -325,6 +325,24 @@ describe('the WR debit happens once; a retried click replays', { concurrency: fa
         assert.equal((await hire(D_ELDERS[0], DEFENDER, { context: 'village' }, 'merc-oni', requestId)).statusCode, 409);
     });
 
+    it('the final hire confirmation survives removal of a war and stays with its hiring player', async () => {
+        await seedVillageWar(2);
+        const hireId = 'late-list-order-100001';
+        const paid = await hire(D_KAGE, DEFENDER, { context: 'village' }, 'merc-ronin', hireId);
+        assert.equal(paid.statusCode, 200);
+        const list = async (who: string) => {
+            const reply = await post(who, { action: 'list', village: DEFENDER });
+            assert.equal(reply.statusCode, 200);
+            return reply.body?.closedHires;
+        };
+        assert.deepEqual(await list(D_KAGE), []);
+        await kv.del(`world:war:${WAR_ID}`);
+        assert.deepEqual(await list(D_KAGE), [{ hireId: 'mh_' + hireId, tierId: 'merc-ronin', context: paid.body?.context }]);
+        assert.deepEqual(await list(D_ELDERS[0]), []);
+        assert.deepEqual(await list(D_VILLAGER), []);
+        assert.equal((await record(DEFENDER)).warResources, 2_000 - 60);
+    });
+
     it('a retry still replays after the war has ended', async () => {
         await seedVillageWar(2);
         const requestId = 'late-retry-click-000001';
@@ -351,6 +369,35 @@ describe('the WR debit happens once; a retried click replays', { concurrency: fa
 });
 
 describe('list: the effective price, the wars to hire for, the allowance left', { concurrency: false }, () => {
+    it('refuses a changed war or price before the first debit, but always honours a paid receipt', async () => {
+        await seedVillageWar(2);
+        await kv.set('world:territory:1', { sector: 1, ownerVillage: DEFENDER });
+        const list = await post(D_KAGE, { action: 'list', village: DEFENDER });
+        const [war] = list.body?.contexts as Json[];
+        const tier = (war.tiers as Json[]).find(t => t.id === 'merc-ronin')!;
+        const quote = { key: war.key, cost: tier.cost, treasuryRyo: tier.treasuryRyo };
+        const before = await record(DEFENDER);
+        for (const stale of [{ ...quote, key: 'village:previous' }, { ...quote, cost: 0 },
+            { ...quote, treasuryRyo: 0 }, { key: quote.key }, null]) {
+            const refused = await hire(D_KAGE, DEFENDER, { context: 'village', quote: stale });
+            assert.equal(refused.statusCode, 409);
+            assert.match(String(refused.body?.error), /refresh/i);
+        }
+        assert.deepEqual(await record(DEFENDER), before);
+        const after = await post(D_KAGE, { action: 'list', village: DEFENDER });
+        assert.equal(after.body?.treasuryRyo, list.body?.treasuryRyo);
+
+        const requestId = newRequestId();
+        const first = await hire(D_KAGE, DEFENDER, { context: 'village', quote }, 'merc-ronin', requestId);
+        assert.equal(first.statusCode, 200);
+        const replay = await hire(D_KAGE, DEFENDER, { context: 'village', quote: { ...quote, cost: 0 } }, 'merc-ronin', requestId);
+        assert.equal(replay.body?.replayed, true);
+        assert.equal(replay.body?.hireId, first.body?.hireId);
+        const final = await post(D_KAGE, { action: 'list', village: DEFENDER });
+        assert.equal(final.body?.treasuryRyo, Number(list.body?.treasuryRyo) - Number(quote.treasuryRyo));
+        assert.equal(final.body?.warResources, before.warResources - Number(quote.cost));
+    });
+
     it('quotes the comeback-discounted cost the server then charges', async () => {
         await seedVillageWar(2);
         const contest = await seedContest();

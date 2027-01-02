@@ -412,3 +412,121 @@ test('Small phones, landscape, reduced motion and a missing surface have an acce
         await expect(page.locator('.cr-next')).toHaveAccessibleName('View Roll Keeper');
     }
 });
+
+test('Retrying a failed Coast gate and a different player’s party keeps the selected Infamy', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(url + 'stage=gate&wrongParty&gateUnavailable', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('status')).toContainText('The keeper is busy.');
+    await page.getByRole('button', { name: 'Retry expedition', exact: true }).click();
+    const room = page.locator('.coast-room-duty');
+    await expect(room.getByRole('alert')).toContainText('party and invitations');
+    const extra = page.getByRole('checkbox', { name: /Reinforcements/ });
+    await extra.check();
+    await room.getByRole('button', { name: 'Retry party check', exact: true }).click();
+    await expect(room.getByRole('button', { name: 'Form a party', exact: true })).toBeEnabled();
+    await expect(room).toContainText('uses one daily run');
+    await expect(extra).toBeChecked();
+    await expect(page.locator('.cr-sail')).toContainText('1 run left today');
+    await expect(page.getByRole('button', { name: 'Set out alone', exact: true })).toBeEnabled();
+    expect(await page.locator('body').getAttribute('data-command')).toBeNull();
+    expect(await page.locator('.coast-site-sheet').evaluate(s => s.scrollWidth - s.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('A failed party check cannot hide the Coast entry level or enable an early departure', async ({ page }) => {
+    await page.goto(url + 'stage=gate&run=horned-rim-climb&wrongParty&underLevel', { waitUntil: 'domcontentloaded' });
+    const depart = page.getByRole('button', { name: 'Set out alone', exact: true });
+    const room = page.locator('.coast-room-duty');
+    await expect(room.getByRole('alert')).toBeVisible();
+    await expect(page.locator('.cr-sail')).toContainText('Reach level 90 to enter.');
+    await expect(depart).toBeDisabled();
+    await room.getByRole('button', { name: 'Retry party check' }).click();
+    await expect(room.getByRole('button', { name: 'Form a party' })).toBeVisible();
+    await expect(depart).toBeDisabled();
+});
+
+test('A player waiting at the gate sees a new invitation without reopening or losing Infamy', async ({ page }) => {
+    await page.goto(url + 'stage=gate', { waitUntil: 'domcontentloaded' });
+    const room = page.locator('.coast-room-duty');
+    await expect(room).toContainText('Invitations from other players appear here');
+    const extra = page.getByRole('checkbox', { name: /Reinforcements/ });
+    await extra.check();
+    await page.evaluate(() => { document.body.dataset.invited = 'true'; });
+    await expect(room).toContainText('Tama invites you', { timeout: 15_000 });
+    await expect(room.getByRole('button', { name: 'Join', exact: true })).toBeEnabled();
+    await expect(extra).toBeChecked();
+    await expect(page.locator('body')).toHaveAttribute('data-run-reads', '1');
+});
+
+test('A rejected ground texture leaves a walkable floor and the next floor can paint normally', async ({ page }) => {
+    await page.addInitScript(() => {
+        const original = CanvasRenderingContext2D.prototype.createPattern;
+        CanvasRenderingContext2D.prototype.createPattern = function (image, repetition) {
+            if (this.canvas instanceof HTMLCanvasElement && this.canvas.classList.contains('cr-ground')
+                && !document.body.dataset.allowPatterns) {
+                throw new DOMException('Surface unavailable', 'InvalidStateError');
+            }
+            return original.call(this, image, repetition);
+        };
+    });
+    await load(page, 'scout&run=black-covenant', true);
+    const ground = page.locator('.cr-ground');
+    expect(await ground.evaluate((canvas: HTMLCanvasElement) => {
+        const ctx = canvas.getContext('2d')!;
+        return ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3];
+    })).toBeGreaterThan(0);
+    await page.evaluate(() => { document.body.dataset.allowPatterns = '1'; });
+    await page.locator('.cr-next').click();
+    await expect(page.locator('.cr-field')).toHaveAttribute('data-act', '2', { timeout: 12_000 });
+    await expect(ground).toHaveAttribute('data-paint', 'ready');
+    expect(await page.locator('body').getAttribute('data-command')).toBeNull();
+});
+
+test('A Coast victory waits for confirmation and keeps one receipt across checks and retries', async ({ page }) => {
+    const { buildTowerEncounter } = await import('../../api/towers/_encounter');
+    const { getFloor } = await import('../../api/towers/_floor-catalog');
+    const character = { name: 'journey', level: 100, village: 'Ashen Leaf Village', specialty: 'Genjutsu',
+        hp: 6_301, maxHp: 10_000, chakra: 500, maxChakra: 500, stamina: 500, maxStamina: 500,
+        stats: { strength: 1000, speed: 1000, intelligence: 1000, willpower: 1000,
+            taijutsuOffense: 1000, taijutsuDefense: 1000, ninjutsuOffense: 1000, ninjutsuDefense: 1000,
+            genjutsuOffense: 1000, genjutsuDefense: 1000, bukijutsuOffense: 1000, bukijutsuDefense: 1000 },
+        jutsu: [], jutsuMastery: [], equipment: {}, inventory: [], pets: [] };
+    const session = buildTowerEncounter({ floor: getFloor(1)!, runId: 'coast-courier', seed: 7, partySize: 1, now: 1,
+        squad: [{ id: 'journey', name: 'Journey', ownerSlug: 'journey', ai: false, character }] });
+    session.status = 'done';
+    session.winner = 'squad';
+    session.objectiveState.completed = true;
+    for (const actor of session.actors) if (actor.side !== 'squad') actor.hp = 0;
+    await page.addInitScript(seed => { Object.assign(window, { coastBattle: seed }); }, { session, character });
+    const checks: string[] = [];
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/coast/expedition', async route => {
+        const body = route.request().postDataJSON();
+        expect(body.action).toBe('settle');
+        expect(body.fightId).toBe(session.runId);
+        checks.push(body.requestId);
+        if (checks.length === 1) await waiting;
+        await route.fulfill({ json: { outcome: checks.length < 3 ? 'pending' : 'won' } });
+    });
+    await page.goto(url + 'stage=act1', { waitUntil: 'domcontentloaded' });
+    const resume = page.getByRole('button', { name: 'Back to the fight', exact: true });
+    await resume.click();
+    const result = page.locator('.battle-ended-card');
+    const back = result.getByRole('button', { name: 'Return to the expedition' });
+    try {
+        await expect(result).toContainText('Saving the fight result');
+        await expect(result).not.toContainText('Spoils are counted');
+        await expect(back).toBeDisabled();
+    } finally { release(); }
+    await expect(result).toContainText('unconfirmed');
+    await result.getByRole('button', { name: 'Check expedition' }).click();
+    await resume.click();
+    await result.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(result).toContainText('Your Spoils are counted.');
+    await back.click();
+    await expect(result).toHaveCount(0);
+    await expect(page.locator('.cr-status')).toContainText('Spoils 85');
+    expect(checks).toHaveLength(3);
+    expect(checks[0]).toBeTruthy();
+    expect(new Set(checks).size).toBe(1);
+});

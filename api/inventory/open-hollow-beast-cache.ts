@@ -9,7 +9,7 @@ import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import { gearRoll } from '../_gear-drops.js';
 import { HOLLOW_BEAST_CACHE_ID } from '../../shared/world-boss-cache.js';
-import { grantItemIds } from '../../shared/stacked-materials.js';
+import { creditItemStack, grantItemIds, itemStackRoom, spendStoredItems } from '../../shared/stacked-materials.js';
 import { WILDCARD_DUNGEON_KEY_ID, dungeonElementForRoll, elementalDungeonKeyId } from '../../shared/elemental-dungeons.js';
 
 const CACHE_RYO = 1_500;
@@ -28,25 +28,6 @@ type CacheRewards = { ryo: number; boneCharms: number; materialId: string; dunge
 
 function openReceiptId(requestId: string): string {
     return `hbc_${createHash('sha256').update(requestId).digest('hex').slice(0, 32)}`;
-}
-
-function removeOneCache(character: Record<string, unknown>): { itemStacks: Array<Record<string, unknown>>; inventory: string[] } | null {
-    if (character.itemStacks !== undefined && !Array.isArray(character.itemStacks)) return null;
-    if (character.inventory !== undefined && !Array.isArray(character.inventory)) return null;
-    const itemStacks = [...((character.itemStacks as Array<Record<string, unknown>> | undefined) ?? [])];
-    const stackIndex = itemStacks.findIndex(stack => stack?.itemId === HOLLOW_BEAST_CACHE_ID);
-    if (stackIndex >= 0) {
-        const count = Math.floor(Number(itemStacks[stackIndex]?.count) || 0);
-        if (count < 1) return null;
-        if (count === 1) itemStacks.splice(stackIndex, 1);
-        else itemStacks[stackIndex] = { ...itemStacks[stackIndex], count: count - 1 };
-        return { itemStacks, inventory: [...((character.inventory as string[] | undefined) ?? [])] };
-    }
-    const inventory = [...((character.inventory as string[] | undefined) ?? [])];
-    const index = inventory.indexOf(HOLLOW_BEAST_CACHE_ID);
-    if (index < 0) return null;
-    inventory.splice(index, 1);
-    return { itemStacks, inventory };
 }
 
 /**
@@ -96,22 +77,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             if (inspected.status !== 'fresh') return { ok: false, status: 409, error: 'This cache request is not safe to replay.' };
             const rewards = cacheRewards(rollSeed);
-            const removed = removeOneCache(character);
+            const removed = spendStoredItems(character, HOLLOW_BEAST_CACHE_ID);
             if (!removed) return { ok: false, status: 400, error: 'You do not have a Hollow Beast Cache to open.' };
             const ryo = Math.max(0, Math.floor(Number(character.ryo) || 0));
             const boneCharms = Math.max(0, Math.floor(Number(character.boneCharms) || 0));
             if (!Number.isSafeInteger(ryo + rewards.ryo) || !Number.isSafeInteger(boneCharms + rewards.boneCharms)) {
                 return { ok: false, status: 409, error: 'A reward balance is too large to update safely.' };
             }
-            const itemStacks = [...removed.itemStacks];
+            let itemStacks = removed.itemStacks;
             if (rewards.dungeonKey) {
                 const keyId = rewards.dungeonKeyId ?? WILDCARD_DUNGEON_KEY_ID;
-                const keyIndex = itemStacks.findIndex(stack => stack?.itemId === keyId);
-                if (keyIndex >= 0) {
-                    const count = Math.floor(Number(itemStacks[keyIndex]?.count) || 0);
-                    if (count >= 9_999) return { ok: false, status: 409, error: 'Your Dungeon Key stack is full.' };
-                    itemStacks[keyIndex] = { ...itemStacks[keyIndex], count: count + 1 };
-                } else itemStacks.push({ itemId: keyId, count: 1 });
+                if (itemStackRoom(itemStacks, keyId) < 1) {
+                    return { ok: false, status: 409, error: 'Your Dungeon Key stack is full.' };
+                }
+                itemStacks = creditItemStack(itemStacks, keyId, 1);
             }
             // The rolled material joins its itemStacks entry (owner ruling A12).
             const stores = grantItemIds({ inventory: removed.inventory, itemStacks }, [rewards.materialId]);

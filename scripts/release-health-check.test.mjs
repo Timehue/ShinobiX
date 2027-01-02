@@ -29,7 +29,9 @@ async function probe({ shallow = {}, deep = {}, status = 200, env = {}, hang = f
             cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
             env: { ...process.env, HEALTH_DEEP_TOKEN: token, EXPECTED_COMMIT: commit,
                 EXPECTED_SAVE_STORE: 'base-store', REQUIRE_KNOWN_COMMIT: '1', REQUIRE_EXPECTED_COMMIT: '1',
-                REQUIRE_FRESH_BACKUP: '1', HEALTH_REQUEST_TIMEOUT_MS: '1000', ...env },
+                // The unresponsive case supplies its own short deadline. Allow the
+            // other local probes to reach the specific check being asserted.
+            REQUIRE_FRESH_BACKUP: '1', HEALTH_REQUEST_TIMEOUT_MS: process.platform === 'win32' ? '10000' : '1000', ...env },
         });
         child.stdout.on('data', data => { output += data; });
         child.stderr.on('data', data => { output += data; });

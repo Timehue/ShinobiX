@@ -45,6 +45,8 @@ export type SealedFightPresence = {
     storyFightOpen: boolean;
     /** Either host has a sealed fight engaged: accepted, starting, or on screen. */
     sealedFightOpen: boolean;
+    /** A recovery request is holding back an open scene, with no battle covering it. */
+    checkingForBattle: boolean;
     /** `sealedFightOpen` read synchronously, before the state commit lands. */
     engagedRef: { readonly current: boolean };
     /** A fight was accepted or is on screen. The recovery probe alone never sets it. */
@@ -57,7 +59,8 @@ export type SealedFightPresence = {
 /** `accountLoaded`: a character is in state (the AI host's recovery claim covers it). */
 export function useSealedFightPresence(accountLoaded = false): SealedFightPresence {
     const [storyFightOpen, setStoryOpen] = useState(false);
-    const [aiFightOpen, setAiOpen] = useState(false);
+    const [aiPhase, setAiPhase] = useState<"closed" | "checking" | "open">("closed");
+    const aiFightOpen = aiPhase !== "closed";
     const [aiHostReported, setAiHostReported] = useState(false);
     const sidesRef = useRef({ story: false, ai: false, aiProbeOnly: false, aiReported: false, account: false });
     const engagedRef = useRef(false);
@@ -69,18 +72,20 @@ export function useSealedFightPresence(accountLoaded = false): SealedFightPresen
     }, []);
     // A layout effect still runs before App's passive trigger effects in the same commit.
     useLayoutEffect(() => { sidesRef.current.account = accountLoaded; recompute(); }, [accountLoaded, recompute]);
-    const announce = useCallback((side: "story" | "ai", open: boolean, commit: (open: boolean) => void, probeOnly = false) => {
+    const announce = useCallback((side: "story" | "ai", open: boolean, probeOnly = false) => {
         sidesRef.current[side] = open;
         if (side === "ai") sidesRef.current.aiProbeOnly = open && probeOnly;
         if (side === "ai" && !sidesRef.current.aiReported) { sidesRef.current.aiReported = true; setAiHostReported(true); }
         recompute();
-        commit(open);
+        if (side === "story") setStoryOpen(open);
+        else setAiPhase(!open ? "closed" : probeOnly ? "checking" : "open");
     }, [recompute]);
-    const setStoryFightOpen = useCallback((open: boolean) => announce("story", open, setStoryOpen), [announce]);
-    const setAiFightOpen = useCallback((open: boolean, probeOnly?: boolean) => announce("ai", open, setAiOpen, probeOnly), [announce]);
+    const setStoryFightOpen = useCallback((open: boolean) => announce("story", open), [announce]);
+    const setAiFightOpen = useCallback((open: boolean, probeOnly?: boolean) => announce("ai", open, probeOnly), [announce]);
     return {
         storyFightOpen,
         sealedFightOpen: storyFightOpen || aiFightOpen || (accountLoaded && !aiHostReported),
+        checkingForBattle: !storyFightOpen && aiPhase === "checking",
         engagedRef,
         lockedRef,
         setStoryFightOpen,

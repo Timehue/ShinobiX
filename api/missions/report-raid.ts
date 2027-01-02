@@ -130,7 +130,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // with the empty acknowledgement that lets the client's outbox retire it.
             if (session.npcDuel?.version === 1) {
                 return res.status(200).json({
-                    ok: true, reason: 'npc-duel-not-raid', fetchMissionsCredited: [], missionsCompleted: [],
+                    ok: true, battleId, reason: 'npc-duel-not-raid', fetchMissionsCredited: [], missionsCompleted: [],
                     territoryDamage: 0, sector: Number(session.rewardSector) || null,
                 });
             }
@@ -162,6 +162,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (battleId && sector === 99) {
             return res.status(200).json({
                 ok: true,
+                battleId,
                 reason: 'non-field-raid-sector',
                 fetchMissionsCredited: [],
                 missionsCompleted: [],
@@ -186,6 +187,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({
                 ok: true,
                 vanguard: progression.character.profession === 'vanguard',
+                ...(battleId ? { battleId } : {}),
                 reason: 'daily-raid-cap',
                 alreadyReported: progression.replayed,
                 xpAwarded: 0,
@@ -207,6 +209,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 progression._saveVersion,
                 progression.replayed,
             ),
+            ...(battleId ? { battleId } : {}),
             // What the raid added to the clan objective, for the reward line.
             ...(progression.clanObjectiveCredit ? { clanObjectiveCredit: progression.clanObjectiveCredit } : {}),
         });

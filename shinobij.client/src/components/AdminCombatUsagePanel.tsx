@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isUsageCounts, type UsageCounts as Counts } from "../../../shared/combat-usage-counts";
+import { useAdminView } from "../lib/use-admin-view";
 import { starterJutsus } from "../data/jutsu";
 import { LEGACY_JUTSU_BY_ID } from "../data/legacy-jutsu";
 import { starterItems } from "../data/starter-items";
@@ -10,7 +12,6 @@ import { eventItems } from "../data/event-items";
 
 type Mode = "ranked" | "pvp" | "pve" | "tower" | "clan-boss";
 type Kind = "jutsu" | "bloodline" | "weapon" | "ai";
-type Counts = { equipped: number; used: number; win: number; loss: number; draw: number; fled: number };
 type Aggregate = { since: number; updatedAt: number; fights: number } & Record<Kind, Record<string, Counts>>;
 type SortKey = "equipped" | "winRate" | "castRate";
 
@@ -31,12 +32,38 @@ const KINDS: Array<{ id: Kind; label: string }> = [
 ];
 
 const NAMES: Record<string, string> = (() => {
-    const out: Record<string, string> = {};
+    const out: Record<string, string> = Object.create(null);
     for (const j of starterJutsus) out[j.id] = j.name;
     for (const [id, j] of LEGACY_JUTSU_BY_ID) out[id] = j.name;
     for (const i of [...starterItems, ...eventItems]) out[i.id] = i.name;
     return out;
 })();
+
+type Report = { usage?: Aggregate | null; error?: string };
+
+function isAggregate(value: unknown, mode: Mode): value is Aggregate {
+    if (!value || typeof value !== "object") return false;
+    const record = value as Aggregate & { mode?: unknown; version?: unknown };
+    return record.mode === mode && record.version === 1
+        && Number.isSafeInteger(record.fights) && record.fights >= 0
+        && [record.since, record.updatedAt].every(t => Number.isSafeInteger(t) && t >= 0 && Number.isFinite(new Date(t).getTime()))
+        && KINDS.every(({ id }) => {
+            const rows = record[id];
+            return !!rows && typeof rows === "object" && !Array.isArray(rows) && Object.values(rows).every(isUsageCounts);
+        });
+}
+
+function ResetCounts({ mode, data, onReset }: { mode: Mode; data: Aggregate; onReset: () => void }) {
+    const [confirm, setConfirm] = useState<Aggregate | null>(null);
+    if (confirm !== data) return <button type="button" onClick={() => setConfirm(data)}>Reset this mode</button>;
+    return (
+        <span>
+            Start counting {MODES.find(m => m.id === mode)?.label} from zero? This clears all four tables for this mode.{" "}
+            <button type="button" onClick={() => { setConfirm(null); onReset(); }}>Reset counts</button>{" "}
+            <button type="button" onClick={() => setConfirm(null)}>Cancel</button>
+        </span>
+    );
+}
 
 function outcomes(c: Counts): number {
     return c.win + c.loss + c.draw + c.fled;
@@ -57,37 +84,37 @@ export function AdminCombatUsagePanel({ adminPw, canReset = false }: { adminPw: 
     const [kind, setKind] = useState<Kind>("jutsu");
     const [sort, setSort] = useState<SortKey>("equipped");
     const [minFights, setMinFights] = useState(5);
-    const [data, setData] = useState<Aggregate | null>(null);
-    const [status, setStatus] = useState("");
-    const [confirmReset, setConfirmReset] = useState(false);
+    const { view, request, busy, message } = useAdminView<Report>(adminPw, mode);
+    const data = view?.usage;
+    const status = view?.error ? `${message} ${view.error}` : message;
+    const url = `/api/admin/combat-usage?mode=${mode}`;
 
-    const load = useCallback(async () => {
-        setStatus("Loading…");
-        try {
-            const res = await fetch(`/api/admin/combat-usage?mode=${mode}`, { headers: { "x-admin-password": adminPw } });
-            const body = await res.json().catch(() => ({}));
-            if (!res.ok) { setStatus(String(body.error ?? `HTTP ${res.status}`)); return; }
-            setData(body.usage ?? null);
-            setStatus("");
-        } catch {
-            setStatus("Network error.");
+    const readReport = useCallback(async (signal: AbortSignal): Promise<Report> => {
+        const res = await fetch(url, { headers: { "x-admin-password": adminPw }, signal, cache: "no-store" });
+        const body = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(String(body?.error ?? `HTTP ${res.status}`));
+        if (body?.mode !== mode || (body.usage !== null && !isAggregate(body.usage, mode))) {
+            throw new Error("Invalid combat usage report. Refresh to try again.");
         }
-    }, [adminPw, mode]);
+        return { usage: body.usage };
+    }, [adminPw, mode, url]);
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    const load = useCallback(() => request(readReport), [request, readReport]);
     useEffect(() => { void load(); }, [load]);
 
-    async function reset() {
-        setStatus("Resetting…");
-        try {
-            const res = await fetch(`/api/admin/combat-usage?mode=${mode}`, { method: "DELETE", headers: { "x-admin-password": adminPw } });
-            const body = await res.json().catch(() => ({}));
-            if (!res.ok) { setStatus(String(body.error ?? `HTTP ${res.status}`)); return; }
-            setConfirmReset(false);
-            await load();
-        } catch {
-            setStatus("Network error.");
-        }
+    function reset() {
+        if (!canReset || !data || busy) return;
+        void request(async signal => {
+            const res = await fetch(url, { method: "DELETE", headers: { "x-admin-password": adminPw }, signal });
+            const body = await res.json().catch(() => null);
+            if (!res.ok || body?.ok !== true) throw new Error(String(body?.error ?? "Missing reset confirmation."));
+            try {
+                signal.throwIfAborted();
+                return await readReport(signal);
+            } catch (error) {
+                return { error: `Refresh failed. ${error instanceof Error ? error.message : "Retry Refresh."}` };
+            }
+        }, "Counts reset.");
     }
 
     const rows = useMemo(() => {
@@ -111,17 +138,17 @@ export function AdminCombatUsagePanel({ adminPw, canReset = false }: { adminPw: 
             </p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <label>Mode <select value={mode} onChange={(e) => { const next = e.target.value as Mode; setMode(next); if (!CAST_TRACKED.has(next) && sort === "castRate") setSort("equipped"); }}>{MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
-                <label>Show <select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>{KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></label>
+                <label>Show <select value={kind} onChange={(e) => { setKind(e.target.value as Kind); if (sort === "castRate") setSort("equipped"); }}>{KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></label>
                 <label>Sort <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
                     <option value="equipped">Most brought</option>
                     <option value="winRate">Highest win%</option>
-                    {CAST_TRACKED.has(mode) && <option value="castRate">Highest cast%</option>}
+                    {kind === "jutsu" && CAST_TRACKED.has(mode) && <option value="castRate">Highest cast%</option>}
                 </select></label>
                 <label>Min fights <select value={minFights} onChange={(e) => setMinFights(Number(e.target.value))}>{[1, 5, 10, 25, 50].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
-                <button type="button" onClick={() => void load()}>Refresh</button>
-                {status && <span style={{ color: "#f88" }}>{status}</span>}
+                <button type="button" disabled={!adminPw || busy || (!view && !message)} onClick={() => void load()}>Refresh</button>
+                {status && <span role="status">{status}</span>}
             </div>
-            {!data && !status && <div style={box}>No fights counted in this mode yet.</div>}
+            {data === null && !busy && <div style={box}>No fights counted in this mode yet.</div>}
             {data && (
                 <div style={box}>
                     <div style={{ color: "#9aa", fontSize: "0.8rem" }}>
@@ -150,16 +177,8 @@ export function AdminCombatUsagePanel({ adminPw, canReset = false }: { adminPw: 
                         </div>
                     )}
                     {/* Resetting needs full admin (the server enforces it too). */}
-                    {canReset && <div style={{ marginTop: 10 }}>
-                        {confirmReset ? (
-                            <span>
-                                Start counting {MODES.find((m) => m.id === mode)?.label} from zero? Do this right after a rebalance.{" "}
-                                <button type="button" onClick={() => void reset()}>Reset counts</button>{" "}
-                                <button type="button" onClick={() => setConfirmReset(false)}>Cancel</button>
-                            </span>
-                        ) : (
-                            <button type="button" onClick={() => setConfirmReset(true)}>Reset this mode</button>
-                        )}
+                    {canReset && !busy && <div style={{ marginTop: 10 }}>
+                        <ResetCounts key={mode} mode={mode} data={data} onReset={reset} />
                     </div>}
                 </div>
             )}

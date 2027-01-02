@@ -7,9 +7,8 @@
  *              Fortified Dojo) picks a region they have opened. The server
  *              rolls the beast that answers from that region's table
  *              (shared/coast-wild-pets.ts) with Explore's rarity split, picks
- *              the den sector, writes the trail row (species, den, the sealed
- *              encounter request id), then spends one whistle in one save
- *              write with a receipt, then marks the row paid.
+ *              the den sector, then writes the paid trail, receipt and
+ *              whistle deduction together.
  *   follow     the hunter walks to the den. /api/pet/encounter-start with
  *              `coastWhistleId` mints that species there, under the sealed
  *              request id, only while the hunter stands in the den sector, and
@@ -30,7 +29,7 @@ import { WILD_RARITY_CEILINGS } from '../pet/_encounter.js';
 import { isNightOnlyWildPet } from '../../shared/night-pets.js';
 import { readActivePetEncounter } from '../pet/_active-encounter.js';
 import { wildEncounterLimitReached } from '../pet/_encounter-quota.js';
-import { cleanPetEncounterPointer, petEncounterPointerIsResolved, petEncounterRequestKey, PET_ENCOUNTER_POINTER_TTL_SECONDS } from '../pet/_encounter-pointer.js';
+import { cleanPetEncounterPointer, petEncounterPointerIsResolved, petEncounterRequestKey } from '../pet/_encounter-pointer.js';
 import { cleanCoastGoods } from '../../shared/coast-broker-catalog.js';
 import { COAST_WILD_PETS, coastWhistleDen, coastWildPetRegion } from '../../shared/coast-wild-pets.js';
 import { coastRegionName, coastSectorName } from '../../shared/coast-world.js';
@@ -130,13 +129,38 @@ export function cleanCoastWhistleTrail(raw: unknown): CoastWhistleTrail | null {
     };
 }
 
-export async function loadCoastWhistleTrail(slug: string): Promise<CoastWhistleTrail | null> {
-    return cleanCoastWhistleTrail(await kv.get(coastWhistleKey(slug)));
+const whistleLifetime = (trail: CoastWhistleTrail, now: number) =>
+    Math.max(60, Math.ceil((trail.expiresAt - now) / 1000));
+
+function whistleReceiptId(slug: string, order: string): string {
+    const digest = createHash('sha256').update(`${slug}:${order}`).digest('hex').slice(0, 40);
+    return `coast-whistle-${digest}`;
 }
 
-export async function saveCoastWhistleTrail(slug: string, trail: CoastWhistleTrail, now = Date.now()): Promise<void> {
-    const ttl = trail.flushedAt ? PET_ENCOUNTER_POINTER_TTL_SECONDS : Math.max(60, Math.ceil((trail.expiresAt - now) / 1000));
-    await kv.set(coastWhistleKey(slug), trail, { ex: ttl });
+/** Older blows could stop after the save committed but before the trail was
+ * marked paid. Restore only the exact, still-warm den proven by that save. */
+async function readTrail(slug: string, now: number) {
+    const key = coastWhistleKey(slug);
+    const raw = await kv.get(key);
+    const trail = cleanCoastWhistleTrail(raw);
+    if (!trail || trail.paid || trail.flushedAt || trail.expiresAt <= now) return { raw, trail };
+    const saveKey = `save:${slug}`;
+    const save = await kv.get<{ character?: PlayerCharacter }>(saveKey);
+    if (!save?.character) return { raw, trail };
+    const seen = inspectSettlementReceipt(save.character, whistleReceiptId(slug, trail.order), `coast-whistle:${trail.id}`);
+    if (seen.status !== 'replay' || seen.receipt.value.species !== trail.species || seen.receipt.value.sector !== trail.sector) {
+        return { raw, trail };
+    }
+    const paid = { ...trail, paid: true };
+    if (!await kv.compareSetMany?.([
+        { op: 'assert', key: saveKey, expected: save },
+        { op: 'cas', key, expected: raw, value: paid, ex: whistleLifetime(paid, now) },
+    ])) throw new Error('The saved trail changed while confirming the whistle.');
+    return { raw: paid, trail: paid };
+}
+
+export async function loadCoastWhistleTrail(slug: string, now = Date.now()): Promise<CoastWhistleTrail | null> {
+    return (await readTrail(slug, now)).trail;
 }
 
 /** Whether the trail may mint its wild pet in `sector` under `requestId`. */
@@ -149,7 +173,7 @@ export function coastWhistleCanFlush(trail: CoastWhistleTrail | null, trailId: s
 export async function coastWhistleDiscovery(slug: string, trailId: unknown, requestId: unknown): Promise<boolean> {
     if (typeof trailId !== 'string' || !trailId || typeof requestId !== 'string') return false;
     const trail = await loadCoastWhistleTrail(slug);
-    return !!trail && trail.id === trailId && trail.requestId === requestId && !!trail.flushedAt;
+    return !!trail?.paid && trail.id === trailId && trail.requestId === requestId && !!trail.flushedAt;
 }
 
 /** The player's wild encounter that is still open, if any. */
@@ -164,12 +188,16 @@ async function trailInProgress(slug: string, trail: CoastWhistleTrail | null, no
     if (!trail) return false;
     if (!trail.flushedAt) return trail.paid && trail.expiresAt > now;
     const active = await openEncounter(slug);
-    return !!active && active.requestId === trail.requestId;
+    if (active?.requestId === trail.requestId) return true;
+    // A previous server could stamp the den just before losing the pointer.
+    // The hunter may return during the original window if no receipt was minted.
+    return trail.expiresAt > now && !await kv.get(petEncounterRequestKey(slug, trail.requestId));
 }
 
 // ─── the view ───────────────────────────────────────────────────────────────
 
 export type CoastWhistleView = {
+    serverNow: number;
     whistles: number;
     /** The highest coast region the player has opened. */
     regionOpen: number;
@@ -186,10 +214,11 @@ export async function coastWhistleView(slug: string, now = Date.now()): Promise<
     const [save, gate, trail] = await Promise.all([
         kv.get<{ character?: Record<string, unknown> }>(`save:${slug}`),
         readCoastQuestGate(slug),
-        loadCoastWhistleTrail(slug),
+        loadCoastWhistleTrail(slug, now),
     ]);
     const live = trail?.paid && await trailInProgress(slug, trail, now) ? trail : null;
     return {
+        serverNow: now,
         whistles: cleanCoastGoods(save?.character?.coastGoods)['tracked-whistle'] ?? 0,
         regionOpen: gate.region,
         regions: Array.from({ length: COAST_REGION_COUNT }, (_, index) => index + 1).map((region) => ({
@@ -223,37 +252,39 @@ export async function blowCoastWhistle(input: { slug: string; region: unknown; o
     if (!Number.isInteger(region) || !(COAST_WILD_PETS[region] ?? []).length) return refuse(400, 'unknown-region', 'No coast region answers to that.');
 
     return withKvLock(lockKey(slug), async () => {
-        let trail = await loadCoastWhistleTrail(slug);
-        const resuming = trail?.order === order;
-        if (resuming && trail!.paid) return { ok: true as const, replayed: true, character: null, _saveVersion: null };
-        if (!resuming) {
-            if (await trailInProgress(slug, trail, now)) return refuse(409, 'trail-open', 'Follow the trail you marked before you blow again.');
-            const action = await coastFactionActionCheck(slug, 'wild');
-            if (!action.ok) return action;
-            const gate = await readCoastQuestGate(slug);
-            if (region > gate.region) return refuse(403, 'region-closed', `${coastRegionName(region) ?? 'That region'} is not open to you yet.`);
-            if (await openEncounter(slug)) return refuse(409, 'encounter-open', 'Finish the wild encounter you are in first.');
-            // Following the trail is a wild search, so a whistle blown after the day's last search would be spent for nothing.
-            if (await wildEncounterLimitReached(slug, new Date(now).toISOString().slice(0, 10))) {
-                return refuse(429, 'daily-limit', 'You have used every wild search today. Blow the whistle after midnight UTC.');
-            }
-            const id = `whistle-${randomBytes(12).toString('hex')}`;
-            const sector = coastWhistleDen(id, region);
-            if (sector === null) return refuse(409, 'no-ground', 'No part of that region can be walked yet.');
-            const species = rollCoastWhistleSpecies(region, random);
-            if (!species) return refuse(409, 'no-beast', 'Nothing in that region answers the whistle.');
-            trail = { id, requestId: `whistle_${randomBytes(12).toString('hex')}`, order, species, region, sector, blownAt: now, expiresAt: now + COAST_WHISTLE_TTL_MS, paid: false };
-            await saveCoastWhistleTrail(slug, trail, now);
+        const { raw, trail } = await readTrail(slug, now);
+        const prior = trail?.order === order ? trail : null;
+        if (prior && prior.region !== region) return refuse(409, 'order-mismatch', 'This whistle was directed toward a different region.');
+        if (prior?.paid) {
+            const current = await kv.get<{ character?: PlayerCharacter; _saveVersion?: number }>(`save:${slug}`);
+            return { ok: true as const, replayed: true, character: current?.character ?? null, _saveVersion: current?._saveVersion ?? null };
         }
-        const marked = trail!;
-        const digest = createHash('sha256').update(`${slug}:${order}`).digest('hex').slice(0, 40);
-        const receiptId = `coast-whistle-${digest}`;
+        if (prior && prior.expiresAt <= now) return refuse(409, 'trail-cold', 'This whistle order has expired.');
+        if (await trailInProgress(slug, trail, now)) return refuse(409, 'trail-open', 'Follow the trail you marked before you blow again.');
+        const action = await coastFactionActionCheck(slug, 'wild');
+        if (!action.ok) return action;
+        const gate = await readCoastQuestGate(slug);
+        if (region > gate.region) return refuse(403, 'region-closed', `${coastRegionName(region) ?? 'That region'} is not open to you yet.`);
+        if (await openEncounter(slug)) return refuse(409, 'encounter-open', 'Finish the wild encounter you are in first.');
+        if (await wildEncounterLimitReached(slug, new Date(now).toISOString().slice(0, 10))) {
+            return refuse(429, 'daily-limit', 'You have used every wild search today. Blow the whistle after midnight UTC.');
+        }
+        const id = prior?.id ?? `whistle-${randomBytes(12).toString('hex')}`;
+        const sector = prior?.sector ?? coastWhistleDen(id, region);
+        if (sector === null) return refuse(409, 'no-ground', 'No part of that region can be walked yet.');
+        const species = prior?.species ?? rollCoastWhistleSpecies(region, random);
+        if (!species) return refuse(409, 'no-beast', 'Nothing in that region answers the whistle.');
+        const marked: CoastWhistleTrail = prior ? { ...prior, paid: true } : {
+            id, requestId: `whistle_${randomBytes(12).toString('hex')}`, order, species, region, sector,
+            blownAt: now, expiresAt: now + COAST_WHISTLE_TTL_MS, paid: true,
+        };
+        const receiptId = whistleReceiptId(slug, order);
         const fingerprint = `coast-whistle:${marked.id}`;
         const out: { refused: Refusal | null } = { refused: null };
         const stop = (why: Refusal): PlayerSaveMutation<never> => { out.refused = why; return { ok: false, status: why.status, error: why.error }; };
         const saved = await mutatePlayerSave<{ replayed: boolean }>(slug, ({ character }) => {
             const seen = inspectSettlementReceipt(character, receiptId, fingerprint);
-            if (seen.status === 'replay') return { ok: true, character, write: false, value: { replayed: true } };
+            if (seen.status === 'replay') return stop(refuse(409, 'receipt-invalid', 'The previous whistle is already recorded. Check the trail.'));
             if (seen.status !== 'fresh') return stop(refuse(409, 'receipt-invalid', 'The stored receipts could not be read.'));
             const kept = cleanCoastGoods(character.coastGoods);
             const held = kept['tracked-whistle'] ?? 0;
@@ -262,21 +293,11 @@ export async function blowCoastWhistle(input: { slug: string; region: unknown; o
                 ok: true,
                 character: appendSettlementReceipt({ ...character, coastGoods: { ...kept, 'tracked-whistle': held - 1 } }, seen.receipts,
                     { requestId: receiptId, fingerprint, value: { species: marked.species, sector: marked.sector }, settledAt: now }),
+                atomicProof: { key: coastWhistleKey(slug), expected: raw, value: marked, ex: whistleLifetime(marked, now) },
                 value: { replayed: false },
             };
         });
-        if (!saved.ok) {
-            // Refused before any write: nothing was spent, so take the mark down. A
-            // failed write keeps the unpaid row, and a retry with this order finishes it.
-            if (out.refused) await kv.del(coastWhistleKey(slug)).catch(() => undefined);
-            return out.refused ?? refuse(saved.status, saved.code ?? 'save-failed', saved.error);
-        }
-        await saveCoastWhistleTrail(slug, { ...marked, paid: true }, now);
+        if (!saved.ok) return out.refused ?? refuse(saved.status, saved.code ?? 'save-failed', saved.error);
         return { ok: true as const, replayed: saved.value.replayed, character: saved.character, _saveVersion: saved._saveVersion };
     }, { failClosed: true });
-}
-
-/** Stamp the trail found, before its pet is minted (encounter-start holds the encounter lock). */
-export async function flushCoastWhistleTrail(slug: string, trail: CoastWhistleTrail, now = Date.now()): Promise<void> {
-    if (!trail.flushedAt) await saveCoastWhistleTrail(slug, { ...trail, flushedAt: now }, now);
 }

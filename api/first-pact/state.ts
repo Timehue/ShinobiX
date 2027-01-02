@@ -258,7 +258,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if(action!=='journey-state'&&action!=='journey-enter'&&(await readActivePetEncounter(playerName))?.journeyArea)throw new JourneyError('Finish the wild encounter first.');
             if(action==='journey-invite'||action==='journey-answer'){
                 if(action==='journey-invite')await inviteOnRoad(playerName,body.target);
-                else await answerRoadInvite(playerName,safeName(String(body.from??'')),body.accept===true);
+                else await answerRoadInvite(playerName,safeName(String(body.from??'')),body.accept===true,body.expires);
                 const current=await readFirstPactProgress(playerName);
                 return res.status(200).json({ok:true,progress:current,journeyChoices:journeyOptions(character,current.journey),invitation:await roadInvitation(playerName)});
             }
@@ -290,15 +290,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // withdrawal cannot bury a loss the run already took.
             let current = await readFirstPactProgress(playerName);
             if (current.journey) requireCourtRegistrar(current.journey);
-            if ((action === "exhibition-start" || action === "exhibition-abandon") && await settlePendingRunBattle(playerName)) {
+            if ((action === "exhibition-start" || action === "exhibition-abandon") && await settlePendingRunBattle(
+                playerName, undefined, action === "exhibition-abandon" ? body.runId : undefined,
+            )) {
                 current = await readFirstPactProgress(playerName);
             }
             try {
                 if (action === "exhibition-start") await startExhibition(playerName, current);
-                else if (action === "exhibition-draft") await draftExhibition(playerName, body.petIds);
-                else if (action === "exhibition-order") await orderExhibition(playerName, body.petIds);
-                else if (action === "exhibition-swap") await swapExhibition(playerName, body.outPetId, body.inPetId);
-                else if (action === "exhibition-abandon") await abandonExhibition(playerName);
+                else if (action === "exhibition-draft") await draftExhibition(playerName, body.petIds, Date.now(), body.runId);
+                else if (action === "exhibition-order") await orderExhibition(playerName, body.petIds, Date.now(), body.runId);
+                else if (action === "exhibition-swap") await swapExhibition(playerName, body.outPetId, body.inPetId, Date.now(), body.runId);
+                else if (action === "exhibition-abandon") await abandonExhibition(playerName, Date.now(), body.runId);
                 else return res.status(400).json({ error: "Unknown Exhibition action." });
             } catch (error) {
                 // The run as it stands rides along, so a refused action never

@@ -75,6 +75,15 @@ describe('PostgREST result-limit safety helpers', () => {
         assert.equal(_chunkArray(input, 50).length, 5); // 50,50,50,50,5
     });
 
+    it('invalid batch sizes fail before slicing or fetching a page', async () => {
+        let calls = 0;
+        for (const size of [0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+            assert.throws(() => _chunkArray([1], size), RangeError);
+            await assert.rejects(_collectPaginated(async () => { calls++; return []; }, size), RangeError);
+        }
+        assert.equal(calls, 0);
+    });
+
     it('_collectPaginated drains every full page and stops on the first short page', async () => {
         // 2350 synthetic rows behind a 1000-row page cap → 3 pages (1000,1000,350).
         const total = 2350;

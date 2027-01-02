@@ -1,4 +1,4 @@
-import { adoptVillageMemberState, villageMemberEditCount, type VillageState } from "./world-state";
+import { adoptVillageMemberState, sharedVillageStateKey, villageMemberEditCount } from "./world-state";
 
 /*
  * A village's members-only record: its treasury and Village Stores, upgrade
@@ -16,8 +16,18 @@ const VILLAGE_MEMBER_STATE_API = "/api/village/state";
 /** An unforced read of the same village is skipped inside this window. */
 const VILLAGE_MEMBER_STATE_MIN_GAP_MS = 30_000;
 
-let lastRead: { village: string; at: number } | null = null;
-let inFlight: Promise<boolean> | null = null;
+let lastRead: { key: string; edits: number; at: number } | null = null;
+let inFlight: { key: string; edits: number; promise: Promise<boolean> } | null = null;
+
+function validMemberState(state: unknown): boolean {
+    if (!state || typeof state !== "object" || Array.isArray(state)) return false;
+    const { treasury, upgrades, notices, noticePosts, dailyAgenda, contributionPoints } = state as Record<string, unknown>;
+    return [treasury, upgrades, notices, noticePosts, dailyAgenda, contributionPoints].some(field => field !== undefined)
+        && [treasury, upgrades, dailyAgenda].every(field => field == null || (typeof field === "object" && !Array.isArray(field)))
+        && (notices == null || (Array.isArray(notices) && notices.every(item => typeof item === "string")))
+        && (noticePosts == null || (Array.isArray(noticePosts) && noticePosts.every(post => post && typeof post === "object" && !Array.isArray(post))))
+        && (contributionPoints == null || Number.isFinite(contributionPoints));
+}
 
 /**
  * Read the player's own village record and merge it into the shared cache.
@@ -28,22 +38,27 @@ let inFlight: Promise<boolean> | null = null;
 export function refreshVillageMemberState(village: string, options: { force?: boolean } = {}): Promise<boolean> {
     const name = village.trim();
     if (!name) return Promise.resolve(false);
-    if (inFlight) return inFlight;
-    if (!options.force && lastRead?.village === name && Date.now() - lastRead.at < VILLAGE_MEMBER_STATE_MIN_GAP_MS) return Promise.resolve(false);
-    const editsAtRead = villageMemberEditCount();
+    const key = sharedVillageStateKey(name);
+    const edits = villageMemberEditCount();
+    if (inFlight?.key === key && inFlight.edits === edits) return inFlight.promise;
+    if (!options.force && lastRead?.key === key && lastRead.edits === edits
+        && Date.now() - lastRead.at < VILLAGE_MEMBER_STATE_MIN_GAP_MS) return Promise.resolve(false);
     const read = (async () => {
         try {
             const response = await fetch(`${VILLAGE_MEMBER_STATE_API}?village=${encodeURIComponent(name)}`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
             if (!response.ok) return false;
-            const data = await response.json() as { village?: unknown; state?: unknown };
-            lastRead = { village: name, at: Date.now() };
-            if (typeof data.village !== "string" || !data.village || !data.state || typeof data.state !== "object") return false;
-            return adoptVillageMemberState(data.village, data.state as Partial<VillageState>, editsAtRead);
+            const data = await response.json();
+            if (data?.ok !== true || typeof data.village !== "string" || sharedVillageStateKey(data.village) !== key
+                || !validMemberState(data.state)
+                || edits !== villageMemberEditCount()) return false;
+            const changed = adoptVillageMemberState(name, data.state, edits);
+            lastRead = { key, edits, at: Date.now() };
+            return changed;
         } catch {
             return false;
         }
     })();
-    inFlight = read;
-    void read.then(() => { if (inFlight === read) inFlight = null; });
+    inFlight = { key, edits, promise: read };
+    void read.then(() => { if (inFlight?.promise === read) inFlight = null; });
     return read;
 }

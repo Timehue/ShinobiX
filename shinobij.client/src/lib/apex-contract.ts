@@ -140,7 +140,8 @@ export function canTakeApex(char: { hunterRank?: number; level?: number } | null
         && Math.floor(Number(char.level ?? 0)) >= APEX_MIN_LEVEL;
 }
 
-/** Already claimed this week? The save stores the last claimed ISO week key. */
-export function apexClaimedThisWeek(char: { apexWeekClaimed?: unknown } | null | undefined, weekKey: string): boolean {
-    return typeof char?.apexWeekClaimed === "string" && char.apexWeekClaimed === weekKey;
+/** The current stamp survives older saves. A late purse has its own paid week. */
+export function apexClaimedThisWeek(char: { apexWeekClaimed?: unknown; claimedServerMissions?: unknown } | null | undefined, weekKey: string): boolean {
+    return char?.apexWeekClaimed === weekKey || (Array.isArray(char?.claimedServerMissions)
+        && char.claimedServerMissions.includes(`apex:${weekKey}`));
 }

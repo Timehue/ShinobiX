@@ -125,3 +125,21 @@ test("a ranged pet chooses an area technique when it can catch a cluster", () =>
     const sweep = result.events.filter(e => e.type === "hit" && e.actorId === "player-0" && e.move === "Flame Sweep");
     assert.ok(sweep.some(e => sweep.some(other => other.t === e.t && other.targetId !== e.targetId)), "the selected area attack must actually hit multiple enemies");
 });
+
+test("squad duration counts every recorded frame, whether a knockout or the clock ends the clash", () => {
+    const fight = (hp: number) => runPetSquadDuelCinematic(
+        [{ ...pet("fox", "Fire"), hp, attack: 82 }],
+        [{ ...pet("kite", "Wind"), hp, attack: 89 }],
+        1, false, true, false, [3], [1],
+    );
+    const knockout = fight(450);
+    const timed = fight(100_000);
+    assert.ok(knockout.snapshots.at(-1)!.actors.some(actor => actor.hp === 0));
+    assert.ok(timed.snapshots.at(-1)!.actors.every(actor => actor.hp > 0));
+    for (const clash of [knockout, timed]) {
+        assert.equal(clash.snapshots[0].t, 0);
+        assert.equal(clash.ticks, clash.snapshots.length);
+        assert.equal(clash.snapshots.at(-1)!.t, clash.ticks - 1);
+        assert.ok(clash.events.every(event => event.t >= 0 && event.t < clash.ticks));
+    }
+});

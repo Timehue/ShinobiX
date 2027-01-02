@@ -13,6 +13,19 @@ import { randomUUID } from 'node:crypto';
 import { kv, type KvLike } from '../_storage.js';
 import { withKvLeaseContext } from '../_kv-lock-context.js';
 import { runBackgroundWork } from '../_background-work.js';
+import { startupFailureKind } from '../_startup-recovery.js';
+
+/**
+ * For a recurring job whose next tick re-runs it. A deploy's container swap
+ * can refuse boot-time connections (EMAXCONNSESSION: the draining container
+ * still holds its pooler sessions); that only defers the job, so it is a
+ * warning. Anything else keeps the "<job> threw:" error line.
+ */
+export function logTickFailure(job: string, err: unknown): void {
+    const message = err instanceof Error ? err.message : String(err);
+    if (startupFailureKind(err) === 'transient') console.warn(`[cron-scheduler] ${job} deferred to the next tick (storage busy):`, message);
+    else console.error(`[cron-scheduler] ${job} threw:`, message);
+}
 
 const LEASE_PREFIX = 'cron:lease:';
 

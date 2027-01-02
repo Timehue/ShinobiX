@@ -37,6 +37,7 @@
 import { kv, type KvLike } from '../_storage.js';
 import { safeName } from '../_utils.js';
 import { safeLogValue } from '../_safe-log.js';
+import { SECTOR_PURSE_PREFIX } from '../../shared/war-receipts.js';
 import { anchorRyoPerMinute } from '../../shared/economy-anchor.js';
 import {
     GARRISON_POINTS_FRACTION,
@@ -88,7 +89,7 @@ export function sectorWarPurseKey(contestId: string, instance: string): string {
 
 /** The claim marker in `claimedWarCrateIds`. */
 export function sectorPurseMarker(ledger: Pick<SectorWarPurseLedger, 'contestId' | 'instance'>): string {
-    return `sector-purse:${ledger.contestId}:${ledger.instance}`;
+    return `${SECTOR_PURSE_PREFIX}${ledger.contestId}:${ledger.instance}`;
 }
 
 /** How much one battle receipt counts toward its winner's purse, in wins. */

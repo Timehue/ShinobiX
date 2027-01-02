@@ -34,6 +34,7 @@ import { loadAdminCombatContent } from './_admin-content.js';
 import { loadAdminJutsuObjects } from './_admin-jutsu-catalog.js';
 import { resolvePveGapClosingJutsu, type AiOpponentJutsu } from './_ai-opponent-loadout.js';
 import { withKvLock } from './_lock.js';
+import { storedValueEquals } from './_stored-value.js';
 import { safeName } from './_utils.js';
 import { normalizeVillageWarRecord, villageWarKey, villageWarSlug, type MercLease, type MercLeaseContext } from './_war-state.js';
 import { sectorWarRoleOf, sectorControlSwing, ROLE_MERC } from './_war-role.js';
@@ -173,21 +174,33 @@ export async function claimAndResolveMerc(
     const bandKey = args.bandKey ?? `${args.tierId}:${args.hirer}`;
     const claim = await lock(targetSaveKey, async () => {
         if (!(await stillValidTarget())) return null;
-        return lock(warKey, async () => {
+        const reserved = await lock(warKey, async () => {
             const rec = normalizeVillageWarRecord(args.village, (await store.get<Record<string, unknown>>(warKey)) ?? undefined);
             const lease = rec.mercLeases.find((l) => mercBandKey(l) === bandKey && l.expiresAt > args.now);
             // A band only ever fights in the war it was hired for.
-            if (!lease || (args.context && !leaseServes(lease, args.context))) return null;
+            if (!lease || (args.context ? !leaseServes(lease, args.context) : lease.context)) return null;
             const out = claimMercFromBandKey(rec.mercLeases, bandKey, args.now);
             if (!out.claimed) return null;
-            await store.set(warKey, { ...rec, mercLeases: out.leases });
+            const next = { ...rec, mercLeases: out.leases };
+            try {
+                if (await store.set(warKey, next) === null) throw new Error('Mercenary band write rejected.');
+            } catch (error) {
+                // A lost reply to a successful debit must not consume a second fighter.
+                if (!storedValueEquals(await store.get(warKey).catch(() => null), next)) throw error;
+            }
             return { remaining: out.remaining, lease: { ...lease } };
         });
+        if (!reserved) return null;
+        try {
+            // Keep the target locked until every other dispatch can see the cooldown.
+            await stampCooldown(args.targetPlayer, args.now);
+            return reserved;
+        } catch (error) {
+            await returnMercToBand(args.village, reserved.lease, { store, lock });
+            throw error;
+        }
     });
     if (!claim) return null;
-    // The merc commits to this valid target → 15-min cooldown for the whole
-    // band (win, lose, or stall), so it cannot re-hit the same player.
-    await stampCooldown(args.targetPlayer, args.now);
 
     // (4) Resolve. A throw here would otherwise burn a merc with no battle.
     const seed = (args.now ^ (args.sector * 2654435761)) >>> 0;
@@ -374,7 +387,7 @@ export async function deployMercVillageWar(args: {
     if (battle.mercWon) {
         let dmg: Awaited<ReturnType<typeof applyMercVillageWarDamage>>;
         try {
-            dmg = await applyMercVillageWarDamage(args.village, args.enemyVillage, MERC_VILLAGE_WAR_DAMAGE, args.now);
+            dmg = await applyMercVillageWarDamage(args.village, args.enemyVillage, MERC_VILLAGE_WAR_DAMAGE, args.now, args.war);
         } catch (err) {
             await returnMercToBand(args.village, lease);
             throw err;

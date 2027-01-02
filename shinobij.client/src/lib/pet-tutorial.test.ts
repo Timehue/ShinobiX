@@ -9,6 +9,7 @@ import {
     petTutorialLessonAvailable,
 } from "./pet-tutorial";
 import { PET_MENTOR_WANDERER_ID, petMentorWandererFor } from "./pet-tutorial-mentor";
+import { SHOWDOWN_ATTRITION_START, SHOWDOWN_TURN_CAP } from "../../../shared/pet-showdown-contract";
 import { PET_TUTORIAL_UNLOCKS } from "../../../shared/pet-tutorial";
 
 function character(level: number, petCount: number, completedLessonIds: string[] = []) {
@@ -40,6 +41,13 @@ describe("Tamer Tomoe curriculum", () => {
                 pageTitles.add(page.title);
             });
         });
+    });
+
+    it("teaches the combat contract's attrition and judging rounds", () => {
+        const judging = PET_TUTORIAL_LESSONS.flatMap(lesson => lesson.pages).find(page => page.title === "Know how the judges decide");
+        assert.ok(judging);
+        assert.ok(judging.body.includes(`From round ${SHOWDOWN_ATTRITION_START},`));
+        assert.ok(judging.body.includes(`After ${SHOWDOWN_TURN_CAP} rounds,`));
     });
 
     it("paces lessons by the existing level bands and actual roster size", () => {

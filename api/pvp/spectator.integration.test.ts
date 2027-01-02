@@ -84,3 +84,25 @@ test('guests and silenced spectators can watch but cannot bypass chat restrictio
         assert.deepEqual((await call(chat, player, 'GET')).body, before.body);
     }
 });
+
+test("simultaneous spectator joins and departures keep the other viewers", async () => {
+    const names = ["sectorviewer", "sectorguest", "sectormuted"];
+    const update = async (name: string, action: string) => call(spectate, name, "POST", { name, action });
+    const roster = async () => ((await call(spectate, names[0], "GET")).body as { name: string }[])
+        .map(row => row.name).sort();
+    const joined = await Promise.all(names.map(name => update(name, "join")));
+    assert.ok(joined.every(response => response.statusCode === 200));
+    assert.deepEqual(await roster(), [...names].sort());
+    await Promise.all([update(names[0], "leave"), update(names[1], "join"), update(names[2], "leave")]);
+    assert.deepEqual(await roster(), [names[1]]);
+    await update(names[1], "leave");
+});
+
+test("an unrecognized spectator action cannot remove an existing viewer", async () => {
+    const name = "sectorviewer";
+    await call(spectate, name, "POST", { name, action: "join" });
+    assert.equal((await call(spectate, name, "POST", { name, action: "refresh" })).statusCode, 400);
+    const roster = (await call(spectate, name, "GET")).body as { name: string }[];
+    assert.ok(roster.some(row => row.name === name));
+    await call(spectate, name, "POST", { name, action: "leave" });
+});

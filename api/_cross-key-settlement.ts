@@ -29,9 +29,8 @@ export type CrossKeySettlementResult = {
      * OUTSIDE the saga — a rolling transfer budget, a daily counter, telemetry.
      * The idempotency key defaults to a content fingerprint (village/clan +
      * recipient + item/currency + amount) whenever the client sends no
-     * requestId, and neither treasury client sends one, so two genuinely
-     * separate gifts of the same amount to the same player inside the journal's
-     * 90-day TTL are indistinguishable from a retry and resolve here.
+     * requestId. Current treasury clients send one ID per confirmed gift.
+     * Matching requests from older clients remain safe to retry.
      */
     replayed: boolean;
 };

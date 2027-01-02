@@ -57,8 +57,19 @@ test('server terminal delivery credits both fighters once without a win-report, 
 
 test('a guard challenge retains its server evidence through delayed terminal recovery', async (t) => {
     const at = Date.now();
-    const session = await battle('legacyguardretention', at);
-    await kv.set(`guard:${session.p1.name}`, { name: session.p1.name, village: 'Stormveil Village', level: 100, lastSeen: at });
+    const original = await battle('legacyguardretention', at);
+    // Notifications follow a live duel with the raider in the first seat.
+    const session: PvpSession = {
+        ...original, p1: original.p2, p2: original.p1, winner: 'p2',
+        worldAttacker: { side: 'p1', name: original.p2.name, village: 'Leaf' },
+    };
+    const raider = session.p1.name;
+    const defender = session.p2.name;
+    await kv.set(`pvp:${session.battleId}`, {
+        ...session, status: 'active', winner: undefined, endedAt: undefined, log: [],
+        p1: { ...session.p1, hp: session.p1.maxHp }, p2: { ...session.p2, hp: session.p2.maxHp },
+    });
+    await kv.set(`guard:${defender}`, { name: defender, village: 'Stormveil Village', level: 100, lastSeen: at });
     const previousAdmin = process.env.ADMIN_PASSWORD;
     process.env.ADMIN_PASSWORD = 'legacy-guard-retention-test';
     try {
@@ -69,16 +80,18 @@ test('a guard challenge retains its server evidence through delayed terminal rec
             json() { return this; }, end() { return this; },
         };
         await handler({
-            method: 'POST', body: { attackerCharacter: { name: session.p2.name }, village: 'Stormveil Village', guardName: session.p1.name, battleId: session.battleId },
+            method: 'POST', body: { attackerCharacter: { name: raider }, village: 'Stormveil Village', guardName: defender, battleId: session.battleId },
             headers: { 'x-admin-password': process.env.ADMIN_PASSWORD, 'x-forwarded-for': '198.51.100.83' },
             socket: { remoteAddress: '198.51.100.83' },
         } as never, res as never);
         assert.equal(statusCode, 200);
-        assert.ok(await kv.get(`legacy:guard-defense:${session.battleId}`), 'actual challenge must publish defense proof');
+        assert.deepEqual(await kv.get(`legacy:guard-defense:${session.battleId}`), { defender, attacker: raider });
+        await kv.set(`pvp:${session.battleId}`, session);
         t.mock.method(Date, 'now', () => at + 40 * 3600_000);
         await settle(session);
-        assert.equal((await stats(session.p1.name)).defensiveWins, 1);
-        assert.equal((await stats(session.p1.name)).sectorDefenses, 1);
+        await settle(session);
+        assert.equal((await stats(defender)).defensiveWins, 1);
+        assert.equal((await stats(defender)).sectorDefenses, 1);
         assert.equal(await kv.get(`legacy:guard-defense:${session.battleId}`), null, 'successful delivery retires the marker');
     } finally {
         if (previousAdmin === undefined) delete process.env.ADMIN_PASSWORD;

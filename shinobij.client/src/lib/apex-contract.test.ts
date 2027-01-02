@@ -161,5 +161,9 @@ describe("apex gating", () => {
         assert.equal(apexClaimedThisWeek({ apexWeekClaimed: "2026-W29" }, "2026-W30"), false);
         assert.equal(apexClaimedThisWeek({}, "2026-W30"), false);
         assert.equal(apexClaimedThisWeek({ apexWeekClaimed: 30 as unknown as string }, "2026-W30"), false);
+        const paid = { apexWeekClaimed: "2027-W01", claimedServerMissions: ["apex:2026-W53", "apex:2027-W01"] };
+        assert.equal(apexClaimedThisWeek(paid, "2026-W53"), true);
+        assert.equal(apexClaimedThisWeek(paid, "2027-W01"), true);
+        assert.equal(apexClaimedThisWeek(paid, "2027-W02"), false);
     });
 });

@@ -7,15 +7,31 @@ import {
     adjustedPvpCombatApCost,
     COMBAT_REJECTION_CODES,
     combatActionAvailability,
+    combatJutsuTargetLabel,
     combatRejectionMessage,
     isElementallySealedForDisplay,
     partitionCombatDisplayStatuses,
     pvpCombatWardKey,
     TEMPO_AP_SWING,
 } from "./combat-action-display.js";
+import { JUTSU_CATALOG } from "../../../api/pvp/_jutsu-catalog.js";
+import { canonicalTagName, OPPONENT_AFFECTING_TAGS } from "../../../api/pvp/_tags.js";
 import { TEMPO_AP_SWING as SERVER_TEMPO_AP_SWING } from "../../../api/combat-core/resources.js";
 
 describe("combat action affordance parity", () => {
+    it("labels every built-in jutsu according to the server's damage and tag rules", () => {
+        for (const jutsu of Object.values(JUTSU_CATALOG)) {
+            const tags = jutsu.tags.map(tag => canonicalTagName(tag.name));
+            const enemy = jutsu.effectPower > 0 || tags.some(tag => OPPONENT_AFFECTING_TAGS.has(tag));
+            const expected = jutsu.target === "EMPTY_GROUND" || tags.includes("Move") ? "Ground"
+                : jutsu.target === "SELF" || !enemy ? "Self" : "Enemy";
+            assert.equal(combatJutsuTargetLabel(jutsu), expected, jutsu.id);
+        }
+        assert.equal(combatJutsuTargetLabel({ target: "OPPONENT", tags: [{ name: "Shield" }] }, true), "Self/ally");
+        assert.equal(combatJutsuTargetLabel({ target: "OPPONENT", tags: [{ name: "Move" }] }), "Ground");
+        assert.equal(combatJutsuTargetLabel({ tags: [{ name: "Heal" }, { name: "Lag" }] }, true), "Enemy");
+    });
+
     // This module is the presentation mirror of api/combat-core/resources.ts and
     // deliberately re-declares the swing rather than importing across the api/
     // boundary at runtime. A drift here would show players an AP cost the server

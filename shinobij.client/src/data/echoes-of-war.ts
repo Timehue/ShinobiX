@@ -336,6 +336,20 @@ export function echoesEraCleared(progress: EchoesClientProgress, era: EchoesEra)
 
 export type EchoesClientProgress = Record<string, { wins: number; firstClearAt?: number; firstClearBattleBeat?: EchoesBattleBeat }>;
 
+/** The recorded first-clear time protects the one-time payout even on an
+ *  old entry that lost its win count. Unlocks still use the actual wins. */
+export function echoesWinPreview(
+    opponent: Pick<EchoesOpponent, "isBoss">, entry: EchoesClientProgress[string] | undefined,
+    repeatWinsLeft: number, firstDaily: boolean,
+) {
+    const firstClear = !entry?.firstClearAt && (entry?.wins ?? 0) <= 0;
+    const r = ECHOES_REWARD_DISPLAY;
+    const points = firstClear
+        ? r.repeatWin + r.firstClearBonus + (opponent.isBoss ? r.bossFirstClearBonus : 0)
+        : repeatWinsLeft > 0 ? r.repeatWin + (firstDaily ? r.firstDailyWinBonus : 0) : 0;
+    return { firstClear, points };
+}
+
 /** Read the server-owned campaign record off the character, defensively. */
 export function echoesClientProgress(raw: unknown): EchoesClientProgress {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};

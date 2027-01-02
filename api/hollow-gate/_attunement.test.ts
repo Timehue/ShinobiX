@@ -22,3 +22,33 @@ describe('Hollow Gate attunement settlement', () => {
         assert.equal(buyHollowGateAttunement({ hollowShards: 29 }, 'seasoned-delver').ok, false);
     });
 });
+
+test('the displayed rank is a purchase limit even after a lost reply', () => {
+    const first = buyHollowGateAttunement({ hollowShards: 200 }, 'seasoned-delver', 1);
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+    const retry = buyHollowGateAttunement(first.character, 'seasoned-delver', 1);
+    assert.equal(retry.ok, true);
+    if (!retry.ok) return;
+    assert.equal(retry.cost, 0);
+    assert.equal(retry.rank, 1);
+    assert.equal(retry.character, first.character);
+    const second = buyHollowGateAttunement(retry.character, 'seasoned-delver', 2);
+    assert.equal(second.ok, true);
+    if (!second.ok) return;
+    assert.equal(second.cost, 60);
+    assert.equal(second.character.hollowShards, 110);
+    for (const intended of [1, 2]) {
+        const late = buyHollowGateAttunement(second.character, 'seasoned-delver', intended);
+        assert.equal(late.ok && late.cost === 0 && late.rank === 2, true);
+    }
+});
+
+test('invalid rank selections and unavailable nodes cannot buy a different rank', () => {
+    for (const rank of [0, null, true, '1', -1, 1.2, 2, 3]) {
+        assert.equal(buyHollowGateAttunement({ hollowShards: 1000 }, 'seasoned-delver', rank).ok, false);
+    }
+    for (const id of ['not-a-node', 'toString', 'constructor']) {
+        assert.equal(buyHollowGateAttunement({ hollowShards: 1000 }, id, 1).ok, false);
+    }
+});

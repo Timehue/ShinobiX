@@ -6,7 +6,7 @@
  * Extracted from App.tsx so consumers can import them without dragging
  * the whole App import surface.
  */
-import { serverNow } from "./server-clock";
+import { serverNow } from "./server-clock.js";
 
 // Clamp a number into the closed interval [min, max].
 export function clampNumber(value: number, min: number, max: number): number {
@@ -39,7 +39,7 @@ export function formatPetTimer(ms: number): string {
 // stable lexicographic key without any timezone-dependent surprises.
 
 export function currentMonthKey(): string {
-    return new Date().toISOString().slice(0, 7);
+    return currentDateKey().slice(0, 7);
 }
 
 // The daily key is taken from the SERVER's clock, not the device's: the save
@@ -56,7 +56,9 @@ export function currentDateKey(): string {
 // Generate a unique id — crypto.randomUUID when available, else a
 // timestamp+random fallback. Used for jutsu/item/bloodline/AI/event ids, etc.
 export function makeId() {
-    return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+    // Some devices expose Web Crypto without randomUUID. Keep the fallback
+    // within the same URL-safe alphabet accepted by the invitation service.
+    return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)}`;
 }
 
 // Canonical account slug for a display name. MUST stay byte-identical to the

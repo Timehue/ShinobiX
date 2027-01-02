@@ -7,12 +7,9 @@ process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = randomBytes(32).toString('hex');
 
 /*
- * The Logistician weekly free speedup is claimed (NX key) inside the save
- * mutation, ahead of the write. The handler used to give the claim back on ANY
- * thrown error, including a write that threw after it had landed (lost
- * acknowledgement, unreadable read-back): the lesson was finished AND the
- * week's claim was free again, so the free speedup could be used repeatedly.
- * The claim now goes back only when the stored save provably did not move.
+ * The weekly free speedup and the lesson finish must agree even if the
+ * save acknowledgement and the immediate recovery read are both lost.
+ * A confirmed failure leaves the free use available for another attempt.
  */
 
 type Handler = (req: never, res: never) => Promise<unknown>;
@@ -48,7 +45,7 @@ async function seed() {
     });
 }
 
-async function freeSpeedup(): Promise<Reply> {
+async function postSpeedup(fields: Record<string, unknown>): Promise<Reply> {
     const reply: Reply = { status: 200, body: {} };
     const res = {
         setHeader: () => res,
@@ -56,11 +53,13 @@ async function freeSpeedup(): Promise<Reply> {
         json: (payload: Record<string, unknown>) => { reply.body = payload; return res; },
         end: () => res,
     };
-    await speedup({ method: 'POST', body: { playerName: PLAYER, free: true },
+    await speedup({ method: 'POST', body: { playerName: PLAYER, ...fields },
         headers: { 'content-type': 'application/json', 'x-player-name': PLAYER, 'x-player-token': token },
         socket: { remoteAddress: '127.0.0.1' } } as never, res as never);
     return reply;
 }
+
+const freeSpeedup = () => postSpeedup({ free: true });
 
 type Store = {
     compareSet: (key: string, expected: unknown, value: unknown, options?: unknown) => Promise<boolean>;
@@ -112,4 +111,103 @@ describe('jutsu speedup free claim and a save write that cannot be confirmed', {
         assert.equal(await kv.get(logisticianKey(PLAYER, Date.now())), null, 'the free speedup is still this week\'s to use');
         assert.equal((await freeSpeedup()).status, 200);
     });
+});
+
+describe('Honor Seal speedup targets the displayed lesson and deadline', { concurrency: false }, () => {
+    async function timedLesson() {
+        await seed();
+        const record = await kv.get<Record<string, unknown>>(`save:${PLAYER}`);
+        assert.ok(record);
+        const activeJutsuTraining = {
+            jutsuId: "rain", serverToken: "second", label: "Rain", fromLevel: 8, toLevel: 9,
+            ryoCost: 500, endsAt: Date.now() + 1_800_000, startedAt: Date.now(),
+            next: { jutsuId: "wind", serverToken: "third", fromLevel: 6, toLevel: 7, durationMs: 1_800_000, label: "Wind", ryoCost: 250 },
+        };
+        const save = { ...record, activeJutsuTraining };
+        await kv.set(`save:${PLAYER}`, save);
+        return { save, target: { jutsuId: "rain", serverToken: "second", expectedEndsAt: activeJutsuTraining.endsAt } };
+    }
+
+    it('a promoted, replaced or already shortened lesson refuses a stale paid or weekly finish before spending', async () => {
+        const { save, target } = await timedLesson();
+        const replies = [
+            await postSpeedup({ ...target, serverToken: "first", free: true }),
+            await postSpeedup({ ...target, jutsuId: "mist", seals: 1 }),
+            await postSpeedup({ ...target, expectedEndsAt: target.expectedEndsAt + 300_000, seals: 1 }),
+            await postSpeedup({ ...target, seals: 1.25 }),
+        ];
+        assert.deepEqual(replies.map(reply => reply.status), [409, 409, 409, 400]);
+        assert.deepEqual(await kv.get(`save:${PLAYER}`), save);
+        assert.equal(await kv.get(logisticianKey(PLAYER, Date.now())), null);
+    });
+
+    it('two copies of the same request spend one Seal and return the committed character and queue', async () => {
+        const { save, target } = await timedLesson();
+        const body = { ...target, seals: 1 };
+        const result = await postSpeedup(body);
+        assert.equal(result.status, 200);
+        const repeat = await postSpeedup(body);
+        assert.equal(repeat.status, 409);
+        const stored = await kv.get<{ character: { honorSeals: number }; activeJutsuTraining: unknown; _saveVersion: number }>(`save:${PLAYER}`);
+        assert.ok(stored);
+        assert.equal(stored.character.honorSeals, 39);
+        assert.deepEqual(stored.activeJutsuTraining, { ...save.activeJutsuTraining, endsAt: target.expectedEndsAt - 300_000 });
+        assert.deepEqual(result.body.character, stored.character);
+        assert.deepEqual(result.body.activeJutsuTraining, stored.activeJutsuTraining);
+        assert.equal(result.body._saveVersion, stored._saveVersion);
+    });
+});
+
+it('a lost single-key reservation reply and a transient cleanup error do not consume the free finish', async (t) => {
+    // Use a later minute than the preceding Seal purchases for this player.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 120_000 });
+    await seed();
+    const key = logisticianKey(PLAYER, Date.now());
+    const original = await kv.get(`save:${PLAYER}`);
+    const { compareSetMany, set, delIfEqual } = kv;
+    let attempts = 0;
+    kv.compareSetMany = undefined;
+    kv.set = async (...args) => {
+        const stored = await set.call(kv, ...args);
+        if (args[0] === key) throw new Error('lost claim reply');
+        return stored;
+    };
+    kv.delIfEqual = async (target, value) => {
+        if (target === key && ++attempts === 1) throw new Error('transient failure');
+        return delIfEqual.call(kv, target, value);
+    };
+    try {
+        assert.equal((await freeSpeedup()).status, 500);
+        assert.equal(attempts, 2);
+        assert.equal(await kv.get(key), null);
+        assert.deepEqual(await kv.get(`save:${PLAYER}`), original);
+    } finally {
+        Object.assign(kv, { compareSetMany, set, delIfEqual });
+    }
+    assert.equal((await freeSpeedup()).status, 200);
+});
+
+it('a rejected single-key save never releases a replacement weekly token', async (t) => {
+    // Use a later minute than the preceding Seal purchases for this player.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 120_000 });
+    await seed();
+    const key = logisticianKey(PLAYER, Date.now());
+    const save = `save:${PLAYER}`;
+    const original = await kv.get(save);
+    const { compareSetMany, compareSet } = kv;
+    kv.compareSetMany = undefined;
+    kv.compareSet = async (...args) => {
+        if (args[0] !== save) return compareSet.call(kv, ...args);
+        await kv.set(key, 'newer-use', { ex: 60 });
+        return false;
+    };
+    try {
+        const reply = await freeSpeedup();
+        assert.equal(reply.status, 409);
+        assert.equal(reply.body.retryable, true);
+        assert.equal(await kv.get(key), 'newer-use');
+        assert.deepEqual(await kv.get(save), original);
+    } finally {
+        Object.assign(kv, { compareSetMany, compareSet });
+    }
 });

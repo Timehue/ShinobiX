@@ -14,6 +14,7 @@
  * This module is pure data + fetch wrappers + React-setter orchestration; it owns
  * none of the dungeon logic, so App.tsx only needs one-line call sites.
  */
+import type { HollowGateEventModal } from "./hollow-gate-tile";
 import type { Character, HollowGateShrineRun, HollowGateAugmentOffer, HollowGateTileKind, VersionedCharacterCommit } from "../types/character";
 
 export type HollowGateOutcome = "extract" | "death";
@@ -64,6 +65,8 @@ export type HollowGateSettleResult = {
 };
 
 // ── Fetch wrappers (auth headers are auto-attached by installAuthFetch) ─────────
+import { confirmedEconomySave, economyIntentSettled } from "./economy-request-intent";
+import { capturePlayerSession } from "../authFetch";
 import { rememberTrail } from './trail-invite';
 export async function startHollowGateServerRun(playerName: string, floorDepth: number, variantId?: string, recoveryRequestId?: string, relayCode?: string): Promise<HollowGateStartResult | null> {
     if (!playerName) return null;
@@ -72,16 +75,20 @@ export async function startHollowGateServerRun(playerName: string, floorDepth: n
         : typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
         : `hg-start-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const current = capturePlayerSession();
     for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (!current()) return null;
         try {
             const r = await fetch("/api/hollow-gate/start", {
-                method: "POST",
+                method: "POST", signal: AbortSignal.timeout(20_000),
                 headers: { "Content-Type": "application/json" },
                 body: relayCode && !variantId ? JSON.stringify({ playerName, floorDepth, requestId, relayCode })
                     : JSON.stringify({ playerName, floorDepth, variantId, requestId }),
             });
             const data = (await r.json().catch(() => ({}))) as HollowGateStartResult;
+            if (!current()) return null;
             if (!r.ok) return { ...data, ok: false, reason: data.reason || data.error || `start-failed-${r.status}` };
+            if (data?.ok !== true) return { ok: false, reason: data?.reason || "start-unconfirmed" };
             if (relayCode && !variantId && data.token) rememberTrail('hollow', playerName, relayCode);
             return data;
         } catch {
@@ -95,7 +102,7 @@ export async function chooseHollowGateAugment(playerName: string, token: string,
     if (!playerName || !token || !augmentId) return null;
     try {
         const r = await fetch("/api/hollow-gate/choose-augment", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(15_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerName, token, augmentId }),
         });
@@ -131,23 +138,56 @@ export async function settleHollowGateRun(
     }
 }
 
+type RelicAction = "reignite" | "skeleton-key" | "hollow-ward" | "diviner-eye" | "sanctify" | "arm-second-wind";
+type RelicReceipt = {
+    ok: boolean;
+    action?: RelicAction;
+    requestId?: string;
+    floor?: number;
+    character?: Character;
+    _saveVersion?: number;
+    entryCurrencies?: Partial<Record<string, number>>;
+    secondWindArmed?: boolean;
+    stepVersion?: number;
+    runState?: { keys: number; torch: number; threat: number; wardSteps: number; divinerUsed: boolean; secondWindArmed: boolean };
+    error?: string;
+    alreadyReported?: boolean;
+    refused?: boolean;
+};
+
+function readableRelic(data: RelicReceipt, playerName: string, token: string, action: RelicAction, requestId: string, floor?: number) {
+    const state = data?.runState;
+    const savedToken = data?.character?.hollowGateRun?.runToken ?? data?.character?.lastHollowGateStart?.token;
+    return data?.ok === true && confirmedEconomySave(data, playerName)
+        && (!savedToken || savedToken === token) && (data.action === undefined || data.action === action)
+        && (data.requestId === undefined || data.requestId === requestId)
+        && (floor === undefined || data.floor === undefined || data.floor === floor)
+        && (data.stepVersion === undefined || (Number.isSafeInteger(data.stepVersion) && data.stepVersion >= 0))
+        && !!state && [state.keys, state.torch, state.threat, state.wardSteps].every(n => Number.isSafeInteger(n) && n >= 0)
+        && state.torch <= 10 && state.threat <= 100
+        && typeof state.divinerUsed === "boolean" && typeof state.secondWindArmed === "boolean";
+}
+
 export async function requestHollowGateServerConsumable(
     playerName: string,
     token: string,
-    action: "reignite" | "skeleton-key" | "hollow-ward" | "diviner-eye" | "sanctify" | "arm-second-wind",
+    action: RelicAction,
     requestId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
         : `hg-consumable-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-): Promise<{ ok: boolean; character?: Character; _saveVersion?: unknown; entryCurrencies?: Partial<Record<string, number>>; secondWindArmed?: boolean; runState?: { keys: number; torch: number; threat: number; wardSteps: number; divinerUsed: boolean; secondWindArmed: boolean }; error?: string; alreadyReported?: boolean } | null> {
+    floor?: number,
+): Promise<RelicReceipt | null> {
     if (!playerName || !token) return null;
     try {
         const response = await fetch("/api/hollow-gate/use-consumable", {
-            method: "POST",
+            method: "POST", signal: AbortSignal.timeout(20_000),
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerName, token, action, requestId }),
+            body: JSON.stringify({ playerName, token, action, requestId, floor }),
         });
-        const data = await response.json().catch(() => ({})) as { ok?: boolean; character?: Character; _saveVersion?: unknown; entryCurrencies?: Partial<Record<string, number>>; secondWindArmed?: boolean; runState?: { keys: number; torch: number; threat: number; wardSteps: number; divinerUsed: boolean; secondWindArmed: boolean }; error?: string; alreadyReported?: boolean };
-        return response.ok && data.ok ? { ...data, ok: true } : { ...data, ok: false };
+        const data = await response.json().catch(() => null) as RelicReceipt | null;
+        if (response.ok) return data && readableRelic(data, playerName, token, action, requestId, floor) ? data : null;
+        return { ok: false, refused: economyIntentSettled(response.status, data),
+            error: typeof data?.error === "string" ? data.error : undefined };
     } catch {
         return null;
     }
@@ -293,7 +333,10 @@ export function buildAugmentPickerEvent(
 ): HollowGateModal {
     return {
         title: "Choose Your Hollow Gate Augment",
-        body: "Choose a blessing for this descent. Stronger blessings carry greater risks.",
+        body: [
+            "Choose a blessing for this descent. Enemy changes apply to shinobi fights.",
+            ...offers.filter(offer => offer.description).map(offer => `${offer.label} — ${offer.description}`),
+        ].join("\n\n"),
         kind: "shrine",
         choices: offers.map((o) => ({
             label: `${o.label}${o.riskLabel ? ` — ${o.riskLabel}` : ""}`,
@@ -308,10 +351,11 @@ export function buildAugmentPickerEvent(
 type SetRun = (updater: (prev: HollowGateShrineRun | null) => HollowGateShrineRun | null) => void;
 
 export type HollowGateAttachOpts = {
+    currentRunToken?: () => string | undefined;
     playerName: string;
     setRun: SetRun;
     setCharacter: SetCharacter;
-    setEvent: (e: HollowGateModal | null) => void;
+    setEvent: (event: HollowGateEventModal | ((previous: HollowGateEventModal) => HollowGateEventModal)) => void;
     pushLog: (line: string) => void;
 };
 
@@ -325,16 +369,16 @@ export function attachStartedRun(res: HollowGateStartResult | null, opts: Hollow
         ...(res.weeklyAffixId ? { weeklyAffixId: res.weeklyAffixId } : {}) };
     // Attach to whatever the live run/character is now (resilient to a step taken
     // while start was in flight); skip if the run already ended.
-    opts.setRun((prev) => (prev && !prev.completed ? { ...prev, ...patch } : prev));
+    opts.setRun((prev) => (prev && !prev.completed && (!prev.runToken || prev.runToken === token) ? { ...prev, ...patch } : prev));
     opts.setCharacter((prev) =>
-        prev?.hollowGateRun && !prev.hollowGateRun.completed
+        prev?.hollowGateRun && !prev.hollowGateRun.completed && (!prev.hollowGateRun.runToken || prev.hollowGateRun.runToken === token)
             ? { ...prev, hollowGateRun: { ...prev.hollowGateRun, ...patch } }
             : prev,
     );
     const offers = res.augmentOffers ?? [];
     // A replayed start whose augment is already sealed has nothing left to pick.
     if (offers.length === 0 || res.chosenAugmentId) return;
-    presentAugmentPicker({ playerName: opts.playerName, token, offers, setRun: opts.setRun, setCharacter: opts.setCharacter, setEvent: opts.setEvent, pushLog: opts.pushLog });
+    presentAugmentPicker({ ...opts, token, offers });
 }
 
 /** On RESUME of an in-progress run: if it carries a server token, was minted with
@@ -349,54 +393,43 @@ export function shouldResumeAugmentPicker(run: HollowGateShrineRun | null | unde
     return Boolean(run?.runToken) && !run?.chosenAugment && Boolean(run?.augmentOffers?.length);
 }
 
-export function resumeHollowGateServerRun(opts: {
-    playerName: string;
-    run: HollowGateShrineRun | null | undefined;
-    setRun: SetRun;
-    setCharacter: SetCharacter;
-    setEvent: (e: HollowGateModal | null) => void;
-    pushLog: (line: string) => void;
-}): void {
+export function resumeHollowGateServerRun(opts: HollowGateAttachOpts & { run: HollowGateShrineRun | null | undefined }): void {
     const run = opts.run;
     // App reseals every shrine entry, including boot restores that bypass this helper.
     if (!hollowGateServerEnabled() || !shouldResumeAugmentPicker(run)) return;
-    presentAugmentPicker({
-        playerName: opts.playerName,
-        token: run?.runToken ?? "",
-        offers: run?.augmentOffers ?? [],
-        setRun: opts.setRun,
-        setCharacter: opts.setCharacter,
-        setEvent: opts.setEvent,
-        pushLog: opts.pushLog,
-    });
+    presentAugmentPicker({ ...opts, token: run?.runToken ?? "", offers: run?.augmentOffers ?? [] });
 }
 
 /** Present the augment picker via the run-event modal and wire the choose flow.
  * Shared by entry and resume. No-op for empty offers. */
-function presentAugmentPicker(opts: {
-    playerName: string;
-    token: string;
-    offers: HollowGateAugmentOffer[];
-    setRun: SetRun;
-    setCharacter: SetCharacter;
-    setEvent: (e: HollowGateModal | null) => void;
-    pushLog: (line: string) => void;
-}): void {
+function presentAugmentPicker(opts: HollowGateAttachOpts & { token: string; offers: HollowGateAugmentOffer[] }): void {
     if (opts.offers.length === 0) return;
-    opts.setEvent(
-        buildAugmentPickerEvent(opts.offers, (offer) => {
-            void chooseHollowGateAugment(opts.playerName, opts.token, offer.id).then((chosenId) => {
-                opts.setEvent(null);
-                const chosen = opts.offers.find((candidate) => candidate.id === chosenId);
-                const ok = Boolean(chosen);
-                if (chosen) offer = chosen;
-                if (!ok) { opts.pushLog("The shrine did not seal an augment. Choose again after reconnecting."); return; }
-                opts.setRun((prev) => (prev ? { ...prev, chosenAugment: offer } : prev));
-                opts.setCharacter((prev) =>
-                    prev?.hollowGateRun ? { ...prev, hollowGateRun: { ...prev.hollowGateRun, chosenAugment: offer } } : prev,
-                );
-                opts.pushLog(`Augment attuned: ${offer.label}.${offer.riskLabel ? ` (${offer.riskLabel})` : ""}`);
-            });
-        }),
-    );
+    const interactionId = crypto.randomUUID();
+    const current = () => !opts.currentRunToken || opts.currentRunToken() === opts.token;
+    let busy = false;
+
+    async function select(offer: HollowGateAugmentOffer) {
+        if (busy || !current()) return;
+        busy = true;
+        opts.setEvent(prev => prev?.interactionId === interactionId ? { ...prev, pending: true, error: undefined } : prev);
+        const chosenId = await chooseHollowGateAugment(opts.playerName, opts.token, offer.id);
+        if (!current()) return;
+        const chosen = opts.offers.find(candidate => candidate.id === chosenId);
+        if (!chosen) {
+            // The choice may already be sealed. Repeat that exact selection
+            // and use the server's answer even if another device chose first.
+            busy = false;
+            opts.setEvent(prev => prev?.interactionId === interactionId ? {
+                ...prev, pending: false, error: "Your blessing was not confirmed. Reconnect and retry this choice.",
+                choices: [{ label: `Retry ${offer.label}`, onSelect: () => select(offer), tone: "primary" }],
+            } : prev);
+            return;
+        }
+        opts.setEvent(prev => prev?.interactionId === interactionId ? null : prev);
+        opts.setRun(prev => prev?.runToken === opts.token && !prev.completed ? { ...prev, chosenAugment: chosen } : prev);
+        opts.setCharacter(prev => prev?.hollowGateRun?.runToken === opts.token && !prev.hollowGateRun.completed
+            ? { ...prev, hollowGateRun: { ...prev.hollowGateRun, chosenAugment: chosen } } : prev);
+        opts.pushLog(`Augment attuned: ${chosen.label}.${chosen.riskLabel ? ` (${chosen.riskLabel})` : ""}`);
+    }
+    opts.setEvent({ ...buildAugmentPickerEvent(opts.offers, select), interactionId });
 }

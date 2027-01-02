@@ -6,6 +6,7 @@
  * that is committed. Pure, with no data import, so both can load it.
  */
 import { COAST_SECTOR_IDS, coastRegionOf, isCoastSector } from './world-maps.js';
+import { SECTOR_GRID_WIDTH as COAST_GRID, SECTOR_TILE_COUNT as COAST_TILE_COUNT } from './sector-grid.js';
 
 export type CoastDirection = 'north' | 'south' | 'east' | 'west';
 export type CoastPropPiece = { image: string; left: number; top: number; width: number; feet: number; sortActors?: boolean };
@@ -103,8 +104,7 @@ export interface CoastWorldData {
     };
 }
 
-export const COAST_GRID = 12;
-export const COAST_TILE_COUNT = COAST_GRID * COAST_GRID;
+export { COAST_GRID, COAST_TILE_COUNT };
 const MASK_CHARS = /^[.=#T~B]{12}$/;
 const BIOMES = new Set(['shadow', 'forest', 'volcano', 'snow', 'central']);
 const OPPOSITE: Record<CoastDirection, CoastDirection> = { north: 'south', south: 'north', east: 'west', west: 'east' };

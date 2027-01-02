@@ -1,3 +1,4 @@
+import { heldUnits, spendStoredItems } from '../../shared/stacked-materials.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin, bodyNameMatchesAuth } from '../_auth.js';
@@ -54,42 +55,6 @@ function resolveWeaponMeta(
     return null;
 }
 
-// Count an item across the two stores (counted itemStacks + unique inventory[]).
-function ownedItemCount(character: Record<string, unknown>, id: string): number {
-    let n = 0;
-    const stacks = character.itemStacks;
-    if (Array.isArray(stacks)) {
-        for (const s of stacks) {
-            if (s && typeof s === 'object' && (s as Record<string, unknown>).itemId === id) {
-                n += Math.max(0, Math.floor(Number((s as Record<string, unknown>).count) || 0));
-            }
-        }
-    }
-    const inv = character.inventory;
-    if (Array.isArray(inv)) for (const it of inv) if (String(it) === id) n += 1;
-    return n;
-}
-
-// Consume exactly ONE `id`: decrement a counted stack, else drop one inventory
-// entry. Returns the new { itemStacks, inventory } pair, or null if none owned.
-function consumeOne(character: Record<string, unknown>, id: string): { itemStacks: unknown; inventory: unknown } | null {
-    const stacks = Array.isArray(character.itemStacks)
-        ? (character.itemStacks as Array<Record<string, unknown>>).map((s) => ({ ...s }))
-        : [];
-    const si = stacks.findIndex((s) => s?.itemId === id && Math.floor(Number(s.count) || 0) > 0);
-    if (si >= 0) {
-        stacks[si].count = Math.floor(Number(stacks[si].count) || 0) - 1;
-        return { itemStacks: stacks.filter((s) => Math.floor(Number(s.count) || 0) > 0), inventory: character.inventory };
-    }
-    const inv = Array.isArray(character.inventory) ? (character.inventory as unknown[]).map(String) : [];
-    const ii = inv.indexOf(id);
-    if (ii >= 0) {
-        inv.splice(ii, 1);
-        return { itemStacks: character.itemStacks, inventory: inv };
-    }
-    return null;
-}
-
 export type AttuneDecision =
     | { ok: true; character: Record<string, unknown>; value: { weaponId: string; element: string } }
     | { ok: false; status: number; error: string };
@@ -124,11 +89,11 @@ export function decideElementalCoreAttunement(
     const equippedIds = character.equipment && typeof character.equipment === 'object'
         ? Object.values(character.equipment as Record<string, unknown>).map(String)
         : [];
-    if (ownedItemCount(character, weaponId) < 1 && !equippedIds.includes(weaponId)) {
+    if (heldUnits(character, weaponId) < 1 && !equippedIds.includes(weaponId)) {
         return { ok: false, status: 400, error: 'You do not own that weapon.' };
     }
     // 4. The player must own an Elemental Core — consumed atomically.
-    const consumed = consumeOne(character, ELEMENTAL_CORE_ID);
+    const consumed = spendStoredItems(character, ELEMENTAL_CORE_ID);
     if (!consumed) {
         return { ok: false, status: 400, error: 'You need an Elemental Core to attune a weapon.' };
     }

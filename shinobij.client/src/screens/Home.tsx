@@ -68,7 +68,7 @@ export function Home({ character, updateCharacter, onVersionedCharacter, beginCh
         {tab === "collection"
             ? <PetCollectionGallery character={character} sharedImages={sharedImages} />
             : tab === "sanctuary"
-                ? <PetSanctuary character={character} updateCharacter={updateCharacter} onVersionedCharacter={onVersionedCharacter} onServerVersion={onServerVersion} sharedImages={sharedImages} />
-                : <PetBreedingBarn character={character} updateCharacter={updateCharacter} onVersionedCharacter={onVersionedCharacter} beginCharacterSync={beginCharacterSync} onServerVersion={onServerVersion} sharedImages={sharedImages} onOpenSanctuary={() => setTab('sanctuary')} />}
+                ? <PetSanctuary key={character.name} character={character} updateCharacter={updateCharacter} onVersionedCharacter={onVersionedCharacter} onServerVersion={onServerVersion} sharedImages={sharedImages} />
+                : <PetBreedingBarn key={character.name} character={character} updateCharacter={updateCharacter} onVersionedCharacter={onVersionedCharacter} beginCharacterSync={beginCharacterSync} onServerVersion={onServerVersion} sharedImages={sharedImages} onOpenSanctuary={() => setTab('sanctuary')} />}
     </main>;
 }

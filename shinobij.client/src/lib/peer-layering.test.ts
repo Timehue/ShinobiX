@@ -15,6 +15,7 @@ test("other players never swap in front of each other between polls", () => {
     assert.match(read("../components/continuous-world.css"), /\.continuous-world-peers\{[^}]*isolation:isolate/u,
         "the foot-y z-index orders peers only among themselves");
     const classic = read("../components/SectorPeers.tsx");
-    assert.match(classic, /ordered\.slice\(0, markerBudget\)\.sort\(\(a, b\) => a\.name < b\.name/u);
+    assert.match(classic, /setItems\(prev => sectorPeerMarkers\(prev, peers, markerBudget, now, reduce\)\)/u);
+    assert.match(classic, /items\.slice\(0, markerBudget\)\.sort\(\(a, b\) => a\.name < b\.name/u);
     assert.match(classic, /zIndex: row \+ 1,/u);
 });

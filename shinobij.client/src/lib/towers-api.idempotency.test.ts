@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setActivePlayer } from "../authFetch";
 import {
     createTowerMoveToken,
+    mutateTowerPartyWithLostResponseRetry,
+    fetchMyRunStatus,
     startTowerRun,
     submitTowerAction,
     submitTowerActionWithLostResponseRetry,
@@ -88,7 +91,14 @@ test("action conflicts adopt the authoritative session instead of trapping a sta
         error: "The turn already advanced.",
         errorCode: "stale-version",
         currentVersion: 9,
-        session: { actionVersion: 9, activeIndex: 2 },
+        session: {
+            runId: "run-afk", status: "active", floor: 1, round: 2, actionVersion: 9, activeIndex: 2,
+            map: { width: 12, height: 10, blockedTiles: [], hazardTiles: [], objectiveTiles: [] },
+            turnQueue: ["ally", "opponent", "hero"], objectiveState: {}, log: [],
+            actors: ["hero", "ally", "opponent"].map(id => ({
+                id, name: id, hp: 80, maxHp: 100, side: id === "opponent" ? "enemy" : "squad", ownerSlug: id, statuses: [],
+            })),
+        },
     }), { status: 409, headers: { "Content-Type": "application/json" } });
     try {
         const result = await submitTowerAction("run-afk", "Hero", { type: "wait" }, { moveToken: "tower_conflict_token", expectedVersion: 8 });
@@ -117,4 +127,35 @@ test("caller cancellation releases a pending Tower request even if the transport
     let called = false;
     await assert.rejects(withTowerRequestDeadline(async () => { called = true; }, controller.signal), { name: "AbortError" });
     assert.equal(called, false, "an already cancelled request must not start a mutation");
+});
+
+test("only a confirmed empty or released Tower lease clears a remembered entry", async t => {
+    let response = Response.json({ errorCode: "run-recovery-pending" }, { status: 503 });
+    t.mock.method(globalThis, "fetch", async () => response);
+    await assert.rejects(fetchMyRunStatus("Hero"), TowerTransportError);
+    for (const body of [null, {}, [], { runId: "" }, { runId: 10 }, { runId: null, recoveryPending: true },
+        { runId: "tower-1", leaseReleased: "false" }, { runId: null, session: {} }]) {
+        response = Response.json(body);
+        await assert.rejects(fetchMyRunStatus("Hero"), TowerTransportError);
+    }
+    response = Response.json({ runId: null });
+    assert.equal(await fetchMyRunStatus("Hero"), null);
+    for (const body of [{ runId: null, leaseReleased: true }, { runId: "tower-1", recoveryPending: true },
+        { runId: null, pvpMatchId: "mpvp-1", pvpMatchKind: "ranked-2v2" }]) {
+        response = Response.json(body);
+        assert.deepEqual(await fetchMyRunStatus("Hero"), body);
+    }
+});
+
+test("Tower move and ready room retries end with the player session", async () => {
+    let calls = 0;
+    const interrupted = async () => {
+        calls++;
+        setActivePlayer(null);
+        throw new TowerTransportError("Interrupted");
+    };
+    await assert.rejects(submitTowerActionWithLostResponseRetry("run-1", "Hero", { type: "wait" }, 7, interrupted));
+    assert.equal(calls, 1);
+    await assert.rejects(mutateTowerPartyWithLostResponseRetry("Hero", { action: "leave", partyId: "tower-1", expectedVersion: 1 }, interrupted));
+    assert.equal(calls, 2);
 });

@@ -11,6 +11,7 @@
  * KEEP MULTIPLIERS in sync with any design change.
  */
 import { useState, useEffect } from "react";
+import { serverNow } from "./server-clock";
 
 // Both windows are now applied SERVER-SIDE (api/_war-morale.ts) at the point each
 // reward is sealed: stat training (api/training/start.ts sealedGain), pet training
@@ -58,6 +59,7 @@ export async function fetchWarMorale(village: string): Promise<WarMoraleStamps> 
     if (!village) return {};
     try {
         const res = await fetch(`/api/village/war-debuff?village=${encodeURIComponent(village)}`);
+        if (!res.ok) return {};
         const data = await res.json().catch(() => ({})) as WarMoraleStamps;
         return {
             warLossDebuffUntil: Number(data.warLossDebuffUntil ?? 0) || 0,
@@ -118,11 +120,12 @@ export function resolveWarMorale(stamps: WarMoraleStamps, now: number = Date.now
  * can multiply unconditionally.
  */
 export function useVillageWarMorale(village: string | undefined): VillageWarMorale {
-    const [stamps, setStamps] = useState<WarMoraleStamps>({});
+    const [record, setRecord] = useState<{ village: string; stamps: WarMoraleStamps }>();
     useEffect(() => {
+        if (!village) return;
         let live = true;
-        fetchWarMorale(village ?? "").then((s) => { if (live) setStamps(s); });
+        fetchWarMorale(village).then(stamps => { if (live) setRecord({ village, stamps }); });
         return () => { live = false; };
     }, [village]);
-    return resolveWarMorale(stamps);
+    return record && record.village === village ? resolveWarMorale(record.stamps, serverNow()) : NEUTRAL;
 }

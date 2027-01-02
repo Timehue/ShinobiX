@@ -1,6 +1,6 @@
 import type { Character } from "../types/character";
 import type { JutsuType } from "../types/core";
-import { adjustedCombatApCost, combatMethodLabel, combatTargetLabel, type CombatDisplayStatus } from "../lib/combat-action-display";
+import { adjustedCombatApCost, combatMethodLabel, combatJutsuTargetLabel, type CombatDisplayStatus } from "../lib/combat-action-display";
 import { getJutsuMastery, jutsuResourceDisplay } from "../lib/jutsu-scaling";
 
 type CombatJutsuDisplay = {
@@ -11,6 +11,8 @@ type CombatJutsuDisplay = {
     type?: string;
     target?: string;
     method?: string;
+    effectPower?: number;
+    tags?: readonly { name?: string }[];
     chakraCost?: number;
     staminaCost?: number;
 };
@@ -20,6 +22,8 @@ export function CombatJutsuMeta({
     jutsu,
     statuses,
     round,
+    apCost,
+    canTargetAlly,
     activeCooldown = 0,
     sealedResourceCosts,
 }: {
@@ -27,6 +31,9 @@ export function CombatJutsuMeta({
     jutsu: CombatJutsuDisplay;
     statuses?: readonly CombatDisplayStatus[];
     round?: number;
+    /** Final cost from the same check that enables this button. */
+    apCost?: number;
+    canTargetAlly?: boolean;
     activeCooldown?: number;
     sealedResourceCosts?: { chakraCost: number; staminaCost: number };
 }) {
@@ -52,12 +59,12 @@ export function CombatJutsuMeta({
     return (
         <>
             <span className="combat-jutsu-info">
-                <span className="combat-jutsu-stat">{adjustedCombatApCost(statuses, jutsu.ap ?? 0, round)} <span>AP</span></span>
+                <span className="combat-jutsu-stat">{apCost ?? adjustedCombatApCost(statuses, jutsu.ap ?? 0, round)} <span>AP</span></span>
                 <span className="combat-jutsu-stat"><span className="combat-jutsu-inline"> · </span><span>R</span>{jutsu.range ?? 0}</span>
                 <span className="combat-jutsu-stat"><span className="combat-jutsu-inline"> · </span><span>CD</span> {cooldown}{activeCooldown > 0 && <span className="combat-jutsu-inline"> left</span>}</span>
             </span>
             <span className="combat-jutsu-method-target">
-                {combatMethodLabel(jutsu.method)} · {combatTargetLabel(jutsu.target)}
+                {combatMethodLabel(jutsu.method)} · {combatJutsuTargetLabel(jutsu, canTargetAlly)}
             </span>
             <span className="combat-jutsu-resources">{resources}</span>
         </>

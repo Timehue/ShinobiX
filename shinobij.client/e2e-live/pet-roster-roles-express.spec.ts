@@ -1,6 +1,8 @@
 import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
-import { test } from './helpers/reconnecting-request';
+import { API_CONNECTION_RETRIES, test } from './helpers/reconnecting-request';
 import { uniquePlayerName } from './helpers/player-names';
+import type { Character } from '../src/types/character';
+import { countItem } from '../src/lib/inventory';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 
 /*
@@ -35,7 +37,7 @@ const PETS = [
 ];
 const SIXTH = 'Mist Serpent';
 
-async function seedSupporter(request: APIRequestContext, info: TestInfo, tag: string) {
+async function seedSupporter(request: APIRequestContext, info: TestInfo, tag: string, withCare = false) {
     const name = uniquePlayerName((stamp) => `roles${tag}${info.project.name.includes('mobile') ? 'm' : 'd'}${stamp}`);
     const registration = await request.post('/api/player-auth', { data: { action: 'register', name, password: 'IsolatedRosterRoles!1234' } });
     expect(registration.status(), 'the isolated fixture account must register').toBe(200);
@@ -45,8 +47,8 @@ async function seedSupporter(request: APIRequestContext, info: TestInfo, tag: st
         name, village: 'Moonshadow Village', specialty: 'Ninjutsu', bloodline: 'None',
         // Story is marked complete so no chapter scene covers the Pet Yard.
         level: 1, rankTitle: 'Academy Student', storyProgress: 99, storyVillage: 'Moonshadow Village',
-        xp: 0, unspentStats: 0, starterCardsClaimed: true, chroniclePoints: 0, fateShards: 0, ryo: 50_000,
-        tileCards: [], inventory: [], itemStacks: [], equipment: {}, pets: PETS,
+        xp: 0, unspentStats: 0, starterCardsClaimed: true, chroniclePoints: 0, fateShards: withCare ? 10 : 0, ryo: 50_000,
+        tileCards: [], inventory: [], itemStacks: withCare ? [{ itemId: 'pet-treat', count: 1 }] : [], equipment: {}, pets: PETS,
         jutsuMastery: [], equippedJutsuIds: [], pendingCombatMissionClaims: [],
         // Below max HP keeps idle regen ticking, which is what held the old
         // autosave back the longest.
@@ -126,6 +128,9 @@ test('a Supporter can train their sixth carried pet straight after Set as Active
     await page.getByRole('button', { name: 'Set as active', exact: true }).click();
     const start = page.getByRole('button', { name: 'Start training', exact: true });
     await expect(start).toBeEnabled();
+    const estimate = page.locator('.pet-training-panel').getByText(/^Estimated \+\d+ XP/);
+    await expect(estimate).toBeVisible();
+    const expectedXp = Number((await estimate.innerText()).match(/\+(\d+) XP/)?.[1]);
     const started = page.waitForResponse((r) => r.url().includes('/api/pet/progress') && r.request().postDataJSON()?.action === 'start-training');
     await start.click();
     expect((await started).status(), 'the server already knows the new Active pick').toBe(200);
@@ -133,7 +138,10 @@ test('a Supporter can train their sixth carried pet straight after Set as Active
 
     const stored = await account.readCharacter();
     expect(stored.activePetId).toBe('role-p6');
-    expect((stored.pets as Json[]).find((p) => p.id === 'role-p6')?.training, 'training started on the sixth pet').toBeTruthy();
+    const training = (stored.pets as Json[]).find((p) => p.id === 'role-p6')?.training as Json;
+    expect(training, 'training started on the sixth pet').toBeTruthy();
+    expect(training.sealedXp).toBe(expectedXp);
+    await expect(page.locator('.pet-training-panel .training-in-progress')).toContainText(`${expectedXp} XP`);
 });
 
 test('training another pet right after Set as Active keeps the Active pick', async ({ page, request }, info) => {
@@ -154,4 +162,56 @@ test('training another pet right after Set as Active keeps the Active pick', asy
     await page.waitForTimeout(4_000);
     await expect(activeTag(page, SIXTH)).toBeVisible();
     expect((await account.readCharacter()).activePetId).toBe('role-p6');
+});
+
+test('checking a lost meal and rename after reload never spends another item or fee', async ({ page, request }, info) => {
+    test.setTimeout(240_000);
+    const account = await seedSupporter(request, info, 'r', true);
+    await installSession(page, account);
+    const orders: Json[] = [];
+    await page.route('**/api/pet/progress', async route => {
+        if (route.request().method() !== 'POST') return route.continue();
+        const body = route.request().postDataJSON() as Json;
+        orders.push(body);
+        if (body.action === 'check-receipt') return route.continue();
+        // Let Express commit the real purchase, then lose just its reply.
+        const result = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });
+        expect(result.status(), await result.text()).toBe(200);
+        expect(await result.json()).toMatchObject({ ok: true, requestId: body.requestId, replayed: false });
+        await route.fulfill({ status: 503, json: { error: 'Reply interrupted after the save.' } });
+    });
+    await openGrowth(page, PETS[0].name);
+    await page.getByRole('navigation', { name: 'Pet Yard activities' }).getByRole('button', { name: 'Care', exact: true }).click();
+    const check = page.getByRole('button', { name: 'Check receipt', exact: true });
+    const recover = async (action: string) => {
+        await expect(check).toBeVisible();
+        const order = orders.at(-1)!;
+        expect(order).toMatchObject({ action, petId: PETS[0].id, requestId: expect.any(String) });
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(check).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByRole('button', { name: 'Release companion', includeHidden: true })).toBeDisabled();
+        const confirmed = page.waitForResponse(r => r.url().includes('/api/pet/progress')
+            && r.request().method() === 'POST' && r.request().postDataJSON()?.action === 'check-receipt');
+        await check.click();
+        expect(await (await confirmed).json()).toMatchObject({ action, requestId: order.requestId, replayed: true });
+        await expect(check).toHaveCount(0);
+        await expect(page.locator('.pet-yard-workbench')).toBeEnabled();
+        expect(orders.at(-1)).toEqual({ ...order, action: 'check-receipt', forAction: action });
+    };
+    const meals = page.locator('.pet-feed-grid').getByRole('button', { name: /^Treats / });
+    await meals.click();
+    await page.locator('.game-alert-ok').click();
+    await recover('feed');
+    await expect(meals).toBeDisabled();
+    await page.locator('summary').filter({ hasText: 'Rename companion' }).click();
+    await page.getByLabel('Nickname', { exact: true }).fill('Marigold');
+    await page.getByRole('button', { name: 'Rename', exact: true }).click();
+    await recover('nickname');
+    await expect(page.getByRole('button', { name: 'Select Marigold', exact: true })).toBeVisible();
+    expect(orders.map(order => order.action)).toEqual(['feed', 'check-receipt', 'nickname', 'check-receipt']);
+    expect(orders[0].requestId).not.toEqual(orders[2].requestId);
+    const saved = await account.readCharacter() as unknown as Character;
+    expect(saved.fateShards).toBe(0);
+    expect(countItem(saved, 'pet-treat')).toBe(0);
+    expect(saved.pets.find(p => p.id === PETS[0].id)).toMatchObject({ nickname: 'Marigold', foodXpUsed: 100 });
 });

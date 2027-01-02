@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openHollowGateDescent } from './hollow-gate-descent';
+import { takeFreshHollowGateSeal } from './hollow-gate-event-api';
 import { HollowGateDescentError } from './hollow-gate-combat-api';
 import type { HollowGateEventModal, HollowGateTileCtx } from './hollow-gate-tile';
 import type { Character, HollowGateShrineRun } from '../types/character';
@@ -67,4 +68,56 @@ test('chunk/seal errors remain inline and cannot adopt an unsealed floor', async
         assert.equal(f.run().floor, 1); assert.match(f.event().error!, /Floor unavailable/); assert.equal(f.event().pending, false);
         assert.equal(f.calls.includes('descend'), failure === 'seal');
     }
+});
+
+test('a nearly full torch shows the capped gain and the shrine can reuse this floor seal once', async () => {
+    const f = fixture();
+    f.run().torch = 9;
+    takeFreshHollowGateSeal('sealed', 2);
+    f.open();
+    await f.event().choices[0].onSelect();
+    assert.equal(f.run().torch, 10);
+    assert.match(f.log.join(' '), /Torch.*\+1\b/);
+    assert.equal(takeFreshHollowGateSeal('sealed', 2)?.ok, true);
+    assert.equal(takeFreshHollowGateSeal('sealed', 2), null);
+});
+
+test('the saved torch overrides a stale local estimate and a replay does not claim a second refill', async () => {
+    const f = fixture();
+    f.deps.descend = async () => ({ floor: 2, floorDepth: 3, torch: 5, alreadyAdvanced: true }) as never;
+    f.open();
+    await f.event().choices[0].onSelect();
+    assert.equal(f.run().torch, 5);
+    assert.doesNotMatch(f.log.join(' '), /Torch.*\+/);
+    assert.match(f.log.join(' '), /5\/10/);
+});
+
+test('a replay restores progress on an explored floor and rejects progress for a different run', async t => {
+    const f = fixture();
+    f.deps.seal = async () => ({ ok: true, alreadyReported: true });
+    f.run().tiles = Array.from({ length: 15 }, (_, i) => ({
+        kind: i === 7 ? 'chest' : 'empty', terrain: 'corridor_floor', roomId: null, revealed: false, resolved: false,
+    }));
+    const state = {
+        token: 'different', seed: 'fixed', floor: 2, floorDepth: 3, variantId: 'event',
+        keys: 1, torch: 3, wardSteps: 0, threat: 15, position: { x: 3, y: 1 },
+        manifest: { width: 5, height: 3, floor: 2, spawn: { x: 1, y: 1 }, nodes: { '7': 'chest' }, walkable: '1'.repeat(15) },
+        resolvedEncounterIds: [], resolvedEventIds: ['event:2:chest:floor:2:tile:7'], visited: '000000111000000',
+        chosenAugmentId: null, augmentOffers: [], entryCurrencies: { ryo: 15 },
+    };
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+        assert.equal(String(input), '/api/hollow-gate/resume');
+        return Response.json({ ok: true, live: true, run: state });
+    });
+    f.open();
+    await f.event().choices[0].onSelect();
+    assert.match(f.event().error!, /saved floor has changed/i);
+    assert.equal(f.run().floor, 1);
+    state.token = 'sealed';
+    await f.event().choices[0].onSelect();
+    assert.equal(f.event(), null);
+    const resumed = f.run();
+    assert.deepEqual([resumed.floor, resumed.playerX, resumed.playerY, resumed.keys, resumed.torch, resumed.threat], [2, 3, 1, 1, 3, 15]);
+    assert.equal(resumed.tiles[7].resolved, true);
+    assert.equal(resumed.tiles[8].revealed, true);
 });

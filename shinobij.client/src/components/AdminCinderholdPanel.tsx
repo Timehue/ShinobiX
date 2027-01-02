@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getSocketAuth } from "../authFetch";
 import { beginNpcPossession } from "../lib/npc-possession";
 import { gameConfirm } from "./GameAlert";
 
@@ -13,7 +14,7 @@ type Listing = {
         aggression: { village: string; value: number; band: string }[];
     };
 };
-type Reply = Listing & { token?: string; name?: string; expiresAt?: number; seeded?: string[]; rescaled?: string[]; failures?: string[]; warnings?: string[] };
+type Reply = Listing & { ok?: boolean; token?: string; name?: string; expiresAt?: number; seeded?: string[]; rescaled?: string[]; failures?: string[]; warnings?: string[] };
 
 /**
  * World Events → Cinderhold. Shows the NPC village's Kage and elder seats, and
@@ -30,28 +31,52 @@ export function AdminCinderholdPanel({ credential }: { credential: string }) {
     const [data, setData] = useState<Listing>({});
     const [pick, setPick] = useState("");
     const [busy, setBusy] = useState(false);
-    const api = (body?: object): Promise<Reply> => fetch("/api/admin/npc-possess", {
-        method: body ? "POST" : "GET", body: body && JSON.stringify(body),
+    const active = useRef(0);
+    const api = useCallback((body?: object): Promise<Reply> => fetch("/api/admin/npc-possess", {
+        method: body ? "POST" : "GET", body: body && JSON.stringify(body), signal: AbortSignal.timeout(30_000),
         headers: { "Content-Type": "application/json", "x-admin-password": credential },
-    }).then((r) => r.json()).catch(() => ({ error: "Network error." }));
+    }).then(async r => {
+        const result = await r.json();
+        return r.ok && result ? result : { error: result?.error || "The request was not confirmed." };
+    }).catch(() => ({ error: "Network error." })), [credential]);
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    useEffect(() => { void api().then(setData); }, [credential]);
+    useEffect(() => {
+        const request = ++active.current;
+        void api().then(next => {
+            if (request !== active.current) return;
+            setBusy(false);
+            setPick("");
+            setData(next);
+        });
+        return () => { active.current = request + 1; };
+    }, [api]);
 
     const take = async () => {
+        const npc = data.npcs?.find(entry => entry.id === pick && entry.seeded);
+        if (busy || !npc) return;
+        const request = active.current;
+        const { name } = getSocketAuth();
         setBusy(true);
         const r = await api({ npc: pick, action: "take" });
+        if (request !== active.current) return;
+        if (name === getSocketAuth().name && r.ok === true && r.name === npc.name
+            && typeof r.token === "string" && typeof r.expiresAt === "number"
+            && await beginNpcPossession({ name: r.name, slug: pick, token: r.token, expiresAt: r.expiresAt })) return;
+        if (request !== active.current) return;
         setBusy(false);
-        if (r.token) beginNpcPossession({ name: r.name!, slug: pick, token: r.token, expiresAt: r.expiresAt! });
-        else setData({ ...data, error: r.error ?? "Could not take control." });
+        setData({ ...data, error: r.error ?? "Control could not be confirmed. Check the roster before trying again." });
     };
 
     // One request at a time; approving a war cannot be undone, so it asks first.
     const decide = async (action: string, proposalId?: string, kind?: "sector" | "village") => {
+        const request = active.current;
         if (busy || (kind && !(await gameConfirm(`Start a ${kind} war between Cinderhold and ${data.war?.proposal?.village}? This cannot be undone.`, { title: "Approve war?", confirmLabel: "Approve", danger: true })))) return;
+        if (request !== active.current) return;
         setBusy(true);
         const r = await api({ action, proposalId, ...(kind ? { kind } : {}) });
+        if (request !== active.current) return;
         const next = await api();
+        if (request !== active.current) return;
         setBusy(false);
         const notice = r.seeded && `Rebuilt: ${r.seeded.length} new, ${r.rescaled?.length} rescaled, ${r.failures?.length} failed. ${r.warnings?.join(" ") ?? ""}`;
         setData(r.error ? { ...next, error: r.error } : { ...next, notice: notice || undefined });
@@ -74,7 +99,7 @@ export function AdminCinderholdPanel({ credential }: { credential: string }) {
             <p>Control lasts two hours and is logged.</p>
             {data.error && <p role="alert">{data.error}</p>}
             {data.notice && <p role="status">{data.notice}</p>}
-            <select aria-label="Cinderhold shinobi" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <select aria-label="Cinderhold shinobi" disabled={busy} value={pick} onChange={(e) => setPick(e.target.value)}>
                 <option value="">Choose a shinobi</option>
                 {data.npcs?.map((n) => (
                     <option key={n.id} value={n.id} disabled={!n.seeded}>

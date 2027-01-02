@@ -15,7 +15,7 @@ export function Harness() {
     const [fighting, setFighting] = useState(false);
     const props = { tournamentFightActive: fighting, onTournamentFightStateChange: setFighting, character, activeTab: tab, onTabChange: setTab, onBack: () => {}, onVersionedCharacter: () => {},
         dojoCircuitEnabled: false, hasAvailablePet: false, spectatorFights: [], incomingClanWarChallenges: [],
-        pendingSpectatorChallenges: [], clanWarOpponents: [] } as unknown as ComponentProps<typeof ArenaDistrictLobby>;
+        pendingSpectatorChallenges: [] } as unknown as ComponentProps<typeof ArenaDistrictLobby>;
     return <main style={{ maxWidth: 1250, margin: '0 auto', padding: 'clamp(8px, 2vw, 28px)' }}>
         <GameConfirmHost />
         {new URLSearchParams(location.search).has('admin') ? <AdminTournaments credential="qa-admin" /> : <ArenaDistrictLobby {...props} />}

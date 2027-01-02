@@ -1,6 +1,6 @@
 import { caravanEvent, CARAVAN_EVENTS } from './caravan-events.js';
 import { clamp, sunscarHash, sunscarRandom } from './random.js';
-import { CARAVAN_TOOLS, type CaravanCharacter, type CaravanChanges, type CaravanChoice, type CaravanEffect, type CaravanNode, type CaravanRun, type CaravanTool } from './caravan-types.js';
+import { CARAVAN_TOOLS, type CaravanCharacter, type CaravanChanges, type CaravanChoicePreview, type CaravanEffect, type CaravanNode, type CaravanRun, type CaravanTool } from './caravan-types.js';
 
 export function currentCaravanNode(run: CaravanRun): CaravanNode | null { return run.map.find(n => n.id === run.currentNodeId) ?? null; }
 export function caravanVitalCost(maximum: unknown, percent: number): number {
@@ -19,7 +19,7 @@ export function caravanTrackerBlock(run: Pick<CaravanRun, 'selectedPetId'>, char
     if (pet.expedition || (breeding?.state === 'breeding' && now < Number(breeding.readyAt) && breeding.parentIds?.includes(pet.id))) return 'Your Tracker companion is busy elsewhere.';
     return null;
 }
-export function caravanChoiceBlock(run: CaravanRun, choice: CaravanChoice, character: CaravanCharacter, now = Date.now()): string | null {
+export function caravanChoiceBlock(run: CaravanRun, choice: CaravanChoicePreview, character: CaravanCharacter, now = Date.now()): string | null {
     if (choice.requiresFlag && !run.flags.includes(choice.requiresFlag)) return 'A clue from an earlier encounter is needed.';
     if (choice.excludesFlag && run.flags.includes(choice.excludesFlag)) return 'This route is no longer available.';
     if (choice.utility && run.flags.includes(`utility-used-${choice.utility}`)) return 'This field technique has already been used on this mission.';
@@ -39,7 +39,7 @@ export function caravanChoiceBlock(run: CaravanRun, choice: CaravanChoice, chara
 /** An encounter offers three choices at most. Where two do the same job, the
  * player sees the one they can use now. The resolver still accepts either, so a
  * retried request from an older page settles normally. */
-export function offeredCaravanChoices(run: CaravanRun, choices: readonly CaravanChoice[], character: CaravanCharacter, now = Date.now()): CaravanChoice[] {
+export function offeredCaravanChoices<T extends CaravanChoicePreview>(run: CaravanRun, choices: readonly T[], character: CaravanCharacter, now = Date.now()): T[] {
     const hidden = new Set(choices.flatMap(choice => {
         const other = choices.find(c => c.id === choice.yieldsTo);
         return other ? [caravanChoiceBlock(run, other, character, now) ? other.id : choice.id] : [];

@@ -94,7 +94,7 @@ function isWeaponBase(item: GearLike): boolean {
 function isArmorBase(item: GearLike): boolean {
     return ARMOR_SLOTS.has(item.slot)
         && item.armorQuality != null
-        && item.armorQuality in ARMOR_PERCENT_BY_QUALITY;
+        && Object.prototype.hasOwnProperty.call(ARMOR_PERCENT_BY_QUALITY, item.armorQuality);
 }
 
 /** Which kind and tier an item belongs to for the unlock rule, or null if it is neither. */
@@ -157,6 +157,7 @@ function buildStep<T extends GearLike>(base: T, kind: GearKind, tier: number, st
 export function buildGearSteps<T extends GearLike>(items: readonly T[], artReady: ReadonlySet<string> = new Set(GEAR_STEP_ART_READY)): T[] {
     const out: T[] = [];
     for (const base of items) {
+        if (isStepItemId(base.id)) continue;
         const kind: GearKind | null = isWeaponBase(base) ? "weapon" : isArmorBase(base) ? "armor" : null;
         if (!kind) continue;
         const tier = gearTierOf(base)?.tier ?? 0;

@@ -1,3 +1,4 @@
+import { resolveAcademyStep } from "../../shared/academy-path.js";
 import { offerFirstContract, readFirstContract, isFirstContractRoute, firstContractReturnedLater, nextFirstContractRoute } from '../../shared/first-contract.js';
 import { ACADEMY_LEVEL_FLOORS, grantAcademyLevelFloor } from '../_tutorial-progression.js';
 export const ACADEMY_NARRATIVE_ACTIONS = ['incident', 'trace', 'seal', 'logbook', 'complete', 'skip', 'combat', 'discovery', 'companion', 'contract-acknowledge', 'contract-return'] as const;
@@ -23,9 +24,7 @@ export function academyNarrativeRecordPatch(
 
 function onboardingStep(character: Character): string {
     const raw = typeof character.onboardingStep === "string" ? character.onboardingStep : "";
-    if (raw === "spar") return "academySpar";
-    if (raw === "tour" || raw === "storyUnlocked") return "done";
-    return raw;
+    return resolveAcademyStep(raw);
 }
 
 /**

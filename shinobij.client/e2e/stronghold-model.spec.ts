@@ -74,6 +74,15 @@ test('the lightweight stronghold shows standing players and a village defender',
         await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
     }
     await expect(page.locator('.sector-model-figure')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Dungeon intel' }).click();
+    const intel = page.getByRole('dialog', { name: 'Dungeon intel' });
+    const warning = intel.getByText('Each step adds 4% threat.', { exact: false });
+    await expect(warning).toContainText('current HP, chakra and stamina');
+    await expect(warning).toContainText('cancels any active field order');
+    await warning.scrollIntoViewIfNeeded();
+    await expect(warning).toBeInViewport({ ratio: 0.95 });
+    await intel.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(intel).toBeHidden();
     await page.locator('.stronghold-players-toggle').click();
     const roster = page.getByRole('dialog', { name: 'Shinobi in the stronghold' });
     await roster.getByRole('button', { name: 'Attack Rival', exact: true }).click();

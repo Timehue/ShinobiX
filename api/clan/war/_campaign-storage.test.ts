@@ -100,3 +100,24 @@ test('legacy HP results and legacy draw rewards keep their existing authority', 
     const drawn = storage.applyFinalResult(legacy, challenge, 'draw', now + 1000);
     assert.deepEqual(points.finalizedWarPointTotals({ war: drawn.war, challenge: drawn.completed }), {});
 });
+
+test('campaign cancellation repairs absent challenge lists and leaves the scores and newer timestamp intact', async () => {
+    const { kv } = await import('../../_storage.js');
+    const { abandonCampaignBattle } = await import('./_campaign-reconcile.js');
+    const { war, challenge, now } = fixture();
+    const key = `clan-war:${war.id}`;
+    for (const listed of [true, false]) {
+        const { completedChallenges: _history, pendingChallenges, ...row } = war;
+        const updatedAt = now + 5000;
+        await kv.set(key, { ...row, updatedAt, ...(listed ? { pendingChallenges } : {}) });
+        await abandonCampaignBattle(war.id, challenge.id, 'battle-not-started', now + 1);
+        const after = (await kv.get<ClanWar>(key))!;
+        assert.equal(after.campaign?.matches[challenge.id].status, 'cancelled');
+        assert.deepEqual(after.campaign?.scores, war.campaign?.scores);
+        assert.deepEqual(after.pendingChallenges, []);
+        assert.equal(after.completedChallenges.length, listed ? 1 : 0);
+        assert.equal(after.updatedAt, updatedAt);
+        await abandonCampaignBattle(war.id, challenge.id, 'battle-not-started', now + 2);
+        assert.deepEqual(await kv.get(key), after);
+    }
+});

@@ -48,6 +48,32 @@ async function seedVillage(appointees: string[], kage = '') {
 const lastDefended = async () => (await kv.get<Record<string, number>>(hushLastDefKey('frostfangvillage'))) ?? {};
 
 describe('fieldGarrisonDefender', { concurrency: false }, () => {
+    it('two battles that arrive together take different turns on the village roster', async () => {
+        await seedVillage(['hushbravo', 'hushalpha']);
+        const field = async (slug: string) => slug;
+        const results = await Promise.all([
+            defender.fieldGarrisonDefender(VILLAGE, field),
+            defender.fieldGarrisonDefender(VILLAGE, field),
+        ]);
+        const names = results.map(result => result.ok ? result.defender.slug : result.reason).sort();
+        assert.deepEqual(names, ['hushalpha', 'hushbravo']);
+        assert.deepEqual(Object.keys(await lastDefended()).sort(), names);
+    });
+
+    it('a roster selection and a battle share one rotation and retain both stamps', async () => {
+        await seedVillage(['hushalpha', 'hushbravo'], 'hushkage');
+        const [pick, battle] = await Promise.all([
+            defender.garrisonDefenderFor(VILLAGE),
+            defender.fieldGarrisonDefender(VILLAGE, async slug => slug),
+        ]);
+        assert.deepEqual([pick?.slug, battle.ok && battle.defender.slug].sort(), ['hushalpha', 'hushbravo']);
+        assert.deepEqual(Object.keys(await lastDefended()).sort(), ['hushalpha', 'hushbravo']);
+        await seedVillage([], 'hushkage');
+        assert.deepEqual(await defender.garrisonDefenderFor(VILLAGE), { slug: 'hushkage', byKage: true });
+        await kv.del(KAGE_KEY);
+        assert.equal(await defender.garrisonDefenderFor(VILLAGE), null);
+    });
+
     it('walks the rotation past an Anbu who cannot field, and stamps only the one who defends', async () => {
         await seedVillage(['hushalpha', 'hushbravo']);
         const tried: string[] = [];
@@ -68,6 +94,8 @@ describe('fieldGarrisonDefender', { concurrency: false }, () => {
     it('follows the same least-recently-defended order the pick always used', async () => {
         await seedVillage(['hushalpha', 'hushbravo']);
         await kv.set(hushLastDefKey('frostfangvillage'), { hushalpha: Date.now() });
+        const roster = ['hushalpha', 'hushbravo'];
+        assert.deepEqual(await defender.garrisonRotation(VILLAGE, roster), ['hushbravo', 'hushalpha']);
         const tried: string[] = [];
         await defender.fieldGarrisonDefender(VILLAGE, async (slug) => { tried.push(slug); return slug; });
         assert.deepEqual(tried, ['hushbravo'], 'alpha defended last, so bravo goes first');

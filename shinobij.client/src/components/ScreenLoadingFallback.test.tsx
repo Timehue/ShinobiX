@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ScreenLoadingFallback } from "./ScreenLoadingFallback";
+import { ScreenLoadingFallback, ScreenStatus } from "./ScreenLoadingFallback";
 import type { Screen } from "../types/core";
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
@@ -86,4 +86,11 @@ test("an unknown route still has plain loading copy", () => {
 test("App hands the fallback the live trip deadline, and nothing once it has ended", () => {
     const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
     assert.match(app, /<ScreenLoadingFallback screen=\{screen\} travelingUntil=\{isTraveling \? travelingUntil : 0\} \/>/);
+});
+
+test("a recovery check can show a polite status in place of the paused scene", () => {
+    const html = renderToStaticMarkup(<ScreenStatus message="Checking for an unfinished battle…" />);
+    assert.match(html, /role="status" aria-live="polite" aria-busy="true"/);
+    assert.match(html, /Checking for an unfinished battle…/);
+    assert.doesNotMatch(html, /atlas-pending|Traveling|Loading World Map/);
 });

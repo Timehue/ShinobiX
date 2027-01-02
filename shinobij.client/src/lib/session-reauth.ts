@@ -27,18 +27,32 @@ export async function reauthenticate(
     password: string,
     fetcher: (input: string, init: RequestInit) => Promise<Response>,
     resumeGuest: ResumeGuest,
+    current: () => boolean = () => true,
+    characterName: string = name,
 ): Promise<ReauthOutcome> {
-    const guest = await resumeGuest(name, sameName);
-    if (guest) return { status: "ok", token: guest.token };
+    const guest = await resumeGuest(characterName, sameName);
+    if (!current()) return { status: "refused", message: "This session has ended." };
+    if (guest) {
+        if (typeof guest.name === "string" && sameName(guest.name, characterName) && typeof guest.token === "string" && guest.token.trim()) {
+            return { status: "ok", token: guest.token };
+        }
+        return { status: "refused", message: "Could not confirm this guest session. Try again." };
+    }
 
     const res = await fetcher("/api/player-auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "verify", name: name.toLowerCase(), password }),
     });
-    const data = await res.json().catch(() => null) as { ok?: boolean; token?: string; passwordless?: boolean; error?: string } | null;
-    if (res.ok && data?.ok) return { status: "ok", token: data.token };
-    if (data?.passwordless) return { status: "refused", message: GOOGLE_REAUTH_MESSAGE };
+    const data = await res.json().catch(() => null) as { ok?: boolean; name?: string; token?: string; passwordless?: boolean; error?: string } | null;
+    if (!current()) return { status: "refused", message: "This session has ended." };
+    if (res.ok && data?.ok === true && !data.error &&
+        (data.name === undefined || (typeof data.name === "string" && sameName(data.name, characterName)))) {
+        if (data.token === undefined) return { status: "ok" };
+        if (typeof data.token === "string" && data.token.trim()) return { status: "ok", token: data.token };
+    }
+    if (data?.passwordless === true) return { status: "refused", message: GOOGLE_REAUTH_MESSAGE };
+    if (res.ok && data?.ok !== false) return { status: "refused", message: "Could not confirm sign-in. Please try again." };
     if (res.status === 403) return { status: "refused", message: data?.error || "This account cannot sign in right now." };
     return { status: "refused", message: "Incorrect password. Try again." };
 }

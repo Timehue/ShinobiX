@@ -123,17 +123,43 @@ const OUTCOMES = new Set<BattleOutcome>(["win", "loss", "draw", "flee"]);
 export function isBattleHistorySummary(v: unknown): v is BattleHistorySummary {
     if (!v || typeof v !== "object") return false;
     const r = v as Record<string, unknown>;
-    return typeof r.battleId === "string" && r.battleId.length > 0
-        && typeof r.opponent === "string"
+    return typeof r.battleId === "string" && r.battleId.trim().length > 0
+        && typeof r.opponent === "string" && typeof r.mode === "string"
+        && Number.isFinite(r.rounds) && Number.isFinite(r.endedAt)
         && OUTCOMES.has(r.outcome as BattleOutcome);
 }
 
 export function isDurableActionReceipt(v: unknown): v is DurableActionReceipt {
     if (!v || typeof v !== "object") return false;
     const r = v as Record<string, unknown>;
-    return typeof r.seq === "number"
+    const strings = (row: Record<string, unknown>, keys: string[]) =>
+        keys.every(key => row[key] == null || typeof row[key] === "string");
+    const display = r.display;
+    return typeof r.battleId === "string" && r.battleId.trim().length > 0
+        && typeof r.seq === "number" && Number.isSafeInteger(r.seq) && r.seq >= 0
         && (r.actorRole === "p1" || r.actorRole === "p2")
-        && Array.isArray(r.summaryLines);
+        && Number.isFinite(r.round)
+        && strings(r, ["actorName", "targetName", "actionId", "actionType", "actionName"])
+        && Array.isArray(r.summaryLines) && r.summaryLines.every(line => typeof line === "string")
+        && (display == null || (typeof display === "object" && !Array.isArray(display)
+            && strings(display as Record<string, unknown>, ["label", "category", "element", "discipline", "imageRef"])));
+}
+
+/** Live battles may have action receipts before the final summary exists. */
+export function battleLogParticipants(battle: DurableBattleReceipt | null, entries: DurableActionReceipt[], viewer: string) {
+    const fighters = { p1: battle?.p1?.name ?? "", p2: battle?.p2?.name ?? "" };
+    if (!battle) {
+        for (const entry of entries) {
+            fighters[entry.actorRole] ||= entry.actorName || "";
+            if (entry.targetRole === "p1" || entry.targetRole === "p2") fighters[entry.targetRole] ||= entry.targetName || "";
+            if (fighters.p1 && fighters.p2) break;
+        }
+    }
+    const me = viewer.trim().toLowerCase();
+    const first = fighters.p1.trim().toLowerCase() === me;
+    const second = fighters.p2.trim().toLowerCase() === me;
+    const myRole: "p1" | "p2" | null = !me || first === second ? null : first ? "p1" : "p2";
+    return { myRole, selfName: myRole ? fighters[myRole] : viewer, oppName: !myRole ? "" : myRole === "p1" ? fighters.p2 : fighters.p1 };
 }
 
 /**

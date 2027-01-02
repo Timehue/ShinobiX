@@ -9,6 +9,7 @@ import {
     settledStorageKey,
     volatileSettled,
     writePendingWorldRewards,
+    writeRewardCache,
     type PendingWorldRewardOperation,
     type WorldRewardRecoveryStorage,
 } from "./world-reward-recovery";
@@ -137,9 +138,7 @@ export function rememberSettledWorldDiscovery(
         { id: discoveryId, at: Date.now() },
     ].slice(-SETTLED_DISCOVERY_CAP);
     volatileSettled.set(playerKey(playerName), next);
-    try {
-        storage?.setItem(settledStorageKey(playerName), JSON.stringify(next));
-    } catch { /* private mode keeps the in-memory copy for this page */ }
+    writeRewardCache(storage, settledStorageKey(playerName), JSON.stringify(next));
 }
 
 /**

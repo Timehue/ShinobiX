@@ -54,3 +54,24 @@ test('first default save requires explicit intent and stale or incomplete drafts
     assert.equal(incomplete.previewingDraft, false);
     assert.strictEqual(incomplete.previewPet, pet);
 });
+
+test('a previous form or damaged loadout uses the current preset without showing a confirmed save', () => {
+    const current = tacticsPreset('starter-water');
+    for (const stale of [tacticsPreset('starter-lightning'), { ...current, moveIds: ['unknown'] }]) {
+        const pet = { ...nativePet(), rankedBuild: stale };
+        const before = structuredClone(pet);
+        const preset = petLoadoutPreview(pet);
+        assert.strictEqual(preset.previewPet, pet);
+        assert.equal(preset.preferenceState, 'preset');
+        assert.equal(preset.savedBuild, undefined);
+        assert.deepEqual(preset.build?.moveIds, current.moveIds);
+        const draft = { baseKey: preset.baseKey, build: preset.build! };
+        assert.equal(petLoadoutPreview(pet, draft).unsaved, true);
+        const applied = petLoadoutPreview({ ...pet, rankedBuild: draft.build }, draft);
+        assert.notEqual(applied.baseKey, draft.baseKey);
+        assert.equal(applied.preferenceState, 'saved');
+        assert.equal(applied.unsaved, false);
+        assert.deepEqual(applied.savedBuild, draft.build);
+        assert.deepEqual(pet, before);
+    }
+});

@@ -199,5 +199,13 @@ describe('a defender band patrols its contested Combat sector (owner redesign 20
         assert.equal(engage.body?.mercsRemaining, 1);
         assert.equal(await remainingBand(), 1);
         assert.ok(await kv.get(`merc:target-cd:${PLAYER}`), 'the attacker is off-limits to mercs for 15 minutes');
+        const protectedRoster = await call('roster', ATTACKER);
+        assert.deepEqual(protectedRoster.body?.mercs, []);
+        assert.ok(protectedRoster.body?.contest);
+        assert.equal((await call('engage', ATTACKER)).statusCode, 429);
+        assert.equal(await remainingBand(), 1);
+        await kv.set(`merc:target-cd:${PLAYER}`, Date.now() - 1);
+        const after = await call('roster', ATTACKER);
+        assert.equal((after.body?.mercs as unknown[]).length, 1);
     });
 });

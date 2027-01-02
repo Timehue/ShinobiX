@@ -71,6 +71,15 @@ for (const failure of ['rejected', 'network', 'busy', 'malformed'] as const) {
         await expect(notice.getByRole('button', { name: 'Dismiss training notice' })).toBeInViewport({ ratio: 1 });
         await notice.getByRole('button', { name: 'Dismiss training notice' }).click();
         await expect(notice).toHaveCount(0);
+        if (failure === 'network' || failure === 'malformed') {
+            const attempts = bodies.length;
+            await start.click();
+            await expect(notice).toContainText(AMBIGUOUS_ACTION_MESSAGE);
+            await expect(start).toBeEnabled();
+            expect(bodies).toHaveLength(attempts * 2);
+            expect(new Set(bodies).size).toBe(1);
+            expect(JSON.parse(bodies[0]).expectedFromLevel).toEqual(expect.any(Number));
+        }
     });
 }
 
@@ -178,3 +187,44 @@ for (const screen of ['training', 'jutsuTraining'] as const) {
         expect(calls).toBe(1);
     });
 }
+
+test('the queue quotes the following level with bonuses and protects its reservation on removal', async ({ page }) => {
+    const save = trainingSave();
+    const jutsuId = 'starter-universal-flicker';
+    const active = {
+        serverToken: 'active-flicker', jutsuId, label: 'Flicker', fromLevel: 9, toLevel: 10,
+        ryoCost: 7_000, startedAt: Date.now() - 1_000, endsAt: Date.now() + 569_000,
+    };
+    save.activeJutsuTraining = active;
+    save.character = { ...save.character, jutsuMastery: [{ jutsuId, level: 9, xp: 0 }],
+        auraSphereLevel: 150, equipment: { aura: 'aura-sphere' }, inventory: ['aura-sphere'] };
+    const runtime = await installUiAuditRuntime(page, save);
+    const requests: Array<Record<string, unknown>> = [];
+    await page.route('**/api/training/jutsu-ryo', route => {
+        const request = route.request().postDataJSON();
+        requests.push(request);
+        if (request.action !== 'queue') return failTraining(route, 'rejected', 'lesson-changed');
+        const next = { serverToken: 'queued-flicker', jutsuId, label: 'Flicker', fromLevel: 10,
+            toLevel: 11, ryoCost: 8_000, durationMs: 1_710_000 };
+        const stored = { activeJutsuTraining: { ...active, next }, character: { ...save.character, ryo: 2_000 } };
+        runtime.commitServerSave(stored, 41);
+        return route.fulfill({ json: { ok: true, _saveVersion: 41, ...stored } });
+    });
+    await expectUiAuditBoot(page, runtime, 'jutsuTraining');
+    await page.locator('.technique-card').filter({ hasText: 'Flicker' }).first().click();
+    const quote = page.locator('.jutsu-queue-empty');
+    await expect(quote).toContainText('Lv 10 → 11 · 8,000 ryo · 28m 30s');
+    await quote.getByRole('button', { name: 'Queue Flicker' }).click();
+    const reserved = page.locator('.jutsu-queue-card');
+    await expect(reserved).toContainText('8,000 ryo paid · 28m 30s');
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ action: 'queue', jutsuId, expectedFromLevel: 10, serverToken: active.serverToken });
+    await reserved.getByRole('button', { name: /Remove/ }).click();
+    const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
+    await expect(confirm).toContainText('8,000 ryo');
+    await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await expect(page.locator('.jutsu-notice')).toContainText('The lesson changed');
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toMatchObject({ action: 'cancel-queue', serverToken: active.serverToken, queuedToken: 'queued-flicker' });
+    await expect(reserved).toBeVisible();
+});

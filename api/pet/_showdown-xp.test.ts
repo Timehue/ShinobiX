@@ -80,6 +80,22 @@ describe('Colosseum participation XP', () => {
         }
     });
 
+    it('honors the full in-save reward history when the separate confirmation is missing', async () => {
+        const [{ kv }, { settleShowdownWin }] = await Promise.all([import('../_storage.js'), import('./showdown.js')]);
+        const playerName = 'showdownhistory';
+        const battle = { ...session(['lead'], ['lead']), playerName, sessionId: 'FullReceiptHistory01' };
+        const later = Array.from({ length: Math.max(64, SHOWDOWN_DAILY_WIN_CAP) - 1 }, (_, i) => `sd:later-${i}`);
+        const record = { _saveVersion: 1, character: {
+            name: playerName, level: 30, ryo: 50, dailyPetWins: 1, lastDailyReset: new Date().toISOString().slice(0, 10),
+            pets: [pet('lead')], redeemedPetBattleTokens: [`sd:${battle.sessionId}`, ...later],
+        } };
+        await kv.set(`save:${playerName}`, record);
+        const replay = await settleShowdownWin(playerName, battle);
+        assert.equal(replay.reward, 0);
+        assert.equal(replay.petXpTotal ?? 0, 0);
+        assert.deepEqual(await kv.get(`save:${playerName}`), record);
+    });
+
     it('commits XP with the paying receipt exactly once across concurrent terminal retries', async () => {
         const [{ kv }, { settleShowdownWin }] = await Promise.all([import('../_storage.js'), import('./showdown.js')]);
         const playerName = 'showdownxponce';

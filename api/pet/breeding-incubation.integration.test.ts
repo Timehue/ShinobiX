@@ -123,6 +123,14 @@ test('failed pairings consume exactly one use per parent, create no egg, and ret
     assert.equal(retry.body.replayed, true);
     assert.equal(retry.body._saveVersion, first.body._saveVersion);
     assert.equal((await request(hatch, 'eggfailed', { sessionId: args.sessionId })).status, 404);
+
+    const record = (await kv.get<Json>('save:eggfailed'))!;
+    record.character.petBreedingReceipts.push(...Array.from({ length: 63 }, (_, i) => `start:later-attempt-${i}`));
+    await kv.set('save:eggfailed', record);
+    const oldest = await request(start, 'eggfailed', args);
+    assert.equal(oldest.body.replayed, true);
+    assert.equal(oldest.body.eggProduced, false);
+    assert.deepEqual(await kv.get('save:eggfailed'), record);
 });
 
 test('hatches wait for gameplay and battle completion, stay in Sanctuary, and acknowledge the reveal durably', async context => {
@@ -146,6 +154,12 @@ test('hatches wait for gameplay and battle completion, stay in Sanctuary, and ac
     const replay = await request(hatch, 'egghatched', { sessionId: args.sessionId });
     assert.equal(replay.body.pet.id, hatched.body.pet.id);
     assert.equal(replay.body._saveVersion, hatched.body._saveVersion);
+    const atLimit = (await kv.get<Json>('save:egghatched'))!;
+    atLimit.character.petBreedingHatchReceipts.push(...Array.from({ length: 31 }, (_, i) => ({
+        sessionId: `later-pairing-${i}`, petId: `later-pet-${i}`, destination: 'sanctuary', revealPending: false,
+    })));
+    await kv.set('save:egghatched', atLimit);
+
     const ack = await request(hatch, 'egghatched', { sessionId: args.sessionId, acknowledgeReveal: true });
     assert.equal(ack.body.character.petBreedingHatchReceipts[0].revealPending, false);
     assert.equal(ack.body.character.petBreedingHatchReceipts[0].revealedAt, now);
@@ -158,6 +172,14 @@ test('interrupted pairing and hatch saves recover the sealed outcome and one San
     const args = await seed('eggrecovery', true, now);
     const originalCompareSet = kv.compareSet.bind(kv);
     let failNextSave = true;
+    const commit = kv.compareSetMany!.bind(kv);
+    context.mock.method(kv as { compareSetMany: typeof commit }, 'compareSetMany', async (ops: Parameters<typeof commit>[0]) => {
+        if (failNextSave && ops.some(op => op.key === 'save:eggrecovery')) {
+            failNextSave = false;
+            throw new Error('QA interrupted hatch');
+        }
+        return commit(ops);
+    });
     context.mock.method(kv, 'compareSet', async (key: string, ...rest: any[]) => {
         if (key === 'save:eggrecovery' && failNextSave) { failNextSave = false; throw new Error('QA interrupted save'); }
         return (originalCompareSet as (...args: any[]) => Promise<boolean>)(key, ...rest);
@@ -172,6 +194,8 @@ test('interrupted pairing and hatch saves recover the sealed outcome and one San
     await kv.set('save:eggrecovery', saved);
     failNextSave = true;
     assert.equal((await request(hatch, 'eggrecovery', { sessionId: args.sessionId })).status, 500);
+    assert.equal((await listPetSanctuary('eggrecovery')).total, 0);
+    assert.deepEqual(await kv.get('save:eggrecovery'), saved);
     const recovered = await request(hatch, 'eggrecovery', { sessionId: args.sessionId });
     assert.equal(recovered.status, 200);
     assert.equal(recovered.body.character.petBreedingHatchReceipts.length, 1);
@@ -179,4 +203,39 @@ test('interrupted pairing and hatch saves recover the sealed outcome and one San
     assert.equal(sanctuary.total, 1);
     assert.equal(sanctuary.items[0].pet.id, recovered.body.pet.id);
     assert.equal((await request(hatch, 'eggrecovery', { sessionId: args.sessionId })).body.pet.id, recovered.body.pet.id);
+});
+
+test('the hatchery refuses a stale pairing quote before rolling and recovers a committed failure first', async context => {
+    const now = 1_800_101_000_000;
+    context.mock.method(Date, 'now', () => now);
+    const name = 'eggquote';
+    const args = { ...await seed(name, false, now), expectedUses: [5, 5] };
+    const first = await request(start, name, args);
+    assert.equal(first.status, 200);
+    const stored = await kv.get<Json>(`save:${name}`);
+    assert.deepEqual(stored!.character.pets.map((pet: Json) => pet.breedingUsesRemaining), [4, 4]);
+    const replay = await request(start, name, args);
+    assert.equal(replay.body.replayed, true);
+    assert.equal(replay.body.eggProduced, false);
+    assert.equal((await request(start, name, { ...args, traitCord: 'parent2' })).status, 409);
+    const newOrder = { ...args, requestId: 'pairing-eggquote-0002' };
+    const stale = await request(start, name, { ...newOrder, expectedUses: [4, 5] });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.error, 'breeding-uses-changed');
+    assert.equal((await request(start, name, { ...newOrder, expectedUses: [5, 4] })).status, 409);
+    assert.equal((await request(start, name, { ...newOrder, expectedUses: ['4', 4] })).status, 400);
+    assert.equal((await request(start, name, { ...newOrder, expectedUses: [4] })).status, 400);
+    assert.deepEqual(await kv.get(`save:${name}`), stored);
+});
+
+test('a live egg cannot confirm another parent order or Trait Cord under the same request', async context => {
+    const now = 1_800_102_000_000;
+    context.mock.method(Date, 'now', () => now);
+    const name = 'eggorder';
+    const args = await seed(name, true, now);
+    assert.equal((await request(start, name, args)).body.eggProduced, true);
+    const stored = await kv.get(`save:${name}`);
+    assert.equal((await request(start, name, { ...args, parent1Id: args.parent2Id, parent2Id: args.parent1Id })).status, 409);
+    assert.equal((await request(start, name, { ...args, traitCord: 'parent1' })).status, 409);
+    assert.deepEqual(await kv.get(`save:${name}`), stored);
 });

@@ -6,7 +6,7 @@ import { authedPlayerOrAdmin } from '../../_auth.js';
 import { enforceRateLimitKv } from '../../_ratelimit.js';
 import { withKvLock } from '../../_lock.js';
 import {
-    applyFinalResult, applyLazyClanWarExpiry, CLAN_WAR_REMATCH_COOLDOWN_SEC,
+    applyFinalResult, settleElapsedClanWar, CLAN_WAR_REMATCH_COOLDOWN_SEC,
     clanWarCooldownKey, loadClanContext, type ChallengeResult, type ClanWar,
 } from './_storage.js';
 import { awardWarEndClanXp } from './_war-xp.js';
@@ -78,9 +78,12 @@ async function persistAndFinalize(session: Session): Promise<CardCpCommitted> {
     await syncCardDuelPresence(kv, sessionKey(session.challengeId), session, SESSION_TTL_SEC); // F01
     if (session.status !== 'done' || !session.state?.winner) return {};
     const warKey = `clan-war:${session.warId}`;
+    let timedOut: ClanWar | undefined;
     const finalized = await withKvLock(warKey, async () => {
         const fresh = await kv.get<ClanWar>(warKey); if (!fresh) return null;
-        const { war } = applyLazyClanWarExpiry(fresh); if (war.endedAt) return null;
+        const { war, closed } = await settleElapsedClanWar(warKey, fresh);
+        timedOut = closed;
+        if (war.endedAt) return null;
         const challenge = war.pendingChallenges.find((item) => item.id === session.challengeId);
         if (!challenge || challenge.status !== 'accepted') return null;
         const now = session.updatedAt; const applied = applyFinalResult(war, challenge, winnerResult(session, challenge), now);
@@ -88,6 +91,7 @@ async function persistAndFinalize(session: Session): Promise<CardCpCommitted> {
         if (applied.warJustEnded) await kv.set(clanWarCooldownKey(applied.war.clans[0], applied.war.clans[1]), now, { ex: CLAN_WAR_REMATCH_COOLDOWN_SEC });
         return applied;
     });
+    if (timedOut) await awardWarEndClanXp(timedOut).catch(error => console.error('[clan/war/tilecards] clan-xp award failed', error));
     if (finalized) {
         if (finalized.war.campaign) await awardFinalizedWarPoints({war:finalized.war,challenge:finalized.completed},'');
         if (finalized.warJustEnded) await awardWarEndClanXp(finalized.war).catch((error) => console.error('[clan/war/tilecards] clan-xp award failed', error));
@@ -157,12 +161,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // were refused). Compare slugs; `me` always reduces to the account.
                 const lower=safeName(me); const from=safeName(challenge.fromPlayer??'')===lower||safeName(challenge.fromPlayer2??'')===lower; const to=safeName(challenge.acceptedPlayer??'')===lower||safeName(challenge.acceptedPlayer2??'')===lower;
                 if (!identity.admin && !from && !to) return {status:403 as const,body:{error:'Only an accepted participant can join.'}};
-                const clan=from?challenge.fromClan:(war.clans.find((item)=>item!==challenge.fromClan)??''); const resolution=await resolveDeck(me,submittedIds(body.deck??body.defaultDeck),identity.admin); if(!resolution)return{status:400 as const,body:{error:'No legal 40-card Chronicle deck is available.'}}; const deck=resolution.deck; const version=versionEcho(resolution);
+                const clan = from ? challenge.fromClan : (war.clans.find(item => item !== challenge.fromClan) ?? '');
+                // Resolving a deck also grants starter cards and writes a save.
+                // Only do that for a new seat, after checking both sides.
+                if (session && viewer) {
+                    const projection = session.state ? projectMatchForViewer(session.state, viewer)
+                        : { rulesVersion: CHRONICLE_RULES_VERSION, status: session.status, viewerSide: viewer };
+                    return { status: 200 as const, body: { session: projection } };
+                }
+                if (session && (session.status !== 'awaiting-p2' || session.p1Clan === clan)) {
+                    return { status: 403 as const, body: { error: 'The opposing seat is unavailable.' } };
+                }
+                const resolution = await resolveDeck(me, submittedIds(body.deck ?? body.defaultDeck), identity.admin);
+                if (!resolution) return { status: 400 as const, body: { error: 'No legal 40-card Chronicle deck is available.' } };
+                const deck = resolution.deck;
+                const version = versionEcho(resolution);
                 // A Cinderhold clan shinobi an admin is playing: as in every NPC card duel, the duel pays nobody Chronicle Points.
                 const controlled=isNpcAccount(me)&&await isNpcPossessed(me,now);
                 if(!session){session={rulesVersion:CHRONICLE_RULES_VERSION,warId,challengeId,p1Name:me,p1Clan:clan,p1Deck:deck,status:'awaiting-p2',createdAt:now,updatedAt:now,...(controlled?{npcControlled:true}:{})};await kv.set(sessionKey(challengeId),session,{ex:SESSION_TTL_SEC});await syncCardDuelPresence(kv,sessionKey(challengeId),session,SESSION_TTL_SEC);return{status:200 as const,body:{...version,session:{rulesVersion:CHRONICLE_RULES_VERSION,status:session.status,viewerSide:'p1'}}};}
-                if(safeName(session.p1Name)===safeName(me)||session.p2Name&&safeName(session.p2Name)===safeName(me)){const side=safeName(session.p1Name)===safeName(me)?'p1':'p2';return{status:200 as const,body:{...version,session:session.state?projectMatchForViewer(session.state,side):{rulesVersion:CHRONICLE_RULES_VERSION,status:session.status,viewerSide:side}}};}
-                if(session.status!=='awaiting-p2'||session.p1Clan===clan)return{status:403 as const,body:{error:'The opposing seat is unavailable.'}};
                 if(controlled)session.npcControlled=true;
                 session.p2Name=me;session.p2Clan=clan;session.p2Deck=deck;session.state=createMatch(session.p1Name,session.p1Deck,me,deck,Math.random,now);session.status='active';session.participation={startedAt:now,p1Actions:0,p2Actions:0};session.updatedAt=now;await kv.set(sessionKey(challengeId),session,{ex:SESSION_TTL_SEC});await syncCardDuelPresence(kv,sessionKey(challengeId),session,SESSION_TTL_SEC);return{status:200 as const,body:{...version,session:projectMatchForViewer(session.state,'p2')}};
             }

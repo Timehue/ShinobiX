@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createTravelPresentationScope } from './travel-presentation';
-import { travelMaskMs } from './travel-mask';
+import { requestWorldTravel } from './player-travel';
 
 /** The shell's Village shortcut owns its journey across WorldMap mounts. */
 export function useHomeVillageTravel(options: {
@@ -29,20 +29,14 @@ export function useHomeVillageTravel(options: {
             const owner = latest.current.name;
             const isCurrent = () => active.isCurrent() && latest.current.name === owner;
             try {
-                const response = await fetch('/api/player/travel', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ destinationSector: 0 }),
-                    signal: AbortSignal.timeout(12_000),
-                });
-                const data = await response.json().catch(() => null) as { arrivalAt?: number; travelMs?: number; error?: string } | null;
+                const data = await requestWorldTravel({ destinationSector: 0 });
                 if (!isCurrent()) return;
-                if (!response.ok || !data?.arrivalAt) {
+                if (!data.ok) {
                     busy.current = false;
-                    latest.current.onError(data?.error || 'Could not start travel. Please try again.');
+                    latest.current.onError(data.error);
                     return;
                 }
-                const ms = travelMaskMs(data.travelMs);
+                const ms = data.travelMs;
                 const arrive = () => {
                     if (!isCurrent()) return;
                     busy.current = false;

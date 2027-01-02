@@ -45,8 +45,8 @@ test("a settled Legacy, era, garrison or Weekly Boss reply finishes when refused
         ["./WeeklyBossArena.tsx", "A newer Weekly Boss result is already active"],
     ] as const) assert.ok(!read(file).includes(line), `${file} must not report a settled reply as refused`);
     // The paid fight opens, and the settled assault shows its report.
-    assert.match(handler(read("./WeeklyBossArena.tsx"), "launchAuthoritativeFight"), /if \(data\.character\) onVersionedCharacter\(data\.character, data\._saveVersion\);\s*setFight\(/);
+    assert.match(handler(read("./WeeklyBossArena.tsx"), "launchAuthoritativeFight"), /if \(hasPlayerSave\(data, character\.name\)\) onVersionedCharacter\(data\.character, data\._saveVersion\);\s*setFight\(/);
     const garrison = read("./SectorWarGarrisonAssault.tsx");
     assert.match(handler(garrison, "settleGarrison"), /adoptResult\(runId, /);
-    assert.match(handler(garrison, "adoptResult"), /if \(r\.ok && r\.character\) onVersionedCharacter\(r\.character, r\._saveVersion\);[\s\S]*?setReport\(r\);\s*setPhase\("result"\);/);
+    assert.match(handler(garrison, "adoptResult"), /if \(activePlayer\.current !== character\.name\) return;\s*onVersionedCharacter\(r\.character, r\._saveVersion\);[\s\S]*?setReport\(r\);\s*setPhase\("result"\);/);
 });

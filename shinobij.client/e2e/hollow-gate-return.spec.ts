@@ -129,6 +129,28 @@ test('an equipped shrine sprite holds its stride through successive tiles and pl
     await expect(sprite).toHaveAttribute('data-observed',/stop-/);
 });
 
+test('a paid entry uses the daily count and reset date in the versioned save', async ({ page }) => {
+    // The local map still shows zero. Another session has already used today's first entry.
+    const date = '2030-01-02';
+    const token = 'server-second-entry';
+    await page.clock.setFixedTime(new Date('2030-01-01T23:59:59.850Z'));
+    await page.route('**/api/hollow-gate/start', route => route.fulfill({ json: {
+        ok: true, _saveVersion: 12, token, seed: 'second-rift-start', floorDepth: 3, variantId: 'rift-mirror-shard',
+        augmentOffers: [], character: { name: 'PreviewRunner', village: 'Moonshadow Village', hp: 10000, maxHp: 10000,
+            itemStacks: [], dailyHollowGateRuns: 2, lastDailyReset: date,
+            lastHollowGateStart: { token, requestId: route.request().postDataJSON().requestId } },
+    } }));
+    await page.route('**/api/hollow-gate/floor-seal', route => route.fulfill({ json: { ok: true, wanderers: [], floorFeatures: [] } }));
+    await page.goto('/e2e/fixtures/rift-entry-preview.html');
+    await expect(page.getByTestId('entry-count')).toHaveText('0');
+    await page.getByRole('button', { name: 'Preview descent', exact: true }).click();
+    await page.getByRole('button', { name: 'Enter', exact: true }).click();
+    await expect(page.getByTestId('entry-screen')).toHaveText('hollowGateShrine');
+    await expect(page.getByTestId('entry-token')).toHaveText(token);
+    await expect(page.getByTestId('entry-count')).toHaveText('2');
+    await expect(page.getByTestId('entry-day')).toHaveText(date);
+});
+
 test('a successful fresh entry publishes its counter and intro once, then resumes without another entry', async ({ page }) => {
     const requests: Array<{ path: string; body: Record<string, unknown> }> = [];
     const run = { token: 'fresh-rift-token', seed: 'seal-rift-seed', floorDepth: 3, floor: 1,
@@ -427,6 +449,8 @@ for (const mode of ['PvE', 'pet']) for (const timing of ['during', 'after']) {
         expect(after.run.floor).toBe(before.run.floor);
         expect(after.run.activeCombat).toBeUndefined();
         expect(after.character.hollowShards).toBe(75);
+        expect(after.character.ryo).toBe(12);
+        expect(after.wins).toBe(1);
         expect(after.receipts).toBe(1);
         expect(requests).toHaveLength(1);
         expect(requests[0]).toMatchObject({ playerName: 'RelicDiver', token: 'paid-eye-run', action: 'diviner-eye' });

@@ -21,7 +21,8 @@ function handler(source: string, name: string): string {
 const REFUSAL_STOPS = /!\s*(?:onVersionedCharacter|commitServerCharacter|onCharacter)\([^()]*\)\)+\s*(?:return\b|\{\s*(?:return|setError|setSaleError)\b|throw\b)/;
 
 const cases: Array<[file: string, names: string[]]> = [
-    ["./CentralHub.tsx", ["rollAwakening", "awakeningCreateBloodline", "craftHollowGateKeyWithDungeonKeys", "craftHollowGateKeyWithFateShards", "forgeRelicFromFragments", "forgeCoreFromShards"]],
+    ["./CentralHub.tsx", ["rollAwakening", "awakeningCreateBloodline", "craftHollowGateKey", "forgeRelicFromFragments", "forgeCoreFromShards"]],
+    ["../components/HollowGateAttunement.tsx", ["buy", "forge"]],
     ["./Inventory.tsx", ["applyElementalCore", "consumeItem", "sellSelectedItem"]],
     ["../lib/use-bank-controller.ts", ["moveRyo"]],
     ["./Cafeteria.tsx", ["eat", "cook"]],
@@ -41,7 +42,15 @@ test("a settled economy action finishes its step when its reply is refused as st
     // The paid awakening still reveals its element, the forge opens its builder,
     // and a collected find shows what was stowed.
     const hub = read("./CentralHub.tsx");
-    assert.match(handler(hub, "rollAwakening"), /commitServerCharacter\(result\.character, result\._saveVersion\);\s*setTriggeredEvents\(/);
+    const keys = handler(hub, "craftHollowGateKey");
+    assert.match(keys, /commitServerCharacter\(result\.character, result\._saveVersion\);[\s\S]*gameToast\(/);
+    for (const source of ["dungeonKeys", "fateShards"]) assert.ok(hub.includes(`craftHollowGateKey("${source}")`));
+    const roll = handler(hub, "rollAwakening");
+    // The receipt owns the reveal. Only an adopted character can add claims
+    // to the current save, and replaying a receipt must not start a new reveal.
+    assert.match(roll, /const adopted = commitServerCharacter\(result\.character, result\._saveVersion\);\s*if \(adopted\) setTriggeredEvents\(/);
+    assert.match(roll, /if \(result\.alreadyApplied\) \{[\s\S]*?return;\s*\}[\s\S]*?setAwakeningCinematic\(\{[\s\S]*?setAwakeningMsg\(!adopted/);
+    assert.doesNotMatch(roll, /if \(!adopted\)\s*(?:\{\s*)?return/);
     assert.match(handler(hub, "awakeningCreateBloodline"), /commitServerCharacter\(result\.character, result\._saveVersion\);\s*closeAwakening\(\);/);
-    assert.match(handler(read("../components/GatheringFind.tsx"), "collect"), /onCharacter\(result\.character, result\.saveVersion\);\s*setCollected\(/);
+    assert.match(handler(read("../components/GatheringFind.tsx"), "collect"), /onCharacter\(result\.character, result\.saveVersion\);\s*onAttempt\(null\);\s*setCollected\(/);
 });

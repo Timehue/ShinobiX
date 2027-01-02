@@ -193,6 +193,31 @@ test('practice terminals, concessions, and daily-capped paid admission never cha
     assert.equal(refused.body.capped, true);
 });
 
+test('the retired arena selector never spends, and paid matchmaking always uses the strongest selected pet', async () => {
+    const saved = (await kv.get<Record<string, any>>(`save:${player}`))!;
+    const request = { action: 'arena', format: '2v2', petIds: ids.slice(0, 2), sparring: true };
+    saved.character.pets[0].loadout = { consumable: 'consum-smoke-pellet' };
+    saved.character.pets[0].level = 1;
+    saved.character.pets[2].level = 100;
+    await kv.set(`save:${player}`, saved);
+    assert.equal((await post({ ...request, hollowGate: { runId: 'gate' } })).status, 409);
+    assert.deepEqual(await kv.get(`save:${player}`), saved);
+    assert.deepEqual(await kv.keys(`pet:showdown:${player}:*`), []);
+
+    for (const [level, tier] of [[29, 'scrapper'], [30, 'warrior'], [59, 'warrior'], [60, 'champion']] as const) {
+        const current = (await kv.get<Record<string, any>>(`save:${player}`))!;
+        current.character.pets[1].level = level;
+        await kv.set(`save:${player}`, current);
+        const result = await post({ ...request, tier: tier === 'scrapper' ? 'champion' : 'scrapper' });
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        const session = (await kv.get<ShowdownSession>(key(result.body.state.sessionId)))!;
+        assert.equal(session.rewardEligible, true);
+        assert.equal(session.tier, tier, `level ${level}`);
+        assert.deepEqual(session.player.map(pet => pet.id), request.petIds);
+        assert.equal((await post({ action: 'forfeit', sessionId: session.sessionId })).body.conceded, true);
+    }
+});
+
 test('concurrent paid admissions resume one paid roster through turns and a concession releases it', async () => {
     const saved = (await kv.get<Record<string, any>>(`save:${player}`))!;
     saved.character.pets[0].loadout = { consumable: 'consum-smoke-pellet' };

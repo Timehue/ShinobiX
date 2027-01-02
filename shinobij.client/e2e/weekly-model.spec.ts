@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 const content = resolve(process.env.SECTOR_MODEL_TEST_CONTENT ?? '../.ci-evidence/sector-models');
 
-async function prepare(page: Page, portrait: string, reduced = false) {
+async function prepare(page: Page, portrait: string, reduced = false, offline = false) {
     const requests = new Set<string>();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -14,6 +14,7 @@ async function prepare(page: Page, portrait: string, reduced = false) {
     await page.route('**/fixture-art/**', async route => {
         const path = new URL(route.request().url()).pathname.slice('/fixture-art/'.length);
         if (!/^hollow-warden\/[a-f0-9]{64}\.(?:json|gz|264|webp)$/.test(path)) return route.abort();
+        if (offline) return route.abort();
         return route.fulfill({ body: await readFile(resolve(content, path)) });
     });
     await page.route('**/api/world/sector-layout', route => route.fulfill({ json: {
@@ -67,6 +68,25 @@ test('a custom weekly portrait without a fitted model uses a standing figure', a
     expect(errors).toEqual([]);
 });
 
+test('the weekly encounter stays playable after a failed model download', async ({ page }) => {
+    const failure = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname.startsWith('/fixture-art/hollow-warden/'));
+    const { actor, errors } = await prepare(page, 'public', false, true);
+    await failure;
+    const figure = actor.locator('.sector-avatar-body img');
+    await expect(figure).toHaveAttribute('src', worldStandingFigureUrl('hollow-warden'));
+    await expect(figure).toBeVisible();
+    await expect.poll(() => figure.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const engagements = page.getByTestId('engagements');
+    await expect.poll(async () => Number(await engagements.textContent())).toBeGreaterThan(0);
+    const count = Number(await engagements.textContent());
+    await page.getByRole('button', { name: 'Move northwest' }).click();
+    await expect.poll(async () => Number(await engagements.textContent())).toBeGreaterThan(count);
+    const afterMove = Number(await engagements.textContent());
+    await actor.press('Enter');
+    await expect(engagements).toHaveText(String(afterMove + 1));
+    expect(errors).toEqual([]);
+});
+
 test('reduced motion still closes the weekly encounter with planted poses', async ({ page }) => {
     const { actor, errors } = await prepare(page, 'fallback', true);
     await expect(actor).toHaveClass(/has-sector-model/);
@@ -76,5 +96,37 @@ test('reduced motion still closes the weekly encounter with planted poses', asyn
     await expect.poll(() => actor.getAttribute('style')).not.toBe(before);
     await expect.poll(async () => Number(await page.getByTestId('engagements').textContent())).toBeGreaterThan(0);
     await expect(sprite).toHaveAttribute('data-clip', 'idle');
+    expect(errors).toEqual([]);
+});
+
+test('a fight over the sector pauses the boss and a live motion switch preserves its pursuit', async ({ page }) => {
+    const { actor, errors } = await prepare(page, 'custom');
+    const encounters = page.getByTestId('engagements');
+    await expect(encounters).toHaveText('1');
+    const original = await actor.evaluate(element => {
+        const cover = document.createElement('div');
+        cover.className = 'combat-instance';
+        cover.hidden = true;
+        document.body.append(cover);
+        new MutationObserver(() => {
+            if (element.classList.contains('is-walking')) element.setAttribute('data-saw-walk', 'yes');
+        }).observe(element, { attributeFilter: ['class'] });
+        return (element as HTMLElement).style.transform;
+    });
+    await page.getByRole('button', { name: 'Move northwest' }).click();
+    const covered = await actor.evaluate(async element => {
+        for (let i = 0; i < 6; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+        return (element as HTMLElement).style.transform;
+    });
+    expect(covered).toBe(original);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => document.querySelector('body > .combat-instance')!.remove());
+    await expect(encounters).toHaveText('2');
+    expect(await actor.getAttribute('data-saw-walk')).toBeNull();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.getByRole('button', { name: 'Move southeast' }).click();
+    await expect(actor).toHaveAttribute('data-saw-walk', 'yes');
+    await expect(encounters).toHaveText('3');
+    await expect(actor).not.toHaveClass(/is-walking/);
     expect(errors).toEqual([]);
 });

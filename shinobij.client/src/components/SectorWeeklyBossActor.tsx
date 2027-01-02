@@ -18,6 +18,7 @@ import { PostGesture } from './PostGesture';
  * here touches combat.
  */
 import { type CSSProperties, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { nearestSectorGait } from "../../../shared/sector-gait-rates";
 import { WorldPlayerPosition } from '../lib/world-player-position';
 import { publishFigureGroundPosition } from '../lib/figure-ground-position';
 import { GameArtIcon } from "./GameArtIcon";
@@ -28,6 +29,8 @@ import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_BOSS_SCALE, SECTOR_M
 import { wandererAvatar } from "../lib/wanderer-art";
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import { SectorModelFigure, type SectorModelHandle } from "./SectorModelFigure";
+import { isCoveredByCombat, subscribeCombatCover } from '../lib/combat-cover';
+import { subscribeMotionPreference } from '../lib/motion-preference';
 import { inNpcLayer, layerNpcByDepth, npcBoard, useSectorNpcLayer } from "../lib/sector-npc-layer";
 
 const GRID_W = 12;
@@ -39,6 +42,7 @@ const GAP = 1;
 // magic numbers — so it keeps looming no matter what the base size becomes.
 const BASE_ANCHOR = SECTOR_MARKER_ANCHOR;
 const WALK_TILES_PER_SEC = 4.4; // a heavy, deliberate stalk
+const CHASE_GAIT = nearestSectorGait(WALK_TILES_PER_SEC / SECTOR_BOSS_SCALE, false);
 const ENGAGE_TILES = 0.9;       // "it's upon you" distance → open the Stand/Flee prompt
 const ARM_DELAY_MS = 1400;      // a beat after you enter before it lunges
 // Reduced motion drops the ANIMATION, not the encounter — the fix SectorWanderer
@@ -97,7 +101,6 @@ export function SectorWeeklyBossActor({
     const rafRef = useRef(0);
     const stepTimerRef = useRef(0);
     const lastTsRef = useRef(0);
-    const armedAtRef = useRef(0);
     const greetedRef = useRef(false);
 
     // latest props for the long-lived RAF closure
@@ -122,7 +125,10 @@ export function SectorWeeklyBossActor({
         fig.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -${BASE_ANCHOR}%)`;
         layerNpcByDepth(wrapRef.current, posRef.current.row);
         publishFigureGroundPosition(fig, { ...posRef.current, scale: SECTOR_BOSS_SCALE });
-        modelRef.current?.place(cx, cy, w * SECTOR_BOSS_SCALE, modelMoving.current && !reducedMotion.current);
+        // The chase caps each step even after a slow frame. Follow that ground
+        // distance so a rendering pause cannot reset a moving boss to idle.
+        const moving = modelMoving.current && !reducedMotion.current;
+        modelRef.current?.place(cx, cy, w * SECTOR_BOSS_SCALE, moving, moving ? CHASE_GAIT : undefined, moving);
     }, []);
     useLayoutEffect(() => { paint(); }, [paint, modelKind, modelArtBase]);
     function setWalking(on: boolean) {
@@ -155,17 +161,25 @@ export function SectorWeeklyBossActor({
 
     // The stalk loop — always hunts the player.
     useEffect(() => {
-        const reduced = prefersReducedMotion();
-        reducedMotion.current = reduced;
-        const maxDt = reduced ? REDUCED_STEP_MS / 1000 : SMOOTH_MAX_DT;
+        let armedAt: number | undefined;
         const schedule = () => {
-            if (reduced) stepTimerRef.current = window.setTimeout(() => tick(performance.now()), REDUCED_STEP_MS);
+            if (document.hidden || isCoveredByCombat()) return;
+            if (reducedMotion.current) stepTimerRef.current = window.setTimeout(() => tick(performance.now()), REDUCED_STEP_MS);
             else rafRef.current = requestAnimationFrame(tick);
         };
-        armedAtRef.current = performance.now() + ARM_DELAY_MS;
         const navigate = createSectorNavigator(worldPlayer !== null);
 
         const tick = (ts: number) => {
+            const { w, h } = sizeRef.current;
+            if (!w || !h) {
+                lastTsRef.current = 0;
+                setWalking(false);
+                schedule();
+                return;
+            }
+            armedAt ??= ts + ARM_DELAY_MS;
+            const reduced = reducedMotion.current;
+            const maxDt = reduced ? REDUCED_STEP_MS / 1000 : SMOOTH_MAX_DT;
             if (!lastTsRef.current) lastTsRef.current = ts;
             const dt = Math.min(maxDt, (ts - lastTsRef.current) / 1000);
             lastTsRef.current = ts;
@@ -176,7 +190,7 @@ export function SectorWeeklyBossActor({
             const pcol = actual?.col ?? colOf(playerRef.current);
             const prow = actual?.row ?? rowOf(playerRef.current);
             const distPlayer = Math.hypot(pcol - p.col, prow - p.row);
-            const armed = ts >= armedAtRef.current;
+            const armed = ts >= armedAt;
             // Re-arm the lunge if the player breaks well away, so it confronts
             // them again when it catches back up.
             if (distPlayer > ENGAGE_TILES * 3) greetedRef.current = false;
@@ -202,7 +216,7 @@ export function SectorWeeklyBossActor({
             const dx = tCol - p.col, dy = tRow - p.row;
             const dist = Math.hypot(dx, dy);
             const step = WALK_TILES_PER_SEC * dt;
-            setWalking(dist > 0.02);
+            setWalking(!reduced && dist > 0.02);
             if (Math.abs(dx) > 0.02) { facingRef.current = dx < 0 ? -1 : 1; applyFacing(); }
 
             if (dist <= step || dist < 0.02) {
@@ -214,13 +228,28 @@ export function SectorWeeklyBossActor({
             schedule();
         };
 
-        paint();
-        schedule();
-        // Both schedulers are torn down, or a reduced-motion timer would outlive
-        // the sector and keep stalking a player who has already travelled on.
-        return () => {
+        const stop = () => {
             cancelAnimationFrame(rafRef.current);
             window.clearTimeout(stepTimerRef.current);
+            lastTsRef.current = 0;
+        };
+        const sync = () => {
+            stop();
+            const reduced = prefersReducedMotion();
+            reducedMotion.current = reduced;
+            if (document.hidden || isCoveredByCombat() || reduced) setWalking(false);
+            schedule();
+        };
+        const stopCover = subscribeCombatCover(sync);
+        const stopMotion = subscribeMotionPreference(sync);
+        document.addEventListener('visibilitychange', sync);
+        paint();
+        sync();
+        return () => {
+            stopMotion();
+            stopCover();
+            document.removeEventListener('visibilitychange', sync);
+            stop();
         };
     }, [sector, worldPlayer, paint]);
 

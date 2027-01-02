@@ -467,10 +467,8 @@ html[data-vp="lg"] .arena-fullscreen.mission-arena-fight .combat-layout {
     }
 }
 
-/* Short landscape has horizontal room but almost no vertical budget. Present
-   the three non-duplicate resources side-by-side and keep all eight commands on
-   one row so the first jutsu remains directly tappable without scrolling the
-   viewport itself. Cover the 933–1023px CSS-width band too: otherwise it falls
+/* Short landscape shares the fighter cards with duels. Keep room for the
+   first jutsu below the commands. Cover the 933–1023px band too, which falls
    between the phone layout (max 932px) and the tablet/desktop layout (min
    1024px), including compact 21:9 windows. */
 @media (orientation: landscape) and (min-width: 480px) and (max-width: 1023px) and (max-height: 500px) {
@@ -496,55 +494,6 @@ html[data-vp="lg"] .arena-fullscreen.mission-arena-fight .combat-layout {
         height: 100% !important;
         min-width: 0 !important;
         min-height: 0 !important;
-    }
-
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .combat-layout > .combat-side-hud {
-        grid-template-columns: 32px repeat(3, minmax(0, 1fr)) !important;
-        grid-template-rows: 32px 10px 8px !important;
-        min-height: 60px !important;
-        row-gap: 1px !important;
-    }
-
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .combat-side-hud .resource-line--hp {
-        display: none !important;
-    }
-
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .combat-hud-header {
-        grid-column: 2 / -1 !important;
-        grid-row: 1 !important;
-    }
-
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .combat-avatar,
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .combat-avatar img {
-        grid-column: 1 !important;
-        grid-row: 1 !important;
-        width: 30px !important;
-        min-width: 30px !important;
-        max-width: 30px !important;
-        height: 30px !important;
-        min-height: 30px !important;
-        max-height: 30px !important;
-    }
-
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .resource-line--chakra {
-        grid-column: 2 !important;
-        grid-row: 2 !important;
-    }
-
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .resource-line--stamina {
-        grid-column: 3 !important;
-        grid-row: 2 !important;
-    }
-
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .resource-line--shield {
-        grid-column: 4 !important;
-        grid-row: 2 !important;
-    }
-
-    .arena-fullscreen.pvp-battle-layout.mission-arena-fight .combat-mobile-effects {
-        grid-column: 1 / -1 !important;
-        grid-row: 3 !important;
-        max-height: 8px !important;
     }
 
     .arena-fullscreen.pvp-battle-layout.mission-arena-fight .dual-ap-panel {

@@ -34,7 +34,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (!(await enforceRateLimitKv(req, res, `coast-rematch-${action}`, action === 'state' ? 30 : 12, 60_000, identity.name))) return;
         if (action === 'supply') {
             const settled = await supplyCoastRematchDepot({ playerName: identity.name, rematchId: body.rematchId, depot: body.depot, requestId: body.requestId });
-            return res.status(200).json({ ok: true, ...settled, rematches: await coastRematchViews(identity.name) });
+            return res.status(200).json({ ok: true, ...settled, requestId: body.requestId, rematches: await coastRematchViews(identity.name) });
         }
         return res.status(200).json({ ok: true, rematches: await coastRematchViews(identity.name) });
     } catch (err) {

@@ -17,13 +17,12 @@
 // split the board in half — one pool nobody could claim from the other door.
 import { safeName } from '../_utils.js';
 import { validBountyOwnerId } from './_bounty-owner-identity.js';
-import { bountyPlacementFee } from '../../shared/pvp-bounty-fee.js';
+import { BOUNTY_MIN_PLACE, BOUNTY_MAX_PLACE, bountyPlacementFee } from '../../shared/pvp-bounty-fee.js';
 
 export const BOUNTY_KEY = 'pvp:bounties';
 export const BOUNTY_AUDIT_PREFIX = 'audit:pvp-bounty:';
 
-export const BOUNTY_MIN_PLACE = 1_000;        // min ryo per placement
-export const BOUNTY_MAX_PLACE = 1_000_000;    // max ryo per single placement
+export { BOUNTY_MIN_PLACE, BOUNTY_MAX_PLACE };
 export const BOUNTY_MAX_PER_TARGET = 10_000_000; // cap on a single head's pool
 export const BOUNTY_BOARD_MAX = 50;           // most heads tracked at once
 /**
@@ -74,12 +73,14 @@ export function bountyExpiresAt(head: Bounty): number | null {
     return proven === head.amount ? bountyPostedAt(head) + BOUNTY_EXPIRY_MS : null;
 }
 
-/** Heads on the board whose expiry has passed. Pure. */
+/** A board read or refund sweep can run later than the deadline itself. */
+export function bountyExpired(head: Bounty, now: number): boolean {
+    const expiresAt = bountyExpiresAt(head);
+    return expiresAt !== null && now >= expiresAt;
+}
+
 export function expiredBounties(board: BountyBoard, now: number): Bounty[] {
-    return board.bounties.filter((b) => {
-        const expiresAt = bountyExpiresAt(b);
-        return expiresAt !== null && now >= expiresAt;
-    });
+    return board.bounties.filter(head => bountyExpired(head, now));
 }
 
 /**
@@ -227,6 +228,9 @@ export function placeBounty(input: PlaceInput, now: number): PlaceResult {
     }
 
     const existing = findBounty(board, targetName);
+    if (existing && bountyExpired(existing, now)) {
+        return { ok: false, reason: 'That bounty has expired. Try again after its refund is processed.' };
+    }
     const currentTotal = existing?.amount ?? 0;
     if (currentTotal + amount > BOUNTY_MAX_PER_TARGET) {
         return { ok: false, reason: `This head is already near the ${BOUNTY_MAX_PER_TARGET.toLocaleString()}-ryo cap.` };
@@ -308,7 +312,7 @@ export function reserveBountyClaim(
     claim: { id: string; winner: string; at: number; battleId?: string },
 ): { ok: true; board: BountyBoard; pending: PendingBountyClaim } | { ok: false } {
     const head = findBounty(board, targetName);
-    if (!head || head.amount <= 0) return { ok: false };
+    if (!head || head.amount <= 0 || bountyExpired(head, claim.at)) return { ok: false };
     const pending: PendingBountyClaim = {
         id: claim.id,
         winner: claim.winner,

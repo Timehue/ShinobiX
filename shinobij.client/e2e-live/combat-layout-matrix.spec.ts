@@ -969,6 +969,29 @@ async function measure(page: Page, rootSelector: string): Promise<LayoutMeasurem
                 return contained;
             });
         });
+        // A strip can fit inside the fighter card while cutting off the text
+        // inside it. Check the rendered chips as well as the outer rectangle.
+        if (innerWidth >= 480 && innerHeight <= 500) {
+            for (const [index, hud] of [...(root?.querySelectorAll('.combat-side-hud') ?? [])].entries()) {
+                for (const row of hud.querySelectorAll('.resource-line')) {
+                    const area = row.getBoundingClientRect();
+                    const value = row.querySelector('.resource-label small')?.getBoundingClientRect();
+                    if (area.height < 10 || !value || value.height < 8 || value.bottom > area.bottom + 1 || value.top < area.top - 1) {
+                        dossierContentMisses.push(`${index}:${row.className} height ${area.height.toFixed(1)} text ${value?.height.toFixed(1)}`);
+                    }
+                }
+                for (const strip of hud.querySelectorAll('.combat-mobile-effects, .combat-pending-effects')) {
+                    const area = strip.getBoundingClientRect();
+                    const chips = strip.querySelectorAll('.cme-chip, .pending-effect-pill');
+                    for (const chip of chips) {
+                        const box = chip.getBoundingClientRect();
+                        if (box.height < 10 || box.top < area.top - 1 || box.bottom > area.bottom + 1) {
+                            dossierContentMisses.push(`${index}:${chip.className} height ${box.height.toFixed(1)} in ${area.height.toFixed(1)}px`);
+                        }
+                    }
+                }
+            }
+        }
         const tiles = [...(root?.querySelectorAll<HTMLElement>('.hex-tile') ?? [])].filter((tile) => rect(tile));
         const tileCenters = tiles.map((tile) => {
             const value = tile.getBoundingClientRect();
@@ -1128,7 +1151,7 @@ async function measure(page: Page, rootSelector: string): Promise<LayoutMeasurem
             tileCentersHitTheirTile,
             tileCenterHitCount,
             tileCenterMisses,
-            dossierResourcesContained,
+            dossierResourcesContained: dossierResourcesContained && dossierContentMisses.length === 0,
             dossierContentMisses,
             firstJutsuCenterVisibleAndHit,
             firstJutsuCenterHit: firstJutsuHit instanceof HTMLElement ? firstJutsuHit.className : firstJutsuHit?.nodeName ?? null,

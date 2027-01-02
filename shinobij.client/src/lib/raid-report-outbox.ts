@@ -93,7 +93,8 @@ export function readRaidReportOutbox(
     if (storage) {
         try {
             const raw = storage.getItem(storageKey(player));
-            stored = raw ? JSON.parse(raw) as unknown[] : [];
+            const saved: unknown = raw ? JSON.parse(raw) : [];
+            if (Array.isArray(saved)) stored = saved;
         } catch { stored = []; }
     }
     const merged = cleanEntries([...(stored ?? []), ...(liveEntries.get(key) ?? [])]);
@@ -130,24 +131,27 @@ export async function postPvpRaidReport(
     signal?: AbortSignal,
 ): Promise<RaidReportAcknowledgement | null> {
     try {
+        const deadline = AbortSignal.timeout(12_000);
         const response = await fetch("/api/missions/report-raid", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerName, battleId: entry.battleId }),
-            signal,
+            signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
         });
         const data = await response.json().catch(() => null) as {
             ok?: boolean;
+            battleId?: unknown;
             fetchMissionsCredited?: unknown;
             missionsCompleted?: unknown;
             raidProgression?: {
+                battleId?: unknown;
                 fetchMissionsCredited?: unknown;
                 missionsCompleted?: unknown;
                 territoryDamage?: unknown;
                 sector?: unknown;
             };
-            character?: unknown;
-            _saveVersion?: unknown;
+            character?: Character;
+            _saveVersion?: number;
             territoryDamage?: unknown;
             sector?: unknown;
         } | null;
@@ -155,29 +159,34 @@ export async function postPvpRaidReport(
         // empty array. Bare HTTP 200 or alreadyReported without that projection
         // stays parked so a rolling server cannot silently discard mission UI.
         const projectedCredits = data?.raidProgression?.fetchMissionsCredited ?? data?.fetchMissionsCredited;
-        if (!response.ok || data?.ok !== true || !Array.isArray(projectedCredits)) return null;
-        const credited = Array.from(new Set(projectedCredits
-            .filter((id): id is string => typeof id === "string")
-            .map((id) => id.trim())
-            .filter(Boolean)));
-        const projectedCompletions = data.raidProgression?.missionsCompleted ?? data.missionsCompleted;
-        const missionsCompleted = Array.isArray(projectedCompletions)
-            ? projectedCompletions.filter((mission): mission is RaidReportMissionComplete => !!mission
-                && typeof mission === "object"
-                && typeof (mission as RaidReportMissionComplete).id === "string"
-                && typeof (mission as RaidReportMissionComplete).name === "string"
-                && Number.isFinite((mission as RaidReportMissionComplete).xpReward))
-            : [];
-        const saveVersion = Number(data._saveVersion);
-        const territoryDamage = Math.max(0, Number(data.raidProgression?.territoryDamage ?? data.territoryDamage) || 0);
-        const projectedSector = Number(data.raidProgression?.sector ?? data.sector);
-        const sector = Number.isSafeInteger(projectedSector) ? Math.floor(projectedSector) : null;
+        if (!response.ok || data?.ok !== true || !Array.isArray(projectedCredits)
+            || !projectedCredits.every((id): id is string => typeof id === "string" && !!id.trim())) return null;
+        // During rollout older receipts can omit the id. Never attach an
+        // explicitly different battle or location to the requested entry.
+        for (const proof of [data, data.raidProgression]) {
+            if (proof?.battleId !== undefined && proof.battleId !== entry.battleId) return null;
+            if (proof?.sector != null && proof.sector !== entry.sector) return null;
+        }
+        const credited = Array.from(new Set(projectedCredits.map(id => id.trim())));
+        const missionsCompleted = data.raidProgression?.missionsCompleted ?? data.missionsCompleted ?? [];
+        if (!Array.isArray(missionsCompleted) || !missionsCompleted.every((mission): mission is RaidReportMissionComplete =>
+            !!mission && typeof mission.id === "string" && !!mission.id.trim()
+            && typeof mission.name === "string" && !!mission.name.trim()
+            && Number.isFinite(mission.xpReward) && mission.xpReward >= 0)) return null;
+        const { character, _saveVersion: saveVersion } = data;
+        if (character !== undefined && (typeof character?.name !== "string"
+            || playerSlug(character.name) !== playerSlug(playerName)
+            || !Number.isSafeInteger(saveVersion) || (saveVersion ?? 0) < 1)) return null;
+        const territoryDamage = data.raidProgression?.territoryDamage ?? data.territoryDamage ?? 0;
+        const sector = data.raidProgression?.sector ?? data.sector ?? null;
+        if (typeof territoryDamage !== "number" || !Number.isFinite(territoryDamage) || territoryDamage < 0
+            || (sector !== null && (typeof sector !== "number" || !Number.isSafeInteger(sector)))) return null;
         return {
             entry,
             fetchMissionsCredited: credited,
             missionsCompleted,
-            ...(data.character && typeof data.character === "object" ? { character: data.character as Character } : {}),
-            ...(Number.isFinite(saveVersion) ? { saveVersion } : {}),
+            ...(character ? { character } : {}),
+            ...(Number.isSafeInteger(saveVersion) ? { saveVersion } : {}),
             territoryDamage,
             sector,
         };
@@ -192,6 +201,10 @@ export async function flushRaidReportOutbox(
     storage: RaidReportOutboxStorage | null = defaultStorage(),
     reporter: Reporter = postPvpRaidReport,
     signal?: AbortSignal,
+    options: {
+        battleId?: string;
+        deliver?: (report: RaidReportDrainResult) => Promise<void | false>;
+    } = {},
 ): Promise<RaidReportDrainResult | undefined> {
     const key = playerSlug(playerName);
     if (!key) return undefined;
@@ -199,19 +212,33 @@ export async function flushRaidReportOutbox(
     // A scoped completion must own an abortable request. Joining a background
     // no-signal flight could leave the 12s completion timeout stuck behind an
     // unresolved promise and poison subsequent retries through the dedupe map.
-    const dedupe = !signal;
+    const dedupe = !signal && !options.battleId && !options.deliver;
     const existing = dedupe ? flushInFlight.get(key) : undefined;
     if (existing) return existing;
-    const entries = readRaidReportOutbox(playerName, storage);
+    const entries = readRaidReportOutbox(playerName, storage)
+        .filter(entry => options.battleId === undefined || entry.battleId === options.battleId);
     if (entries.length === 0) return undefined;
     const flight = (async () => {
         const acknowledgements: RaidReportAcknowledgement[] = [];
         for (const entry of entries) {
             if (signal?.aborted) throw new DOMException("PvP completion scope changed.", "AbortError");
             const acknowledged = await reporter(playerName, entry, signal);
-            if (!acknowledged) continue;
-            removeRaidReport(playerName, entry.battleId, storage);
+            if (acknowledged?.entry.battleId !== entry.battleId) continue;
+            if (signal?.aborted) throw new DOMException("PvP completion scope changed.", "AbortError");
+            if (options.deliver) {
+                // The server can replay a committed win. Keep its local receipt
+                // until the owner can actually restore the credited missions.
+                if (await options.deliver({ playerName, acknowledgements: [acknowledged] }) === false) continue;
+                if (signal?.aborted) throw new DOMException("PvP completion scope changed.", "AbortError");
+                removeRaidReport(playerName, entry.battleId, storage);
+            }
             acknowledgements.push(acknowledged);
+        }
+        // If an account change cancelled any part of the drain, the caller
+        // cannot display even the earlier receipts. Leave those for replay.
+        if (signal?.aborted) throw new DOMException("PvP completion scope changed.", "AbortError");
+        if (!options.deliver) {
+            for (const { entry } of acknowledgements) removeRaidReport(playerName, entry.battleId, storage);
         }
         return { playerName, acknowledgements };
     })();
@@ -221,6 +248,44 @@ export async function flushRaidReportOutbox(
     } finally {
         if (dedupe && flushInFlight.get(key) === flight) flushInFlight.delete(key);
     }
+}
+
+/** A live reward claim can also present progress without a stored entry. */
+export type RaidReportPresentation = {
+    playerName: string;
+    acknowledgements: Array<Omit<RaidReportAcknowledgement, "entry"> & { entry: { battleId: string } }>;
+};
+
+/** A retry belongs to this login only. Coalesce online events during a request. */
+export function watchRaidReports(
+    player: string,
+    deliver: (report: RaidReportPresentation, scope: { signal: AbortSignal; isCurrentScope(): boolean }) => Promise<void>,
+): () => void {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const scope = { signal, isCurrentScope: () => !signal.aborted };
+    let busy = false;
+    let again = false;
+    const drain = () => {
+        if (signal.aborted) return;
+        if (busy) { again = true; return; }
+        busy = true;
+        void flushRaidReportOutbox(player, undefined, postPvpRaidReport, signal, {
+            // One temporarily unreadable mission must not hold up other wins.
+            deliver: report => deliver(report, scope).catch(() => false as const),
+        }).catch(() => {
+            // Cancellation leaves undelivered entries for the next login.
+        }).finally(() => {
+            busy = false;
+            if (again) { again = false; drain(); }
+        });
+    };
+    window.addEventListener("online", drain);
+    drain();
+    return () => {
+        controller.abort();
+        window.removeEventListener("online", drain);
+    };
 }
 
 /** Fail closed unless this exact battle received an authoritative server ACK. */

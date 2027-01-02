@@ -76,6 +76,10 @@ function homeSector(village: unknown, requested: unknown): number {
     return 56;
 }
 
+export function waitingSageOffer(offer: SageOffer | null, now = Date.now()): offer is SageOffer {
+    return offer?.status === 'spawned' && Number.isFinite(offer.expiresAt) && offer.expiresAt > now;
+}
+
 /** Strip retired/private rank data from old KV offers before any player response. */
 export function publicSageOffer(offer: StoredSageOffer | null | undefined): SageOffer | null {
     if (!offer) return null;
@@ -106,13 +110,14 @@ export async function attemptSageRoll(
     } = {},
 ): Promise<SageRollResult> {
     if (process.env.ENABLE_LEGACY !== '1' || !playerName) return { spawn: false, reason: 'disabled' };
-    return withKvLock(`legacy:sage-roll-lock:${playerName}`, async () => {
+    // Replacing an expired offer must serialize with a decision and seal recovery.
+    return withKvLock(`legacy:accept:${playerName}`, async () => {
         const now = opts.now ?? Date.now();
         const accepted = await kv.get(legacyAcceptedKey(playerName));
         if (accepted) return { spawn: false, reason: 'sealed' };
 
         let storedExisting = await kv.get<StoredSageOffer>(sageOfferKey(playerName));
-        if (storedExisting?.status === 'spawned' && num(storedExisting.expiresAt) <= now) {
+        if (storedExisting?.status === 'spawned' && !waitingSageOffer(storedExisting, now)) {
             // Do not rely solely on backend TTL timing. An overdue row can be
             // visible briefly during cache lag or in a migrated store; treating
             // it as waiting would suppress every new Sage roll indefinitely.

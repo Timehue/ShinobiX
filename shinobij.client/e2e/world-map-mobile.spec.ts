@@ -138,7 +138,7 @@ for (const destination of [
                 startedAt = Date.now();
                 runtime.commitServerSave({ currentSector: destination.sector, currentTile: 102 }, runtime.currentVersion());
                 await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-                    arrivalAt: startedAt + 3_000, travelMs: 3_000, arrivalTile: 102,
+                    ok: true, destinationSector: destination.sector, arrivalAt: startedAt + 3_000, travelMs: 3_000, arrivalTile: 102,
                 }) });
             });
         }, value => { runtime = value; });
@@ -242,11 +242,12 @@ async function openVillageDefenses(page: Page, village: string) {
     await expect(page.getByRole('dialog', { name: `${village} defenses`, exact: true })).toContainText('AI garrison');
 }
 
-async function openGuardRaid(page: Page, challenge: () => { status: number; body: unknown }) {
+async function openGuardRaid(page: Page, challenge: () => { status: number; body: unknown },
+    roster: unknown = [{ name: "Posted Guard", level: 40, village: "Frostfang Village" }]) {
     const seen = { challenges: 0, sessions: 0, raidStarts: 0 };
     await bootWorldMap(page, undefined, async () => {
         await page.route("**/api/village-guard/list", (route) => route.fulfill({ status: 200, contentType: "application/json",
-            body: JSON.stringify([{ name: "Posted Guard", level: 40, village: "Frostfang Village" }]) }));
+            body: JSON.stringify(roster) }));
         await page.route("**/api/village-guard/challenge", async (route) => {
             seen.challenges += 1;
             const { status, body } = challenge();
@@ -287,6 +288,60 @@ test("a raid the guard post refuses says why and starts nothing", async ({ page 
     expect(seen.raidStarts).toBe(0);
 });
 
+test("a broken guard response cannot silently switch a village raid to the garrison", async ({ page }) => {
+    test.setTimeout(120_000);
+    const seen = await openGuardRaid(page, () => ({ status: 200, body: { pvp: true } }));
+    await page.getByRole("button", { name: /Raid Village Guard/ }).click();
+    await expect(page.getByText(/guard post could not be reached/i)).toBeVisible();
+    expect(seen).toEqual({ challenges: 1, sessions: 0, raidStarts: 0 });
+});
+
+for (const listed of [true, false]) test(listed
+    ? "a fast village duel opens immediately and notifies only its selected guard"
+    : "a guard arriving after an empty roster still defends the gate", async ({ page }) => {
+    test.setTimeout(120_000);
+    const name = "Posted Guard";
+    const seen = await openGuardRaid(page, () => ({ status: 200,
+        body: { pvp: true, guardName: name, guardCharacter: { name } } }), listed ? undefined : []);
+    const posts: { time: number; body: Record<string, unknown> }[] = [];
+    page.on("request", request => {
+        if (new URL(request.url()).pathname === "/api/village-guard/challenge") {
+            posts.push({ time: Date.now(), body: request.postDataJSON() });
+        }
+    });
+    const fighter = (player: string, pos: number) => ({
+        name: player, pos, hp: 500, maxHp: 500, chakra: 500, maxChakra: 500,
+        stamina: 500, maxStamina: 500, shield: 0, statuses: [],
+        character: { name: player, level: 40, village: "Frostfang Village" },
+    });
+    let id = "";
+    let attacker = "";
+    const session = () => ({
+        battleId: id, stateRevision: 1, p1: fighter(attacker, 10), p2: fighter(name, 30),
+        round: 1, activePlayer: "p1", ap: { p1: 100, p2: 100 }, actionsThisTurn: 0,
+        cooldowns: { p1: {}, p2: {} }, log: [], status: "active", winner: null,
+        joined: { p1: true, p2: false }, createdAt: Date.now(), turnStartedAt: Date.now(), lastMoveAt: Date.now(),
+    });
+    await page.route("**/api/pvp/session**", route => {
+        if (route.request().method() !== "POST") return route.fulfill({ json: session() });
+        const body = route.request().postDataJSON();
+        id = body.battleId;
+        attacker = body.p1Character.name;
+        expect(body.p2Character).toEqual({ name });
+        return route.fulfill({ json: { battleId: id, session: session() } });
+    });
+    await page.route("**/api/village/sector-war", route => route.fulfill({ json: { ok: true, registered: true, battleId: id } }));
+    await page.getByRole("button", { name: listed ? /Raid Village Guard/ : /Raid village garrison/ }).click();
+    await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "pvpBattle");
+    await expect.poll(() => seen.challenges).toBe(2);
+    expect(posts[1].time - posts[0].time).toBeGreaterThanOrEqual(3000);
+    expect(id).toBeTruthy();
+    const lookup = { attackerCharacter: { name: attacker }, village: "Frostfang Village" };
+    expect(posts[0].body).toEqual(listed ? { ...lookup, guardName: name } : lookup);
+    expect(posts[1].body).toEqual({ ...lookup, guardName: name, battleId: id });
+    expect(seen).toEqual({ challenges: 2, sessions: 1, raidStarts: 0 });
+});
+
 for (const home of [{ name: "Stormveil Village", region: "storm" }, { name: "Moonshadow Village", region: "moon" }] as const) {
     test(`village travel opens the current home without another trip: ${home.name}`, async ({ page }) => {
         test.setTimeout(120_000);
@@ -315,7 +370,7 @@ test("village travel shortcut waits and navigation cannot bypass its countdown",
             requests.push(route.request().postDataJSON().destinationSector);
             startedAt = Date.now();
             await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-                arrivalAt: startedAt + 3_000, travelMs: 3_000,
+                ok: true, destinationSector: 0, arrivalAt: startedAt + 3_000, travelMs: 3_000,
             }) });
         });
     });
@@ -346,7 +401,7 @@ test("village travel shortcut handles rejection and allows a retry", async ({ pa
             requests++;
             await route.fulfill({ status: requests === 1 ? 409 : 200, contentType: "application/json",
                 body: JSON.stringify(requests === 1 ? { error: "Travel is blocked for this check." }
-                    : { arrivalAt: Date.now() + 3_000, travelMs: 3_000 }) });
+                    : { ok: true, destinationSector: 0, arrivalAt: Date.now() + 3_000, travelMs: 3_000 }) });
         });
     });
     // The shortcut lives in the phone navigation. A tablet in the desktop
@@ -773,10 +828,15 @@ test("six spatial region views fit the screen and cover every sector and map edg
     expect(errors).toEqual([]);
 });
 
+// A new road message is available only before the level 50 appointment.
+function unheardRoadMessage(save: UiAuditSave): UiAuditSave {
+    return { ...save, character: { ...save.character, level: 45 } };
+}
+
 test("landscape atlas keeps Find people, the road note and tip separately tappable", async ({ page }, testInfo) => {
     test.skip(!phoneProjects.includes(testInfo.project.name), "landscape phones in both engines");
     await page.setViewportSize({ width: 844, height: 390 });
-    await installUiAuditRuntime(page, uiAuditSave());
+    await installUiAuditRuntime(page, unheardRoadMessage(uiAuditSave()));
     await page.goto("/#/worldMap", { waitUntil: "domcontentloaded" });
     const note = page.getByRole("button", { name: /Read road message/i });
     const tip = page.getByRole("button", { name: "Review World Map tip" });
@@ -814,7 +874,7 @@ test("short phones can read a road note and tap each destination in a region", a
     page.on("pageerror", error => runtimeErrors.push(error.message));
     // Leave the level rumor unheard. A new message must not take over the
     // stage or make the region controls scroll below the navigation.
-    await installUiAuditRuntime(page, townUiAuditSave());
+    await installUiAuditRuntime(page, unheardRoadMessage(townUiAuditSave()));
     await page.goto("/#/worldMap", { waitUntil: "domcontentloaded" });
     const note = page.getByRole("button", { name: /Read road message/i });
     await expect(note).toBeVisible({ timeout: 45_000 });
@@ -1023,7 +1083,7 @@ test("integration: a touch or mouse tap on an edge-clipped sector travels withou
     const destinations: number[] = [];
     await page.route("**/api/player/travel", async (route) => {
         destinations.push(Number(route.request().postDataJSON().destinationSector));
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, destinationSector: route.request().postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
     });
     const travelled: number[] = [];
     // Keep the input session alive through the whole press: detaching directly
@@ -1077,7 +1137,7 @@ test("integration: a mouse press released outside the map still lets focus revea
     const destinations: number[] = [];
     await page.route("**/api/player/travel", async (route) => {
         destinations.push(Number(route.request().postDataJSON().destinationSector));
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, destinationSector: route.request().postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
     });
     const camera = () => page.locator(".generated-world-map").evaluate((map) => getComputedStyle(map.closest(".wm-camera") ?? map).transform);
     const target = await openClippedSector(page);
@@ -1133,7 +1193,7 @@ test("integration: a press held on a marker while the map leaves zoom mode leave
     const destinations: number[] = [];
     await page.route("**/api/player/travel", async (route) => {
         destinations.push(Number(route.request().postDataJSON().destinationSector));
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, destinationSector: route.request().postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
     });
     await chooseRegion(page, "storm");
     const sector = page.getByRole("button", { name: /Travel to Harbor Gates \(Sector 1\)/ });
@@ -1163,7 +1223,7 @@ test("integration: a cancelled touch drag permits keyboard sector activation", a
     const destinations: number[] = [];
     await page.route("**/api/player/travel", async (route) => {
         destinations.push(Number(route.request().postDataJSON().destinationSector));
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, destinationSector: route.request().postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
     });
     await chooseRegion(page, "storm");
     const sector = page.getByRole("button", { name: /Travel to Harbor Gates \(Sector 1\)/ });
@@ -1190,7 +1250,7 @@ test("integration: a background double-tap moves the camera without pressing wha
     const destinations: number[] = [];
     await page.route("**/api/player/travel", async (route) => {
         destinations.push(Number(route.request().postDataJSON().destinationSector));
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, destinationSector: route.request().postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
     });
     // The first region with a background spot clear of every control. Dense
     // regions (Stormveil on a 320px phone) have none at the 16px tap clearance.
@@ -1737,7 +1797,7 @@ test("integration: Academy trail focus remains visible and tappable on the small
     const errors = await bootWorldMap(page, save, async () => {
         await page.route("**/api/player/travel", async (route) => {
             destinations.push(Number(route.request().postDataJSON().destinationSector));
-            await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
+            await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, destinationSector: route.request().postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
         });
     });
     const coach = page.locator(".coach-trail-chip");
@@ -1976,7 +2036,7 @@ test("rotation retains the region and dragging a sector never starts travel", as
     const destinations: number[] = [];
     await page.route("**/api/player/travel", async (route) => {
         destinations.push(Number(route.request().postDataJSON().destinationSector));
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, destinationSector: route.request().postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
     });
     await chooseRegion(page, "storm");
     await page.getByRole("button", { name: "Review World Map tip" }).click();
@@ -2049,7 +2109,7 @@ test("a flick released mid-motion leaves the next tap working", async ({ page },
     const destinations: number[] = [];
     await page.route("**/api/player/travel", async (route) => {
         destinations.push(Number(route.request().postDataJSON().destinationSector));
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, destinationSector: route.request().postDataJSON().destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile: 78 }) });
     });
     await chooseRegion(page, "storm");
     const sector = page.getByRole("button", { name: /Travel to Harbor Gates \(Sector 1\)/ });
@@ -2267,5 +2327,88 @@ test("a delayed map uses the atlas painting and recovers to live terrain on Retr
     await expect(terrain).not.toHaveCSS("background-image", /room-world-map\.webp/);
     await expect(page.locator(".continuous-world-map")).toHaveAttribute("aria-busy", "false");
     expect(attempts).toBe(2);
+    expect(errors).toEqual([]);
+});
+
+test("a lost terrain surface is rebuilt on entry without reconnecting the world", async ({ page }) => {
+    const save = uiAuditSave();
+    save.character = { ...save.character, wandererCooldowns: quietRoadCooldowns([40]) };
+    const errors = await bootWorldMap(page, save, async () => {
+        await page.addInitScript(() => {
+            const proto = CanvasRenderingContext2D.prototype;
+            proto.drawImage = new Proxy(proto.drawImage, {
+                apply(draw, context: CanvasRenderingContext2D, args) {
+                    const el = context.canvas;
+                    if (el.classList.contains("world-terrain-visible") && !el.dataset.lostCopy) {
+                        el.dataset.lostCopy = "yes";
+                        throw new DOMException("Surface lost", "InvalidStateError");
+                    }
+                    const result = Reflect.apply(draw, context, args);
+                    if (el.dataset.lostCopy === "yes") el.dataset.lostCopy = "repainted";
+                    return result;
+                },
+            });
+        });
+    });
+    await page.getByRole("button", { name: /Return to Sector 40$/ }).press("Enter");
+    const map = page.locator(".continuous-world-map");
+    const terrain = map.locator("canvas.world-terrain-visible");
+    await expect(map).toHaveAttribute("aria-busy", "false", { timeout: 45_000 });
+    await expect(terrain).toHaveAttribute("data-lost-copy", "repainted");
+    await expect(terrain).toHaveAttribute("data-world-sector", "40");
+    await expect(map.getByRole("button", { name: /^Move .*tile row/ }).first()).toBeEnabled();
+    expect(errors).toEqual([]);
+});
+
+test("a failed mercenary fight can be retried and a late result leaves a closed encounter closed", async ({ page }) => {
+    await page.clock.install();
+    const save = uiAuditSave();
+    save.character = { ...save.character, wandererCooldowns: quietRoadCooldowns([40]) };
+    const merc = { id: "merc-frostfangvillage-merc-ronin-0", village: "Frostfang Village", context: "village", tierId: "merc-ronin", level: 35 };
+    let attacks = 0;
+    let settled = false;
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const errors = await bootWorldMap(page, save, async () => {
+        await page.route("**/api/sector/merc-roam", async route => {
+            const body = route.request().postDataJSON();
+            if (body.action === "roster") {
+                return route.fulfill({ json: { ok: true, mercs: settled ? [] : [merc], contest: null } });
+            }
+            expect(body).toMatchObject({ action: "engage", mercId: merc.id, sector: 40 });
+            if (++attacks === 1) return route.fulfill({ json: {} });
+            await hold;
+            settled = true;
+            await route.fulfill({ json: { ok: true, context: "village", winner: "player" } });
+        });
+    });
+    await page.getByRole("button", { name: /Return to Sector 40$/ }).press("Enter");
+    const marker = page.getByRole("button", { name: "Rōnin Blade", exact: true });
+    const dialog = page.locator(".world-wanderer-dialog").filter({ hasText: "Rōnin Blade" });
+    const fight = async () => {
+        await expect(marker.or(dialog).first()).toBeVisible();
+        if (!await dialog.isVisible()) await marker.press("Enter");
+        await dialog.getByRole("button", { name: "Fight", exact: true }).click();
+    };
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+    await fight();
+    await expect(dialog).toContainText("could not be confirmed");
+    // A manually challenged patrol can finish walking up while the player
+    // reads the result. Arrival must not replace it with another challenge.
+    await page.clock.runFor(6_000);
+    await expect(dialog).toContainText("could not be confirmed");
+    await close.click();
+    await expect(marker).toBeVisible();
+    try {
+        await fight();
+        await expect.poll(() => attacks).toBe(2);
+        await close.click();
+        await expect(dialog).toHaveCount(0);
+    } finally {
+        release();
+    }
+    await expect(marker).toHaveCount(0);
+    await expect(dialog).toHaveCount(0);
+    expect(attacks).toBe(2);
     expect(errors).toEqual([]);
 });

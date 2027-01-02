@@ -12,6 +12,7 @@ export type { ResourceActivity, ResourceGrade, ResourceFamily } from './resource
 export const RESOURCE_NODE_ATTEMPTS = 3;
 export const RESOURCE_REFILL_MS = 10 * 60_000;
 export const RESOURCE_ATTEMPT_MS = 90_000;
+export const DAILY_SECTOR_EXPLORE_LIMIT = 100;
 export const DAILY_RESOURCE_ATTEMPT_LIMIT = 50;
 export const RESOURCE_SUCCESS_XP = 5;
 export const RESOURCE_FAILURE_XP = 1;

@@ -10,7 +10,8 @@ import { compactCycleOf, compactWorldLeads, compactWorldReady, compactWorldServi
     type CompactCheckpoint } from '../../../../shared/compact-world';
 import { COMPACT_CHECKPOINT_SECTOR, COMPACT_CHECKPOINT_TILE } from '../../../../shared/compact-entry';
 import { COMPACT_HIDEOUTS } from '../../../../shared/compact-hideouts';
-import { fetchCompact, rememberCompactJournal, type Action } from './compact-client';
+import { fetchCompact, type Action } from './compact-client';
+import { rememberCompactJournal } from './compact-journal-state';
 import { watchCompactCheckpoint } from './compact-checkpoint';
 import { CompactDispatch } from './CompactDispatch';
 import { WorldStandingFigure } from '../../components/WorldStandingFigure';
@@ -41,6 +42,7 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const live = useRef<AbortController | null>(null);
+    const dismissed = useRef(false);
     const crossing = useContext(WorldCrossing);
     const position = useContext(WorldPlayerPosition)?.current;
     const watch = useCheckpoint(character.name, sector);
@@ -83,14 +85,20 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
         if (live.current || !state) return;
         const controller = new AbortController();
         live.current = controller;
+        dismissed.current = false;
         setBusy(true);
         try {
             const reply = await fetchCompact(character.name, controller.signal, action, state.revision);
+            if (controller.signal.aborted) return;
             if (reply.character) commit(reply.character, reply._saveVersion);
-            if (reply.session || reply.case.phase === 'chapter-end') journal();
+            // Keep the save even when the player closed the prompt, but do not
+            // take them off the map. The Logbook owns resume and repair when
+            // the case already has an encounter but its board is not ready.
+            if (dismissed.current) return;
+            if (reply.case.encounter || reply.case.phase === 'chapter-end') journal();
             else setNotice(reply.message ?? 'The case is up to date.');
         } catch (error) {
-            if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : 'Something went wrong. Reopen the Logbook and try again.');
+            if (!controller.signal.aborted && !dismissed.current) setNotice(error instanceof Error ? error.message : 'Something went wrong. Reopen the Logbook and try again.');
         } finally {
             live.current = null;
             if (!controller.signal.aborted) setBusy(false);
@@ -107,7 +115,7 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
             {rival ? <WorldStandingFigure kind="ritsu" />
                 : operative ? <img src={'/npc-portraits/' + def.operative.toLowerCase() + '.avif'} alt="" /> : '◆'}
         </button>}
-        {open && <Modal open onClose={() => setOpen(false)} title={title} size="sm" disableBackdropClose={busy}>
+        {open && <Modal open onClose={() => { dismissed.current = true; setOpen(false); }} title={title} size="sm" disableBackdropClose={busy}>
             <div className="compact-field-contact">
                 {notice && <p role="status">{notice}</p>}
                 {duty && watch && <div className="compact-duty-report">

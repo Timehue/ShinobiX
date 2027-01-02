@@ -12,12 +12,19 @@ describe('authoritative balance response migration', () => {
     // discovered by the same CI runner. The former source-text check required
     // the unsafe unversioned modal assignment those regressions replace.
 
-    it('weekly claims return stored balances and the client assigns them', () => {
+    it('weekly claims commit the matching authoritative balances through the save version gate', () => {
         const api = read('api/missions/weekly-board.ts');
         const client = read('shinobij.client/src/components/WeeklyBoard.tsx');
         assert.match(api, /balances:\s*\{\s*ryo:\s*num\(nextChar\.ryo\)/);
-        assert.match(client, /ryo:\s*res\.balances!\.ryo/);
-        assert.match(client, /fateShards:\s*res\.balances!\.fateShards/);
+        assert.match(api, /out\.body\.character = committed\.character/);
+        assert.match(api, /out\.body\._saveVersion = committed\._saveVersion/);
+        const receipt = read('shinobij.client/src/lib/weekly-board.ts');
+        assert.match(receipt, /\['ryo', 'fateShards', 'boneCharms'\] as const\)\.every/);
+        assert.match(receipt, /amount === Number\(data\.character\?\.\[key\] \?\? 0\)/);
+        assert.match(receipt, /!confirmedEconomySave\(data, playerName\) \|\| !walletMatches/);
+        assert.match(client, /commitAuthoritativeMissionClaim\(res, onVersionedCharacter\)/);
+        assert.match(read('shinobij.client/src/lib/versioned-mission-claim.ts'), /return commit\(result\.character, result\._saveVersion\)/);
+        assert.doesNotMatch(client, /res\.balances/);
         assert.doesNotMatch(client, /prev\.ryo\s*\+\s*\(reward\.ryo/);
     });
 
@@ -25,10 +32,14 @@ describe('authoritative balance response migration', () => {
         const agenda = read('api/village/claim-daily-agenda.ts');
         const map = read('api/village/claim-map-control.ts');
         const client = read('shinobij.client/src/screens/TownHall.tsx');
-        assert.match(agenda, /balances:\s*\{\s*ryo:\s*num\(nextChar\.ryo\)/);
+        const receipt = read('shinobij.client/src/lib/village-claim.ts');
+        assert.match(agenda, /const next = applied\.character;[\s\S]*balances:\s*\{\s*ryo:\s*num\(next\.ryo\)/);
         assert.match(map, /balances:\s*\{\s*ryo:\s*num\(nextChar\.ryo\)/);
-        assert.match(client, /ryo:\s*data\.personal\.balances\.ryo/);
-        assert.match(client, /ryo:\s*data\.balances\.ryo/);
+        assert.match(map, /balances:\s*\{\s*ryo:\s*num\(char\.ryo\)/, 'replays return the stored balance');
+        assert.match(receipt, /const award = map \? data : data\.personal;/);
+        assert.match(receipt, /const \{ ryo, honorSeals, boneCharms, fateShards \} = award\.balances;/);
+        assert.match(receipt, /patch:\s*\{\s*ryo, honorSeals, boneCharms,/);
+        assert.match(client, /const receipt = readVillageClaim\(kind, request, data\);[\s\S]*?if \(!onServerVersion\(receipt\.version\)\) return;[\s\S]*?\.\.\.prev,\s*\.\.\.receipt\.patch,/);
         assert.doesNotMatch(client, /ryo:\s*prev\.ryo\s*\+\s*grant\.ryo/);
     });
 
@@ -45,18 +56,20 @@ describe('authoritative balance response migration', () => {
         assert.doesNotMatch(gauntletClient, /ryo:\s*[^\n]*\+/,
             'Gauntlet must adopt the committed snapshot rather than add displayed awards');
         assert.match(arenaApi, /balances:\s*\{\s*ryo:\s*Number\(updatedChar\.ryo\)\s*\}/);
-        const applyArenaSettlement = arenaClient.slice(
-            arenaClient.indexOf('const applyPetBattleSettlement'),
-            arenaClient.indexOf('async function postPetBattleSettlement'),
-        );
+        const receive = arenaClient.indexOf('const receivePetBattleSettlement');
+        const apply = arenaClient.indexOf('const applyPetBattleSettlement');
+        const post = arenaClient.indexOf('function postPetBattleSettlement');
+        assert.ok(receive >= 0 && apply > receive && post > apply);
+        const receiveArenaSettlement = arenaClient.slice(receive, apply);
+        assert.match(receiveArenaSettlement, /onVersionedCharacter\(authoritativeCharacter, data\._saveVersion, scope\.playerName\)/);
+        const applyArenaSettlement = arenaClient.slice(apply, post);
         assert.match(applyArenaSettlement, /if \(!data\.character\) throw new Error/);
         assert.match(applyArenaSettlement, /const decision = receivePetBattleSettlement\(data, scope, authoritativeCharacter\)/);
-        assert.ok(
-            applyArenaSettlement.indexOf('if (decision === "stale")')
-                < applyArenaSettlement.indexOf('updateCharacter((current) =>'),
-            'Pet Arena must version-check the committed snapshot before adopting it',
-        );
-        assert.match(applyArenaSettlement, /const authoritativeCharacter = \{\s*\.\.\.data\.character,\s*pets:/);
+        assert.match(applyArenaSettlement, /const authoritativeCharacter = data\.character;/,
+            'adopt the committed roster and balances together, including any newly equipped supplies');
+        assert.match(applyArenaSettlement, /if \(decision === "foreign"\) return false;\s*if \(decision === "stale"\) return true;\s*if \(!onVersionedCharacter\) updateCharacter\(\(current\) =>/);
+        assert.match(applyArenaSettlement, /return authoritativeCharacter;\s*\}\);/);
+        assert.doesNotMatch(applyArenaSettlement, /pets:|authoritativeCharacter\.[\w.]+\s*=[^=]/);
         assert.doesNotMatch(applyArenaSettlement, /ryo:\s*[^\n]*\+/,
             'Pet Arena must adopt server balances through the committed character, never client reward arithmetic');
         assert.match(expeditionApi, /balances:\s*\{\s*ryo:\s*Number\(finalChar\?\.ryo/);
@@ -66,7 +79,12 @@ describe('authoritative balance response migration', () => {
         );
         // Adopted whatever the commit returns: a collection refused as stale (a
         // newer save was adopted first) is still collected and shows its receipt.
-        assert.match(collectExpedition, /if \(data\.character\) onVersionedCharacter\(data\.character, data\._saveVersion\);/);
+        const ownerCheck = collectExpedition.indexOf('if (!confirmedEconomySave(data, originAccount)');
+        const receiptCheck = collectExpedition.indexOf('if (!repaired && !matchesPetHaul(data, expeditionPet.id, expedition.token, returnChoice))');
+        const commit = 'onVersionedCharacter(data.character, data._saveVersion);';
+        assert.ok(ownerCheck >= 0 && receiptCheck > ownerCheck && collectExpedition.indexOf(commit) > receiptCheck);
+        assert.match(collectExpedition, /settledPet\.expedition\.token !== expedition\.token\) \{\s*onVersionedCharacter\(data\.character, data\._saveVersion\);/);
+        assert.match(collectExpedition, /onVersionedCharacter\(data\.character, data\._saveVersion\);\s*if \(repaired\)/);
         assert.match(collectExpedition, /if \(!data\.character\) throw new Error/);
         assert.doesNotMatch(collectExpedition, /updateCharacter\([^)]*ryo|ryo:\s*[^\n]*\+/,
             'Pet Yard must adopt the committed character balance, not synthesize expedition ryo');
@@ -92,7 +110,13 @@ describe('authoritative balance response migration', () => {
         assert.match(app, /if \(projection\.bounty\) \{[\s\S]{0,240}gameToast\(`Bounty:/);
         assert.doesNotMatch(app, /ryo:[^\n]*\bbounty\b[^\n]*\.amount/i,
             'App must not self-assign bounty ryo');
-        assert.match(panel, /ryo:\s*res\.balances\?\.ryo\s*\?\?\s*character\.ryo/);
+        const coordinator = read('shinobij.client/src/lib/player-save-coordinator.ts');
+        assert.match(panel, /const commitWallet = beginWalletReceipt\(character\.name\);[\s\S]*?await placeBounty\([\s\S]*?const current = res\.ok && commitWallet\(res\.balances, res\._saveVersion\);[\s\S]*?if \(!current\) return alert\([\s\S]*?gameToast\(/);
+        assert.match(coordinator, /function beginWalletReceipt[\s\S]*?if \(saveAuthority\.acceptExternalVersion\(version, accountName\) !== "accepted"\) return false;\s*if \("ryo" in receipt\) applyAuthoritativeRyo\(accountName, receipt\.ryo\)/);
+        assert.doesNotMatch(panel, /ryo:\s*character\.ryo\s*[-+]/);
+        const sleeper = read('api/player/sleeper-kill.ts');
+        assert.match(sleeper, /character: bounty\.character \?\? settled\.character/);
+        assert.doesNotMatch(sleeper, /ryo:\s*[^\n]*\+\s*bounty\.amount/);
         assert.doesNotMatch(app, /ryo:\s*\(c\.ryo\s*\?\?\s*0\)\s*\+\s*b\.amount/);
     });
 

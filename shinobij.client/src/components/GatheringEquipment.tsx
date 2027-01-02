@@ -20,7 +20,10 @@ export function GatheringEquipment({ character, commit }: { character: Character
         inFlight.current = true; setBusy(true); setMessage('');
         try {
             const result = await resourceRequest({ action: 'equip', playerName: character.name, itemId: id, unequip });
-            if (result.character) commit(result.character, result._saveVersion);
+            if (result.character && !commit(result.character, result._saveVersion)) {
+                setMessage('A newer save arrived. Check your equipped tools before trying again.');
+                return;
+            }
             if (!result.ok) setMessage(result.error ?? 'Could not equip this tool.');
         } finally { inFlight.current = false; setBusy(false); }
     }

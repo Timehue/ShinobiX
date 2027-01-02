@@ -51,8 +51,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(409).json({ error: 'Resolve your active battle before eating.' });
         }
 
+        const requestId = parseSettlementRequestId(body.requestId);
+        if (body.requestId != null && !requestId) return res.status(400).json({ error: 'Invalid kitchen request ID.' });
         if (recipe) {
-            const requestId = parseSettlementRequestId(body.requestId);
             if (recipe.id.startsWith('fish-rations-') && !requestId) return res.status(400).json({ error: 'A cooking request ID is required.' });
             // Set only on the fresh branch, so a receipt replay logs nothing.
             // mutatePlayerSave runs the callback once and throws on a lost
@@ -87,14 +88,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         const out = await mutatePlayerSave(playerName, ({ character }) => {
+            // A lost response can arrive after the last ryo was spent or a
+            // later fight. A retry confirms the order without healing again.
+            const fingerprint = `meal:${meal!.id}`;
+            const prior = requestId ? inspectSettlementReceipt(character, requestId, fingerprint) : null;
+            if (prior?.status === 'replay') return { ok: true, character, write: false, value: { replayed: true } };
+            if (prior && prior.status !== 'fresh') return { ok: false, status: 409, error: 'This order ID belongs to another purchase.' };
             const applied = applyCafeteriaMeal(character, meal!);
             if (!applied.ok) return { ok: false, status: 400, error: applied.error };
-            return { ok: true, character: applied.character, value: { meal } };
+            const next = requestId && prior?.status === 'fresh' ? appendSettlementReceipt(applied.character, prior.receipts,
+                { requestId, fingerprint, value: { mealId: meal!.id }, settledAt: Date.now() }) : applied.character;
+            return { ok: true, character: next, value: { replayed: false } };
         });
 
         if (!out.ok) return res.status(out.status).json({ error: out.error });
         // Economy telemetry (I-19): the meal's ryo sink, after the commit.
-        if (meal!.cost > 0) {
+        if (!out.value.replayed && meal!.cost > 0) {
             void recordEconomyTxn({
                 txnId: `cafeteria-meal:${playerName}:${out._saveVersion}`,
                 player: playerName,
@@ -104,7 +113,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 balanceAfter: Number(out.character.ryo ?? 0),
             });
         }
-        return res.status(200).json({ ok: true, meal, character: out.character, _saveVersion: out._saveVersion });
+        return res.status(200).json({ ok: true, meal, character: out.character, _saveVersion: out._saveVersion, ...(out.value.replayed ? { replayed: true } : {}) });
     } catch (err) {
         console.error('[player/cafeteria]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

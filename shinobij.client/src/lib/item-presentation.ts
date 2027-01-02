@@ -3,6 +3,8 @@ import { VILLAGE_TRANSFER_SCROLL_ID } from "../../../shared/village-transfer";
 import { PROFESSION_CHANGE_APPROVAL_ID, PROFESSION_CHANGE_APPROVAL_NAME } from "../../../shared/profession-change";
 import type { GameItem } from "../types/combat";
 import { isCombatConsumable, isGloveItem, normalizeEquipmentSlot } from "./equipment";
+import { parseSchematicItemId, STAT_SEAL_ID } from '../../../shared/schematic-roll';
+import { FUEL_IDS } from '../../../shared/cooking-recipes';
 import { RESOURCE_ITEMS } from '../../../shared/resource-items';
 
 export type ItemPresentation = {
@@ -19,6 +21,11 @@ export function presentItem(item: GameItem, petFoodXp?: number): ItemPresentatio
     if (item.id === VILLAGE_TRANSFER_SCROLL_ID) {
         return { category: "Village Transfer Scroll", use: "Choose a new village in the Grand Marketplace", showPlayerSlot: false, effectLabel: "Transfer" };
     }
+    const schematic = parseSchematicItemId(item.id);
+    if (schematic || item.id === STAT_SEAL_ID) {
+        const tab = schematic?.kind === 'armor' ? 'Armor' : 'Weapons';
+        return { category: schematic ? 'Gear Schematic' : 'Stat Seal', use: `Crafter → ${tab}`, showPlayerSlot: false, effectLabel: 'Crafting Use' };
+    }
     const slot = normalizeEquipmentSlot(item.slot);
     if (slot === 'fishingPole' || slot === 'pickaxe' || slot === 'kama' || slot === 'axe') {
         const use = slot === 'pickaxe' ? 'Equip, then mine rock formations on the world map'
@@ -27,12 +34,16 @@ export function presentItem(item: GameItem, petFoodXp?: number): ItemPresentatio
             : 'Equip, then fish at water nodes on the world map';
         return { category: 'Gathering Tool', use, showPlayerSlot: true, effectLabel: 'Gathering Use' };
     }
+    if (FUEL_IDS.some(id => id === item.id)) {
+        return { category: 'Crafting Material', use: 'Use as fuel at the Crafter or Noodle Den', showPlayerSlot: false, effectLabel: 'Ingredient Use' };
+    }
     const resource = RESOURCE_ITEMS.find(candidate => candidate.id === item.id);
     if (resource) {
         // Every fish grade also makes Treats; only graded (Fine+) minerals refine.
         return { category: resource.activity === 'fishing' ? 'Cooking Ingredient' : 'Crafting Material',
             use: resource.activity === 'fishing' ? 'Cook at the Noodle Den or make Treats in the Crafter'
-                : resource.grade > 0 ? 'Spend in the Crafter or refine at the Shinobi Outpost' : 'Spend in the Crafter',
+                : resource.activity === 'mining' && resource.grade > 0 ? 'Spend in the Crafter or refine at the Shinobi Outpost'
+                : 'Spend in the Crafter',
             showPlayerSlot: false, effectLabel: 'Ingredient Use' };
     }
     const searchable = `${item.id} ${item.name} ${item.description}`.toLowerCase();
@@ -87,7 +98,11 @@ export function presentItem(item: GameItem, petFoodXp?: number): ItemPresentatio
     return { category: "Equipment", use: "Equip for passive bonuses", showPlayerSlot: true, effectLabel: "Equipment Effect" };
 }
 
+export function itemBonusIsPercent(stat: string) {
+    return /^(Absorb|Reflect|Life Steal|Increase Damage|PvE Damage|PvE Damage Reduction)$/.test(stat) || stat.endsWith(' %');
+}
+
 export function formatItemBonus(stat: string, value: number) {
-    const isPercent = /Absorb|Reflect|Life Steal|Increase Damage/.test(stat);
+    const isPercent = itemBonusIsPercent(stat);
     return `${value > 0 ? "+" : ""}${value}${isPercent ? "%" : ""}`;
 }

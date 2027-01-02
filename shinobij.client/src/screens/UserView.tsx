@@ -17,17 +17,18 @@ import { SmallPortrait } from "../components/SmallPortrait";
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { displayPlayerName } from "../../../shared/player-name";
 import { isNpcVillage } from "../../../shared/npc-village";
-import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { ReportControl } from "../components/ReportControl";
 import "../styles/index/25-mobile-profile-tabs.css";
 import "../styles/profile-skin.css";
 import type { Character, ServerPlayerSummary, PlayerRecord } from "../types/character";
-import type { SavedBloodline, Jutsu } from "../types/combat";
+import type { SavedBloodline } from "../types/combat";
 import { type Achievement, ACHIEVEMENTS, isAchievementUnlocked } from "../constants/achievements";
 import { getCharacterElements } from "../lib/elements";
-import { sendStandardDuel } from "../lib/duel-challenge";
+import { createDuelSender } from "../lib/duel-challenge";
 import { requestFullRoster } from "../lib/roster-delta";
 import { RankBadge } from "../components/RankBadge";
+import { playerSlug } from "../lib/utils";
 import { subscribeFollowing, follow, unfollow } from "../lib/friends";
 import { NindoCard } from "../components/NindoCard";
 import { fetchLegacyDefinitions, eraAgeName, useLegacyAvailability, type LegacyDefView } from "../lib/legacy";
@@ -68,7 +69,6 @@ export function UserView({
     allServerPlayers,
     playerRoster,
     savedBloodlines,
-    creatorJutsus,
     sharedImages,
     onMessage,
     onBack,
@@ -78,15 +78,14 @@ export function UserView({
     allServerPlayers: ServerPlayerSummary[];
     playerRoster: PlayerRecord[];
     savedBloodlines: SavedBloodline[];
-    creatorJutsus: Jutsu[];
     sharedImages: Record<string, string>;
     onMessage: () => void;
     onBack: () => void;
 }) {
     const legacyAvailable = useLegacyAvailability();
-    const lower = viewingName.toLowerCase();
-    const rosterEntry = playerRoster.find(p => p.name.toLowerCase() === lower);
-    const serverEntry = allServerPlayers.find(p => p.name.toLowerCase() === lower);
+    const id = playerSlug(viewingName);
+    const rosterEntry = playerRoster.find(p => playerSlug(p.name) === id);
+    const serverEntry = allServerPlayers.find(p => playerSlug(p.name) === id);
     const viewedCharacter: Character | null = rosterEntry?.character ?? serverEntry?.character ?? null;
     // The first roster holds only players active this week; an older one comes with the full list.
     useEffect(() => { if (!viewedCharacter) requestFullRoster(); }, [viewedCharacter]);
@@ -106,6 +105,9 @@ export function UserView({
 
     const [following, setFollowing] = useState<string[]>([]);
     const [challengeBusy, setChallengeBusy] = useState(false);
+    const [sendDuel] = useState(createDuelSender);
+    const sending = useRef(false);
+    useLayoutEffect(() => () => { sending.current = false; }, []);
     useEffect(() => subscribeFollowing(viewerCharacter.name, setFollowing), [viewerCharacter.name]);
 
     // The viewed player's Legacy (public prestige — depth-audit finding: an
@@ -150,8 +152,8 @@ export function UserView({
     const sharedAvatar = sharedAvatarFor(sharedImages, viewingName);
     const avatar = sharedAvatar || viewedCharacter.avatarImage || "";
 
-    const isSelf = lower === viewerCharacter.name.toLowerCase();
-    const isFollowed = following.some(f => f.toLowerCase() === lower);
+    const isSelf = id === playerSlug(viewerCharacter.name);
+    const isFollowed = following.some(f => playerSlug(f) === id);
     async function toggleFollow() {
         if (followInFlight.current) return;
         followInFlight.current = true;
@@ -168,11 +170,14 @@ export function UserView({
         }
     }
     async function sendChallenge() {
-        if (challengeBusy) return;
+        if (sending.current) return;
+        sending.current = true;
         setChallengeBusy(true);
-        const r = await sendStandardDuel({ character: viewerCharacter, opponentName: viewingName, savedBloodlines, creatorJutsus });
+        const result = await sendDuel({ fromName: viewerCharacter.name, toName: viewingName });
+        if (!sending.current) return;
+        sending.current = false;
         setChallengeBusy(false);
-        alert(r.ok ? `Challenge sent to ${displayPlayerName(viewingName)}.` : (r.error ?? "Challenge could not be sent."));
+        alert(result.outcome === "sent" ? `Challenge sent to ${displayPlayerName(viewingName)}.` : result.error);
     }
 
     const shownBloodline = viewedCharacter.publicBloodline;

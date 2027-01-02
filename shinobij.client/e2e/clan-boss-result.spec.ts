@@ -102,10 +102,12 @@ test('ordinary Tower result and return remain unchanged', async ({ page }) => {
 
 // Keep a single routed server state across reloads. The real Clan Hall, its
 // ClanBoss child, API wrappers, polling and fight settlement callback all run.
-async function openFullFlow(page: Page, initial: 'active' | 'pending', rejectFirst = false, guard?: 'guarded' | 'open') {
-    const clanCharacter = { ...character, clan: 'Review Clan', clanFounder: true, itemStacks: [], ryo: 0 };
+async function openFullFlow(page: Page, initial: 'active' | 'pending' | 'lobby', rejectFirst = false, guard?: 'guarded' | 'open') {
+    const name = initial === 'lobby' ? 'River-Fox' : character.name;
+    const ownerSlug = name.toLowerCase();
+    const clanCharacter = { ...character, name, clan: 'Review Clan', clanFounder: true, itemStacks: [], ryo: 0 };
     const floor = CLAN_BOSS_FLOORS[3]!;
-    const current = buildTowerEncounter({ floor, squad: [{ id: 'rill', name: 'Rill', ownerSlug: 'rill', ai: false,
+    const current = buildTowerEncounter({ floor, squad: [{ id: ownerSlug, name, ownerSlug, ai: false,
         character: clanCharacter }], runId: 'cboss-clan-hall-flow', seed: 7, partySize: 1, towerId: guard ? 'clan-boss' : undefined, clanBossRulesVersion: guard ? 2 : undefined, now: Date.now() });
     const boss = configureClanBossEncounter(current, floor, guard ? 72000 : 22_000, guard ? { rulesVersion: 2, poolAtStart: 528000, poolMax: 528000 } : undefined);
     if (guard === 'open') current.clanBossGuard!.openThroughRound = 2;
@@ -123,9 +125,10 @@ async function openFullFlow(page: Page, initial: 'active' | 'pending', rejectFir
         current.actionVersion = (current.actionVersion ?? 0) + 1;
     };
     if (initial === 'pending') finish(true);
-    const clan = { name: 'Review Clan', village: character.village, founderName: 'Rill', createdAt: 1,
-        level: 8, xp: 300, members: [{ name: 'Rill', village: character.village, level: 100, specialty: 'Genjutsu',
-            battleContrib: 0, eventContrib: 0, missionContrib: 0, isFounder: true, month: '2026-10' }],
+    const members = initial === 'lobby' ? [name, 'RiverFox', 'River_Fox'] : [name];
+    const clan = { name: 'Review Clan', village: character.village, founderName: name, createdAt: 1,
+        level: 8, xp: 300, members: members.map(member => ({ name: member, village: character.village, level: 100, specialty: 'Genjutsu',
+            battleContrib: 0, eventContrib: 0, missionContrib: 0, isFounder: member === name, month: '2026-10' })),
         treasury: { ryo: 0, fateShards: 0, boneCharms: 0, auraStones: 0, mythicSeals: 0, warSupply: 0, items: [] },
         warHistory: [], joinRequests: [], notices: [] };
     await page.route('**/api/**', async route => {
@@ -139,15 +142,16 @@ async function openFullFlow(page: Page, initial: 'active' | 'pending', rejectFir
             myClan: { ...(guard ? { rulesVersion: 2, attemptPolicy: 'each-participant' } : {}), clanName: clan.name, pool: settled ? boss.hp : 22_000, poolMax: 22_000, killed: settled && boss.hp === 0,
                 damageDealt: settled ? 22_000 - boss.hp : 0, participants: 1, attemptsPerMember: 5, myAttemptsLeft: 4, rank: 1, score: 0 },
             standings: [] });
+        if (path === '/api/clan-boss/party' && initial === 'lobby') return route.fallback();
         if (path === '/api/clan-boss/party') return json({ ok: true, serverNow: Date.now(), party: null,
             invitations: [], publicParties: [], population: { publicParties: 0, openSeats: 0 } });
         if (path === '/api/towers/my-run') {
             counts.myRun++;
-            return json(settled ? { runId: null } : { runId: current.runId, session: current });
+            return json(settled || initial === 'lobby' ? { runId: null } : { runId: current.runId, session: current });
         }
         if (path === '/api/towers/state') { counts.state++; return json({ session: current }); }
         if (path === '/api/towers/join') {
-            expect(route.request().postDataJSON()).toMatchObject({ runId: current.runId, playerName: 'Rill' });
+            expect(route.request().postDataJSON()).toMatchObject({ runId: current.runId, playerName: name });
             return json({ session: current });
         }
         if (path === '/api/towers/action') { counts.actions++; return json({ applied: false, session: current }); }
@@ -168,8 +172,67 @@ async function openFullFlow(page: Page, initial: 'active' | 'pending', rejectFir
     await expect(page.locator('.clan-hall-screen')).toBeVisible();
     await expect(page.locator('.clan-boss-operation')).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    return { counts, finish, unexpected, persistedLog: () => current.log };
+    return { current, counts, finish, unexpected, persistedLog: () => current.log };
 }
+
+test('Clan Hall keeps a ready party after a delayed poll and retries the same unconfirmed start', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const starts: Array<{ requestId: string }> = [];
+    let reads = 0, ready = false;
+    let resume!: () => void;
+    const delayed = new Promise<void>(resolve => { resume = resolve; });
+    const roster = () => ({
+        id: 'party-river', version: ready ? 2 : 1, visibility: 'private', status: 'forming',
+        leaderSlug: 'river-fox', invitedSlugs: ['river_fox'], allReady: ready, canStart: ready,
+        members: [{ slug: 'river-fox', displayName: 'River-Fox', connection: 'online', ready }], pings: [], fallbackAvailable: false,
+    });
+    const envelope = () => ({ ok: true, serverNow: Date.now(), party: roster(), invitations: [], publicParties: [],
+        population: { publicParties: 0, openSeats: 0 } });
+    await page.route('**/api/clan-boss/party**', async route => {
+        if (route.request().method() === 'POST') {
+            expect(route.request().postDataJSON()).toMatchObject({ action: 'ready', playerName: 'River-Fox',
+                partyId: 'party-river', expectedVersion: 1 });
+            ready = true;
+        } else if (++reads === 2) {
+            await delayed;
+            // An old response crossing a write can arrive with a later clock.
+            return route.fulfill({ headers: { 'x-late-poll': 'yes' }, json: { ...envelope(), party: null } });
+        }
+        return route.fulfill({ json: envelope() });
+    });
+    const server = await openFullFlow(page, 'lobby');
+    await page.route('**/api/clan-boss/assault-start', async route => {
+        const body = route.request().postDataJSON();
+        expect(body).toMatchObject({ hostName: 'River-Fox', partyId: 'party-river', expectedVersion: 2 });
+        starts.push(body);
+        const { runId } = server.current;
+        return route.fulfill({ json: starts.length === 1 ? { runId } : { runId, session: server.current, replayed: true } });
+    });
+    const start = page.getByRole('button', { name: 'Start operation', exact: true });
+    try {
+        await expect(page.getByRole('button', { name: 'Invite RiverFox', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Invite River_Fox', exact: true })).toHaveCount(0);
+        await expect.poll(() => reads).toBe(2);
+        await page.getByRole('button', { name: 'Seal loadout & ready', exact: true }).click();
+        await expect(start).toBeEnabled();
+        const late = page.waitForResponse(response => response.headers()['x-late-poll'] === 'yes');
+        resume();
+        await (await late).finished();
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await expect(page.locator('.operation-lobby')).toContainText('version 2');
+    } finally { resume(); }
+    await start.click();
+    await expect(page.getByRole('status').filter({ hasText: 'The assault could not be confirmed' })).toBeVisible();
+    await expect(page.locator('.clan-boss-operation-fight')).toHaveCount(0);
+    await start.click();
+    await expect(page.getByRole('region', { name: 'Tactical battlefield', exact: true })).toBeVisible();
+    expect(starts).toHaveLength(2);
+    expect(starts[0].requestId).toBeTruthy();
+    expect(starts[1]).toEqual(starts[0]);
+    expect(server.unexpected).toEqual([]);
+    expect(errors).toEqual([]);
+});
 
 async function expectActualHallWithoutRecovery(page: Page, server: Awaited<ReturnType<typeof openFullFlow>>) {
     await expect(page.locator('.clan-boss-operation-fight')).toHaveCount(0);

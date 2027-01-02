@@ -37,6 +37,61 @@ function ownedCount(char: Character, id: string): number {
 }
 
 for (const flag of [undefined, '0', '1']) describe(`equipment conservation, strict ledger ${flag ?? 'unset'}`, () => {
+    for (const [reason, slot, id, level] of [
+        ['level requirement', 'hand', 'black-lotus-dagger', 1],
+        ['wrong gear slot', 'head', 'shinobi-vest', 100],
+        ['exclusive aura slot', 'aura', 'event-kesa-storm-seal', 100],
+    ] as const) it(`returns a refused equip once to the backpack (${reason})`, () => withLedger(flag, () => {
+        const stored = character({ level, inventory: [id] });
+        for (const inventory of [[], [id]]) {
+            const result = save({ ...stored, level: 100, inventory, equipment: { [slot]: id } }, stored);
+            assert.deepEqual(result.equipment, {});
+            assert.deepEqual(result.inventory, [id]);
+            assert.equal(ownedCount(result, id), 1);
+        }
+    }));
+
+    it('retains grandfathered gear, but a later equip uses the current level', () => withLedger(flag, () => {
+        const id = 'black-lotus-dagger';
+        const stored = character({ level: 1, equipment: { hand: id } });
+        assert.deepEqual(save(stored, stored).equipment, { hand: id });
+        const legacy = { ...stored, equipment: { weapon: id } };
+        assert.deepEqual(save(stored, legacy).equipment, { hand: id });
+        const removed = save({ ...stored, equipment: {}, inventory: [id] }, stored);
+        const refused = save(stored, removed);
+        assert.deepEqual(refused.equipment, {});
+        assert.equal(ownedCount(refused, id), 1);
+        const eligible = { ...removed, level: 100 };
+        const worn = save({ ...eligible, inventory: [], equipment: { hand: id } }, eligible);
+        assert.deepEqual(worn.equipment, { hand: id });
+        assert.equal(ownedCount(worn, id), 1);
+    }));
+
+    it('counts a refused second copy independently and prefers a valid placement', () => withLedger(flag, () => {
+        const id = 'shinobi-vest';
+        const stored = character({ inventory: [id, id] });
+        const refused = save({ ...stored, inventory: [id], equipment: { head: id } }, stored);
+        assert.deepEqual(refused.inventory, [id, id]);
+        assert.deepEqual(refused.equipment, {});
+        const worn = save({ ...stored, inventory: [id], equipment: { head: id, body: id } }, stored);
+        assert.deepEqual(worn.inventory, [id]);
+        assert.deepEqual(worn.equipment, { body: id });
+        assert.equal(ownedCount(worn, id), 2);
+    }));
+
+    it('clears the old aura keepsake without duplicating or dropping it', () => withLedger(flag, () => {
+        const id = 'chakra-ring';
+        for (const slot of ['aura', 'accessory']) {
+            for (const inventory of [[], [id]]) {
+                const old = character({ inventory, equipment: { [slot]: id } });
+                const cleared = save(old, old);
+                assert.deepEqual(cleared.equipment, {});
+                assert.deepEqual(cleared.inventory, [id]);
+                assert.deepEqual(save(cleared, cleared).inventory, [id]);
+            }
+        }
+    }));
+
     it('retains an unequipped weapon through repeated saves and re-equips', () => withLedger(flag, () => {
         let current = character({ equipment: { hand: kunai } });
         for (let n = 0; n < 3; n++) {

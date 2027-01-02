@@ -16,7 +16,7 @@ import { roomDutyAction } from './_room-duty.js';
 import { roomDuties, lastDutyOrder } from '../../shared/coast-room-duties.js';
 import { coastJob } from '../../shared/coast-work.js';
 import { coastSite } from '../../shared/coast-world.js';
-import { coastRematchSectorFor } from '../coast/_rematch.js';
+import { coastRematchSectorsFor } from '../coast/_rematch.js';
 import type { QuestLinePlace } from './_types.js';
 import { questLineRyo } from './_catalog.js';
 import { questLineGearDrop } from './_gear.js';
@@ -53,7 +53,8 @@ const COAST_FINALE_QUEST = 'the-unmoored';
  *
  * The quest lines (see _types.ts). Everything is decided on the server from its
  * own copies: the catalogue, the save, and where the online store says the
- * player is standing. The client names a quest and an action and nothing else.
+ * player is standing. Step and ingredient values sent by the client can
+ * only cancel an outdated request.
  *
  *   list                  -> { ok, marks, lines, sites }
  *   accept  { questId }   -> { ok, id, stage } | { ok:false, reason }
@@ -230,15 +231,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                     presence.sector !== step.sector || presence.tile !== step.tile) {
                     return { ok: false, status: 409, error: 'Walk to the marked work point first.' };
                 }
-                if (body.choice !== step.action && body.choice !== 'work') return { ok: false, status: 409, error: step.hint ?? 'Look again at the work point.' };
+                // Older clients can request the only action at a work point.
+                // At a fork the player must choose the correct action.
+                if (body.choice !== step.action && (step.alternative || body.choice !== 'work')) {
+                    return { ok: false, status: 409, error: step.hint ?? 'Look again at the work point.' };
+                }
                 const coastWork = { ...record.coastWork, [job.id]: index + 1 };
                 return { ok: true, character, recordPatch: { questLines: questLinesForStorage({ ...record, coastWork }, save.questLines) },
                     value: { body: { ok: true, coastWork }, wrote: true } };
             }
+            // The same button can report and then deliver at a single counter.
+            // The step's timestamp also changes when the quest starts over.
+            // Older clients send neither field and still use the normal gates.
+            if (['advance', 'make', 'choose', 'examine', 'abandon'].includes(action)) {
+                const active = record.active[questId];
+                if ((body.expectedStage !== undefined && body.expectedStage !== active?.stage)
+                    || (body.expectedAt !== undefined && body.expectedAt !== active?.at)) {
+                    return {
+                        ok: true, character, write: false,
+                        value: { wrote: false, body: { ok: false, reason: 'stage-changed', error: 'The quest step changed. Check your journal before continuing.' } },
+                    };
+                }
+            }
             let decision: QuestDecision;
             if (action === 'accept') decision = acceptQuestLine(deps, record, character, questId, { inClan, now, clan });
             else if (action === 'advance') decision = advanceQuestLine(deps, record, character, questId, { presence, now, clan });
-            else if (action === 'make') decision = makeQuestLineItem(deps, record, character, questId, { presence, now, clan, ...(stageKey ? { stageKey } : {}) });
+            else if (action === 'make') decision = makeQuestLineItem(deps, record, character, questId, { presence, now, clan, expectedInputs: body.expectedInputs, ...(stageKey ? { stageKey } : {}) });
             else if (action === 'examine') {
                 decision = examineQuestLineClue(deps, record, questId, clueKey, { presence, now, clan });
                 // What was learned, as the journal shows speech: names and faces, not cast ids.
@@ -298,8 +316,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (action === 'list' && out.coast && typeof out.coast === 'object') {
             // Where the clan's rematch depots stand, so the coast map can draw them (api/coast/_rematch.ts).
             const clan = String((committed.character as { clan?: unknown } | undefined)?.clan ?? '').trim();
-            const rematchSector = clan ? await coastRematchSectorFor(clan).catch(() => null) : null;
-            if (rematchSector) (out.coast as Record<string, unknown>).rematchSector = rematchSector;
+            const rematchSectors = clan ? await coastRematchSectorsFor(clan).catch(() => []) : [];
+            if (rematchSectors.length) Object.assign(out.coast, { rematchSector: rematchSectors[0], rematchSectors });
         }
         if (tideCoins) {
             await recordEconomyTxn({ txnId: `quest-line:${playerName}:${questId}:tideCoins`, player: playerName, currency: 'tideCoins', delta: tideCoins.delta, source: 'quest.rounds', balanceAfter: tideCoins.balance });

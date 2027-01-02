@@ -339,6 +339,15 @@ export function projectTowerPvpMatchForViewer(
         projected.combat.winner = projected.combat.winner === 'squad' ? 'enemy'
             : projected.combat.winner === 'enemy' ? 'squad' : projected.combat.winner;
     }
+    // The sealed result also corrects older boards which kept the default
+    // defeat on a double knockout. Objective flags belong to the viewer.
+    if (projected.status === 'done' && projected.winner) {
+        const won = projected.winner === member.teamId;
+        const draw = projected.winner === 'draw';
+        projected.combat.winner = draw ? 'draw' : won ? 'squad' : 'enemy';
+        projected.combat.objectiveState.completed = won;
+        projected.combat.objectiveState.failed = !draw && !won;
+    }
     const startedAt = Number(projected.combat.turnStartedAt);
     return {
         ...projected,
@@ -361,9 +370,13 @@ function totalVitality(match: StoredTowerPvpMatch, team: TowerPvpTeamId): number
 /** Convert engine sides to public team IDs and make round-cap adjudication symmetric. */
 export function projectTowerPvpTerminal(match: StoredTowerPvpMatch): boolean {
     if (match.combat.status !== 'done') return false;
+    if (match.status === 'done' && match.winner) return true;
     const amberAlive = match.combat.actors.some(actor => actor.side === 'squad' && actor.hp > 0);
     const violetAlive = match.combat.actors.some(actor => actor.side === 'enemy' && actor.hp > 0);
-    const timedOut = match.combat.log.at(-1)?.includes('Round limit reached') === true;
+    // Resolve from the sealed round even if another combat event followed
+    // the limit. Retain the marker for older, already-finished records.
+    const timedOut = match.combat.round >= Math.min(MAX_ROUNDS, match.combat.roundCap ?? MAX_ROUNDS)
+        || match.combat.log.at(-1)?.startsWith('Round limit reached') === true;
     let winner: TowerPvpTeamId | 'draw';
     if (!amberAlive && !violetAlive) winner = 'draw';
     else if (!amberAlive) winner = 'violet';
@@ -372,7 +385,6 @@ export function projectTowerPvpTerminal(match: StoredTowerPvpMatch): boolean {
         const amber = totalVitality(match, 'amber');
         const violet = totalVitality(match, 'violet');
         winner = Math.abs(amber - violet) < 0.000_001 ? 'draw' : amber > violet ? 'amber' : 'violet';
-        match.combat.winner = winner === 'draw' ? 'draw' : winner === 'amber' ? 'squad' : 'enemy';
         match.combat.log.push(`Team Arena adjudication: ${winner === 'draw' ? 'draw' : `${winner} wins`} by the sum of each fighter's remaining HP percentage.`);
     } else {
         winner = match.combat.winner === 'squad' ? 'amber'
@@ -380,6 +392,7 @@ export function projectTowerPvpTerminal(match: StoredTowerPvpMatch): boolean {
     }
     match.status = 'done';
     match.winner = winner;
+    match.combat.winner = winner === 'draw' ? 'draw' : winner === 'amber' ? 'squad' : 'enemy';
     match.combat.rewardSettlementState = 'settled';
     return true;
 }

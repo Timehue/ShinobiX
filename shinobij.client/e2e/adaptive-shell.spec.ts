@@ -189,7 +189,7 @@ async function installAuthenticatedApi(page: Page, initialSave: SavePayload | nu
             if (save) { save.currentSector = destinationSector; save.currentTile = arrivalTile; }
             worldCursor = worldModel.fallback(destinationSector, arrivalTile); worldSequence++;
             return json(route, {
-                arrivalAt: Date.now(),
+                ok: true, destinationSector, arrivalAt: Date.now(),
                 travelMs: 0,
                 arrivalTile,
             });
@@ -1015,9 +1015,14 @@ test("capture adaptive shell and representative route evidence", async ({ page }
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.getByRole("button", { name: /Skip/ }).click();
     await expect(page.getByRole("button", { name: /Skip/ })).toBeHidden();
+    // Skipping the dialogue still leaves the mandatory starter choice.
+    // Capture the remaining routes with the fixture past onboarding.
+    await page.goto("about:blank");
+    api.patchCharacter({ onboardingStep: "done" });
     await page.goto("/#/village");
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.locator(".app-shell")).toHaveAttribute("data-screen", "village");
+    await expect(page.locator(".icx-root")).toHaveCount(0);
     for (const viewport of requiredVisualMatrix) {
         await page.setViewportSize(viewport);
         await shot(`after-village-${viewport.width}x${viewport.height}.png`);
@@ -1060,6 +1065,9 @@ test("capture adaptive shell and representative route evidence", async ({ page }
     await shot("after-card-field-options-1366x768.png");
     await page.keyboard.press("Escape");
     await captureRoute("storyHall", "after-story-hall-1366x768.png");
+    // Harbor Gates is outside the central sector. A deep link cannot travel.
+    await page.goto("about:blank");
+    api.patchSave({ currentSector: 0, currentTile: 78 });
     await openCentralHub(page);
     await page.locator(".central-card").filter({ hasText: "Ancient Archives" }).click();
     await shot("after-dialog-ancient-archives-1366x768.png");
@@ -1474,7 +1482,8 @@ test("world-map coordinate overlays stay aligned across device scale factors", a
     const expectedDpr = Number(testInfo.project.use.deviceScaleFactor ?? 1);
     expect(await page.evaluate(() => window.devicePixelRatio)).toBe(expectedDpr);
     const viewport = page.locator(".world-map-scroll");
-    const map = page.locator(".generated-world-map");
+    const map = viewport.locator(".wm-camera");
+    await expect(map.locator(".generated-world-map")).toBeVisible();
     const sector = page.getByRole("button", { name: /Travel to Harbor Gates \(Sector 1\)/ });
     await expect(viewport).toBeVisible();
     await expect(map).toBeVisible();

@@ -61,7 +61,7 @@ function harness(
         },
         fetch: fetchImpl,
         URL, Set, Promise, Request: FakeRequest,
-    });
+    }, { filename: new URL("../../public/sw.js", import.meta.url).href });
 
     async function install() {
         const background: Promise<unknown>[] = [];

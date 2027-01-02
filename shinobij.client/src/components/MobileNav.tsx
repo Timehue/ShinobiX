@@ -119,6 +119,7 @@ export const MobileNav = memo(function MobileNav({
         <>
             {!open && (
                 <MobileNotificationBar
+                    characterName={character.name}
                     navigate={go}
                     screen={screen}
                     clan={character.clan ?? ""}

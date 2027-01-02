@@ -108,14 +108,19 @@ const HAZARD_ESCALATING_TIER = 19;// Rising Inferno — a central blaze whose bi
 //    resolveAscensionModifiers → folded into dmgMult/roundCap + shown as a chip). PURE + clock-free
 //    here, so a run started mid-week keeps its blessing across a week rollover, and settle needs no
 //    recompute. The engine's `Math.max(1, dmgMult)` floor means a dmg boon can't make foes weaker
-//    than base at the very lowest tiers — fine, those floors are trivial anyway.
+//    than base on the first few floors.
 export type SpireWeeklyBlessing = { id: string; name: string; blurb: string; icon: string; modifier: TowerModifier };
+function damageBlessing(id: string, name: string, icon: string, value: number): SpireWeeklyBlessing {
+    const points = Math.round(Math.abs(value) * 100);
+    const blurb = `+${SPIRE_WEEKLY_ROUND_BUFFER} rounds. The enemy damage bonus drops by up to ${points} percentage points.`;
+    return { id, name, icon, blurb, modifier: { kind: 'dmg', value, label: `✨ Blessing · ${name} · ${blurb}` } };
+}
 export const SPIRE_WEEKLY_BLESSINGS: readonly SpireWeeklyBlessing[] = [
     { id: 'vigor',    name: 'Ancestral Vigor',      icon: '⏳', blurb: '+3 rounds on every floor, so you have more time to out-think the boss.',        modifier: { kind: 'roundCap', value: 3,     label: '✨ Blessing: Ancestral Vigor (+3 rounds)' } },
-    { id: 'falter',   name: 'Faltering Foes',       icon: '🛡️', blurb: '+3 rounds; enemies deal 12% less damage this week.',                 modifier: { kind: 'dmg',      value: -0.12, label: '✨ Blessing: Faltering Foes (+3 rounds, foes −12% damage)' } },
+    damageBlessing('falter', 'Faltering Foes', '🛡️', -0.12),
     { id: 'trial',    name: 'Extended Trial',       icon: '🕰️', blurb: '+3 rounds on every floor. Take your time and push deep this week.',           modifier: { kind: 'roundCap', value: 3,     label: '✨ Blessing: Extended Trial (+3 rounds)' } },
-    { id: 'waning',   name: 'Waning Malice',        icon: '🌙', blurb: '+3 rounds; enemies deal 8% less damage this week.',                  modifier: { kind: 'dmg',      value: -0.08, label: '✨ Blessing: Waning Malice (+3 rounds, foes −8% damage)' } },
-    { id: 'tailwind', name: "Climber's Tailwind",   icon: '🍃', blurb: '+3 rounds; enemies deal 15% less damage this week.', modifier: { kind: 'dmg',      value: -0.15, label: "✨ Blessing: Climber's Tailwind (+3 rounds, foes −15% damage)" } },
+    damageBlessing('waning', 'Waning Malice', '🌙', -0.08),
+    damageBlessing('tailwind', "Climber's Tailwind", '🍃', -0.15),
 ];
 /** PURE. The Weekly Blessing for a reset-week index (deterministic; clock-free). */
 export function weeklySpireBlessing(weekIndex: number): SpireWeeklyBlessing {
@@ -157,7 +162,7 @@ export function resolveAscensionModifiers(
     const stack: TowerModifier[] = [
         { kind: 'hp', value: round2(hpMult), label: `Hardened Foes ×${round2(hpMult)}` },
         { kind: 'dmg', value: round2(dmgMult), label: `Sharpened Strikes ×${round2(dmgMult)}` },
-        { kind: 'roundCap', value: roundCap, label: `${roundCap}-round limit` },
+        { kind: 'roundCap', value: roundCap, label: `Base limit · ${roundCap} rounds` },
         { kind: 'enrageCap', value: SPIRE_ENRAGE_CAP, label: `Enrage cap ${SPIRE_ENRAGE_CAP}` },
     ];
 

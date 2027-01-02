@@ -2,10 +2,10 @@ import type { HollowGateTileCtx } from './hollow-gate-tile';
 import type { Character, HollowGateShrineRun } from '../types/character';
 import { loadHollowGateGenerator } from './hollow-gate-generator-loader';
 import { descendHollowGateStair, HollowGateDescentError, type HollowGateStairResult } from './hollow-gate-combat-api';
-import { sealHollowGateFloor } from './hollow-gate-event-api';
+import { hollowGateSealRunMarkers, rememberEntryHollowGateSeal, sealHollowGateFloor } from './hollow-gate-event-api';
 import { applyAttunementToRun } from './hollow-gate-attunement';
 import { hollowGateRunMaxFloor } from './hollow-gate-variant';
-import { hollowGateClawBackPreview } from './hollow-gate-run';
+import { hollowGateClawBackPreview, hollowGateRiskLabels } from './hollow-gate-run';
 import {
     HOLLOW_GATE_DEPTH_MILESTONES, HOLLOW_GATE_STAIR_TORCH, hollowGateAffixById, hollowGateIsBossFloor, hollowGateNextDepthCap,
 } from '../../../shared/hollow-gate-depth';
@@ -20,11 +20,7 @@ export function hollowGateDeepStairCap(run: HollowGateShrineRun): number | null 
 /** "Safe / at risk / next floor adds" for the staircase prompt. */
 export function hollowGateStairStakes(character: Character, run: HollowGateShrineRun, nextFloor: number, nextCap: number): string {
     const lost = hollowGateClawBackPreview(character, run);
-    const risk = [
-        lost.ryo ? `${lost.ryo.toLocaleString()} ryo` : '',
-        lost.hollowShards ? `${lost.hollowShards.toLocaleString()} Hollow Shards` : '',
-        lost.fateShards ? `${lost.fateShards.toLocaleString()} Fate Shards` : '',
-    ].filter(Boolean);
+    const risk = hollowGateRiskLabels(lost, amount => amount.toLocaleString());
     const adds = [`Floor ${nextFloor} hits harder than this one.`];
     if (hollowGateIsBossFloor(nextFloor) && nextFloor === nextCap) adds.push(`A boss guards Floor ${nextFloor}.`);
     else if (nextCap > nextFloor) adds.push(`The next boss waits on Floor ${nextCap}.`);
@@ -35,8 +31,8 @@ export function hollowGateStairStakes(character: Character, run: HollowGateShrin
     const affix = hollowGateAffixById(run.weeklyAffixId);
     if (affix) adds.push(`This week: ${affix.name}. ${affix.blurb}`);
     return [
-        'SAFE: everything you brought in, plus the XP, fragments and veils you have earned.',
-        `AT RISK if you fall: ${risk.length ? `${risk.join(' and ')} of this run's haul` : "none of this run's haul yet"}.`,
+        'SAFE: your starting funds, protected rewards and collected items.',
+        `AT RISK if you fall: ${risk.length ? `${new Intl.ListFormat('en').format(risk)} of this run's haul` : "none of this run's haul yet"}. This estimate can fall after in-run spending.`,
         `NEXT FLOOR: ${adds.join(' ')}`,
     ].join('\n');
 }
@@ -78,7 +74,7 @@ export function openHollowGateDescent(ctx: HollowGateTileCtx, flavor: string, ov
                     const result: HollowGateStairResult = typeof raw === 'number' ? { floor: raw } : raw;
                     const floor = result.floor;
                     if (!current()) return;
-                    // A replayed stair omits floorDepth: the block it reached is still known.
+                    // An older server may omit the depth on a replay.
                     const depthCap = result.floorDepth ?? (deepCap && floor > hollowGateRunMaxFloor(run) ? deepCap : run.depthCap);
                     const shape = { ...(depthCap ? { depthCap } : {}), ...(run.weeklyAffixId ? { affixId: run.weeklyAffixId } : {}) };
                     let next = applyAttunementToRun(generator.generateHollowGateShrineRun(floor, run.variant, run.serverSeed, false, true, "auto", { width: run.width, height: run.height }, shape), character, false);
@@ -94,18 +90,36 @@ export function openHollowGateDescent(ctx: HollowGateTileCtx, flavor: string, ov
                         if (retry.ok) { next = earlier; sealed = retry; }
                     }
                     if (!sealed.ok) return fail(sealed.error || 'The next floor could not be saved. Try the staircase again.');
-                    // A milestone is protected income: count it as brought in, not as run loot at risk.
-                    const m = result.milestone, entry = run.entryCurrencies;
-                    const entryCurrencies = m && entry ? { ...entry, fateShards: (entry.fateShards ?? 0) + m.fateShards, hollowShards: (entry.hollowShards ?? 0) + m.hollowShards } : entry;
-                    ctx.setHollowGateRun({ ...next, keys: run.keys, torch: Math.min(10, run.torch + torchGain),
-                        entryCurrencies, runToken: run.runToken, serverSeed: run.serverSeed,
+                    // The committed character already protects milestone credits.
+                    // Keep the same entry snapshot here and after a reload.
+                    let entered: HollowGateShrineRun = {
+                        ...next, ...hollowGateSealRunMarkers(sealed),
+                        keys: run.keys, torch: result.torch ?? Math.min(10, run.torch + torchGain),
+                        entryCurrencies: run.entryCurrencies, runToken: run.runToken, serverSeed: run.serverSeed,
                         riftDistortionId: run.riftDistortionId, augmentOffers: run.augmentOffers, chosenAugment: run.chosenAugment,
                         secondWindArmed: run.secondWindArmed, earnedXp: run.earnedXp, earnedFragments: run.earnedFragments, earnedVeils: run.earnedVeils,
-                        detourTileIndex: sealed.detour?.tileIndex, detourExtraSteps: sealed.detour?.extraSteps,
-                        riftSignalTileIndex: sealed.riftSignal?.tileIndex, wanderers: sealed.wanderers,
-                        floorFeatures: sealed.floorFeatures, floorFeaturesVersion: sealed.floorFeatures ? 1 : undefined,
-                        ...(depthCap ? { depthCap } : {}), ...(run.weeklyAffixId ? { weeklyAffixId: run.weeklyAffixId } : {}) });
-                    ctx.pushHollowGateLog(`You descend to Floor ${floor}. Torch flares: +${torchGain}.`);
+                        ...(depthCap ? { depthCap } : {}), ...(run.weeklyAffixId ? { weeklyAffixId: run.weeklyAffixId } : {}),
+                    };
+                    if (sealed.alreadyReported) {
+                        // Another tab or a lost reply may have left a partially explored floor.
+                        const { fetchHollowGateResume, rebuildHollowGateRun } = await import('./hollow-gate-recovery');
+                        if (!current()) return;
+                        const resumed = await fetchHollowGateResume(character.name);
+                        if (!current()) return;
+                        if (resumed.kind !== 'live' || resumed.state.token !== run.runToken || resumed.state.floor !== floor
+                            || (run.serverSeed && resumed.state.seed !== run.serverSeed)) {
+                            return fail('The saved floor has changed. Reload the shrine to resume your run.');
+                        }
+                        entered = rebuildHollowGateRun(resumed.state, entered, run.variant);
+                    } else {
+                        // Pass the new floor's seal to the shrine once, avoiding a second request during the first step.
+                        rememberEntryHollowGateSeal(run.runToken, floor, sealed);
+                    }
+                    ctx.setHollowGateRun(entered);
+                    const gain = entered.torch - run.torch;
+                    const torch = gain > 0 && !result.alreadyAdvanced && !sealed.alreadyReported
+                        ? `Torch flares: +${gain}.` : `Torch: ${entered.torch}/10.`;
+                    ctx.pushHollowGateLog(`You descend to Floor ${floor}. ${torch}`);
                     if (result.milestone) {
                         ctx.pushHollowGateLog(`Depth milestone, Floor ${result.milestone.floor}: +${result.milestone.fateShards} Fate Shards and +${result.milestone.hollowShards} Hollow Shards. They are yours even if you fall.`);
                     }

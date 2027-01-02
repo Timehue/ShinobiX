@@ -322,7 +322,7 @@ const bumpers = collect(API_DIR)
 const helperMutationRoutes = collect(API_DIR)
     .filter((file) => {
         const src = readFileSync(file, 'utf8');
-        return src.includes('mutatePlayerSave') && /export\s+default\s+async\s+function/.test(src);
+        return (src.includes('mutatePlayerSave') || src.includes('releaseClanMembership(')) && /export\s+default\s+async\s+function/.test(src);
     })
     .map((file) => relative(API_DIR, file).split('\\').join('/'));
 
@@ -390,7 +390,7 @@ test('every mutatePlayerSave route acknowledges the committed version', () => {
 
 test('a route that writes another player\'s save never hands the caller that version', () => {
     for (const rel of OTHER_PLAYER_MUTATION_ROUTES) {
-        assert.ok(helperMutationRoutes.includes(rel), `${rel} no longer mutates through mutatePlayerSave — update OTHER_PLAYER_MUTATION_ROUTES`);
+        assert.ok(helperMutationRoutes.includes(rel), `${rel} no longer uses a tracked save mutation helper — update OTHER_PLAYER_MUTATION_ROUTES`);
         const src = readFileSync(join(API_DIR, rel), 'utf8');
         assert.doesNotMatch(src, /_saveVersion/, `${rel} must not echo another player's _saveVersion to the caller`);
     }

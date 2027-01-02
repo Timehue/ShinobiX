@@ -67,7 +67,8 @@ test("story reckoning claim authority survives cache expiry and abandon is wired
     const client = readFileSync(join(process.cwd(), "shinobij.client", "src", "screens", "WorldMap.tsx"), "utf8");
     assert.match(endpoint, /parseStoryReckoningSeal\(rec\.activeStoryReckoningSeal\)/);
     assert.match(endpoint, /activeStoryReckoningSeal: nextSeal/);
-    assert.match(client, /abandonStoryReckoning\(character\.name\)/);
+    assert.match(client, /const task = character\.activeStoryReckoning;/);
+    assert.match(client, /abandonStoryReckoning\(character\.name, task\)/);
 });
 
 test("client reckoning data and server catalog agree, with real drop items (no drift)", async () => {

@@ -35,7 +35,10 @@ export function cleanChatText(input: unknown): string | null {
 /** Append a message to the capped ring buffer, dropping the oldest past the cap. */
 export function appendChatMessage(existing: ClanChatMessage[] | null | undefined, msg: ClanChatMessage): ClanChatMessage[] {
     const buf = Array.isArray(existing) ? existing.slice() : [];
-    buf.push(msg);
+    // The cursor is exclusive. A queued writer can have an earlier clock than
+    // a line already seen by readers, even with the per-clan write lock.
+    const latest = buf.reduce((ts, line) => Number.isSafeInteger(line?.ts) ? Math.max(ts, line.ts) : ts, 0);
+    buf.push(msg.ts > latest ? msg : { ...msg, ts: latest + 1 });
     return buf.length > CLAN_CHAT_MAX_MESSAGES ? buf.slice(buf.length - CLAN_CHAT_MAX_MESSAGES) : buf;
 }
 

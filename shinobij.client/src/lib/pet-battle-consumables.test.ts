@@ -54,11 +54,11 @@ test("clearing against a fresh base is idempotent when the item is already gone"
   assert.equal((result as Pet & { chronicleArenaWins: number }).chronicleArenaWins, 11);
 });
 
-test("Pet Arena rejects stale versioned settlement snapshots but still clears the spent item", () => {
+test("Pet Arena preserves the server loadout and never removes a replacement from a newer roster", () => {
   assert.match(arenaSource, /onServerVersion\?: \(version: number \| undefined, originatingPlayerName: string\)/);
   assert.match(arenaSource, /authoritativeCharacter && onVersionedCharacter[\s\S]*onVersionedCharacter\(authoritativeCharacter, data\._saveVersion, scope\.playerName\)[\s\S]*onServerVersion\?\.\(data\._saveVersion, scope\.playerName\)/);
   assert.match(arenaSource, /if \(decision === "foreign"\) return false;/);
-  assert.match(arenaSource, /if \(decision === "stale"\) \{/);
-  assert.match(arenaSource, /clearSpentConsumables\(petIds, scope\)/);
-  assert.match(arenaSource, /pets: clearPetBattleConsumables\(data\.character\.pets, petIds\)/);
+  assert.match(arenaSource, /const authoritativeCharacter = data\.character;\s*const decision = receivePetBattleSettlement\(data, scope, authoritativeCharacter\);/);
+  assert.match(arenaSource, /if \(decision === "stale"\) return true;/);
+  assert.doesNotMatch(arenaSource, /clearPetBattleConsumables|clearSpentConsumables/);
 });

@@ -12,7 +12,7 @@ import { countOwned } from '../craft/_forge.js';
 import { readClanRivalRow, recordClanBeatenBy } from '../clan/_clan-rival.js';
 import { buildWorldAiFightSpec, cleanWorldAiFightRequest } from '../missions/_world-ai-fight.js';
 import {
-    COAST_REMATCH_SUPPLY_SAGA, coastRematchDecidesBanner, coastRematchSectorFor, coastRematchViews, openCoastRematchForRun,
+    COAST_REMATCH_SUPPLY_SAGA, coastRematchDecidesBanner, coastRematchSectorFor, coastRematchSectorsFor, coastRematchViews, openCoastRematchForRun,
     readCoastRematch, recordCoastRematchWin, settleCoastRematch, settleDueCoastRematches, supplyCoastRematchDepot,
 } from './_rematch.js';
 import { COAST_REMATCH_FIBER, COAST_REMATCH_NOTICE_MS, COAST_REMATCH_OPEN_MS, coastRematchFightSource } from '../../shared/coast-rematch.js';
@@ -102,6 +102,74 @@ describe('the coast rematch', () => {
         await assert.rejects(fightSpec('outsider', row.id, 0, OPEN), /between two other clans/);
         await assert.rejects(fightSpec('tide-1', row.id, 0, CLOSED), /over/);
         assert.equal(cleanWorldAiFightRequest({ kind: 'coast-rematch', sourceId: coastRematchFightSource(row.id, 0), sector: 5 }), null, 'never on the home map');
+    });
+
+    it('a refused clan listing leaves no hidden rematch or banner decision, and a retry opens once', async () => {
+        await clan('Tidewatch', ['tide-1']);
+        await clan('Saltborn', ['salt-1']);
+        await recordClanBeatenBy('Tidewatch', 'Saltborn', T0 - HOUR, 'land', T0, STRAND);
+        const run = { runId: 'cobj-refused', clan: 'Tidewatch', rival: 'Saltborn' };
+        const blocked = 'coast:rematch-clan:saltborn';
+        const set = kv.set, cas = kv.compareSet;
+        let refused = 0;
+        kv.set = async (key, value, opts) => {
+            if (key === blocked) { refused++; return null; }
+            return set(key, value, opts);
+        };
+        kv.compareSet = async (key, expected, value, opts) => {
+            if (key === blocked) { refused++; return false; }
+            return cas(key, expected, value, opts);
+        };
+        try {
+            const opened = await openCoastRematchForRun(run, T0);
+            assert.ok(refused > 0);
+            assert.equal(opened, null);
+            assert.equal(await coastRematchDecidesBanner(run.runId), false);
+            assert.deepEqual(await kv.keys('coast:rematch*'), []);
+        } finally { kv.set = set; kv.compareSet = cas; }
+        const opened = await Promise.all([openCoastRematchForRun(run, T0), openCoastRematchForRun(run, T0)]);
+        assert.equal(opened.filter(Boolean).length, 1);
+        const id = opened.find(Boolean)!.id;
+        for (const name of ['salt-1', 'tide-1']) {
+            assert.deepEqual((await coastRematchViews(name, OPEN)).map(view => view.id), [id]);
+        }
+        assert.deepEqual(await settleDueCoastRematches(CLOSED), [id]);
+    });
+
+    it('reports every active sector once when several rivals have overlapping windows', async () => {
+        await rematch();
+        for (const [clanName, sector] of [['Reedwake', 103], ['Harbor', STRAND]] as const) {
+            await clan(clanName, [clanName.toLowerCase() + '-1']);
+            await recordClanBeatenBy(clanName, 'Saltborn', T0 - HOUR, 'land', T0, sector);
+            assert.ok(await openCoastRematchForRun({ runId: 'cobj-' + clanName, clan: clanName, rival: 'Saltborn' }, T0 + HOUR * 2));
+        }
+        assert.deepEqual(await coastRematchSectorsFor('Saltborn', OPEN), [STRAND, 103]);
+        assert.deepEqual(await coastRematchSectorsFor('Tidewatch', OPEN), [STRAND]);
+        assert.deepEqual(await coastRematchSectorsFor('Saltborn', CLOSED), [103, STRAND]);
+        assert.deepEqual(await coastRematchSectorsFor('Saltborn', CLOSED + HOUR), []);
+        assert.deepEqual(await coastRematchSectorsFor('', OPEN), []);
+    });
+
+    it('both clans can still act after the other scores at a depot, in either order', async () => {
+        const row = await rematch();
+        for (const depot of [0, 1]) {
+            const raid = async () => {
+                await fightSpec('tide-1', row.id, depot, OPEN);
+                assert.equal((await win('tide-1', row.id, depot, 'raid-' + depot)).counted, true);
+            };
+            if (depot === 0) await raid();
+            await supplyCoastRematchDepot({
+                playerName: 'salt-' + (depot + 1), rematchId: row.id, depot,
+                requestId: 'depot-both-sides-' + depot, now: OPEN,
+            });
+            await fightSpec('salt-1', row.id, depot, OPEN);
+            assert.equal((await win('salt-1', row.id, depot, 'hold-' + depot)).counted, true);
+            if (depot === 1) await raid();
+            assert.equal((await win('tide-2', row.id, depot, 'other-raid-' + depot)).reason, 'taken');
+            assert.equal((await win('salt-2', row.id, depot, 'other-hold-' + depot)).reason, 'defended');
+        }
+        const [result] = await coastRematchViews('tide-1', CLOSED);
+        assert.deepEqual([result!.raidMarks, result!.defenseMarks, result!.winner], [2, 2, 'holders']);
     });
 
     it('a depot keeps only its first raid mark, and a fight token scores once', async () => {

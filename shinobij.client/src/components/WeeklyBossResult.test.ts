@@ -19,3 +19,29 @@ test('weekly results show an uncapped score without a defeat claim even with leg
     assert.match(paid,/Unlimited/);assert.doesNotMatch(paid,/Broken|0 HP|Falters/);
     assert.doesNotMatch(paid,/disabled=""|taken off/);
 });
+
+test('closed and zero-damage receipts never promise another fight or a leaderboard place', () => {
+    const closed = render('settled', { dealt: 12, closed: true });
+    assert.match(closed, /event has ended/);
+    assert.doesNotMatch(closed, /Use your remaining attempts/);
+    const zero = render('settled', { dealt: 0 });
+    assert.match(zero, /No points were added/);
+    assert.doesNotMatch(zero, /contribution is banked/);
+    const last = render('settled', { dealt: 7, attemptsUsed: 3 });
+    assert.match(last, /used all three attempts/);
+    assert.doesNotMatch(last, /Use your remaining attempts/);
+});
+
+test('a closed event refusal is final and never claims new damage or offers another submission', () => {
+    const result = render('settled', { scoreExpired: true });
+    assert.match(result, /event ended before/);
+    assert.doesNotMatch(result, /Retry saving|Damage recorded|Saving your|disabled=""/);
+});
+
+test('an incomplete final receipt can be retried without a false damage confirmation', () => {
+    for (const receipt of [null, {}, { dealt: -1 }, { dealt: 0.25 }]) {
+        const result = render('settled', receipt);
+        assert.match(result, /Retry saving result/);
+        assert.doesNotMatch(result, /Damage recorded|Saving your damage/);
+    }
+});

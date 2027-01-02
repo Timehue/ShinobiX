@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { DungeonProbeError, dungeonProbeFailureMessage, probeFreeDungeonServer } from "./dungeon-api";
+import { DungeonProbeError, dungeonProbeFailureMessage, mutateDungeonRunServer, probeFreeDungeonServer } from "./dungeon-api";
 
 test("free-dungeon probes replay one stable id and adopt the sealed sector", { concurrency: false }, async () => {
     const realFetch = globalThis.fetch;
@@ -92,9 +92,11 @@ test("World recovery advances an authoritative cross-device miss into the pet st
         worldMap.indexOf("async function recoverPendingExternalDiscovery"),
         worldMap.indexOf("async function recoverPendingWorldRewards"),
     );
-    assert.match(recover, /if \(!probe\.found\)[\s\S]{0,360}probe\.sector, "pet", undefined, probe\.requestId/);
-    assert.match(recover, /continueWorldDiscovery\(next, false, reportFailure\)/,
-        "an older unresolved miss must continue at its sealed sector/id instead of deadlocking the new device");
+    assert.match(recover, /const current = \{ \.\.\.operation, discoveryStage: source \};[\s\S]{0,90}continueWorldDiscovery\(current, false, reportFailure\)/);
+    const shared = worldMap.slice(worldMap.indexOf("async function continueWorldDiscovery"), worldMap.indexOf("async function resolveExplore"));
+    assert.match(shared, /if \(probe\.found && probe\.token\)[\s\S]*?return "recovered";\s*\}\s*if \(probe\.requestId !== operation\.id\)[^;]+;\s*operation = beginWorldDiscoveryOperation\(\s*character\.name,\s*probe\.sector,\s*"pet",\s*undefined,\s*probe\.requestId,/,
+        "an older unresolved miss must continue at its sealed sector and id");
+    assert.match(shared, /operation\.discoveryStage === "pet"[\s\S]{0,110}startWildPetEncounter\(character\.name, operation\.sector, operation\.id\)/);
 });
 
 function jsonReply(body: Record<string, unknown>, status = 200): Response {
@@ -216,5 +218,98 @@ test('daily cap and definitive sector conflicts stop with accurate explanations'
             });
             assert.equal(bodies.length, 1);
         });
+    }
+});
+
+test("a dungeon search waits for the right player's complete and versioned result", { concurrency: false }, async () => {
+    const original = globalThis.fetch;
+    const changes = [
+        { character: { name: "Other" } }, { _saveVersion: 0 }, { _saveVersion: 2.5 },
+        { resolved: "true" }, { ok: false }, { found: false, token: "ambiguous" },
+    ];
+    try {
+        const counts = new Map<string, number>();
+        let bounded = true;
+        globalThis.fetch = async (_, init) => {
+            bounded &&= Boolean(init?.signal);
+            const { requestId } = JSON.parse(String(init?.body));
+            const count = (counts.get(requestId) ?? 0) + 1;
+            counts.set(requestId, count);
+            return Response.json({ ...validProbe(requestId), ...(count === 1 ? changes[Number(requestId.slice(-1))] : {}) });
+        };
+        const results = await Promise.all(changes.map((_, i) => probeFreeDungeonServer("Rill", 33, "probe-owner-" + i)));
+        assert.equal(bounded, true);
+        assert.equal(counts.size, changes.length);
+        for (const entry of results) {
+            assert.equal(counts.get(entry.requestId), 2);
+            assert.equal(entry.character.name, "Rill");
+            assert.equal(entry._saveVersion, 21);
+        }
+    } finally { globalThis.fetch = original; }
+});
+
+test("dungeon entry and completion require one confirmed run and the owner's save", { concurrency: false }, async () => {
+    const token = 'relicproof01';
+    const character = { name: 'Rill', activeDungeonRun: { token, entry: 'key', startedAt: 10 } };
+    const cleared = { name: 'Rill', activeDungeonRun: null, redeemedDungeonRuns: [token] };
+    const start = { ok: true, token, _saveVersion: 21, character, alreadyApplied: false };
+    const finish = { ...start, character: cleared, _saveVersion: 22 };
+    const invalid = [
+        { action: "start", body: { ...start, character: cleared } },
+        { action: "start", body: { ...start, character: { ...character, activeDungeonRun: { token: 'wrongrun' } } } },
+        { action: "start", body: { ...start, ok: false } },
+        { action: "start", body: { ...start, character: { ...character, name: 'Stone' } } },
+        { action: "settle", body: { ...finish, token: 'another' } },
+        { action: "settle", body: { ...finish, alreadyApplied: "yes" } },
+        { action: "settle", body: { ...finish, _saveVersion: 0 } },
+        { action: "settle", body: { ...finish, error: 'not settled' } },
+        { action: "settle", body: { ...finish, character } },
+        { action: "abandon", body: { ...finish, _saveVersion: undefined } },
+        { action: "abandon", body: { ...finish, character } },
+    ] as const;
+    const original = globalThis.fetch;
+    try {
+        for (const { action, body } of invalid) {
+            globalThis.fetch = async () => Response.json(body);
+            await assert.rejects(mutateDungeonRunServer('Rill', action, action === "start" ? "" : token),
+                /verified|not settled/, JSON.stringify(body));
+        }
+        globalThis.fetch = async (_url, init) => {
+            assert.ok(init?.signal);
+            return Response.json({ ...finish, alreadyApplied: true });
+        };
+        const result = await mutateDungeonRunServer("Rill", "settle", token);
+        assert.equal(result.alreadyApplied, true);
+        assert.equal(result._saveVersion, 22);
+        assert.equal(result.token, token);
+    } finally {
+        globalThis.fetch = original;
+    }
+});
+
+test("retrying an active run cannot replace its party with a different invitation", { concurrency: false }, async () => {
+    const real = globalThis.fetch;
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    const rooms = new Map<string, string>();
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+        setItem(key: string, value: string) { rooms.set(key, value); },
+        removeItem(key: string) { rooms.delete(key); },
+    } });
+    try {
+        let alreadyApplied = false;
+        const token = 'partydungeon123';
+        globalThis.fetch = async () => Response.json({
+            ok: true, token, _saveVersion: 7, alreadyApplied,
+            character: { name: "Rill", activeDungeonRun: { token, entry: "key" } },
+        });
+        await mutateDungeonRunServer('Rill', 'start', '', 'relic-dungeon-water', 'openroom123');
+        assert.deepEqual([...rooms.values()], ['openroom123']);
+        alreadyApplied = true;
+        await mutateDungeonRunServer('Rill', 'start', '', 'relic-dungeon-water', 'unseated123');
+        assert.deepEqual([...rooms.values()], ['openroom123']);
+    } finally {
+        globalThis.fetch = real;
+        if (before) Object.defineProperty(globalThis, 'sessionStorage', before);
+        else Reflect.deleteProperty(globalThis, 'sessionStorage');
     }
 });

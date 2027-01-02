@@ -86,7 +86,12 @@ export function petWitnessReceiptForSettlement(
             : [],
     );
     return {
-        granted: witnessed.map((entry) => entry.cardId).filter((id) => owned.has(id)),
+        // Ownership can change after the fight. Prefer the original pressing
+        // decision, retaining the ownership fallback for older records.
+        granted: witnessed.filter(witness => {
+            const progress = livingWitnessProgress.find(entry => entry.petId === witness.petId && entry.cardId === witness.cardId);
+            return owned.has(witness.cardId) && (progress?.cardPressed ?? true);
+        }).map(witness => witness.cardId),
         witnessed,
         livingWitnessProgress,
     };
@@ -105,7 +110,7 @@ export function recordPetArenaVictory(
     const sourceReceipt = sourceReceiptRaw.trim().slice(0, 160);
     if (sourceReceipt) {
         const replay = petWitnessReceiptForSettlement(character, sourceReceipt);
-        if (replay.livingWitnessProgress.length) return { character, ...replay };
+        if (replay.livingWitnessProgress.length || replay.witnessed.length) return { character, ...replay };
     }
     const existingProgress = readPetWitnessProgress(character);
     const sealedById = new Map(
@@ -164,7 +169,7 @@ export function recordPetArenaVictory(
     const livingWitnessProgress = progressDrafts.map((entry): ChroniclePetWitnessProgress => ({
         ...entry,
         deedRecorded: entry.wins >= PET_WITNESS_WIN_THRESHOLD && newlyRecordedPetIds.has(entry.petId),
-        cardPressed: entry.wins >= PET_WITNESS_WIN_THRESHOLD && newlyPressedCardIds.has(entry.cardId),
+        cardPressed: newlyRecordedPetIds.has(entry.petId) && newlyPressedCardIds.has(entry.cardId),
     }));
     const characterWithProgress = livingWitnessProgress.length
         ? {

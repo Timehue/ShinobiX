@@ -1,3 +1,4 @@
+import { PROFILE_TITLE_COST, PROFILE_TITLE_STYLE_COST, PROFILE_TITLE_ICON_COST } from '../../shared/profile-settlement.js';
 import { avatarBannerById, bannerProgress } from '../../shared/avatar-banners.js';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
@@ -68,15 +69,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // Old or renamed honors must never fall through to a paid free-text purchase.
                     if (body.earnedOnly === true) return { ok: false as const, status: 400, error: "Unknown earned title." };
                     if (!isAllowedCustomTitle(value)) return { ok: false as const, status: 400, error: "That title is not allowed." };
-                    cost = 10;
+                    cost = PROFILE_TITLE_COST;
                 }
             } else if (action === 'style') {
-                field = 'customTitleStyle'; value = String(body.value ?? ''); if (!TITLE_STYLE_IDS.has(value)) return { ok: false as const, status: 400, error: 'Invalid title style.' }; cost = value ? 40 : 0;
+                field = 'customTitleStyle';
+                value = String(body.value ?? '');
+                if (!TITLE_STYLE_IDS.has(value)) return { ok: false as const, status: 400, error: 'Invalid title style.' };
+                cost = value ? PROFILE_TITLE_STYLE_COST : 0;
             } else if (action === 'icon') {
-                field = 'customTitleIcon'; value = String(body.value ?? ''); if (!TITLE_ICON_SET.has(value)) return { ok: false as const, status: 400, error: 'Invalid title icon.' }; cost = value ? 25 : 0;
+                field = 'customTitleIcon';
+                value = String(body.value ?? '');
+                if (!TITLE_ICON_SET.has(value)) return { ok: false as const, status: 400, error: 'Invalid title icon.' };
+                cost = value ? PROFILE_TITLE_ICON_COST : 0;
             } else return { ok: false as const, status: 400, error: 'Invalid profile action.' };
-            if (String(character[field] ?? '') === value) cost = 0;
-            const shards = Math.max(0, Number(character.fateShards) || 0); if (shards < cost) return { ok: false as const, status: 409, error: `Need ${cost} Fate Shards.` };
+            if ((character[field] ?? '') === value) {
+                return { ok: true as const, write: false, character, value: { action, cost: 0 } };
+            }
+            if (cost === 0) return { ok: true as const, character: { ...character, [field]: value }, value: { action, cost } };
+            const shards = character.fateShards;
+            if (typeof shards !== 'number' || !Number.isSafeInteger(shards) || shards < 0) {
+                return { ok: false as const, status: 409, error: 'Stored Fate Shard balance is invalid. Contact support.' };
+            }
+            if (shards < cost) return { ok: false as const, status: 409, error: `Need ${cost} Fate Shards.` };
             return { ok: true as const, character: { ...character, [field]: value, fateShards: shards - cost }, value: { action, cost } };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });

@@ -4,7 +4,7 @@ import { GameIcon } from "../components/icons/GameIcon";
 import type { Character } from "../types/character";
 import type { ClanData, EnhancedClanData } from "../types/clan";
 import { enhanceClanData } from "../lib/clan-math";
-import { cwListWars } from "../lib/clan-war-api";
+import { cwPollWars } from "../lib/clan-war-api";
 import { doctrineName } from "../lib/clan-doctrines";
 import { DoctrineCrest } from "../components/DoctrineCrest";
 import { ClanImageMark } from "../components/Marks";
@@ -24,50 +24,50 @@ type RankRow = {
 export function ClanRankings({ character }: { character: Character }) {
     const [rows, setRows] = useState<RankRow[] | null>(null);
     const [period,setPeriod]=useState<'season'|'lifetime'>('season');
-    const [error,setError]=useState('');
+    const [error, setError] = useState(false);
+    const [warUnavailable, setWarUnavailable] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const retry = () => { setRows(null); setError(false); setAttempt(n => n + 1); };
     const [season,setSeason]=useState(()=>clanCampaignSeasonKey(Date.now()));
     const [loadedPeriod,setLoadedPeriod]=useState<'season'|'lifetime'|null>(null);
 
     useEffect(() => {
         let alive = true;
         void (async () => {
-            const [clanRes, wars] = await Promise.all([
-                fetch("/api/clans/list").then(r => {if(!r.ok)throw new Error('Clan standings could not load. Reopen Rankings to retry.');return r.json();}),
-                cwListWars(),
+            const [response, wars] = await Promise.all([
+                fetch("/api/clans/list", { signal: AbortSignal.timeout(12_000) }),
+                cwPollWars(),
             ]);
             if (!alive) return;
-            const clans: EnhancedClanData[] = Array.isArray(clanRes)
-                ? clanRes.map(c => enhanceClanData(c as ClanData & Partial<EnhancedClanData>))
-                : [];
+            const list = response.ok ? await response.json() : null;
+            if (!alive) return;
+            if (!Array.isArray(list) || !list.every(clan => typeof clan?.name === "string" && clan.name.trim()
+                && Array.isArray(clan.members))) throw new Error("Invalid clan standings");
+            const clans = list.map(c => enhanceClanData(c as ClanData & Partial<EnhancedClanData>));
+            const byName = new Map(clans.map(c => [c.name, c]));
+            if (byName.size !== clans.length) throw new Error("Duplicate clan name");
 
-            // Current war rows supply only the live campaign marker.
-            const tally = new Map<string, { wins: number; losses: number; draws: number; inWar: boolean }>();
-            const slot = (name: string) => {
-                const key = name.toLowerCase();
-                let t = tally.get(key);
-                if (!t) { t = { wins: 0, losses: 0, draws: 0, inWar: false }; tally.set(key, t); }
-                return t;
-            };
-            for (const w of wars) {
-                for (const c of w.clans) {
-                    const t = slot(c);
-                    if (!w.endedAt) t.inWar = true;
-                }
-            }
-
-            const standings=clanCampaignStandings(clans,period,Date.now());
-            const built: RankRow[] = standings.map(standing => {
-                const clan=clans.find(entry=>entry.name===standing.name)!;
-                const t = tally.get(clan.name.toLowerCase());
-                return {clan,...standing,inWar:t?.inWar??false};
-            });
-            setRows(built);
-            setSeason(clanCampaignSeasonKey(Date.now()));setLoadedPeriod(period);setError('');
-        })().catch(error=>{if(alive)setError(error instanceof Error?error.message:'Clan standings could not load.');});
+            // Only the live markers depend on the war list. Keep the earned
+            // standings visible when that separate read is unavailable.
+            const active = new Set((wars ?? []).filter(w => !w.endedAt).flatMap(w => w.clans.map(name => name.toLowerCase())));
+            const now = Date.now();
+            const standings = clanCampaignStandings(clans, period, now);
+            setRows(standings.map(entry => ({
+                clan: byName.get(entry.name)!, ...entry, inWar: active.has(entry.name.toLowerCase()),
+            })));
+            setWarUnavailable(!wars);
+            setSeason(clanCampaignSeasonKey(now));
+            setLoadedPeriod(period);
+            setError(false);
+        })().catch(() => { if (alive) setError(true); });
         return () => { alive = false; };
-    }, [period]);
+    }, [period, attempt]);
 
-    if(error)return <div className="summary-box"><h3>Clan Rankings</h3><p role="alert">{error}</p></div>;
+    if (error) return <div className="summary-box">
+        <h3>Clan Rankings</h3>
+        <p role="alert">Clan standings could not load.</p>
+        <button type="button" onClick={retry}>Retry rankings</button>
+    </div>;
     if (!rows||loadedPeriod!==period) return <div className="summary-box"><h3><GameIcon name="medal" size={16} style={{ verticalAlign: "-2px", color: "var(--sj-gold)" }} /> Clan Rankings</h3><p className="hint">Loading clan rankings…</p></div>;
     if (rows.length === 0) return <div className="summary-box"><h3><GameIcon name="medal" size={16} style={{ verticalAlign: "-2px", color: "var(--sj-gold)" }} /> Clan Rankings</h3><p className="hint">No clans exist yet. Found one and be the first on the board.</p></div>;
 
@@ -100,7 +100,9 @@ export function ClanRankings({ character }: { character: Character }) {
                     );
                 })}
             </div>
-            <p className="hint" style={{ marginTop: 10, fontSize: "0.72rem" }}><GameArtIcon kind="attack" size={14} /> At-war clans are marked. The board updates as clan wars finish.</p>
+            <p className="hint" style={{ marginTop: 10, fontSize: "0.72rem" }}><GameArtIcon kind="attack" size={14} /> {warUnavailable
+                ? <><span role="status">War status unavailable.</span> <button type="button" onClick={retry}>Retry rankings</button></>
+                : 'At-war clans are marked. The board updates as clan wars finish.'}</p>
         </div>
     );
 }

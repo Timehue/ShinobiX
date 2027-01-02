@@ -2705,11 +2705,8 @@ export function resolveShowdownRound(
     }
 
     // ── Attrition ───────────────────────────────────────────────────────────
-    // From SHOWDOWN_ATTRITION_START every living pet bleeds a ramping share of
-    // its own max HP, and healing has already decayed (see applyHeal). It hits
-    // both sides equally, so it never decides the winner — it makes the last
-    // stretch before the SHOWDOWN_TURN_CAP judge a closing fight instead of a
-    // stall for position. The ~96% of fights that finish sooner never see it.
+    // From SHOWDOWN_ATTRITION_START, fielded pets take a growing share
+    // of their own max HP each round. Reserves sit out this damage.
     if (!session.finished) {
         const pct = showdownAttritionPct(session.round);
         if (pct > 0) {
@@ -2730,11 +2727,8 @@ export function resolveShowdownRound(
     }
 
     // ── The judge ───────────────────────────────────────────────────────────
-    // The reference model's competitive turn cap, restored by owner ruling for full parity.
-    // A fight still standing at the end of this round is decided on the same
-    // ladder the reference model publishes: surviving pets, combined HP%, combined
-    // stamina%, then the speed arrow — here the session's own seeded coin, so
-    // a replayed script judges identically.
+    // Compare surviving pets and the sum of each resource's remaining
+    // fractions. A perfect tie uses the session draw for replay consistency.
     if (!session.finished && session.round >= SHOWDOWN_TURN_CAP) {
         const tally = (side: Side) => {
             const team = session[side];

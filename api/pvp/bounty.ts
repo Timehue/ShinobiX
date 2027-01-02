@@ -24,6 +24,7 @@ import {
     reserveBountyClaim,
     restoreBountyClaim,
     bountyExpiresAt,
+    bountyExpired,
     BOUNTY_KEY,
     BOUNTY_AUDIT_PREFIX,
     type BountyBoard,
@@ -87,6 +88,11 @@ function publicBounty(entry: BountyBoard['bounties'][number]) {
     };
 }
 
+function publicBounties(board: BountyBoard) {
+    const now = Date.now();
+    return board.bounties.filter(head => !bountyExpired(head, now)).map(publicBounty);
+}
+
 /** Lazy head expiry (api/pvp/_bounty-expiry.ts). A busy lock or a failed
  * refund never blocks the board; the next read or placement retries it. */
 async function expireStaleBountiesQuietly(): Promise<void> {
@@ -114,7 +120,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         await expireStaleBountiesQuietly();
         const board = normalizeBoard(await kv.get<BountyBoard>(BOUNTY_KEY));
         res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=15');
-        return res.status(200).json({ bounties: board.bounties.map(publicBounty) });
+        return res.status(200).json({ bounties: publicBounties(board) });
     }
 
     if (req.method !== 'POST') return res.status(405).end();
@@ -224,7 +230,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 status: 200,
                 body: {
                     ok: true,
-                    bounties: settled.shared.bounties.map(publicBounty),
+                    // A later claim or refund can remove the head before a
+                    // replay. Confirm the original stake independently.
+                    ...(requestId ? { requestId, playerName, stake: settled.plan.amount } : {}),
+                    bounties: publicBounties(settled.shared),
                     balances: { ryo: num(settled.character.ryo) },
                     _saveVersion: settled._saveVersion,
                     ...(settled.replayed ? { replayed: true } : {}),
@@ -288,7 +297,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             const board = normalizeBoard(await kv.get<BountyBoard>(BOUNTY_KEY));
             const bounty = board.bounties.find((entry) => safeName(entry.target) === playerName);
-            if (!bounty) return res.status(200).json({ ok: false, reason: 'no-bounty' });
+            if (!bounty || bountyExpired(bounty, now)) return res.status(200).json({ ok: false, reason: 'no-bounty' });
             // The displayed hunter may come from an older board poll. Confirm
             // the exact contract before opening the combat overlay.
             if (hunterId !== contractHunterIdFor(bounty.target, bounty)) {
@@ -383,18 +392,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
                 let pending = findPendingBountyClaim(board, claimId);
                 if (!pending) {
-                    if (delayedClaim) {
-                        const head = findBounty(board, loserName);
-                        // A bounty posted or increased after this battle cannot be
-                        // collected by replaying its old result. If the head changed
-                        // since the battle, its old amount cannot be proven here.
-                        if (!head || head.updatedAt <= 0 || head.updatedAt > terminalAt) {
-                            return settleWithoutPayout({ ok: true, amount: 0 }, { ts: now, amount: 0 });
-                        }
-                    }
-                    // No bounty on the loser — a harmless no-op.
+                    // A short delay before the first claim can still include a
+                    // new placement or top-up. Use the sealed end of the fight
+                    // whenever available. Reserved claims above keep their proof.
                     const head = findBounty(board, loserName);
-                    if (!head) return settleWithoutPayout({ ok: true, amount: 0 }, { ts: now, amount: 0 });
+                    if (!head || bountyExpired(head, now) || (terminalAt > 0 && head.updatedAt > terminalAt)
+                        || (delayedClaim && (head.updatedAt <= 0 || terminalAt <= 0))) {
+                        return settleWithoutPayout({ ok: true, amount: 0 }, { ts: now, amount: 0 });
+                    }
                     // A contributor cannot win back their own stake (I-14). The
                     // head stays on the board for another hunter.
                     if (isBountyContributor(head, winnerName, winnerSlug)) {

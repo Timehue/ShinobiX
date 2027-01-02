@@ -51,3 +51,28 @@ test("resources retired by a clash leave the renderer tracker before canvas reti
     resources.dispose();
     assert.deepEqual(releases, ["geometry", "texture", "renderer"]);
 });
+
+test("immediate remount keeps the live renderer while a replaced renderer retires exactly once", async () => {
+    const released: string[] = [];
+    const track = (name: string) => createWarfrontRendererResources({
+        dispose: () => released.push(name),
+    } as unknown as THREE.WebGLRenderer);
+    const previous = track("previous");
+    const active = track("active");
+    const detachPrevious = previous.attach();
+    const detach = active.attach();
+    detach();
+    detachPrevious();
+    const resume = active.attach();
+    const other = active.attach();
+    detach();
+    resume();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(released, ["previous"]);
+    other();
+    other();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(released, ["previous", "active"]);
+    active.dispose();
+    assert.equal(released.length, 2);
+});

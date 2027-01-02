@@ -24,6 +24,7 @@ import {
 } from "../data/pet-config";
 import { petElementByName } from "../data/pet-elements";
 import { petHappiness, petCurrentHappiness, increasePetHappiness, petVariantIndex } from "./pet";
+import { serverNow } from "./server-clock";
 import { petHappinessTrainingMult } from "../../../shared/pet-happiness";
 import { derivePetRole, roleStatMult, petTemplateArchetype, type PetSubRole } from "./pet-roles";
 
@@ -664,21 +665,23 @@ export function petTrainingMultiplier(pet: Pet) {
 
 /**
  * XP awarded by one completed training session. Training no longer grants flat
- * stats directly. Level-ups grant a Growth Point which the player commits in
+ * stats directly. Level-ups grant Growth Points which the player commits in
  * the Pet Yard; every XP source therefore follows the same progression rules.
  */
-export function petTrainingGains(pet: Pet) {
+export function petTrainingGains(pet: Pet, bonusPct = 0, moraleXpMult = 1) {
+    const sealed = pet.training?.sealedXp;
+    if (sealed !== undefined) return { xp: Math.min(5000, Math.max(0, Number(sealed) || 0)) };
     const baseXp = petTrainingDurationMultipliers[pet.training?.durationMs ?? petTrainingDurations[0].ms] ?? 30;
-    return {
-        xp: Math.max(15, Math.round(baseXp * petTrainingMultiplier(pet))),
-    };
+    // Round the upgraded session before applying village morale, as at start-training.
+    const session = Math.max(15, Math.round(baseXp * petTrainingMultiplier(pet) * (1 + bonusPct / 100)));
+    return { xp: Math.max(1, Math.round(session * moraleXpMult)) };
 }
 
 /** Human-readable preview string for "start training" UI buttons. */
-export function petTrainingPreview(pet: Pet, type: PetTrainingType, durationMs: number) {
+export function petTrainingPreview(pet: Pet, type: PetTrainingType, durationMs: number, bonusPct = 0, moraleXpMult = 1) {
     if (pet.level >= pet.maxLevel) return "Maxed (Lv 100). Training no longer raises stats";
     const previewPet = { ...pet, training: { type, endsAt: Date.now() + durationMs, durationMs } };
-    const xp = petTrainingGains(previewPet).xp;
+    const xp = petTrainingGains(previewPet, bonusPct, moraleXpMult).xp;
     return `+${xp} XP • level-ups award Growth Points`;
 }
 
@@ -706,13 +709,12 @@ export function applyPetTraitBonuses(pet: Pet, trait: PetTrait): Pet {
  * Client mirror of server settlement. The server is authoritative in live play.
  */
 export function collectPetTraining(pet: Pet, xpMult: number = 1): Pet {
-    if (!pet.training) return pet;
+    const now = serverNow();
+    if (!pet.training || now < pet.training.endsAt) return pet;
     const focus = pet.training.type;
-    const gains = petTrainingGains(pet);
-    // xpMult applies the server-owned village comeback-morale modifier to pet
-    // training XP. Default 1 keeps every other caller unchanged.
-    const xp = Math.max(0, Math.round(gains.xp * xpMult));
-    const idle = focus === "bond" ? increasePetHappiness({ ...pet, training: undefined }, 5) : { ...pet, training: undefined };
+    // A sealed session already includes the modifiers in effect when it began.
+    const { xp } = petTrainingGains(pet, 0, xpMult);
+    const idle = focus === "bond" ? increasePetHappiness({ ...pet, training: undefined }, 5, now) : { ...pet, training: undefined };
     return capPetStats(gainPetXp(idle, xp));
 }
 
@@ -801,8 +803,8 @@ export function normalizePetGrowth(pet: Pet): Pet {
 
 /**
  * Award XP to a pet. Cascade-levels until XP < petXpNeeded(level) or the pet hits
- * its max level. Each level grants automatic core growth and one player-assignable
- * Growth Point, independent of the XP source, and adds +1 power every other level to each damage jutsu
+ * its max level. Each level grants automatic core growth and three player-assignable
+ * Growth Points, independent of the XP source, and adds +1 power every other level to each damage jutsu
  * (rarity-capped in capPetStats). Hitting level 50 flips `unlockedForPve` on. At
  * max level no levels are gained, so stats stop growing — the intended ceiling.
  */

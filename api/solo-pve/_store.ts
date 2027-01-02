@@ -116,7 +116,7 @@ async function retireSoloPveProjection(store: SoloPveKv, session: SoloPveSession
             if (!fenced.ok && fenced.status !== 404) throw new Error(fenced.error);
         }
     }
-    await retireBattlePresence(store, session.ownerSlug, session.sessionId);
+    await retireBattlePresence(store, session.ownerSlug, { kind: 'solo-pve', sessionId: session.sessionId });
 }
 
 /** Repair a committed terminal row whose recovery fence or projection retirement failed. */

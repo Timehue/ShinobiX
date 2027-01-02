@@ -12,7 +12,7 @@
  * alone (one left on a shared computer, say) open that door or close it.
  */
 import { useEffect, useState } from "react";
-import { setActiveToken } from "../authFetch";
+import { postAccountSetting } from "../lib/settings-account-request";
 import { refreshAccountStatus, useAccountStatus } from "../lib/account-status";
 import { startGoogleSignIn } from "../lib/google-signin";
 import { loadGuestSession } from "../lib/guest-play";
@@ -26,7 +26,7 @@ export function GoogleLinkCard({ playerName }: { playerName: string }) {
     // hide linking until a reload; the last known answer holds during a failing refresh.
     const { snapshot: capabilitySnapshot } = useLiveCapabilities();
     const available = capabilitySnapshot.capabilities?.googleSignIn?.state === "available";
-    const status = useAccountStatus();
+    const status = useAccountStatus(playerName);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [password, setPassword] = useState("");
@@ -50,6 +50,7 @@ export function GoogleLinkCard({ playerName }: { playerName: string }) {
     const passwordField = needsPassword && (
         <input
             type="password"
+            readOnly={busy}
             aria-label="Current password"
             value={password}
             maxLength={PLAYER_PASSWORD_MAX_LENGTH}
@@ -65,20 +66,12 @@ export function GoogleLinkCard({ playerName }: { playerName: string }) {
         setBusy(true);
         setError("");
         try {
-            const r = await fetch("/api/player-auth", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "google-unlink", name: playerName, password }),
-            });
-            const data = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; token?: string };
-            if (r.ok && data.ok) {
-                // Unlinking rotates the session, so take the replacement token
-                // or the very next request from this device would be refused.
-                if (data.token) setActiveToken(data.token);
+            const data = await postAccountSetting({ action: "google-unlink", name: playerName, password });
+            if (data.ok) {
                 setPassword("");
                 await refreshAccountStatus();
             } else {
-                setError(r.status === 429 ? "Too many attempts. Wait a few minutes and try again." : data.error || "Could not unlink Google.");
+                setError(data.status === 429 ? "Too many attempts. Wait a few minutes and try again." : data.error || "Could not unlink Google.");
             }
         } catch {
             setError("Network error. Please retry.");
@@ -129,7 +122,7 @@ export function GoogleLinkCard({ playerName }: { playerName: string }) {
         <div className="google-link-card">
             <h3>Google sign-in</h3>
             <p className="hint">
-                {isGuest
+                {(status ? status.guest && !status.hasPassword : isGuest)
                     ? "This character currently lives only in this browser, and is released after two weeks without playing. Link a Google account to keep it for good, sign in from anywhere, and unlock the tavern and messages. Setting a password does the same."
                     : "Link a Google account to sign in without typing a password, and to get back in if you ever forget it."}
             </p>

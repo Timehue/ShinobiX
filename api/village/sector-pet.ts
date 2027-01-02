@@ -17,13 +17,9 @@ import { commitSectorWarBattle, loadSectorWar, loadSectorWarExternalReceipt, typ
 import { sectorWarPurseEligible, SectorWarPurseEvidenceUnavailableError } from '../_sector-war-purse-eligibility.js';
 import { resolveWarDuel, type WarDuelInput } from '../_pet-showdown/war-duel.js';
 import { replayFromOpposingSide } from '../_pet-showdown/_viewer-replay.js';
-import { sealWarTeam } from '../_pet-showdown/war-team.js';
+import { sealDuelTeam, sealWarTeam } from '../_pet-showdown/war-team.js';
 import type { ShowdownReplayScript } from '../../shared/pet-showdown-contract.js';
 import type { Pet } from '../_pet-sim/pet-types.js';
-import { petStatCeil, type PetCeilStat } from '../_pet-stat-ceil.js';
-import { petCombatBusyReason } from '../pet/_pet-busy.js';
-import { activeCarriedPets } from '../_entitlements.js';
-import { projectCurrentPetSpecies } from '../pet/_owned-pet.js';
 import { villageWarMapEnabled } from '../_release-flags.js';
 import {
     claimOpenSectorBattle,
@@ -66,7 +62,7 @@ import { endOwnFieldRecoveryShield } from '../_field-recovery-shield.js';
  */
 
 const SESSION_TTL_SEC = 30 * 60; // 30m hygiene — abandoned duels self-clean
-const CEIL_STATS: readonly PetCeilStat[] = ['hp', 'attack', 'defense', 'speed'];
+const UNAVAILABLE_COMPANION = 'That companion is unavailable. Choose a carried pet with no expedition or Hatchery commitment.';
 
 type SectorPetSession = {
     sectorWarId: string;
@@ -213,27 +209,6 @@ function readKey(sectorWarId: string, garrison: boolean, engageId = ''): string 
 async function villageOf(playerName: string): Promise<string> {
     const save = await kv.get<{ character?: { village?: string } }>(`save:${playerName.toLowerCase()}`);
     return String(save?.character?.village ?? '').trim();
-}
-
-// Seal a player's chosen pet from their save (by id, else active, else first), then
-// CLAMP the four battle stats to the per-rarity anti-tamper ceiling so a tampered
-// save can't field an absurd pet into a territory-flipping duel.
-async function sealPlayerPet(playerName: string, petId: string): Promise<Pet | null> {
-    const save = await kv.get<{ character?: { pets?: unknown[]; activePetId?: string; petBreeding?: unknown } }>(`save:${playerName.toLowerCase()}`);
-    const pets = activeCarriedPets<Record<string, unknown>>(save?.character ?? {}).map(projectCurrentPetSpecies);
-    if (!pets.length) return null;
-    const activeId = String(save?.character?.activePetId ?? '');
-    const raw = pets.find((p) => String(p.id) === petId)
-        ?? pets.find((p) => String(p.id) === activeId)
-        ?? pets[0];
-    if (!raw) return null;
-    if (petCombatBusyReason((save?.character ?? {}) as Record<string, unknown>, raw)) return null;
-    const pet = { ...raw } as unknown as Pet;
-    for (const stat of CEIL_STATS) {
-        const v = Number(raw[stat]) || 0;
-        (pet as unknown as Record<string, number>)[stat] = Math.min(v, petStatCeil(raw.rarity, stat));
-    }
-    return pet;
 }
 
 // Apply the duel winner to the sector-war contest — p1 = attacker, p2 = defender, so
@@ -400,9 +375,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             // The active pet leads, as your loadout leads a Combat fight; the
             // rest of the 2v2+bench team fills from the same roster.
-            const pet = await sealPlayerPet(me, String(body?.petId ?? ''));
-            if (!pet) return res.status(400).json({ error: 'You have no pet able to fight right now.' });
-            const myTeam = (await sealWarTeam(me, [String(pet.id)])) ?? [pet];
+            const myTeam = await sealDuelTeam(me, body?.petId);
+            if (!myTeam) return res.status(400).json({ error: UNAVAILABLE_COMPANION });
+            const pet = myTeam[0];
             if (isNpcAccount(gate.target)) {
                 // A Cinderhold NPC's team answers for it, but only when the village
                 // is running and the NPC is not already in a fight the server plays.
@@ -498,9 +473,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         : `The defence is still contesting this sector. The garrison can be fought in ${inMin(Math.max(contest.lastLiveBattleAt ?? 0, contest.startedAt))} min if no defender answers.`;
                     return { status: 409 as const, body: { error } };
                 }
-                const pet = await sealPlayerPet(me, String(body?.petId ?? ''));
-                if (!pet) return { status: 400 as const, body: { error: 'You have no pet to send into battle.' } };
-                const team = (await sealWarTeam(me, [String(pet.id)])) ?? [pet];
+                const team = await sealDuelTeam(me, body?.petId);
+                if (!team) return { status: 400 as const, body: { error: UNAVAILABLE_COMPANION } };
+                const pet = team[0];
                 // The first Anbu in rotation (then the Kage) who can actually
                 // field a team holds the garrison. One whose pets are all on an
                 // expedition or breeding used to refuse the whole assault, every
@@ -592,11 +567,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!isAttacker && !isDefender) return { status: 403 as const, body: { error: 'You are not a participant in this sector war.' } };
             const viewer = (side: PetViewer['side']): PetViewer => ({ side, village: myVillage, admin: identity.admin });
 
-            const pet = await sealPlayerPet(me, String(body?.petId ?? ''));
-            if (!pet) return { status: 400 as const, body: { error: 'You have no pet to send into battle.' } };
-            // The champion leads; the rest of the 2v2+bench team fills from the
-            // same roster (owner ruling: war duels are 2v2 with two reserves).
-            const team = (await sealWarTeam(me, [String(pet.id)])) ?? [pet];
+            // A lost reply must recover the original team even if its lead is now away.
+            if (existing?.status === 'awaiting-defender' && sameName(existing.p1.name, me)) {
+                return { status: 200 as const, body: { session: projectPetSession(existing, viewer('p1')) } };
+            }
+            const team = await sealDuelTeam(me, body?.petId);
+            if (!team) return { status: 400 as const, body: { error: UNAVAILABLE_COMPANION } };
+            const pet = team[0];
 
             // Attacker opens a fresh duel (or re-opens after the last one finished).
             if (!existing || existing.status === 'done') {
@@ -608,10 +585,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 await kv.set(sessionKey(sectorWarId), session, { ex: SESSION_TTL_SEC });
                 await alertSectorPreparation(contest, `pet-table:${now}`, 'pet', now).catch(() => undefined);
                 return { status: 200 as const, body: { session: projectPetSession(session, viewer('p1')) } };
-            }
-            // Idempotent re-open by the same attacker (e.g. a retry before a defender answered).
-            if (sameName(existing.p1.name, me)) {
-                return { status: 200 as const, body: { session: projectPetSession(existing, viewer('p1')) } };
             }
             if (existing.status !== 'awaiting-defender') return { status: 409 as const, body: { error: 'This pet duel is no longer accepting a defender.' } };
             if (!isDefender) return { status: 409 as const, body: { error: 'A defender of this sector must answer the pet duel.' } };

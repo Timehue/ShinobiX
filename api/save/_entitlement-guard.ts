@@ -1,3 +1,4 @@
+import { wholeStackCount } from '../../shared/stacked-materials.js';
 import { BUILTIN_CLASH } from '../clan/war/_card-catalog.js';
 import { CACHE_ITEM_IDS } from '../_hush-infiltration.js';
 import { countEquippedItems } from '../_equipment-ownership.js';
@@ -47,7 +48,7 @@ function stackCounts(raw: unknown): Map<string, number> {
         if (!value || typeof value !== 'object') continue;
         const entry = value as Record<string, unknown>;
         const itemId = typeof entry.itemId === 'string' ? entry.itemId : '';
-        const count = Math.max(0, Math.floor(Number(entry.count ?? 0)));
+        const count = wholeStackCount(entry.count);
         if (!itemId || count <= 0) continue;
         counts.set(itemId, (counts.get(itemId) ?? 0) + count);
     }

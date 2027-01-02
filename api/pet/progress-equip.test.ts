@@ -164,3 +164,135 @@ describe('pet equip — each slot takes only its own kind of item', { concurrenc
         assert.deepEqual(((await kv.get<Json>(SAVE_KEY))?.character as Json).inventory, []);
     });
 });
+
+describe('pet equipment changes and release', { concurrency: false }, () => {
+    const harness = 'pve-hunters-bond-harness';
+    const charm = 'consum-phantom-charm';
+    const claw = 'pve-frenzy-claw';
+    const release = { action: 'release', petId: 'pet-1' };
+    const remove = { action: 'equip', petId: 'pet-1', slot: 'pve' };
+
+    it('a delayed replacement or discard cannot destroy a newer piece or spend another copy', async () => {
+        await seed({ pve: harness, pveDurability: 19 }, [claw]);
+        const before = await kv.get<Json>(SAVE_KEY);
+        for (const expected of [{ previous: null }, { previous: claw }, { previous: harness, remaining: 1 }]) {
+            for (const itemId of [undefined, claw]) {
+                const result = await post({ ...remove, itemId, ...expected });
+                assert.equal(result.statusCode, 409, JSON.stringify(result.body));
+                assert.deepEqual(await kv.get<Json>(SAVE_KEY), before);
+            }
+        }
+        const replace = { ...remove, previous: harness, remaining: 19, itemId: claw };
+        assert.equal((await post(replace)).statusCode, 200);
+        const after = await kv.get<Json>(SAVE_KEY);
+        assert.deepEqual((after?.character as Json).inventory, []);
+        assert.equal((await post(replace)).statusCode, 200);
+        assert.deepEqual(await kv.get<Json>(SAVE_KEY), after);
+    });
+
+    it('an invalid item cannot silently discard gear and clearing an empty slot is a no-op', async () => {
+        await seed({ pve: harness, pveDurability: 1 }, []);
+        const before = await kv.get<Json>(SAVE_KEY);
+        assert.equal((await post({ ...remove, itemId: {} })).statusCode, 400);
+        assert.deepEqual(await kv.get<Json>(SAVE_KEY), before);
+        assert.equal((await post(remove)).statusCode, 200);
+        const empty = await kv.get<Json>(SAVE_KEY);
+        assert.equal((await post(remove)).statusCode, 200);
+        assert.deepEqual(await kv.get<Json>(SAVE_KEY), empty);
+    });
+
+    it('release returns one unused battle item, discards summon gear and never duplicates unlocks', async () => {
+        await seed({ pve: harness, pveDurability: 5, consumable: charm, collar: 'collar-crimson' }, ['collar-crimson', charm]);
+        const stale = await post({ ...release, previous: null, remaining: 0 });
+        assert.equal(stale.statusCode, 409);
+        const result = await post({ ...release, previous: harness, remaining: 5 });
+        assert.equal(result.statusCode, 200, JSON.stringify(result.body));
+        const after = await kv.get<Json>(SAVE_KEY);
+        const saved = after?.character as Json;
+        assert.deepEqual(saved.inventory, ['collar-crimson', charm, charm]);
+        assert.deepEqual(saved.pets, []);
+        assert.equal(saved.activePetId, undefined);
+        assert.equal((await post(release)).statusCode, 404);
+        assert.deepEqual(await kv.get<Json>(SAVE_KEY), after);
+    });
+
+    it('an old invalid slot cannot create an inventory item on removal or release', async () => {
+        for (const action of [release, { ...remove, slot: 'consumable' }]) {
+            await seed({ consumable: 'pet-treat' }, []);
+            assert.equal((await post(action)).statusCode, 200);
+            assert.deepEqual(((await kv.get<Json>(SAVE_KEY))?.character as Json).inventory, []);
+        }
+    });
+
+    it('keeps the fighter and its item until the battle finishes, without blocking another pet', async () => {
+        await seed({ consumable: charm }, [charm]);
+        const pointer = 'pet:battle-active:' + PLAYER;
+        const token = 'pet:battle-token:' + PLAYER + ':active';
+        const before = await kv.get<Json>(SAVE_KEY);
+        await kv.set(pointer, 'active');
+        await kv.set(token, { playerName: PLAYER, casualPveSeal: { playerPets: [pet({ consumable: charm })] } });
+        try {
+            const result = await post(release);
+            assert.equal(result.statusCode, 409, JSON.stringify(result.body));
+            assert.deepEqual(await kv.get<Json>(SAVE_KEY), before);
+            await kv.set(token, { playerName: PLAYER, casualPveSeal: { playerPets: [{ id: 'pet-2', loadout: { consumable: charm } }] } });
+            assert.equal((await post(release)).statusCode, 200);
+        } finally {
+            await kv.del(token);
+            await kv.del(pointer);
+        }
+    });
+});
+
+it('a carried release retires an interrupted deposit and only returns the live slot', async () => {
+    const { storePetInSanctuary, getPetFromSanctuary } = await import('./_sanctuary.js');
+    const charm = 'consum-phantom-charm';
+    await seed({ consumable: charm }, []);
+    await storePetInSanctuary(PLAYER, pet({ consumable: 'consum-second-wind' }), 'roster');
+    const released = await post({ action: 'release', petId: 'pet-1' });
+    assert.equal(released.statusCode, 200, JSON.stringify(released.body));
+    assert.deepEqual(((await kv.get<Json>(SAVE_KEY))?.character as Json).inventory, [charm]);
+    assert.equal(await getPetFromSanctuary(PLAYER, 'pet-1'), null);
+});
+
+describe('equipment reserved for a summoned companion', { concurrency: false }, () => {
+    const charm = 'consum-phantom-charm';
+    const harness = 'pve-hunters-bond-harness';
+    const gear = { consumable: charm, pve: harness, pveDurability: 11 };
+    const receipt = { petId: 'pet-1', pveGearId: harness, consumableId: charm };
+    const clear = { action: 'equip', petId: 'pet-1', slot: 'consumable', previous: charm };
+
+    for (const engine of ['solo', 'tower'] as const) {
+        it(`a ${engine} fight keeps the exact slots it can still spend`, async () => {
+            await seed(gear, []);
+            const id = 'summon-equipment';
+            const tower = engine === 'tower';
+            const pointer = (tower ? 'battle-lock:' : 'battle-state:') + PLAYER;
+            const key = (tower ? 'tower:' : 'solo-pve:') + id;
+            await kv.set(pointer, tower
+                ? { battleId: id, kind: 'battleTowers', screen: 'battleTowers', startedAt: Date.now(), meta: { runId: id } }
+                : { version: 1, sessionId: id, expiresAt: Date.now() + 60_000, kind: 'solo-pve' });
+            const session = tower ? { runId: id, rewardSettlementState: 'pending' }
+                : { ownerSlug: PLAYER, runtime: 'solo-pve', schemaVersion: 1, version: 1, sessionId: id, settlementState: 'pending' };
+            try {
+                const before = await kv.get<Json>(SAVE_KEY);
+                await kv.set(key, { ...session, status: 'active', pendingCompanion: receipt });
+                assert.equal((await post(clear)).statusCode, 409);
+                assert.equal((await post({ ...clear, slot: 'pve', previous: harness })).statusCode, 409);
+                assert.equal((await post({ ...clear, itemId: charm })).statusCode, 200, 'retry has no cost');
+                assert.equal((await post({ petId: 'pet-1', action: 'release' })).statusCode, 409);
+                await kv.set(key, { ...session, status: 'done', companionUsage: receipt });
+                assert.equal((await post(clear)).statusCode, 409, 'settlement still owes the charge');
+                assert.deepEqual(await kv.get<Json>(SAVE_KEY), before);
+                await kv.set(key, { ...session, status: 'active', pendingCompanion: { ...receipt, petId: 'other' } });
+                assert.equal((await post(clear)).statusCode, 200);
+                assert.deepEqual(((await kv.get<Json>(SAVE_KEY))?.character as Json).inventory, [charm]);
+                await kv.set(key, { ...session, status: 'active', pendingCompanion: { petId: 'pet-1' } });
+                assert.equal((await post({ ...clear, slot: 'pve', previous: harness })).statusCode, 200, 'this gear was not in the fight');
+            } finally {
+                await kv.del(pointer);
+                await kv.del(key);
+            }
+        });
+    }
+});

@@ -1,11 +1,12 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { MAX_ROUNDS } from '../combat-core/constants.js';
 import type { PvpFighter } from '../pvp/session.js';
 import { applySoloPveAction } from './_engine.js';
 import { bossHoldFloor, bossHoldRaised, bossHoldStands, sealBossHold } from './_boss-hold.js';
 import { breakRaisedBossHoldsAtRest, settleRaisedBossHolds, type BossHoldProofs } from './_boss-hold-proof.js';
 import { executeSoloPveAction, type SoloPveActionServiceDeps } from './_action-service.js';
-import { createSoloPveSession, type SoloPveSession } from './_session.js';
+import { createSoloPveSession, SOLO_PVE_TERMINAL_TTL_SECONDS, type SoloPveSession } from './_session.js';
 import { DUNGEON_BOSS_ACTIVE_TTL_SECONDS, dungeonBossHoldLinks } from '../dungeon/_ai-fight.js';
 
 /*
@@ -89,6 +90,74 @@ describe('Dungeon boss Holds (Phase 4)', () => {
         assert.notEqual(fled.reason, 'boss-hold-raised');
         const abandoned = applySoloPveAction(hit.session, { type: 'abandon' });
         assert.notEqual(abandoned.reason, 'boss-hold-raised');
+    });
+
+    it('parks an exhausted player at the Hold and continues the pending turn once after the duel', async () => {
+        const start = heldFight(1_400);
+        start.ap.player = 40;
+        const hit = applySoloPveAction(start, { type: 'basicAttack' });
+        assert.equal(hit.applied, true);
+        const paused = hit.session;
+        assert.ok(bossHoldRaised(paused));
+        assert.equal(paused.round, start.round, paused.log.join(' | '));
+        assert.equal(paused.enemy.hp, bossHoldFloor(paused));
+        assert.equal(paused.ap.player, 0);
+        assert.equal(paused.player.hp, start.player.hp);
+        assert.equal(applySoloPveAction(paused, { type: 'abandon' }).session.outcome, 'loss');
+        const store = memoryDeps(paused, () => ({ card: true, pet: false }), () => NOW);
+        const atRest = { ...store.deps, readProofs: store.deps.holdProofs };
+        const continued = (await breakRaisedBossHoldsAtRest(paused.sessionId, atRest))!;
+        assert.equal(continued.round, start.round + 1);
+        assert.equal(continued.activeSide, 'player');
+        assert.equal(continued.expiresAt, paused.expiresAt);
+        assert.equal(continued.version, paused.version + 1);
+        assert.equal(bossHoldRaised(continued), false);
+        assert.deepEqual(await breakRaisedBossHoldsAtRest(paused.sessionId, atRest), continued);
+        assert.equal(store.writes(), 1);
+    });
+
+    it('continues an interrupted companion turn without giving the summon a second phase', async () => {
+        const start = heldFight(1_321);
+        start.companion = {
+            ...makeFighter('Fang', 64), petId: 'pet-1', baseDamage: 100,
+            happiness: 100, loyal: true, moves: [], cooldowns: {}, roundsLeft: 4, pveGearId: '',
+        };
+        const paused = applySoloPveAction(start, { type: 'wait' }).session;
+        assert.ok(bossHoldRaised(paused), paused.log.join(' | '));
+        assert.equal(paused.enemy.hp, 1_320);
+        assert.equal(paused.activeSide, 'enemy');
+        assert.equal(paused.player.hp, start.player.hp);
+        assert.equal(paused.companion?.roundsLeft, 3);
+        assert.equal(applySoloPveAction(paused, { type: 'abandon' }).session.outcome, 'loss');
+        const companionActions = (s: SoloPveSession) => s.events.filter(event => event.actor === 'companion').length;
+        const count = companionActions(paused);
+        assert.ok(count > 0);
+        const proofs = async () => ({ card: true, pet: false });
+        assert.equal(await settleRaisedBossHolds(paused, proofs), true);
+        assert.equal(paused.activeSide, 'player');
+        assert.equal(paused.round, start.round + 1);
+        assert.equal(paused.companion?.roundsLeft, 3);
+        assert.equal(companionActions(paused), count);
+        assert.equal(await settleRaisedBossHolds(paused, proofs), false);
+    });
+
+    it('keeps a terminal receipt if the resumed enemy turn reaches the round limit', async () => {
+        const start = heldFight(1_400);
+        start.ap.player = 40;
+        start.round = MAX_ROUNDS;
+        const paused = applySoloPveAction(start, { type: 'basicAttack' }).session;
+        assert.equal(paused.status, 'active');
+        assert.ok(bossHoldRaised(paused));
+        const at = NOW + 90_000;
+        const { deps, writes } = memoryDeps(paused, () => ({ card: true, pet: false }), () => at);
+        const read = () => breakRaisedBossHoldsAtRest(paused.sessionId, { ...deps, readProofs: deps.holdProofs });
+        const finished = (await read())!;
+        assert.equal(finished.terminalReason, 'round-limit');
+        assert.equal(finished.terminalEvidence?.finishedAt, at);
+        assert.equal(finished.terminalEvidence?.finalVersion, paused.version + 1);
+        assert.equal(finished.expiresAt, at + SOLO_PVE_TERMINAL_TTL_SECONDS * 1000);
+        assert.deepEqual(await read(), finished);
+        assert.equal(writes(), 1);
     });
 
     it('stays parked through a long duel, and resumes only on the run\'s own Card hold win', async () => {
@@ -209,5 +278,50 @@ describe('Dungeon boss Holds (Phase 4)', () => {
         const late = await executeSoloPveAction(command(raised, { type: 'basicAttack' }), store.deps);
         assert.equal(late.status, 410);
         assert.equal(lapsed, 1);
+    });
+});
+
+describe('the final cost of a paused dungeon duel', () => {
+    const lost = () => ({ card: true, pet: false, losses: { card: 1, pet: 0 } });
+    function parked() {
+        const session = applySoloPveAction(heldFight(1_400), { type: 'basicAttack' }).session;
+        session.player.hp = 200;
+        session.itemsUsed = { 'field-tonic': 1 };
+        return session;
+    }
+    function checkLoss(session: SoloPveSession, version: number, at: number) {
+        assert.equal(session.status, 'done');
+        assert.equal(session.player.hp, 0);
+        assert.equal(session.terminalEvidence?.winner, 'enemy');
+        assert.equal(session.terminalEvidence.outcome, 'loss');
+        assert.equal(session.terminalEvidence.reason, 'knockout');
+        assert.equal(session.terminalEvidence.finalVersion, version);
+        assert.equal(session.terminalEvidence.finishedAt, at);
+        assert.deepEqual(session.terminalEvidence.itemsUsed, { 'field-tonic': 1 });
+        assert.equal(session.expiresAt, at + SOLO_PVE_TERMINAL_TTL_SECONDS * 1_000);
+    }
+
+    it('reconnecting just before the active deadline retains a complete loss until settlement', async () => {
+        const raised = parked(), at = raised.expiresAt - 1;
+        const { deps, writes } = memoryDeps(raised, lost, () => at);
+        const stored = { read: deps.read, write: deps.write, lock: deps.lock, now: deps.now, readProofs: deps.holdProofs };
+        const closed = (await breakRaisedBossHoldsAtRest(raised.sessionId, stored))!;
+        checkLoss(closed, raised.version + 1, at);
+        assert.deepEqual(await breakRaisedBossHoldsAtRest(raised.sessionId, stored), closed);
+        assert.equal(writes(), 1);
+    });
+
+    it('a fatal charge before an action leaves a repeatable loss receipt without casting', async () => {
+        const raised = parked(), at = NOW + 30_000;
+        const { deps, rows, writes } = memoryDeps(raised, lost, () => at);
+        const request = command(raised, { type: 'basicAttack' });
+        const result = await executeSoloPveAction(request, deps);
+        assert.equal(result.body.applied, false);
+        const closed = rows.get(raised.sessionId)!;
+        checkLoss(closed, raised.version + 1, at);
+        assert.equal(closed.terminalEvidence?.finalMoveToken, request.moveToken);
+        assert.equal(closed.enemy.hp, raised.enemy.hp);
+        assert.equal((await executeSoloPveAction(request, deps)).body.duplicate, true);
+        assert.equal(writes(), 1);
     });
 });

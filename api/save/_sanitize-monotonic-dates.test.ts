@@ -80,3 +80,27 @@ test('daily stamps: an absent incoming stamp is left alone', () => {
     const out = sanitize({}, { lastDailyReset: TODAY });
     assert.equal(out.lastDailyReset, undefined);
 });
+
+for (const mode of ['0', '1'] as const) {
+    test(`autosave in ledger mode ${mode} rolls AI victories only when the server day advances`, () => {
+        const previous = process.env.STRICT_RAW_SAVE_LEDGER;
+        process.env.STRICT_RAW_SAVE_LEDGER = mode;
+        try {
+            const old = { lastDailyReset: YESTERDAY, dailyAiKills: 8, totalAiKills: 27 };
+            for (const incoming of [{}, { dailyAiKills: 999 }, { dailyAiKills: 8 }]) {
+                const fresh = sanitize({ ...incoming, lastDailyReset: TODAY }, old);
+                assert.deepEqual([fresh.lastDailyReset, fresh.dailyAiKills, fresh.totalAiKills], [TODAY, 0, 27]);
+            }
+            const paid = { ...old, lastDailyReset: TODAY, dailyAiKills: 3 };
+            for (const date of [YESTERDAY, TODAY, TOMORROW]) {
+                const next = sanitize({ lastDailyReset: date, dailyAiKills: 999, totalAiKills: 2000 }, paid);
+                assert.deepEqual([next.lastDailyReset, next.dailyAiKills, next.totalAiKills], [TODAY, 3, 27]);
+            }
+            assert.equal(sanitize({ dailyAiKills: 0 }, paid).dailyAiKills, 3);
+            assert.equal(sanitize({ dailyAiKills: 0 }, old).dailyAiKills, 8, 'an omitted stamp leaves the stored day alone');
+        } finally {
+            if (previous === undefined) delete process.env.STRICT_RAW_SAVE_LEDGER;
+            else process.env.STRICT_RAW_SAVE_LEDGER = previous;
+        }
+    });
+}

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Pet, PetJutsu } from "../types/pet";
-import { runPetArenaBattle, runPetArenaParty } from "./pet-battle-sim";
+import { pickBestPartyOrder, runPetArenaBattle, runPetArenaParty, scorePetMatchup } from "./pet-battle-sim";
 
 /*
  * Regression coverage for the deterministic pet-battle engine — the ranked
@@ -152,5 +152,51 @@ test("2v2 party is deterministic and numerically safe", () => {
         assert.deepEqual(a, b, `2v2 seed ${seed} diverged`);
         assert.ok(["win", "loss", "draw"].includes(a.result), `unexpected 2v2 result "${a.result}"`);
         assertAllNumbersFinite(a, `2v2.seed${seed}`);
+    }
+});
+
+test("a two-pet invitation puts the elemental counter in each slot for all 20 distinct orders", () => {
+    const beats = { Fire: "Wind", Wind: "Lightning", Lightning: "Earth", Earth: "Water", Water: "Fire" } as const;
+    const elements = Object.keys(beats) as Array<keyof typeof beats>;
+    const roster = elements.map(element => makePet({ id: "mine-" + element, element, trait: "Loyal" }));
+    const before = structuredClone(roster);
+    for (const first of elements) for (const second of elements) {
+        if (first === second) continue;
+        const opposing: [Pet, Pet] = [
+            makePet({ id: "opposing-lead", element: beats[first], trait: "Loyal" }),
+            makePet({ id: "opposing-reserve", element: beats[second], trait: "Loyal" }),
+        ];
+        const chosen = pickBestPartyOrder(roster, opposing);
+        assert.deepEqual(chosen?.map(pet => pet.element), [first, second]);
+        assert.deepEqual(pickBestPartyOrder([...roster].reverse(), opposing), chosen);
+    }
+    assert.deepEqual(roster, before);
+});
+
+test("an equal party preserves roster order, cannot duplicate a pet and can counter all four roles", () => {
+    const unit = (id: string) => makePet({ id, trait: "Loyal", element: "None" });
+    const opposing: [Pet, Pet] = [unit("east"), unit("west")];
+    const a = unit("one"), b = unit("two"), c = unit("three");
+    for (const pool of [[], [a], [a, { ...a }]]) assert.equal(pickBestPartyOrder(pool, opposing), null);
+    assert.deepEqual(pickBestPartyOrder([c, b, a], opposing), [c, b]);
+    assert.deepEqual(pickBestPartyOrder([a, { ...a }, b], opposing), [a, b]);
+    const counters = [unit("role-0"), unit("role-1"), unit("role-2"), unit("role-3")];
+    for (const [attacker, target] of [[0, 1], [1, 2], [2, 3], [3, 0]]) {
+        const best = scorePetMatchup(counters[attacker], counters[target]);
+        assert.ok(best > scorePetMatchup(counters[target], counters[target]));
+        assert.ok(best > scorePetMatchup(counters[target], counters[attacker]));
+    }
+});
+
+test("a trait that blocks a signature changes the matchup in both directions", () => {
+    for (const [element, trait] of [
+        ["Water", "Swift"], ["Wind", "Lucky"], ["Lightning", "Aggressive"],
+        ["Water", "Fateweaver"], ["Wind", "Fateweaver"],
+    ] as const) {
+        const attack = makePet({ id: "caster", trait: "Loyal", element });
+        const ordinary = makePet({ id: "guard", trait: "Loyal", element: "None" });
+        const immune = { ...ordinary, trait };
+        assert.ok(scorePetMatchup(attack, immune) < scorePetMatchup(attack, ordinary));
+        assert.ok(scorePetMatchup(immune, attack) > scorePetMatchup(ordinary, attack));
     }
 });

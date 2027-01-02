@@ -48,6 +48,9 @@ async function openSite(page:Page,h:GroundHabitat,options:{missing?:boolean;lite
  await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy','false');
  const canvas=page.locator(`[data-world-chunk="${h.sector}"] .sector-life-wildlife canvas`);await expect(canvas).toBeVisible();
  if(!options.missing){await expect(canvas).toHaveAttribute('data-ground-species',h.species);await expect.poll(()=>page.evaluate(()=>window.groundQa.draws)).toBeGreaterThan(0);}
+ // Drive this short escape a few frames at a time. Saving a native screenshot
+ // can otherwise let the animal reach cover before the next assertion.
+ await page.clock.pauseAt(now+1000);
  await page.clock.setSystemTime(now);await page.clock.runFor(1000);
  return {now,canvas,errors,requests:()=>requests};
 }

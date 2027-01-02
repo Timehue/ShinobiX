@@ -12,7 +12,10 @@ import {
     updateDurableSettlement,
 } from '../_durable-settlement.js';
 import { appendSettlementReceipt, inspectSettlementReceipt, ownReceiptValue } from '../_settlement-receipts.js';
-import { professionRankForXp } from '../missions/_progress.js';
+import { healerHealXpBonusPct, HEALER_WORLDWIDE_RANK, professionRankForXp } from '../missions/_progress.js';
+import { masteryBonus, masteryHasCapstone } from '../_profession-mastery.js';
+import { healerBaseHealXp } from './_healer-heal-xp.js';
+import { onlineStore } from '../_realtime/online-store.js';
 import { legacyActivityCommit } from '../_legacy-activity-commit.js';
 
 export type CrossHealCore = {
@@ -27,6 +30,62 @@ export type CrossHealResult = CrossHealCore & {
     professionRank: number;
     _saveVersion: number;
 };
+
+// Healer assist synergy: +50% XP for healing a target who was hospitalized
+// within the last 10 minutes (recent-fight proxy — players are hospitalized
+// from PvP losses, so a fresh hospitalization means combat assist).
+const HEALER_RAID_ASSIST_WINDOW_MS = 10 * 60 * 1000;
+const HEALER_RAID_ASSIST_MULT = 1.5;
+const HOSPITAL_DURATION_MS = 60_000;
+
+/** Calculate the existing healer rates against a specific pair of character snapshots. */
+export function crossHealTerms(healerChar: Record<string, unknown>, targetChar: Record<string, unknown>): CrossHealCore {
+    const healerRank = professionRankForXp('healer', Number(healerChar.professionXp ?? 0));
+    // Compute XP from % HP restored. HP is restored to full, so the base is
+    // (1 - currentHp/maxHp) * 100, capped at 100, then doubled by
+    // HEALER_HEAL_XP_MULT (2026-10 rebalance #37, ./_healer-heal-xp.ts).
+    const curHp = Number(targetChar.hp ?? 0);
+    const maxHp = Number(targetChar.maxHp ?? 1);
+    const pctHealed = maxHp > 0 ? Math.max(0, Math.min(1, 1 - curHp / maxHp)) : 0;
+    let xpGained = healerBaseHealXp(pctHealed);
+
+    // Rank-scaled heal XP bonus: r2=+5%, r3=+10%, …, r10=+50%. Applied
+    // BEFORE the raid-assist multiplier so the two perks stack cleanly.
+    const xpBonusPct = healerHealXpBonusPct(healerRank);
+    if (xpBonusPct > 0) {
+        xpGained = Math.floor(xpGained * (1 + xpBonusPct / 100));
+    }
+    // Mastery (Diligent Care / Wandering Medic): extra heal XP, faster progression.
+    const healXpMasteryPct = masteryBonus('healer', healerChar.masterySpec, 'healXpPct');
+    if (healXpMasteryPct > 0) {
+        xpGained = Math.floor(xpGained * (1 + healXpMasteryPct / 100));
+    }
+
+    // Healer raid-assist synergy: +50% XP if the target was hospitalized
+    // within the last 10 minutes (proxy for "fresh from a fight").
+    // Prefer the directly-stamped hospitalizedAt timestamp (added by the
+    // save endpoint when a player flips into hospitalization); fall back
+    // to reconstructing it from hospitalizedUntil for older saves that
+    // pre-date the dedicated stamp.
+    const hospitalizedAtStamp = Number(targetChar.hospitalizedAt ?? 0);
+    const hospitalizedUntilTs = Number(targetChar.hospitalizedUntil ?? 0);
+    const hospitalizedAt = hospitalizedAtStamp > 0
+        ? hospitalizedAtStamp
+        : (hospitalizedUntilTs ? hospitalizedUntilTs - HOSPITAL_DURATION_MS : 0);
+    const raidAssist = hospitalizedAt > 0 && (Date.now() - hospitalizedAt) < HEALER_RAID_ASSIST_WINDOW_MS;
+    if (raidAssist) {
+        xpGained = Math.floor(xpGained * HEALER_RAID_ASSIST_MULT);
+    }
+
+    // Conduit and Conservation reduce the cost of the HP actually restored.
+    const amountToHeal = Math.max(0, maxHp - curHp);
+    const chakraRate = masteryHasCapstone('healer', healerChar.masterySpec, 'chakra-conduit') ? 0.10 : 0.25;
+    // Mastery (Conservation): trims the chakra cost of healing so a prolific
+    // Healer can sustain more heals before resting. PvE/utility only.
+    const chakraCostPct = Math.min(80, masteryBonus('healer', healerChar.masterySpec, 'healChakraCostPct'));
+    const chakraCost = Math.ceil(amountToHeal * chakraRate * (1 - chakraCostPct / 100));
+    return { xpGained, raidAssist, chakraCost, targetHospitalized: targetChar.hospitalized === true };
+}
 
 export class CrossHealSettlementError extends Error {
     constructor(public readonly status: number, message: string, public readonly details: Record<string, unknown> = {}) {
@@ -53,7 +112,9 @@ export async function settleCrossPlayerHeal(options: {
     actorName: string;
     targetName: string;
     core?: CrossHealCore;
-}): Promise<{ result: CrossHealResult; replayed: boolean }> {
+    /** Prevent the preflight for one stay from discharging a later admission. */
+    admissionAt?: number;
+}): Promise<{ result: CrossHealResult; replayed: boolean; appliedToTarget: boolean }> {
     const { transactionId, fingerprint } = crossHealTransaction(options.requestId, options.actorName, options.targetName);
     const healerKey = `save:${options.actorName}`;
     const targetKey = `save:${options.targetName}`;
@@ -81,7 +142,7 @@ export async function settleCrossPlayerHeal(options: {
     const started = await beginDurableSettlement(input, { kv });
     if (started.status === 'conflict') throw new CrossHealSettlementError(409, 'That heal request ID is already bound to another action.');
     if (started.record.state === 'completed' && started.record.result) {
-        return { result: await refreshResult(started.record.result as CrossHealResult), replayed: true };
+        return { result: await refreshResult(started.record.result as CrossHealResult), replayed: true, appliedToTarget: false };
     }
 
     type Settled =
@@ -140,32 +201,41 @@ export async function settleCrossPlayerHeal(options: {
                     await cancelDurableSettlement(transactionId, { status: 403, error: 'Healer and target must be in the same village.' }, { kv }).catch(() => undefined);
                     throw new CrossHealSettlementError(403, 'Healer and target must be in the same village.');
                 }
-                const targetStillEligible = options.core.targetHospitalized
-                    ? target.hospitalized === true
-                    : Number(target.hp ?? 0) < Number(target.maxHp ?? 0);
+                // Both saves now include their idle recovery. A changed admission
+                // or a newly started fight must never turn into a different heal.
+                const hospital = target.hospitalized === true;
+                const fieldEligible = Number(target.hp ?? 0) < Number(target.maxHp ?? 0)
+                    && (professionRankForXp('healer', Number(healer.professionXp ?? 0)) >= HEALER_WORLDWIDE_RANK
+                        || masteryHasCapstone('healer', healer.masterySpec, 'village-lifeline'));
+                const sameStay = options.admissionAt === undefined || options.admissionAt === Number(target.hospitalizedAt ?? 0);
+                const targetStillEligible = options.core.targetHospitalized === hospital
+                    && !onlineStore.get(options.targetName)?.inBattle
+                    && (hospital ? sameStay : fieldEligible);
                 if (!targetStillEligible) {
                     await cancelDurableSettlement(transactionId, { status: 409, error: 'Target state changed before the heal settled.' }, { kv }).catch(() => undefined);
                     throw new CrossHealSettlementError(409, 'Target state changed before the heal settled.');
                 }
+                // A resumed treatment keeps its original price in the healer receipt.
+                const terms = crossHealTerms(healer, target);
                 const have = Number(healer.chakra ?? 0);
-                if (have < options.core.chakraCost) {
+                if (have < terms.chakraCost) {
                     await cancelDurableSettlement(transactionId, {
                         status: 400,
                         error: 'Not enough chakra.',
-                        chakraCost: options.core.chakraCost,
+                        chakraCost: terms.chakraCost,
                     }, { kv }).catch(() => undefined);
-                    throw new CrossHealSettlementError(400, `Not enough chakra. Healing costs ${options.core.chakraCost} chakra.`, {
-                        chakraCost: options.core.chakraCost,
+                    throw new CrossHealSettlementError(400, `Not enough chakra. Healing costs ${terms.chakraCost} chakra.`, {
+                        chakraCost: terms.chakraCost,
                     });
                 }
-                const professionXp = Number(healer.professionXp ?? 0) + options.core.xpGained;
+                const professionXp = Number(healer.professionXp ?? 0) + terms.xpGained;
                 const professionRank = professionRankForXp('healer', professionXp);
-                coreResult = { ...options.core, professionXp, professionRank };
-                await updateDurableSettlement(transactionId, { state: 'reserved' }, { kv });
+                coreResult = { ...terms, professionXp, professionRank };
+                await updateDurableSettlement(transactionId, { state: 'reserved', amount: terms.chakraCost }, { kv });
                 healerSide = {
                     character: appendSettlementReceipt({
                         ...healer,
-                        chakra: have - options.core.chakraCost,
+                        chakra: have - terms.chakraCost,
                         professionXp,
                         professionRank,
                     }, healerReceipt.receipts, {
@@ -185,6 +255,18 @@ export async function settleCrossPlayerHeal(options: {
 
             let targetSide: PlayerSavesSide = untouched[options.targetName]!;
             if (targetReceipt.status === 'fresh') {
+                if (healerReceipt.status === 'replay') {
+                    // Only the original treatment is owed. Never carry it into a
+                    // later admission or apply a pending heal during a fight.
+                    const paidAt = healerReceipt.receipt.settledAt;
+                    if ((target.hospitalized === true) !== coreResult.targetHospitalized
+                        || Number(target.hospitalizedAt ?? 0) > paidAt || Number(target.lastDischargeAt ?? 0) > paidAt) {
+                        throw new CrossHealSettlementError(409, 'The patient’s hospital stay changed. The previous payment needs review.');
+                    }
+                    if (onlineStore.get(options.targetName)?.inBattle) {
+                        throw new CrossHealSettlementError(409, 'Treatment is pending. Retry after the patient’s battle.');
+                    }
+                }
                 // A Healer mends INJURY, on someone else exactly as on themselves.
                 // Restoring chakra and stamina here too would just move the free
                 // full-refill loop one player sideways — "find a Healer" instead
@@ -246,9 +328,10 @@ export async function settleCrossPlayerHeal(options: {
     if (!settled.ok) {
         throw new CrossHealSettlementError(404, settled.playerName === options.targetName ? 'Target not found.' : 'Healer not found.');
     }
-    if ('replay' in settled.value) return { result: await refreshResult(settled.value.replay), replayed: true };
+    if ('replay' in settled.value) return { result: await refreshResult(settled.value.replay), replayed: true, appliedToTarget: false };
     return {
         result: { ...settled.value.core, _saveVersion: settled.saves[options.actorName]!._saveVersion },
         replayed: settled.value.replayed,
+        appliedToTarget: settled.saves[options.targetName]!.written,
     };
 }

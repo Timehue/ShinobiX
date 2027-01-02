@@ -24,7 +24,7 @@ import { NAMED_GEAR_SELL_RYO, isNamedGearId } from "../../../shared/named-gear-r
 import { parseMintedGearId } from "../../../shared/schematic-roll";
 import { SCHEMATIC_GEAR_SELL_RYO } from "../../../shared/schematic-recipes";
 import { standardSaleUnitValue } from "../../../shared/crafting-recipes";
-import { saleCostBasis } from "../../../shared/shop-pricing";
+import { saleCostBasis, shopItemCurrency } from "../../../shared/shop-pricing";
 import {
     type Character,
     type EquipmentSlot,
@@ -98,7 +98,7 @@ function describeBonuses(item: GameItem) {
     // four near-identical ninjutsu/taijutsu/buki/genjutsu lines.
     const bonuses = consolidateItemBonuses(item.bonuses);
     return bonuses.length
-        ? bonuses.map((b) => `${b.stat} +${b.value}`).join(", ")
+        ? bonuses.map((b) => `${b.stat} ${formatItemBonus(b.stat, b.value)}`).join(", ")
         : "No bonuses";
 }
 
@@ -648,7 +648,10 @@ export function Inventory({
         setToolBusy(true);
         try {
             const result = await resourceRequest({ action: 'equip', playerName: character.name, itemId: id, unequip });
-            if (result.character) onVersionedCharacter(result.character, result._saveVersion);
+            if (result.character && !onVersionedCharacter(result.character, result._saveVersion)) {
+                alert('A newer save arrived. Check your equipped tools before trying again.');
+                return;
+            }
             if (!result.ok) alert(result.error ?? 'Could not change your gathering tool.');
             else setSelectedInventoryItem(null);
         } finally {
@@ -1287,7 +1290,7 @@ export function Inventory({
                                             {selectedGameItem.restoreChakra != null && <p><strong>Restores:</strong> {selectedGameItem.restoreChakra} chakra</p>}
                                             {selectedGameItem.restoreStamina != null && <p><strong>Restores:</strong> {selectedGameItem.restoreStamina} stamina</p>}
                                             {selectedGatheringTool && <p><strong>Durability:</strong> {selectedGatheringTool.durability === null ? 'Permanent · never breaks' : `${gatheringToolRemaining(character, selectedGatheringTool.id)} / ${selectedGatheringTool.durability} uses remaining`}</p>}
-                                            {selectedGameItem.cost > 0 && (selectedMarketplaceScroll || selectedGatheringTool?.durability === null
+                                            {selectedGameItem.cost > 0 && (shopItemCurrency(selectedGameItem.rarity) === "fateShards"
                                                 ? <p><strong>Marketplace price:</strong> {selectedGameItem.cost} Fate Shards</p>
                                                 : <p><strong>Value:</strong> {selectedGameItem.cost} ryo</p>)}
                                             {selectedSellValue > 0 && <p><strong>Sell Value:</strong> {selectedSellValue} ryo</p>}

@@ -199,10 +199,12 @@ describe("hollow gate shinobi escape and Second Wind — the run the shrine keep
         assert.equal(kept?.secondWindArmed, false);
     });
 
-    it("App adopts a settle reply's run only through the board guard", () => {
+    it("the shrine adopts a settlement only through the board guard", () => {
         const app = readFileSync(join(process.cwd(), "shinobij.client", "src", "App.tsx"), "utf8");
-        assert.doesNotMatch(app, /hollowGateRun \?\? previous/, "a board-less saved run crashes the shrine");
-        assert.equal((app.match(/hollowGateRunAfterUnresolvedFight\(previous, result\.character\?\.hollowGateRun/g) ?? []).length, 2,
+        const flow = readFileSync(join(process.cwd(), "shinobij.client", "src", "lib", "hollow-gate-app-flow.ts"), "utf8");
+        assert.doesNotMatch(app + flow, /hollowGateRun \?\? previous/, "a board-less saved run crashes the shrine");
+        assert.match(app, /onPveBattleEnd: finishHollowGatePveFight/);
+        assert.equal((flow.match(/hollowGateRunAfterUnresolvedFight\(previous, result\.character\?\.hollowGateRun/g) ?? []).length, 2,
             "the escape and Second Wind branches both use the guard");
     });
 });

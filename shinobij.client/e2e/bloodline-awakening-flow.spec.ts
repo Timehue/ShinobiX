@@ -253,3 +253,38 @@ for (const pending of ["element", "bloodline"] as const) {
         await expect(bloodlineButton).toBeEnabled();
     });
 }
+
+test("an older awakening receipt cannot consume a free roll on a restored save", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const save = uiAuditSave();
+    const character = { ...save.character, element: "Water", elements: ["Water"], claimedAwakenings: ["awakening-free-lv2"] };
+    save.character = character;
+    const runtime = await installUiAuditRuntime(page, save);
+    runtime.commitServerCharacter(character, 40);
+    const restored = "awakening-free-lv20";
+    const kinds: string[] = [];
+    await page.route("**/api/awakening/roll", async route => {
+        kinds.push(route.request().postDataJSON().kind);
+        const older = kinds.length === 1;
+        const elements = ["Water", older ? "Wind" : "Fire"];
+        const next = {
+            ...character, elements, claimedAwakenings: [...character.claimedAwakenings, restored],
+            redeemedAwakeningActions: older ? [] : [route.request().postDataJSON().actionId],
+        };
+        const version = older ? 39 : runtime.currentVersion() + 1;
+        if (!older) runtime.commitServerCharacter(next, version);
+        await route.fulfill({ json: { ok: true, character: next, _saveVersion: version, alreadyApplied: older } });
+    });
+    await expectUiAuditBoot(page, runtime, "centralHub");
+    await page.locator(".central-card").filter({ hasText: "Awakening Stone" }).click();
+    const free = page.getByRole("button", { name: /Awaken element.*Level 20/ });
+    await free.click();
+    await expect(page.locator(".aw-msg")).toBeVisible();
+    await expect(free).toBeEnabled();
+    await expect(page.locator(".aw-msg")).not.toContainText("Your elements are Water / Wind");
+    await free.click();
+    await expect(page.locator(".aw-msg")).toContainText("Fire");
+    await expect(free).toHaveCount(0);
+    expect(kinds).toEqual([restored, restored]);
+    expect(runtime.serverSave().character?.elements).toEqual(["Water", "Fire"]);
+});

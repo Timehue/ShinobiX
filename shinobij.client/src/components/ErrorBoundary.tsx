@@ -20,6 +20,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { RecoveryActions } from "./RecoveryActions";
 import { reportError } from "../lib/sentry";
 import {
+    chunkLoadNotice,
     isChunkLoadError,
     reloadClearingChunkFlag,
     reloadOnceForChunkLoadError,
@@ -69,7 +70,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
     render(): ReactNode {
         if (!this.state.error) return this.props.children;
-        const chunk = isChunkLoadError(this.state.error);
+        const chunk = isChunkLoadError(this.state.error) ? chunkLoadNotice(this.state.error) : null;
         return (
             <div
                 role="alert"
@@ -103,13 +104,13 @@ export class ErrorBoundary extends Component<Props, State> {
                         忍
                     </div>
                     <h1 style={{ fontSize: 20, color: "var(--gold)", margin: "0 0 8px" }}>
-                        {chunk ? "A new version is available" : "Something went wrong"}
+                        {chunk ? chunk.heading : "Something went wrong"}
                     </h1>
                     <p style={{ fontSize: 14, lineHeight: 1.5, color: "var(--text-dim)", margin: "0 0 20px" }}>
                         {/* Never claim progress is saved: this boundary cannot know
                             whether the last autosave landed (see ScreenErrorBoundary). */}
                         {chunk
-                            ? "The game was updated while you were playing. Reload to get the latest version. Anything since your last autosave may not have been stored."
+                            ? chunk.message
                             : "An unexpected error interrupted the game. Reloading usually fixes it. Anything since your last autosave may not have been stored."}
                     </p>
                     <RecoveryActions compact />

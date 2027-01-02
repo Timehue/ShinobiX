@@ -24,6 +24,7 @@ import {
     ECHOES_HERO_COPY,
     ECHOES_OPPONENTS,
     ECHOES_REWARD_DISPLAY,
+    echoesWinPreview,
     echoesFirstDailyWinAvailable,
     echoesRepeatWinsLeftToday,
     ECHOES_TOWER_HERO,
@@ -45,6 +46,8 @@ import {
 } from "../data/echoes-of-war";
 import { readEchoesContent, resetEchoesContent } from "../lib/echoes-content-loader";
 import { cardGameLockStatus } from "../lib/chronicle-lock";
+import { serverNow, observeServerDeadline } from "../lib/server-clock";
+import { readEchoesLinks, updateEchoesLinks } from "../lib/echoes-resume";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
 import type { EchoesSettleSummary } from "../lib/chronicle-duel";
 import { playEchoesSfx, startEchoesAmbience, stopEchoesAmbience } from "../lib/echoes-sfx";
@@ -62,32 +65,12 @@ import "../styles/art-backdrop.css";
  * splash. Long enough to read both names once; skipped entirely under
  * prefers-reduced-motion. */
 const ENTER_MEMORY_VEIL_MS = 1650;
+const DAY = 86_400_000;
 
 function prefersReducedMotion(): boolean {
     try {
         return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     } catch { return false; }
-}
-
-// Interrupted-showdown resume pointer (mirrors CardHall's chronicleAiMatch.v1).
-const ECHOES_RESUME_KEY = "echoesAiMatch.v1";
-
-type ResumePointer = { matchId: string; encounterId: string };
-
-function readResumePointer(): ResumePointer | null {
-    try {
-        const raw = sessionStorage.getItem(ECHOES_RESUME_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as ResumePointer;
-        return typeof parsed?.matchId === "string" && typeof parsed?.encounterId === "string" ? parsed : null;
-    } catch { return null; }
-}
-
-function writeResumePointer(pointer: ResumePointer | null): void {
-    try {
-        if (pointer) sessionStorage.setItem(ECHOES_RESUME_KEY, JSON.stringify(pointer));
-        else sessionStorage.removeItem(ECHOES_RESUME_KEY);
-    } catch { /* private mode: resume is a convenience, not a requirement */ }
 }
 
 type SceneKind = "pre" | "defeat" | "victory" | "rematch";
@@ -186,7 +169,7 @@ export function EchoesOfWar(props: EchoesOfWarProps) {
             returnLabel="Leave the tower"
             onReturn={props.onBack}
         >
-            <EchoesOfWarContent {...props} />
+            <EchoesOfWarContent key={props.character.name.trim().toLowerCase()} {...props} />
         </ContentLoadBoundary>
     );
 }
@@ -225,7 +208,7 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
     const [veil, setVeil] = useState<ActiveBattle | null>(null);
     const veilTimer = useRef<number | null>(null);
     useEffect(() => () => { if (veilTimer.current) window.clearTimeout(veilTimer.current); }, []);
-    const [resume, setResume] = useState<ResumePointer | null>(() => readResumePointer());
+    const [links, setLinks] = useState(() => readEchoesLinks(character.name));
     // The settle summary arrives before the player clicks Continue; a ref
     // avoids reading a stale state snapshot from the win callback's closure.
     const summaryRef = useRef<EchoesSettleSummary | null>(null);
@@ -240,9 +223,16 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
     }, [inBattle]);
 
     const progress = echoesClientProgress(character.echoesOfWar);
-    const repeatWinsLeft = echoesRepeatWinsLeftToday(character.echoesOfWar);
-    // The server pays +35 on the day's first paid repeat win (_echoes-catalog.ts).
-    const firstWinToday = echoesFirstDailyWinAvailable(character.echoesOfWar);
+    const [rewardTime, setRewardTime] = useState(serverNow);
+    const day = Math.floor(rewardTime / DAY) * DAY;
+    useEffect(() => {
+        // A clock sample can move the panel back across midnight as well.
+        const back = observeServerDeadline(day, ready => { if (!ready) setRewardTime(serverNow()); });
+        const next = observeServerDeadline(day + DAY, ready => { if (ready) setRewardTime(serverNow()); });
+        return () => { back(); next(); };
+    }, [day]);
+    const repeatWinsLeft = echoesRepeatWinsLeftToday(character.echoesOfWar, rewardTime);
+    const firstWinToday = echoesFirstDailyWinAvailable(character.echoesOfWar, rewardTime);
     const storySeen = character.echoesStorySeen ?? {};
     const witnessChoices = normalizeEchoesWitnessChoices(character.echoesWitnessChoices);
     const effectiveWitnessChoiceId = witnessEraId
@@ -371,8 +361,7 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
     function endBattle(opponent: EchoesOpponent, outcome: "win" | "loss" | "draw" | "leave") {
         setBattle(null);
         if (outcome === "leave") return; // keep the resume pointer for mid-match exits
-        writeResumePointer(null);
-        setResume(null);
+        setLinks(updateEchoesLinks(character.name, links, opponent.id, null));
         if (outcome === "win" && summaryRef.current?.firstClear) {
             const witnessEra = echoesWitnessEraForCloseEncounter(opponent.id);
             playScene(opponent, "victory", {
@@ -402,7 +391,7 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
                 resumeMatchId: battle.resumeMatchId,
             }}
             onVersionedCharacter={onVersionedCharacter}
-            onMatchStarted={(matchId) => { writeResumePointer({ matchId, encounterId: opponent.id }); setResume({ matchId, encounterId: opponent.id }); }}
+            onMatchStarted={matchId => setLinks(updateEchoesLinks(character.name, links, opponent.id, matchId))}
             onEchoesSettled={(summary) => { summaryRef.current = summary; }}
             onDungeonWin={() => endBattle(opponent, "win")}
             onDungeonLose={() => endBattle(opponent, "loss")}
@@ -610,9 +599,8 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
         const cleared = (entry?.wins ?? 0) > 0;
         const unlocked = echoesFloorUnlockedClient(progress, selected.floor);
         const seen = storySeen[selected.id];
-        const firstClearTotal = ECHOES_REWARD_DISPLAY.repeatWin + ECHOES_REWARD_DISPLAY.firstClearBonus
-            + (selected.isBoss ? ECHOES_REWARD_DISPLAY.bossFirstClearBonus : 0);
-        const resumable = resume && resume.encounterId === selected.id ? resume : null;
+        const reward = echoesWinPreview(selected, entry, repeatWinsLeft, firstWinToday);
+        const resumable = links[selected.id];
         const band = echoesBandForFloor(selected.floor);
         return (
             <div className="echoes-shell" style={{ "--band": `var(--echoes-${band})` } as CSSProperties}>
@@ -640,18 +628,18 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
                         <dl className="echoes-facts">
                             <div><dt>Deck</dt><dd>{selected.deckName}. {selected.deckTheme}</dd></div>
                             <div><dt>Difficulty</dt><dd>{selected.difficultyLabel}</dd></div>
-                            <div><dt>First clear</dt><dd>{firstClearTotal} Chronicle Points</dd></div>
-                            <div><dt>Repeat win</dt><dd>{ECHOES_REWARD_DISPLAY.repeatWin} Chronicle Points for each of the first {ECHOES_REWARD_DISPLAY.repeatWinsPerDay} repeat wins each day. The first of them pays {ECHOES_REWARD_DISPLAY.firstDailyWinBonus} more ({repeatWinsLeft} left today)</dd></div>
+                            <div><dt>{reward.firstClear ? "First clear" : "Next win"}</dt><dd>{reward.points} Chronicle Points</dd></div>
+                            <div><dt>Repeat wins</dt><dd>{ECHOES_REWARD_DISPLAY.repeatWin} points for each of the first {ECHOES_REWARD_DISPLAY.repeatWinsPerDay} repeat wins across all floors. The first pays {ECHOES_REWARD_DISPLAY.firstDailyWinBonus} extra. {repeatWinsLeft} left today. Resets at 00:00 UTC.</dd></div>
                             {cleared ? <div><dt>Wins</dt><dd>{entry?.wins ?? 0}</dd></div> : null}
                         </dl>
                         {cleared ? <p className="echoes-chronicle-note">Chronicle note: {selected.chronicleNote}</p> : null}
                         {!unlocked ? <p className="echoes-locked-note">{selected.lockedHint}</p> : null}
                         <div className="echoes-detail-actions">
                             {resumable ? (
-                                <button className="echoes-primary" onClick={() => beginBattle(selected, resumable.matchId)}>Resume interrupted Showdown</button>
+                                <button className="echoes-primary" onClick={() => beginBattle(selected, resumable)}>Resume interrupted Showdown</button>
                             ) : null}
                             {unlocked ? (
-                                <button className={resumable ? "" : "echoes-primary"} onClick={() => { if (resumable) { writeResumePointer(null); setResume(null); } challenge(selected); }}>
+                                <button className={resumable ? "" : "echoes-primary"} onClick={() => challenge(selected)}>
                                     {resumable ? "Start over" : cleared ? "Replay memory" : "Challenge"}
                                 </button>
                             ) : null}
@@ -677,6 +665,7 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
     const renderNode = (opponent: EchoesOpponent) => {
         const entry = progress[opponent.id];
         const cleared = (entry?.wins ?? 0) > 0;
+        const reward = echoesWinPreview(opponent, entry, repeatWinsLeft, firstWinToday);
         const unlocked = echoesFloorUnlockedClient(progress, opponent.floor);
         const state = cleared ? "cleared" : unlocked ? "available" : "locked";
         const current = !cleared && unlocked;
@@ -712,13 +701,11 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
                             </strong>
                             <span className="echoes-node-meta">{opponent.deckName} · {opponent.difficultyLabel}{cleared ? ` · ${entry?.wins ?? 0} ${(entry?.wins ?? 0) === 1 ? "win" : "wins"}` : ""}</span>
                             <span className="echoes-node-reward">
-                                {cleared
-                                    ? firstWinToday
-                                        ? `Repeat win: ${ECHOES_REWARD_DISPLAY.repeatWin + ECHOES_REWARD_DISPLAY.firstDailyWinBonus} Chronicle Points for today's first win (${repeatWinsLeft} left today)`
-                                        : repeatWinsLeft > 0
-                                        ? `Repeat win: ${ECHOES_REWARD_DISPLAY.repeatWin} Chronicle Points (${repeatWinsLeft} left today)`
-                                        : "Repeat win: no Chronicle Points left today"
-                                    : `First clear: ${ECHOES_REWARD_DISPLAY.repeatWin + ECHOES_REWARD_DISPLAY.firstClearBonus + (opponent.isBoss ? ECHOES_REWARD_DISPLAY.bossFirstClearBonus : 0)} Chronicle Points`}
+                                {reward.firstClear
+                                    ? `First clear: ${reward.points} Chronicle Points`
+                                    : reward.points > 0
+                                        ? `Repeat win: ${reward.points} Chronicle Points${firstWinToday ? " for today's first repeat" : ""} (${repeatWinsLeft} left today)`
+                                        : "Repeat win: no Chronicle Points left today"}
                             </span>
                         </>
                     )}
@@ -733,11 +720,27 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
     };
 
     // ── One Age: its intro is behind it, its floors are the ladder ──────────
+    function interrupted(opponents: readonly EchoesOpponent[]) {
+        const pending = opponents.filter(opponent => links[opponent.id]);
+        if (!pending.length) return null;
+        return (
+            <section className="echoes-panel echoes-resume-note" aria-label="Interrupted Showdowns">
+                <p>{pending.length === 1 ? "An interrupted Showdown is still on the table." : "Choose a Showdown to continue."}</p>
+                {pending.map(opponent => (
+                    <button key={opponent.id} className="echoes-primary" onClick={() => {
+                        const era = echoesEraForFloor(opponent.floor);
+                        if (era) setSelectedEraId(era.id);
+                        setSelectedId(opponent.id);
+                    }}>Continue · Floor {opponent.floor} · {opponent.name}</button>
+                ))}
+            </section>
+        );
+    }
+
     const selectedEra = selectedEraId ? echoesEraById(selectedEraId) : null;
     if (selectedEra) {
         const eraOpponents = echoesEraOpponents(selectedEra);
         const eraCleared = echoesEraCleared(progress, selectedEra);
-        const resumeInEra = resume && eraOpponents.some((o) => o.id === resume.encounterId) ? resume : null;
         return (
             <div className="echoes-shell" style={{ "--band": `var(--echoes-${selectedEra.band})` } as CSSProperties}>
                 {veilOverlay}
@@ -762,12 +765,7 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
                         </div>
                     </div>
                 </header>
-                {resumeInEra ? (
-                    <section className="echoes-panel echoes-resume-note">
-                        <p>An interrupted Showdown is still on the table.</p>
-                        <button className="echoes-primary" onClick={() => setSelectedId(resumeInEra.encounterId)}>Continue</button>
-                    </section>
-                ) : null}
+                {interrupted(eraOpponents)}
                 <ol className="echoes-ladder echoes-ladder--era">
                     {eraOpponents.map(renderNode)}
                 </ol>
@@ -781,12 +779,7 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
         <div className="echoes-shell">
             {veilOverlay}
             {heroHeader(true, onBack, "← Celestial Tower")}
-            {resume ? (
-                <section className="echoes-panel echoes-resume-note">
-                    <p>An interrupted Showdown is still on the table.</p>
-                    <button className="echoes-primary" onClick={() => { const era = echoesEraForFloor(echoesOpponentById(resume.encounterId)?.floor ?? 1); if (era) setSelectedEraId(era.id); setSelectedId(resume.encounterId); }}>Continue</button>
-                </section>
-            ) : null}
+            {interrupted(ECHOES_OPPONENTS)}
             <div className="echoes-ages">
                 {ECHOES_ERAS.map((era) => {
                     const unlocked = echoesEraUnlocked(progress, era);

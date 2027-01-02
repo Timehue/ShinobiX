@@ -1,4 +1,4 @@
-import {CLAN_ASSIGNMENTS,CLAN_PROJECT,type ClanProgram,type ClanProgramWeek,type ClanAssignment} from '../../shared/clan-program.js';
+import {CLAN_ASSIGNMENTS,CLAN_CONTRACTS,CLAN_PROJECT,type ClanProgram,type ClanProgramWeek,type ClanAssignment} from '../../shared/clan-program.js';
 import {addClanXpServer} from './_mission-catalog.js';
 
 export function clanProgram(record:Record<string,unknown>):ClanProgram {
@@ -9,17 +9,25 @@ export function clanProgram(record:Record<string,unknown>):ClanProgram {
     if(value.version!==1||!Array.isArray(value.weeks)||value.weeks.length>14||!value.assignments||typeof value.assignments!=='object'
         ||Array.isArray(value.assignments)||!Number.isSafeInteger(value.completedProjects)||value.completedProjects<0||typeof value.hallRestored!=='boolean')
         throw new Error('Clan goal record is invalid.');
+    const keys = new Set<string>();
     for(const week of value.weeks){
-        if(!/^\d{4}-W\d{2}$/.test(week.key)||!week.claimed||!week.supplies||Array.isArray(week.supplies)
+        if(!week || !/^\d{4}-W\d{2}$/.test(week.key) || keys.has(week.key)
+            || !week.claimed || typeof week.claimed !== 'object' || Array.isArray(week.claimed)
+            || Object.entries(week.claimed).some(([id, credit]) => !Object.hasOwn(CLAN_CONTRACTS, id)
+                || !credit || !Number.isSafeInteger(credit.at) || !Array.isArray(credit.contributors)
+                || credit.contributors.some(name => typeof name !== 'string'))
+            || !week.supplies || typeof week.supplies !== 'object' || Array.isArray(week.supplies)
             ||Object.keys(week.supplies).length>60||Object.values(week.supplies).some(amount=>!Number.isSafeInteger(amount)||amount<0||amount>CLAN_PROJECT.memberLimit))
             throw new Error('Clan weekly goal record is invalid.');
+        keys.add(week.key);
     }
-    if(Object.keys(value.assignments).length>60||Object.values(value.assignments).some(role=>!(role in CLAN_ASSIGNMENTS)))throw new Error('Clan assignments are invalid.');
+    if(Object.keys(value.assignments).length>60||Object.values(value.assignments).some(role=>!programAssignment(role)))throw new Error('Clan assignments are invalid.');
     return structuredClone(value);
 }
 export function programWeek(program:ClanProgram,key:string):ClanProgramWeek {
     let week=program.weeks.find(entry=>entry.key===key);
     if(!week){week={key,claimed:{},supplies:{}};program.weeks.push(week);program.weeks.sort((a,b)=>b.key.localeCompare(a.key));program.weeks=program.weeks.slice(0,14);}
+    if (!program.weeks.includes(week)) throw new Error('This Hall project is outside the retained weeks.');
     return week;
 }
 export function projectProgress(week:ClanProgramWeek):number{return Math.min(CLAN_PROJECT.target,Object.values(week.supplies).reduce((sum,amount)=>sum+amount,0));}

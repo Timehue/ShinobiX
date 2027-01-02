@@ -83,6 +83,15 @@ export const COMPACT_LEADS: readonly CompactLead[] = [
         action: 'Examine the wagon latch', evidence: 'The latch lifts from the outside. You can get through the front gate without anyone’s help.' },
 ];
 
+/** Accept the same case formats in the Logbook and the save handler. A later
+ * save format must never be replaced with an empty revision-zero case. */
+export function isCompactCampaign(value: unknown): value is CompactCampaign {
+    const saved = value as Partial<CompactCampaign> | null;
+    return saved?.schema === 1 && Number.isSafeInteger(saved.revision) && Number(saved.revision) >= 0
+        && !!saved.clues && typeof saved.clues === 'object' && !Array.isArray(saved.clues)
+        && ['entry', 'rival', 'choice', 'investigation', 'compound', 'chapter-intro', 'chapter-end', 'decision', 'complete'].includes(saved.phase ?? '');
+}
+
 export function emptyCompactCampaign(): CompactCampaign {
     return { schema: 1, revision: 0, clues: {}, phase: 'entry' };
 }

@@ -229,7 +229,10 @@ test('world session creation seals the actual guard role and delivers defense cr
         const notifyReq = createRequest(creator, creator, guard, battleId, '127.0.0.21') as { body: Record<string, unknown> };
         notifyReq.body = { attackerCharacter: character(creator), village: 'Leaf', guardName: creator, battleId };
         await notify(notifyReq as never, notified.res);
-        assert.equal(notified.out.statusCode, 200);
+        assert.equal(notified.out.statusCode, 409, 'the raider cannot send the defender notice to their own seat');
+        assert.match(String(notified.out.body?.error), /guard or battle/i);
+        assert.equal(await kv.get(`challenges:${creator}`), null);
+        assert.equal(await kv.get(`challenges:${guard}`), null, 'defense is credited without a delivered notification');
         assert.deepEqual(await kv.get(`legacy:guard-defense:${battleId}`), proof, 'a later notification cannot rewrite witnessed roles');
         await kv.del(`guard:${guard}`);
         session.status = 'done'; session.winner = 'p2'; session.joined = { p1: true, p2: true };

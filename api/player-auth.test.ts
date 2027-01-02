@@ -1411,3 +1411,29 @@ describe('Cinderhold NPC accounts never gain a credential (2026-11-09)', () => {
         assert.equal(out.statusCode, 200, JSON.stringify(out.body));
     });
 });
+
+it('the missing-save repair refuses a character with a live save before changing access', async () => {
+    const name = 'orchardkeeper';
+    const headers = { 'x-admin-password': process.env.ADMIN_PASSWORD! };
+    const character = { character: { name, village: 'Stormveil Village' }, _saveVersion: 6 };
+    const record = { hash: 'retained', salt: 'retained', sessionEpoch: 8 };
+    store.set(`auth:${name}`, record);
+    store.set(`save:${name}`, character);
+    const result = await post({ action: 'delete', name, onlyIfNoSave: true }, headers);
+    assert.equal(result.statusCode, 409);
+    assert.deepEqual(store.get(`save:${name}`), character);
+    assert.deepEqual(store.get(`auth:${name}`), record);
+});
+
+it('the missing-save repair frees a stranded name without touching other characters', async () => {
+    const name = 'lanternkeeper';
+    store.set(`auth:${name}`, { hash: 'test', salt: 'test' });
+    const before = { character: { name: 'wren' } };
+    store.set('save:wren', before);
+    const request = { action: 'delete', name, onlyIfNoSave: true };
+    const result = await post(request, { 'x-admin-password': process.env.ADMIN_PASSWORD! });
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.body?.ok, true);
+    assert.equal(store.has(`auth:${name}`), false);
+    assert.deepEqual(store.get('save:wren'), before);
+});

@@ -12,7 +12,10 @@ test("world guide explains independent daily budgets and road escape costs", asy
     await openGuideLibrary(page);
     await page.getByRole("searchbox", { name: "Search guides" }).fill("Travel, Exploration");
     await page.getByRole("button", { name: "Read Travel, Exploration, and World Events" }).click();
-    await expect(page.getByText("Separate daily allowances give you 100 explores, 50 Mining attempts, and 50 Fishing attempts per UTC day.", { exact: false })).toBeVisible();
+    const allowances = page.getByRole("listitem").filter({ hasText: "Each UTC day you get 100 explores" });
+    await expect(allowances).toBeVisible();
+    await expect(allowances).toContainText("50 attempts each at Mining, Fishing, Harvesting and Woodcutting.");
+    await expect(allowances).toContainText("A sector's shared exploration pool is a separate limit.");
     const costs = page.getByText("Road bandits offer Fight or Pay 500 ryo.", { exact: false });
     await costs.scrollIntoViewIfNeeded();
     await expect(costs).toBeVisible();

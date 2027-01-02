@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { buyHollowGateAttunementServer } from "./hollow-gate-attunement-api";
 import assert from "node:assert/strict";
 import type { Character, HollowGateShrineRun } from "../types/character";
 import {
@@ -92,4 +93,47 @@ test("key forge: fails when shards are too few", () => {
     // 2026-10 rebalance: a key costs 120 shards, so 100 no longer forges one.
     assert.equal(KEY_FORGE_COST, 120);
     assert.equal(forgeHollowGateKey({ ...c, hollowShards: 100 }).ok, false);
+});
+
+test("a stalled shrine purchase can be retried at the same intended rank", async context => {
+    const controller = new AbortController();
+    const ranks: number[] = [];
+    let timeout = 0;
+    context.mock.method(AbortSignal, "timeout", (ms: number) => {
+        timeout = ms;
+        return controller.signal;
+    });
+    context.mock.method(globalThis, "fetch", async (_url, options) => {
+        ranks.push(JSON.parse(String(options?.body)).intendedRank);
+        if (ranks.length === 1) {
+            const signal = options?.signal;
+            if (!signal) throw new Error("No deadline");
+            return new Promise<Response>((_resolve, reject) => {
+                signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+            });
+        }
+        return Response.json({ ok: true, _saveVersion: 5, rank: 1, replayed: true, cost: 0,
+            character: { name: "Keeper", hollowGateAttunement: { "seasoned-delver": 1 } } });
+    });
+    const buy = () => buyHollowGateAttunementServer("Keeper", "seasoned-delver", 1);
+    const pending = buy();
+    controller.abort(new DOMException("Timed out", "TimeoutError"));
+    assert.match((await pending).error ?? "", /retry.*same/i);
+    assert.ok(timeout > 0 && timeout <= 20_000);
+    assert.equal((await buy()).replayed, true);
+    assert.deepEqual(ranks, [1, 1]);
+});
+
+test("only a confirmed save matching the player and requested shrine rank can update the character", async context => {
+    const base = { ok: true, _saveVersion: 8, rank: 1, character: { name: "Keeper", hollowGateAttunement: { cartographer: 1 } } };
+    const replies = [
+        { ...base, _saveVersion: 0 }, { ...base, _saveVersion: -1 }, { ...base, replayed: "yes" },
+        { ...base, character: { ...base.character, name: "Other" } }, { ...base, rank: 0 },
+        { ...base, character: { name: "Keeper", hollowGateAttunement: { "seasoned-delver": 1 } } },
+        { ...base, error: "Unconfirmed" },
+    ];
+    context.mock.method(globalThis, "fetch", async () => Response.json(replies.shift() ?? base));
+    const buy = () => buyHollowGateAttunementServer("Keeper", "cartographer", 1);
+    while (replies.length) assert.equal((await buy()).character, undefined);
+    assert.deepEqual((await buy()).character, base.character);
 });

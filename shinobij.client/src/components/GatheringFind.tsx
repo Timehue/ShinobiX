@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Character, VersionedCharacterCommit } from '../types/character';
-import { BIOME_GATHER_IDS, COMMON_GATHER_IDS, GATHER_NAMES, gatherYield, type CommonGatherId, type PendingGatherFind } from '../../../shared/gathering';
+import { BIOME_GATHER_IDS, COMMON_GATHER_IDS, GATHER_NAMES, gatherYield, type CommonGatherId, type GatherChoice, type PendingGatherFind } from '../../../shared/gathering';
 import { buildGatherVn, FIND_SCENES, gatherSceneImage } from '../lib/gathering-vn';
 import { claimGatherFind } from '../lib/gathering-api';
 import { TriggeredVisualNovel } from './TriggeredVisualNovel';
@@ -12,18 +12,21 @@ const USES: Record<CommonGatherId, string> = {
     'gather-binding-fiber': 'Smoke bombs · legendary blades · village supplies',
     'gather-iron-sand': 'Shuriken · legendary blades · village supplies',
 };
-export function GatheringFind({ find, character, sharedImages, onCharacter, onClose }: {
+export type HarvestAttempt = { choice: GatherChoice; pending: boolean; error?: string };
+
+export function GatheringFind({ find, character, sharedImages, retry, onAttempt, onCharacter, onClose }: {
+    retry?: HarvestAttempt; onAttempt: (attempt: HarvestAttempt | null) => void;
     find: PendingGatherFind; character: Character; sharedImages?: Record<string, string>;
     onCharacter: VersionedCharacterCommit; onClose: () => void;
 }) {
-    const [stage, setStage] = useState<'story' | 'choice' | 'collected'>(character.gatherIntroSeen ? 'choice' : 'story');
+    const [stage, setStage] = useState<'story' | 'choice' | 'collected'>(character.gatherIntroSeen || retry ? 'choice' : 'story');
     const [page, setPage] = useState(0);
     const [line, setLine] = useState(0);
-    const [common, setCommon] = useState<CommonGatherId>('gather-field-herb');
-    const [takeTrace, setTakeTrace] = useState(find.rareTrace);
+    const [common, setCommon] = useState<CommonGatherId>(retry?.choice.common ?? 'gather-field-herb');
+    const [takeTrace, setTakeTrace] = useState(retry?.choice.takeTrace ?? find.rareTrace);
     const [busy, setBusy] = useState(false);
     const inFlight = useRef(false);
-    const [error, setError] = useState('');
+    const [error, setError] = useState(retry?.error ?? '');
     const [collected, setCollected] = useState('');
     const preview = gatherYield(find, { common, takeTrace }) ?? [];
     const summary = preview.map((r) => `${r.count} × ${GATHER_NAMES[r.itemId]}`).join(' + ');
@@ -31,12 +34,20 @@ export function GatheringFind({ find, character, sharedImages, onCharacter, onCl
     async function collect() {
         if (inFlight.current) return;
         inFlight.current = true; setBusy(true); setError('');
+        const choice = { common, takeTrace };
+        onAttempt({ choice, pending: true });
         try {
-            const result = await claimGatherFind(character.name, find, { common, takeTrace });
-            if (!result.character) { setError(result.error || 'Your find remains saved. Try again.'); return; }
+            const result = await claimGatherFind(character.name, find, choice);
+            if (!result.character) {
+                const message = result.error || 'Your find remains saved. Try again.';
+                onAttempt({ choice, pending: false, error: message });
+                setError(message);
+                return;
+            }
             // Collected even if a newer save was adopted first and this commit is
             // refused as stale (the coordinator then reads the stored save back).
             onCharacter(result.character, result.saveVersion);
+            onAttempt(null);
             setCollected((result.rewards ?? []).map((r) => `${r.count} × ${GATHER_NAMES[r.itemId]}`).join(' + '));
             setStage('collected');
         } finally { inFlight.current = false; setBusy(false); }
@@ -49,7 +60,7 @@ export function GatheringFind({ find, character, sharedImages, onCharacter, onCl
         <section className="gather-panel" aria-busy={busy}>
             <div className="gather-art" style={{ backgroundImage: `url("${gatherSceneImage(find.biome)}")` }} role="img" aria-label={scene.scene}>
                 <div className="gather-heading"><span>FIELD DISCOVERY · SECTOR {find.sector}</span><h2>The Find</h2><p>{scene.title}</p></div>
-                <button className="gather-close" onClick={onClose} aria-label="Close and keep find saved">×</button>
+                <button className="gather-close" onClick={onClose} aria-label={stage === 'collected' || busy || error ? 'Close' : 'Close and keep find saved'}>×</button>
             </div>
             <div className="gather-body">
                 {stage === 'collected' ? <div className="gather-complete" role="status">
@@ -74,8 +85,8 @@ export function GatheringFind({ find, character, sharedImages, onCharacter, onCl
                     <div className="gather-reward" aria-live="polite"><span>YOU WILL RECEIVE</span><strong>{summary}</strong></div>
                     {error && <p className="gather-error" role="alert">{error}</p>}
                     <div className="gather-actions"><button onClick={() => void collect()} disabled={busy}>{busy ? 'Collecting…' : 'Collect this harvest'}</button>
-                        <button onClick={onClose}>Save for later</button><button className="gather-read" onClick={() => setStage('story')}>Read the scene</button></div>
-                    <p className="gather-saved-note">One harvest per find. Closing keeps this find saved in your map.</p>
+                        <button onClick={onClose}>{busy || error ? 'Return to the map' : 'Save for later'}</button><button className="gather-read" disabled={busy} onClick={() => setStage('story')}>Read the scene</button></div>
+                    {!error && <p className="gather-saved-note">{busy ? 'Confirming your harvest. You can return to the map.' : 'One harvest per find. Closing keeps this find saved in your map.'}</p>}
             </footer>}
         </section>
     </Modal>;

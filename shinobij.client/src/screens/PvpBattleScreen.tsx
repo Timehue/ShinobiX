@@ -1,3 +1,4 @@
+import { COMBAT_MAX_ROUNDS } from "../../../shared/combat-limits";
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { CombatHotkeyButton } from "../components/CombatHotkeys";
 import { combatJutsuSlotIds, equipmentHotkey, jutsuHotkey } from "../lib/combat-hotkeys";
@@ -25,6 +26,7 @@ import type { GameItem, Jutsu, SavedBloodline } from "../types/combat";
 import { JUTSU_MAX_LEVEL } from "../constants/game";
 import { CombatRoundTimer } from "../components/CombatRoundTimer";
 import { PvpBattleChatForm } from "../components/PvpBattleChatForm";
+import { readBattleChat, readBattleSpectators, type BattleChatMsg, type SpectatorEntry } from "../lib/pvp-battle-feed";
 import { PVP_PREFIGHT_COUNTDOWN_SECONDS, PVP_TURN_MS, pvpTurnDeadlineAt } from "../../../shared/pvp-turn";
 import { serverNow } from "../lib/server-clock";
 import { CombatSideHud } from "../components/CombatSideHud";
@@ -57,7 +59,7 @@ import { biomeLabel, terrainEffects, weatherEffects } from "../data/world";
 import { starterItemArtworkFor } from "../data/starter-items";
 import { resolveItemArtwork } from "../lib/items";
 import { weatherFromElements } from "../../../shared/sector-weather";
-import { getJutsuMastery, scaleJutsuByLevel } from "../lib/jutsu-scaling";
+import { battleMastery, battlePower } from "../lib/battle-jutsu-display";
 import { normalizeEquipmentSlot } from "../lib/equipment";
 import { weaponEffectDisplayValue } from "../lib/weapon-effect-display";
 import { hasAffordablePvpPaidAction } from "../lib/pvp-action-affordability";
@@ -415,7 +417,9 @@ export function PvpBattleScreen({
         setSessionRetryKey(key => key + 1);
     }, [seedSession, battleId, markStreamReconnecting]);
     const [submitting, setSubmitting] = useState(false);
-    const submitInFlightRef = useRef(false);
+    const submitInFlightRef = useRef<AbortController | null>(null);
+    const visibleSession = useRef(session);
+    useLayoutEffect(() => { visibleSession.current = session; }, [session]);
     // A timed-out POST may still commit on the server. Keep its token for an
     // exact retry against the same session revision so it cannot spend twice.
     const pendingMoveRef = useRef<PendingPvpMove | null>(null);
@@ -433,7 +437,8 @@ export function PvpBattleScreen({
         Boolean(selectedActionId || pendingJutsuId || pendingJutsuDirect || pendingBasicAttack || pendingWeaponId),
     );
     const [inspectedJutsuId, setInspectedJutsuId] = useState("");
-    const [moveFeedback, setMoveFeedback] = useState("");
+    const [moveIssue, setMoveIssue] = useState<{ revision: number; message: string; join?: boolean } | null>(null);
+    const moveFeedback = moveIssue && moveIssue.revision === session?.stateRevision ? moveIssue.message : "";
     // Mobile Actions|Battle Log tabs (+ unread badge on the log). Desktop shows both.
     // Memoized: a fresh array on every render while a warning shows made the
     // memoized battle log regroup the whole log on each re-render.
@@ -548,6 +553,8 @@ export function PvpBattleScreen({
             exitCheckAbortRef.current?.abort();
             exitCheckAbortRef.current = null;
             pvpRewardRef.current = false;
+            submitInFlightRef.current?.abort();
+            submitInFlightRef.current = null;
             pendingMoveRef.current = null;
             continuationFenceRef.current.invalidate();
         };
@@ -660,6 +667,7 @@ export function PvpBattleScreen({
         const transportAbort = new AbortController();
         const parsedSeed = seedSession ? parsePvpSessionProjection(seedSession, battleId) : null;
         let hasLoadedSession = parsedSeed?.kind === "session";
+        let receivedVerdict = false;
         let streamFailures = 0;
         let es: EventSource | null = null;
         let pollTimer: number | null = null;
@@ -723,6 +731,7 @@ export function PvpBattleScreen({
             }
             if (parsed.kind !== "session") return null;
             hasLoadedSession = true;
+            if (parsed.session.status === "done") receivedVerdict = true;
             if (active && isCurrentScope()) {
                 setSessionLoadFailure("");
             }
@@ -740,15 +749,20 @@ export function PvpBattleScreen({
         // Tier 0 fetch: one authoritative GET alongside the stream, which also
         // sends the full session the moment it opens. Without either the screen
         // would render blank until the first move.
+        const readProjection = (attempts: number) => fetchInitialPvpProjection({
+            battleId,
+            fetchSession: (input, init) => fetch(input, init),
+            signal: transportAbort.signal,
+            isActive: () => active && isCurrentScope(),
+            attempts,
+        });
+        const initialRead = readProjection(MAX_MISSING_SESSION_ATTEMPTS);
+        let streamHasFrame = false;
         async function fetchInitial(): Promise<PvpSessionState | null> {
-            const initial = await fetchInitialPvpProjection({
-                battleId,
-                fetchSession: (input, init) => fetch(input, init),
-                signal: transportAbort.signal,
-                isActive: () => active && isCurrentScope(),
-                attempts: MAX_MISSING_SESSION_ATTEMPTS,
-            });
-            if (initial.kind === "aborted") return null;
+            const initial = await initialRead;
+            if (!active || !isCurrentScope() || initial.kind === "aborted") return null;
+            if (streamHasFrame && (initial.kind === "missing"
+                || (initial.kind === "unavailable" && initial.seedMayRemainVisible))) return null;
             if (initial.kind === "session") return acceptSession(initial.session);
             if (initial.kind === "terminal" || initial.kind === "missing") {
                 endSession(initial.message);
@@ -768,47 +782,38 @@ export function PvpBattleScreen({
         // Long-poll fallback used when the stream is unavailable (a browser
         // without EventSource, or the stream could not be constructed).
         async function pollFallback() {
+            // The initial lookup owns publication retries. A parallel poll
+            // could otherwise close a brand-new battle on its first 404.
+            const first = await initialRead;
+            if (first.kind === "aborted" || (first.kind === "session" && first.session.status === "done")) return;
             let misses = 0;
-            while (active) {
-                if (document.visibilityState === "hidden") {
-                    try { await abortableDelay(2_000, transportAbort.signal); } catch { break; }
+            while (active && isCurrentScope()) {
+                const hidden = document.visibilityState === "hidden";
+                try { await abortableDelay(hidden ? 2_000 : 1_000, transportAbort.signal); } catch { break; }
+                if (!active || !isCurrentScope()) break;
+                if (document.visibilityState === "hidden") continue;
+                const result = await readProjection(1);
+                if (!active || !isCurrentScope() || result.kind === "aborted") break;
+                if (result.kind === "session") {
+                    const data = acceptSession(result.session);
+                    if (data?.status === "done") break;
+                    misses = 0;
+                    markStreamConnected();
                     continue;
                 }
-                try {
-                    const res = await fetch(`/api/pvp/session?id=${encodeURIComponent(battleId)}`, {
-                        signal: transportAbort.signal,
-                    });
-                    if (res.ok) {
-                        const data = acceptSession(await res.json());
-                        if (!data) {
-                            misses += 1;
-                        } else {
-                            misses = 0;
-                            if (active) markStreamConnected();
-                            if (data.status === "done") break;
-                        }
-                    } else if (res.status === 404 || res.status === 409) {
-                        endSession(
-                            res.status === 409
-                                ? "This ranked battle ended as a no-contest."
-                                : "The battle session is unavailable or expired.",
-                        );
-                        break;
-                    } else misses += 1;
-                } catch { misses += 1; }
-                if (misses >= MAX_MISSING_SESSION_ATTEMPTS) {
-                    endSession("The battle session is unavailable or expired.");
+                if (result.kind === "terminal") {
+                    endSession(result.message);
                     break;
                 }
-                try { await abortableDelay(1_000, transportAbort.signal); } catch { break; }
+                if (++misses >= MAX_MISSING_SESSION_ATTEMPTS) {
+                    if (result.kind === "missing") endSession("The battle session is unavailable or expired.");
+                    else endSession(result.message);
+                    break;
+                }
+                markStreamReconnecting();
             }
         }
 
-        // The battle stream: the screen's one live transport (fighters and
-        // spectators alike). The server pushes `session` the moment the battle
-        // row is written, `end` when the battle is over, and `reconnect` when it
-        // ends a stream on purpose: the 13-minute renewal, or a deploy handing
-        // the battle to the new server. Timing: lib/pvp-stream-transport.ts.
         function startStream() {
             if (!active) return;
             if (typeof EventSource === "undefined") {
@@ -819,23 +824,39 @@ export function PvpBattleScreen({
                 // `viewer` keys the server's stream budget per player; EventSource
                 // cannot carry the x-player-name header that fetch requests do.
                 es = new EventSource(`/api/pvp/stream?id=${encodeURIComponent(battleId)}&viewer=${encodeURIComponent(character.name)}`);
+                const source = es;
+                const currentStream = () => active && es === source && isCurrentScope();
+                // Pings can keep a broken board alive indefinitely. Once its
+                // stream is unreadable use the same bounded reads as a browser
+                // without EventSource. Retired streams cannot close a new one.
+                const recoverBoard = () => {
+                    if (!currentStream()) return;
+                    source.close();
+                    es = null;
+                    clearHealthyTimer();
+                    if (!receivedVerdict) {
+                        markStreamReconnecting();
+                        void pollFallback();
+                    }
+                };
                 // Arm the silence watch now, not on `open`: a stream stuck
                 // connecting (no open, no error) would otherwise wait forever.
                 lastStreamEventAt = Date.now();
                 es.addEventListener("session", (e) => {
-                    if (!active || !isCurrentScope()) return;
+                    if (!currentStream()) return;
                     lastStreamEventAt = Date.now();
                     // Any message arriving means the channel is healthy.
                     markStreamConnected();
                     try {
                         const parsed = acceptSession(JSON.parse((e as MessageEvent).data));
-                        if (!parsed) markStreamReconnecting();
-                    } catch { markStreamReconnecting(); }
+                        if (parsed) streamHasFrame = true;
+                        else recoverBoard();
+                    } catch { recoverBoard(); }
                 });
                 // The server's 15 s heartbeat: proof a quiet fight's stream is alive.
-                es.addEventListener("ping", () => { lastStreamEventAt = Date.now(); });
+                es.addEventListener("ping", () => { if (currentStream()) lastStreamEventAt = Date.now(); });
                 es.addEventListener("open", () => {
-                    if (!active) return;
+                    if (!currentStream()) return;
                     lastStreamEventAt = Date.now();
                     markStreamConnected();
                     // Failures are forgiven only once the stream has stayed up a
@@ -846,25 +867,24 @@ export function PvpBattleScreen({
                         streamFailures = 0;
                     }, PVP_STREAM_HEALTHY_AFTER_MS);
                 });
-                es.addEventListener("reconnect", () => { reopenStream(); });
+                es.addEventListener("reconnect", () => { if (currentStream()) reopenStream(); });
                 es.addEventListener("end", (event) => {
-                    es?.close();
-                    es = null;
-                    clearHealthyTimer();
+                    if (!currentStream()) return;
                     let message = "The battle session is unavailable or expired.";
                     try {
                         const reason = JSON.parse((event as MessageEvent).data) as { reason?: string };
-                        if (reason.reason === "session-done") return;
+                        // An end notice carries no winner or settlement data.
+                        if (reason.reason === "session-done") return recoverBoard();
                         if (reason.reason === "ranked-no-contest") message = "This ranked battle ended as a no-contest.";
                     } catch { /* default terminal copy */ }
                     endSession(message);
                 });
                 es.onerror = () => {
-                    es?.close();
+                    if (!currentStream()) return;
+                    source.close();
                     es = null;
                     clearHealthyTimer();
                     lastStreamEventAt = 0;
-                    if (!active) return;
                     streamFailures += 1;
                     if (!hasLoadedSession && streamFailures >= MAX_MISSING_SESSION_ATTEMPTS) {
                         streamGaveUp = true;
@@ -913,7 +933,8 @@ export function PvpBattleScreen({
         const fighter = role === "p1" ? session.p1 : session.p2;
         if (fighter.name.trim().toLowerCase() !== character.name.trim().toLowerCase()) return;
         let cancelled = false;
-        const isCurrentScope = continuationFenceRef.current.capture();
+        const active = continuationFenceRef.current.capture();
+        const isCurrentScope = () => !cancelled && active() && isAccountSessionCurrent();
         const joinAbort = new AbortController();
         void (async () => {
             let lastFailure = "Could not join this battle. Retry by reopening it.";
@@ -936,7 +957,11 @@ export function PvpBattleScreen({
                     });
                     if (res.ok) {
                         const parsed = applySessionProjection(await res.json(), isCurrentScope);
-                        if (parsed.kind === "session") { setMoveFeedback(""); return; }
+                        if (!isCurrentScope() || parsed.kind === "terminal") return;
+                        if (parsed.kind === "session") {
+                            setMoveIssue(previous => previous?.join ? null : previous);
+                            return;
+                        }
                         lastFailure = parsed.message;
                     } else {
                         const body = await res.json().catch(() => ({} as { error?: string }));
@@ -944,7 +969,10 @@ export function PvpBattleScreen({
                     }
                 } catch { /* retry */ }
             }
-            if (!cancelled && isCurrentScope()) setMoveFeedback(lastFailure);
+            if (isCurrentScope() && visibleSession.current === session) {
+                setMoveIssue(previous => previous?.revision === session.stateRevision && !previous.join ? previous
+                    : { message: lastFailure, revision: session.stateRevision, join: true });
+            }
         })();
         return () => { cancelled = true; joinAbort.abort(); };
     }, [battleId, role, runtimeScopeKey, session?.status, session?.joined?.p1, session?.joined?.p2, session?.p1.name, session?.p2.name]);
@@ -1557,7 +1585,7 @@ export function PvpBattleScreen({
     }, [session?.status, battleId]);
 
     /* ── Battle chat state ── */
-    type BattleChatMsg = { author: string; text: string; ts: number; role: "fighter" | "spectator" };
+    const chatWrite = useRef({ busy: false, revision: 0 });
     const [battleChatMessages, setBattleChatMessages] = useState<BattleChatMsg[]>([]);
     const [battleChatSending, setBattleChatSending] = useState(false);
     const [battleChatError, setBattleChatError] = useState("");
@@ -1592,20 +1620,20 @@ export function PvpBattleScreen({
     /* Poll battle chat every 3s while it is open (paused when tab hidden) */
     useEffect(() => {
         if (!battleId || !battleChatVisible) return;
-        let active = true;
-        const poll = () => {
-            if (document.visibilityState === "hidden") return;
-            fetch(`/api/pvp/chat?id=${encodeURIComponent(battleId)}`)
-                .then(r => r.json())
-                .then(msgs => { if (active && Array.isArray(msgs)) setBattleChatMessages(prev => sameListJson(prev, msgs) ? prev : msgs); })
-                .catch(() => {});
-        };
-        poll();
-        // visiblePoll owns all three behaviours this used to hand-roll: skip the
-        // tick while hidden, catch up the moment the tab is shown, and jitter the
-        // interval so every client in the battle does not poll on the same tick.
-        const stop = visiblePoll(poll, 3000);
-        return () => { active = false; stop(); };
+        const controller = new AbortController();
+        const stop = visiblePoll(async () => {
+            if (chatWrite.current.busy) return;
+            const { revision } = chatWrite.current;
+            try {
+                const response = await fetch(`/api/pvp/chat?id=${encodeURIComponent(battleId)}`, {
+                    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]),
+                });
+                const feed = response.ok ? readBattleChat(await response.json()) : null;
+                if (feed && !controller.signal.aborted && revision === chatWrite.current.revision)
+                    setBattleChatMessages(prev => sameListJson(prev, feed) ? prev : feed);
+            } catch { /* retain confirmed messages */ }
+        }, 3000, 0.1, { immediate: true });
+        return () => { controller.abort(); stop(); };
     }, [battleId, battleChatVisible]);
 
     /* Auto-scroll chat */
@@ -1616,7 +1644,10 @@ export function PvpBattleScreen({
     async function sendBattleChat(draft: string) {
         const text = draft.trim();
         if (battleChatLocked) return;
-        if (!text || !battleId || battleChatSending) return;
+        if (!text || !battleId || battleChatSending || chatWrite.current.busy) return;
+        // Ignore a poll that began before this send, even if it returns last.
+        chatWrite.current.busy = true;
+        chatWrite.current.revision++;
         const isCurrent = continuationFenceRef.current.capture();
         setBattleChatSending(true);
         setBattleChatError("");
@@ -1628,39 +1659,41 @@ export function PvpBattleScreen({
                 signal: AbortSignal.timeout(8_000),
             });
             const data: unknown = await response.json().catch(() => null);
-            if (!response.ok || !Array.isArray(data)) {
+            const feed = response.ok ? readBattleChat(data, character.name, battleChatMessages.at(-1)) : null;
+            if (!feed) {
                 const error = data && typeof data === "object" && "error" in data ? data.error : null;
                 throw new Error(typeof error === "string" ? error : "Message could not be sent. Try again.");
             }
             if (!isCurrent() || !isAccountSessionCurrent()) return;
             // Show only the server-confirmed feed; true lets the form clear its draft.
-            setBattleChatMessages(data);
+            setBattleChatMessages(feed);
             return true;
         } catch (error) {
             if (isCurrent() && isAccountSessionCurrent())
                 setBattleChatError(error instanceof Error && error.name !== "TimeoutError" ? error.message : "Message could not be sent. Try again.");
         } finally {
+            chatWrite.current.busy = false;
             if (isCurrent()) setBattleChatSending(false);
         }
     }
 
     /* ── Spectator list state ── */
-    type SpectatorEntry = { name: string; joinedAt: number };
     const [spectatorList, setSpectatorList] = useState<SpectatorEntry[]>([]);
 
     useEffect(() => {
         if (!battleId) return;
-        let active = true;
-        const poll = () => {
-            if (document.visibilityState === "hidden") return;
-            fetch(`/api/pvp/spectate?id=${encodeURIComponent(battleId)}`)
-                .then(r => r.json())
-                .then(specs => { if (active && Array.isArray(specs)) setSpectatorList(prev => sameListJson(prev, specs) ? prev : specs); })
-                .catch(() => {});
-        };
-        poll();
-        const stop = visiblePoll(poll, 5000);
-        return () => { active = false; stop(); };
+        const controller = new AbortController();
+        const stop = visiblePoll(async () => {
+            try {
+                const response = await fetch(`/api/pvp/spectate?id=${encodeURIComponent(battleId)}`, {
+                    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]),
+                });
+                const list = response.ok ? readBattleSpectators(await response.json()) : null;
+                if (list && !controller.signal.aborted)
+                    setSpectatorList(prev => sameListJson(prev, list) ? prev : list);
+            } catch { /* keep the last confirmed roster */ }
+        }, 5000, 0.1, { immediate: true });
+        return () => { controller.abort(); stop(); };
     }, [battleId]);
 
     /* Spectator presence heartbeat. The server prunes any spectator whose last
@@ -1674,17 +1707,16 @@ export function PvpBattleScreen({
         && character.name.trim().toLowerCase() !== session.p2.name.trim().toLowerCase();
     useEffect(() => {
         if (!battleId || !amSpectatorLive) return;
-        const beat = () => {
-            if (document.visibilityState === "hidden") return;
-            fetch(`/api/pvp/spectate?id=${encodeURIComponent(battleId)}`, {
+        const controller = new AbortController();
+        const stop = visiblePoll(async () => {
+            await fetch(`/api/pvp/spectate?id=${encodeURIComponent(battleId)}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: character.name, action: "join" }),
+                signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]),
             }).catch(() => {});
-        };
-        beat();
-        const iv = setInterval(beat, 20_000);
-        return () => clearInterval(iv);
+        }, 20_000, 0, { immediate: true });
+        return () => { controller.abort(); stop(); };
     }, [battleId, amSpectatorLive, character.name]);
     // All navigation exits retire presence, including Back while the session
     // is still loading. Keep this separate from heartbeat restarts on load.
@@ -1815,6 +1847,7 @@ export function PvpBattleScreen({
     const awaitingFighterName = session.joined?.p1 !== true ? session.p1.name
         : session.joined?.p2 !== true ? session.p2.name : opp.name;
     const done = session.status === "done";
+    const playedRound = done ? Math.min(session.round, COMBAT_MAX_ROUNDS) : session.round;
     const iWon = (session.winner === "p1" && role === "p1") || (session.winner === "p2" && role === "p2");
     const isDraw = session.winner === "draw";
     const battleOutcome: PvpBattleOutcome = isCancelledUnstartedPvpDuel(session)
@@ -1852,14 +1885,12 @@ export function PvpBattleScreen({
     }
     const sessionEquippedJutsuRaw = Array.isArray(me.character?.jutsu)
         ? (me.character.jutsu as Jutsu[]).map((raw) => {
-            // normalizeJutsu rebuilds a fixed shape and DROPS bloodlineRank, so the
-            // sealed session's rank (S/A on bloodline + legacy jutsu) was lost here —
-            // effectiveTagPercent then displayed capped tags at the global 30 cap
-            // instead of 35/40. Re-attach the sealed rank so the inspect panel shows
-            // the same percents the server actually resolves.
+            // Keep explicit utility and offense flags from the sealed fighter.
+            // A 40 AP strike can opt out of the usual utility convention.
             const jutsu = normalizeJutsu(raw);
             return {
                 ...jutsu,
+                ...(typeof raw.isUtility === "boolean" ? { isUtility: raw.isUtility, type: raw.type ?? jutsu.type } : {}),
                 ...(raw.bloodlineRank ? { bloodlineRank: raw.bloodlineRank } : {}),
                 image: localJutsuArtById[jutsu.id] || jutsu.image || sharedImages['jutsu:' + jutsu.id] || "",
             };
@@ -2000,10 +2031,14 @@ export function PvpBattleScreen({
 
     async function submitAction(pvpAction: string, pvpTile?: number, pvpJutsuId?: string, pvpItem?: GameItem, opts?: { auto?: boolean; allowWhenNotMyTurn?: boolean }) {
         const currentSession = session;
-        if (!currentSession || submitInFlightRef.current || done) return;
+        if (!currentSession || submitInFlightRef.current || done || !isAccountSessionCurrent()) return;
         if (!isMyTurn && !opts?.allowWhenNotMyTurn) return;
-        const isCurrentScope = continuationFenceRef.current.capture();
-        submitInFlightRef.current = true;
+        const internalScopeIsCurrent = continuationFenceRef.current.capture();
+        const isCurrentScope = () => internalScopeIsCurrent() && isAccountSessionCurrent();
+        const setMoveFeedback = (message: string, revision = currentSession.stateRevision) =>
+            setMoveIssue(message ? { revision, message } : null);
+        const moveAbort = new AbortController();
+        submitInFlightRef.current = moveAbort;
         setSubmitting(true);
         // Hard timeout on the move request. Without this a hung/stalled fetch
         // (slow server, a non-JSON error page that never finishes, a dropped
@@ -2011,7 +2046,6 @@ export function PvpBattleScreen({
         // round-timer auto-wait is gated on `!submitting`, the turn freezes until
         // the 90s AFK claim. Aborting after 12s always clears `submitting` (via
         // finally), which re-arms the queued auto-wait so the turn advances.
-        const moveAbort = new AbortController();
         const moveTimeout = setTimeout(() => moveAbort.abort(), 12000);
         try {
             // Biome + weather are NOT sent here — the server intentionally
@@ -2019,7 +2053,7 @@ export function PvpBattleScreen({
             // and reads from the sealed session instead. Sealing happens at
             // /api/pvp/session POST via pvpSessionEnvironment().
             const body: Record<string, unknown> = {
-                battleId, role, action: pvpAction,
+                battleId, role, action: pvpAction, expectedRevision: currentSession.stateRevision,
             };
             if (opts?.auto) body.auto = true;
             if (pvpTile !== undefined) body.tile = pvpTile;
@@ -2057,7 +2091,8 @@ export function PvpBattleScreen({
             if (res.ok) {
                 const moveEnvelope = splitPvpMoveResponse(await res.json());
                 const parsed = parsePvpSessionProjection(moveEnvelope.projection, battleId);
-                if (!isCurrentScope()) return;
+                const latest = visibleSession.current;
+                if (!isCurrentScope() || !latest || latest.status === "done") return;
                 if (parsed.kind === "terminal") {
                     if (pendingMoveRef.current?.token === moveToken) pendingMoveRef.current = null;
                     markSessionUnavailable(parsed.message, isCurrentScope);
@@ -2068,6 +2103,12 @@ export function PvpBattleScreen({
                     return;
                 }
                 const data = parsed.session;
+                const decision = decidePvpSessionRevision(latest, data);
+                if (decision === "stale" || decision === "foreign") return;
+                if (decision === "conflict") {
+                    setSession(current => acceptRevision(current, data));
+                    return;
+                }
                 // Structured soft-reject: the action did NOT apply (still my turn,
                 // session unchanged on the server). Surface the reason once — the
                 // server may have also logged it (message paths), so de-dup on the
@@ -2075,16 +2116,8 @@ export function PvpBattleScreen({
                 // adjust without re-arming. Don't reset the round timer.
                 if (moveEnvelope.rejected) {
                     if (pendingMoveRef.current?.token === moveToken) pendingMoveRef.current = null;
-                    const reason = moveEnvelope.rejected.reason;
-                    setMoveFeedback(reason);
-                    setSession(current => {
-                        const decision = decidePvpSessionRevision(current, data);
-                        if (decision === "stale" || decision === "foreign" || decision === "conflict") {
-                            if (decision === "conflict") acceptRevision(current, data);
-                            return current;
-                        }
-                        return decision === "accept" ? data : current;
-                    });
+                    setMoveFeedback(moveEnvelope.rejected.reason, data.stateRevision);
+                    setSession(current => acceptRevision(current, data));
                     return;
                 }
                 if (pendingMoveRef.current?.token === moveToken) pendingMoveRef.current = null;
@@ -2111,15 +2144,17 @@ export function PvpBattleScreen({
                 // can retry or choose a different legal target.
                 const errData = await res.json().catch(() => ({} as Record<string, unknown>));
                 const errMsg = typeof errData?.error === "string" ? errData.error : "That move may not have gone through. Choose your action again.";
-                if (isCurrentScope()) {
-                    // A 5xx may follow a successful combat commit whose receipt
-                    // or response failed. Keep that token for an exact retry.
-                    if (res.status < 500 && pendingMoveRef.current?.token === moveToken) pendingMoveRef.current = null;
-                    if (res.status === 409 && pvpAction !== "cancel-unjoined") {
+                if (isCurrentScope() && visibleSession.current === currentSession) {
+                    // A timeout, an expired login or a rate limit on a retry
+                    // can follow a committed move whose reply never arrived.
+                    if ([400, 403, 404, 409, 422].includes(res.status) && pendingMoveRef.current?.token === moveToken) {
+                        pendingMoveRef.current = null;
+                    }
+                    if (res.status === 409 && pvpAction !== "cancel-unjoined" && /no-contest/i.test(errMsg)) {
                         markSessionUnavailable("This ranked battle ended as a no-contest.", isCurrentScope);
                         return;
                     }
-                    if (res.status === 404) {
+                    if (res.status === 404 || (res.status === 409 && /session is no longer active/i.test(errMsg))) {
                         markSessionUnavailable("The battle session is unavailable or expired.", isCurrentScope);
                         return;
                     }
@@ -2134,7 +2169,7 @@ export function PvpBattleScreen({
             // Network error or 12s timeout. Leave selections so the player can
             // retry; surface a timeout so a stalled turn doesn't look silently
             // frozen. The round-timer auto-wait re-fires once `submitting` clears.
-            if (isCurrentScope()) {
+            if (isCurrentScope() && visibleSession.current === currentSession) {
                 setMoveFeedback((err as { name?: string } | null)?.name === "AbortError"
                     ? "Move timed out. Retry the same action to check whether it landed."
                     : "The move response was lost. Retry the same action to check whether it landed.");
@@ -2142,8 +2177,10 @@ export function PvpBattleScreen({
         }
         finally {
             clearTimeout(moveTimeout);
-            submitInFlightRef.current = false;
-            if (isCurrentScope()) setSubmitting(false);
+            if (submitInFlightRef.current === moveAbort) {
+                submitInFlightRef.current = null;
+                if (isCurrentScope()) setSubmitting(false);
+            }
         }
     }
 
@@ -2296,7 +2333,7 @@ export function PvpBattleScreen({
                     stamina={me.stamina} maxStamina={me.maxStamina}
                     shield={me.shield}
                     village={(me.character?.village as string) || ""}
-                    turn={session.round}
+                    turn={playedRound}
                     statuses={me.statuses}
                     currentRound={session.round}
                     isActive={bothJoined && displayedMyTurn && !done}
@@ -2308,7 +2345,7 @@ export function PvpBattleScreen({
                 <CombatHudMain activeTab={battleTabs.tab}>
                     <CombatHudHeader
                         title={biomeLabel(arenaBiome)}
-                        subtitle={<>Round {session.round} | PvP Duel</>}
+                        subtitle={<>Round {playedRound}/{COMBAT_MAX_ROUNDS} | PvP Duel</>}
                     />
 
                     <CombatEnvironmentStrip className="combat-grid-environment">
@@ -2652,7 +2689,7 @@ export function PvpBattleScreen({
                             {done ? null : amSpectator ? (
                                 <>
                                     <div className="card menu">
-                                        <span>Watching {session.activePlayer === "p1" ? session.p1.name : session.p2.name}'s turn · Round {session.round}</span>
+                                        <span>Watching {session.activePlayer === "p1" ? session.p1.name : session.p2.name}'s turn · Round {playedRound}</span>
                                         <button type="button" onClick={() => exitBattle(returnTarget)}>Stop watching</button>
                                     </div>
                                     {practiceSlotRef && <div className="rh-watch" ref={practiceSlotRef} />}
@@ -2707,8 +2744,7 @@ export function PvpBattleScreen({
                                                             <CombatJutsuMeta
                                                                 character={character}
                                                                 jutsu={j}
-                                                                statuses={me.statuses}
-                                                                round={session.round}
+                                                                apCost={availability.apCost}
                                                                 activeCooldown={cooldownRemaining}
                                                                 sealedResourceCosts={{
                                                                     chakraCost: j.chakraCost ?? 0,
@@ -2920,9 +2956,9 @@ export function PvpBattleScreen({
                                         );
                                     })()}
                                     {inspectedJutsu && (() => {
-                                        const mastery = getJutsuMastery(character, inspectedJutsu.id);
-                                        const combatMasteryLevel = session.rankedFormatVersion === 1 ? JUTSU_MAX_LEVEL : mastery.level;
-                                        const scaled = scaleJutsuByLevel(inspectedJutsu, combatMasteryLevel);
+                                        const mastery = battleMastery(character, me.character, inspectedJutsu.id, session.rankedFormatVersion === 1);
+                                        const combatMasteryLevel = mastery.level;
+                                        const power = battlePower(inspectedJutsu, combatMasteryLevel);
                                         const detailDescription = jutsuDetailDescription(inspectedJutsu, combatMasteryLevel);
                                         return (
                                             <CombatDetailPortal
@@ -2932,7 +2968,7 @@ export function PvpBattleScreen({
                                                 onClose={() => setInspectedJutsuId("")}
                                             >
                                                 <div className="combat-jutsu-detail-header">
-                                                    <div><strong id={`pvp-combat-detail-label-jutsu-${inspectedJutsu.id}`}>{inspectedJutsu.name}</strong><small>Level {combatMasteryLevel} / {JUTSU_MAX_LEVEL}</small></div>
+                                                    <div><strong id={`pvp-combat-detail-label-jutsu-${inspectedJutsu.id}`}>{inspectedJutsu.name}</strong><small>Level {combatMasteryLevel} / {JUTSU_MAX_LEVEL}{mastery.stored > combatMasteryLevel && ` · Rank cap (trained to ${mastery.stored})`}</small></div>
                                                     <button type="button" data-combat-detail-close aria-label="Close combat details" onClick={() => setInspectedJutsuId("")}>x</button>
                                                 </div>
                                                 <div className="combat-jutsu-detail-grid">
@@ -2940,7 +2976,7 @@ export function PvpBattleScreen({
                                                     <span><strong>Element:</strong> {inspectedJutsu.element}</span>
                                                     <span><strong>AP:</strong> {pvpAdjustedJutsuApCost(inspectedJutsu.ap ?? 40)}</span>
                                                     <span><strong>Range:</strong> {inspectedJutsu.range}</span>
-                                                    <span><strong>Effect Power:</strong> {scaled.scaledEffectPower}</span>
+                                                    <span><strong>Effect Power:</strong> {power.label}</span>
                                                     <span><strong>Cooldown:</strong> {inspectedJutsu.cooldown}</span>
                                                     <span><strong>Chakra Cost:</strong> {Math.max(0, Number(inspectedJutsu.chakraCost) || 0)}</span>
                                                     <span><strong>Stamina Cost:</strong> {Math.max(0, Number(inspectedJutsu.staminaCost) || 0)}</span>
@@ -2948,7 +2984,7 @@ export function PvpBattleScreen({
                                                 {(() => { const t = jutsuTargetingLabel(inspectedJutsu); return <p className="combat-jutsu-detail-desc"><strong style={{ color: "var(--purple-400)" }}><GameArtIcon kind="attack" size={15} /> {t.short}:</strong> {t.detail}</p>; })()}
                                                 {detailDescription && <p className="combat-jutsu-detail-desc">{detailDescription}</p>}
                                                 <div className="combat-jutsu-effects-list">
-                                                    <JutsuEffectCards jutsu={inspectedJutsu} scaledEffectPower={scaled.scaledEffectPower} masteryLevel={combatMasteryLevel} lensDiscipline={playerLensDiscipline(character, savedBloodlines)} />
+                                                    <JutsuEffectCards jutsu={inspectedJutsu} scaledEffectPower={power.power} masteryLevel={combatMasteryLevel} lensDiscipline={playerLensDiscipline(character, savedBloodlines)} />
                                                 </div>
                                             </CombatDetailPortal>
                                         );
@@ -3035,7 +3071,7 @@ export function PvpBattleScreen({
                     stamina={opp.stamina} maxStamina={opp.maxStamina}
                     shield={opp.shield}
                     village={(opp.character?.village as string) || ""}
-                    turn={session.round}
+                    turn={playedRound}
                     statuses={opp.statuses}
                     currentRound={session.round}
                     isActive={bothJoined && !displayedMyTurn && !done}

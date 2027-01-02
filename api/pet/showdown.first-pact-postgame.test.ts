@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
 import {
     createFirstPactProgress,
+    FIRST_PACT_DISTRICT_WRITS,
+    FIRST_PACT_TOURNAMENT,
     FIRST_PACT_EXHIBITION_LENGTH,
     FIRST_PACT_EXHIBITION_ROUNDS,
     FIRST_PACT_EXHIBITION_STANDING,
@@ -83,6 +85,34 @@ test('an Exhibition round fields the server\'s rentals, never pets the browser n
     assert.ok(fielded.every((id: string) => id.startsWith('rental-')));
     const skipped = await battle({ action: 'first-pact', encounterId: FIRST_PACT_EXHIBITION_ROUNDS[2].id });
     assert.equal(skipped.status, 409, 'rounds are fought in order');
+});
+
+test('a returning player keeps the final stable win and an answered writ across a repeat crossing', async () => {
+    const writ = FIRST_PACT_DISTRICT_WRITS[0];
+    const final = FIRST_PACT_TOURNAMENT.find(round => round.requiredWins === 2)!;
+    await kv.set(`first-pact:${PLAYER}`, {
+        ...createFirstPactProgress(), version: 9, chapter: 2, courtStanding: 200,
+        stableQuest: { status: 'accepted', tournamentWins: 2, battleProofs: ['quarter', 'semi'] },
+    });
+    for (const encounter of [final, writ]) {
+        const id = 'retained-' + encounter.id;
+        await kv.set(`sd-fp:${PLAYER}:${id}`, { encounterId: encounter.id });
+        await kv.set(`pet:showdown:${PLAYER}:${id}`, {
+            sessionId: id, bindingKind: 'first-pact', finished: true, outcome: 'win', player: [],
+        });
+    }
+    // A state read can settle a retained session before the crossing itself is saved.
+    for (const action of ['journey-state', 'journey-enter', 'journey-enter']) {
+        const result = await pact({ action });
+        assert.equal(result.status, 200);
+        const saved = await progress();
+        assert.equal(saved.courtStanding, 200 + 300 + writ.standing);
+        assert.equal(saved.stableQuest.status, 'complete');
+        assert.deepEqual(saved.stableQuest.battleProofs, ['quarter', 'semi', 'showdown:retained-' + final.id]);
+        assert.deepEqual(saved.writs, [writ.id]);
+        assert.deepEqual(saved.writProofs, ['showdown:retained-' + writ.id]);
+        assert.equal(!!saved.journey, action === 'journey-enter');
+    }
 });
 
 test('the crossing preserves an old Exhibition trade and charges an expired round once', async () => {
@@ -280,4 +310,113 @@ test('an Unbroken Hard replay fights stronger opponents and never touches the st
 test('a replay needs the battle won first', async () => {
     const unanswered = await battle({ action: 'first-pact', encounterId: 'writ-audit', petIds: PET_IDS, replay: { hard: false, unbroken: false } });
     assert.equal(unanswered.status, 409);
+});
+
+test('the registrar can retire an unfinished draft or a team with a missing rental', async () => {
+    const draft = (await pact({ action: 'exhibition-start' })).body.exhibition;
+    const retire = (runId: string) => pact({ action: 'exhibition-abandon', runId });
+    assert.equal((await retire(draft.runId)).body.exhibition.status, 'lost');
+    const first = await draftRun();
+    const { exhibitionKey, readExhibition } = await import('../first-pact/_exhibition.js');
+    const run = (await readExhibition(PLAYER))!;
+    await kv.set(exhibitionKey(PLAYER), { ...run, pool: run.pool.slice(1) });
+    assert.equal((await pact({ action: 'state' })).body.exhibition.team.length, 3);
+    assert.equal((await retire(first.runId)).body.exhibition.status, 'lost');
+    const replacement = await draftRun();
+    assert.notEqual(replacement.runId, first.runId);
+    assert.equal((await retire(first.runId)).status, 409);
+    assert.equal((await pact({ action: 'state' })).body.exhibition.status, 'active');
+});
+
+test('a delayed withdrawal leaves the next live round playable', async () => {
+    const retired = await draftRun();
+    await pact({ action: 'exhibition-abandon', runId: retired.runId });
+    const replacement = await draftRun();
+    const opened = await battle({ action: 'first-pact', encounterId: replacement.nextRoundId });
+    assert.equal(opened.status, 200);
+    const retry = await pact({ action: 'exhibition-abandon', runId: retired.runId });
+    assert.equal(retry.status, 409);
+    assert.equal(retry.body.exhibition.runId, replacement.runId);
+    assert.equal(retry.body.exhibition.status, 'active');
+    const won = await finish(opened.body.state.sessionId, 'win');
+    assert.equal(won.firstPact.exhibition.round, 1);
+});
+
+test('drafts require four exact rentals and a refused order leaves the current leads untouched', async () => {
+    const draft = (await pact({ action: 'exhibition-start' })).body.exhibition;
+    const ids = draft.pool.slice(0, 4).map((pet: { id: string }) => pet.id);
+    const draftFour = (petIds: string[]) => pact({ action: 'exhibition-draft', runId: draft.runId, petIds });
+    assert.equal((await draftFour([...ids, ids[2]])).status, 400);
+    assert.equal((await draftFour(ids)).status, 200);
+    const reversed = [...ids].reverse();
+    assert.equal((await pact({ action: 'exhibition-order', runId: 'old-run', petIds: reversed })).status, 409);
+    assert.equal((await pact({ action: 'exhibition-order', runId: draft.runId, petIds: [...reversed, ''] })).status, 400);
+    assert.deepEqual((await pact({ action: 'state' })).body.exhibition.team.map((p: { id: string }) => p.id), ids);
+    assert.equal((await pact({ action: 'exhibition-order', runId: draft.runId, petIds: reversed })).status, 200);
+    const opened = await battle({ action: 'first-pact', encounterId: FIRST_PACT_EXHIBITION_ROUNDS[0].id });
+    assert.deepEqual(opened.body.state.player.map((p: { id: string }) => p.id), reversed);
+});
+
+test('an incomplete rental record can be viewed and withdrawn without losing saved progress', async () => {
+    const run = await draftRun();
+    const { exhibitionKey, readExhibition } = await import('../first-pact/_exhibition.js');
+    const current = (await readExhibition(PLAYER))!;
+    const before = (await progress()).exhibition;
+    await kv.set(exhibitionKey(PLAYER), { ...current, team: [current.team[0], current.team[0]], pool: null });
+    const viewed = await pact({ action: 'state' });
+    assert.equal(viewed.status, 200);
+    assert.deepEqual(viewed.body.exhibition.team, []);
+    const closed = await pact({ action: 'exhibition-abandon', runId: run.runId });
+    assert.equal(closed.status, 200);
+    assert.equal(closed.body.exhibition.status, 'lost');
+    assert.deepEqual((await progress()).exhibition, before);
+    assert.notEqual((await draftRun()).runId, run.runId);
+});
+
+test('an old Exhibition start cannot open the same round for a replacement team', async () => {
+    const old = await draftRun();
+    await pact({ action: 'exhibition-abandon', runId: old.runId });
+    const current = await draftRun();
+    assert.equal(old.nextRoundId, current.nextRoundId);
+    const stale = await battle({ action: 'first-pact', encounterId: old.nextRoundId, runId: old.runId });
+    assert.equal(stale.status, 409);
+    assert.equal(await kv.get(`first-pact-run-battle:${PLAYER}`), null);
+    assert.deepEqual((await pact({ action: 'state' })).body.exhibition, current);
+});
+
+test('a stale Exhibition bell cannot concede a live round or erase its trade', async () => {
+    const prior = await draftRun();
+    await pact({ action: 'exhibition-abandon', runId: prior.runId });
+    const current = await draftRun();
+    const ring = (runId: unknown, encounterId = current.nextRoundId) => battle({ action: 'first-pact', encounterId, runId });
+    const started = await ring(current.runId);
+    assert.equal(started.status, 200);
+    const session = started.body.state.sessionId;
+    for (const stale of [prior.runId, null, [current.runId]]) {
+        assert.equal((await ring(stale)).status, 409);
+        assert.ok(await kv.get(`pet:showdown:${PLAYER}:${session}`));
+    }
+    const next = (await finish(session, 'win')).firstPact.exhibition;
+    assert.equal(next.offered.length, 4);
+    assert.equal((await ring(prior.runId, next.nextRoundId)).status, 409);
+    assert.deepEqual((await pact({ action: 'state' })).body.exhibition, next);
+    const second = await ring(next.runId, next.nextRoundId);
+    assert.equal(second.status, 200);
+    assert.equal((await ring(current.runId)).status, 409, 'round one has already closed');
+    assert.equal((await finish(second.body.state.sessionId, 'win')).firstPact.exhibition.round, 2);
+});
+
+test('an order changed at another desk leaves the current Exhibition team in place', async () => {
+    const run = await draftRun();
+    const rentalOrder = run.team.map((pet: { id: string }) => pet.id);
+    const request = { action: 'first-pact', runId: run.runId, encounterId: run.nextRoundId };
+    const stale = await battle({ ...request, rentalOrder: [...rentalOrder].reverse() });
+    assert.equal(stale.status, 409);
+    assert.deepEqual((await pact({ action: 'state' })).body.exhibition, run);
+    const opened = await battle({ ...request, rentalOrder });
+    assert.equal(opened.status, 200);
+    assert.deepEqual(opened.body.state.player.map((pet: { id: string }) => pet.id), rentalOrder);
+    const again = await battle({ ...request, rentalOrder });
+    assert.equal(again.status, 409);
+    assert.equal((await pact({ action: 'state' })).body.exhibition.status, 'lost', 'a repeat start of this exact round still concedes it');
 });

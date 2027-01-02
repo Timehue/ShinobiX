@@ -41,20 +41,24 @@ import { VILLAGE_DONATION_RYO_VALUE, VILLAGE_RARE_MERIT_DAILY_RYO, villageRareMe
 import { STRUCTURE_IMAGES } from "../data/war-ui-images";
 import { LeaderPortrait } from "../components/Marks";
 import { FacilityHero } from "../components/FacilityHero";
+import type { CurrencyGift, ItemGift } from "../lib/treasury-gifts";
+import { useTreasuryGifts } from "../lib/use-treasury-gifts";
 import { gameConfirm } from "../components/GameAlert";
 import { gameToast } from "../components/GameToast";
 import { CacheTurnInButton } from "../features/hushInfiltration/CacheTurnInButton";
-import { characterWithVillageTax, readVillageTaxEcho, villageTaxNotice, type VillageTaxEcho } from "../lib/village-tax-echo";
+import { characterWithVillageTax, readVillageTaxEcho, villageTaxNotice } from "../lib/village-tax-echo";
+import { readVillageClaim, territoryYield, type VillageClaim } from "../lib/village-claim";
 import { useCapabilityViewAvailability } from "../lib/live-capabilities-context";
 import { capabilityAdmissionAllowed, sectorMapAdmissionMessage } from "../lib/live-capability-admission";
 import { clampNumber, currentDateKey, makeId } from "../lib/utils";
-import { cleanTreasuryItems, getAllItems, inventoryItemStacks, itemDisplayName, removeTreasuryItem } from "../lib/items";
+import { cleanTreasuryItems, getAllItems, inventoryItemStacks, itemDisplayName } from "../lib/items";
 import { ownsItem } from "../lib/inventory";
 import { dailyMissionsCompleted } from "../lib/character-progress";
 import { getBloodlineMultiplier } from "../lib/combat-math";
 import { VILLAGE_UPGRADE_MAX_LEVEL, getBankInterestPercent, getHospitalDiscountPercent, getJutsuTrainingSpeedBonus, getMissionRewardBonus, getPetXpBonus, getShopDiscountPercent, getTownDefenseGuardBonus, getTrainingXpBonus, getVillageUpgrades, villageUpgradeCost, villageUpgradeDefinitions } from "../lib/village-upgrades";
-import { makeNoticePost, normalizeNoticePosts, noticeTypeLabel } from "../lib/clan-notices";
-import { postGuardQueue } from "../lib/clan-api";
+import { makeNoticePost, noticeTypeLabel } from "../lib/clan-notices";
+import { confirmedVillageOrders, orderForRetry, type OrderAction, type OrderChange } from "../lib/village-orders";
+import { applyGuardDuty, postGuardQueue } from "../lib/clan-api";
 import { TownHallWarDisplay } from '../features/villageWar/TownHallWarDisplay';
 import {
     type DuelChallenge
@@ -221,11 +225,13 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     const [guardList, setGuardList] = useState<{ name: string; level: number; defenseBonusPercent?: number }[]>([]);
     const [guardBusy, setGuardBusy] = useState(false);
     const guardBusyRef = useRef(false);
+    const guardVisit = useRef(0);
+    useEffect(() => () => { guardVisit.current++; }, [character.name, character.village]);
     // In-flight guard for treasury donations (as in the Clan Hall): the ref
     // blocks the double tap synchronously, the state disables the buttons.
     const [donateBusy, setDonateBusy] = useState(false);
     const donateBusyRef = useRef(false);
-    const treasuryTransferBusyRef = useRef(false);
+    const villageGifts = useTreasuryGifts({ kind: "village", player: character.name, name: character.village }, tab === "treasury" && memberLoaded, TREASURY_GIFT_TAX_LABEL);
     const [villageDonateItemId, setVillageDonateItemId] = useState("");
     const [villageSendItemId, setVillageSendItemId] = useState("");
     const [villageSendPlayer, setVillageSendPlayer] = useState("");
@@ -252,6 +258,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     const [villageNoticeType, setVillageNoticeType] = useState<NoticePostType>("order");
     const [villageOrderBusy, setVillageOrderBusy] = useState(false);
     const villageOrderBusyRef = useRef(false);
+    const pendingOrder = useRef<ReturnType<typeof makeNoticePost> | null>(null);
     const [villageNoticeTitle, setVillageNoticeTitle] = useState("");
     const [villageNoticeBody, setVillageNoticeBody] = useState("");
     const [villageNoticeSector, setVillageNoticeSector] = useState("");
@@ -292,7 +299,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     // day and is read against a live clock in render, never frozen into state.
     const [storesContests, setStoresContests] = useState<SectorWarContest[] | null>(null);
     const [warStructBusy, setWarStructBusy] = useState("");
-    const [townActionBusy, setTownActionBusy] = useState<VillageUpgradeKey | "hollow-gate" | null>(null);
+    const [townActionBusy, setTownActionBusy] = useState<VillageUpgradeKey | "hollow-gate" | VillageClaim | null>(null);
     const townActionBusyRef = useRef(false);
     // Idle regen replaces `character` every second while a vital is below max;
     // inventoryItemStacks reads only inventory + itemStacks, so key on those.
@@ -449,7 +456,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
         storesReadingRef.current = true;
         storesPollMovedRef.current = false;
         if (!reread) setStoresFetch("loading");
-        void fetchWarMap().then((wm) => {
+        void fetchWarMap({ fresh: reread }).then((wm) => {
             if (request !== storesReadRef.current) return;
             storesReadingRef.current = false;
             const mine = wm.villages.find((v) => v.village === character.village);
@@ -461,6 +468,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
         }).catch(() => {
             if (request !== storesReadRef.current) return;
             storesReadingRef.current = false;
+            if (writes !== storesWriteRef.current) { setStoresFetch("ready"); return; }
             if (reread) return;
             setStoresLedgerRaw(null); setStoresSnapshot(null); setStoresContests(null); setStoresFetch("error");
         });
@@ -774,91 +782,49 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
             setDonateBusy(false);
         }
     }
-    async function sendVillageCurrency() {
-        if (treasuryTransferBusyRef.current) return;
-        if (!isSeatedKage) return alert("Only the seated Kage can send village treasury resources.");
-        const amount = Math.max(1, Math.floor(villageSendAmount));
-        const minAmount = TREASURY_GIFT_MIN_AMOUNT[villageSendCurrency] ?? 1;
-        if (amount < minAmount) return alert(`Gift at least ${minAmount} ${VILLAGE_GIFT_LABELS[villageSendCurrency]}: one unit is burned as the transit levy.`);
-        if (!villageSendPlayer) return alert("Choose a village player.");
-        if ((state.treasury[villageSendCurrency] ?? 0) < amount) return alert("Not enough village treasury resources.");
-        treasuryTransferBusyRef.current = true;
-        // Route through the dedicated server-side endpoint instead of the old
-        // 2-write client flow (deduct-treasury + patch-recipient). The new
-        // endpoint impersonates both ends under per-row locks and emits an
-        // audit log, and is the only Kage-gift path that actually works for
-        // non-admin Kages (cross-player save POSTs 403 outside this route).
-        try {
-            const r = await fetch("/api/village/treasury/transfer", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    village: character.village,
-                    recipientName: villageSendPlayer,
-                    currency: villageSendCurrency,
-                    amount,
-                }),
-            });
-            const data = await r.json().catch(() => ({})) as { error?: string; character?: Character; _saveVersion?: number; amount?: number; burned?: number };
-            if (!r.ok) {
-                return alert(data?.error ?? `Transfer failed (HTTP ${r.status}).`);
-            }
-            if (villageSendPlayer.trim().toLowerCase() === character.name.trim().toLowerCase()) {
-                // Sent to yourself: adopt the paid save. A stale (refused) commit
-                // is still a completed transfer, so the step below finishes anyway.
-                if (!data.character) return;
-                onVersionedCharacter(data.character, data._saveVersion);
-            }
-            // Say what actually LANDED. The gift leg burns a share of everything
-            // except Honor Seals (api/_treasury-gift-tax.ts), so reporting the
-            // requested amount would quietly overstate what the recipient got.
-            const received = Number(data.amount ?? amount);
-            const burned = Number(data.burned ?? 0);
-            const burnNote = burned > 0 ? ` (${burned.toLocaleString()} burned in transit)` : "";
-            updateVillageState(addNotice(`${character.name} gifted ${received.toLocaleString()} ${villageSendCurrency} to ${villageSendPlayer}${burnNote}.`, { ...state, treasury: { ...state.treasury, [villageSendCurrency]: state.treasury[villageSendCurrency] - amount } }));
-        } catch (err) {
-            return alert(`Transfer failed: ${(err as Error).message}`);
-        } finally {
-            treasuryTransferBusyRef.current = false;
-        }
+    function finishVillageGift(message: string, replayed: boolean) {
+        const visit = guardVisit.current;
+        const current = loadVillageState(character.village);
+        if (!replayed || !current.notices.includes(message)) updateVillageState(addNotice(message, current));
+        gameToast(message);
+        // The member poll may already include this debit, including after a
+        // reload. Read the treasury instead of deducting it from a stale view.
+        void refreshVillageMemberState(character.village, { force: true }).then(() => {
+            if (visit === guardVisit.current) setState(loadVillageState(character.village));
+        });
     }
-    async function sendVillageItem() {
-        if (treasuryTransferBusyRef.current) return;
-        if (!isSeatedKage) return alert("Only the seated Kage can send village treasury items.");
-        if (!villageSendPlayer) return alert("Choose a village player.");
-        if (!villageSendItemId) return alert("Choose an item.");
-        if (!state.treasury.items.some(stack => stack.itemId === villageSendItemId && stack.count > 0)) return alert("That item is not in the village treasury.");
-        treasuryTransferBusyRef.current = true;
-        try {
-            const r = await fetch("/api/village/treasury/transfer", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    village: character.village,
-                    recipientName: villageSendPlayer,
-                    itemId: villageSendItemId,
-                }),
-            });
-            const data = await r.json().catch(() => ({})) as { error?: string; character?: Character; _saveVersion?: number; item?: GameItem };
-            if (!r.ok) {
-                return alert(data?.error ?? `Transfer failed (HTTP ${r.status}).`);
-            }
-            if (villageSendPlayer.trim().toLowerCase() === character.name.trim().toLowerCase()) {
-                // Completed even if refused as stale (see sendVillageCurrency).
-                if (!data.character) return;
-                onVersionedCharacter(data.character, data._saveVersion);
-                const { item } = data;
-                if (item) setCreatorItems((current) => [...current.filter((entry) => entry.id !== item.id), item]);
-            }
-            updateVillageState(addNotice(`${character.name} gifted ${itemDisplayName(villageSendItemId, allVillageItems)} to ${villageSendPlayer}.`, { ...state, treasury: { ...state.treasury, items: removeTreasuryItem(state.treasury.items, villageSendItemId) } }));
-        } catch (err) {
-            return alert(`Transfer failed: ${(err as Error).message}`);
-        } finally {
-            treasuryTransferBusyRef.current = false;
-        }
+    async function sendVillageCurrency(retry?: CurrencyGift, retryId?: string) {
+        if (!isSeatedKage || !memberLoaded) return;
+        const gift = retry ?? { recipientName: villageSendPlayer, currency: villageSendCurrency, amount: Math.floor(villageSendAmount) };
+        const key = gift.currency as VillageTreasuryCurrencyKey;
+        const label = VILLAGE_GIFT_LABELS[key];
+        const min = TREASURY_GIFT_MIN_AMOUNT[key];
+        if (!gift.recipientName) return alert("Choose a village player.");
+        if (!Number.isSafeInteger(gift.amount) || gift.amount < min) return alert(`Gift at least ${min} ${label}.`);
+        if (!retryId && state.treasury[key] < gift.amount) return alert("Not enough village treasury resources.");
+        const data = await villageGifts.send(gift, label, retryId);
+        if (!data) return;
+        if (data.character) onVersionedCharacter(data.character, data._saveVersion);
+        const burn = data.burned ? ` (${data.burned.toLocaleString()} burned in transit)` : "";
+        finishVillageGift(`${character.name} gifted ${data.amount.toLocaleString()} ${label} to ${gift.recipientName}${burn}.`, data.replayed);
+    }
+    async function sendVillageItem(retry?: ItemGift, retryId?: string) {
+        if (!isSeatedKage || !memberLoaded) return;
+        const gift = retry ?? { recipientName: villageSendPlayer, itemId: villageSendItemId };
+        if (!gift.recipientName) return alert("Choose a village player.");
+        if (!gift.itemId) return alert("Choose an item.");
+        if (!retryId && !villageTreasuryItems.some(stack => stack.itemId === gift.itemId && stack.count > 0)) return alert("That item is not in the village treasury.");
+        const label = itemDisplayName(gift.itemId, allVillageItems);
+        const data = await villageGifts.send(gift, label, retryId);
+        if (!data) return;
+        if (data.character) onVersionedCharacter(data.character, data._saveVersion);
+        const item = data.item;
+        if (item) setCreatorItems(current => [...current.filter(entry => entry.id !== item.id), item]);
+        finishVillageGift(`${character.name} gifted ${label} to ${gift.recipientName}.`, data.replayed);
     }
     async function toggleTownGuard() {
         if (guardBusyRef.current) return;
+        const visit = guardVisit.current;
         const queued = character.guardQueued ?? false;
         guardBusyRef.current = true;
         setGuardBusy(true);
@@ -866,12 +832,13 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
             await postGuardQueue(queued ? "dequeue" : "queue", queued
                 ? { name: character.name, village: character.village }
                 : { name: character.name, village: character.village, level: character.level, defenseBonusPercent: getTownDefenseGuardBonus(character) });
-            updateCharacter(prev => prev ? ({ ...prev, guardQueued: !queued }) : prev);
+            updateCharacter(prev => applyGuardDuty(prev, character, !queued));
+            if (visit !== guardVisit.current) return;
             updateVillageState(addNotice(queued
                 ? `${character.name} left the Village Guard queue.`
-                : `${character.name} joined the Village Guard queue with +${getTownDefenseGuardBonus(character).toFixed(1)}% defense.`));
+                : `${character.name} joined the Village Guard queue with +${getTownDefenseGuardBonus(character).toFixed(1)}% defense.`, loadVillageState(character.village)));
         } catch (error) {
-            alert(error instanceof Error ? error.message : "Guard queue update failed. Your local status was not changed.");
+            if (visit === guardVisit.current) alert(error instanceof Error ? error.message : "Guard queue update failed. Your local status was not changed.");
         } finally {
             guardBusyRef.current = false;
             setGuardBusy(false);
@@ -890,21 +857,31 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     function canManageVillageNotice(author: string) {
         return canPostVillageOrder && (villageOrderRole === "Kage" || author.toLowerCase() === character.name.toLowerCase());
     }
-    async function submitVillageOrder(action: "post" | "pin" | "delete", order: { id: string; [key: string]: unknown }): Promise<boolean> {
+    async function submitVillageOrder(action: OrderAction, order: OrderChange): Promise<boolean> {
         if (villageOrderBusyRef.current) return false;
         villageOrderBusyRef.current = true;
         setVillageOrderBusy(true);
+        const visit = guardVisit.current;
         try {
             const response = await fetch('/api/village/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ playerName: character.name, action, ...order }) });
+                body: JSON.stringify({ playerName: character.name, action, ...order }), signal: AbortSignal.timeout(12_000) });
             const data = await response.json();
-            if (!response.ok || !Array.isArray(data.noticePosts)) { alert(data.error || 'Could not update village orders.'); return false; }
-            const noticePosts = normalizeNoticePosts(data.noticePosts, [], 60);
+            if (visit !== guardVisit.current) return false;
+            const noticePosts = response.ok && confirmedVillageOrders(action, order, data);
+            if (!noticePosts) {
+                alert(typeof data?.error === "string" ? data.error : "Could not confirm village orders. Check the board and retry.");
+                return false;
+            }
             adoptVillageOrders(character.village, noticePosts);
             setState(current => ({ ...current, noticePosts }));
             return true;
-        } catch { alert('Could not reach the server. Your order was not confirmed.'); return false; }
-        finally { villageOrderBusyRef.current = false; setVillageOrderBusy(false); }
+        } catch {
+            if (visit === guardVisit.current) alert("Could not reach the server. Your order was not confirmed.");
+            return false;
+        } finally {
+            villageOrderBusyRef.current = false;
+            setVillageOrderBusy(false);
+        }
     }
     async function postVillageNotice() {
         if (!canPostVillageOrder) return alert("Only the Kage, Anbu, or an appointed village elder can post village orders.");
@@ -913,8 +890,11 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
         if (!title || !body) return alert("Add a title and message for the village order.");
         const role = villageOrderRole!;
         const sector = villageNoticeSector ? clampNumber(Math.floor(Number(villageNoticeSector)), 1, MAX_WILD_SECTOR) : undefined;
-        const notice = makeNoticePost(villageNoticeType, title, body, character.name, role, villageNoticeType === "order", sector);
+        const draft = makeNoticePost(villageNoticeType, title, body, character.name, role, villageNoticeType === "order", sector);
+        const notice = orderForRetry(pendingOrder.current, draft);
+        pendingOrder.current = notice;
         if (!await submitVillageOrder("post", notice)) return;
+        pendingOrder.current = null;
         setVillageNoticeTitle("");
         setVillageNoticeBody("");
         setVillageNoticeSector("");
@@ -1091,111 +1071,62 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     }
     const agendaComplete = agenda.tasks.every(task => agendaProgress(task) >= task.target);
     const agendaClaimed = character.claimedVillageAgendaDate === agenda.date;
-    async function claimVillageAgenda() {
-        if (!agendaComplete) return alert("Complete the village agenda goals first.");
-        if (agendaClaimed) return alert("You already claimed today's village agenda.");
-        // Both personal and treasury rewards are server-authoritative and carry
-        // independent durable receipts so an interrupted claim can safely resume.
-        let data: { ok?: boolean; alreadyClaimed?: boolean; treasuryAlreadyClaimed?: boolean; personalAlreadyClaimed?: boolean; error?: string; treasury?: Partial<VillageTreasury>; personal?: { alreadyClaimed?: boolean; granted?: { ryo: number; boneCharms: number; honorSeals: number }; balances?: { ryo: number; boneCharms: number; honorSeals: number } }; _saveVersion?: number };
-        // The route assesses the day's occupation tax first and echoes it, on
-        // refusals too (2026-10 rebalance, I-11).
-        let villageTax: VillageTaxEcho | null = null;
+    const claimDay = currentDateKey();
+    const mapControlClaimed = character.claimedMapControlDate === claimDay;
+
+    async function claimDaily(kind: VillageClaim) {
+        if (townActionBusyRef.current) return;
+        const map = kind === "map-control";
+        if (map ? !heldSectorCount || mapControlClaimed : !agendaComplete || agendaClaimed) return;
+        const visit = guardVisit.current;
+        const request = { playerName: character.name, village: character.village, claimDate: map ? claimDay : agenda.date };
+        townActionBusyRef.current = true;
+        setTownActionBusy(kind);
         try {
-            const res = await fetch("/api/village/claim-daily-agenda", {
-                method: "POST",
+            const res = await fetch(map ? "/api/village/claim-map-control" : "/api/village/claim-daily-agenda", {
+                method: "POST", signal: AbortSignal.timeout(15_000),
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ playerName: character.name, village: character.village }),
+                body: JSON.stringify(request),
             });
-            data = await res.json().catch(() => ({}));
-            villageTax = readVillageTaxEcho(data);
-            if (villageTax?._saveVersion && (!res.ok || !data.ok)) onVersionedCharacter(characterWithVillageTax(character, villageTax), villageTax._saveVersion);
-            const taxNotice = villageTaxNotice(villageTax);
-            if (taxNotice) gameToast(taxNotice);
-            if (!res.ok || !data.ok) return alert(data.error || "Could not claim the village agenda. Please try again.");
-            if (!onServerVersion(data._saveVersion)) return;
-        } catch {
-            return alert("Could not claim the village agenda. Please try again.");
-        }
-        const serverTreasury = cleanVillageTreasury(data.treasury as Partial<VillageTreasury>);
-        // The absolute personal balances are the authoritative post-claim view.
-        // The per-half flags matter during retry recovery: combined
-        // `alreadyClaimed` is false whenever either half was newly completed.
-        const personalNewlyClaimed = Boolean(data.personal && !data.personal.alreadyClaimed && data.personal.granted);
-        if (data.treasuryAlreadyClaimed) {
-            // Treasury half already claimed today (another device) — sync it.
-            updateVillageState(normalizeVillageState(character.village, { ...state, dailyAgenda: agenda, treasury: serverTreasury }));
-        } else {
-            const nextState = normalizeVillageState(character.village, { ...state, dailyAgenda: agenda, contributionPoints: state.contributionPoints + 15, treasury: serverTreasury });
-            updateVillageState(addNotice(`${character.name} completed today's village agenda. Village treasury gained Honor Seals, ryo, and Bone Charms.`, nextState));
-        }
-        updateCharacter(prev => prev ? ({
-            ...prev,
-            claimedVillageAgendaDate: agenda.date,
-            ...(data.personal?.balances ? {
-                ryo: data.personal.balances.ryo,
-                honorSeals: data.personal.balances.honorSeals,
-                boneCharms: data.personal.balances.boneCharms,
-            } : {}),
-            // The reply's ryo is already post-tax; the bank balance is not in it.
-            ...(villageTax?.applied ? { bankRyo: villageTax.bankRyo } : {}),
-        }) : prev);
-        if (data.alreadyClaimed && !personalNewlyClaimed) return alert("Today's village agenda was already claimed.");
-    }
-    const mapControlClaimed = character.claimedMapControlDate === currentDateKey();
-    const mapControlRyo = heldSectorCount * 100;
-    const mapControlHonor = heldSectorCount * 2;
-    const mapControlBone = Math.floor(heldSectorCount / 3);
-    // Mirror of api/_map-control-reward.ts: Honor Seals are Vanguard-only; every other profession gets 1 Fate Shard per 25 seals instead.
-    const mapControlIsVanguard = character.profession === "vanguard";
-    const mapControlFateShards = Math.floor(mapControlHonor / 25);
-    async function claimMapControlRewards() {
-        if (heldSectorCount <= 0) return alert("Your village does not control any sectors yet.");
-        if (mapControlClaimed) return alert("You already claimed today's map control reward.");
-        // The map-control reward is now server-authoritative (audit #7 / Stage 3
-        // Phase 2): the server counts the village's owned world:territory:* sectors,
-        // computes the payout (verbatim formula), and credits the player's save
-        // under lock:save:<name> once per UTC day via an NX marker. We add the
-        // returned `granted` delta to our OWN balance (preserving concurrent ryo
-        // gains) and re-assert via autosave — converges with the server write. The
-        // contributionPoints credit uses the SERVER sector count, so it can't be
-        // inflated past the true owned-sector count.
-        let data: { ok?: boolean; alreadyClaimed?: boolean; error?: string; sectors?: number; granted?: { ryo: number; honorSeals: number; boneCharms: number; fateShards: number }; balances?: { ryo: number; honorSeals: number; boneCharms: number; fateShards: number }; _saveVersion?: number };
-        let villageTax: VillageTaxEcho | null = null;
-        try {
-            const res = await fetch("/api/village/claim-map-control", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ playerName: character.name, village: character.village }),
+            const data = await res.json();
+            const tax = readVillageTaxEcho(data);
+            if (!res.ok || data?.ok !== true) {
+                if (tax?._saveVersion && onVersionedCharacter(characterWithVillageTax(character, tax), tax._saveVersion)) {
+                    const notice = villageTaxNotice(tax);
+                    if (notice) gameToast(notice);
+                }
+                if (visit === guardVisit.current) alert(data?.error || "Reward unconfirmed. Please try again.");
+                return;
+            }
+            const receipt = readVillageClaim(kind, request, data);
+            if (!receipt) throw new Error("Incomplete daily receipt");
+            if (!onServerVersion(receipt.version)) return;
+            updateCharacter(prev => prev?.name === request.playerName && prev.village === request.village ? {
+                ...prev, ...receipt.patch,
+                ...(map ? { claimedMapControlDate: receipt.date } : { claimedVillageAgendaDate: receipt.date }),
+                ...(tax?.applied ? { bankRyo: tax.bankRyo } : {}),
+            } : prev);
+            if (visit !== guardVisit.current) return;
+            const taxMessage = villageTaxNotice(tax);
+            if (taxMessage) gameToast(taxMessage);
+            if (receipt.sectors !== undefined) setWarSectorsHeld(receipt.sectors);
+            const current = loadVillageState(request.village);
+            // A poll during this request may already contain the payment.
+            if (receipt.treasury) {
+                const next = current.treasury === state.treasury ? { ...current, treasury: cleanVillageTreasury(receipt.treasury) } : current;
+                updateVillageState(addNotice(`${character.name} completed the village agenda. The treasury gained Honor Seals, ryo and Bone Charms.`, next));
+            } else if (receipt.sectors && !receipt.alreadyClaimed) {
+                updateVillageState(addNotice(`${character.name} claimed map control rewards from ${receipt.sectors} village sector${receipt.sectors === 1 ? "" : "s"}.`, current));
+            }
+            void refreshVillageMemberState(request.village, { force: true }).then(() => {
+                if (visit === guardVisit.current) setState(loadVillageState(request.village));
             });
-            data = await res.json().catch(() => ({}));
-            villageTax = readVillageTaxEcho(data);
-            if (villageTax?._saveVersion && (!res.ok || !data.ok)) onVersionedCharacter(characterWithVillageTax(character, villageTax), villageTax._saveVersion);
-            const taxNotice = villageTaxNotice(villageTax);
-            if (taxNotice) gameToast(taxNotice);
-            if (!res.ok || !data.ok) return alert(data.error || "Could not claim the map control reward. Please try again.");
-            if (!onServerVersion(data._saveVersion)) return;
+            if (receipt.alreadyClaimed) gameToast("This daily reward was already collected.");
         } catch {
-            return alert("Could not claim the map control reward. Please try again.");
-        }
-        const grant = (!data.alreadyClaimed && data.granted) ? data.granted : null;
-        const serverSectors = Math.max(0, Math.floor(Number(data.sectors ?? 0)));
-        // After a claim the server's own count is the one to show.
-        if (data.sectors !== undefined) setWarSectorsHeld(serverSectors);
-        updateCharacter(prev => prev ? ({
-            ...prev,
-            claimedMapControlDate: currentDateKey(),
-            ...(data.balances ? {
-                ryo: data.balances.ryo,
-                honorSeals: data.balances.honorSeals,
-                boneCharms: data.balances.boneCharms,
-                fateShards: data.balances.fateShards,
-            } : {}),
-            ...(villageTax?.applied ? { bankRyo: villageTax.bankRyo } : {}),
-        }) : prev);
-        if (grant) {
-            updateVillageState(addNotice(`${character.name} claimed map control rewards from ${serverSectors} village sector${serverSectors === 1 ? "" : "s"}.`, { ...state, contributionPoints: state.contributionPoints + serverSectors }));
-        } else if (data.alreadyClaimed) {
-            return alert("Today's map control reward was already claimed.");
+            if (visit === guardVisit.current) alert("Reward unconfirmed. Please retry to check your payment.");
+        } finally {
+            townActionBusyRef.current = false;
+            setTownActionBusy(null);
         }
     }
     // Honor-Seal bands this player hired in THIS war, before the Town Hall hire
@@ -1242,8 +1173,8 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                 </section>
             </div>
             <section className="town-action-center"><div className="town-section-heading"><p className="act-label">Ready now</p><h3><GameLettering text="Village priorities" /></h3></div><div className="town-priority-grid">
-                <article className="town-priority-card" data-state={agendaClaimed ? "done" : agendaComplete ? "ready" : "progress"}><div><span>Daily Agenda</span><strong>{agendaClaimed ? "Claimed" : agendaComplete ? "Rewards ready" : `${agenda.tasks.filter(task => agendaProgress(task) >= task.target).length}/${agenda.tasks.length} goals`}</strong></div><div className="town-task-list">{agenda.tasks.map(task => <span key={task.id}>{agendaLabel(task)}<b>{Math.min(agendaProgress(task), task.target).toLocaleString()} / {task.target.toLocaleString()}</b></span>)}</div><button disabled={!agendaComplete || agendaClaimed} onClick={claimVillageAgenda}>{agendaClaimed ? "Claimed today" : agendaComplete ? "Claim rewards" : "In progress"}</button></article>
-                <article className="town-priority-card" data-state={mapControlClaimed ? "done" : heldSectorCount ? "ready" : "locked"}><div><span>Map Control</span><strong>{heldSectorCount} sector{heldSectorCount === 1 ? "" : "s"}</strong></div><p>+{mapControlRyo.toLocaleString()} ryo · {mapControlIsVanguard ? `+${mapControlHonor} Honor Seals` : `+${mapControlFateShards} Fate Shard${mapControlFateShards === 1 ? "" : "s"}`} · +{mapControlBone} Bone Charm{mapControlBone === 1 ? "" : "s"}</p><button disabled={!heldSectorCount || mapControlClaimed} onClick={claimMapControlRewards}>{mapControlClaimed ? "Claimed today" : heldSectorCount ? "Claim territory yield" : "No controlled sectors"}</button></article>
+                <article className="town-priority-card" data-state={agendaClaimed ? "done" : agendaComplete ? "ready" : "progress"}><div><span>Daily Agenda</span><strong>{agendaClaimed ? "Claimed" : agendaComplete ? "Rewards ready" : `${agenda.tasks.filter(task => agendaProgress(task) >= task.target).length}/${agenda.tasks.length} goals`}</strong></div><div className="town-task-list">{agenda.tasks.map(task => <span key={task.id}>{agendaLabel(task)}<b>{Math.min(agendaProgress(task), task.target).toLocaleString()} / {task.target.toLocaleString()}</b></span>)}</div><button disabled={!!townActionBusy || !agendaComplete || agendaClaimed} onClick={() => void claimDaily("daily-agenda")}>{townActionBusy === "daily-agenda" ? "Claiming…" : agendaClaimed ? "Claimed today" : agendaComplete ? "Claim rewards" : "In progress"}</button></article>
+                <article className="town-priority-card" data-state={mapControlClaimed ? "done" : heldSectorCount ? "ready" : "locked"}><div><span>Map Control</span><strong>{heldSectorCount} sector{heldSectorCount === 1 ? "" : "s"}</strong></div><p>{territoryYield(heldSectorCount, character.profession === "vanguard")}</p><button disabled={!!townActionBusy || !heldSectorCount || mapControlClaimed} onClick={() => void claimDaily("map-control")}>{townActionBusy === "map-control" ? "Claiming…" : mapControlClaimed ? "Claimed today" : heldSectorCount ? "Claim territory yield" : "No controlled sectors"}</button></article>
                 <article className="town-priority-card" data-state={character.guardQueued ? "ready" : "progress"}><div><span>Village Guard</span><strong>{character.guardQueued ? "On duty" : `${guardList.length} active`}</strong></div><p>Town defense bonus +{getTownDefenseGuardBonus(character).toFixed(2)}% while queued.</p><button onClick={() => setTab("guard")}>{character.guardQueued ? "Review guard post" : "Open guard post"}</button></article>
             </div></section>
             <div className="town-secondary-grid"><section className={seat.kageSystemUnlocked ? "summary-box kage-unlock-panel unlocked" : "summary-box kage-unlock-panel"}><h3>{seat.kageSystemUnlocked ? "Kage system open" : "Kage system sealed"}</h3><p>{seat.kageSystemUnlocked ? "Leadership, upgrades, war access, and policy control are active." : "Defeat the village’s level 100 Kage story encounter to unlock civic leadership."}</p>{seat.firstLiberator && <p><strong>First Liberator:</strong> {seat.firstLiberator}</p>}</section><section className="summary-box town-notice-board"><h3>Village notices</h3>{memberLoaded ? state.notices.map((notice, idx) => <p key={`${notice}-${idx}`}>• {notice}</p>) : <p className="hint" role="status">Reading the village record…</p>}</section></div>
@@ -1283,9 +1214,14 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                 </div>
             )}
         </section>}
-        {tab === "treasury" && <section className="summary-box"><h3><GameArtIcon kind="bank" size={18} /> Village Treasury</h3><p className="hint">Honor Seals are the village war and boost reserve for Kage spending.</p><div className="treasury-grid"><p><strong>Ryo:</strong> {memberShown(state.treasury.ryo.toLocaleString())}</p><p><strong>Honor Seals:</strong> {memberShown(state.treasury.honorSeals.toLocaleString())}</p><p><strong>Fate Shards:</strong> {memberShown(state.treasury.fateShards)}</p><p><strong>Bone Charms:</strong> {memberShown(state.treasury.boneCharms)}</p><p><strong>Aura Stones:</strong> {memberShown(state.treasury.auraStones)}</p><p><strong>Mythic Seals:</strong> {memberShown(state.treasury.mythicSeals)}</p>{storesOpen && <><p className="town-store-row"><strong>Provisions:</strong> {storesLoaded ? `${storesView.provisions.toLocaleString()} rations` : "—"}</p><p className="town-store-row"><strong>Materials:</strong> {storesLoaded ? `${storesView.materialPoints.toLocaleString()} materials` : "—"}</p></>}<p><strong>Village Contribution:</strong> {memberShown(`${state.contributionPoints} points`)}</p></div><CacheTurnInButton character={character} cache="warResources" onVersionedCharacter={onVersionedCharacter} />{storesOpen && <>{!storesLoaded && <p className="hint" role="status">{storesFetch === "error" ? "The stores could not be read. Try again in a moment." : "Fetching the stores…"}</p>}{storesAuthorityLine && <p className="hint town-store-authority">{storesAuthorityLine}</p>}<p className="hint">Provisions feed sector wars, mercenary bands and fed garrisons, and 5% of them spoil nightly. Materials become War Resources at the Supply Depot ({DEPOT_CONVERSION_POINTS_PER_WR} materials = 1 War Resource) and pay for level 6+ structures.</p><p className="hint"><GameArtIcon kind="rations" size={16} /> Donated <b>ration packs</b> stock Provisions and <b>hunt materials / relics</b> stock Materials (up to {DAILY_RATION_DONATION_CAP} rations and {DAILY_CRAFT_POINT_DONATION_CAP.toLocaleString()} materials per player per day). Cook rations at the Noodle Den.</p><p className="hint">{villageDonateCapLine} Resets at midnight UTC.</p></>}<label>Donate Ryo <small>(max {TREASURY_DONATE_MAX_RYO.toLocaleString()} per donation)</small></label><input type="number" min={1} max={TREASURY_DONATE_MAX_RYO} value={donation} onChange={(e) => setDonation(Math.min(TREASURY_DONATE_MAX_RYO, Math.max(0, Number(e.target.value))))} /><div className="menu"><button onClick={donateVillageRyo} disabled={donateBusy}>Donate ryo</button></div><label>Donate Honor Seals or Bone Charms</label><input type="number" min={1} max={VILLAGE_SPECIAL_DONATE_MAX} value={specialDonation} onChange={(e) => setSpecialDonation(Math.min(VILLAGE_SPECIAL_DONATE_MAX, Math.max(0, Number(e.target.value))))} /><div className="menu">{(Object.keys(VILLAGE_SPECIAL_CURRENCY_LABELS) as VillageSpecialDonation[]).map((key) => <button key={key} onClick={() => donateVillageSpecial(key)} disabled={donateBusy}>Donate {specialCount.toLocaleString()} {VILLAGE_SPECIAL_CURRENCY_LABELS[key][specialCount === 1 ? "one" : "many"]}</button>)}</div><p className="hint town-donate-split">A charm counts as {VILLAGE_DONATION_RYO_VALUE.boneCharms} ryo and a seal as {VILLAGE_DONATION_RYO_VALUE.honorSeals} toward Merit, up to {VILLAGE_RARE_MERIT_DAILY_RYO.toLocaleString()} a day. You have used {villageRareMeritUsedToday(character).toLocaleString()}. Fate Shards, Aura Stones and gear go to your clan.</p><label>Donate Supplies</label><select value={villageDonateItemId} onChange={(e) => setVillageDonateItemId(e.target.value)}><option value="">Choose item</option>{villageInventoryStacks.map(stack => <option key={stack.itemId} value={stack.itemId}>{stack.name} x{stack.count}</option>)}</select>{villageDonateGate.ok !== true && <p className="hint town-donate-reason" id="village-donate-reason" role="status">{villageDonateGate.reason}. The cap resets at midnight UTC.</p>}<button type="button" onClick={donateVillageItem} disabled={!villageDonateItemId || !villageDonateGate.ok || donateBusy} aria-describedby={villageDonateGate.ok ? undefined : "village-donate-reason"}>{villageDonateLabel}</button>{storesOpen && <><h4>Supply log</h4><p className="hint">{storesLedgerScopeLine(character.village)}</p>{storesFetch === "error" ? <p className="hint" role="status">The stores ledger could not be read. Try again in a moment.</p> : storesFetch === "loading" ? <p className="hint" role="status">Reading the supply log…</p> : storesLedgerView.length === 0 ? <p className="hint town-stores-log-empty">{storesLedgerEmptyLine(storesView)}</p> : <ul className="town-stores-log">{storesLedgerView.map((row) => <li key={row.key} data-kind={row.kind}><span className="town-stores-log-icon" aria-hidden="true"><GameArtIcon kind={row.icon as GameArtIconKind} size={16} /></span><span>{row.text}</span></li>)}</ul>}</>}<h4>Treasury Items</h4>{!memberLoaded ? <p className="hint" role="status">Reading the village record…</p> : villageTreasuryItems.length === 0 ? <p className="hint">No donated items yet.</p> : <div className="treasury-grid">{villageTreasuryItems.map(stack => <p key={stack.itemId}><strong>{itemDisplayName(stack.itemId, allVillageItems)}:</strong> x{stack.count}</p>)}</div>}{isSeatedKage && <section className="summary-box"><h3>Kage Gift Village Treasury</h3><p className="hint">The seated Kage can gift donated resources or items to village players. A {TREASURY_GIFT_TAX_LABEL} transit levy is burned on everything except Honor Seals, which move in full. Mythic Seals cannot be gifted and stay in the treasury.</p><label>Recipient</label><select value={villageSendPlayer} onChange={(e) => setVillageSendPlayer(e.target.value)}><option value="">Choose village player</option>{villagePlayers.map(name => <option key={name} value={name}>{name}</option>)}</select><label>Resource</label><select value={villageSendCurrency} onChange={(e) => { const next = e.target.value as VillageTreasuryCurrencyKey; setVillageSendCurrency(next); setVillageSendAmount((prev) => Math.max(prev, TREASURY_GIFT_MIN_AMOUNT[next] ?? 1)); }}><option value="ryo">Ryo</option><option value="honorSeals">Honor Seals</option><option value="fateShards">Fate Shards</option><option value="boneCharms">Bone Charms</option><option value="auraStones">Aura Stones</option></select><input type="number" min={TREASURY_GIFT_MIN_AMOUNT[villageSendCurrency] ?? 1} value={villageSendAmount} onChange={(e) => setVillageSendAmount(Number(e.target.value))} /><div className="menu"><button onClick={sendVillageCurrency} disabled={!memberLoaded}>Gift resource</button></div><label>Item</label><select value={villageSendItemId} onChange={(e) => setVillageSendItemId(e.target.value)}><option value="">Choose treasury item</option>{villageTreasuryItems.map(stack => <option key={stack.itemId} value={stack.itemId}>{itemDisplayName(stack.itemId, allVillageItems)} x{stack.count}</option>)}</select><button onClick={sendVillageItem} disabled={!memberLoaded || !villageSendItemId}>Gift donated item</button></section>}</section>}
+        {tab === "treasury" && <section className="summary-box"><h3><GameArtIcon kind="bank" size={18} /> Village Treasury</h3><p className="hint">Honor Seals are the village war and boost reserve for Kage spending.</p><div className="treasury-grid"><p><strong>Ryo:</strong> {memberShown(state.treasury.ryo.toLocaleString())}</p><p><strong>Honor Seals:</strong> {memberShown(state.treasury.honorSeals.toLocaleString())}</p><p><strong>Fate Shards:</strong> {memberShown(state.treasury.fateShards)}</p><p><strong>Bone Charms:</strong> {memberShown(state.treasury.boneCharms)}</p><p><strong>Aura Stones:</strong> {memberShown(state.treasury.auraStones)}</p><p><strong>Mythic Seals:</strong> {memberShown(state.treasury.mythicSeals)}</p>{storesOpen && <><p className="town-store-row"><strong>Provisions:</strong> {storesLoaded ? `${storesView.provisions.toLocaleString()} rations` : "—"}</p><p className="town-store-row"><strong>Materials:</strong> {storesLoaded ? `${storesView.materialPoints.toLocaleString()} materials` : "—"}</p></>}<p><strong>Village Contribution:</strong> {memberShown(`${state.contributionPoints} points`)}</p></div><CacheTurnInButton character={character} cache="warResources" onVersionedCharacter={onVersionedCharacter} />{storesOpen && <>{!storesLoaded && <p className="hint" role="status">{storesFetch === "error" ? "The stores could not be read. Try again in a moment." : "Fetching the stores…"}</p>}{storesAuthorityLine && <p className="hint town-store-authority">{storesAuthorityLine}</p>}<p className="hint">Provisions feed sector wars, mercenary bands and fed garrisons, and 5% of them spoil nightly. Materials become War Resources at the Supply Depot ({DEPOT_CONVERSION_POINTS_PER_WR} materials = 1 War Resource) and pay for level 6+ structures.</p><p className="hint"><GameArtIcon kind="rations" size={16} /> Donated <b>ration packs</b> stock Provisions and <b>hunt materials / relics</b> stock Materials (up to {DAILY_RATION_DONATION_CAP} rations and {DAILY_CRAFT_POINT_DONATION_CAP.toLocaleString()} materials per player per day). Cook rations at the Noodle Den.</p><p className="hint">{villageDonateCapLine} Resets at midnight UTC.</p></>}<label>Donate Ryo <small>(max {TREASURY_DONATE_MAX_RYO.toLocaleString()} per donation)</small></label><input type="number" min={1} max={TREASURY_DONATE_MAX_RYO} value={donation} onChange={(e) => setDonation(Math.min(TREASURY_DONATE_MAX_RYO, Math.max(0, Number(e.target.value))))} /><div className="menu"><button onClick={donateVillageRyo} disabled={donateBusy}>Donate ryo</button></div><label>Donate Honor Seals or Bone Charms</label><input type="number" min={1} max={VILLAGE_SPECIAL_DONATE_MAX} value={specialDonation} onChange={(e) => setSpecialDonation(Math.min(VILLAGE_SPECIAL_DONATE_MAX, Math.max(0, Number(e.target.value))))} /><div className="menu">{(Object.keys(VILLAGE_SPECIAL_CURRENCY_LABELS) as VillageSpecialDonation[]).map((key) => <button key={key} onClick={() => donateVillageSpecial(key)} disabled={donateBusy}>Donate {specialCount.toLocaleString()} {VILLAGE_SPECIAL_CURRENCY_LABELS[key][specialCount === 1 ? "one" : "many"]}</button>)}</div><p className="hint town-donate-split">A charm counts as {VILLAGE_DONATION_RYO_VALUE.boneCharms} ryo and a seal as {VILLAGE_DONATION_RYO_VALUE.honorSeals} toward Merit, up to {VILLAGE_RARE_MERIT_DAILY_RYO.toLocaleString()} a day. You have used {villageRareMeritUsedToday(character).toLocaleString()}. Fate Shards, Aura Stones and gear go to your clan.</p><label>Donate Supplies</label><select value={villageDonateItemId} onChange={(e) => setVillageDonateItemId(e.target.value)}><option value="">Choose item</option>{villageInventoryStacks.map(stack => <option key={stack.itemId} value={stack.itemId}>{stack.name} x{stack.count}</option>)}</select>{villageDonateGate.ok !== true && <p className="hint town-donate-reason" id="village-donate-reason" role="status">{villageDonateGate.reason}. The cap resets at midnight UTC.</p>}<button type="button" onClick={donateVillageItem} disabled={!villageDonateItemId || !villageDonateGate.ok || donateBusy} aria-describedby={villageDonateGate.ok ? undefined : "village-donate-reason"}>{villageDonateLabel}</button>{storesOpen && <><h4>Supply log</h4><p className="hint">{storesLedgerScopeLine(character.village)}</p>{storesFetch === "error" ? <p className="hint" role="status">The stores ledger could not be read. Try again in a moment.</p> : storesFetch === "loading" ? <p className="hint" role="status">Reading the supply log…</p> : storesLedgerView.length === 0 ? <p className="hint town-stores-log-empty">{storesLedgerEmptyLine(storesView)}</p> : <ul className="town-stores-log">{storesLedgerView.map((row) => <li key={row.key} data-kind={row.kind}><span className="town-stores-log-icon" aria-hidden="true"><GameArtIcon kind={row.icon as GameArtIconKind} size={16} /></span><span>{row.text}</span></li>)}</ul>}</>}<h4>Treasury Items</h4>{!memberLoaded ? <p className="hint" role="status">Reading the village record…</p> : villageTreasuryItems.length === 0 ? <p className="hint">No donated items yet.</p> : <div className="treasury-grid">{villageTreasuryItems.map(stack => <p key={stack.itemId}><strong>{itemDisplayName(stack.itemId, allVillageItems)}:</strong> x{stack.count}</p>)}</div>}{isSeatedKage && <section className="summary-box"><h3>Kage Gift Village Treasury</h3><p className="hint">The seated Kage can gift donated resources or items to village players. A {TREASURY_GIFT_TAX_LABEL} transit levy is burned on everything except Honor Seals, which move in full. Mythic Seals cannot be gifted and stay in the treasury.</p>{villageGifts.pending.map(({ gift, requestId }) => (
+                        <button key={requestId} onClick={() => void ("itemId" in gift ? sendVillageItem(gift, requestId) : sendVillageCurrency(gift, requestId))}>
+                            Retry gift to {gift.recipientName} · {"itemId" in gift ? itemDisplayName(gift.itemId, allVillageItems) : gift.amount.toLocaleString() + " " + VILLAGE_GIFT_LABELS[gift.currency as VillageTreasuryCurrencyKey]}
+                        </button>
+                    ))}
+                    <label htmlFor="village-gift-recipient">Recipient</label><select id="village-gift-recipient" disabled={!!villageGifts.busy} value={villageSendPlayer} onChange={(e) => setVillageSendPlayer(e.target.value)}><option value="">Choose village player</option>{villagePlayers.map(name => <option key={name} value={name}>{name}</option>)}</select><label htmlFor="village-gift-resource">Resource</label><select id="village-gift-resource" disabled={!!villageGifts.busy} value={villageSendCurrency} onChange={(e) => { const next = e.target.value as VillageTreasuryCurrencyKey; setVillageSendCurrency(next); setVillageSendAmount((prev) => Math.max(prev, TREASURY_GIFT_MIN_AMOUNT[next] ?? 1)); }}><option value="ryo">Ryo</option><option value="honorSeals">Honor Seals</option><option value="fateShards">Fate Shards</option><option value="boneCharms">Bone Charms</option><option value="auraStones">Aura Stones</option></select><input type="number" aria-label="Gift amount" min={TREASURY_GIFT_MIN_AMOUNT[villageSendCurrency] ?? 1} disabled={!!villageGifts.busy} value={villageSendAmount} onChange={(e) => setVillageSendAmount(Number(e.target.value))} /><div className="menu"><button onClick={() => void sendVillageCurrency()} disabled={!memberLoaded || !!villageGifts.busy}>{villageGifts.busy === "currency" ? "Sending…" : "Gift resource"}</button></div><label htmlFor="village-gift-item">Item</label><select id="village-gift-item" disabled={!!villageGifts.busy} value={villageSendItemId} onChange={(e) => setVillageSendItemId(e.target.value)}><option value="">Choose treasury item</option>{villageTreasuryItems.map(stack => <option key={stack.itemId} value={stack.itemId}>{itemDisplayName(stack.itemId, allVillageItems)} x{stack.count}</option>)}</select><button onClick={() => void sendVillageItem()} disabled={!memberLoaded || !villageSendItemId || !!villageGifts.busy}>{villageGifts.busy === "item" ? "Sending…" : "Gift donated item"}</button></section>}</section>}
         {tab === "guard" && <section className="summary-box"><VillageCampaignPanel character={character} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter} defenseOnly /><h3>Village Guard Queue</h3><p className="hint">Queue to apply your Town Defense bonus against all combat styles.</p><p>Defense bonus <strong>+{getTownDefenseGuardBonus(character).toFixed(2)}%</strong></p><button className={character.guardQueued ? "danger-button" : ""} onClick={toggleTownGuard} disabled={guardBusy}>{guardBusy ? "Updating…" : character.guardQueued ? "Leave guard queue" : "Queue as Village Guard"}</button><h4>Active Defenders</h4>{guardList.length === 0 ? <p className="hint">No active guards.</p> : <div className="clan-guard-list">{guardList.map(g => <div key={g.name} className="clan-guard-row"><span><GameArtIcon kind="roleDefender" size={18} /> <strong>{g.name}</strong></span><span className="clan-guard-lvl">Lv. {g.level}{g.defenseBonusPercent ? ` · DEF +${g.defenseBonusPercent.toFixed(1)}%` : ""}</span></div>)}</div>}</section>}
-        {tab === "notices" && <section className="summary-box town-notice-board"><h3>Village Orders</h3><p className="hint">Kage, Anbu, and Elders can post and pin orders for {character.village}.</p>{!canPostVillageOrder && <p className="hint town-orders-locked" role="status">Orders are read-only. Only the seated Kage, Anbu, and current village Elders can post.</p>}{canPostVillageOrder && <div className="summary-box"><div className="treasury-grid"><div><label>Type</label><select value={villageNoticeType} onChange={(event) => setVillageNoticeType(event.target.value as NoticePostType)}><option value="order">Leadership Order</option><option value="raid">Raid Target</option><option value="guard">Guard Request</option><option value="medic">Medic Request</option><option value="trade">Trade / Supply</option><option value="general">General</option></select></div><div><label>Sector</label><input type="number" min={1} max={MAX_WILD_SECTOR} value={villageNoticeSector} onChange={(event) => setVillageNoticeSector(event.target.value)} placeholder="Optional" /></div></div><label>Title</label><input value={villageNoticeTitle} maxLength={70} onChange={(event) => setVillageNoticeTitle(event.target.value)} placeholder="Defend Sector 18" /><label>Message</label><textarea value={villageNoticeBody} maxLength={500} onChange={(event) => setVillageNoticeBody(event.target.value)} placeholder="Issue the order…" /><button onClick={postVillageNotice} disabled={villageOrderBusy || !villageNoticeTitle.trim() || !villageNoticeBody.trim()}>{villageOrderBusy ? "Saving…" : "Post order"}</button></div>}<div className="notice-board-list">{state.noticePosts.length === 0 ? <p className="hint">No active orders.</p> : state.noticePosts.map(notice => { const canEditNotice = canManageVillageNotice(notice.author); return <div key={notice.id} className={`notice-post ${notice.pinned ? "pinned" : ""}`}><div className="notice-post-head"><span>{notice.pinned ? "Pinned " : ""}{noticeTypeLabel(notice.type)}</span><small>{new Date(notice.createdAt).toLocaleString()} · {notice.author} · {notice.authorRole}</small></div><strong>{notice.title}</strong><p>{notice.body}</p>{notice.sector && <small>Sector {notice.sector}</small>}{canEditNotice && <div className="menu"><button disabled={villageOrderBusy} onClick={() => toggleVillageNoticePin(notice.id)}>{notice.pinned ? "Unpin" : "Pin"}</button><button disabled={villageOrderBusy} className="danger-button" onClick={() => removeVillageNotice(notice.id)}>Delete</button></div>}</div>; })}</div></section>}
+        {tab === "notices" && <section className="summary-box town-notice-board"><h3>Village Orders</h3><p className="hint">Kage, Anbu, and Elders can post and pin orders for {character.village}.</p>{!canPostVillageOrder && <p className="hint town-orders-locked" role="status">Orders are read-only. Only the seated Kage, Anbu, and current village Elders can post.</p>}{canPostVillageOrder && <div className="summary-box"><div className="treasury-grid"><div><label>Type</label><select disabled={villageOrderBusy} aria-label="Order type" value={villageNoticeType} onChange={(event) => setVillageNoticeType(event.target.value as NoticePostType)}><option value="order">Leadership Order</option><option value="raid">Raid Target</option><option value="guard">Guard Request</option><option value="medic">Medic Request</option><option value="trade">Trade / Supply</option><option value="general">General</option></select></div><div><label>Sector</label><input type="number" min={1} max={MAX_WILD_SECTOR} disabled={villageOrderBusy} aria-label="Order sector" value={villageNoticeSector} onChange={(event) => setVillageNoticeSector(event.target.value)} placeholder="Optional" /></div></div><label>Title</label><input disabled={villageOrderBusy} aria-label="Order title" value={villageNoticeTitle} maxLength={70} onChange={(event) => setVillageNoticeTitle(event.target.value)} placeholder="Defend Sector 18" /><label>Message</label><textarea disabled={villageOrderBusy} aria-label="Order message" value={villageNoticeBody} maxLength={500} onChange={(event) => setVillageNoticeBody(event.target.value)} placeholder="Issue the order…" /><button onClick={postVillageNotice} disabled={villageOrderBusy || !villageNoticeTitle.trim() || !villageNoticeBody.trim()}>{villageOrderBusy ? "Saving…" : "Post order"}</button></div>}<div className="notice-board-list">{state.noticePosts.length === 0 ? <p className="hint">No active orders.</p> : state.noticePosts.map(notice => { const canEditNotice = canManageVillageNotice(notice.author); return <div key={notice.id} className={`notice-post ${notice.pinned ? "pinned" : ""}`}><div className="notice-post-head"><span>{notice.pinned ? "Pinned " : ""}{noticeTypeLabel(notice.type)}</span><small>{new Date(notice.createdAt).toLocaleString()} · {notice.author} · {notice.authorRole}</small></div><strong>{notice.title}</strong><p>{notice.body}</p>{notice.sector && <small>Sector {notice.sector}</small>}{canEditNotice && <div className="menu"><button disabled={villageOrderBusy} onClick={() => toggleVillageNoticePin(notice.id)}>{notice.pinned ? "Unpin" : "Pin"}</button><button disabled={villageOrderBusy} className="danger-button" onClick={() => removeVillageNotice(notice.id)}>Delete</button></div>}</div>; })}</div></section>}
         {tab === "mercenaries" && <section className="summary-box"><VillageWarMercPanel character={character} /><h3><GameArtIcon kind="attack" size={18} /> War Mercenaries</h3><p className="hint">View sector-war mercenary bands here or on the Sector Map. Hiring uses the village’s War Resources. When an enemy attacks a Combat sector, the Kage and Elders can hire up to 3 bands to defend it. Five-day village campaigns earn War Points through player battles and capped support operations; mercenary bands do not score campaign points.</p>{primaryVillageWar && hiredMercTiers.length > 0 && <p className="hint">Bands you hired with Honor Seals in the war against {activeWarEnemyVillage}: <strong>{hiredMercTiers.map(mercTierName).join(", ")}</strong>.</p>}<div className="town-war-actions"><button onClick={() => setScreen("villageWarMap")} disabled={!sectorMapOpen} title={!sectorMapOpen ? sectorMapStatus : undefined}><GameArtIcon kind="worldMap" size={18} /> Open the Sector Map</button></div></section>}
         {tab === "politics" && <>
             <section className="summary-box town-council-panel">

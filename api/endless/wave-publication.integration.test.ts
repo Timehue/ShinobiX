@@ -171,6 +171,7 @@ test('a live or won legacy wave resumes unchanged and a legitimate win can still
     assert.equal(retry.status, 200);
     assert.equal(retry.body?.replayed, true);
     assert.equal(retry.body?.character.ryo, paid.body?.character.ryo);
+    assert.equal(retry.body?._saveVersion, paid.body?._saveVersion);
 });
 
 for (const failure of ['refused', 'thrown'] as const) {

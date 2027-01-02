@@ -1,3 +1,4 @@
+import type { Character } from '../types/character';
 import type { ClanWarCampaignView } from "../../../shared/clan-war-campaign";
 import {clanWarViewerCache as viewerCache} from './clan-war-cache-state';
 import {retryDynamicImport} from './lazyWithRetry';
@@ -48,9 +49,7 @@ export type CwChallenge = {
     result?: CwChallengeResult;
     battleId?: string;
     petBattleSeed?: number;
-    // Two-phase reporting: first reporter stamps a tentative result;
-    // the opposing side has 15 min to confirm or dispute. After the
-    // window, any participant re-calling report auto-confirms.
+    // Older records can contain these fields. The match server owns the verdict.
     tentativeResult?: CwChallengeResult;
     tentativeBy?: string;
     tentativeAt?: number;
@@ -82,18 +81,22 @@ export type CwWar = {
 };
 // CW_HP_MAX / CW_DAMAGE / CW_MODE_LABEL / CW_MODE_ICON moved to ./constants/clan.
 
+export type WarDeclarationResult =
+    | { ok: true; war: CwWar; character: Character; _saveVersion: number }
+    | { ok: false; error: string };
+
 // The Honor Seal cost carries a retained requestId (lib/economy-request-intent):
 // declaring again after a lost answer finishes or replays the first
 // declaration instead of charging a second time.
-export async function cwDeclareWar(toClan: string, declarerName: string,funding:'personal'|'pool'='personal'): Promise<{ ok: boolean; error?: string; war?: CwWar }> {
+export async function cwDeclareWar(toClan: string, declarerName: string,funding:'personal'|'pool'='personal'): Promise<WarDeclarationResult> {
     try {
-        const {actions}=await loadClanWarActions();
-        return actions.cwDeclareWar(toClan,declarerName,funding);
+        const {actions,viewer}=await loadClanWarActions();
+        return actions.cwDeclareWar(toClan,declarerName,funding,viewer);
     } catch (e) { return { ok: false, error: String((e as Error).message) }; }
 }
 export async function cwChallengeAction(body: Record<string, unknown>): Promise<{ ok: boolean; error?: string; war?: CwWar; challenge?: CwChallenge }> {
     try {
-        const {actions}=await loadClanWarActions();
-        return actions.cwChallengeAction(body);
+        const {actions,viewer}=await loadClanWarActions();
+        return actions.cwChallengeAction(body,viewer);
     } catch (e) { return { ok: false, error: String((e as Error).message) }; }
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { applyPetSummonCost } from '../pet/_progress.js';
 import type { PvpFighter } from '../pvp/session.js';
 import { createSoloPveSession, type SoloPveSession } from '../solo-pve/_session.js';
 import type { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -92,6 +93,31 @@ describe('atomic PvE physical-outcome receipts', () => {
         if (!replay.ok) return;
         assert.equal(replay.value.replayed, true);
         assert.equal(replay.character.hospitalizedUntil, applied.character.hospitalizedUntil, 'replay must not extend hospitalization');
+    });
+
+    it('charges a summoned companion once on mission defeat, including a retry after re-equipping', () => {
+        for (const durability of [0, 1, 3]) {
+            const pet = { id: 'fox', loadout: { pve: 'pve-frenzy-claw', pveDurability: durability, consumable: 'consum-second-wind', pvp: 'other' } };
+            const reserve = { ...pet, id: 'lynx' };
+            const usage = { petId: pet.id, consumableId: pet.loadout.consumable, ...(durability ? { pveGearId: pet.loadout.pve } : {}) };
+            const session = terminalSession({ companionUsage: usage });
+            session.terminalEvidence = { ...session.terminalEvidence!, companionUsage: usage };
+            const params = { session, playerName: 'Alice', outcome: 'loss' as const, now: NOW };
+            const applied = applyPveOutcomeWithReceipt({
+                ...params, character: { name: 'Alice', hp: 100, maxHp: 100, pets: [pet, reserve] },
+            });
+            assert.equal(applied.ok, true);
+            if (!applied.ok) return;
+            assert.deepEqual(applied.character.pets, [applyPetSummonCost(pet).pet, reserve]);
+            assert.equal(pet.loadout.pveDurability, durability);
+            assert.equal(pet.loadout.consumable, 'consum-second-wind');
+            const equipped = { ...applied.character, pets: [pet, reserve] };
+            const replay = applyPveOutcomeWithReceipt({ ...params, now: NOW + 30_000, character: equipped });
+            assert.equal(replay.ok, true);
+            if (!replay.ok) return;
+            assert.equal(replay.value.replayed, true);
+            assert.deepEqual(replay.character.pets, [pet, reserve]);
+        }
     });
 
     it('migrates an old KV receipt without re-applying the outcome', () => {

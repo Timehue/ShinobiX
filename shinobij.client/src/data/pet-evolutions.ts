@@ -23,6 +23,8 @@
 import type { Pet, PetRarity } from "../types/pet";
 import type { JutsuElement } from "../types/core";
 import { STARTER_PETS } from "./starter-pets";
+import { currentStage } from "../../../shared/pet-evolution-stage";
+export { currentStage, stageFromRarity } from "../../../shared/pet-evolution-stage";
 
 export const AWAKENING_STONE_ID = "evo-stone-awakening";
 export const ASCENSION_STONE_ID = "evo-stone-ascension";
@@ -119,21 +121,7 @@ export const EVOLUTION_LINES: Record<string, EvolutionLine> = Object.fromEntries
 
 /** Evolution line for a pet by its persistent base id (null if not a starter). */
 export function evolutionLineFor(petId: string): EvolutionLine | null {
-    return EVOLUTION_LINES[petId] ?? null;
-}
-
-/** Map a rarity to the stage it represents (starters only). */
-export function stageFromRarity(rarity: PetRarity | undefined): 0 | 1 | 2 {
-    if (rarity === "legendary") return 2;
-    if (rarity === "rare") return 1;
-    return 0;
-}
-
-/** A pet's current evolution stage — explicit field wins, else inferred. */
-export function currentStage(pet: Pick<Pet, "evolutionStage" | "rarity">): 0 | 1 | 2 {
-    const explicit = pet.evolutionStage;
-    if (explicit === 0 || explicit === 1 || explicit === 2) return explicit;
-    return stageFromRarity(pet.rarity);
+    return Object.hasOwn(EVOLUTION_LINES, petId) ? EVOLUTION_LINES[petId] : null;
 }
 
 /** The next evolution available for a pet, or null if none / fully evolved. */

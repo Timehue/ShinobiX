@@ -59,7 +59,7 @@ function clearRunKeys() {
 // timeout enters a recoverable error state without deleting the saved run id.
 const RESUME_TIMEOUT_MS = 12_000;
 
-export function BattleTowers({ character, creatorItems, savedBloodlines, updateCharacter, onVersionedCharacter, sharedImages, onExit, onWorldBossExit, onRecordBattle, onOpenEndless }: { character: Character; creatorItems: GameItem[]; savedBloodlines: SavedBloodline[]; updateCharacter: (c: Character) => void; onVersionedCharacter: VersionedCharacterCommit; sharedImages?: Record<string, string>; onExit: () => void; onWorldBossExit?: () => void; onRecordBattle?: (entry: BattleHistoryEntry) => void; onOpenEndless?: () => void }) {
+export function BattleTowers({ character, creatorItems, savedBloodlines, onVersionedCharacter, sharedImages, onExit, onWorldBossExit, onRecordBattle, onOpenEndless }: { character: Character; creatorItems: GameItem[]; savedBloodlines: SavedBloodline[]; onVersionedCharacter: VersionedCharacterCommit; sharedImages?: Record<string, string>; onExit: () => void; onWorldBossExit?: () => void; onRecordBattle?: (entry: BattleHistoryEntry) => void; onOpenEndless?: () => void }) {
     const hostLoadout: TowerHostLoadout = useMemo(() => buildHostLoadout(character, savedBloodlines, creatorItems), [character, savedBloodlines, creatorItems]);
     // If a runId survived a refresh, start by checking the server; otherwise the
     // lobby shows immediately (no resume flash on a fresh entry).
@@ -205,7 +205,7 @@ export function BattleTowers({ character, creatorItems, savedBloodlines, updateC
     return (
         <BattleTowersLobby
             character={character}
-            updateCharacter={updateCharacter}
+            onVersionedCharacter={onVersionedCharacter}
             hostLoadout={hostLoadout}
             onEnter={enterRun}
             onBack={onExit}

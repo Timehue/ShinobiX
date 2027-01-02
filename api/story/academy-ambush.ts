@@ -19,7 +19,7 @@ import {
 
 /**
  * The Academy ambush fight (api/story/_academy-ambush.ts).
- * Body: { playerName, action: 'start' | 'state' | 'turn' | 'leave', commands?, expectedRound? }.
+ * Body: { playerName, action: 'start' | 'state' | 'turn' | 'leave', commands?, expectedRound?, sessionId? }.
  * It pays nothing. A finished fight latches `academyAmbushCleared` on the save.
  */
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -57,6 +57,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             }, { failClosed: true });
             if ('error' in result) return res.status(result.status ?? 409).json({ error: result.error });
             const cleared = result.session.finished ? await latchCleared(playerName) : null;
+            if (result.session.finished && !cleared) return res.status(503).json({ error: 'The ambush result could not be saved. Retry this fight.' });
             return res.status(200).json({ ok: true, state: showdownStateView(result.session), ...cleared });
         }
 
@@ -72,6 +73,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const result = await withKvLock(key, async () => {
                 const session = await kv.get<ShowdownSession>(key);
                 if (!session || session.playerName !== playerName) return { error: 'No ambush fight found.', status: 404 };
+                // An old tab may still have a round-zero command after the first
+                // session expired. Compare under the same lock as resolution.
+                if (body.sessionId !== undefined && session.sessionId !== body.sessionId) {
+                    return { error: 'This ambush has ended.', status: 409, expired: true };
+                }
                 let events: ReturnType<typeof resolveShowdownRound> = [];
                 if (!session.finished && session.round === expectedRound) {
                     events = resolveShowdownRound(session, academyAmbushCommands(session, body.commands), chooseShowdownAiCommands(session));
@@ -79,16 +85,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 }
                 return { session, events };
             }, { failClosed: true });
-            if ('error' in result) return res.status(result.status ?? 409).json({ error: result.error });
+            if ('error' in result) return res.status(result.status ?? 409).json({ error: result.error, expired: result.status === 404 || result.expired });
             const cleared = result.session.finished ? await latchCleared(playerName) : null;
+            if (result.session.finished && !cleared) return res.status(503).json({ error: 'The ambush result could not be saved. Retry this fight.' });
             return res.status(200).json({ ok: true, events: result.events, state: showdownStateView(result.session), ...cleared });
         }
         if (action === 'leave') {
             // Walking away is allowed. The bear does not come back, so the first
             // trip still reaches the Explore beat.
-            await withKvLock(key, () => kv.del(key), { failClosed: true });
-            const cleared = await latchCleared(playerName);
-            return res.status(200).json({ ok: true, state: null, ...cleared });
+            const result = await withKvLock(key, async () => {
+                const session = await kv.get<ShowdownSession>(key);
+                if (session && body.sessionId !== undefined && session.sessionId !== body.sessionId) {
+                    return { replaced: true as const };
+                }
+                // Keep the old session available until the clear is durable.
+                const cleared = await latchCleared(playerName);
+                if (cleared) await kv.del(key);
+                return { cleared };
+            }, { failClosed: true });
+            if ('replaced' in result) return res.status(409).json({ error: 'This ambush has ended.', expired: true });
+            if (!result.cleared) return res.status(503).json({ error: 'The ambush could not be cleared. Try again.' });
+            return res.status(200).json({ ok: true, state: null, ...result.cleared });
         }
         return res.status(400).json({ error: 'Unknown ambush action.' });
     } catch (error) {

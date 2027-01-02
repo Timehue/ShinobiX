@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { forcedReduceQuery, reduceMotionEnabled } from "./motion-preference";
+import { forcedReduceQuery, reduceMotionEnabled, setReduceMotion, subscribeMotionPreference } from "./motion-preference";
 
 test("a reduce condition always applies and a no-preference one never does", () => {
     assert.equal(forcedReduceQuery("(prefers-reduced-motion: reduce)"), "(min-width: 0px)");
@@ -39,4 +39,37 @@ test("the setting loads before every other startup script and feeds the device-t
     // No project imports: lazy screens read device-tier, and this rides with it at startup.
     const source = readFileSync(new URL("./motion-preference.ts", import.meta.url), "utf8");
     assert.equal(/^import /m.test(source), false);
+});
+
+test("map actors share one device listener and the game preference takes priority", t => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    const device = new Set<() => void>();
+    const query = {
+        addEventListener: (_: string, fn: () => void) => device.add(fn),
+        removeEventListener: (_: string, fn: () => void) => device.delete(fn),
+    };
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: { matchMedia: () => query } });
+    let boss = 0, patrol = 0;
+    const leaveBoss = subscribeMotionPreference(() => { boss++; });
+    const leavePatrol = subscribeMotionPreference(() => { patrol++; });
+    t.after(() => {
+        leaveBoss();
+        leavePatrol();
+        setReduceMotion(false);
+        if (original) Object.defineProperty(globalThis, 'window', original);
+        else Reflect.deleteProperty(globalThis, 'window');
+    });
+    assert.equal(device.size, 1);
+    for (const notify of device) notify();
+    assert.deepEqual([boss, patrol], [1, 1]);
+    setReduceMotion(true);
+    setReduceMotion(true);
+    assert.deepEqual([boss, patrol], [2, 2]);
+    assert.equal(device.size, 0);
+    leaveBoss();
+    setReduceMotion(false);
+    assert.deepEqual([boss, patrol], [2, 3]);
+    assert.equal(device.size, 1);
+    leavePatrol();
+    assert.equal(device.size, 0);
 });

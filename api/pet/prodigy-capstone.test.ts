@@ -111,3 +111,73 @@ test('Prodigy is not spent when collecting the previous session maxes the pet', 
     assert.equal((reply.payload.pet as { training?: unknown }).training, undefined, 'no new session started');
     assert.equal(await kv.get(prodigyKey(PLAYER, Date.now())), null, 'Prodigy was not spent');
 });
+
+for (const backend of ['transactional', 'single-key'] as const) {
+    test(`Prodigy survives a lost save acknowledgement and failed read-back (${backend})`, async (t) => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 8, 12, 23, 59) });
+        const key = prodigyKey(PLAYER, Date.now());
+        const save = `save:${PLAYER}`;
+        await kv.del(key);
+        await seed({ 'train-time': 2, 'train-xp': 2, prodigy: 1 });
+        const { compareSet, compareSetMany, get } = kv;
+        let loseRead = false;
+        if (backend === 'single-key') kv.compareSetMany = undefined;
+        kv.compareSet = async (...args) => {
+            const committed = await compareSet.call(kv, ...args);
+            if (args[0] === save && committed) {
+                loseRead = true;
+                throw new Error('lost training save acknowledgement');
+            }
+            return committed;
+        };
+        kv.get = (async (target: string) => {
+            if (target === save && loseRead) {
+                loseRead = false;
+                throw new Error('read-back unavailable');
+            }
+            return get.call(kv, target);
+        }) as typeof kv.get;
+        try {
+            assert.equal((await startProdigy()).status, 500);
+        } finally {
+            Object.assign(kv, { compareSet, compareSetMany, get });
+        }
+
+        const stored = await kv.get<{ character: { pets: { training: { prodigy: boolean } }[] } }>(save);
+        assert.equal(stored?.character.pets[0].training.prodigy, true, 'the session was saved');
+        assert.ok(await kv.get(key), 'the daily use stays spent');
+        assert.equal((await startProdigy()).status, 409, 'retry cannot seal a second session');
+        assert.equal((await call('POST', { petId: 'prodigy-pet', action: 'complete-training' })).status, 200);
+        assert.equal((await startProdigy()).status, 409, 'collecting does not reset the day');
+        t.mock.timers.tick(60_000);
+        assert.equal((await startProdigy()).status, 200, 'tomorrow has a fresh use');
+        await kv.del(key, prodigyKey(PLAYER, Date.now()));
+    });
+}
+
+test('A racing daily claim leaves the save, session and winning token untouched', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 9, 14) });
+    const key = prodigyKey(PLAYER, Date.now());
+    await kv.del(key);
+    await seed({ 'train-time': 2, 'train-xp': 2, prodigy: 1 });
+    const original = await kv.get(`save:${PLAYER}`);
+    const { compareSetMany } = kv;
+    assert.ok(compareSetMany);
+    kv.compareSetMany = async ops => {
+        if (ops.some(op => op.key === key)) {
+            assert.ok(ops.some(op => op.key === `save:${PLAYER}`));
+            assert.ok(await kv.set(key, 'other-writer', { nx: true, ex: 60 }));
+        }
+        return compareSetMany.call(kv, ops);
+    };
+    try {
+        const result = await startProdigy();
+        assert.equal(result.status, 409);
+        assert.equal(result.payload.retryable, true);
+        assert.equal(await kv.get(key), 'other-writer');
+        assert.deepEqual(await kv.get(`save:${PLAYER}`), original);
+    } finally {
+        kv.compareSetMany = compareSetMany;
+        await kv.del(key);
+    }
+});

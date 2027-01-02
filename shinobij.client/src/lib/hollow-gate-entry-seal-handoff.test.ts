@@ -31,6 +31,13 @@ test("only the entry hands its seal over; the screen still seals every other rou
     const root = join(process.cwd(), "shinobij.client", "src");
     const entry = readFileSync(join(root, "lib", "hollow-gate-entry.ts"), "utf8");
     const app = readFileSync(join(root, "App.tsx"), "utf8");
-    assert.match(entry, /await sealHollowGateFloor\(character!\.name, start\.token!, run\);[\s\S]{0,120}rememberEntryHollowGateSeal\(start\.token!, run\.floor, floorSeal\)/);
+    const seal = entry.indexOf("const floorSeal = await sealHollowGateFloor(character!.name, start.token!, run);");
+    const handoff = entry.indexOf("rememberEntryHollowGateSeal(start.token!, run.floor, floorSeal);");
+    const publish = entry.indexOf("setHollowGateRun(sealedRun);");
+    assert.ok(seal >= 0 && seal < handoff && handoff < publish, "only hand off this floor after sealing and before showing it");
+    assert.equal(entry.match(/rememberEntryHollowGateSeal\(/g)?.length, 1);
+    const guards = entry.slice(seal, handoff);
+    assert.match(guards, /if \(interrupted\(\)\) \{ preserveStartedRun\(start\); return; \}/);
+    assert.match(guards, /if \(start\.character && !params\.commitCharacter\(start\.character, start\._saveVersion\)\) \{[^}]*return;/);
     assert.match(app, /takeFreshHollowGateSeal\(token, floor\) \?\? sealHollowGateFloor\(playerName, token, hollowGateRun\)/);
 });

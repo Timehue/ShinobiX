@@ -1,3 +1,4 @@
+import { HOLLOW_GATE_DEPTH } from "../../../shared/hollow-gate-contract";
 /*
  * Hollow Gate tile resolution — drained verbatim out of App.tsx.
  *
@@ -16,6 +17,7 @@ import { deepFoe } from "../../../shared/deep-shrine";
 import { questRift, riftCast } from '../../../shared/rift-guardians';
 import { hollowGateFloorProfile, hollowGateRiftFloorProfile } from "./hollow-gate-presentation";
 import { hollowGateAugmentEffects } from "./hollow-gate-server";
+import { hollowGateRunSummary } from "./hollow-gate-summary";
 import { hollowGateRunMaxFloor } from "./hollow-gate-variant";
 import { requireServerSettlement } from "./server-settlement-gate";
 import { openHollowGateDescent } from './hollow-gate-descent';
@@ -159,7 +161,7 @@ export function resolveHollowGateTile(
     // fire again. A refused reply's run counters can be older than ones a later
     // tile event already set (each reply carries the whole stored run state),
     // so only an accepted reply sets them.
-    function adoptServerEvent(result: Awaited<ReturnType<typeof resolveHollowGateServerEvent>>): void {
+    function adoptServerEvent(result: Awaited<ReturnType<typeof resolveHollowGateServerEvent>>): boolean {
         const current = !result.character || onVersionedCharacter(result.character, result._saveVersion);
         if (current && result.runState) {
             markResolved({
@@ -171,6 +173,28 @@ export function resolveHollowGateTile(
         } else {
             markResolved();
         }
+        return current;
+    }
+    function showTrap(result: Awaited<ReturnType<typeof resolveHollowGateServerEvent>>, locked = false) {
+        const lead = locked ? "A cursed seal lashes out from behind the door." : flavor;
+        const title = result.ended ? (locked ? "Cursed Trap Door" : "You Have Fallen")
+            : result.revived ? "Second Wind" : locked ? "Trap Door" : "Ancient Seal Trap";
+        const message = result.ended ? "The trap defeats you, ending your run. You are taken to the village hospital."
+            : result.revived ? "Second Wind restores half your HP after the killing blow."
+            : result.alreadyReported ? "This trap has already been triggered."
+            : `You take ${result.damage} HP damage (33% of max).`;
+        pushHollowGateLog(`${lead} ${message}`);
+        const report = result.ended ? "\n\nFLOOR SUMMARY\n" + hollowGateRunSummary(character, hollowGateRun, idx) : "";
+        setHollowGateEvent({
+            title, kind: "trap", body: `${lead}\n\n${message}${report}`,
+            choices: [{
+                label: result.ended ? "Leave shrine" : "Press on", tone: result.ended ? "danger" : "primary",
+                onSelect: () => {
+                    setHollowGateEvent(null);
+                    if (result.ended) leaveHollowGateShrine({ death: true });
+                },
+            }],
+        });
     }
     switch (tile.kind) {
         case "empty": {
@@ -211,35 +235,25 @@ export function resolveHollowGateTile(
             }).then((result) => {
                 if (!result.ok) return pushHollowGateLog(result.error || "The trap seal did not resolve.");
                 adoptServerEvent(result);
-                const damage = Math.max(0, Math.floor(result.damage ?? 0));
-                if (result.revived) {
-                    pushHollowGateLog(`${flavor} The trap's killing blow lands, and then Second Wind restores half your HP.`);
-                    setHollowGateEvent({ title: "Second Wind", body: "The stored Hollow Shards burst into violet flame and restore half your HP.", kind: "trap", choices: [{ label: "Press on", tone: "primary", onSelect: () => setHollowGateEvent(null) }] });
-                } else if (result.ended) {
-                    pushHollowGateLog(`${flavor} The seals tear ${damage} HP from you. You collapse, ending the run.`);
-                    setHollowGateEvent({
-                        title: "You Have Fallen",
-                        body: `${flavor}\n\nThe trap defeats you, ending your run. You are taken to the village hospital.\n\nRUN SUMMARY\n${buildHollowGateRunSummary()}`,
-                        kind: "trap",
-                        choices: [{ label: "Leave shrine", tone: "danger", onSelect: () => { setHollowGateEvent(null); leaveHollowGateShrine({ death: true }); } }],
-                    });
-                } else {
-                    pushHollowGateLog(`${flavor} The seals tear ${damage} HP from you (33% of max).`);
-                    setHollowGateEvent({ title: "Ancient Seal Trap", body: `${flavor}\n\nYou take ${damage} HP damage (33% of max).`, kind: "trap", choices: [{ label: "Press on", onSelect: () => setHollowGateEvent(null), tone: "primary" }] });
-                }
+                showTrap(result);
             });
         }
         case "chest": {
             if (!hollowGateRun.runToken) return;
             return resolveHollowGateServerEvent({ playerName: character.name, token: hollowGateRun.runToken, nodeId: `floor:${hollowGateRun.floor}:tile:${idx}`, action: "chest" }).then((result) => {
                 if (!result.ok) return pushHollowGateLog(result.error || "The chest seal did not resolve.");
-                adoptServerEvent(result);
+                const current = adoptServerEvent(result);
                 const lines = hollowGateRewardLines(result.reward);
-                const gainedKey = (result.runState?.keys ?? hollowGateRun.keys) > hollowGateRun.keys;
-                pushHollowGateLog(`Chest opened. ${lines.join(", ")}${gainedKey ? ", +1 Shrine Key" : ""}, +2 Torch.`);
+                if (current && !result.alreadyReported && result.runState) {
+                    if (result.runState.keys === hollowGateRun.keys + 1) lines.push("+1 Shrine Key");
+                    const torch = Math.min(2, result.runState.torch - hollowGateRun.torch);
+                    if (torch > 0) lines.push(`+${torch} Torch`);
+                }
+                const status = result.alreadyReported ? "Chest already opened" : "Chest opened";
+                pushHollowGateLog(`${status}. ${lines.join(", ")}`);
                 setHollowGateEvent({
                     title: "Shrine Offering Chest",
-                    body: `${flavor}\n\n${lines.join("\n")}${gainedKey ? "\n+1 Shrine Key" : ""}`,
+                    body: `${flavor}\n\n${result.alreadyReported ? "Previously received\n" : ""}${lines.join("\n")}`,
                     kind: "chest",
                     choices: [{ label: "Continue", onSelect: () => setHollowGateEvent(null), tone: "primary" }],
                 });
@@ -319,15 +333,26 @@ export function resolveHollowGateTile(
         case "exit": {
             // The Exit tile is the LEAVE tile — the only voluntary way out of
             // the shrine. Stepping on it ends the run and returns to worldMap.
-            // Only the standard shrine consumes another key on re-entry.
+            // The run carries the event shape. Its next price comes from the current listing.
             pushHollowGateLog(flavor);
-            // Berserker's Gamble ("no retreat") seals the Leave tile for the run (HG-only).
-            const noRetreat = hollowGateAugmentEffects(hollowGateRun).noRetreat;
+            const { variant } = hollowGateRun;
+            const entryCost = variant && typeof variant === "object" && "keyCost" in variant ? variant.keyCost : undefined;
+            const terms = entryCost === 0 ? "Your entry listing said this event uses no Hollow Gate Key. "
+                : entryCost === 1 ? "At the same price, you’ll need another Hollow Gate Key to return. " : "";
+            const reentry = rift ? "Quest entry uses no Hollow Gate Key."
+                : !variant ? "You'll need another Hollow Gate Key to return."
+                : terms + "Check the event listing for the current entry cost.";
+            // The stair below floor five requires a sealed guardian victory.
+            // That victory still counts once the new floor replaces the old board.
+            const descended = !hollowGateRun.variant && hollowGateRun.floor > HOLLOW_GATE_DEPTH
+                && (hollowGateRun.depthCap ?? 0) >= hollowGateRun.floor;
+            const noRetreat = hollowGateAugmentEffects(hollowGateRun).noRetreat && !descended
+                && !hollowGateRun.completed && !hollowGateRun.tiles.some(t => t.kind === "boss" && t.resolved);
             setHollowGateEvent({
                 title: noRetreat ? "The Gate Holds You" : rift ? "Leave the Rift" : "Leave the Hollow Gate",
                 body: noRetreat
-                    ? `${flavor}\n\nBerserker's Gamble binds you, so the torii will not let you back out. Clear the Hollow Gate or fall.`
-                    : `${flavor}\n\nThe broken torii on this tile opens back to the world map.\n\nRUN SUMMARY\n${buildHollowGateRunSummary()}\n\nLeaving ends this run. ${rift ? "Your progress on this dive will be lost. Quest entry uses no Hollow Gate Key." : "You lose your progress, and you'll need another Hollow Gate Key to return."}`,
+                    ? `${flavor}\n\nBerserker's Gamble seals this exit until you defeat a guardian.`
+                    : `${flavor}\n\nThe broken torii on this tile opens back to the world map.\n\nFLOOR SUMMARY\n${buildHollowGateRunSummary()}\n\nLeaving ends this run. ${reentry}`,
                 kind: "exit",
                 choices: noRetreat
                     ? [{ label: "Press on", tone: "primary", onSelect: () => setHollowGateEvent(null) }]
@@ -349,7 +374,6 @@ export function resolveHollowGateTile(
         }
         case "locked": {
             if (hollowGateRun.keys > 0) {
-                pushHollowGateLog(`${flavor} You spend a Shrine Key to open it.`);
                 const serverRunToken = hollowGateRun.runToken;
                 if (!serverRunToken) {
                     pushHollowGateLog("This legacy run has no server seal. Leave and begin a new run before opening locked doors.");
@@ -368,40 +392,58 @@ export function resolveHollowGateTile(
                         return;
                     }
                     adoptServerEvent(eventResult);
+                    pushHollowGateLog(eventResult.alreadyReported ? "The door was already opened." : `${flavor} You spend a Shrine Key to open it.`);
                     if (result.outcome === "chest") {
                         const lines = hollowGateRewardLines(eventResult.reward);
                         pushHollowGateLog(`Ancient Chest opened. ${lines.join(", ")}.`);
                         setHollowGateEvent({ title: "Ancient Chest", body: `Behind the chains, an ancient chest creaks open.\n\n${lines.join("\n")}`, kind: "chest", choices: [{ label: "Continue", onSelect: () => setHollowGateEvent(null), tone: "primary" }] });
                         return;
                     }
-                    if (result.outcome === "trap") {
-                        const damage = Math.max(0, Math.floor(eventResult.damage ?? 0));
-                        pushHollowGateLog(`Trap behind the door! You take ${damage} HP damage.`);
-                        setHollowGateEvent({ title: eventResult.ended ? "Cursed Trap Door" : eventResult.revived ? "Second Wind" : "Trap Door", body: eventResult.ended ? "The trap drains the last of your HP, ending your run. You are taken to the village hospital." : eventResult.revived ? "The cursed seal lands a killing blow, but Second Wind restores half your HP." : `Behind the chains, a cursed seal lashes out.\n\nYou take ${damage} HP damage.`, kind: "trap", choices: [{ label: eventResult.ended ? "Leave shrine" : "Press on", tone: "danger", onSelect: () => { setHollowGateEvent(null); if (eventResult.ended) leaveHollowGateShrine({ death: true }); } }] });
-                        return;
-                    }
+                    if (result.outcome === "trap") return showTrap(eventResult, true);
                     const encounter = result.pet;
                     const petToken = result.petToken;
-                    if (!encounter || !petToken) {
+                    // Current doors award a chest or a trap. Old receipts can
+                    // still include a pet token that cannot be claimed again.
+                    if (eventResult.alreadyReported || !encounter || !petToken) {
                         setHollowGateEvent({ title: "Empty Chamber", body: "A presence stirs, then fades away.", kind: "locked", choices: [{ label: "Continue", onSelect: () => setHollowGateEvent(null), tone: "primary" }] });
                         return;
                     }
                     const rarity = result.rarity ?? encounter.rarity;
                     pushHollowGateLog(`A ${rarity} pet emerges from behind the sealed door: ${encounter.name}.`);
+                    const interactionId = `companion:${petToken}`;
+                    let pending = false;
+                    const current = () => ctx.isCurrentRun?.() !== false;
+                    const leave = () => {
+                        if (pending || !current()) return;
+                        setHollowGateEvent(previous => previous?.interactionId === interactionId ? null : previous);
+                    };
+                    const befriend = async () => {
+                        if (pending || !current() || !requireServerSettlement("hollowGatePetBefriend")) return;
+                        pending = true;
+                        setHollowGateEvent(previous => previous?.interactionId === interactionId
+                            ? { ...previous, pending: true, error: undefined } : previous);
+                        const befriended = await befriendHollowGatePetServer(character.name, petToken);
+                        pending = false;
+                        if (!current()) return;
+                        if (!befriended.character) {
+                            setHollowGateEvent(previous => previous?.interactionId === interactionId
+                                ? { ...previous, pending: false, error: befriended.error } : previous);
+                            return;
+                        }
+                        // A newer local save can already include this grant.
+                        onVersionedCharacter(befriended.character, befriended.saveVersion);
+                        pushHollowGateLog(befriended.destination === null ? `You already befriended ${encounter.name}.`
+                            : `${encounter.name} joined you!${befriended.trait ? ` Trait: ${befriended.trait}.` : ""}${befriended.destination === "sanctuary" ? " Your carried roster was full, so the companion is resting in the Sanctuary." : ""}`);
+                        leave();
+                    };
                     setHollowGateEvent({
+                        interactionId,
+                        onDismiss: leave,
                         title: `${String(rarity).charAt(0).toUpperCase() + String(rarity).slice(1)} Pet Encounter`,
                         body: `Behind the chains, a ${rarity} spirit-bound creature studies you.\n\n${encounter.name}, Lv. ${encounter.level}\nHP ${encounter.hp} | ATK ${encounter.attack} | DEF ${encounter.defense} | SPD ${encounter.speed}\n\nBefriend it? (Carried ${activeCarriedPets(character).length}/${maxPets(character)}; overflow rests in the Sanctuary)`,
                         kind: "pet_event",
-                        choices: [{ label: `Befriend ${encounter.name}`, tone: "primary", onSelect: () => {
-                            if (!requireServerSettlement("hollowGatePetBefriend")) return;
-                            void befriendHollowGatePetServer(character.name, petToken).then((befriended) => {
-                                if (!befriended.character) return alert(befriended.error || "The pet recruitment could not be confirmed. Check your roster before trying again.");
-                                // Befriended even if refused as stale (the coordinator
-                                // then reads the stored save back); close the encounter.
-                                onVersionedCharacter(befriended.character, befriended.saveVersion);
-                                pushHollowGateLog(`${encounter.name} joined you!${befriended.trait ? ` Trait: ${befriended.trait}.` : ""}${befriended.destination === "sanctuary" ? " Your carried roster was full, so the companion is resting in the Sanctuary." : ""}`); setHollowGateEvent(null);
-                            });
-                        } }, { label: "Leave it", onSelect: () => setHollowGateEvent(null) }],
+                        choices: [{ label: `Befriend ${encounter.name}`, tone: "primary", onSelect: befriend },
+                            { label: "Leave it", onSelect: leave }],
                     });
                 })();
             } else {

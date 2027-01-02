@@ -131,7 +131,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (matchId && (!Number.isSafeInteger(expectedVersion) || Number(expectedVersion) < 0)) {
                 return res.status(400).json({ error: 'A valid expected version is required.', errorCode: 'invalid-version' });
             }
-            const result = await leaveTowerPvp({ slug, matchId, requestId, expectedVersion, requireBinding: 'public-queue' });
+            const queueRequestId = input.queueRequestId;
+            if (queueRequestId !== undefined && (matchId !== undefined || typeof queueRequestId !== 'string'
+                || !TOWER_PVP_REQUEST_ID.test(queueRequestId))) {
+                return res.status(400).json({ error: 'A valid queue entry is required.', errorCode: 'invalid-queue-entry' });
+            }
+            const result = await leaveTowerPvp({ slug, matchId, requestId, queueRequestId, expectedVersion, requireBinding: 'public-queue' });
             if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code, match: result.match ? projectTowerPvpMatchForViewer(result.match, slug) : undefined });
             const presence = await towerPvpPresence(slug);
             if (presence.state === 'matched') presence.match = projectTowerPvpMatchForViewer(presence.match, slug)!;

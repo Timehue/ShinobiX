@@ -14,6 +14,13 @@ test('shared game-state batches both collections once, shares concurrent builds,
     t.after(__clearProcCache);
     await kv.set('game:village-state:leaf', { treasury: { ryo: 9 } });
     await kv.set('game:clan-pet-battle:fox', { id: 'battle-1' });
+    const schedule = { status: 'signup', signupEndsAt: Date.now() + 30_000, endsAt: Date.now() + 3_630_000 };
+    const { TOURNAMENT_KEY } = await import('./tournaments/_bracket.js');
+    await kv.set(TOURNAMENT_KEY, {
+        ...schedule, id: 'private-event', name: 'Internal title', notes: 'Player-only rules',
+        entries: [{ id: 'entry', members: [{ id: 'participant' }] }], matches: [{ id: 'battle' }],
+    });
+    t.after(async () => { await kv.del(TOURNAMENT_KEY); });
     // This measures stable read caching, not first-use election migration.
     // Initializing a council deliberately invalidates an in-flight frame.
     for (const slug of ['leaf', ...WAR_VILLAGES.map(leadershipVillageKey)]) {
@@ -37,7 +44,7 @@ test('shared game-state batches both collections once, shares concurrent builds,
     const replies = Array.from({ length: 12 }, response);
     await Promise.all(replies.map(({ res }) => handler({ method: 'GET', query: {}, headers: {} } as never, res as never)));
     assert.equal(batch.mock.callCount(), 1);
-    assert.deepEqual(new Set(batch.mock.calls[0].arguments), new Set(['game:village-state:leaf', 'game:clan-pet-battle:fox', 'village:kage:leaf', ...WAR_VILLAGES.flatMap(village => [`game:village-state:${leadershipVillageKey(village)}`, `village:kage:${village.toLowerCase().replace(/\s+/g, '-')}`])]));
+    assert.deepEqual(new Set(batch.mock.calls[0].arguments), new Set([TOURNAMENT_KEY, 'game:village-state:leaf', 'game:clan-pet-battle:fox', 'village:kage:leaf', ...WAR_VILLAGES.flatMap(village => [`game:village-state:${leadershipVillageKey(village)}`, `village:kage:${village.toLowerCase().replace(/\s+/g, '-')}`])]));
     const defaults = Object.fromEntries(await Promise.all(WAR_VILLAGES.map(async village => {
         const slug = leadershipVillageKey(village);
         return [slug, { seatedKage: undefined, firstLiberator: undefined, kageSystemUnlocked: false,
@@ -50,6 +57,8 @@ test('shared game-state batches both collections once, shares concurrent builds,
             // The seeded treasury is members-only (api/_village-state-view.ts): absent here.
             villageStates: { ...defaults, leaf: { seatedKage: undefined, firstLiberator: undefined, kageSystemUnlocked: false, elderAppointees: ['', '', ''], elderTerm: await kv.get('village:elder-council:leaf'), hushAppointees: ['', '', ''], hushEarned: [], hushMembers: [] } },
             clanPetBattles: { fox: { id: 'battle-1' } },
+            // Only timing and status may leave the player-only tournament board.
+            tournamentSchedule: schedule,
             arenaTournament: null, arenaActiveFights: [], weeklyBossAiId: null, dojoCircuitEnabled: false,
             boostEvent: null,
             progressionDials: { statGainMultiplier: 1, trainingRateTable: 'v2', dailyStatPointCap: 120, huntDropChances: { fateShards: 0.25, auraStones: 0.2 } },

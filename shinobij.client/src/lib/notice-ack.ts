@@ -21,6 +21,10 @@ const shown = new Set<string>();
 let deliveredIds: string[] = [];
 /** The heal signal id the latest response delivered, as a number, or 0. */
 let healId = 0;
+let sessionSignal: AbortSignal | undefined;
+
+/** The dialog is loaded later and may outlive the component that received it. */
+export function noticeSessionSignal(): AbortSignal | undefined { return sessionSignal; }
 
 function idOf(entry: unknown): string {
     const id = entry && typeof entry === 'object' ? (entry as { id?: unknown }).id : undefined;
@@ -32,7 +36,12 @@ export function noticeIdsOf(notices: unknown): string[] {
 }
 
 /** The fields every heartbeat body carries to declare and perform acknowledgement. */
-export function heartbeatNoticeAckFields(): { noticeAck: true; exchangeSaleNotices: true; worldModelNotices: true; ackNotices: string[]; ackHeal?: number } {
+export function heartbeatNoticeAckFields(session?: AbortSignal): { noticeAck: true; exchangeSaleNotices: true; worldModelNotices: true; ackNotices: string[]; ackHeal?: number } {
+    if (session && session !== sessionSignal) {
+        resetNoticeAckState();
+        sessionSignal = session;
+        session.addEventListener('abort', resetNoticeAckState, { once: true });
+    }
     return { noticeAck: true, exchangeSaleNotices: true, worldModelNotices: true,
         ackNotices: deliveredIds.slice(0, 32), ...(healId > 0 ? { ackHeal: healId } : {}) };
 }
@@ -77,8 +86,10 @@ export function takeUnseenNotices<T>(notices: readonly T[]): T[] {
     });
 }
 
-/** Test hook: forget everything (a new session). */
+/** Acknowledgements, heal times and display history belong to one session. */
 export function resetNoticeAckState(): void {
+    sessionSignal?.removeEventListener('abort', resetNoticeAckState);
+    sessionSignal = undefined;
     shown.clear();
     deliveredIds = [];
     healId = 0;

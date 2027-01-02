@@ -1,4 +1,4 @@
-import { sealWarTeam } from '../../_pet-showdown/war-team.js';
+import { sealDuelTeam } from '../../_pet-showdown/war-team.js';
 import { replayFromOpposingSide } from '../../_pet-showdown/_viewer-replay.js';
 import type { VercelRequest, VercelResponse } from '../../_vercel.js';
 import { kv } from '../../_storage.js';
@@ -7,16 +7,11 @@ import { authedPlayerOrAdmin } from '../../_auth.js';
 import { enforceRateLimitKv } from '../../_ratelimit.js';
 import { withKvLock } from '../../_lock.js';
 import { safeLogValue } from '../../_safe-log.js';
-import { petStatCeil, type PetCeilStat } from '../../_pet-stat-ceil.js';
-import { petCombatBusyReason } from '../../pet/_pet-busy.js';
-import { activeCarriedPets } from '../../_entitlements.js';
-import { projectCurrentPetSpecies } from '../../pet/_owned-pet.js';
-import type { Pet } from '../../_pet-sim/pet-types.js';
 import { awardWarEndClanXp } from './_war-xp.js';
 import { awardFinalizedWarPoints } from './_war-points.js';
 import {
     applyFinalResult,
-    applyLazyClanWarExpiry,
+    settleElapsedClanWar,
     CLAN_WAR_REMATCH_COOLDOWN_SEC,
     clanWarCooldownKey,
     type ClanWar,
@@ -53,29 +48,6 @@ import {
  * The client replays the identical (pets, seed, pinned params) through the same
  * engine, so the fight it animates cannot disagree with the recorded outcome.
  */
-
-const CEIL_STATS: readonly PetCeilStat[] = ['hp', 'attack', 'defense', 'speed'];
-
-// Seal a player's chosen pet from their save (by id, else active, else first), then
-// clamp the four battle stats to the per-rarity anti-tamper ceiling. Mirrors
-// api/village/sector-pet.ts sealPlayerPet — a pet busy breeding cannot be fielded.
-async function sealPlayerPet(playerName: string, petId: string): Promise<Pet | null> {
-    const save = await kv.get<{ character?: { pets?: unknown[]; activePetId?: string } }>(`save:${playerName.toLowerCase()}`);
-    const pets = activeCarriedPets<Record<string, unknown>>(save?.character ?? {}).map(projectCurrentPetSpecies);
-    if (!pets.length) return null;
-    const activeId = String(save?.character?.activePetId ?? '');
-    const raw = pets.find((p) => String(p.id) === petId)
-        ?? pets.find((p) => String(p.id) === activeId)
-        ?? pets[0];
-    if (!raw) return null;
-    if (petCombatBusyReason((save?.character ?? {}) as Record<string, unknown>, raw)) return null;
-    const pet = { ...raw } as unknown as Pet;
-    for (const stat of CEIL_STATS) {
-        const v = Number(raw[stat]) || 0;
-        (pet as unknown as Record<string, number>)[stat] = Math.min(v, petStatCeil(raw.rarity, stat));
-    }
-    return pet;
-}
 
 /** Hide the opposing side's pets until the duel resolves, so neither player can
  *  scout the matchup and re-pick. Once it's done, both sides see everything (the
@@ -145,6 +117,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Everything below mutates: serialize on the SESSION so two submissions can't
         // both see an incomplete roster and both trigger the resolve. The war lock is
         // taken inside, only when we actually finalize (order: session → war).
+        let timedOut: ClanWar | undefined;
         const outcome = await withKvLock(sessionKey, async () => {
             const war = await kv.get<ClanWar>(warKey);
             if (!war) return { status: 404 as const, body: { error: 'War not found.' } };
@@ -188,12 +161,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return { status: 409 as const, body: { error: clanWarPetDeclineMessage('side-already-full') } };
             }
 
-            const pet = await sealPlayerPet(me, String(body?.petId ?? ''));
-            if (!pet) return { status: 400 as const, body: { error: clanWarPetDeclineMessage('no-pet') } };
-            // The champion leads; the rest of the 2v2+bench team fills from the
-            // same roster (owner ruling: war duels are 2v2 with two reserves).
-            const team = (await sealWarTeam(me, [String(pet.id)])) ?? [pet];
-            roster.push({ name: me, pet, team });
+            // Choose the lead and reserves from the same saved roster.
+            const team = await sealDuelTeam(me, body?.petId);
+            if (!team) return { status: 400 as const, body: { error: clanWarPetDeclineMessage('no-pet') } };
+            roster.push({ name: me, pet: team[0], team });
             session.updatedAt = now;
 
             if (!isReadyToResolve(session)) {
@@ -209,7 +180,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const finalized = await withKvLock(warKey, async () => {
                 const fresh = await kv.get<ClanWar>(warKey);
                 if (!fresh) return null;
-                const expiry = applyLazyClanWarExpiry(fresh);
+                const expiry = await settleElapsedClanWar(warKey, fresh);
+                timedOut = expiry.closed;
                 if (expiry.war.endedAt) return null;   // war closed under us; the duel still stands as a record
                 const live = expiry.war.pendingChallenges.find(c => c.id === challengeId);
                 if (!live || live.status !== 'accepted') return null;
@@ -232,6 +204,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         // Payouts run AFTER the locks, mirroring report.ts. Every award is eventId-keyed
         // so a retry can't double-pay.
+        if (timedOut) await awardWarEndClanXp(timedOut).catch(error => console.error('[clan/war/pet] clan-xp award failed', safeLogValue(error)));
         const finalized = (outcome as { finalized?: { war: ClanWar; completed: unknown; warJustEnded: boolean } }).finalized;
         if (outcome.status === 200 && finalized) {
             const actorName = identity.admin ? '' : identity.name;

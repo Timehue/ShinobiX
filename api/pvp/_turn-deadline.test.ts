@@ -158,6 +158,20 @@ const stored = (id: string) => store.get(`pvp:${id}`) as PvpSession;
 const seed = (s: PvpSession) => store.set(`pvp:${s.battleId}`, clone(s));
 const LAPSED = PVP_TURN_MS + PVP_TURN_GRACE_MS + 500;
 
+test('a stale timeout cannot replace a real action committed before the idle pass', async () => {
+    const { enforcePvpTurnDeadlineLocked } = await import('./_turn-deadline.js');
+    const { kv } = await import('../_storage.js');
+    const now = Date.now();
+    const stale = session('racing-action', { turnStartedAt: now - LAPSED });
+    const fresh = { ...stale, turnStartedAt: now, lastMoveAt: now, actionsThisTurn: 1,
+        ap: { p1: 65, p2: 100 }, log: [...stale.log, 'Alice acted.'] };
+    seed(fresh);
+    const result = await enforcePvpTurnDeadlineLocked(kv, 'pvp:racing-action', stale, now);
+    assert.equal(result.applied, 'none');
+    assert.deepEqual(result.session, fresh);
+    assert.deepEqual(stored(stale.battleId), fresh);
+});
+
 test('the shared turn clock is the single 45s constant both halves read', () => {
     assert.equal(PVP_TURN_SECONDS, 45);
     assert.equal(PVP_TURN_MS, 45_000);

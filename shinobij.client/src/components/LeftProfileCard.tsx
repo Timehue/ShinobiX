@@ -1,7 +1,8 @@
 import { AvatarBannerFrame } from "./AvatarBannerFrame";
 import { SmallPortrait } from "./SmallPortrait";
 import { useSharedNow } from "../lib/use-shared-now";
-import { exploreActionsToday, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT } from '../../../shared/resource-gathering';
+import { GameArtIcon } from './GameArtIcon';
+import { exploreActionsToday, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT, DAILY_SECTOR_EXPLORE_LIMIT, RESOURCE_ACTIVITIES, RESOURCE_ACTIVITY_INFO } from '../../../shared/resource-gathering';
 import { petTrainingOptions } from "../data/pet-config";
 import { getActiveAuraSphereBonuses } from "../lib/aura-sphere";
 import { dailyMissionsCompleted, dailyHuntsCompleted, dailyHuntCap } from "../lib/character-progress";
@@ -205,19 +206,24 @@ export const ProfileCardBody = memo(function ProfileCardBody({
             {/* Daily caps */}
             <div className="left-daily-caps">
                 <div className="left-caps-grid">
-                    <div className="left-caps-cell left-caps-field" title="100 explores per UTC day">
+                    <div className="left-caps-cell left-caps-field" title={`${DAILY_SECTOR_EXPLORE_LIMIT} explores per UTC day`}>
                         <span className="left-caps-label"><GameIcon name="map" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--gold-400)" }} />Explores</span>
-                        <span className="left-caps-value" style={{ color: fieldActions >= 100 ? "var(--danger)" : "var(--gold-400)" }}>{fieldActions}/100</span>
+                        <span className="left-caps-value" style={{ color: fieldActions >= DAILY_SECTOR_EXPLORE_LIMIT ? "var(--danger)" : "var(--gold-400)" }}>{fieldActions}/{DAILY_SECTOR_EXPLORE_LIMIT}</span>
                     </div>
                     <div className="left-caps-cell">
                         <span className="left-caps-label"><GameIcon name="scroll" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--gold-400)" }} />Missions</span>
                         <span className="left-caps-value" style={{ color: dailyMissionsCompleted(character) >= DAILY_MISSION_LIMIT ? "var(--danger)" : "var(--gold-400)" }}>{dailyMissionsCompleted(character)}/{DAILY_MISSION_LIMIT}</span>
                     </div>
-                    {(['mining', 'fishing', 'harvesting'] as const).map(activity => {
+                    {RESOURCE_ACTIVITIES.map(activity => {
                         const used = resourceAttemptsToday(character, activity, now);
-                        const label = activity === 'mining' ? 'Mining' : activity === 'fishing' ? 'Fishing' : 'Harvesting';
-                        return <div key={activity} className="left-caps-cell" style={activity === 'harvesting' ? { gridColumn: "1 / -1" } : undefined} title={`50 ${activity} attempts per UTC day`}>
-                            <span className="left-caps-label"><GameIcon name={activity === 'mining' ? 'pickaxe' : activity === 'fishing' ? 'fish' : 'kama'} size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--gold-400)" }} />{label}</span>
+                        const label = RESOURCE_ACTIVITY_INFO[activity].skill;
+                        return <div key={activity} className="left-caps-cell" title={`${DAILY_RESOURCE_ATTEMPT_LIMIT} ${activity} attempts per UTC day`}>
+                            <span className="left-caps-label">
+                                {activity === 'woodcutting'
+                                    ? <img src="/ui/stock-v1/tool-basic-felling-axe-v1.webp" alt="" width={13} height={13} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                                    : <GameArtIcon kind={activity} size={13} style={{ verticalAlign: "-2px", marginRight: 3 }} />}
+                                {label}
+                            </span>
                             <span className="left-caps-value" style={{ color: used >= DAILY_RESOURCE_ATTEMPT_LIMIT ? "var(--danger)" : "var(--gold-400)" }}>{used}/{DAILY_RESOURCE_ATTEMPT_LIMIT}</span>
                         </div>;
                     })}
@@ -229,9 +235,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                         <span className="left-caps-label"><GameIcon name="clock" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--text-dim)" }} />Reset In</span>
                         <span className="left-caps-value" style={{ color: "var(--text-dim)" }}>{(() => { const date = new Date(now); const ms = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1)).getTime() - now; const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); const s = Math.floor((ms % 60000) / 1000); return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`; })()}</span>
                     </div>
-                    {/* Last and full-width: the name is too long for a half-width
-                        cell in the desktop rail. */}
-                    <div className="left-caps-cell" style={{ gridColumn: "1 / -1" }} title="Sealed crates bought from the Broker at the Sunscar Festival today">
+                    <div className="left-caps-cell" title="Sealed crates bought from the Broker at the Sunscar Festival today">
                         <span className="left-caps-label"><GameIcon name="gift" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--sj-gold-bright)" }} />Sealed Crates</span>
                         <span className="left-caps-value" style={{ color: (sealedCrates ?? 0) >= BLACK_MARKET_DAILY_CAP ? "var(--danger)" : "var(--sj-gold-bright)" }}>{sealedCrates ?? "–"}/{BLACK_MARKET_DAILY_CAP}</span>
                     </div>

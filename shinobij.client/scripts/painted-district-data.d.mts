@@ -1,2 +1,2 @@
 import type { Plugin } from 'vite';
-export function paintedDistrictData(): Plugin;
+export function paintedDistrictData(repaints?: Readonly<Record<string, unknown>>): Plugin;

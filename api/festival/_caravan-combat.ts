@@ -12,7 +12,7 @@ import { kv } from '../_storage.js';
 import { battleLockedFor, isIncapacitated } from '../_elapsed-state.js';
 import { reconcileLapsedBattle } from '../_battle-lapse.js';
 import { FestivalError } from './_rally.js';
-import { requireCaravan, settleCaravanCombat } from './_caravan.js';
+import { requireCaravan, settleCaravanAmbush, settleCaravanCombat } from './_caravan.js';
 import type { CaravanEnemy } from '../../shared/sunscar/caravan-types.js';
 import { appendBattleHistory, buildActionsFromTowerLog, makeBattleEntry } from '../../shared/battle-history.js';
 import { claimTowerBattleLeases, releaseTowerBattleLeases, towerBattleLeaseMembers } from '../towers/_battle-lease.js';
@@ -234,18 +234,7 @@ async function finishTowerCaravanCombat(player: string, runId: string) {
         });
         bodyWritten = physical.bodyWritten;
         const withPetCosts = applyCompanionUsageCost(physical.character, session!.companionUsage);
-        const next = settleCaravanCombat(withPetCosts, session!.runId, winner, now);
-        const id = `arena-${session!.runId}`;
-        const history = Array.isArray(next.battleHistory) ? next.battleHistory as Parameters<typeof appendBattleHistory>[0] : undefined;
-        if (!history?.some(entry => entry.id === id)) {
-            const entry = makeBattleEntry({ id, ts: session!.lastActionAt, mode: 'Caravan ambush', opponent: `${session!.actors.filter(a => a.side === 'enemy').length} raiders`, self: actor.name,
-                outcome: winner ? 'win' : session!.winner === 'draw' ? 'draw' : 'loss', rounds: session!.round,
-                actions: buildActionsFromTowerLog(
-                    winner ? session!.log : [...session!.log, 'The escort has ended.'],
-                    [actor.name], session!.actors.filter(a => a.side === 'enemy').map(a => a.name),
-                ) });
-            next.battleHistory = appendBattleHistory(history, entry);
-        }
+        const next = settleCaravanAmbush(withPetCosts, session!, actor.name, now);
         return { ok: true, character: next, value: { outcome: winner ? 'win' : 'loss' }, write: true };
     });
     if (!out.ok) throw new FestivalError(out.error, out.status);

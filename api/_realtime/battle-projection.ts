@@ -76,20 +76,23 @@ export async function publishBattleProjection(
 }
 
 /**
- * Retire the projection ONLY if it still points at `sessionId`. A terminal
+ * A mode owns only its own session IDs. Existing callers that supply a
+ * string retain the original ID-only contract. A terminal
  * write for an old fight must never erase the projection of a newer one.
  * Returns true when a matching projection was cleared.
  */
 export async function retireBattleProjection(
     store: BattleProjectionStore,
     playerName: string,
-    sessionId: string,
+    battle: string | LapsedBattle,
 ): Promise<boolean> {
     const slug = safeName(playerName);
     if (!slug) return false;
     const key = battleStateKey(slug);
     const current = await store.get<unknown>(key);
-    if (!isBattleStateProjection(current) || current.sessionId !== sessionId) return false;
+    if (!isBattleStateProjection(current)) return false;
+    if (typeof battle === 'string' ? current.sessionId !== battle
+        : current.kind !== battle.kind || current.sessionId !== battle.sessionId) return false;
     if (store.delIfEqual) return store.delIfEqual(key, current);
     if (store.compareSet) return store.compareSet(key, current, { ...current, expiresAt: 0 }, { ex: 1 });
     // A store without atomic comparison cannot safely retire a shared pointer.
@@ -100,12 +103,13 @@ export async function retireBattleProjection(
 export async function retireBattlePresence(
     store: BattleProjectionStore,
     playerName: string,
-    sessionId: string,
+    battle: string | LapsedBattle,
     noteEnded: (playerName: string) => void = noteBattleEnded,
 ): Promise<boolean> {
     const slug = safeName(playerName);
     const generation = recentStarts.get(slug);
-    const retired = await retireBattleProjection(store, slug, sessionId);
+    const sessionId = typeof battle === 'string' ? battle : battle.sessionId;
+    const retired = await retireBattleProjection(store, slug, battle);
     // CAS may finish before its promise resumes. A new publication or start in
     // that gap owns presence, even if it occurs in the same millisecond.
     if (retired && recentStarts.get(slug) === generation
@@ -128,12 +132,19 @@ export async function retireBattlePresence(
 export const BATTLE_START_GRACE_MS = 15_000;
 const recentStarts = new Map<string, { at: number; sessionId?: string }>();
 
-export function noteBattleStarted(playerName: string, now: number = Date.now()): void {
+export function noteBattleStarted(playerName: string, now: number = Date.now(), sessionId?: string): void {
     const slug = safeName(playerName);
     if (!slug) return;
     invalidateBattleAuthority(slug);
-    recentStarts.set(slug, { at: now, sessionId: recentStarts.get(slug)?.sessionId });
+    recentStarts.set(slug, { at: now, sessionId: sessionId ?? recentStarts.get(slug)?.sessionId });
     onlineStore.setInBattle(slug, true);
+}
+
+/** A start can race a terminal reader, even within the same millisecond. */
+export function captureBattleStartGuard(playerName: string): () => boolean {
+    const slug = safeName(playerName);
+    const generation = recentStarts.get(slug);
+    return () => recentStarts.get(slug) === generation;
 }
 
 export function noteBattleEnded(playerName: string): void {

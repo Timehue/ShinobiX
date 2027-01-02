@@ -30,6 +30,37 @@ async function player(seat, viewport) {
     await page.getByRole('button', { name: admit }).waitFor({ timeout: 90000 });
     return page;
 }
+// Deliver an actual server poll only after the player has left. Holding the
+// browser reply lets the server release its lock and handle the next action.
+async function holdPoll(page, endpoint) {
+    let deliver;
+    const paused = new Promise(resolve => { deliver = resolve; });
+    const match = '**/api/' + endpoint;
+    let timer;
+    try {
+        await new Promise((resolve, reject) => {
+            timer = setTimeout(() => reject(new Error('No poll to delay on ' + endpoint)), 15000);
+            void page.route(match, async route => {
+                if (route.request().postDataJSON().action !== 'poll') return route.continue();
+                try {
+                    const reply = await route.fetch();
+                    if (!reply.ok()) throw new Error('Poll failed on ' + endpoint);
+                    resolve();
+                    await paused;
+                    await route.fulfill({ response: reply });
+                } catch (error) { reject(error); }
+            }).catch(reject);
+        });
+    } finally { clearTimeout(timer); }
+    return async () => {
+        const finished = page.waitForEvent('requestfinished', req =>
+            req.url().endsWith('/api/' + endpoint) && req.postDataJSON().action === 'poll');
+        deliver();
+        await finished;
+        await page.unroute(match);
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    };
+}
 const publicView = page => page.evaluate(async () => {
     const r = await fetch('/api/pet/tactics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'recover' }) });
     return r.json();
@@ -67,9 +98,13 @@ try {
         await a.getByRole('button', { name: 'Find ranked match' }).click();
         await a.getByText('Finding a ranked opponent', { exact: true }).waitFor();
         await a.locator('[data-qa-battle-active="true"][data-qa-fullscreen="false"]').waitFor({ state: 'attached' });
+        const release = await holdPoll(a, 'pvp/pet-ranked-queue');
         await a.getByRole('button', { name: 'Cancel ranked search', exact: true }).click();
         await a.getByRole('button', { name: 'Find ranked match', exact: true }).waitFor();
         await a.locator('[data-qa-battle-active="false"][data-qa-fullscreen="false"]').waitFor({ state: 'attached' });
+        await release();
+        if (await a.getByText('Finding a ranked opponent', { exact: true }).isVisible()) throw new Error('A late poll restarted the cancelled search.');
+        result.lateQueueReplyIgnored = true;
         await a.getByRole('button', { name: 'Find ranked match' }).click();
         await a.getByText('Finding a ranked opponent', { exact: true }).waitFor();
         result.rankedSearchCancel = true;
@@ -104,6 +139,14 @@ try {
             return console.left >= 0 && console.right <= innerWidth + 2;
         });
         if (!fits) throw new Error('The command console overflows the viewport.');
+        const controlsFit = await page.locator('.showdown-topbar-right').evaluate(bar => {
+            const controls = [...bar.querySelectorAll('select,button,.showdown-round,.showdown-turn-timer')];
+            return controls.length >= 5 && controls.every(control => {
+                const rect = control.getBoundingClientRect();
+                return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth + 1;
+            });
+        });
+        if (!controlsFit) throw new Error('A live battle control is missing or clipped.');
     }
     await a.screenshot({ path: artifact('battle-desktop.png') });
     await b.screenshot({ path: artifact('battle-mobile.png') });
@@ -149,6 +192,12 @@ try {
     }
     await a.screenshot({ path: artifact('result-desktop.png') });
     if (ranked) {
+        // A truncated success body is not confirmation of a closed match.
+        await a.route('**/api/pvp/pet-ranked-queue', route => route.fulfill({ json: {} }), { times: 1 });
+        const dialog = a.locator('.showdown-result');
+        await dialog.getByRole('button', { name: 'Back to Pet Arena', exact: true }).click();
+        await dialog.getByText(/matchmaking returned an invalid response/).waitFor();
+        result.acknowledgementRetry = true;
         for (const page of [a, b]) {
             await page.locator('[data-qa-battle-active="false"][data-qa-fullscreen="true"]').waitFor({ state: 'attached' });
             await page.locator('.showdown-result').getByRole('button', { name: 'Back to Pet Arena', exact: true }).click();
@@ -156,6 +205,24 @@ try {
             await page.getByRole('button', { name: 'Find ranked match', exact: true }).waitFor();
         }
         result.lifecycleSignals = true;
+    } else {
+        for (const page of [a, b]) {
+            await page.locator('.showdown-result').getByRole('button', { name: 'Back to Pet Arena', exact: true }).click();
+            await page.getByRole('button', { name: 'Send invite' }).waitFor();
+        }
+        // Concede a second challenge in the preview, then leave the result
+        // while the earlier preview response is still in flight.
+        await a.getByLabel('Invite a player', { exact: true }).fill('bob');
+        await a.getByRole('button', { name: 'Send invite' }).click();
+        await b.getByRole('button', { name: 'Accept', exact: true }).click();
+        await a.getByRole('region', { name: 'Opening formation' }).waitFor();
+        const release = await holdPoll(a, 'pet/tactics');
+        await a.getByRole('button', { name: 'Concede', exact: true }).click();
+        await a.locator('.showdown-result').getByRole('button', { name: 'Back to Pet Arena', exact: true }).click();
+        await a.getByRole('button', { name: 'Send invite' }).waitFor();
+        await release();
+        if (!await a.getByRole('button', { name: 'Send invite' }).isVisible()) throw new Error('An old room poll reopened a completed spar.');
+        result.lateRoomReplyIgnored = true;
     }
     if (errors.length || badResponses.length) throw new Error(`Browser errors: ${JSON.stringify({ errors, badResponses })}`);
     console.log(JSON.stringify(result, null, 2));

@@ -148,9 +148,9 @@ function optionalPrestigeLongTerm(facts: FocusFacts): ActivitySpineItem | null {
     if (facts.prestige.level < 80 || facts.prestige.specialJoninPassed) return null;
     return item('long-term', {
         id: 'focus-special-jonin-prestige',
-        title: 'Pursue the Special Jonin distinction',
-        why: 'This optional PvP and leadership ceremony recognizes prestige; it does not block leveling, stats, jutsu, or content.',
-        commitment: 'Multi-session', progress: `${Math.min(100, facts.prestige.pvpKills)}/100 PvP kills; Kage or Elder standing is verified at ceremony`,
+        title: 'Complete the Special Jonin ceremony',
+        why: 'Your rank advances automatically at level 80. This optional ceremony does not block leveling, stats, jutsu, or content.',
+        commitment: 'Multi-session', progress: `${Math.min(100, facts.prestige.pvpKills)}/100 PvP wins. The ceremony also requires Kage or Elder standing.`,
         screen: 'logbook', cta: 'Review Optional Prestige', eligibility: 'eligible', context: 'pvp',
     });
 }

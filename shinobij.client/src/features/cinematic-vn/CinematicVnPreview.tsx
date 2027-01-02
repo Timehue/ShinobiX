@@ -13,7 +13,7 @@ import { scribeIntroEvent } from "../../lib/chronicle-scribe";
 import { buildPetEncounterVn } from "../../lib/pet-encounter-vn";
 import type { Character } from "../../types/character";
 import type { CreatorEvent, VnActorPose } from "../../types/vn";
-import type { StorySceneVariant, StoryVillageKey } from "../../lib/vn-storywide-direction";
+import { resolveStorywideDirection, STORYWIDE_ENVIRONMENTS, type StorySceneVariant, type StoryVillageKey } from "../../lib/vn-storywide-direction";
 import { overlayVnImages } from '../../lib/vn-shared-artwork';
 import { RETIRED_VN_ART } from '../../lib/vn-retired-artwork';
 import { DungeonEncounter } from '../../screens/Dungeon';
@@ -122,7 +122,7 @@ function previewEvent(village: StoryVillageKey, variant: StorySceneVariant, holl
         },
     };
 
-    return {
+    const event: CreatorEvent = {
         // The Hollow variant represents a level-100 reckoning so it also
         // exercises the shared finale score route, not only the actor cutout.
         id: hollow ? details.eventId.replace("-preview", "-100-preview") : details.eventId,
@@ -155,6 +155,12 @@ function previewEvent(village: StoryVillageKey, variant: StorySceneVariant, holl
         staminaReward: 0,
         dialogue: middlePage.dialogue,
     };
+    // This fixture has no chapter file of its own. Use the village direction
+    // for the sample and a published establishing shot for its bookends.
+    return { ...event, vnPages: event.vnPages?.map((page, index) => ({
+        ...page, image: resolveStorywideDirection(event, page, index)?.backgroundImage
+            ?? STORYWIDE_ENVIRONMENTS[village].threshold,
+    })) };
 }
 
 function palePackEvent(): CreatorEvent {
@@ -270,7 +276,7 @@ function StoryArtPreview({ eventKey }: { eventKey: string }) {
         }}>Resume preview</button>
     </section>;
     const readerProps = { event, character,
-        pageIndex: Math.min(pageIndex, (event.vnPages?.length ?? 1) - 1), lineIndex,
+        pageIndex, lineIndex,
         setPageIndex, setLineIndex, onCancel: () => setPaused("exit"),
         onComplete: () => setPaused("complete"), onBattle: () => setPaused("battle handoff"),
     };
@@ -299,9 +305,7 @@ function StoryArtPreview({ eventKey }: { eventKey: string }) {
     }
     if (params.get("replay") !== "1") return <ActiveStoryVisualNovel {...readerProps}
         setCharacter={setCharacter} onFinaleLane={() => {}} onEpilogueExit={() => setPaused("epilogue exit")} sharedImages={{}} />;
-    return <TriggeredVisualNovel {...readerProps}
-        pageIndex={Math.min(pageIndex, (event.vnPages?.length ?? 1) - 1)} lineIndex={lineIndex}
-        readOnlyReplay />;
+    return <TriggeredVisualNovel {...readerProps} readOnlyReplay />;
 }
 
 export function CinematicVnPreview() {

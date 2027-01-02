@@ -1,6 +1,6 @@
 import { CombatHotkeyButton } from "../components/CombatHotkeys";
 import { combatJutsuSlotIds, equipmentHotkey, jutsuHotkey } from "../lib/combat-hotkeys";
-import { towerRoundPresentation } from "../lib/tower-round-presentation";
+import { towerExitProgress, towerRoundPresentation, towerSquadReport } from "../lib/tower-round-presentation";
 import { ClanBossGuardBanner } from '../components/ClanBossGuardBanner';
 import { clanBossGuardMultiplier } from '../../../shared/clan-boss-guard';
 import { TowerResultHeader } from "../components/TowerResultHeader";
@@ -12,7 +12,7 @@ import { CATACOMBS_HEAL_HP_PER_CHAKRA } from "../../../shared/catacombs-professi
 import { TowerPersonalBestReceipt } from "../components/TowerPersonalBestReceipt";
 import { TOWER_DISRUPT_AP, TOWER_SIGNATURES, TOWER_HONORS, towerSignaturePattern } from "../../../shared/tower-progression";
 import { towerImpactCues, type TowerImpactCue } from "../lib/tower-impact-cues";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ComponentProps } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ComponentProps } from "react";
 import type { MissionArenaFight } from './MissionArenaFight';
 import "../styles/battle-skin.css";
 import "../styles/tower-tactical.css";
@@ -28,6 +28,9 @@ import {
     submitTowerAction, submitTowerActionWithLostResponseRetry, settleTowerRun, fetchTowerState, joinTowerRun, towerPlayerSlug, towerTurnAfkMs, withTowerRequestDeadline,
     type TowerSession, type TowerActor, type TowerStatus, type TowerSettleResponse, type TowerSettleResult, type TowerFeature, type TowerBoardObject, type TowerHostLoadout, type TowerActionInput, type TowerActionResponse,
 } from "../lib/towers-api";
+import { buildTowerPhaseBanner } from "../lib/tower-phase-banner";
+import { isTowerBoard } from "../lib/tower-board";
+import { hasPlayerSave } from "../lib/save-version";
 import gameBg from "../assets/background-image.webp";
 import {
     towerHexPixel, towerLayerSize, towerHexDistance, towerNeighbors, towerTilesInRange, towerClosingRingTiles, HEX_W, HEX_H,
@@ -50,11 +53,13 @@ import { towerStoryFieldReport } from "../lib/tower-story-catalog";
 import { playStoryChapterSting, playStoryFinalPhaseSting, playStoryVictorySting, primeStorySfx } from "../lib/story-sfx";
 import { pvpAffectsOpponent, tagMatchesName } from "../lib/tags";
 import { jutsuDetailDescription } from "../lib/jutsu-effects";
-import { getJutsuMastery } from "../lib/jutsu-scaling";
+import { battleMastery, battlePower } from "../lib/battle-jutsu-display";
 import {
     activeCombatDisplayStatuses,
     activeBarrierTilesForDisplay,
     adjustedCombatApCost,
+    combatJutsuTargetLabel,
+    combatMethodLabel,
     isElementallySealedForDisplay,
     TEMPO_AP_SWING,
 } from "../lib/combat-action-display";
@@ -225,7 +230,7 @@ function towerActionRejectionText(reason?: string): string {
     if (reason === "session-done") return "This run has already ended.";
     return reason ? reason.replace(/-/g, " ") : "The Tower rejected this command.";
 }
-type JutsuLike = { id?: string; name?: string; description?: string; battleDescription?: string; type?: string; element?: string; target?: string; ap?: number; range?: number; effectPower?: number; chakraCost?: number; staminaCost?: number; cooldown?: number; method?: string; tags?: Array<{ name?: string }> };
+type JutsuLike = { id?: string; isUtility?: boolean; name?: string; description?: string; battleDescription?: string; type?: string; element?: string; target?: string; ap?: number; range?: number; effectPower?: number; chakraCost?: number; staminaCost?: number; cooldown?: number; method?: string; tags?: Array<{ name?: string }> };
 
 function towerJutsuFallbackIcon(jutsu: JutsuLike) {
     return <GameArtIcon kind={jutsu.type === "Genjutsu" ? "warning" : "attack"} size={25} />;
@@ -327,6 +332,10 @@ function TowerTurnCountdown({ turnStartedAt, afkMs }: { turnStartedAt: number; a
     return <span role="timer" aria-label={`${remaining} seconds remaining`}> · <span style={{ display: "inline-block", minWidth: "2ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{remaining}</span>s</span>;
 }
 
+function matchesEncounter(current: TowerSession, next: unknown, playerName: string): next is TowerSession {
+    return isTowerBoard(next, current.runId, playerName) && next.floor === current.floor && next.towerId === current.towerId;
+}
+
 /**
  * Adopt a server session only when it is newer, or the same version with
  * different content. The realtime kick also reaches the player who acted, so
@@ -334,37 +343,38 @@ function TowerTurnCountdown({ turnStartedAt, afkMs }: { turnStartedAt: number; a
  * copy changed object identity and re-rendered the whole board, both battle logs
  * and every memo keyed on the session. sameJsonValue ignores key order (jsonb).
  */
-function adoptTowerSession(current: TowerSession, next: TowerSession): TowerSession {
+function adoptTowerSession(current: TowerSession, next: TowerSession, playerName: string): TowerSession {
+    if (!matchesEncounter(current, next, playerName)) return current;
     const nextVersion = next.actionVersion ?? 0;
     const currentVersion = current.actionVersion ?? 0;
     if (nextVersion < currentVersion) return current;
+    if (current.status === "done" && next.status !== "done") return current;
     if (nextVersion === currentVersion && sameJsonValue(next, current)) return current;
     return next;
 }
 
 function TowerBattleDebrief({ session, score, teamLabel = "Squad", objectiveLabel, worldBossReceipt, roundsLabel }: { session: TowerSession; score?: number; teamLabel?: string; objectiveLabel?: string; worldBossReceipt?: WorldBossRaidReceipt; roundsLabel?: string }) {
-    const squad = session.actors.filter(actor => actor.side === "squad");
-    const standing = squad.filter(actor => actor.hp > 0).length;
-    const totalHp = squad.reduce((sum, actor) => sum + Math.max(0, actor.hp), 0);
-    const maxHp = squad.reduce((sum, actor) => sum + Math.max(1, actor.maxHp), 0);
-    const healthPercent = maxHp > 0 ? Math.round((totalHp / maxHp) * 100) : 0;
+    const { standing, size, healthPercent, explanation } = towerSquadReport(session);
     const objective = session.objectiveState.kind.replace(/-/g, " ");
     const objectiveOutcome = session.objectiveState.completed ? `${objective} complete`
         : session.objectiveState.failed ? `${objective} failed`
         : session.winner === "squad" ? `${objective} secured` : `${objective} incomplete`;
     const roundPresentation = towerRoundPresentation(session);
     return (
-        <dl className="tower-result-debrief" aria-label="Battle debrief">
-            <div><dt>Objective</dt><dd>{objectiveLabel ?? objectiveOutcome}</dd></div>
-            {worldBossReceipt && <>
-                <div><dt>Team damage banked</dt><dd>{worldBossReceipt.bankedDamage.toLocaleString()}</dd></div>
-                <div><dt>Shared boss health remaining</dt><dd>{worldBossReceipt.hpRemaining.toLocaleString()} HP</dd></div>
-            </>}
-            <div><dt>{roundPresentation.debriefLabel}</dt><dd>{roundsLabel ?? roundPresentation.debriefValue}</dd></div>
-            <div><dt>{teamLabel} standing</dt><dd>{standing} / {squad.length}</dd></div>
-            <div><dt>Team health</dt><dd>{healthPercent}%</dd></div>
-            {Number.isFinite(score) && <div><dt>Clear score</dt><dd>{score}</dd></div>}
-        </dl>
+        <>
+            <dl className="tower-result-debrief" aria-label="Battle debrief">
+                <div><dt>Objective</dt><dd>{objectiveLabel ?? objectiveOutcome}</dd></div>
+                {worldBossReceipt && <>
+                    <div><dt>Team damage banked</dt><dd>{worldBossReceipt.bankedDamage.toLocaleString()}</dd></div>
+                    <div><dt>Shared boss health remaining</dt><dd>{worldBossReceipt.hpRemaining.toLocaleString()} HP</dd></div>
+                </>}
+                <div><dt>{roundPresentation.debriefLabel}</dt><dd>{roundsLabel ?? roundPresentation.debriefValue}</dd></div>
+                <div><dt>{teamLabel} standing</dt><dd>{standing} / {size}</dd></div>
+                <div><dt>Team health</dt><dd>{healthPercent}%</dd></div>
+                {Number.isFinite(score) && <div><dt>Clear score</dt><dd>{score}</dd></div>}
+            </dl>
+            {explanation && <p className="hint">{explanation}</p>}
+        </>
     );
 }
 
@@ -425,46 +435,6 @@ function objectLabel(o: TowerBoardObject): string {
     if (o.kind === "shrine") return `${o.label ?? "Battle Shrine"}: your whole team deals +${o.percent}% damage while a living ally stands here (capped; enraged bosses gain nothing)`;
     return `${o.label ?? "Font"}: whoever ends the round standing here restores ${o.percent}% ${FONT_RESOURCE_WORD[o.resource] ?? o.resource} (up to ${o.cap})`;
 }
-// Boss portrait for a spire floor (reuses the enemy sprite atlas, keyed by boss key).
-const SPIRE_BOSS_MECHANIC_FLAVOR: Record<string, string> = {
-    bulwark: "hardens its guard!", regen: "digs in and knits its wounds!",
-    summon: "calls reinforcements!", enrage: "swells with fury!",
-};
-
-type TowerPhaseBanner = { key: string; title: string; instruction: string };
-
-function buildTowerPhaseBanner(session: TowerSession, boss: TowerActor | undefined, spireMechanic?: string, spireName?: string): TowerPhaseBanner | null {
-    if (!boss) return null;
-    const mechanic = String(boss.character.mechanic ?? spireMechanic ?? "");
-    const name = boss.name || spireName || "Boss";
-    const latestGate = session.phaseState.triggeredPhases.at(-1);
-    const instructions: string[] = [];
-    const livingGuards = session.actors.filter(actor => actor.side === "enemy" && actor.id !== boss.id && actor.hp > 0).length;
-    const addsRemaining = Math.max(0, Number(session.objectiveState.addsRemaining ?? livingGuards));
-
-    if (mechanic === "summon" || session.objectiveState.bossUnlocked === false) {
-        instructions.push(session.objectiveState.bossUnlocked === false
-            ? `Eliminate ${addsRemaining || "the"} reinforcement${addsRemaining === 1 ? "" : "s"} to break the boss barrier.`
-            : "Reinforcements have entered the arena. Thin them out before they overwhelm the squad.");
-    }
-    if (boss.shield > 0) instructions.push(`Aegis raised (${Math.round(boss.shield)} shield): break it before committing burst damage.`);
-    else if (boss.character.aegis) instructions.push("Aegis forms at each health phase. Break each shield before committing burst damage.");
-    if (mechanic === "enrage") instructions.push("Its damage is up, so protect the weakest ally and finish this phase quickly.");
-    if (mechanic === "regen") instructions.push("It keeps regenerating. Focus your attacks to outpace its end-of-round healing.");
-    if (mechanic === "bulwark") instructions.push(livingGuards > 0
-        ? `Bulwark is active. Defeat ${livingGuards} guard${livingGuards === 1 ? "" : "s"} to remove its damage reduction.`
-        : "Bulwark is active. Coordinate burst damage while its guard is exposed.");
-    if (Number(boss.character.phasePillars ?? 0) > 0) instructions.push("The arena has changed shape. Recheck safe routes and telegraphed tiles.");
-    if (instructions.length === 0) instructions.push("Reposition and recheck hazards before committing the next action.");
-
-    const spireFlavor = spireMechanic ? SPIRE_BOSS_MECHANIC_FLAVOR[spireMechanic] : undefined;
-    return {
-        key: `${session.runId}:${session.phaseState.triggeredPhases.length}:${latestGate ?? "phase"}`,
-        title: spireFlavor ? `${spireName || name} ${spireFlavor}` : `${name} changes the fight`,
-        instruction: `${latestGate != null ? `${latestGate}% gate · ` : ""}${instructions.slice(0, 3).join(" ")}`,
-    };
-}
-
 // Wide top-down battlefield floors, one per biome (swap any file in
 // src/assets/towers/battlefield/<biome>-v1.webp; prompts live beside the art).
 const TOWER_FLOOR: Record<string, string> = {
@@ -472,7 +442,19 @@ const TOWER_FLOOR: Record<string, string> = {
     snow: arenaFloorSnow, volcano: arenaFloorVolcano,
 };
 
-export function BattleTowerFight({
+// A host may replace the fight without navigating. Keep pending moves through
+// a refresh of this board and retire every local effect on a run or player change.
+export function BattleTowerFight(props: ComponentProps<typeof TowerEncounter>) {
+    const player = props.character.name.trim().toLowerCase();
+    const latest = useRef(player);
+    useLayoutEffect(() => { latest.current = player; }, [player]);
+    const commit = props.onVersionedCharacter;
+    const save = useCallback<VersionedCharacterCommit>((character, version) =>
+        latest.current === player && commit?.(character, version) === true, [player, commit]);
+    return <TowerEncounter key={JSON.stringify([props.runId, player])} {...props} onVersionedCharacter={commit && save} />;
+}
+
+function TowerEncounter({
     character,
     onVersionedCharacter,
     sharedImages,
@@ -516,7 +498,7 @@ export function BattleTowerFight({
     // Optional settle override — the Clan Boss and roaming world boss reuse this
     // fight screen but bank event-specific contribution instead of Tower rewards.
     // When set, the Tower rewards panel is skipped.
-    settleFn?: (runId: string, playerName: string) => Promise<unknown>;
+    settleFn?: (runId: string, playerName: string, raid?: TowerSession["worldBossEvent"]) => Promise<unknown>;
     // Some modes settle on ANY resolution: boss events bank partial contribution,
     // and story towers finalize server-recorded consumable/throwable spends on wipes.
     settleOnAnyDone?: boolean;
@@ -600,10 +582,26 @@ export function BattleTowerFight({
     const resultDialogRef = useRef<HTMLDivElement | null>(null);
     const resultPrimaryRef = useRef<HTMLButtonElement | null>(null);
 
-    useEffect(() => {
+    const question = useRef<AbortController | null>(null);
+    useLayoutEffect(() => {
         mountedRef.current = true;
-        return () => { mountedRef.current = false; };
-    }, []);
+        return () => {
+            mountedRef.current = false;
+            question.current?.abort();
+            question.current = null;
+        };
+    }, [session.status]);
+
+    async function confirmExit(message: string) {
+        if (!mountedRef.current || question.current) return false;
+        const request = new AbortController();
+        question.current = request;
+        try {
+            return await gameConfirm(message, { signal: request.signal }) && !request.signal.aborted;
+        } finally {
+            if (question.current === request) question.current = null;
+        }
+    }
 
     useEffect(() => {
         setRealtimeConnected(isRealtimeConnected());
@@ -853,9 +851,10 @@ export function BattleTowerFight({
     // this persistent actor and must not disappear between the player's turns.
     const myActor = session.actors.find(a => a.side === "squad" && ownedByMe(a.ownerSlug)) ?? null;
     const bossId = session.phaseState?.bossId;
+    const bossActor = bossId ? session.actors.find(a => a.id === bossId) : undefined;
     // A milestone boss's transformation: alternate art, aura, phase chip and cut-scene.
     // The cut-scene plays first; only then do the new portrait, sprite, aura and phase appear.
-    const towerBossFormReveal = useBossFormReveal(session.runId, bossFormViewFor(session.bossForms, session.round, session.actors.find(a => a.id === bossId)?.hp));
+    const towerBossFormReveal = useBossFormReveal(session.runId, bossFormViewFor(session.bossForms, session.round, bossActor?.hp));
     const towerBossForm = towerBossFormReveal.shown;
     const lockedBossId = session.objectiveState.bossUnlocked === false ? bossId : undefined;
 
@@ -981,23 +980,29 @@ export function BattleTowerFight({
         return () => clearTimeout(id);
     }, [showIntro, dismissIntro]);
 
-    // Phase-change banner — when the boss crosses an HP-gate (triggeredPhases grows), flash a
-    // mechanic-flavored banner. Uses a ref so it fires once per crossing, not per re-render.
-    const [phaseBanner, setPhaseBanner] = useState<TowerPhaseBanner | null>(null);
-    const triggeredCountRef = useRef(session.phaseState?.triggeredPhases?.length ?? 0);
+    // Announce one crossing, after any transformation. Keep the advice tied
+    // to the live guards and shields without restarting the timer every turn.
     const triggeredCount = session.phaseState?.triggeredPhases?.length ?? 0;
-    const phaseBoss = bossId ? session.actors.find(actor => actor.id === bossId) : undefined;
+    const phaseKey = `${session.runId}:${bossId}:${triggeredCount}`;
+    const previousPhase = useRef({ run: session.runId, count: triggeredCount });
+    const [announcedPhase, setAnnouncedPhase] = useState("");
+    const transforming = Boolean(towerBossFormReveal.pending);
     useEffect(() => {
-        if (triggeredCount > triggeredCountRef.current) {
-            setPhaseBanner(buildTowerPhaseBanner(session, phaseBoss, spireMeta?.boss.mechanic, spireMeta?.boss.name));
+        const previous = previousPhase.current;
+        if (triggeredCount && (transforming || (session.runId === previous.run && triggeredCount > previous.count))) {
+            setAnnouncedPhase(phaseKey);
         }
-        triggeredCountRef.current = triggeredCount;
-    }, [triggeredCount, session, phaseBoss, spireMeta]);
+        previousPhase.current = { run: session.runId, count: triggeredCount };
+    }, [triggeredCount, session.runId, phaseKey, transforming]);
+    const phaseBanner = announcedPhase === phaseKey && !transforming && !showIntro
+        ? buildTowerPhaseBanner(session, bossActor, spireMeta?.boss.mechanic, spireMeta?.boss.name)
+        : null;
+    const shownPhase = phaseBanner?.key;
     useEffect(() => {
-        if (!phaseBanner) return;
-        const id = setTimeout(() => setPhaseBanner(null), 4200);
+        if (!shownPhase) return;
+        const id = setTimeout(() => setAnnouncedPhase(""), 4200);
         return () => clearTimeout(id);
-    }, [phaseBanner]);
+    }, [shownPhase]);
 
     // Whose turn is it? + the AFK countdown for a live player's turn.
     const activeIsLiveHuman = !!activeActor && activeActor.ai === false
@@ -1025,7 +1030,7 @@ export function BattleTowerFight({
         const controller = new AbortController();
         stateFn(runId, me, controller.signal).then(next => {
             if (controller.signal.aborted) return;
-            setSession(current => adoptTowerSession(current, next));
+            setSession(current => adoptTowerSession(current, next, me));
         }).catch(() => {});
         return () => controller.abort();
     }, [runId, me, initialSession.status, stateFn]);
@@ -1038,7 +1043,7 @@ export function BattleTowerFight({
         let alive = true;
         joinTowerRun(runId, me, hostLoadout).then(next => {
             if (!alive || !next) return;
-            setSession(current => adoptTowerSession(current, next));
+            setSession(current => adoptTowerSession(current, next, me));
         });
         return () => { alive = false; };
     }, [runId, me, hostLoadout]);
@@ -1062,7 +1067,7 @@ export function BattleTowerFight({
             inFlight = true;
             stateFn(runId, me, controller.signal).then(next => {
                 if (!alive) return;
-                setSession(current => adoptTowerSession(current, next));
+                setSession(current => adoptTowerSession(current, next, me));
             }).catch(() => {
                 // The bounded poll retries after a transient read failure.
             }).finally(() => {
@@ -1089,7 +1094,7 @@ export function BattleTowerFight({
         const request = (async () => {
             try {
                 if (settleFn) {
-                    const response = await withTowerRequestDeadline(() => settleFn(runId, me));
+                    const response = await withTowerRequestDeadline(() => settleFn(runId, me, initialSession.worldBossEvent));
                     if (isClanBoss) {
                         const error = clanBossSettlementError(response);
                         if (error) throw new Error(error);
@@ -1098,9 +1103,9 @@ export function BattleTowerFight({
                     if (isWorldBoss && (mutation.settled !== true || !Number.isFinite(mutation.hpRemaining) || !Number.isFinite(mutation.bankedDamage))) {
                         throw new Error("The server did not confirm your world boss contribution. Retry settlement.");
                     }
-                    // Adopt the paid character even if this screen closed while the request
-                    // was in flight: the commit is account and version checked by the App, and
-                    // the rewards (and any gear drop) are already paid on the server.
+                    // A payout can arrive after the view closes. The app still reconciles
+                    // this player's save, while only a live board can show the receipt.
+                    if (mutation.character && !hasPlayerSave(mutation, me)) throw new Error("Could not confirm the player saved for this fight. Retry settlement.");
                     if (mutation.character) onVersionedCharacter?.(mutation.character, mutation._saveVersion);
                     if (!mountedRef.current) return;
                     // A custom settle (the Clan Boss) has no per floor receipt, so name its gear piece here.
@@ -1111,7 +1116,6 @@ export function BattleTowerFight({
                     return;
                 }
                 const response = await settleTowerRun(runId, me);
-                // Same rule as above: a reply that lands after the screen closed is still adopted.
                 if (response.character) onVersionedCharacter?.(response.character, response._saveVersion);
                 if (!mountedRef.current) return;
                 if (!isStableTowerSettlement(response)) {
@@ -1138,7 +1142,7 @@ export function BattleTowerFight({
             if (settlementPromiseRef.current === request) settlementPromiseRef.current = null;
         });
         return request;
-    }, [runId, me, meSlug, settleFn, onVersionedCharacter, isWorldBoss, isClanBoss]);
+    }, [runId, me, meSlug, settleFn, onVersionedCharacter, isWorldBoss, isClanBoss, initialSession.worldBossEvent]);
 
     const shouldSettle = session.status === "done" && (settleOnAnyDone || session.winner === "squad");
     useEffect(() => {
@@ -1149,7 +1153,7 @@ export function BattleTowerFight({
         if (resultCanExit) onExit();
     }, [resultCanExit, onExit]);
     const leaveUnsettled = onLeaveActive ? async () => {
-        if (await gameConfirm("Leave this result and recover it later? Your result is not confirmed yet. Your run stays saved; reopen this encounter to try again.")) {
+        if (await confirmExit("Leave before the server confirms your result? Reopen this encounter to check it.")) {
             onLeaveActive();
         }
     } : undefined;
@@ -1160,7 +1164,7 @@ export function BattleTowerFight({
             {onContinue && <button type="button" className="tower-plan-next" disabled={!resultCanExit} onClick={() => { if (resultCanExit) onContinue(); }}>Plan next floor</button>}
             <button ref={resultCanExit ? resultPrimaryRef : undefined} className="tower-completion-return" onClick={exitResult}
                 aria-disabled={!resultCanExit} disabled={!resultCanExit}
-                title={!resultCanExit ? "Wait for your result to save before leaving so it stays recoverable." : undefined}>
+                title={!resultCanExit ? "Wait for confirmation before continuing." : undefined}>
                 {returnLabel}
             </button>
         </div>
@@ -1465,7 +1469,7 @@ export function BattleTowerFight({
     async function send(action: TowerActionInput) {
         // Forfeit is an owner command rather than a turn action. Every other
         // command is tied to the authoritative active fighter.
-        if (actionInFlightRef.current || (action.type !== "forfeit" && !myTurn)) return;
+        if (!mountedRef.current || actionInFlightRef.current || (action.type !== "forfeit" && !myTurn)) return;
         actionInFlightRef.current = true;
         const label = actionLabel(action);
         const previousActors = new Map(session.actors.map(actor => [actor.id, actor]));
@@ -1480,11 +1484,18 @@ export function BattleTowerFight({
                     ? await actionFn(runId, me, action)
                     : await submitTowerActionWithLostResponseRetry(runId, me, action, session.actionVersion);
             if (!mountedRef.current) return;
+            if (typeof res?.applied !== "boolean" || !matchesEncounter(session, res.session, me)) {
+                throw new Error("The action could not be confirmed. Check the current board before acting again.");
+            }
             const responseActionVersion = res.actionVersion ?? res.currentVersion;
             const nextSession = responseActionVersion != null && res.session.actionVersion == null
                 ? { ...res.session, actionVersion: responseActionVersion }
                 : res.session;
-            setSession(current => adoptTowerSession(current, nextSession));
+            if (nextSession.actionVersion != null && (!Number.isSafeInteger(nextSession.actionVersion)
+                || nextSession.actionVersion < (session.actionVersion ?? 0))) {
+                throw new Error("The board changed during that turn. Check the current fight and try again.");
+            }
+            setSession(current => adoptTowerSession(current, nextSession, me));
             if (res.applied) {
                 const impactId = Date.now();
                 const targetId = "targetId" in action ? action.targetId : undefined;
@@ -1649,7 +1660,10 @@ export function BattleTowerFight({
     const inspectedLoadoutJutsu = inspectedLoadout?.kind === "jutsu"
         ? myJutsu.find(jutsu => jutsu.id === inspectedLoadout.id) ?? null
         : null;
-    const inspectedLoadoutDescription = inspectedLoadoutJutsu && myActor ? jutsuDetailDescription(inspectedLoadoutJutsu, getJutsuMastery(myActor.character as Character, inspectedLoadoutJutsu.id ?? "").level) : "";
+    const inspectedMastery = inspectedLoadoutJutsu
+        ? battleMastery(character, myActor?.character, inspectedLoadoutJutsu.id ?? "") : null;
+    const inspectedLoadoutDescription = inspectedLoadoutJutsu && inspectedMastery
+        ? jutsuDetailDescription(inspectedLoadoutJutsu, inspectedMastery.level) : "";
     const inspectedLoadoutWeapon = inspectedLoadout?.kind === "weapon"
         ? actionWeapons.find(entry => entry.item.id === inspectedLoadout.id) ?? null
         : null;
@@ -1661,20 +1675,18 @@ export function BattleTowerFight({
         (typeof it.image === "string" && it.image) || sharedImages?.[`item:${it.id}`],
         starterItemArtworkFor(it.id ?? "") || starterItemArtworkFor(it.lookId ?? ""),
     );
-    // Self-cast jutsu (heal/shield/buff) arm and are confirmed by clicking your OWN
-    // ninja — matching PvP and the main PvE arena — instead of firing the instant
-    // the card is clicked. Tower jutsu objects don't carry tags, so the SELF target
-    // field is the self-cast signal here.
     const isSelfCastJutsu = (j: JutsuLike | null | undefined) => Boolean(j)
         && !isMoveJutsu(j)
         && j!.target !== "EMPTY_GROUND"
         && (j!.target === "SELF" || !pvpAffectsOpponent(j!));
+    // The card, details and highlighted targets use the same support range.
+    const supportTargets = (j: JutsuLike | null | undefined) => isSelfCastJutsu(j) && supportsAlly(j)
+        ? teammates.filter(a => towerHexDistance(myPos, a.pos, w) <= Math.max(ALLY_SUPPORT_RANGE, Number(j?.range ?? 0)))
+        : [];
     const alliesInRange = new Set(
         mode === "guard" ? guardable.map(a => a.id)
             : mode === "heal" && catacombsHealer ? teammates.filter(a => a.hp > 0 && a.hp < a.maxHp).map(a => a.id)
-            : mode === "jutsu" && isSelfCastJutsu(selJutsu) && supportsAlly(selJutsu)
-                ? teammates.filter(a => towerHexDistance(myPos, a.pos, w) <= Math.max(ALLY_SUPPORT_RANGE, Number(selJutsu?.range ?? 0))).map(a => a.id)
-                : [],
+            : mode === "jutsu" ? supportTargets(selJutsu).map(a => a.id) : [],
     );
     // Clicking a jutsu card only ARMS it; the cast fires on the follow-up click
     // (a foe in range, a ground tile, or — for a self-cast — your own ninja).
@@ -1698,8 +1710,8 @@ export function BattleTowerFight({
     const encounterArt = !isTeamPvp && sealedStoryFloor?.artKey
         ? resolveTowerStoryArt(sealedStoryFloor.artKey)
         : null;
-    const storyEncounterTitle = isPractice ? `${phaseBoss?.name ?? 'Weekly boss'} · Co-op practice`
-        : clanBossResult ? `${clanBossResult.encounter} · Clan Boss assault` : isStoryTrial ? (storyTheme?.chapterLabel ?? sealedStoryFloor?.name ?? phaseBoss?.name ?? 'Group encounter') : isWorldBoss ? `${phaseBoss?.name ?? sealedStoryFloor?.name ?? 'World Boss'} · World Boss Raid` : isCaravanAmbush ? (sealedStoryFloor?.name ?? 'Caravan Ambush') : isHunt ? (sealedStoryFloor?.name ?? 'Hunt encounter') : sealedStoryFloor?.name
+    const storyEncounterTitle = isPractice ? `${bossActor?.name ?? 'Weekly boss'} · Co-op practice`
+        : clanBossResult ? `${clanBossResult.encounter} · Clan Boss assault` : isStoryTrial ? (storyTheme?.chapterLabel ?? sealedStoryFloor?.name ?? bossActor?.name ?? 'Group encounter') : isWorldBoss ? `${bossActor?.name ?? sealedStoryFloor?.name ?? 'World Boss'} · World Boss Raid` : isCaravanAmbush ? (sealedStoryFloor?.name ?? 'Caravan Ambush') : isHunt ? (sealedStoryFloor?.name ?? 'Hunt encounter') : sealedStoryFloor?.name
         // A Catacombs fight's tower floor is a reserved id (9600 and up), not a floor a player knows.
         ? `${sealedStoryFloor.chapterTitle === "The Catacombs" ? sealedStoryFloor.chapterTitle : `Floor ${session.floor}`} · ${sealedStoryFloor.name}`
         : `Floor ${session.floor} · ${objective.replace(/-/g, " ")}`;
@@ -1735,7 +1747,6 @@ export function BattleTowerFight({
     const enemiesAlive = enemies.filter(e => e.hp > 0).length;
     const reinforcementsRemaining = (session.pendingEnemyWaves ?? []).reduce((count, wave) => count + wave.actors.length, 0);
     const npcActor = session.actors.find(a => a.side === "npc");
-    const bossActor = bossId ? session.actors.find(a => a.id === bossId) : undefined;
     const hpPct = (a: TowerActor) => Math.max(0, Math.round((a.hp / Math.max(1, a.maxHp)) * 100));
     const addsRemaining = session.objectiveState.addsRemaining;
     const bossUnlocked = session.objectiveState.bossUnlocked;
@@ -1753,7 +1764,7 @@ export function BattleTowerFight({
         : objective === "protect-npc" && npcActor ? `${npcActor.name} ${hpPct(npcActor)}% HP · hold ${roundsSurvived}${holdGoal == null ? " rounds" : `/${holdGoal} rounds · ${holdRemaining} remaining`}`
         : objective === "survive" ? `Held ${roundsSurvived}${holdGoal == null ? " rounds" : `/${holdGoal} rounds · ${holdRemaining} remaining`}`
         : objective === "kill-escort" && npcActor ? `${npcActor.name} ${hpPct(npcActor)}% HP · ${enemiesAlive} foe${enemiesAlive !== 1 ? "s" : ""} left`
-        : objective === "reach-tile" ? (session.round < (session.map.goalOpensRound ?? 0) ? `The exit opens on round ${session.map.goalOpensRound}` : session.objectiveState.reachedGoal ? "Goal reached" : "Reach the goal tile")
+        : objective === "reach-tile" ? towerExitProgress(session)
         : `${enemiesAlive} foe${enemiesAlive !== 1 ? "s" : ""} left${reinforcementsRemaining ? ` · ${reinforcementsRemaining} incoming` : ""}`;
     const pendingBossPhases = session.phaseState.pendingPhases ?? [];
     const nextBossPhase = pendingBossPhases.length > 0 ? Math.max(...pendingBossPhases) : undefined;
@@ -1888,6 +1899,9 @@ export function BattleTowerFight({
             round: session.round,
             ap: mode === "weapon" ? armedWeapon?.item.apCost ?? 40 : mode === "jutsu" ? selJutsu?.ap : 40,
             pierce,
+            isUtility: mode === "jutsu" && (isSelfCastJutsu(selJutsu)
+                || selJutsu?.tags?.some(tag => tagMatchesName(tag.name ?? "", "Barrier")))
+                ? true : mode === "jutsu" ? selJutsu?.isUtility : undefined,
             weaponElement: mode === "weapon" ? armedWeapon?.item.weaponElement : undefined,
             bossIncomingMultiplier: clanBossGuardMultiplier(session.clanBossGuard, session.round, target.id),
         });
@@ -1920,10 +1934,13 @@ export function BattleTowerFight({
     const storyFieldReport = towerStoryFieldReport(session.floor, newlyRecordedTowerMilestones);
     const mySettlementResult = settlement.response?.results[meSlug];
     const eventResultHint = isWorldBoss
-        ? settlement.phase === 'settled' ? worldBossResult.detail : settlement.phase === 'error' ? 'Your contribution is not saved yet. Press Try again to confirm it.' : 'Saving your team contribution to the world event…'
+        ? settlement.phase === 'settled' ? worldBossResult.detail : settlement.phase === 'error' ? 'Your contribution is unconfirmed. Select Try again to check it.' : 'Saving your team contribution to the world event…'
         : isClanBoss ? settlement.phase === 'settled' ? clanReceipt.detail : null
-            : isCaravanAmbush ? settlement.phase === 'settled' ? 'The dispatch record is saved. Your convoy is ready to move.' : 'Saving the convoy report…'
-                : isHunt ? settlement.phase === 'settled' ? 'Hunt progress saved. Return to the map to continue or turn in your contract.' : 'Saving hunt progress…' : null;
+        : settlement.phase !== 'settled' ? null
+        : isCaravanAmbush ? session.winner === 'squad' ? 'The dispatch record is saved. Your convoy is ready to move.'
+            : 'The crew withdrew with the remaining cargo. Return to the caravan for the dispatch report.'
+        : isHunt ? session.winner === 'squad' ? 'Hunt progress saved. Return to the map to continue or turn in your contract.'
+            : 'The encounter has ended. Return to the map to check the trail.' : null;
     const milestoneReceipts = newlyRecordedTowerMilestones.map(milestone => (
         <p key={milestone} className="tower-result-milestone-receipt">{buildTowerMilestoneReceipt(milestone)}</p>
     ));
@@ -1967,7 +1984,7 @@ export function BattleTowerFight({
                     playerImage={resolveOwnAvatar(character, sharedImages) ?? ""} />
             )}
             {/* Endless Spire — phase-change banner (boss crosses an HP gate) */}
-            {phaseBanner && !towerBossFormReveal.pending && (
+            {phaseBanner && (
                 <div key={phaseBanner.key} className="spire-phase-banner tower-phase-banner" role="status" aria-live="polite" aria-atomic="true"
                     style={{ ["--boss-accent" as string]: spireMeta?.boss.accent ?? "#f0a15a" }}>
                     <span>
@@ -2040,18 +2057,18 @@ export function BattleTowerFight({
                                 style={{ borderColor: isTeamPvp ? "var(--red-400)" : "var(--slate-600)", color: isTeamPvp ? "var(--red-300)" : "var(--slate-300)" }}
                                 onClick={async () => {
                                     if (isStoryTrial) {
-                                        if (await gameConfirm(isNarrativeGroup ? 'Forfeit this encounter? You lose 10% of maximum HP. This counts as a defeat.' : 'Forfeit this trial? You lose 10% of maximum HP. The chapter remains open so you can recover and try again.')) void send({ type: 'forfeit' });
+                                        if (await confirmExit(isNarrativeGroup ? 'Forfeit this encounter? You lose 10% of maximum HP. This counts as a defeat.' : 'Forfeit this trial? You lose 10% of maximum HP. The chapter remains open so you can recover and try again.')) void send({ type: 'forfeit' });
                                     } else if (isWorldBoss) {
-                                        if (await gameConfirm('Leave the team fight view? The raid remains active, and you can resume it from the World Boss event.')) (onLeaveActive ?? onExit)();
+                                        if (await confirmExit('Leave the team fight view? The raid remains active, and you can resume it from the World Boss event.')) (onLeaveActive ?? onExit)();
                                     } else if (isCaravanAmbush) {
-                                        if (await gameConfirm('Leave the fight view? The ambush stays active, and you can resume it from the caravan.')) (onLeaveActive ?? onExit)();
+                                        if (await confirmExit('Leave the fight view? The ambush stays active, and you can resume it from the caravan.')) (onLeaveActive ?? onExit)();
                                     } else if (isHunt) {
-                                        if (await gameConfirm('Retreat from this encounter? You lose 10% of maximum HP and keep the hunt contract for later.')) void send({ type: 'forfeit' });
+                                        if (await confirmExit('Retreat from this encounter? You lose 10% of maximum HP and keep the hunt contract for later.')) void send({ type: 'forfeit' });
                                     } else if (isTeamPvp) {
-                                        if (await gameConfirm(`Forfeit your fighter from this match? This is immediate.${session.actors.filter(a => a.side === 'squad').length > 1 ? ' Your teammate may have to continue alone.' : ''}`)) void send({ type: "forfeit" });
+                                        if (await confirmExit(`Forfeit your fighter from this match? This is immediate.${session.actors.filter(a => a.side === 'squad').length > 1 ? ' Your teammate may have to continue alone.' : ''}`)) void send({ type: "forfeit" });
                                     } else if (isSoloTowerRun) {
-                                        if (await gameConfirm(resumeFrom ? 'Forfeit this fight? It ends as a defeat.' : 'Forfeit this run? It ends as a defeat, you keep nothing from it, and your other battles unlock right away.')) void send({ type: "forfeit" });
-                                    } else if (await gameConfirm(`Leave the battle view? The fight continues, and your turns may be skipped. Resume from ${resumeFrom ?? (isClanBoss ? 'Clan Hall → Boss' : 'Battle Towers')}.`)) {
+                                        if (await confirmExit(resumeFrom ? 'Forfeit this fight? It ends as a defeat.' : 'Forfeit this run? It ends as a defeat, you keep nothing from it, and your other battles unlock right away.')) void send({ type: "forfeit" });
+                                    } else if (await confirmExit(`Leave the battle view? The fight continues, and your turns may be skipped. Resume from ${resumeFrom ?? (isClanBoss ? 'Clan Hall → Boss' : 'Battle Towers')}.`)) {
                                         (onLeaveActive ?? onExit)();
                                     }
                                 }}
@@ -2475,9 +2492,9 @@ export function BattleTowerFight({
                                                     <span className="combat-jutsu-name">{j.name ?? j.id}</span>
                                                     <CombatJutsuMeta
                                                         character={character}
-                                                        jutsu={{ ...j, ap: effectiveAp }}
-                                                        statuses={myActor?.statuses}
-                                                        round={session.round}
+                                                        jutsu={j}
+                                                        apCost={effectiveAp}
+                                                        canTargetAlly={supportTargets(j).length > 0}
                                                         activeCooldown={cd}
                                                         sealedResourceCosts={{ chakraCost: ck, staminaCost: st }}
                                                     />
@@ -2574,12 +2591,13 @@ export function BattleTowerFight({
                                             <span><strong>Element:</strong> {inspectedLoadoutJutsu.element ?? "None"}</span>
                                             <span><strong>AP:</strong> {adjustedActionAp(Number(inspectedLoadoutJutsu.ap ?? 40))}</span>
                                             <span><strong>Range:</strong> {inspectedLoadoutJutsu.range ?? 1}</span>
-                                            <span><strong>Effect Power:</strong> {inspectedLoadoutJutsu.effectPower ?? 0}</span>
+                                            <span><strong>Effect Power:</strong> {battlePower(inspectedLoadoutJutsu, inspectedMastery?.level ?? 0).label}</span>
                                             <span><strong>Cooldown:</strong> {inspectedLoadoutJutsu.cooldown ?? 0}</span>
                                             <span><strong>Chakra Cost:</strong> {inspectedLoadoutJutsu.chakraCost ?? 0}</span>
                                             <span><strong>Stamina Cost:</strong> {inspectedLoadoutJutsu.staminaCost ?? 0}</span>
                                         </div>
-                                        <p className="combat-jutsu-detail-desc"><strong>Target:</strong> {inspectedLoadoutJutsu.method ?? "Single"} · {inspectedLoadoutJutsu.target ?? "Enemy"}</p>
+                                        <p className="combat-jutsu-detail-desc"><strong>Target:</strong> {combatMethodLabel(inspectedLoadoutJutsu.method)} · {combatJutsuTargetLabel(inspectedLoadoutJutsu, supportTargets(inspectedLoadoutJutsu).length > 0)}</p>
+                                        {inspectedMastery && <p className="combat-jutsu-detail-desc">Mastery {inspectedMastery.level}{inspectedMastery.stored > inspectedMastery.level && ` · Rank cap (trained to ${inspectedMastery.stored})`}</p>}
                                         {inspectedLoadoutDescription && <p className="combat-jutsu-detail-desc">{inspectedLoadoutDescription}</p>}
                                     </CombatDetailPortal>
                                 )}
@@ -2680,7 +2698,7 @@ export function BattleTowerFight({
                                         ? <span className={settlement.response.results[meSlug]!.paid ? undefined : "hint"}>
                                             {towerRewardReceiptText(settlement.response.results[meSlug]!, true)}
                                         </span>
-                                        : <span className="hint">{settlement.phase === "error" ? "Your rewards are not saved yet." : "Saving your rewards…"}</span>}
+                                        : <span className="hint">{settlement.phase === "error" ? "Your rewards are unconfirmed." : "Saving your rewards…"}</span>}
                                 </div>
                                 {milestoneReceipts}
                                 {settlement.phase === 'settled' && mySettlementResult?.paid && <p className="spire-result-sub">
@@ -2708,8 +2726,8 @@ export function BattleTowerFight({
                                 ? session.winner === "squad" ? "Team victory" : session.winner === "draw" ? "Match draw" : "Team defeated"
                                 : session.winner === "squad" ? `Floor ${session.floor} cleared` : `Floor ${session.floor} failed`}
                             chapter={isPractice ? "Weekly practice" : isClanBoss ? 'Weekly Clan Boss' : isWorldBoss ? 'World Boss Event' : isCaravanAmbush ? 'Sunscar Dispatch' : isHunt ? 'Shinobi Outpost' : isTeamPvp ? pvpContextLabel : sealedStoryFloor?.chapterTitle || "Battle Towers"}
-                            encounter={clanBossResult?.encounter ?? (isWorldBoss ? `${phaseBoss?.name ?? "World Boss"}: Raid` : isCaravanAmbush ? combatFloor?.name : !isTeamPvp ? sealedStoryFloor?.name : pvpContextLabel === 'Team Arena' ? "Competitive exhibition" : undefined)}
-                            art={isPractice ? enemyAvatarOverride : isClanBoss && phaseBoss ? avatarFor(phaseBoss) ?? undefined : isWorldBoss && enemyAvatarOverride ? enemyAvatarOverride : storyTheme?.backdropImage} />
+                            encounter={clanBossResult?.encounter ?? (isWorldBoss ? `${bossActor?.name ?? "World Boss"}: Raid` : isCaravanAmbush ? combatFloor?.name : !isTeamPvp ? sealedStoryFloor?.name : pvpContextLabel === 'Team Arena' ? "Competitive exhibition" : undefined)}
+                            art={isPractice ? enemyAvatarOverride : isClanBoss && bossActor ? avatarFor(bossActor) ?? undefined : isWorldBoss && enemyAvatarOverride ? enemyAvatarOverride : storyTheme?.backdropImage} />
                         <div className="tower-completion-body">
                         <TowerBattleDebrief session={session} score={mySettlementResult?.score} teamLabel={isTeamPvp || isWorldBoss ? "Team" : "Squad"}
                             roundsLabel={clanBossResult?.roundsLabel}
@@ -2720,7 +2738,7 @@ export function BattleTowerFight({
                         {!isPractice && !isTeamPvp && !isWorldBoss && !isClanBoss && !isHunt && !isCaravanAmbush && session.winner === "squad" && (
                             settlement.response?.results[meSlug]
                                 ? <p className="tower-completion-reward">{towerRewardReceiptText(settlement.response.results[meSlug]!, false)}</p>
-                                : <p className="hint">{settlement.phase === "error" ? "Your rewards are not saved yet." : "Saving your rewards…"}</p>
+                                : <p className="hint">{settlement.phase === "error" ? "Your rewards are unconfirmed." : "Saving your rewards…"}</p>
                         )}
                         {settlement.gearLine && <p className="tower-completion-reward" data-testid="tower-gear-drop">{settlement.gearLine}</p>}
                         {settlement.purseLine && <p className="tower-completion-reward" data-testid="tower-activity-purse">{settlement.purseLine}</p>}
@@ -2743,8 +2761,9 @@ function SettlementStatusNotice({ state, required, onRetry, onLeave, primaryRef 
     if (state.phase === "error") {
         return (
             <div className="tower-settlement-status tower-settlement-status--error" role="alert">
-                <strong>Your result is not saved yet</strong>
-                <span>{state.message ?? "The server did not confirm your result."} Your completed run is still saved.</span>
+                <strong>Battle complete · Result unconfirmed</strong>
+                <span>{state.message && !/^(Failed to fetch|Load failed|NetworkError|HTTP \d+)/i.test(state.message)
+                    ? state.message : "The server did not confirm your result. Check your connection and try again."}</span>
                 <button ref={primaryRef} type="button" onClick={onRetry}>Try again</button>
                 {onLeave && <button type="button" onClick={onLeave}>Leave and recover later</button>}
             </div>
@@ -2753,7 +2772,7 @@ function SettlementStatusNotice({ state, required, onRetry, onLeave, primaryRef 
     return (
         <div className="tower-settlement-status" role="status" aria-live="polite">
             <strong>{state.attempts > 1 ? `Trying again (attempt ${state.attempts})…` : "Saving your result…"}</strong>
-            <span>{onLeave ? "Waiting for confirmation. You can leave this view and recover the saved result later." : "Keep this result open until the server confirms it."}</span>
+            <span>{onLeave ? "Waiting for confirmation. You can reopen this encounter to check the result later." : "Keep this result open until the server confirms it."}</span>
             {onLeave && <button ref={primaryRef} type="button" onClick={onLeave}>Leave and recover later</button>}
         </div>
     );

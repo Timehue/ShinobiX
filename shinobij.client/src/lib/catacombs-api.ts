@@ -4,6 +4,8 @@ import type { CatacombsMobKind, CatacombsMobSpec } from "../../../shared/catacom
 import type { CatacombsHealPercent, CatacombsHealPreview } from "../../../shared/catacombs-professions";
 import type { CatacombsShopItem } from "../../../shared/catacombs-shop-catalog";
 import type { Character } from "../types/character";
+import { confirmedEconomySave, economyIntentSettled, pendingEconomyIntent, readPendingEconomyIntent, type EconomyIntent } from "./economy-request-intent";
+import { playerSlug } from "./utils";
 
 export type CatacombsParty = {
     id: string;
@@ -84,23 +86,39 @@ export class CatacombsError extends Error {
     }
 }
 
-export const newCatacombsRequestId = () => requestId();
+const incomplete = () => new CatacombsError("The reply was incomplete. Please try again.", "incomplete", {});
+const count = (amount: number) => Number.isSafeInteger(amount) && amount >= 0;
+const positionValid = (position?: CatacombsPosition) => !!position && position.floor > 0
+    && [position.floor, position.x, position.y, position.stepVersion].every(count);
 const requestId = () => `cata-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 async function call<T>(path: string, playerName: string, body?: Record<string, unknown>): Promise<T> {
+    const signal = AbortSignal.timeout(20_000);
     const response = await fetch(body ? `/api/catacombs/${path}` : `/api/catacombs/${path}${path.includes("?") ? "" : "?"}playerName=${encodeURIComponent(playerName)}`, body ? {
-        method: "POST",
+        method: "POST", signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerName, requestId: requestId(), ...body }),
-    } : undefined);
-    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-    if (!response.ok) throw new CatacombsError(String(data.error || "The Catacombs did not answer."), String(data.errorCode || response.status), data, response.status);
+    } : { signal });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || data?.error) throw new CatacombsError(String(data?.error || "The Catacombs did not answer."), String(data?.errorCode || response.status), data ?? {}, response.status);
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.ok === false) throw incomplete();
+    if (path === 'leave' && (data.ok !== true || data.run !== null)) throw incomplete();
+    if (path === 'step' && !positionValid(data.position)) throw incomplete();
+    if (path.startsWith('state') || path === 'start' || path === 'mob' || path === 'boss' || (path === 'heal' && body)) {
+        const run = data.run as CatacombsRunView | null;
+        if (run === null && path.startsWith('state')) return data as T;
+        if (!run?.id || (body?.runId && run.id !== body.runId) || !Array.isArray(run.members) || !Number.isFinite(run.now)
+            || !Number.isFinite(run.endsAt) || (run.status !== 'active' && run.status !== 'settled')
+            || !run.visited || !run.bosses || !run.seed || !Number.isInteger(run.floorDepth)
+            || (run.you !== null && (run.you?.slug !== playerSlug(playerName) || !positionValid(run.you)))) throw incomplete();
+        if (data.character && !confirmedEconomySave(data, playerName)) throw incomplete();
+    }
     return data as T;
 }
 
 async function partyEnvelope(playerName: string, body?: Record<string, unknown>): Promise<CatacombsEnvelope> {
     const data = await call<CatacombsEnvelope>("party", playerName, body);
-    if (!data?.entry || !Array.isArray(data.invitations) ||
+    if (data.entry?.slug !== playerSlug(playerName) || !Array.isArray(data.invitations) ||
         (data.party !== null && (!Array.isArray(data.party?.members) || !Array.isArray(data.party?.invitedSlugs)))) {
         throw new CatacombsError("The party list is incomplete. Please try again.", "incomplete-party", {});
     }
@@ -114,7 +132,7 @@ export const startCatacombsRun = (playerName: string, party: CatacombsParty) =>
     call<{ run: CatacombsRunView }>("start", playerName, { partyId: party.id, expectedVersion: party.version });
 /** `lastRunId` names the run this browser was in, so a run that has ended can still be read once for its summary. */
 export const fetchCatacombsRun = (playerName: string, lastRunId = "") =>
-    call<{ run: CatacombsRunView | null; character?: Character; _saveVersion?: number }>(lastRunId ? `state?runId=${lastRunId}&` : "state", playerName);
+    call<{ run: CatacombsRunView | null; character?: Character; _saveVersion?: number }>(lastRunId ? `state?runId=${encodeURIComponent(lastRunId)}&` : "state", playerName);
 export const postCatacombsStep = (playerName: string, runId: string, step: Record<string, unknown>) =>
     call<{ position: CatacombsPosition; mobId?: string; mobs?: boolean; chest?: { key: string; points: number }; healed?: true }>("step", playerName, { runId, ...step });
 export type CatacombsMobFight = { mobId: string; kind: CatacombsMobKind; id: string; name: string };
@@ -137,8 +155,54 @@ export type CatacombsShopReveal =
     | { kind: "items"; itemId: string; count: number }
     | { kind: "cardPack"; cards: string[]; refund: { chroniclePoints: number; fateShards: number } }
     | { kind: "namedRoll"; item: { name?: string } | null };
-export const fetchCatacombsShop = (playerName: string) => call<CatacombsShopView>("shop", playerName);
-/** `requestId` is the caller's, so a purchase whose reply was lost can be asked for again without paying twice. */
-export const buyCatacombsShop = (playerName: string, order: { itemId: string; requestId: string; name?: string; flavorText?: string; slot?: string; choice?: string }) =>
-    call<{ bought: number; remaining: number; shards: number; character: Character; _saveVersion: number; reveal: CatacombsShopReveal }>("shop", playerName, order);
-export const leaveCatacombsRun = (playerName: string, runId: string) => call<{ ok: true }>("leave", playerName, { runId });
+function validShelf(item: CatacombsShopShelf): boolean {
+    if (!item || typeof item.id !== 'string' || !item.id || typeof item.name !== 'string' || typeof item.description !== 'string'
+        || !count(item.cost) || !count(item.bought) || !count(item.remaining) || !count(item.limit?.count)
+        || (item.limit.kind !== 'weekly' && item.limit.kind !== 'monthly')) return false;
+    const reward = item.reward;
+    if (reward?.kind === 'items') return typeof reward.itemId === 'string' && count(reward.count) && reward.count > 0;
+    if (reward?.kind === 'namedRoll') return reward.gear === 'weapon' || reward.gear === 'armor';
+    if (reward?.kind === 'cardPack') return reward.pack === 'epic' || reward.pack === 'legendary';
+    return reward?.kind === 'inscribedSchematic';
+}
+
+export async function fetchCatacombsShop(playerName: string) {
+    const data = await call<CatacombsShopView>("shop", playerName);
+    if (!count(data.shards) || !Array.isArray(data.items) || !data.items.every(validShelf)) throw incomplete();
+    return data;
+}
+
+export const pendingCatacombsOrder = (playerName: string, itemId: string) =>
+    readPendingEconomyIntent('catacombs-shop', [playerSlug(playerName), itemId]);
+
+type Purchase = {
+    ok: true; item: CatacombsShopItem; bought: number; remaining: number; shards: number; character: Character;
+    _saveVersion: number; reveal: CatacombsShopReveal; replayed: boolean;
+};
+
+function validReveal(reveal: CatacombsShopReveal, reward: CatacombsShopItem['reward']): boolean {
+    if (!reward || reveal?.kind !== (reward.kind === 'inscribedSchematic' ? 'items' : reward.kind)) return false;
+    if (reveal?.kind === 'items') return typeof reveal.itemId === 'string' && !!reveal.itemId && count(reveal.count) && reveal.count > 0;
+    if (reveal?.kind === 'namedRoll') return reveal.item === null || typeof reveal.item?.name === 'string';
+    return reveal?.kind === 'cardPack' && Array.isArray(reveal.cards) && reveal.cards.every(id => typeof id === 'string')
+        && count(reveal.refund?.chroniclePoints) && count(reveal.refund?.fateShards);
+}
+
+/** The server's receipt identifies one shelf, even when the first reply was lost.
+ * Reopening the shop in this tab must not turn a retry into a second payment. */
+export async function buyCatacombsShop(playerName: string, order: { itemId: string; name?: string; flavorText?: string; slot?: string; choice?: string }, retry?: EconomyIntent | null) {
+    // A still-open retry must keep its id even if the first answer arrived in the meantime.
+    const intent = retry ?? pendingEconomyIntent('catacombs-shop', [playerSlug(playerName), order.itemId]);
+    try {
+        const data = await call<Purchase>('shop', playerName, { ...order, requestId: intent.requestId });
+        if (data.ok !== true || typeof data.replayed !== 'boolean' || data.item?.id !== order.itemId || !confirmedEconomySave(data, playerName)
+            || data.character.hollowShards !== data.shards || !count(data.shards) || !count(data.bought)
+            || !count(data.remaining) || !validReveal(data.reveal, data.item.reward)) throw incomplete();
+        intent.complete();
+        return data;
+    } catch (error) {
+        if (error instanceof CatacombsError && error.body.error && error.status >= 400 && economyIntentSettled(error.status, error.body)) intent.complete();
+        throw error;
+    }
+}
+export const leaveCatacombsRun = (playerName: string, runId: string) => call<{ ok: true; settled?: boolean }>("leave", playerName, { runId });

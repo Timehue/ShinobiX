@@ -97,3 +97,35 @@ test('explicit friends stay separate from the backwards-compatible following lis
     assert.equal(removeFriend.out.statusCode, 200);
     assert.deepEqual((removeFriend.out.body as { friends: string[] }).friends, []);
 });
+
+test('Following keeps the existing list and explains a stale target or the list limit', async () => {
+    const owner = 'carachat';
+    const call = async (targetName: string) => {
+        const { res, out } = response();
+        await friends(request(owner, 'POST', { playerName: owner, targetName }), res);
+        assert.equal(out.statusCode, 200);
+        return out.body as { following: string[]; notice: string };
+    };
+    const row = await call('missingrook');
+    assert.deepEqual(row.following, []);
+    assert.match(row.notice, /no such player/i);
+    const full = Array.from({ length: 200 }, (_, i) => 'rook' + i);
+    await kv.set('friends:' + owner, full);
+    const refused = await call('bobchat');
+    assert.deepEqual(refused.following, full);
+    assert.match(refused.notice, /200/);
+    await kv.del('friends:' + owner);
+});
+
+test('social changes identify the requested name and the saved player after a rename', async () => {
+    await kv.set('save:shoreid', { _saveVersion: 1, character: { name: 'Shore Id', accountName: 'White Willow' } });
+    await kv.set('account-name:whitewillow', 'shoreid');
+    for (const method of ['POST', 'DELETE'] as const) {
+        const change = response();
+        await friends(request('bobchat', method, { playerName: 'bobchat', targetName: 'White Willow', list: 'friends' }), change.res);
+        assert.equal(change.out.statusCode, 200);
+        assert.deepEqual(change.out.body, {
+            friends: method === 'POST' ? ['Shore Id'] : [], requested: 'whitewillow', target: 'shoreid',
+        });
+    }
+});
