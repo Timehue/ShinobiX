@@ -2,7 +2,7 @@
 #
 # Dependabot SECURITY updates were already enabled repo-side; this file adds the
 # scheduled VERSION updates that were missing, so a CVE is not the only thing
-# that ever moves a pin. Three sharp edges are encoded below:
+# that ever moves a pin. Four sharp edges are encoded below:
 #
 #  1. NO `docker` ecosystem. The Node pin lives in ONE place — .nvmrc — which
 #     every workflow reads via `node-version-file` and which local dev and
@@ -17,6 +17,9 @@
 #  3. Majors arrive as their own PR, one at a time, on purpose — react/vite/
 #     playwright majors have to clear the bundle-size and e2e gates, and those
 #     are read one at a time or not at all.
+#  4. Dependabot skips `npm:` aliases, so it never proposes the client's two
+#     TypeScripts (`typescript` and `@typescript/native`). Bump those by hand;
+#     scripts/client-typescript-toolchain.test.mjs says why there are two.
 version: 2
 updates:
   - package-ecosystem: npm
