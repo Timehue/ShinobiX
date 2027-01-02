@@ -37,7 +37,8 @@ describe("CombatSideHud deferred status display", () => {
         const pending = partitionCombatDisplayStatuses(statuses, 2).pending;
         const html = renderToStaticMarkup(createElement(PendingEffectsStrip, { statuses: pending }));
         assert.match(html, /aria-label="Effects activating next round"/);
-        assert.match(html.replace(/<[^>]+>/g, ""), /^Next round/);
+        // The strip's first visible text, after its opening tags.
+        assert.match(html, /^(?:<[^>]+>)*Next round/);
         assert.match(html, /Increase Damage Given activates next round/);
         assert.doesNotMatch(html, /×2/);
         assert.equal(renderToStaticMarkup(createElement(PendingEffectsStrip, { statuses: [] })), "");

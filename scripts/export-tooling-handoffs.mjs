@@ -42,7 +42,7 @@ import { PET_BREEDING_MIN_LEVEL } from '../api/pet/_pet-busy.ts';
 import { PET_EGG_CHANCE_PERCENT } from '../shared/pet-incubation.ts';
 import { BLOODLINE_FORGE_COSTS } from '../api/bloodlines/_forge.ts';
 import { KEY_FORGE_COSTS } from '../api/hollow-gate/_forge-key.ts';
-import { PROFILE_RESPEC_COST, PROFILE_TITLE_COST, PROFILE_TITLE_ICON_COST, PROFILE_TITLE_STYLE_COST } from '../api/profile/_settlement.ts';
+import { PROFILE_RESPEC_COST, PROFILE_TITLE_COST, PROFILE_TITLE_ICON_COST, PROFILE_TITLE_STYLE_COST } from '../shared/profile-settlement.ts';
 import { STAT_RESPEC_FATE_COST } from '../api/save/_stat-entitlement.ts';
 import { BLACK_MARKET_COST, BLACK_MARKET_CERTIFICATE_COST } from '../api/festival/_black-market.ts';
 import { NAMED_FORGE_FATE_SHARD_COST } from '../shared/named-forge-economy.ts';

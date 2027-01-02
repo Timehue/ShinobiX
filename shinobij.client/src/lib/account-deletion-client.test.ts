@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { afterEach } from "node:test";
-import { confirmedDeletionStatus } from "./account-deletion-client";
+import { confirmedDeletionStatus, deleteServerAccount } from "./account-deletion-client";
 import { setActivePlayer } from "../authFetch";
-import { deleteServerAccount } from "./mission-combat-claim";
 
 const realFetch = globalThis.fetch;
 

@@ -131,6 +131,3 @@ export async function queueCombatMissionClaim(
     }
     return latestFailure;
 }
-
-// Compatibility exports for existing callers. Account controls load with Settings.
-export { deleteServerAccount, DELETE_ACCOUNT_ERRORS, type AccountDeletionResult } from "./account-deletion-client";
