@@ -28,7 +28,7 @@ import { advanceAuthoredGroundMotion } from "../lib/authored-ground-motion";
 import { safeSectorTile, sectorObstaclesOn, useWorldModelArtBase, usePlayerGaits } from "../lib/sector-obstacles";
 import { sectorGaitTilesPerSecond, type SectorGait } from "../../../shared/sector-model-motion";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
-import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_MARKER_ANCHOR, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_MARKER_ANCHOR, sectorMarkerBox, WORLD_FIGURE_SCALE } from "../lib/sector-marker";
 import type { LifeActor } from '../../../shared/sector-life';
 import { lifeActorPosition,lifeActivityAt,lifeActivityAtPosition } from '../../../shared/sector-life-motion';
 import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
@@ -234,7 +234,7 @@ export function SectorWanderer({
         publishFigureGroundPosition(fig, modelWalking.current ? { ...posRef.current, moving: true } : posRef.current);
         const roadPx = remainingRoadTiles.current === undefined ? undefined :
             remainingRoadTiles.current * (w-2*padX+gapX)/GRID_W;
-        modelRef.current?.place(cx,cy,w,modelWalking.current && !reducedTool.current,travelGait.current,undefined,undefined,roadPx);
+        modelRef.current?.place(cx,cy,w*WORLD_FIGURE_SCALE,modelWalking.current && !reducedTool.current,travelGait.current,undefined,undefined,roadPx);
         layoutWandererLabels(fig);
         if (workToolRef.current) {
             const working = !!presentation && 'working' in presentation && presentation.working === true;

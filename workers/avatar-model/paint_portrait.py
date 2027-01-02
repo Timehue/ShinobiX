@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageFilter, ImageOps
 
 import costume_palette
+import painted_likeness
 
 
 MODEL = "gpt-image-2.5-sunburst-2026-09-08"
@@ -97,6 +98,16 @@ Simplify fine trim and surface texture. Keep the street, outfit, equipment and i
 REFERENCE_IDENTITY = """
 Image 3 shows an unrelated person. Use it only for the camera, lighting and level of detail, and copy nothing of that person: take the face, head, hair or fur, outfit and colors from image 2 alone."""
 
+# The painter can still copy that person, both lines above notwithstanding: a raccoon's first painting in the
+# 2027-01-01 trial came back as him, and five without the reference all came back as the raccoon. So the style reference and
+# the gallery (gallery_style.py, four more humans) are shown for a job's first painting only. Every later painting
+# gets its material directions in these words instead.
+MATERIALS = """
+Keep the portrait's face, hair or fur, distinctive garment shapes and main colors recognizable at a standing height of 73 pixels.
+Group the garments the portrait shows into distinct material shapes.
+Use soft daylight from above, broad planes of light on the face and upper shoulders, and two or three large folds per garment.
+Simplify fine trim and surface texture."""
+
 
 def image_input(png):
     url = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
@@ -131,7 +142,9 @@ def edit_request(upload, source_hash, template, correction, previous=None, *, se
                  head_turnaround=True, closeup=False, armored_raccoon=False, upright_animal=False,
                  palette_prompt=False, torso_fit=False, tail_fit=False, reference_identity=False, attempt=2,
                  bare_animal=False, stocky=False, stocky_feet=False, stocky_torso=False, neutral_light=True,
-                 gallery=False):
+                 gallery=False, materials=False, fresh=False):
+    """materials describes the finish in words, for a painting made without the style reference. fresh paints again
+    from the portrait and the correction alone: a sheet that shows the wrong character is never shown to the painter."""
     from avatar_worker.portrait import prepare_portrait
 
     with upload.open("rb") as source:
@@ -177,16 +190,22 @@ def edit_request(upload, source_hash, template, correction, previous=None, *, se
         prompt += SECTOR_MATERIALS
         if reference_identity:
             prompt += REFERENCE_IDENTITY
+    elif materials:
+        prompt += MATERIALS
     if gallery:
         images.append(image_input(gallery_style.reference()))
         prompt += gallery_style.direction(len(images))
-    if correction:
+    if correction and fresh:
+        prompt += "\nAn earlier painting of this character was refused. Paint all forty cutouts again. " + correction
+    elif correction:
         if previous is None:
             raise ValueError("missing-first-painting")
         images.append(image_input(previous))
         # The second-attempt wording is part of jobs already billed; keep it byte-identical.
         sheet = "first sheet" if attempt == 2 else "corrected sheet, which the rig check rejected again"
         prompt += f"\nImage {len(images)} is the rejected {sheet}. Repair its failed parts while preserving the successful ones. The rig check reported: " + correction
+        if materials:
+            prompt += "\nKeep the portrait's own species, head, outfit and colors on every cutout you repaint."
     return dict(model=MODEL, size=SIZE, quality="high", background="transparent",
                 output_format="png", n=1, prompt=prompt, images=images)
 
@@ -224,8 +243,10 @@ def portrait_palette(pixels, upload):
 
 
 def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armored_raccoon=False, upright_animal=False,
-                    palette=None, bare_animal=False, stocky=False):
+                    palette=None, bare_animal=False, stocky=False, style_reference=True, show_gallery=True):
     """Use durable per-job scratch. reserve(job, operation) must cover one high-quality edit.
+    style_reference=False paints a new job without the world style reference or the gallery from its first edit.
+    show_gallery=False leaves out the gallery alone, for an animal the flags above do not name.
     palette(pixels, upload) may correct a new painting's colors before it is recorded."""
     directory = Path(directory)
     directory.mkdir(exist_ok=True,parents=True)
@@ -252,9 +273,16 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
             binding["stockyTorso"] = True
         # Resume using the same inputs billed on the first edit, including jobs
         # created before the sector reference was added.
-        sector_guide = first["binding"].get("sectorGuide") if first else SECTOR_GUIDE
+        sector_guide = first["binding"].get("sectorGuide") if first else SECTOR_GUIDE if style_reference else None
+        # A job first billed before this rule keeps showing the style reference and the refused sheet in its repairs.
+        portrait_repair = first["binding"].get("portraitRepair", False) if first else True
+        if portrait_repair:
+            binding["portraitRepair"] = True
+        shown_guide = None if portrait_repair and attempt > 1 else sector_guide
+        fresh = portrait_repair and correction is not None and correction.startswith(painted_likeness.REFUSAL)
         gallery = (first["binding"].get("gallery") if first else
-                   None if stocky_body or bare_animal or armored_raccoon or upright_animal else gallery_style.GALLERY)
+                   None if stocky_body or bare_animal or armored_raccoon or upright_animal
+                   or not show_gallery or not style_reference else gallery_style.GALLERY)
         if gallery:
             if gallery != gallery_style.GALLERY:
                 raise ValueError("gallery-style-binding")
@@ -302,8 +330,10 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
             if (first["binding"] != binding or earlier["binding"] != binding
                     or sha256(previous).hexdigest() != earlier["painting"]):
                 raise ValueError("image-edit-correction-binding")
-        request = edit_request(upload,digest,template,correction,previous,sector_guide=sector_guide,
-                               **({"gallery": True} if gallery else {}),
+        request = edit_request(upload,digest,template,correction,None if fresh else previous,sector_guide=shown_guide,
+                               **({"materials": True} if portrait_repair and shown_guide is None else {}),
+                               **({"fresh": True} if fresh else {}),
+                               **({"gallery": True} if gallery and not (portrait_repair and attempt > 1) else {}),
                                head_turnaround=head_turnaround, neutral_light=neutral_light, **({"closeup": True} if closeup else {}),
                                **({"armored_raccoon": True} if armored_raccoon else {}),
                                **({"upright_animal": True} if upright_animal else {}),
@@ -314,7 +344,7 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
                                **({"palette_prompt": True} if palette_prompt else {}),
                                **({"torso_fit": True} if torso_fit else {}),
                                **({"tail_fit": True} if tail_fit else {}),
-                               **({"reference_identity": True} if reference_identity else {}),
+                               **({"reference_identity": True} if reference_identity and shown_guide is not None else {}),
                                **({"attempt": 3} if attempt == 3 else {}))
         body = json.dumps(request,sort_keys=True,separators=(",",":")).encode()
         operation = sha256(job_id.encode() + b"\0" + str(attempt).encode() + b"\0" + body).hexdigest()

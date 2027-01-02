@@ -27,6 +27,8 @@
 .compact-rival-marker { background:none; border-color:transparent; box-shadow:none; padding:0; border-radius:0; }
 .compact-rival-marker .world-standing-figure { position:absolute; left:0; bottom:0; width:44px; height:42px; object-fit:contain; object-position:bottom;
     border-radius:0; filter:drop-shadow(0 .25rem .15rem #090507c9); }
+/* The same 85% as everyone else on the map (WORLD_FIGURE_SCALE). */
+:is(.compact-rival-marker, .compact-duty-post) .world-standing-figure { scale:.85; transform-origin:50% 100%; }
 .compact-duty-post { position:absolute; z-index:8; transform:translate(-50%,-50%); width:44px; height:44px; pointer-events:none; }
 .compact-duty-post .world-standing-figure { position:absolute; width:44px; height:58px; object-fit:contain;
     border-radius:0; left:0; bottom:0; pointer-events:none; }

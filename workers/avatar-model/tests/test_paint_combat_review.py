@@ -17,6 +17,10 @@ def response(answer):
                                    output=[dict(type="message", content=[part])])).encode())
 
 
+def poses(*shown):
+    return {f"pose{i}": value for i, value in enumerate(shown, 1)}
+
+
 class CombatReviewTest(unittest.TestCase):
     def test_combat_verdict_round_trip_enforces_the_requested_sheet(self):
         portrait = painter.weapon_reference("battle", None)
@@ -26,7 +30,9 @@ class CombatReviewTest(unittest.TestCase):
                 sheet = (painter.weapon_reference(name, weapon) if name == "vanguard"
                          else painter.technique_reference(name))
                 answer = dict(figures.PASS, frames="fighter", hands=[2] * 8, head_aligned=True,
-                              outfit="match", combat_motion="match")
+                              outfit="match")
+                field = "pose_actions" if name in painter.POSE_ACTIONS else "combat_motion"
+                answer[field] = poses(*["light"] * 4, *["gauze"] * 4) if name == "healer" else "match"
                 if weapon:
                     answer["weapon_motion"] = "match"
 
@@ -40,12 +46,13 @@ class CombatReviewTest(unittest.TestCase):
                     self.assertEqual(transport.call_count, 2)
                     body = json.loads(transport.call_args.args[0].data)
 
-                for issue in painter.COMBAT_BEATS[name]:
+                for issue in painter.COMBAT_BEATS[name] if field == "combat_motion" else ():
                     with patch.object(figures, "urlopen", return_value=response(dict(answer, combat_motion=issue))):
                         self.assertEqual(submit(body)["combat_motion"], issue)
-                del answer["combat_motion"]
-                for invalid in (answer, dict(answer, combat_motion="unlisted"), dict(answer, combat_motion=None),
-                                dict(answer, combat_motion="heal" if name != "healer" else "recoil")):
+                good = answer.pop(field)
+                wrong = ("heal",) if field == "combat_motion" else (
+                    poses(*["strike"] * 8), {key: value for key, value in good.items() if key != "pose8"})
+                for invalid in (answer, *(dict(answer, **{field: value}) for value in ("unlisted", None, *wrong))):
                     with patch.object(figures, "urlopen", return_value=response(invalid)):
                         with self.assertRaisesRegex(ValueError, "figure-check-schema"):
                             submit(body)

@@ -10,6 +10,11 @@ import sys
 from animal_build import STOCKY_TEMPLATE
 
 
+# The reader's own style for an upright raccoon in a feathered coat. It needs no close-up prompt, so it carries
+# neither animal flag below, and from 2026-12-22 its painter was shown the gallery of humans by mistake.
+FEATHERED_RACCOON = "raccoon-feathered-coat"
+
+
 def admitted_rig(asset, descriptor, expected_master, raw, source):
     if not re.fullmatch("[a-f0-9]{32}", asset) or not 0 < len(raw) <= 3 * 1024**2:
         raise ValueError("invalid-paint-input")
@@ -67,8 +72,15 @@ def explain(correction):
     return correction + ". In words: " + " ".join(notes) + " Leave every other cutout as it is."
 
 
+def log_refusal(number, reason):
+    """Every refused painting says why. The rig's own loop keeps a reason only until the next painting."""
+    print("painting-refused", number, " ".join(str(reason).split())[:600], flush=True)
+
+
 def explained(painter):
     def paint(upload_path, digest, template_path, attempt, correction):
+        if correction is not None:
+            log_refusal(attempt - 1, correction)
         return painter(upload_path, digest, template_path, attempt, explain(correction))
     return paint
 
@@ -122,13 +134,32 @@ def with_stocky_body_check(kit):
     kit.register_sheet = registered
 
 
+def with_painted_arms_allowed(kit):
+    """Log a torso that carries a painted arm instead of refusing the sheet. Only for the portrait builder, which
+    repaints every final figure whole and reads this sheet as an outfit reference (portrait_painter.draw_set), so
+    that arm never reaches a model. On 2026-12-31 the refusal ended a round of three right-looking Rills.
+    The rigged builder attaches the separate arms to these torsos, so there the check still refuses."""
+    if not callable(getattr(kit, "check_torso_limbs", None)) or getattr(kit.check_torso_limbs, "arms_allowed", False):
+        return
+    check = kit.check_torso_limbs
+
+    def checked(*args, **options):
+        try:
+            return check(*args, **options)
+        except kit.PaintingGeometryError as error:
+            print("painted-arm-allowed", " ".join(str(error).split())[:200], flush=True)
+
+    checked.arms_allowed = True
+    kit.check_torso_limbs = checked
+
+
 def likeness_checked(painter, upload, template, asker, refuse, *, chibi=False):
     """Run the likeness check on every painting the rig is about to receive.
 
     A painting that lost the portrait's character is refused like a geometry failure, so the
     rig's own loop (paint_screened_upload) repairs that same sheet with the check's note, and a
     third refusal ends the job at once instead of after an hour of rendering. chibi (the stocky
-    template) uses the check's two-image form (painted_likeness.CHIBI_PROMPT)."""
+    template) is asked with its own wording (painted_likeness.CHIBI_PROMPT)."""
     import painted_likeness
     from avatar_worker.portrait import prepare_portrait
     from PIL import Image
@@ -154,10 +185,11 @@ REFUSED = 3
 
 
 def paint(entry, work, asset, master, source, reader_python, submit, likeness=None, round_number=1, build=None):
-    """likeness(portrait_png, row_png, reference_png) asks the vision model; None skips the post-paint check.
+    """likeness(portrait_png, row_png, chibi) asks the vision model; None skips the post-paint check.
     build(portrait_png) answers "bare" or "dressed" for an upright animal (animal_build.ask); None paints it dressed.
     round_number 2 is a fresh painting after a first round the rig refused three times: its edits keep their own
-    folder and billing identity, so nothing of the first round is replayed or overwritten."""
+    folder and billing identity, so nothing of the first round is replayed or overwritten. It is painted without
+    the style pictures, whose people the painter can copy in place of the character (paint_portrait.MATERIALS)."""
     if round_number not in (1, 2):
         raise ValueError("invalid-paint-round")
     sys.path.insert(0, str(entry.resolve(strict=True).parent))
@@ -167,6 +199,8 @@ def paint(entry, work, asset, master, source, reader_python, submit, likeness=No
     from register_painted_kit import PaintingGeometryError, paint_screened_upload
     with_limb_repair(register_painted_kit, TEMPLATES)
     with_stocky_body_check(register_painted_kit)
+    if os.environ.get("SPRITE_PORTRAIT_MOTION") == "1":
+        with_painted_arms_allowed(register_painted_kit)
 
     upload = work / "portrait"
     descriptor = (work/"screened.json").read_bytes()
@@ -198,7 +232,9 @@ def paint(entry, work, asset, master, source, reader_python, submit, likeness=No
     painter = costume_painter(edits, job, reserve, submit, closeup=closeup,
                               armored_raccoon=closeup and screened.get("style") == "armored-raccoon",
                               upright_animal=upright_animal,
-                              palette=portrait_palette, **({"bare_animal": True} if bare_animal else {}),
+                              palette=portrait_palette, style_reference=round_number == 1,
+                              show_gallery=screened.get("style") != FEATHERED_RACCOON,
+                              **({"bare_animal": True} if bare_animal else {}),
                               **({"stocky": True} if stocky else {}))
     if likeness is not None:
         painter = likeness_checked(painter, upload, template, likeness, PaintingGeometryError,
@@ -225,11 +261,12 @@ if __name__ == "__main__":
     try:
         paint(args.entry, args.work, args.asset, args.master, args.source, args.reader_python,
               lambda body, operation: submit_edit(body, os.environ["OPENAI_API_KEY"], operation),
-              likeness=lambda portrait, row, reference: painted_likeness.ask(portrait, row, reference,
-                                                                             os.environ["OPENAI_API_KEY"]),
+              likeness=lambda portrait, row, chibi: painted_likeness.ask(portrait, row, chibi,
+                                                                         os.environ["OPENAI_API_KEY"]),
               round_number=args.round_number,
               build=lambda portrait: animal_build.ask(portrait, os.environ["OPENAI_API_KEY"]))
-    except PaintingGeometryError:
+    except PaintingGeometryError as error:
         import traceback
+        log_refusal(3, error)
         traceback.print_exc()
         sys.exit(REFUSED)
