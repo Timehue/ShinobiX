@@ -1,9 +1,0 @@
-Production sprite atlas for a painted fantasy RPG. Image 1 shows the exact brushwork, miniature detailing, soft muted highlights, stocky miniature proportions and top-down three-quarter game camera to match. Finely painted, muted colours, softly textured dark contours. Cut out on a TRANSPARENT background. Strictly NO floor, cast shadow, aura, glow, labels, grid lines or decoration.
-Draw ONLY one vehicle, the same in every cell: a compact two-wheeled-axle covered merchant's wagon in stocky miniature proportions, weathered timber body, a patched faded indigo canvas over low hoops, rice bales, two tied crates and clay jars inside, and THE MAN FROM IMAGE 1 sitting on the front bench holding the reins, in the same proportions and clothing as in image 1. The wagon has ONE axle in the middle. IMPORTANT: draw it WITHOUT ANY WHEELS. Where each wheel belongs there is only the bare round end of the wooden axle sticking out, and the full side of the timber body is visible behind it. Two short wooden shafts point forward from the front of the body. No horse.
-Exactly 5 sprites, all at the same scale, in a grid of 3 columns x 2 rows with the last cell left empty.
-Cell 1: travelling straight toward the camera, FRONT.
-Cell 2: travelling diagonally toward the camera and to the RIGHT.
-Cell 3: exact SIDE view travelling RIGHT.
-Cell 4: three-quarter BACK view, travelling diagonally AWAY to the upper RIGHT.
-Cell 5: pure REAR view, travelling away.
-The camera height is the same in every cell, so the top of the canvas is always visible. Every sprite is separated with a wide empty margin. No cropping.

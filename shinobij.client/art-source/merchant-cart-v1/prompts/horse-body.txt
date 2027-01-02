@@ -1,9 +1,0 @@
-Production cut-out puppet parts for a painted fantasy RPG. Image 1 shows the horse to match EXACTLY: the same bay brown coat, black mane and tail, white blaze, brown leather collar harness, stocky miniature proportions, brushwork, soft textured dark contours, muted light and slightly raised camera. TRANSPARENT background. No floor, shadow, glow, labels, grid lines, rider or cart.
-Paint ONLY the horse's BODY WITH ALL FOUR LEGS REMOVED: head, neck, mane, collar, barrel, chest, shoulders, hindquarters and tail. Where each leg would join there is just the smooth, rounded, fully painted shoulder or haunch, closed off underneath by a complete belly line, like a wooden puppet body before its legs are attached. No leg stumps, no wounds, no legs anywhere.
-Exactly 5 separate sprites, all at the same scale, in a grid of 3 columns x 2 rows with the last cell empty.
-Cell 1: seen straight from the FRONT.
-Cell 2: turned diagonally toward the camera and to the RIGHT.
-Cell 3: exact SIDE PROFILE facing RIGHT.
-Cell 4: three-quarter BACK view, facing away to the upper RIGHT.
-Cell 5: pure REAR view.
-Wide empty margin round each. No cropping.
